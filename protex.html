@@ -112,6 +112,24 @@ body.showform .mp { display: block; }
 .mproom { margin: 4px 0; } .mproom strong { font-family: var(--font-display); font-size: 1.6rem; letter-spacing: 0.2em; color: var(--hazard); }
 #mpList { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 4px; font-size: 0.92rem; }
 
+[hidden] { display: none !important; }   /* the menu and the on-screen display use the hidden attribute, so it must beat any display set below */
+
+/* computer mode (keyboard and mouse): cross-hair, ability bar, key hints and the pause panel */
+#deskHud { position: fixed; inset: 0; z-index: 5; pointer-events: none; font-family: var(--font-display); text-transform: uppercase; letter-spacing: 0.14em; }
+#deskCross { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: rgba(230, 234, 232, 0.85); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55); transition: transform 0.12s, background 0.12s; }
+#deskCross.hot { background: var(--hazard); transform: scale(1.9); }
+#deskTip { position: absolute; left: 50%; top: calc(50% + 26px); transform: translateX(-50%); color: var(--hazard); font-weight: 700; font-size: 1rem; text-shadow: 0 1px 3px #000; white-space: nowrap; }
+#deskTag { position: absolute; left: 0; right: 0; top: max(14px, env(safe-area-inset-top, 0px)); text-align: center; color: var(--alert); font-weight: 700; font-size: 1.05rem; text-shadow: 0 1px 3px #000; }
+#deskAb { position: absolute; left: 50%; bottom: max(44px, calc(env(safe-area-inset-bottom, 0px) + 40px)); transform: translateX(-50%); display: grid; justify-items: center; gap: 4px; color: var(--fg); font-weight: 700; font-size: 0.95rem; text-shadow: 0 1px 3px #000; }
+#deskAb .dk { display: inline-block; min-width: 1.5em; margin-right: 0.5em; padding: 0 0.35em; text-align: center; border: 1px solid var(--hazard); color: var(--hazard); border-radius: 3px; }
+#deskAb i { display: block; width: 190px; height: 5px; background: rgba(0, 0, 0, 0.55); border: 1px solid var(--line); border-radius: 3px; overflow: hidden; }
+#deskAb b { display: block; height: 100%; width: 100%; background: var(--hazard); }
+#deskKeys { position: absolute; left: 0; right: 0; bottom: max(12px, env(safe-area-inset-bottom, 0px)); text-align: center; color: var(--dim); font-size: 0.8rem; text-shadow: 0 1px 3px #000; padding: 0 12px; }
+#deskPause { position: fixed; inset: 0; z-index: 6; display: grid; place-items: center; background: rgba(5, 7, 7, 0.72); }
+#deskPause .pbox { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 8px 28px 22px; text-align: center; }
+#deskPause h2 { margin: 12px 0 0; font-family: var(--font-display); font-size: 2.4rem; letter-spacing: 0.2em; text-transform: uppercase; color: var(--hazard); }
+#deskPause .actions { justify-content: center; }
+
 /* loading screen: covers everything until the game is fully built and has drawn its first frames */
 #loading { position: fixed; inset: 0; z-index: 100000; display: grid; place-items: center; overflow: hidden;
   background: radial-gradient(ellipse at 50% 46%, #d80202 0%, #8a0101 52%, #3a0202 100%); opacity: 1; transition: opacity 0.9s ease; }
@@ -176,8 +194,15 @@ window.PX_LOAD = (function () {
     <p class="tag">Level 1 &middot; Main lobby</p>
     <div class="actions">
       <button id="enterVR" class="primary" disabled>Enter VR</button>
+      <button id="enterDesk">Play on computer</button>
     </div>
     <p id="xrNote" class="note" role="status">Looking for a VR headset…</p>
+    <dl class="how" id="deskHow">
+      <div><dt>Computer</dt><dd>No headset needed: press Play on computer to use the keyboard and mouse.</dd></div>
+      <div><dt>Move</dt><dd>W A S D walk, mouse looks (or the arrow keys), Space jumps. Hold Space against a low ledge to climb it.</dd></div>
+      <div><dt>Buttons</dt><dd>Click or press E to punch what is under the cross-hair: the lift buttons and the console's screen and keys.</dd></div>
+      <div><dt>Powers</dt><dd>Q sprint, F turn into the monster, B go to the Backrooms (and back). Esc pauses.</dd></div>
+    </dl>
     <section id="mp" class="mp" aria-label="Multiplayer">
       <h2>Multiplayer</h2>
       <p class="note" id="mpStatus" role="status"></p>
@@ -197,6 +222,17 @@ window.PX_LOAD = (function () {
     </section>
   </section>
 </main>
+
+<div id="deskHud" hidden aria-hidden="true">
+  <div id="deskCross"></div>
+  <div id="deskTip"></div>
+  <div id="deskTag"></div>
+  <div id="deskAb"><div><span class="dk">Q</span><span id="deskAbTxt">SPRINT READY</span></div><i><b id="deskAbBar"></b></i></div>
+  <div id="deskKeys">WASD move &middot; mouse look &middot; Space jump &middot; click / E press &middot; Q sprint &middot; F monster &middot; B backrooms &middot; Esc pause</div>
+</div>
+<div id="deskPause" hidden>
+  <div class="pbox"><h2>Paused</h2><div class="actions"><button id="deskResume" class="primary">Resume</button><button id="deskQuit">Back to menu</button></div></div>
+</div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
@@ -221,6 +257,8 @@ window.PX_LOAD = (function () {
   // Press X (left controller) to turn into the monster: a dark grinning ape, 1.5x bigger, with longer arms and bigger hands.
   const Mon = { mon: false, k: 1, target: 1 };
   const MON_SIZE = 1.5;
+  // Computer mode (keyboard and mouse): `on` while someone plays without a headset. The logic lives in DeskMode further down.
+  const Desk = { on: false, eye: 0.85 };
   const GRAV = 9.8;
   const HAND_R = 0.1;
   const BASE_MAX_SPEED = 9 * CHARACTER.speed;
@@ -803,11 +841,11 @@ window.PX_LOAD = (function () {
       E.cool -= dt;
       E.bUp.set(LIFT.back + 0.205, E.cabY + 1.45, LIFT.z - 0.2);
       E.bDn.set(LIFT.back + 0.205, E.cabY + 1.1, LIFT.z - 0.2);
-      if (E.state === 'idle' && E.cool <= 0 && renderer.xr.isPresenting) {
+      if (E.state === 'idle' && E.cool <= 0 && (renderer.xr.isPresenting || Desk.on)) {
         const list = [[E.levels.lobby.btn, 'lobby'], [E.levels.shop.btn, 'shop'], [E.bUp, 'lobby'], [E.bDn, 'shop']];
         for (let i = 0; i < hands.length; i++) {
           const h = hands[i];
-          if (!h.mesh.visible) continue;
+          if (!h.mesh.visible || (Desk.on && !h.hit)) continue;   // computer mode: only a punch presses buttons
           E.wp.copy(h.mesh.position).add(rig.position);
           for (let k = 0; k < list.length; k++) {
             if (E.wp.distanceTo(list[k][0]) < 0.12 + HAND_R * (Mon.k - 1)) {   // a bigger paw stays further from the panel, so the press range grows with it
@@ -3110,7 +3148,7 @@ window.PX_LOAD = (function () {
       }
     }
     function gatherAtSpawn() {                    // everyone starts a session around the lobby spawn point, one seat each
-      if (!renderer.xr.isPresenting) return;
+      if (!renderer.xr.isPresenting && !Desk.on) return;
       const a = (net.slot / Math.max(2, net.max)) * Math.PI * 2;
       rig.position.set(SPAWN.x + Math.cos(a) * 1.3, SPAWN.y - floorY, SPAWN.z + Math.sin(a) * 1.3);
       vel.set(0, 0, 0);
@@ -3232,7 +3270,7 @@ window.PX_LOAD = (function () {
           if (e.buf.length > 8) e.buf.shift();
         },
         count: function () { return map.size; },
-        peek: function () { const out = []; map.forEach(function (e) { out.push({ name: e.av.name, color: e.av.color, shown: e.av.g.visible, head: { x: e.av.head.position.x, y: e.av.head.position.y, z: e.av.head.position.z }, lh: { x: e.av.hs[0].mesh.position.x, y: e.av.hs[0].mesh.position.y, z: e.av.hs[0].mesh.position.z }, lvis: e.av.hs[0].mesh.visible, rvis: e.av.hs[1].mesh.visible, yaw: e.av.body.rotation.y, buf: e.buf.length }); }); return out; },
+        peek: function () { const out = []; map.forEach(function (e) { out.push({ name: e.av.name, color: e.av.color, shown: e.av.g.visible, head: { x: e.av.head.position.x, y: e.av.head.position.y, z: e.av.head.position.z }, lh: { x: e.av.hs[0].mesh.position.x, y: e.av.hs[0].mesh.position.y, z: e.av.hs[0].mesh.position.z }, lvis: e.av.hs[0].mesh.visible, rvis: e.av.hs[1].mesh.visible, yaw: e.av.body.rotation.y, mon: !!e.av.mon, k: e.av.k, buf: e.buf.length }); }); return out; },
         update: function (t) {
           const rt = performance.now() / 1000 - INTERP_DELAY;
           map.forEach(function (e) {
@@ -3354,7 +3392,7 @@ window.PX_LOAD = (function () {
     function sampleState(away) {
       const s = new Array(33).fill(0);
       const rp = rig.position;
-      const m = renderer.xr.getCamera(camera).matrix;
+      const m = camMat();
       myQ.setFromRotationMatrix(m);
       s[0] = rp.x + headL.x; s[1] = rp.y + headL.y; s[2] = rp.z + headL.z;
       s[3] = myQ.x; s[4] = myQ.y; s[5] = myQ.z; s[6] = myQ.w;
@@ -3577,7 +3615,7 @@ window.PX_LOAD = (function () {
           if (!presenting) return;
           for (let i = 0; i < hands.length; i++) {
             const h = hands[i];
-            if (!h.mesh.visible) { h.mpLock = false; continue; }
+            if (!h.mesh.visible || (Desk.on && !h.hit)) { h.mpLock = false; continue; }   // computer mode: only a punch presses keys
             tip.set(0, 0.03, -0.12).multiplyScalar(1.05 * Mon.k).applyQuaternion(h.mesh.quaternion).add(h.mesh.position).add(rig.position);
             const rs = pokeAt(scInv, SC_W, SC_H, SC_PX, SC_PY, regions, function (r) { return r.id; });
             const rk = kb.visible ? pokeAt(kbInv, KB_W, KB_H, KB_PX, KB_PY, keys, function (r, k) { return k; }) : { hit: null, near: false };
@@ -3595,6 +3633,22 @@ window.PX_LOAD = (function () {
               });
             }
           }
+        },
+        // where a ray from the eye meets the console's screen or keyboard (computer mode aims the paw there)
+        rayHit: function (o, d, maxT) {
+          let best = null;
+          const tryPlane = function (mesh, inv, W, H) {
+            const lo = o.clone().applyMatrix4(inv), ld = d.clone().transformDirection(inv);
+            if (ld.z >= -1e-4 || lo.z <= 0) return;
+            const t = -lo.z / ld.z;
+            if (t > maxT || (best && best.t <= t)) return;
+            const x = lo.x + ld.x * t, y = lo.y + ld.y * t;
+            if (Math.abs(x) > W / 2 || Math.abs(y) > H / 2) return;
+            best = { t: t, point: new THREE.Vector3(x, y, 0.003).applyMatrix4(mesh.matrixWorld) };
+          };
+          tryPlane(screen, scInv, SC_W, SC_H);
+          if (kb.visible) tryPlane(kb, kbInv, KB_W, KB_H);
+          return best;
         },
         keys: keys, typeKey: typeKey, regionsList: function () { return regions; },
         debug: function () { return { kb: kb, screen: screen, regions: regions, keys: keys, G: { KB_W: KB_W, KB_H: KB_H, KB_PX: KB_PX, KB_PY: KB_PY, SC_W: SC_W, SC_H: SC_H, SC_PX: SC_PX, SC_PY: SC_PY } }; },
@@ -3679,10 +3733,13 @@ window.PX_LOAD = (function () {
 
   const headL = new THREE.Vector3();
   function headLocal(out) {
+    if (Desk.on) { out.set(0, Desk.eye * Mon.k, 0); return out; }   // computer mode: the head is a fixed point above the feet
     const cam = renderer.xr.getCamera(camera);
     out.setFromMatrixPosition(cam.matrix);
     return out;
   }
+  // the head's pose in rig space: from the headset, or from the mouse look in computer mode
+  function camMat() { return Desk.on ? camera.matrix : renderer.xr.getCamera(camera).matrix; }
 
   /* =====================================================================
      THE BACKROOMS: a maze of yellow rooms far east of the lobby. Press A (right controller) to go there, A again to come back.
@@ -3821,6 +3878,7 @@ window.PX_LOAD = (function () {
     root.visible = true;                                        // visible at load so its shaders compile with the rest
     return {
       active: function () { return inBR; },
+      press: function () { if (!Elevator.carrying) toggle(); },   // computer mode: the B key
       takeFlag: function () { const f = tp; tp = false; return f; },
       // called every VR frame: edge-detect the A button on the right controller
       step: function () {
@@ -3946,7 +4004,7 @@ window.PX_LOAD = (function () {
   }
 
   function updateBodyFrame(dt) {
-    const e = renderer.xr.getCamera(camera).matrix.elements;
+    const e = camMat().elements;
     const fx = -e[8], fz = -e[10];
     if (fx * fx + fz * fz > 0.04) {   // skip while looking almost straight down or up
       let d = Math.atan2(-fx, -fz) - bodyYaw;
@@ -3961,7 +4019,7 @@ window.PX_LOAD = (function () {
     headG.position.copy(headL); headG.position.y -= 0.04;   // head sits 4 cm lower, which halves the visible neck
     headG.scale.setScalar(1.25 * Mon.k); bodyG.scale.setScalar(Mon.k);
     if (Mon.mon) animateMonHead(monHeadG, performance.now() / 1000, 7.3);
-    headG.quaternion.setFromRotationMatrix(renderer.xr.getCamera(camera).matrix);
+    headG.quaternion.setFromRotationMatrix(camMat());
     bodyG.position.set(headL.x, headL.y - 0.12, headL.z).addScaledVector(bFwd, -0.09);
     bodyG.rotation.order = 'YXZ';
     bodyG.rotation.y = bodyYaw;
@@ -4042,6 +4100,39 @@ window.PX_LOAD = (function () {
     h.arm.visible = true;
   }
 
+  // X (monster form): the toggle on a fresh press, then the size easing to 1.5x (and back) with reach following it. Shared by the headset and computer modes.
+  function monTick(dt, xDown, xHand) {
+    if (xDown && !formHeld) {
+      Mon.mon = !Mon.mon; Mon.target = Mon.mon ? MON_SIZE : 1;
+      if (Mon.mon && abilityT > 0) { abilityT = 0; abilityCool = CHARACTER.ability.cooldown; }   // the sprint switches off when you transform (it is back when you change back)
+      applyLocalForm(); Ambience.growl(Mon.mon); Elevator.buzz(xHand);
+    }
+    formHeld = xDown;
+    Mon.k += (Mon.target - Mon.k) * Math.min(1, 6 * dt);
+    if (Math.abs(Mon.target - Mon.k) < 0.002) Mon.k = Mon.target;
+    reach = CONFIG.reach * Mon.k;
+  }
+  // Y (sprint ability): starts on a fresh press when it is ready, counts down, then the cooldown; also the heartbeat and the red frame. Shared by both modes.
+  function abilityTick(dt, yDown, yHand) {
+    if (abilityT > 0) {
+      abilityT = Math.max(0, abilityT - dt);
+      if (abilityT <= 0) abilityCool = CHARACTER.ability.cooldown;   // the 20 s cooldown starts when the boost ends
+    } else if (abilityCool > 0) {
+      abilityCool = Math.max(0, abilityCool - dt);
+    }
+    if (yDown && !abilityHeld && !Mon.mon && abilityT <= 0 && abilityCool <= 0) { abilityT = CHARACTER.ability.duration; Elevator.buzz(yHand); }
+    abilityHeld = yDown;
+    if (abilityT > 0) {                       // fast heartbeat (164 beats a minute) while the ability is on; fades out over the last 2 s
+      abilityBeat -= dt;
+      if (abilityBeat <= 0) { abilityBeat = 60 / 164; Ambience.beat(Math.min(1, abilityT / 2)); }
+    } else {
+      abilityBeat = 0;
+    }
+    abilityGlow += ((abilityT > 0 ? 1 : 0) - abilityGlow) * Math.min(1, 14 * dt);
+    abilityOverlay.material.opacity = abilityGlow;
+    abilityOverlay.visible = abilityGlow > 0.01;
+  }
+
   function stepVR(dt) {
     headLocal(headL);
     if (calib < 30) {
@@ -4068,15 +4159,7 @@ window.PX_LOAD = (function () {
         const gp = hands[i].side === 'left' && hands[i].src && hands[i].src.gamepad;
         if (gp && gp.buttons && gp.buttons[4] && gp.buttons[4].pressed) { xDown = true; xHand = hands[i]; }
       }
-      if (xDown && !formHeld) {
-        Mon.mon = !Mon.mon; Mon.target = Mon.mon ? MON_SIZE : 1;
-        if (Mon.mon && abilityT > 0) { abilityT = 0; abilityCool = CHARACTER.ability.cooldown; }   // the sprint switches off when you transform (it is back when you change back)
-        applyLocalForm(); Ambience.growl(Mon.mon); Elevator.buzz(xHand);
-      }
-      formHeld = xDown;
-      Mon.k += (Mon.target - Mon.k) * Math.min(1, 6 * dt);
-      if (Math.abs(Mon.target - Mon.k) < 0.002) Mon.k = Mon.target;
-      reach = CONFIG.reach * Mon.k;
+      monTick(dt, xDown, xHand);
     }
     bodyEye = headL.y - floorY;
     updateBodyFrame(dt);
@@ -4087,23 +4170,7 @@ window.PX_LOAD = (function () {
         const gp = hands[i].src && hands[i].src.gamepad;
         if (hands[i].side === 'left' && gp && gp.buttons && gp.buttons[5] && gp.buttons[5].pressed) { yDown = true; yHand = hands[i]; }
       }
-      if (abilityT > 0) {
-        abilityT = Math.max(0, abilityT - dt);
-        if (abilityT <= 0) abilityCool = CHARACTER.ability.cooldown;   // the 20 s cooldown starts when the boost ends
-      } else if (abilityCool > 0) {
-        abilityCool = Math.max(0, abilityCool - dt);
-      }
-      if (yDown && !abilityHeld && !Mon.mon && abilityT <= 0 && abilityCool <= 0) { abilityT = CHARACTER.ability.duration; Elevator.buzz(yHand); }
-      abilityHeld = yDown;
-      if (abilityT > 0) {                       // fast heartbeat (164 beats a minute) while the ability is on; fades out over the last 2 s
-        abilityBeat -= dt;
-        if (abilityBeat <= 0) { abilityBeat = 60 / 164; Ambience.beat(Math.min(1, abilityT / 2)); }
-      } else {
-        abilityBeat = 0;
-      }
-      abilityGlow += ((abilityT > 0 ? 1 : 0) - abilityGlow) * Math.min(1, 14 * dt);
-      abilityOverlay.material.opacity = abilityGlow;
-      abilityOverlay.visible = abilityGlow > 0.01;
+      abilityTick(dt, yDown, yHand);
     }
     let n = 0;
     disp.set(0, 0, 0);
@@ -4224,6 +4291,345 @@ window.PX_LOAD = (function () {
   }
 
   /* =====================================================================
+     COMPUTER MODE (keyboard and mouse, for a Chromebook or any laptop)
+     The same game without a headset: the mouse looks (the pointer is captured; Esc lets go), WASD walks, Space jumps
+     (hold it against a low ledge to climb it), Q is the sprint ability, F turns you into the monster, B goes to the
+     Backrooms, and a click (left = right paw, right click = left paw) or E punches whatever is under the cross-hair:
+     the lift buttons and the console's screen and keys. It uses the same rig, body, arms, paws, monster form,
+     ability, Backrooms and multiplayer code as the headset, so friends in VR see you move, sprint and transform.
+     The world position is rig.position (your feet); the head sits at a fixed height above them, scaled by the monster size.
+     ===================================================================== */
+  const DeskMode = (function () {
+    const cvs = $('view');
+    const hud = $('deskHud'), pausePanel = $('deskPause'), crossEl = $('deskCross'), tipEl = $('deskTip');
+    const abTxt = $('deskAbTxt'), abBar = $('deskAbBar'), tagEl = $('deskTag'), keysEl = $('deskKeys');
+    const V3 = THREE.Vector3;
+    const UP = new V3(0, 1, 0);
+    const K = {};                                   // keys held, by KeyboardEvent.code
+    const L = {};                                   // keys pressed since the last frame (so a quick tap between two slow frames still counts)
+    const SENS = 0.0024, WALK = 3.4, JUMP = 4.0, LOOK_KEYS = 2.2;
+    const REACH_AIM = 1.9;                          // how far (metres, times the monster size) a paw can punch from the eye
+    let yaw = 0, pitch = 0, vy = 0, grounded = false, groundY = 0;   // groundY: where your feet last stood on something (a ledge is judged from there, so jumping does not stretch the limit)
+    let locked = false, lockFailed = false, paused = false;
+    let phase = 0, moveAmt = 0;
+    const wv = new V3();                            // horizontal velocity
+    const qCam = new THREE.Quaternion(), qRest = new THREE.Quaternion(), qAim = new THREE.Quaternion(), qOut = new THREE.Quaternion(), qTilt = new THREE.Quaternion();
+    const eul = new THREE.Euler(), mat = new THREE.Matrix4(), zero = new V3();
+    const eyeW = new V3(), dir = new V3(), tA = new V3(), tB = new V3(), restP = new V3(), aimP = new V3(), off = new V3();
+    const aim = { kind: 'air', t: 0, point: new V3(), dest: '', label: '' };
+    // one punch per paw: t < 0 means idle; 0..0.13 reaching out, 0.13..0.28 holding (this is when it presses), 0.28..0.5 coming back
+    const punch = [0, 1].map(function (i) { return { t: -1, kind: 'air', dest: '', pt: new V3(), dir: new V3(), side: i === 0 ? -1 : 1 }; });
+    let lastAb = '', lastTag = '', lastTip = '';
+
+    /* ---- small geometry helpers on the scenery boxes ---- */
+    let sLo = 0, sHi = 0;
+    function slab(oc, dc, mn, mx) {
+      if (Math.abs(dc) < 1e-9) return oc >= mn && oc <= mx;
+      let a = (mn - oc) / dc, b = (mx - oc) / dc;
+      if (a > b) { const t = a; a = b; b = t; }
+      if (a > sLo) sLo = a;
+      if (b < sHi) sHi = b;
+      return sLo <= sHi;
+    }
+    function rayBoxes(o, d, maxT) {                 // distance to the first solid box along the ray (Infinity if none within maxT)
+      let best = maxT;
+      for (let i = 0; i < solids.length; i++) {
+        const b = solids[i];
+        sLo = 0; sHi = best;
+        if (slab(o.x, d.x, b.x0, b.x1) && slab(o.y, d.y, b.y0, b.y1) && slab(o.z, d.z, b.z0, b.z1) && sLo > 0.02 && sLo < best) best = sLo;
+      }
+      return best < maxT ? best : Infinity;
+    }
+    function inSolid(x, y, z) {
+      for (let i = 0; i < solids.length; i++) {
+        const b = solids[i];
+        if (x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1 && z > b.z0 && z < b.z1) return true;
+      }
+      return false;
+    }
+
+    /* ---- what the cross-hair is on ---- */
+    function computeAim() {
+      const k = Mon.k;
+      eyeW.set(rig.position.x, rig.position.y + Desk.eye * k, rig.position.z);
+      dir.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
+      const maxT = REACH_AIM * k;
+      const tS = rayBoxes(eyeW, dir, maxT + 0.6);
+      aim.kind = 'air'; aim.dest = ''; aim.label = '';
+      let bestT = Infinity;
+      const E = Elevator;
+      if (E.levels && E.levels.lobby && E.levels.shop) {
+        const list = [[E.levels.lobby.btn, 'lobby', 'CALL THE LIFT'], [E.levels.shop.btn, 'shop', 'CALL THE LIFT'], [E.bUp, 'lobby', 'GO UP'], [E.bDn, 'shop', 'GO DOWN']];
+        for (let i = 0; i < list.length; i++) {
+          const c = list[i][0];
+          if (!c) continue;
+          tA.copy(c).sub(eyeW);
+          const tc = tA.dot(dir);
+          if (tc < 0.1 || tc > maxT) continue;
+          tB.copy(dir).multiplyScalar(tc).add(eyeW);
+          if (tB.distanceTo(c) > 0.1 + 0.2 * k) continue;   // a generous aim: the button is small
+          if (tc > tS + 0.08) continue;                      // it is behind a wall
+          if (tc < bestT) { bestT = tc; aim.kind = 'lift'; aim.dest = list[i][1]; aim.point.copy(c); aim.label = list[i][2]; aim.t = tc; }
+        }
+      }
+      const ch = MP.Console && MP.Console.rayHit ? MP.Console.rayHit(eyeW, dir, maxT) : null;
+      if (ch && ch.t < bestT && ch.t <= tS + 0.1) { bestT = ch.t; aim.kind = 'kiosk'; aim.point.copy(ch.point); aim.label = 'PRESS'; aim.t = ch.t; }
+      if (aim.kind === 'air') {
+        const t = tS <= maxT ? Math.max(0.2, tS - 0.03) : 0.95 * k;
+        aim.kind = tS <= maxT ? 'wall' : 'air';
+        aim.t = t; aim.point.copy(dir).multiplyScalar(t).add(eyeW);
+      }
+    }
+    function startPunch(i) {
+      const p = punch[i];
+      if (p.t >= 0 && p.t < 0.3) return;            // still reaching or holding
+      computeAim();
+      p.t = 0; p.kind = aim.kind; p.dest = aim.dest; p.pt.copy(aim.point); p.dir.copy(dir);
+    }
+
+    /* ---- walking, jumping, climbing and collision (same body spheres as the headset) ---- */
+    function move(dt) {
+      const k = Mon.k;
+      const fw = (K.KeyW ? 1 : 0) - (K.KeyS ? 1 : 0), sd = (K.KeyD ? 1 : 0) - (K.KeyA ? 1 : 0);
+      const sy = Math.sin(yaw), cy = Math.cos(yaw);
+      let wx = -sy * fw + cy * sd, wz = -cy * fw - sy * sd;
+      const wl = Math.hypot(wx, wz);
+      if (wl > 1) { wx /= wl; wz /= wl; }
+      const top = WALK * (curSpeed() / CHARACTER.speed) * (1 + (k - 1) * 0.4);   // the ability makes it 1.5x; the monster is a little quicker
+      if (grounded || wl > 0.01) {
+        const a = Math.min(1, (grounded ? 12 : 3) * dt);
+        wv.x += (wx * top - wv.x) * a; wv.z += (wz * top - wv.z) * a;
+      }
+      // jump, and climb a ledge: hold Space against something whose top is lower than about 1.9 body heights above where you last stood
+      if ((K.Space || L.Space) && grounded) { vy = JUMP * Math.sqrt(k); grounded = false; }
+      if (K.Space && wl > 0.1) {
+        const px = rig.position.x + (wx / wl) * 0.34 * k, pz = rig.position.z + (wz / wl) * 0.34 * k;
+        const ref = Math.min(groundY, rig.position.y);
+        if (inSolid(px, rig.position.y + 0.15 * k, pz) && !inSolid(px, ref + 1.9 * k, pz)) vy = Math.max(vy, 3.0 * Math.sqrt(k));
+      }
+      if (Elevator.carrying) vy = 0; else vy = Math.max(-30, vy - GRAV * gravMul * dt);
+      rig.position.x += wv.x * dt; rig.position.z += wv.z * dt; rig.position.y += vy * dt;
+      // body: feet, chest and head keep you out of the scenery and standing on things
+      const eye = Desk.eye * k;
+      grounded = false;
+      const sp = [[0.25 * k, 0.25 * k, true], [eye - 0.24, 0.12 * k, false], [eye, 0.15 * k, false]];
+      for (let i = 0; i < sp.length; i++) {
+        const s = sp[i];
+        tmpP.set(rig.position.x, rig.position.y + s[0], rig.position.z);
+        if (pushOut(tmpP, s[1], tmpCorr)) {
+          rig.position.add(tmpCorr);
+          if (s[2] && tmpCorr.y > 0.00001) { grounded = true; if (vy < 0) vy = 0; }
+          else if (tmpCorr.y < -0.00001 && vy > 0) vy = 0;       // bumped your head
+          const hl = Math.hypot(tmpCorr.x, tmpCorr.z);
+          if (hl > 1e-5) {                                        // slide along the wall instead of sticking to it
+            const nx = tmpCorr.x / hl, nz = tmpCorr.z / hl, vn = wv.x * nx + wv.z * nz;
+            if (vn < 0) { wv.x -= vn * nx; wv.z -= vn * nz; }
+          }
+        }
+      }
+      if (Elevator.carrying) grounded = true;
+      if (grounded) groundY = rig.position.y;
+    }
+
+    /* ---- paws and arms: swing while walking, breathe while still, punch on a click ---- */
+    function animate(dt, t) {
+      const k = Mon.k;
+      const hsp = Math.hypot(wv.x, wv.z);
+      moveAmt += ((grounded ? Math.min(1.25, hsp / 3.0) : 0.35) - moveAmt) * Math.min(1, 9 * dt);
+      phase += dt * hsp * 3.2 / (1 + (k - 1) * 0.6);
+      qCam.copy(camera.quaternion);
+      for (let i = 0; i < hands.length; i++) {
+        const h = hands[i], p = punch[i], s = p.side;
+        const ph = phase + (s > 0 ? Math.PI : 0);
+        const sw = Math.sin(ph) * moveAmt, lift = Math.max(0, Math.cos(ph)) * moveAmt;
+        // rest pose, in the view's own space (right, up, forward is -z): the paw sits low at the side of the screen
+        off.set(s * 0.25, -0.31 + 0.07 * lift + Math.sin(t * 1.6 + i * 2.1) * 0.01, -0.44 + 0.2 * sw).multiplyScalar(k);
+        restP.copy(off).applyQuaternion(qCam).add(headL);
+        eul.set(-0.5 + 0.22 * sw, -s * 0.12, -s * 0.1);
+        qTilt.setFromEuler(eul);
+        qRest.copy(qCam).multiply(qTilt);
+        // the punch
+        let e = 0;
+        h.hit = false;
+        if (p.t >= 0) {
+          p.t += dt;
+          if (p.t < 0.13) { const u = p.t / 0.13; e = u * u * (3 - 2 * u); }
+          else if (p.t < 0.28) { e = 1; h.hit = true; }
+          else if (p.t < 0.5) { const u = (p.t - 0.28) / 0.22; e = 1 - u * u * (3 - 2 * u); }
+          else { p.t = -1; }
+        }
+        if (e > 0) {
+          mat.lookAt(zero, p.dir, UP);
+          qAim.setFromRotationMatrix(mat);
+          aimP.copy(p.pt).sub(rig.position);                   // the target stays where it is in the world
+          if (p.kind === 'lift') aimP.addScaledVector(p.dir, -0.06 * k);
+          else aimP.sub(tA.set(0, 0.03, -0.12).multiplyScalar(1.05 * k).applyQuaternion(qAim));   // the finger tip lands on the point
+          off.copy(restP).lerp(aimP, e);
+          qOut.copy(qRest).slerp(qAim, e);
+        } else {
+          off.copy(restP);
+          qOut.copy(qRest);
+        }
+        h.mesh.position.copy(off);
+        h.mesh.quaternion.copy(qOut);
+        h.mesh.scale.set(s > 0 ? -1.05 * k : 1.05 * k, 1.05 * k, 1.05 * k);
+        h.mesh.visible = true;
+        // fingers: relaxed at rest, tighter when running, and a pointing finger with a closed fist behind it when punching
+        if (!h.cv) h.cv = { pointer: 0, pinky: 0, thumb: 0 };
+        const run = Math.min(1, moveAmt);
+        const tg = { pointer: (0.2 + 0.25 * run) * (1 - e), pinky: Math.min(1, 0.25 + 0.3 * run + 0.75 * e), thumb: Math.min(1, 0.15 + 0.25 * run + 0.85 * e) };
+        const fg = h.mesh.userData.fingers;
+        const kk = Math.min(1, 18 * dt);
+        for (const nm in tg) {
+          h.cv[nm] += (tg[nm] - h.cv[nm]) * kk;
+          if (fg) curlFinger(fg[nm], h.cv[nm]);
+        }
+        updateArm(h, h.mesh.position);
+      }
+    }
+
+    /* ---- the on-screen display ---- */
+    function hudUpdate() {
+      let ab, frac;
+      if (Mon.mon) { ab = 'OFF WHILE MONSTER'; frac = 0; }
+      else if (abilityT > 0) { ab = 'SPRINT ' + abilityT.toFixed(1) + 's'; frac = abilityT / CHARACTER.ability.duration; }
+      else if (abilityCool > 0) { ab = 'RECHARGING ' + Math.ceil(abilityCool) + 's'; frac = 1 - abilityCool / CHARACTER.ability.cooldown; }
+      else { ab = 'SPRINT READY'; frac = 1; }
+      if (ab !== lastAb) { lastAb = ab; abTxt.textContent = ab; }
+      abBar.style.width = Math.round(frac * 100) + '%';
+      const tag = (Mon.mon ? 'MONSTER' : '') + (Mon.mon && Backrooms.active() ? ' · ' : '') + (Backrooms.active() ? 'THE BACKROOMS' : '') + (lockFailed && !locked ? ' · HOLD RIGHT MOUSE BUTTON TO LOOK' : '');
+      if (tag !== lastTag) { lastTag = tag; tagEl.textContent = tag; }
+      computeAim();
+      const tip = aim.kind === 'lift' ? 'CLICK / E: ' + aim.label : (aim.kind === 'kiosk' ? 'CLICK / E: ' + aim.label : '');
+      if (tip !== lastTip) { lastTip = tip; tipEl.textContent = tip; crossEl.className = tip ? 'hot' : ''; }
+    }
+
+    /* ---- the mouse ---- */
+    function requestLock() {
+      try {
+        const r = cvs.requestPointerLock && cvs.requestPointerLock();
+        if (r && r.catch) r.catch(function () { lockFailed = true; });
+      } catch (e) { lockFailed = true; }
+    }
+    function pause(on) {
+      paused = on;
+      pausePanel.hidden = !on;
+      if (on) { for (const c in K) K[c] = false; for (const c in L) L[c] = false; }
+    }
+    document.addEventListener('pointerlockchange', function () {
+      const was = locked;
+      locked = document.pointerLockElement === cvs;
+      if (locked) { lockFailed = false; if (Desk.on) pause(false); }
+      else if (was && Desk.on) pause(true);                      // Esc lets go of the mouse: show the pause panel
+    });
+    document.addEventListener('pointerlockerror', function () { lockFailed = true; });
+    document.addEventListener('mousemove', function (e) {
+      if (!Desk.on || paused) return;
+      if (locked || (lockFailed && (e.buttons & 2))) {           // no pointer lock here: hold the right button and drag instead
+        const mx = Math.max(-150, Math.min(150, e.movementX || 0)), my = Math.max(-150, Math.min(150, e.movementY || 0));
+        yaw -= mx * SENS; pitch = Math.max(-1.5, Math.min(1.5, pitch - my * SENS));
+      }
+    });
+    cvs.addEventListener('mousedown', function (e) {
+      if (!Desk.on || paused) return;
+      if (!locked && !lockFailed) { requestLock(); return; }       // the first click grabs the mouse
+      if (e.button === 0) startPunch(1);
+      else if (e.button === 2 && locked) startPunch(0);
+    });
+    cvs.addEventListener('contextmenu', function (e) { if (Desk.on) e.preventDefault(); });
+
+    /* ---- the keyboard ---- */
+    const GAME = { KeyW: 1, KeyA: 1, KeyS: 1, KeyD: 1, Space: 1, KeyQ: 1, KeyY: 1, KeyF: 1, KeyX: 1, KeyE: 1, KeyB: 1, ArrowUp: 1, ArrowDown: 1, ArrowLeft: 1, ArrowRight: 1 };
+    window.addEventListener('keydown', function (e) {
+      if (!Desk.on) return;
+      if (e.code === 'Escape') {                                  // (a browser usually keeps Esc for itself while the mouse is captured; this covers the rest)
+        if (!paused) { pause(true); try { if (document.pointerLockElement === cvs) document.exitPointerLock(); } catch (err) { /* ignore */ } }
+        return;
+      }
+      if (!GAME[e.code]) return;
+      e.preventDefault();
+      if (paused) return;
+      K[e.code] = true;
+      if (!e.repeat) {
+        L[e.code] = true;
+        if (e.code === 'KeyB') Backrooms.press();                  // B: to the Backrooms and back
+        else if (e.code === 'KeyE') startPunch(1);
+      }
+    });
+    window.addEventListener('keyup', function (e) { K[e.code] = false; });
+    window.addEventListener('blur', function () { for (const c in K) K[c] = false; });
+
+    return {
+      start: function () {
+        if (Desk.on) return;
+        Ambience.start();
+        Desk.on = true;
+        menu.hidden = true;
+        hud.hidden = false;
+        floorY = 0; calib = 30;
+        Backrooms.reset();
+        Mon.mon = false; Mon.k = 1; Mon.target = 1; formHeld = false; applyLocalForm();
+        hands[0].side = 'left'; hands[1].side = 'right';
+        applyBodyColor(CONFIG.bodyColor);
+        yaw = 0; pitch = 0; vy = 0; wv.set(0, 0, 0); grounded = false; phase = 0; moveAmt = 0; groundY = rig.position.y;
+        punch.forEach(function (p) { p.t = -1; });
+        lockFailed = false; paused = false; pausePanel.hidden = true;
+        restart();
+        groundY = rig.position.y;
+        requestLock();
+        MP.onSessionStart();
+      },
+      stop: function () {
+        if (!Desk.on) return;
+        MP.onSessionEnd();
+        Desk.on = false;
+        try { if (document.pointerLockElement === cvs) document.exitPointerLock(); } catch (e) { /* ignore */ }
+        locked = false; paused = false;
+        for (const c in K) K[c] = false;
+        bodyG.visible = false; headG.visible = false; neckM.visible = false;
+        hands.forEach(function (h) { h.mesh.visible = false; h.arm.visible = false; h.hit = false; h.side = ''; h.has = false; });
+        camera.position.set(0, 1.6, 0);
+        camera.rotation.set(0, 0, 0);
+        Backrooms.reset();
+        Ambience.stop();
+        hud.hidden = true; pausePanel.hidden = true;
+        menu.hidden = false;
+      },
+      resume: function () { pause(false); lockFailed = false; requestLock(); },
+      press: function (code) { K[code] = true; },
+      release: function (code) { K[code] = false; },
+      punchWith: startPunch,
+      look: function (y, p) { yaw = y; pitch = p; wv.set(0, 0, 0); vy = 0; groundY = rig.position.y; },   // (also stops any movement: used by the tests to place the camera)
+      peek: function () { return { yaw: yaw, pitch: pitch, vy: vy, grounded: grounded, wv: wv.clone(), aim: { kind: aim.kind, dest: aim.dest, t: aim.t }, paused: paused, locked: locked, lockFailed: lockFailed }; },
+      step: function (dt, t) {
+        if (paused) return;
+        if (K.ArrowLeft) yaw += LOOK_KEYS * dt;
+        if (K.ArrowRight) yaw -= LOOK_KEYS * dt;
+        if (K.ArrowUp) pitch = Math.min(1.5, pitch + 1.6 * dt);
+        if (K.ArrowDown) pitch = Math.max(-1.5, pitch - 1.6 * dt);
+        monTick(dt, !!(K.KeyF || K.KeyX || L.KeyF || L.KeyX), hands[0]);
+        move(dt);
+        headLocal(headL);
+        camera.position.copy(headL);
+        camera.rotation.set(pitch, yaw, 0);
+        camera.updateMatrix();
+        bodyEye = headL.y - floorY;
+        updateBodyFrame(dt);
+        abilityTick(dt, !!(K.KeyQ || K.KeyY || L.KeyQ || L.KeyY), hands[0]);
+        animate(dt, t);
+        hudUpdate();
+        for (const c in L) L[c] = false;
+        Ambience.music(Backrooms.active() ? 0 : Math.max(0, Math.min(1, (rig.position.y + 6) / 3)));
+        Ambience.buzz(Backrooms.active() ? 1 : 0);
+        Ambience.rasp(Mon.mon ? 1 : 0);
+      }
+    };
+  })();
+  $('enterDesk').addEventListener('click', function () { DeskMode.start(); });
+  $('deskResume').addEventListener('click', function () { DeskMode.resume(); });
+  $('deskQuit').addEventListener('click', function () { DeskMode.stop(); });
+
+  /* =====================================================================
      VR ENTRY AND MAIN LOOP
      ===================================================================== */
   async function enterVR() {
@@ -4270,13 +4676,13 @@ window.PX_LOAD = (function () {
         vrBtn.disabled = false;
         xrNote.textContent = 'Headset ready. Clear some space, then press Enter VR.';
       } else {
-        xrNote.textContent = 'No VR headset found in this view. On a Quest, open this page directly in the Meta Quest Browser.';
+        xrNote.textContent = 'No VR headset found here. You can still play with the keyboard and mouse: press Play on computer. (On a Quest, open this page directly in the Meta Quest Browser.)';
       }
     }).catch(function () {
-      xrNote.textContent = 'VR is not available in this view. Open this page in a VR browser.';
+      xrNote.textContent = 'VR is not available in this view. You can still play with the keyboard and mouse: press Play on computer.';
     });
   } else {
-    xrNote.textContent = 'This browser has no WebXR support. This game is VR only.';
+    xrNote.textContent = 'This browser has no VR support. You can play with the keyboard and mouse: press Play on computer.';
   }
 
   function resize() {
@@ -4295,22 +4701,23 @@ window.PX_LOAD = (function () {
   if (window.PX_LOAD) window.PX_LOAD.mark('script');
   let last = 0, wasPresenting = null;
   // test hook: only with ?debug in the address
-  try { if (/[?&]debug\b/.test(location.search)) window.__protex = { MP: MP, hands: hands, rig: rig, camera: camera, scene: scene, THREE: THREE, headL: headL }; } catch (e) { /* ignore */ }
+  try { if (/[?&]debug\b/.test(location.search)) window.__protex = { MP: MP, hands: hands, rig: rig, camera: camera, scene: scene, THREE: THREE, headL: headL, Desk: Desk, DeskMode: DeskMode, Mon: Mon, Elevator: Elevator, Backrooms: Backrooms, solids: solids, ab: function () { return [abilityT, abilityCool]; } }; } catch (e) { /* ignore */ }
   renderer.setAnimationLoop(function (now) {
     const dt = last ? Math.min((now - last) / 1000, 1 / 30) : 1 / 60;
     last = now;
     const t = now / 1000;
     const presenting = !!renderer.xr.isPresenting;
-    if (presenting !== wasPresenting) {
-      wasPresenting = presenting;
-      Facility.setCutaway(!presenting);   // menu view looks into the room from above
-      scene.fog = presenting ? fog : null;
+    const playing = presenting || Desk.on;   // in a headset, or playing with the keyboard and mouse
+    if (playing !== wasPresenting) {
+      wasPresenting = playing;
+      Facility.setCutaway(!playing);   // menu view looks into the room from above
+      scene.fog = playing ? fog : null;
     }
     Facility.update(t, dt);
     Backrooms.update(t);
     let cam = camera;
-    if (presenting) {
-      stepVR(dt);
+    if (playing) {
+      if (presenting) stepVR(dt); else DeskMode.step(dt, t);
       const B = LOBBY.bounds;
       if (!Backrooms.active() && (rig.position.y + floorY < -12 || Math.abs(rig.position.x) > B.x1 + 8 || Math.abs(rig.position.z) > B.z1 + 8)) respawn();
     } else {
@@ -4318,7 +4725,7 @@ window.PX_LOAD = (function () {
       menuCam.lookAt(0, 0.5, 0);
       cam = menuCam;
     }
-    MP.update(t, dt, presenting);
+    MP.update(t, dt, playing);
     renderer.render(scene, cam);
     if (window.PX_LOAD) window.PX_LOAD.frame();
   });
