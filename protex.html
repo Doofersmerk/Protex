@@ -434,7 +434,7 @@ window.PX_LOAD = (function () {
 
   // Red vignette around the view while the speed ability is on: a head-locked frame 1 m in front of the eyes, wider than the view so only its outer fade shows,
   // drawn on top of everything, fading in and out. (The mirror's camera skips it.)
-  let abilityGlow = 0;
+  let abilityGlow = 0, rageTint = 0;                                   // rageTint: 0..1, how far the frame has darkened for the rage
   const abilityOverlay = (function () {
     // a vignette: clear in the middle, fading to red toward the edges of the view
     const cv = document.createElement('canvas'); cv.width = 256; cv.height = 224;
@@ -8206,6 +8206,8 @@ window.PX_LOAD = (function () {
     }
     abilityGlow += (((abilityT > 0 || rageT > 0) ? 1 : 0) - abilityGlow) * Math.min(1, 14 * dt);
     abilityOverlay.material.opacity = abilityGlow;
+    rageTint += ((rageT > 0 ? 1 : 0) - rageTint) * Math.min(1, 6 * dt);
+    { const c = abilityOverlay.material.color; if (c && c.setRGB) c.setRGB(1 - 0.5 * rageTint, 1 - 0.85 * rageTint, 1 - 0.85 * rageTint); }   // the sprint's bright red, or the rage's dark blood red (the texture is multiplied by this)
     abilityOverlay.visible = abilityGlow > 0.01;
   }
 
