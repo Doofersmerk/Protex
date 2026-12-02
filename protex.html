@@ -3127,7 +3127,7 @@ window.PX_LOAD = (function () {
     }
     function sub(a, S, seg, K) {
       const g = GRAV * CONFIG.gravity * FIX * FIX;
-      integrate(a.e, a.pe, g, 0.975); integrate(a.w, a.pw, g, 0.975);       // (damping: a little stiffer than before)
+      integrate(a.e, a.pe, g, 0.982); integrate(a.w, a.pw, g, 0.982);       // (damping: a little stiffer than before)
       for (let it = 0; it < 4; it++) {
         TA.copy(a.e).sub(S); let l = TA.length() || 1e-6; a.e.copy(S).addScaledVector(TA, seg / l);                    // the shoulder is pinned: the elbow stays one bone away from it
         TA.copy(a.w).sub(a.e); l = TA.length() || 1e-6; const d = (l - seg) / l * 0.5; a.e.addScaledVector(TA, d); a.w.addScaledVector(TA, -d);   // the forearm keeps its length
@@ -3157,54 +3157,63 @@ window.PX_LOAD = (function () {
       while (n-- > 0) { o[vkey] += (-k * (o[key] - target) - c * o[vkey]) * h; o[key] += o[vkey] * h; }
     }
     // the torso and the head. State in lm: C = the chest (top of the torso), Hp = the hips (bottom), Hd = the head, each with its previous point (verlet); qb = the torso's turn, qh = the head's.
+    // a turn from three perpendicular axes (the columns of the rotation matrix)
+    function basisQ(x, y, z, q) {
+      const m11 = x.x, m21 = x.y, m31 = x.z, m12 = y.x, m22 = y.y, m32 = y.z, m13 = z.x, m23 = z.y, m33 = z.z, tr = m11 + m22 + m33;
+      if (tr > 0) { const s = 0.5 / Math.sqrt(tr + 1); q.set((m32 - m23) * s, (m13 - m31) * s, (m21 - m12) * s, 0.25 / s); }
+      else if (m11 > m22 && m11 > m33) { const s = 2 * Math.sqrt(1 + m11 - m22 - m33); q.set(0.25 * s, (m12 + m21) / s, (m13 + m31) / s, (m32 - m23) / s); }
+      else if (m22 > m33) { const s = 2 * Math.sqrt(1 + m22 - m11 - m33); q.set((m12 + m21) / s, 0.25 * s, (m23 + m32) / s, (m13 - m31) / s); }
+      else { const s = 2 * Math.sqrt(1 + m33 - m11 - m22); q.set((m13 + m31) / s, (m23 + m32) / s, 0.25 * s, (m21 - m12) / s); }
+      return q;
+    }
     const QT = new THREE.Quaternion(), EU = new THREE.Euler(), UP = new THREE.Vector3(0, 1, 0), DN = new THREE.Vector3(0, -1, 0), BF = new THREE.Vector3(0, 0, -1), TD = new THREE.Vector3(), TB = new THREE.Vector3();
     function ragSub(lm, P, K) {
       const g = GRAV * CONFIG.gravity * FIX * FIX;
-      integrate(lm.C, lm.pC, g, 0.985); integrate(lm.Hp, lm.pHp, g, 0.99); integrate(lm.Hd, lm.pHd, g, 0.992);
-      TA.set(P.x, P.y - 0.17 * K, P.z); lm.C.lerp(TA, 1 - Math.exp(-14 * FIX));                                      // the chest follows where the player's body really is (thrown, carried, lying)
-      const spine = 0.475 * K, neck = 0.14 * K;
+      integrate(lm.C, lm.pC, g, 0.985); integrate(lm.Hp, lm.pHp, g, 0.975); integrate(lm.Hd, lm.pHd, g, 0.985); integrate(lm.Sd, lm.pSd, g, 0.975);
+      TA.set(P.x, P.y - 0.17 * K, P.z); TD.copy(TA).sub(lm.C).multiplyScalar(1 - Math.exp(-14 * FIX)); lm.C.add(TD); lm.Hp.addScaledVector(TD, 0.8); lm.Sd.addScaledVector(TD, 0.8); lm.Hd.addScaledVector(TD, 0.9);                                      // the chest follows where the player's body really is (thrown, carried, lying)
+      const spine = 0.475 * K, neck = 0.14 * K, side = 0.2 * K, diag = Math.hypot(0.2, 0.475) * K;
       for (let it = 0; it < 4; it++) {
         TA.copy(lm.Hp).sub(lm.C); let l = TA.length() || 1e-6; let d = (l - spine) / l; lm.Hp.addScaledVector(TA, -d * 0.8); lm.C.addScaledVector(TA, d * 0.2);        // the spine keeps its length
         TA.copy(lm.Hd).sub(lm.C); l = TA.length() || 1e-6; d = (l - neck) / l; lm.Hd.addScaledVector(TA, -d * 0.85); lm.C.addScaledVector(TA, d * 0.15);              // so does the neck
+        TA.copy(lm.Sd).sub(lm.C); l = TA.length() || 1e-6; d = (l - side) / l; lm.Sd.addScaledVector(TA, -d * 0.6); lm.C.addScaledVector(TA, d * 0.4);                // the third point, out at the chest's side: it makes the torso a rigid body that can roll and twist
+        TA.copy(lm.Sd).sub(lm.Hp); l = TA.length() || 1e-6; d = (l - diag) / l; lm.Sd.addScaledVector(TA, -d * 0.5); lm.Hp.addScaledVector(TA, d * 0.5);
       }
       if (pushOut(lm.C, 0.17 * K, TC)) { lm.C.add(TC); lm.pC.lerp(lm.C, 0.3); }
       if (pushOut(lm.Hp, 0.15 * K, TC)) { lm.Hp.add(TC); lm.pHp.lerp(lm.Hp, 0.4); }
       if (pushOut(lm.Hd, 0.24 * K, TC)) { lm.Hd.add(TC); lm.pHd.lerp(lm.Hd, 0.45); }
+      if (pushOut(lm.Sd, 0.13 * K, TC)) { lm.Sd.add(TC); lm.pSd.lerp(lm.Sd, 0.4); }
     }
     function rag(lm, P, yaw, lean, K, dt) {
       if (!lm.rok) {                                                   // it starts from the standing pose, moving the way the head was moving
         const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
         lm.C.set(P.x - fx * 0.09, P.y - 0.12, P.z - fz * 0.09);
         lm.qb.setFromEuler(EU.set(lean, yaw, 0, 'YXZ'));
-        lm.Hp.set(0, -0.475 * K, 0).applyQuaternion(lm.qb).add(lm.C);
+        lm.Hp.set(0, -0.475 * K, 0).applyQuaternion(lm.qb).add(lm.C); lm.Sd.set(0.2 * K, 0, 0).applyQuaternion(lm.qb).add(lm.C);
         lm.Hd.set(P.x, P.y - 0.04, P.z);
         const v = FIX; lm.pC.set(lm.C.x - lm.vx * v, lm.C.y - lm.vy * v, lm.C.z - lm.vz * v);
-        lm.pHp.set(lm.Hp.x - lm.vx * v, lm.Hp.y - lm.vy * v, lm.Hp.z - lm.vz * v); lm.pHd.set(lm.Hd.x - lm.vx * v, lm.Hd.y - lm.vy * v, lm.Hd.z - lm.vz * v);
-        lm.qh.setFromEuler(EU.set(0, yaw, 0, 'YXZ')); lm.racc = 0; lm.rok = true;
+        lm.pHp.set(lm.Hp.x - lm.vx * v, lm.Hp.y - lm.vy * v, lm.Hp.z - lm.vz * v); lm.pSd.set(lm.Sd.x - lm.vx * v, lm.Sd.y - lm.vy * v, lm.Sd.z - lm.vz * v); lm.pHd.set(lm.Hd.x - lm.vx * v, lm.Hd.y - lm.vy * v, lm.Hd.z - lm.vz * v);
+        lm.qh.copy(lm.qb); lm.racc = 0; lm.rok = true;
       }
       lm.racc = Math.min(0.1, lm.racc + dt);
       while (lm.racc >= FIX) { lm.racc -= FIX; ragSub(lm, P, K); }
-      // the torso points along the spine (turned the shortest way from where it was, so it does not twist), and rolls belly-down as it settles
-      TD.copy(lm.Hp).sub(lm.C); if (TD.lengthSq() < 1e-8) TD.set(0, -1, 0); TD.normalize();
-      TB.copy(DN).applyQuaternion(lm.qb);
-      QT.setFromUnitVectors(TB, TD); lm.qb.premultiply(QT);
-      BF.set(0, 0, -1).applyQuaternion(lm.qb);
-      TB.set(0, -1, 0).addScaledVector(TD, TD.y);                    // straight down, but flat to the spine
-      if (TB.lengthSq() > 0.1) {
-        TB.normalize();
-        let ang = Math.acos(Math.max(-1, Math.min(1, BF.dot(TB))));
-        if (TD.dot(TA.crossVectors(BF, TB)) < 0) ang = -ang;
-        QT.setFromAxisAngle(TD, ang * (1 - Math.exp(-3 * dt)) * Math.min(1, TB.lengthSq() * 3)); lm.qb.premultiply(QT);
-      }
-      lm.qb.normalize();
-      // the head turns along the neck (the face goes with it)
+      // the torso's turn comes straight from the three points (chest, hips, side): the spine gives "up", the side point gives "right", so it rolls and twists as a rigid body
+      TD.copy(lm.C).sub(lm.Hp); if (TD.lengthSq() < 1e-8) TD.set(0, 1, 0); TD.normalize();              // up along the torso
+      TB.copy(lm.Sd).sub(lm.C); TB.addScaledVector(TD, -TB.dot(TD));                                      // right, flat to the spine
+      if (TB.lengthSq() < 1e-6) TB.set(1, 0, 0).applyQuaternion(lm.qb).addScaledVector(TD, 0);
+      TB.addScaledVector(TD, -TB.dot(TD)).normalize();
+      TA.crossVectors(TB, TD);                                                                              // back (the front is -z)
+      basisQ(TB, TD, TA, QT);
+      if (QT.dot(lm.qb) < 0) { QT.x = -QT.x; QT.y = -QT.y; QT.z = -QT.z; QT.w = -QT.w; }
+      lm.qb.slerp(QT, 1 - Math.exp(-40 * dt)).normalize();
+      // the head turns with the torso, and leans along the neck
       TB.copy(lm.Hd).sub(lm.C); if (TB.lengthSq() < 1e-8) TB.set(0, 1, 0); TB.normalize();
-      QT.setFromUnitVectors(UP, TB); lm.qh.setFromEuler(EU.set(0, yaw, 0, 'YXZ')); lm.qh.premultiply(QT);
+      TA.set(0, 1, 0).applyQuaternion(lm.qb);
+      QT.setFromUnitVectors(TA, TB); lm.qh.copy(lm.qb).premultiply(QT);
     }
     // where a shoulder is on the torso (side -1 left, +1 right)
     function shoulder(lm, side, K, out) { return out.set(side * 0.15 * K, -0.1 * K, 0).applyQuaternion(lm.qb).add(lm.C); }
     function make() {
-      return { C: new THREE.Vector3(), Hp: new THREE.Vector3(), Hd: new THREE.Vector3(), pC: new THREE.Vector3(), pHp: new THREE.Vector3(), pHd: new THREE.Vector3(), qb: new THREE.Quaternion(), qh: new THREE.Quaternion(), rok: false, racc: 0, w: 0, t: undefined, arms: [arm(), arm()], px: 0, py: 0, pz: 0, pOk: false, vx: 0, vy: 0, vz: 0, lp: 0, lpv: 0, lr: 0, lrv: 0, bp: 0, bpv: 0, br: 0, brv: 0 };
+      return { C: new THREE.Vector3(), Hp: new THREE.Vector3(), Hd: new THREE.Vector3(), Sd: new THREE.Vector3(), pC: new THREE.Vector3(), pHp: new THREE.Vector3(), pHd: new THREE.Vector3(), pSd: new THREE.Vector3(), qb: new THREE.Quaternion(), qh: new THREE.Quaternion(), rok: false, racc: 0, w: 0, t: undefined, arms: [arm(), arm()], px: 0, py: 0, pz: 0, pOk: false, vx: 0, vy: 0, vz: 0, lp: 0, lpv: 0, lr: 0, lrv: 0, bp: 0, bpv: 0, br: 0, brv: 0 };
     }
     return { arm: arm, init: init, step: step, paw: paw, spring: spring, make: make, rag: rag, shoulder: shoulder };
   })();
