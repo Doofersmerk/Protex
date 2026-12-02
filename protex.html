@@ -3114,6 +3114,52 @@ window.PX_LOAD = (function () {
     out.set(x - p.x, y - p.y, z - p.z);
     return any;
   }
+  /* LIMP: soft-body limbs for the knocked out and the dead. A limb is a chain of points (shoulder pinned, elbow, wrist) moved by verlet integration at a fixed 90 Hz: each point keeps
+     its own motion (a little damped), gravity pulls it down, the bones keep their length, and it is pushed out of the world's collision boxes (and loses most of its speed when it
+     touches one, so it slides and settles). Springs do the same for the loose head and the tumbling body. */
+  const Limp = (function () {
+    const FIX = 1 / 90, TC = new THREE.Vector3(), TA = new THREE.Vector3(), QZ = new THREE.Vector3(0, 0, -1);
+    function arm() { return { e: new THREE.Vector3(), w: new THREE.Vector3(), pe: new THREE.Vector3(), pw: new THREE.Vector3(), ok: false, acc: 0, touch: 0 }; }
+    function init(a, E, W) { a.e.copy(E); a.pe.copy(E); a.w.copy(W); a.pw.copy(W); a.ok = true; a.acc = 0; a.touch = 0; }
+    function integrate(p, pr, g, damp) {
+      const vx = (p.x - pr.x) * damp, vy = (p.y - pr.y) * damp, vz = (p.z - pr.z) * damp;
+      pr.copy(p); p.x += vx; p.y += vy - g; p.z += vz;
+    }
+    function sub(a, S, seg, K) {
+      const g = GRAV * CONFIG.gravity * FIX * FIX;
+      integrate(a.e, a.pe, g, 0.992); integrate(a.w, a.pw, g, 0.992);
+      for (let it = 0; it < 4; it++) {
+        TA.copy(a.e).sub(S); let l = TA.length() || 1e-6; a.e.copy(S).addScaledVector(TA, seg / l);                    // the shoulder is pinned: the elbow stays one bone away from it
+        TA.copy(a.w).sub(a.e); l = TA.length() || 1e-6; const d = (l - seg) / l * 0.5; a.e.addScaledVector(TA, d); a.w.addScaledVector(TA, -d);   // the forearm keeps its length
+      }
+      a.touch = 0;
+      const pts = [a.e, a.w], prs = [a.pe, a.pw];
+      for (let i = 0; i < 2; i++) {
+        if (pushOut(pts[i], 0.05 * K, TC)) { pts[i].add(TC); prs[i].lerp(pts[i], 0.45); a.touch = 1; }                     // resting on something: most of the speed is lost, it slides and settles
+      }
+    }
+    // one frame: S = the shoulder in the world, seg = the length of each bone
+    function step(a, S, seg, K, dt) {
+      a.acc = Math.min(0.1, a.acc + dt);
+      while (a.acc >= FIX) { a.acc -= FIX; sub(a, S, seg, K); }
+    }
+    // the paw that goes with the chain: its centre is a little past the wrist along the forearm, pointing the way the forearm does
+    function paw(a, pos, q) {
+      TA.copy(a.w).sub(a.e); const l = TA.length() || 1e-6; TA.multiplyScalar(1 / l);
+      pos.copy(a.w).addScaledVector(TA, 0.06);
+      q.setFromUnitVectors(QZ, TA);
+    }
+    // a damped spring with a target (used for the head and the body): v += (-k (x - target) - c v) dt
+    function spring(o, key, vkey, target, k, c, dt) {
+      let n = Math.min(6, Math.ceil(dt / (1 / 60)));
+      const h = dt / (n || 1);
+      while (n-- > 0) { o[vkey] += (-k * (o[key] - target) - c * o[vkey]) * h; o[key] += o[vkey] * h; }
+    }
+    function make() {
+      return { w: 0, t: undefined, arms: [arm(), arm()], px: 0, py: 0, pz: 0, pOk: false, vx: 0, vy: 0, vz: 0, lp: 0, lpv: 0, lr: 0, lrv: 0, bp: 0, bpv: 0, br: 0, brv: 0 };
+    }
+    return { arm: arm, init: init, step: step, paw: paw, spring: spring, make: make };
+  })();
   // slide the velocity along a surface we were pushed away from
   function slideVel(cv) {
     const len = cv.length();
@@ -4522,7 +4568,7 @@ window.PX_LOAD = (function () {
     /* ---------------- other players ---------------- */
     const Avatars = (function () {
       const map = new Map();                       // id -> { info, buf: [{t, s}], av }
-      const tmpQ = new THREE.Quaternion(), tmpQ2 = new THREE.Quaternion(), tmpV = new THREE.Vector3(), plV = new THREE.Vector3(), plO = new THREE.Vector3(), stD = new THREE.Vector3();
+      const tmpE = new THREE.Euler(), tmpQ = new THREE.Quaternion(), tmpQ2 = new THREE.Quaternion(), tmpV = new THREE.Vector3(), plV = new THREE.Vector3(), plO = new THREE.Vector3(), stD = new THREE.Vector3();
       const sm = new Array(33);
       function nameTag(name, color) {
         const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64;
@@ -4775,7 +4821,27 @@ window.PX_LOAD = (function () {
         const yaw = s[21];
         const fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
         const rg = (s[29] | 0) & 192;
-        if (rg) { av.body.position.set(P.x, P.y - 0.08, P.z); av.body.rotation.y = yaw; av.body.rotation.x = -1.5; av.body.rotation.z = (rg & 128) ? 0.5 : 0.2; }   // knocked out or dead: lying face down behind the head
+        // LIMP: how limp this fox is right now (0 standing .. 1 knocked out or dead) and how its head and body move
+        const lm = av.lm || (av.lm = Limp.make());
+        {
+          const dtL = lm.t === undefined ? 0 : Math.min(0.1, Math.max(0, t - lm.t)); lm.t = t;
+          lm.w += ((rg ? 1 : 0) - lm.w) * (1 - Math.exp(-(rg ? 16 : 5) * dtL));
+          if (!rg && lm.w < 0.004) { lm.w = 0; lm.arms[0].ok = lm.arms[1].ok = false; lm.pOk = false; lm.lp = lm.lpv = lm.lr = lm.lrv = lm.bp = lm.bpv = lm.br = lm.brv = 0; }
+          if (lm.w > 0) {
+            if (lm.pOk && dtL > 0) {                                   // how fast the head is moving (smoothed): it drives the tumble and the loll
+              const a = Math.min(1, 12 * dtL);
+              lm.vx += ((P.x - lm.px) / dtL - lm.vx) * a; lm.vy += ((P.y - lm.py) / dtL - lm.vy) * a; lm.vz += ((P.z - lm.pz) / dtL - lm.vz) * a;
+            }
+            lm.px = P.x; lm.py = P.y; lm.pz = P.z; lm.pOk = true;
+            const side = lm.vx * Math.cos(yaw) - lm.vz * Math.sin(yaw);
+            Limp.spring(lm, 'bp', 'bpv', Math.max(-0.45, Math.min(0.45, lm.vy * 0.09)), 70, 7, dtL);            // the body swings with how it is flying: up and down
+            Limp.spring(lm, 'br', 'brv', Math.max(-0.45, Math.min(0.45, -side * 0.08)), 70, 7, dtL);            // and sideways
+            Limp.spring(lm, 'lp', 'lpv', 0.5 + Math.max(-0.6, Math.min(0.6, -lm.vy * 0.07)), 55, 4.5, dtL);     // the head hangs (chin down) and lolls
+            Limp.spring(lm, 'lr', 'lrv', Math.max(-0.7, Math.min(0.7, side * 0.1)), 55, 4.5, dtL);
+          }
+        }
+        if (lm.w > 0) { av.head.quaternion.multiply(tmpQ.setFromEuler(tmpE.set(lm.lp * lm.w, 0, lm.lr * lm.w))); }
+        if (rg) { av.body.position.set(P.x, P.y - 0.08, P.z); av.body.rotation.y = yaw; av.body.rotation.x = -1.5 + lm.bp; av.body.rotation.z = ((rg & 128) ? 0.5 : 0.2) + lm.br; }   // knocked out or dead: lying face down behind the head
         else { av.body.position.set(P.x - fx * 0.09, P.y - 0.12, P.z - fz * 0.09); av.body.rotation.y = yaw; av.body.rotation.x = s[22]; av.body.rotation.z = 0; }
         // being pulled apart by a monster: the arm it grips (or, for the head, the whole body) is drawn at the monster's free paw, so the arm (or neck) stretches
         {
@@ -4804,11 +4870,13 @@ window.PX_LOAD = (function () {
         av.sh[2].copy(nkA); av.sd[2].set(0, 1, 0); av.tp[2].copy(nkA);
         av.stumps[2].visible = headOff; if (headOff) { av.stumps[2].position.copy(nkA); av.stumps[2].scale.setScalar(K); }
         // arms and paws (slot 0 = left hand, slot 1 = right hand)
+        let limpW = 0; const tmpV2 = limpV2, tmpV3 = limpV3;
         for (let i = 0; i < 2; i++) {
           const o = i === 0 ? 7 : 14, side = i === 0 ? -1 : 1, h = av.hs[i];
           const lost = !!(fl & (512 << i)), pulled = !lost && av.plK === i + 1 && av.plW > 0;
           let vis = !lost && !!(((s[29] | 0) >> (1 + i)) & 1);
           if (pulled) vis = true;
+          if (lm.w > 0.01 && !lost) vis = true;                                // (a limp arm is always there to hang)
           h.mesh.visible = vis; h.arm.visible = vis;
           av.sh[i].set(av.body.position.x + rx * side * 0.15 * K, av.body.position.y - 0.1 * K, av.body.position.z + rz * side * 0.15 * K);   // the shoulder, where the arm is (or was)
           av.sd[i].set(rx * side, -0.25, rz * side).normalize();
@@ -4822,9 +4890,24 @@ window.PX_LOAD = (function () {
           h.mesh.scale.set(side === 1 ? -1.05 * K : 1.05 * K, 1.05 * K, 1.05 * K);
           const c0 = i === 0 ? 23 : 26, cu = h.mesh.userData.cur, fg = h.mesh.userData.fingers;
           cu.pointer = s[c0]; cu.pinky = s[c0 + 1]; cu.thumb = s[c0 + 2];
+          let limpE = null;
+          if (lm.w > 0) {                                                    // LIMP: the paw and elbow come from the chain, blended in as the fox goes limp (and out as it gets up)
+            const a = lm.arms[i];
+            if (!a.ok) {
+              tmpV2.set(0, 0, 1).applyQuaternion(h.mesh.quaternion).multiplyScalar(0.06).add(h.mesh.position);        // the wrist as posed
+              tmpV3.copy(av.sh[i]).add(tmpV2).multiplyScalar(0.5); tmpV3.y -= 0.1 * K;
+              Limp.init(a, tmpV3, tmpV2);
+            }
+            Limp.step(a, av.sh[i], 0.36 * K, K, Math.min(0.1, Math.max(0, t - (av.lmT === undefined ? t : av.lmT))));
+            Limp.paw(a, tmpV2, tmpQ2);
+            h.mesh.position.lerp(tmpV2, lm.w); h.mesh.quaternion.slerp(tmpQ2, lm.w);
+            cu.pointer += (0.3 - cu.pointer) * lm.w; cu.pinky += (0.3 - cu.pinky) * lm.w; cu.thumb += (0.25 - cu.thumb) * lm.w;     // the fingers go slack
+            limpE = a.e; limpW = lm.w;
+          }
           curlFinger(fg.pointer, cu.pointer); curlFinger(fg.pinky, cu.pinky); curlFinger(fg.thumb, cu.thumb);
-          poseArm(h, h.mesh.position, side, av.body.position, rx, rz, fx, fz, K);
+          poseArm(h, h.mesh.position, side, av.body.position, rx, rz, fx, fz, K, limpE, limpW);
         }
+        av.lmT = t;
         carryRemote(av, Math.floor((s[32] | 0) / 1000), t);
         av.tag.position.set(s[0], s[1] + (headOff ? 0.12 : 0.36) * K, s[2]);
         const nSt = Math.min(5, ((fl & 512) ? 2 : 0) + ((fl & 1024) ? 2 : 0) + (headOff ? 3 : 0));       // blood on the chest
@@ -4834,7 +4917,8 @@ window.PX_LOAD = (function () {
     })();
 
     // two-bone arm for a remote player (the same shape as your own arm, but it needs no hitboxes)
-    function poseArm(h, H, side, bodyPos, rx, rz, fx, fz, K) {
+    const limpV2 = new THREE.Vector3(), limpV3 = new THREE.Vector3();
+    function poseArm(h, H, side, bodyPos, rx, rz, fx, fz, K, limpE, limpW) {
       K = K || 1;
       const u = h.arm.userData;
       aS.set(bodyPos.x + rx * side * 0.15 * K, bodyPos.y - 0.1 * K, bodyPos.z + rz * side * 0.15 * K);
@@ -4851,6 +4935,7 @@ window.PX_LOAD = (function () {
         aPole.normalize();
         aEl.copy(aS).addScaledVector(aDir, a).addScaledVector(aPole, hh);
       }
+      if (limpE) aEl.lerp(limpE, limpW);                                // a limp arm: the elbow is where the physics put it
       aWr.set(0, 0, 1).applyQuaternion(h.mesh.quaternion).multiplyScalar(0.06).add(H);
       layArm(u, aS, aEl, aWr, K);
     }
@@ -8407,7 +8492,7 @@ window.PX_LOAD = (function () {
     let xTear = false;                              // X was pressed to tear off an arm (not to change form): it is ignored for the form until it is let go
     let gArm = false, gT = 0;                       // G was pressed: grab the fox you are aiming at (it keeps trying for a moment, so a slightly early press still works)
     const qCam = new THREE.Quaternion(), qRest = new THREE.Quaternion(), qAim = new THREE.Quaternion(), qOut = new THREE.Quaternion(), qTilt = new THREE.Quaternion();
-    const eul = new THREE.Euler(), mat = new THREE.Matrix4(), zero = new V3();
+    const eul = new THREE.Euler(), mat = new THREE.Matrix4(), zero = new V3(), limpL = [Limp.arm(), Limp.arm()], qLimp = new THREE.Quaternion();
     const eyeW = new V3(), dir = new V3(), tA = new V3(), tB = new V3(), restP = new V3(), aimP = new V3(), off = new V3();
     const aim = { kind: 'air', t: 0, point: new V3(), dest: '', label: '', part: null };
     // one punch per paw: t < 0 means idle; 0..0.13 reaching out, 0.13..0.28 holding (this is when it presses), 0.28..0.5 coming back
@@ -8691,6 +8776,21 @@ window.PX_LOAD = (function () {
         }
         h.mesh.position.copy(off);
         h.mesh.quaternion.copy(qOut);
+        // LIMP: knocked out or dead, the paws hang and swing from the shoulders instead of staying at the side of the view
+        {
+          const a = limpL[i];
+          if (Rag.f > 0.002) {
+            aS.copy(bodyG.position).addScaledVector(bRight, s * 0.15 * k); aS.y -= 0.1 * k; aS.add(rig.position);        // the shoulder, in the world
+            if (!a.ok) {
+              tA.set(0, 0, 1).applyQuaternion(qOut).multiplyScalar(0.06).add(off).add(rig.position);                         // the wrist as posed
+              tB.copy(aS).add(tA).multiplyScalar(0.5); tB.y -= 0.1 * k;
+              Limp.init(a, tB, tA);
+            }
+            Limp.step(a, aS, 0.3 * reach, k, dt);
+            Limp.paw(a, tA, qLimp); tA.sub(rig.position);
+            h.mesh.position.lerp(tA, Rag.f); h.mesh.quaternion.slerp(qLimp, Rag.f);
+          } else a.ok = false;
+        }
         h.mesh.scale.set(s > 0 ? -1.05 * k : 1.05 * k, 1.05 * k, 1.05 * k);
         h.mesh.visible = true;
         // fingers: relaxed at rest, tighter when running, and a pointing finger with a closed fist behind it when punching
@@ -9174,7 +9274,7 @@ window.PX_LOAD = (function () {
   if (window.PX_LOAD) window.PX_LOAD.mark('script');
   let last = 0, wasPresenting = null;
   // test hook: only with ?debug in the address
-  try { if (/[?&]debug\b/.test(location.search)) window.__protex = { Rage: { t: function () { return rageT; }, cool: function () { return rageCool; }, m: rageM, set: function (a, b) { rageT = a; rageCool = b; } }, renderer: renderer, FoxLook: FoxLook, MP: MP, hands: hands, rig: rig, camera: camera, scene: scene, THREE: THREE, headL: headL, Desk: Desk, DeskMode: DeskMode, Mon: Mon, Elevator: Elevator, Backrooms: Backrooms, overlay: abilityOverlay, Grab: Grab, Bots: Bots, Hold: Hold, Rag: Rag, Punch: Punch, Prefs: Prefs, Grade: Grade, fog: fog, Ambience: Ambience, Steps: Steps, Gore: Gore, Rip: Rip, Carry: Carry, Headlight: Headlight, Lamp: Lamp, synth: { thud: synthThud, thump: synthThump, shriek: synthShriek, gore: synthGore, scream: synthScream }, VRMenu: VRMenu, Settings: Settings, LIFT: LIFT, BR_Y: BR_Y, BR_OX: BR_OX, Factory: Factory, Poolrooms: Poolrooms, FAC_Y: FAC_Y, FAC_OX: FAC_OX, goFAC: function () { const E = Elevator; E.at = 'fac'; E.dest = 'fac'; E.state = 'idle'; E.ox = FAC_OX; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'fac' ? 1 : 0; rig.position.set(LIFT.back + 1.4 + FAC_OX, 0, LIFT.z); vel.set(0, 0, 0); Factory.enter(); }, leaveFAC: function () { const E = Elevator; Factory.leave(); E.at = 'lobby'; E.dest = 'lobby'; E.state = 'idle'; E.ox = 0; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'lobby' ? 1 : 0; rig.position.set(LIFT.back + 1.4, 0, LIFT.z); vel.set(0, 0, 0); }, goBR: function () { const E = Elevator; E.at = 'br'; E.dest = 'br'; E.state = 'idle'; E.ox = BR_OX; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'br' ? 1 : 0; rig.position.set(LIFT.back + 1.4 + BR_OX, 0, LIFT.z); vel.set(0, 0, 0); Backrooms.enter(); }, leaveBR: function () { const E = Elevator; Backrooms.leave(); E.at = 'lobby'; E.dest = 'lobby'; E.state = 'idle'; E.ox = 0; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'lobby' ? 1 : 0; rig.position.set(LIFT.back + 1.4, 0, LIFT.z); vel.set(0, 0, 0); }, solids: solids, ab: function () { return [abilityT, abilityCool]; } }; } catch (e) { /* ignore */ }
+  try { if (/[?&]debug\b/.test(location.search)) window.__protex = { Limp: Limp, Rage: { t: function () { return rageT; }, cool: function () { return rageCool; }, m: rageM, set: function (a, b) { rageT = a; rageCool = b; } }, renderer: renderer, FoxLook: FoxLook, MP: MP, hands: hands, rig: rig, camera: camera, scene: scene, THREE: THREE, headL: headL, Desk: Desk, DeskMode: DeskMode, Mon: Mon, Elevator: Elevator, Backrooms: Backrooms, overlay: abilityOverlay, Grab: Grab, Bots: Bots, Hold: Hold, Rag: Rag, Punch: Punch, Prefs: Prefs, Grade: Grade, fog: fog, Ambience: Ambience, Steps: Steps, Gore: Gore, Rip: Rip, Carry: Carry, Headlight: Headlight, Lamp: Lamp, synth: { thud: synthThud, thump: synthThump, shriek: synthShriek, gore: synthGore, scream: synthScream }, VRMenu: VRMenu, Settings: Settings, LIFT: LIFT, BR_Y: BR_Y, BR_OX: BR_OX, Factory: Factory, Poolrooms: Poolrooms, FAC_Y: FAC_Y, FAC_OX: FAC_OX, goFAC: function () { const E = Elevator; E.at = 'fac'; E.dest = 'fac'; E.state = 'idle'; E.ox = FAC_OX; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'fac' ? 1 : 0; rig.position.set(LIFT.back + 1.4 + FAC_OX, 0, LIFT.z); vel.set(0, 0, 0); Factory.enter(); }, leaveFAC: function () { const E = Elevator; Factory.leave(); E.at = 'lobby'; E.dest = 'lobby'; E.state = 'idle'; E.ox = 0; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'lobby' ? 1 : 0; rig.position.set(LIFT.back + 1.4, 0, LIFT.z); vel.set(0, 0, 0); }, goBR: function () { const E = Elevator; E.at = 'br'; E.dest = 'br'; E.state = 'idle'; E.ox = BR_OX; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'br' ? 1 : 0; rig.position.set(LIFT.back + 1.4 + BR_OX, 0, LIFT.z); vel.set(0, 0, 0); Backrooms.enter(); }, leaveBR: function () { const E = Elevator; Backrooms.leave(); E.at = 'lobby'; E.dest = 'lobby'; E.state = 'idle'; E.ox = 0; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'lobby' ? 1 : 0; rig.position.set(LIFT.back + 1.4, 0, LIFT.z); vel.set(0, 0, 0); }, solids: solids, ab: function () { return [abilityT, abilityCool]; } }; } catch (e) { /* ignore */ }
   renderer.setAnimationLoop(function (now) {
     const dt = last ? Math.min((now - last) / 1000, 1 / 30) : 1 / 60;
     last = now;
