@@ -246,7 +246,7 @@ window.PX_LOAD = (function () {
   <div id="deskTag"></div>
   <div id="deskPow" hidden><div>THROW POWER<span class="dk">←</span><span id="deskPowTxt">1.0x</span><span class="dk">→</span></div><i><b id="deskPowBar"></b><u id="deskPowKnob"></u></i></div>
   <div id="deskAb"><div><span class="dk">Q</span><span id="deskAbTxt">SPRINT READY</span></div><i><b id="deskAbBar"></b></i></div>
-  <div id="deskKeys">WASD move &middot; mouse look &middot; Space jump &middot; click press &middot; E headlight &middot; Q sprint &middot; F monster &middot; G grab a fox or a severed limb &middot; Z / X / V tear off its left arm / right arm / head &middot; C throw (monster: ← → throw power) &middot; Esc pause</div>
+  <div id="deskKeys">WASD move &middot; mouse look &middot; Space jump &middot; click press &middot; E headlight &middot; Q sprint (monster: RAGE) &middot; F monster &middot; G grab a fox or a severed limb &middot; Z / X / V tear off its left arm / right arm / head &middot; C throw (monster: ← → throw power) &middot; Esc pause</div>
 </div>
 <button id="setBtn" type="button" aria-label="Settings (M)" title="Settings (M)"><i></i><i></i><i></i></button>
 <div id="settings" hidden role="dialog" aria-label="Settings">
@@ -299,7 +299,10 @@ window.PX_LOAD = (function () {
   const HAND_R = 0.1;
   const BASE_MAX_SPEED = 9 * CHARACTER.speed;
   let abilityT = 0, abilityCool = 0, abilityHeld = false, abilityBeat = 0;                                      // seconds of the speed ability left; was Y down last frame
-  function curSpeed() { return abilityT > 0 ? CHARACTER.ability.speed : CHARACTER.speed; }
+  let rageT = 0, rageCool = 0, rageHeld = false, rageBeat = 0;                                                  // RAGE (monster only): seconds left, seconds of cooldown left
+  const RAGE = { dur: 20, cool: 60, mul: 2 };
+  function rageM() { return rageT > 0 ? RAGE.mul : 1; }                                                          // 2 while raging
+  function curSpeed() { return (abilityT > 0 ? CHARACTER.ability.speed : CHARACTER.speed) * rageM(); }
   const $ = function (id) { return document.getElementById(id); };
 
   const xrNote = $('xrNote');
@@ -4617,7 +4620,7 @@ window.PX_LOAD = (function () {
             const last = e.buf[e.buf.length - 1], s = last.s, f = s[29] | 0;
             if ((f & 32) && !(f & 8) && (s[30] | 0) === myId && (s[31] | 0) < 5000 && now - last.t < 2.5) {
               const c = s[31] | 0, r = c >= 1000 ? c - 1000 : 0;                    // 1000 and up: a limb torn off (see Rip), otherwise paw + 2 x the punch number
-              res = { id: id, av: e.av, hand: r ? r & 1 : c & 1, pun: r ? 0 : c >> 1, rk: r ? (r >> 1) & 3 : 0, rs: r >> 3, thr: (s[32] | 0) % 1000, q: [s[3], s[4], s[5], s[6]] };
+              res = { id: id, av: e.av, hand: r ? r & 1 : c & 1, pun: r ? 0 : c >> 1, rk: r ? (r >> 1) & 3 : 0, rs: r >> 3, thr: (s[32] | 0) % 1000, rage: !!(f & 32768), all: !!(r && !((r >> 1) & 3)), q: [s[3], s[4], s[5], s[6]] };
             }
           });
           return res;
@@ -4864,7 +4867,7 @@ window.PX_LOAD = (function () {
       s[0] = rp.x + headL.x; s[1] = rp.y + headL.y; s[2] = rp.z + headL.z;
       if (Rag.state && !Hold.active) s[1] = rp.y + groundOffset() + 0.3;   // knocked out: lying on the ground (in a headset the virtual ground is floorY above the rig's origin); held in a monster's paw: hanging from it
       s[3] = myQ.x; s[4] = myQ.y; s[5] = myQ.z; s[6] = myQ.w;
-      let flags = (abilityT > 0 ? 1 : 0) | (away ? 8 : 0) | ((Backrooms.takeFlag() | Factory.takeFlag() | Poolrooms.takeFlag()) ? 16 : 0) | (Mon.mon ? 32 : 0) | (Steps.parity() ? 256 : 0) | (Rag.state === 1 ? 64 : 0) | (Rag.state === 2 ? 128 : 0);   // bit 6/7: knocked out / dead.  bit 4: just teleported (the server lets this one jump); bit 5: you are the monster
+      let flags = (abilityT > 0 ? 1 : 0) | (away ? 8 : 0) | ((Backrooms.takeFlag() | Factory.takeFlag() | Poolrooms.takeFlag()) ? 16 : 0) | (Mon.mon ? 32 : 0) | (rageT > 0 ? 32768 : 0) | (Steps.parity() ? 256 : 0) | (Rag.state === 1 ? 64 : 0) | (Rag.state === 2 ? 128 : 0);   // bit 6/7: knocked out / dead.  bit 4: just teleported (the server lets this one jump); bit 5: you are the monster
       for (let i = 0; i < hands.length; i++) {
         const h = hands[i];
         const left = h.side === 'left' || (!h.side && h.i === 0);
@@ -7334,9 +7337,9 @@ window.PX_LOAD = (function () {
       // punched: knocked back and out for 3 s; the fifth punch kills it (it comes back after 5 s)
       hit: function (b, dx, dz) {
         if (b.dead > 0 || b.held) return false;
-        b.hits++;
+        b.hits = Math.min(Rag.max, b.hits + rageM());
         if (b.hits >= Rag.max) { b.dead = 5; b.rag = 0; } else b.rag = 3;
-        b.vx = dx * 5; b.vz = dz * 5; b.vy = 2.2; b.fall = true; b.y = Math.max(b.y, EYE);
+        b.vx = dx * 5 * rageM(); b.vz = dz * 5 * rageM(); b.vy = 2.2; b.fall = true; b.y = Math.max(b.y, EYE);
         return true;
       },
       drop: function (b) { b.held = false; b.fall = true; b.vy = 0; b.vx = 0; b.vz = 0; b.stun = 0; },
@@ -7397,7 +7400,7 @@ window.PX_LOAD = (function () {
       const q = hd.q, x = q[0], y = q[1], z = q[2], w = q[3];
       let fx = -2 * (x * z + w * y), fy = -2 * (y * z - w * x), fz = -(1 - 2 * (x * x + y * y));
       const l = Math.hypot(fx, fy, fz) || 1; fx /= l; fy /= l; fz /= l;
-      const pw = powOf(Math.floor((hd.thr | 0) / 90));
+      const stp = Math.floor((hd.thr | 0) / 45), pw = powOf(stp % 11) * (stp >= 11 ? RAGE.mul : 1);
       const vx = fx * THROW_V * pw, vy = Math.max(fy * THROW_V, 0) * pw + THROW_UP * pw, vz = fz * THROW_V * pw;
       if (Desk.on) DeskMode.launch(vx, vy, vz); else vel.set(vx, vy, vz);
       hands.forEach(function (h) { Elevator.buzz(h); });
@@ -7428,6 +7431,7 @@ window.PX_LOAD = (function () {
       targetId: function () { return hold ? (hold.kind === 'p' ? hold.id : 0) : (thrw ? thrw.id : 0); },
       hand: function () { return hold ? hold.hand : (thrw ? thrw.hand : 0); },
       power: function () { return powOf(powStep); },
+      powerNow: function () { return powOf(powStep) * rageM(); },
       powerStep: function () { return powStep; },
       setPowerStep: function (s) { powStep = Math.max(0, Math.min(10, s | 0)); },
       nudgePower: function (d) { const was = powStep; powStep = Math.max(0, Math.min(10, powStep + d)); return powStep !== was; },
@@ -7441,8 +7445,8 @@ window.PX_LOAD = (function () {
         if (!hold) return false;
         const h = hold, hh = handBySlot(h.hand);
         hold = null;
-        if (h.kind === 'b' && h.bot) Bots.fling(h.bot, d.x * THROW_V * powOf(powStep), (Math.max(d.y * THROW_V, 0) + THROW_UP) * powOf(powStep), d.z * THROW_V * powOf(powStep));
-        else if (h.kind === 'p') { throwNo = throwNo % 89 + 1; thrw = { seq: powStep * 90 + throwNo, id: h.id, hand: h.hand, t: 0.7 }; MP.Avatars.unpin(h.id); }
+        if (h.kind === 'b' && h.bot) Bots.fling(h.bot, d.x * THROW_V * powOf(powStep) * rageM(), (Math.max(d.y * THROW_V, 0) + THROW_UP) * powOf(powStep) * rageM(), d.z * THROW_V * powOf(powStep) * rageM());
+        else if (h.kind === 'p') { throwNo = throwNo % 44 + 1; thrw = { seq: (powStep + (rageT > 0 ? 11 : 0)) * 45 + throwNo, id: h.id, hand: h.hand, t: 0.7 }; MP.Avatars.unpin(h.id); }
         if (hh) Elevator.buzz(hh);
         return true;
       },
@@ -7458,7 +7462,7 @@ window.PX_LOAD = (function () {
         const h = handBySlot(slot), t = byKey(key);
         if (!h || !t) return false;
         mh.copy(h.mesh.position).add(rig.position);
-        if (distTo(t, mh) > 1.3 * Mon.k) return false;
+        if (distTo(t, mh) > 1.3 * Mon.k * rageM()) return false;
         grab(slot, t);
         return true;
       },
@@ -7490,7 +7494,7 @@ window.PX_LOAD = (function () {
           // a squeeze (grip, with or without the trigger: a full fist) grabs when the paw is next to a fox and not mid-thrust, so a punch comes first
           if (sq && !hold && !noGrab[slot] && gripT[slot] > 0.15 && pv[slot].length() < 1.5 && !Hold.active && h.mesh.visible) {
             mh.copy(h.mesh.position).add(rig.position);
-            const t = nearest(mh, 0.6 * Mon.k);
+            const t = nearest(mh, 0.6 * Mon.k * rageM());
             if (t) grab(slot, t);
           }
           if (hold && hold.hand === slot) {
@@ -7514,7 +7518,7 @@ window.PX_LOAD = (function () {
           const h = handBySlot(hold.hand);
           if (!Mon.mon || br !== lastBR || !h || Hold.active) release();       // changing back, going to / leaving the Backrooms, or being grabbed yourself lets go
           else if (!byKey(hold.key)) release();                                // the fox left, or turned into a monster
-          else if (hold.kind === 'b') { mh.copy(h.mesh.position).add(rig.position); if (Bots.carry(hold.bot, mh) > 1.7 * Mon.k) release(); }   // (the fox cannot be dragged through a wall: pull it too far round a corner and it slips out of the paw)
+          else if (hold.kind === 'b') { mh.copy(h.mesh.position).add(rig.position); if (Bots.carry(hold.bot, mh) > 1.7 * Mon.k * rageM()) release(); }   // (the fox cannot be dragged through a wall: pull it too far round a corner and it slips out of the paw)
           else if (hold.kind === 'p') { mh.copy(h.mesh.position).add(rig.position); MP.Avatars.pin(hold.id, mh.x, mh.y, mh.z); }
         }
         lastBR = br;
@@ -7528,7 +7532,7 @@ window.PX_LOAD = (function () {
           if (punSeen[holder.id] !== holder.pun) { punSeen[holder.id] = holder.pun; Punch.hitMe(holder); }
           holder = null;
         }
-        if (holder && holder.rk) Rip.hitMe(holder);       // something torn off us (it still holds us, unless it was the head: that kills us and the next line lets go)
+        if (holder && (holder.rk || holder.all)) Rip.hitMe(holder);       // something torn off us (it still holds us, unless it was the head: that kills us and the next line lets go)
         if (Rag.state === 2) holder = null;               // dead: nobody holds us (a knocked-out fox can be held: it hangs limp from the paw)
         if (holder && holder.thr) {                       // the holder is throwing us (every throw has its own number)
           if (thrSeen[holder.id] !== holder.thr) { thrSeen[holder.id] = holder.thr; if (Hold.active) throwMe(holder); }
@@ -7620,7 +7624,7 @@ window.PX_LOAD = (function () {
           if (sp < PUNCH_V * Math.max(1, Mon.k * 0.8)) continue;                 // it has to be a real thrust
           pd.x = v.x / sp; pd.y = v.y / sp; pd.z = v.z / sp;
           po.x = h.mesh.position.x + rig.position.x; po.y = h.mesh.position.y + rig.position.y; po.z = h.mesh.position.z + rig.position.z;
-          if (api.swing(po, pd, 0.45 * Mon.k, slot, h)) { pcool[slot] = 0.5; Grab.blockGrab(slot); }
+          if (api.swing(po, pd, 0.45 * Mon.k * rageM(), slot, h)) { pcool[slot] = 0.5; Grab.blockGrab(slot); }
         }
       },
       // we were punched by this monster
@@ -7633,9 +7637,9 @@ window.PX_LOAD = (function () {
         let fx = -2 * (x * z + w * y), fz = -(1 - 2 * (x * x + y * y));
         const hl = Math.hypot(fx, fz) || 1; fx /= hl; fz /= hl;
         Ambience.thud(1);
-        Rag.hits++; Rag.hitT = 0.35;
+        Rag.hits = Math.min(Rag.max, Rag.hits + (hd.rage ? 2 : 1)); Rag.hitT = 0.35;            // (a raging monster's punch counts twice and throws twice as hard)
         if (Rag.hits >= Rag.max) { Rag.state = 2; Rag.t = DEAD_T; } else { Rag.state = 1; Rag.t = RAG_T; }
-        launch(fx * KB, KB_UP, fz * KB);
+        launch(fx * KB * (hd.rage ? 2 : 1), KB_UP * (hd.rage ? 1.3 : 1), fz * KB * (hd.rage ? 2 : 1));
         hands.forEach(function (h) { Elevator.buzz(h); });
       },
       // we were hit by a body that was thrown (th.av is the thrown fox): knocked away from it like a punch (it counts as one; the fifth kills)
@@ -7822,17 +7826,43 @@ window.PX_LOAD = (function () {
         if (Desk.on) DeskMode.yank();
         return true;
       },
+      // RAGE, computer only: tear off both arms and the head of the fox we hold, all at once
+      tearAll: function () {
+        const hd = Grab.holding();
+        if (!Desk.on || rageT <= 0 || !Mon.mon || !hd || Hold.active || Rag.state || cool > 0) return false;
+        let av = null, any = false;
+        if (hd.kind === 'b' && hd.bot) {
+          av = hd.bot.av;
+          for (let kd = 1; kd <= 3; kd++) if (Bots.rip(hd.bot, kd)) { any = true; if (av && av.sh) Gore.tearFx(av, kd); }
+        } else if (hd.kind === 'p') {
+          const inf = MP.Avatars.info(hd.id);
+          if (!inf || (inf.fl & 128) || (inf.fl & 2048)) return false;
+          ripNo = ripNo % 400 + 1;
+          rip = { seq: ripNo, id: hd.id, hand: hd.hand, kind: 0, t: 0.8 };
+          av = inf.av; any = true;
+          for (let kd = 1; kd <= 3; kd++) if (kd === 3 || !(inf.fl & (256 << kd))) if (av && av.sh) Gore.tearFx(av, kd);
+        } else return false;
+        if (!any) return false;
+        cool = 0.4;
+        hands.forEach(function (h) { Elevator.buzz(h); });
+        DeskMode.yank();
+        return true;
+      },
       // the monster told us (slot 31) that it tore something off us
       hitMe: function (hd) {
-        if (Mon.mon || Rag.state === 2 || !hd.rk) return;
+        if (Mon.mon || Rag.state === 2 || !(hd.rk || hd.all)) return;
         if (seen[hd.id] === hd.rs) return;
         seen[hd.id] = hd.rs;
         headLocal(headL);
         tv.set(rig.position.x + headL.x, rig.position.y + headL.y, rig.position.z + headL.z);
         if (tv.distanceTo(hd.av.head.position) > 4) return;
-        if (!apply(hd.rk)) return;
-        myStump(hd.rk, tv, tdir);
-        Gore.rip(hd.rk, tv, tdir, CONFIG.bodyColor, hd.rk === 3 ? camera.quaternion : null, true);
+        const ks = hd.all ? [1, 2, 3] : [hd.rk]; let did = false;       // (a rage tear takes both arms and the head, in that order)
+        for (let i = 0; i < ks.length; i++) {
+          if (!apply(ks[i])) continue;
+          did = true; myStump(ks[i], tv, tdir);
+          Gore.rip(ks[i], tv, tdir, CONFIG.bodyColor, ks[i] === 3 ? camera.quaternion : null, true);
+        }
+        if (!did) return;
         hands.forEach(function (h) { Elevator.buzz(h); setTimeout(function () { Elevator.buzz(h); }, 120); });
       },
       // which limb we are pulling right now, for the pose flags (bits 13-14)
@@ -7959,7 +7989,7 @@ window.PX_LOAD = (function () {
       throwPart: function (d) {
         const s = held[1] ? 1 : (held[0] ? 0 : -1);
         if (s < 0) return -1;
-        { const pw = Grab.power(); letGo(s, d.x * 10 * pw, (d.y * 10 + 2) * pw, d.z * 10 * pw); }
+        { const pw = Grab.powerNow(); letGo(s, d.x * 10 * pw, (d.y * 10 + 2) * pw, d.z * 10 * pw); }
         return s;
       },
       // headset: squeeze the grip with a paw next to a piece to take it, let go to drop it (a flick of the paw throws it)
@@ -8144,6 +8174,7 @@ window.PX_LOAD = (function () {
   function monTick(dt, xDown, xHand) {
     if (xDown && !formHeld && !Hold.active && !Rag.state && !Rip.hurt()) {   // (a fox with a limb torn off cannot change form)
       Mon.mon = !Mon.mon; Mon.target = Mon.mon ? MON_SIZE : 1;
+      if (!Mon.mon && rageT > 0) { rageT = 0; rageCool = RAGE.cool; }          // changing back ends the rage (its cooldown starts)
       if (Mon.mon && abilityT > 0) { abilityT = 0; abilityCool = CHARACTER.ability.cooldown; }   // the sprint switches off when you transform (it is back when you change back)
       applyLocalForm(); if (Mon.mon) Ambience.shriek(1); else Ambience.growl(false); Elevator.buzz(xHand);
     }
@@ -8154,6 +8185,11 @@ window.PX_LOAD = (function () {
   }
   // Y (sprint ability): starts on a fresh press when it is ready, counts down, then the cooldown; also the heartbeat and the red frame. Shared by both modes.
   function abilityTick(dt, yDown, yHand) {
+    if (rageT > 0) { rageT = Math.max(0, rageT - dt); if (rageT <= 0) rageCool = RAGE.cool; }
+    else if (rageCool > 0) rageCool = Math.max(0, rageCool - dt);
+    if (yDown && !rageHeld && Mon.mon && !Hold.active && !Rag.state && rageT <= 0 && rageCool <= 0) { rageT = RAGE.dur; Elevator.buzz(yHand); Ambience.shriek(1); }
+    rageHeld = yDown;
+    if (rageT > 0) { rageBeat -= dt; if (rageBeat <= 0) { rageBeat = 60 / 190; Ambience.beat(Math.min(1, rageT / 2)); } } else rageBeat = 0;
     if (abilityT > 0) {
       abilityT = Math.max(0, abilityT - dt);
       if (abilityT <= 0) abilityCool = CHARACTER.ability.cooldown;   // the 20 s cooldown starts when the boost ends
@@ -8168,7 +8204,7 @@ window.PX_LOAD = (function () {
     } else {
       abilityBeat = 0;
     }
-    abilityGlow += ((abilityT > 0 ? 1 : 0) - abilityGlow) * Math.min(1, 14 * dt);
+    abilityGlow += (((abilityT > 0 || rageT > 0) ? 1 : 0) - abilityGlow) * Math.min(1, 14 * dt);
     abilityOverlay.material.opacity = abilityGlow;
     abilityOverlay.visible = abilityGlow > 0.01;
   }
@@ -8418,7 +8454,7 @@ window.PX_LOAD = (function () {
       const k = Mon.k;
       eyeW.set(rig.position.x, rig.position.y + Desk.eye * k, rig.position.z);
       dir.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
-      const maxT = REACH_AIM * k;
+      const maxT = REACH_AIM * k * rageM();
       const tS = rayBoxes(eyeW, dir, maxT + 0.6);
       aim.kind = 'air'; aim.dest = ''; aim.label = ''; aim.part = null;
       let bestT = Infinity;
@@ -8558,13 +8594,13 @@ window.PX_LOAD = (function () {
       let wx = -sy * fw + cy * sd, wz = -cy * fw - sy * sd;
       const wl = Math.hypot(wx, wz);
       if (wl > 1) { wx /= wl; wz /= wl; }
-      const top = WALK * (abilityT > 0 ? SPRINT_MUL : 1) * (1 + (k - 1) * 0.4) * Rip.moveMul();   // the sprint ability is a big boost; the monster is a little quicker
+      const top = WALK * (abilityT > 0 ? SPRINT_MUL : 1) * rageM() * (1 + (k - 1) * 0.4) * Rip.moveMul();   // the sprint ability is a big boost; the monster is a little quicker
       if (grounded || wl > 0.01) {
         const a = Math.min(1, (grounded ? 12 : 3) * dt);
         wv.x += (wx * top - wv.x) * a; wv.z += (wz * top - wv.z) * a;
       }
       // jump, and climb a ledge: hold Space against something whose top is lower than about 1.9 body heights above where you last stood
-      if (dis && (K.Space || L.Space) && grounded) { vy = JUMP * Math.sqrt(k) * (Rip.canClimb() ? 1 : 0.8); grounded = false; }
+      if (dis && (K.Space || L.Space) && grounded) { vy = JUMP * Math.sqrt(k) * (rageT > 0 ? Math.SQRT2 : 1) * (Rip.canClimb() ? 1 : 0.8); grounded = false; }
       if (K.Space && wl > 0.1 && Rip.canClimb()) {   // (climbing needs an arm)
         const px = rig.position.x + (wx / wl) * 0.34 * k, pz = rig.position.z + (wz / wl) * 0.34 * k;
         const ref = Math.min(groundY, rig.position.y);
@@ -8672,7 +8708,11 @@ window.PX_LOAD = (function () {
     /* ---- the on-screen display ---- */
     function hudUpdate() {
       let ab, frac;
-      if (Mon.mon) { ab = 'OFF WHILE MONSTER'; frac = 0; }
+      if (Mon.mon) {
+        if (rageT > 0) { ab = 'RAGE ' + rageT.toFixed(1) + 's'; frac = rageT / RAGE.dur; }
+        else if (rageCool > 0) { ab = 'RAGE RECHARGING ' + Math.ceil(rageCool) + 's'; frac = 1 - rageCool / RAGE.cool; }
+        else { ab = 'RAGE READY'; frac = 1; }
+      }
       else if (abilityT > 0) { ab = 'SPRINT ' + abilityT.toFixed(1) + 's'; frac = abilityT / CHARACTER.ability.duration; }
       else if (abilityCool > 0) { ab = 'RECHARGING ' + Math.ceil(abilityCool) + 's'; frac = 1 - abilityCool / CHARACTER.ability.cooldown; }
       else { ab = 'SPRINT READY'; frac = 1; }
@@ -8684,7 +8724,7 @@ window.PX_LOAD = (function () {
       { const rt = Rip.tag(); if (rt) tag = rt + (tag ? ' \u00B7 ' + tag : ''); }
       if (tag !== lastTag) { lastTag = tag; tagEl.textContent = tag; }
       computeAim();
-      const tip = (Hold.active || Rag.state) ? '' : (Grab.holding() ? 'C: THROW  \u00B7  G: DROP  \u00B7  Z: TEAR OFF LEFT ARM  \u00B7  X: RIGHT ARM  \u00B7  V: HEAD' : (Carry.any() ? 'C: THROW  \u00B7  G: DROP' : (aim.kind === 'part' ? 'G: ' + aim.label : ((aim.kind === 'lift' || aim.kind === 'kiosk') ? 'CLICK: ' + aim.label : ''))));
+      const tip = (Hold.active || Rag.state) ? '' : (Grab.holding() ? 'C: THROW  \u00B7  G: DROP  \u00B7  Z: TEAR OFF LEFT ARM  \u00B7  X: RIGHT ARM  \u00B7  V: HEAD' + (rageT > 0 ? '  \u00B7  T: TEAR OFF EVERYTHING' : '') : (Carry.any() ? 'C: THROW  \u00B7  G: DROP' : (aim.kind === 'part' ? 'G: ' + aim.label : ((aim.kind === 'lift' || aim.kind === 'kiosk') ? 'CLICK: ' + aim.label : ''))));
       if (tip !== lastTip) { lastTip = tip; tipEl.textContent = tip; crossEl.className = tip ? 'hot' : ''; }
     }
 
@@ -8723,7 +8763,7 @@ window.PX_LOAD = (function () {
     cvs.addEventListener('contextmenu', function (e) { if (Desk.on) e.preventDefault(); });
 
     /* ---- the keyboard ---- */
-    const GAME = { KeyG: 1, KeyC: 1, KeyR: 1, KeyW: 1, KeyA: 1, KeyS: 1, KeyD: 1, Space: 1, KeyQ: 1, KeyY: 1, KeyF: 1, KeyX: 1, KeyE: 1, KeyV: 1, KeyZ: 1, ArrowUp: 1, ArrowDown: 1, ArrowLeft: 1, ArrowRight: 1 };
+    const GAME = { KeyG: 1, KeyC: 1, KeyR: 1, KeyW: 1, KeyA: 1, KeyS: 1, KeyD: 1, Space: 1, KeyQ: 1, KeyY: 1, KeyF: 1, KeyX: 1, KeyE: 1, KeyV: 1, KeyZ: 1, KeyT: 1, ArrowUp: 1, ArrowDown: 1, ArrowLeft: 1, ArrowRight: 1 };
     window.addEventListener('keydown', function (e) {
       if (!Desk.on) return;
       if (e.code === 'Escape' && Settings.isOpen()) { Settings.set(false, true); return; }
@@ -8756,6 +8796,7 @@ window.PX_LOAD = (function () {
         else if (e.code === 'KeyR') punchKey();                    // R: punch (monster only)
         else if (e.code === 'KeyV') tearKey('H');                  // V: tear off the head of the fox you hold
         else if (e.code === 'KeyZ') tearKey('L');                  // Z: its left arm
+        else if (e.code === 'KeyT') Rip.tearAll();                 // T: everything at once (only while the rage lasts)
         else if (e.code === 'KeyX' && Mon.mon && Grab.holding()) { tearKey('R'); xTear = true; L.KeyX = false; }   // X: its right arm (while you hold a fox X does not change your form: F still does)
       }
     });
@@ -8771,7 +8812,7 @@ window.PX_LOAD = (function () {
         hud.hidden = false;
         floorY = 0; calib = 30;
         Backrooms.reset(); Factory.reset(); Poolrooms.reset(); Headlight.reset();
-        Mon.mon = false; Mon.k = 1; Mon.target = 1; formHeld = false; applyLocalForm();
+        Mon.mon = false; Mon.k = 1; Mon.target = 1; formHeld = false; rageT = 0; rageCool = 0; applyLocalForm();
         hands[0].side = 'left'; hands[1].side = 'right';
         applyBodyColor(CONFIG.bodyColor);
         yaw = 0; pitch = 0; vy = 0; wv.set(0, 0, 0); ext.set(0, 0, 0); gArm = false; grounded = false; phase = 0; stepIdx = -1; moveAmt = 0; groundY = rig.position.y;
@@ -9078,7 +9119,7 @@ window.PX_LOAD = (function () {
     calib = 0;
     Backrooms.reset(); Factory.reset(); Poolrooms.reset(); Headlight.reset();
     Grab.reset();
-    Mon.mon = false; Mon.k = 1; Mon.target = 1; formHeld = false; applyLocalForm();
+    Mon.mon = false; Mon.k = 1; Mon.target = 1; formHeld = false; rageT = 0; rageCool = 0; applyLocalForm();
     Turn.start();
     applyBodyColor(CONFIG.bodyColor);
     restart();
@@ -9131,7 +9172,7 @@ window.PX_LOAD = (function () {
   if (window.PX_LOAD) window.PX_LOAD.mark('script');
   let last = 0, wasPresenting = null;
   // test hook: only with ?debug in the address
-  try { if (/[?&]debug\b/.test(location.search)) window.__protex = { renderer: renderer, FoxLook: FoxLook, MP: MP, hands: hands, rig: rig, camera: camera, scene: scene, THREE: THREE, headL: headL, Desk: Desk, DeskMode: DeskMode, Mon: Mon, Elevator: Elevator, Backrooms: Backrooms, overlay: abilityOverlay, Grab: Grab, Bots: Bots, Hold: Hold, Rag: Rag, Punch: Punch, Prefs: Prefs, Grade: Grade, fog: fog, Ambience: Ambience, Steps: Steps, Gore: Gore, Rip: Rip, Carry: Carry, Headlight: Headlight, Lamp: Lamp, synth: { thud: synthThud, thump: synthThump, shriek: synthShriek, gore: synthGore, scream: synthScream }, VRMenu: VRMenu, Settings: Settings, LIFT: LIFT, BR_Y: BR_Y, BR_OX: BR_OX, Factory: Factory, Poolrooms: Poolrooms, FAC_Y: FAC_Y, FAC_OX: FAC_OX, goFAC: function () { const E = Elevator; E.at = 'fac'; E.dest = 'fac'; E.state = 'idle'; E.ox = FAC_OX; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'fac' ? 1 : 0; rig.position.set(LIFT.back + 1.4 + FAC_OX, 0, LIFT.z); vel.set(0, 0, 0); Factory.enter(); }, leaveFAC: function () { const E = Elevator; Factory.leave(); E.at = 'lobby'; E.dest = 'lobby'; E.state = 'idle'; E.ox = 0; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'lobby' ? 1 : 0; rig.position.set(LIFT.back + 1.4, 0, LIFT.z); vel.set(0, 0, 0); }, goBR: function () { const E = Elevator; E.at = 'br'; E.dest = 'br'; E.state = 'idle'; E.ox = BR_OX; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'br' ? 1 : 0; rig.position.set(LIFT.back + 1.4 + BR_OX, 0, LIFT.z); vel.set(0, 0, 0); Backrooms.enter(); }, leaveBR: function () { const E = Elevator; Backrooms.leave(); E.at = 'lobby'; E.dest = 'lobby'; E.state = 'idle'; E.ox = 0; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'lobby' ? 1 : 0; rig.position.set(LIFT.back + 1.4, 0, LIFT.z); vel.set(0, 0, 0); }, solids: solids, ab: function () { return [abilityT, abilityCool]; } }; } catch (e) { /* ignore */ }
+  try { if (/[?&]debug\b/.test(location.search)) window.__protex = { Rage: { t: function () { return rageT; }, cool: function () { return rageCool; }, m: rageM, set: function (a, b) { rageT = a; rageCool = b; } }, renderer: renderer, FoxLook: FoxLook, MP: MP, hands: hands, rig: rig, camera: camera, scene: scene, THREE: THREE, headL: headL, Desk: Desk, DeskMode: DeskMode, Mon: Mon, Elevator: Elevator, Backrooms: Backrooms, overlay: abilityOverlay, Grab: Grab, Bots: Bots, Hold: Hold, Rag: Rag, Punch: Punch, Prefs: Prefs, Grade: Grade, fog: fog, Ambience: Ambience, Steps: Steps, Gore: Gore, Rip: Rip, Carry: Carry, Headlight: Headlight, Lamp: Lamp, synth: { thud: synthThud, thump: synthThump, shriek: synthShriek, gore: synthGore, scream: synthScream }, VRMenu: VRMenu, Settings: Settings, LIFT: LIFT, BR_Y: BR_Y, BR_OX: BR_OX, Factory: Factory, Poolrooms: Poolrooms, FAC_Y: FAC_Y, FAC_OX: FAC_OX, goFAC: function () { const E = Elevator; E.at = 'fac'; E.dest = 'fac'; E.state = 'idle'; E.ox = FAC_OX; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'fac' ? 1 : 0; rig.position.set(LIFT.back + 1.4 + FAC_OX, 0, LIFT.z); vel.set(0, 0, 0); Factory.enter(); }, leaveFAC: function () { const E = Elevator; Factory.leave(); E.at = 'lobby'; E.dest = 'lobby'; E.state = 'idle'; E.ox = 0; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'lobby' ? 1 : 0; rig.position.set(LIFT.back + 1.4, 0, LIFT.z); vel.set(0, 0, 0); }, goBR: function () { const E = Elevator; E.at = 'br'; E.dest = 'br'; E.state = 'idle'; E.ox = BR_OX; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'br' ? 1 : 0; rig.position.set(LIFT.back + 1.4 + BR_OX, 0, LIFT.z); vel.set(0, 0, 0); Backrooms.enter(); }, leaveBR: function () { const E = Elevator; Backrooms.leave(); E.at = 'lobby'; E.dest = 'lobby'; E.state = 'idle'; E.ox = 0; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'lobby' ? 1 : 0; rig.position.set(LIFT.back + 1.4, 0, LIFT.z); vel.set(0, 0, 0); }, solids: solids, ab: function () { return [abilityT, abilityCool]; } }; } catch (e) { /* ignore */ }
   renderer.setAnimationLoop(function (now) {
     const dt = last ? Math.min((now - last) / 1000, 1 / 30) : 1 / 60;
     last = now;
