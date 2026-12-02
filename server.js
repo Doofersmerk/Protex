@@ -226,10 +226,11 @@ function dropConn(p) {              // socket died: hold the seat for GHOST_MS s
 }
 
 /* ------------------------------------------------------------------ the lift (one cab per room, run here so every player sees the same one) */
-// Stops: L1 the lobby (y 0), B1 the shop (y -8), B2 the Backrooms (the cab rides down to y -16 and is then set down in the Backrooms' own lift bay, 66.9 m east).
+// Stops: L1 the lobby (y 0), B1 the shop (y -8), B2 the Backrooms (the cab rides down to y -16 and is then set down in the Backrooms' own lift bay, 66.9 m east),
+// B3 the factory (the cab rides down to y -24 and is then set down in the factory's freight-lift bay, 127.1 m east).
 // The state machine is the same one the game used to run on each player's own screen: doors close (1.4 s), the cab moves (6.5 s per 8 m, eased), doors open (1.4 s).
-const LIFT_Y = { lobby: 0, shop: -8, br: -16 };
-const LIFT_BR_OX = 66.9, LIFT_DOOR_S = 1.4, LIFT_REACH = 16;   // a request only counts from a player within 16 m of the cab or of one of its call buttons
+const LIFT_Y = { lobby: 0, shop: -8, br: -16, fac: -24 };
+const LIFT_BR_OX = 66.9, LIFT_FAC_OX = 127.1, LIFT_DOOR_S = 1.4, LIFT_REACH = 16;   // a request only counts from a player within 16 m of the cab or of one of its call buttons
 function liftNew() {
   return { at: 'lobby', dest: 'lobby', st: 'idle', p: 1, tm: 0, dur: 6.5, from: 0, to: 0, seq: 0, t0: Date.now(), sentAt: 0 };
 }
@@ -246,6 +247,7 @@ function liftCab(L) {                                           // where the cab
   let ox = 0, y;
   if (L.st === 'moving') { const u = Math.min(1, L.tm / L.dur); y = L.from + (L.to - L.from) * (u * u * (3 - 2 * u)); }
   else if (L.at === 'br') { ox = LIFT_BR_OX; y = 0; }
+  else if (L.at === 'fac') { ox = LIFT_FAC_OX; y = 0; }
   else y = LIFT_Y[L.at];
   return [-15.25 + ox, y + 1.4, -1];
 }
@@ -253,7 +255,7 @@ function liftNear(room, p) {
   const s = p.state;
   if (!s) return false;
   const L = room.lift, c = liftCab(L);
-  const spots = [c, [-12.9, 1.25, -3.05], [-12.9, -6.75, -3.05], [-12.9 + LIFT_BR_OX, 1.25, -3.05]];
+  const spots = [c, [-12.9, 1.25, -3.05], [-12.9, -6.75, -3.05], [-12.9 + LIFT_BR_OX, 1.25, -3.05], [-12.9 + LIFT_FAC_OX, 1.25, -3.05]];
   for (let i = 0; i < spots.length; i++) if (Math.hypot(s[0] - spots[i][0], s[1] - spots[i][1], s[2] - spots[i][2]) <= LIFT_REACH) return true;
   return false;
 }
@@ -272,7 +274,7 @@ function liftStep(room, dt) {
     L.p = Math.max(0, L.p - dt / LIFT_DOOR_S);
     if (L.p <= 0) {
       L.st = 'moving'; L.tm = 0;
-      L.from = L.at === 'br' ? LIFT_Y.br : LIFT_Y[L.at];        // leaving the Backrooms: the cab goes back into the shaft at the lowest stop
+      L.from = LIFT_Y[L.at];                                    // leaving the Backrooms or the factory: the cab goes back into the shaft at its stop (B2 or B3)
       L.to = LIFT_Y[L.dest];
       L.dur = 6.5 * Math.pow(Math.max(0.5, Math.abs(L.to - L.from) / 8), 0.7);
       liftAnnounce(room);
