@@ -252,6 +252,8 @@ window.PX_LOAD = (function () {
     <h3 class="ssec">Sounds</h3>
     <div class="srow"><label for="musRange">Music</label><output id="musVal" for="musRange"></output><input id="musRange" type="range" min="50" max="300" step="5"></div>
     <div class="srow"><label for="sfxRange">SFX</label><output id="sfxVal" for="sfxRange"></output><input id="sfxRange" type="range" min="50" max="300" step="5"></div>
+    <h3 class="ssec">Gore</h3>
+    <div class="srow chk"><label for="bloodBox">Blood</label><input id="bloodBox" type="checkbox" checked></div>
   </div><div class="actions"><button id="setClose" class="primary">Close</button></div></div>
 </div>
 <div id="deskPause" hidden>
@@ -324,8 +326,8 @@ window.PX_LOAD = (function () {
 
   /* ---- the player's settings (saved in this browser; they stay across updates) ---- */
   const Prefs = (function () {
-    const LIM = { fov: [50, 110, 88], sat: [0, 200, 100], con: [50, 150, 100], mus: [50, 300, 100], sfx: [50, 300, 100], vib: [0, 1, 1] };    // [min, max, default]  (mus: music volume %, sfx: sound-effects volume %)
-    const v = { fov: LIM.fov[2], sat: LIM.sat[2], con: LIM.con[2], mus: LIM.mus[2], sfx: LIM.sfx[2], vib: LIM.vib[2] };
+    const LIM = { fov: [50, 110, 88], sat: [0, 200, 100], con: [50, 150, 100], mus: [50, 300, 100], sfx: [50, 300, 100], vib: [0, 1, 1], blood: [0, 1, 1] };    // [min, max, default]  (mus: music volume %, sfx: sound-effects volume %)
+    const v = { fov: LIM.fov[2], sat: LIM.sat[2], con: LIM.con[2], mus: LIM.mus[2], sfx: LIM.sfx[2], vib: LIM.vib[2], blood: LIM.blood[2] };
     try {
       const o = JSON.parse(localStorage.getItem('protex_settings') || '{}') || {};
       for (const k in LIM) if (typeof o[k] === 'number' && isFinite(o[k])) v[k] = Math.max(LIM[k][0], Math.min(LIM[k][1], Math.round(o[k])));
@@ -3699,6 +3701,9 @@ window.PX_LOAD = (function () {
     const bloodMat = new THREE.MeshLambertMaterial({ color: 0x7a0a10, emissive: 0x2a0305 });
     const fleshMat = new THREE.MeshLambertMaterial({ color: 0xa8343c, emissive: 0x3a0b0f });
     const boneMat = new THREE.MeshLambertMaterial({ color: 0xe4dcc8, emissive: 0x3a362c });
+    // BLOOD OFF: the droplets, splats, pools, flesh chunks and the blood on the lens are never made, and bloodMat (the red smears on stumps, torn-off pieces and fox chests) is not drawn.
+    // The torn-off arms and heads, the raw flesh and bone at the tears, the sounds and the red edge of the view while bleeding out (a warning, not blood) stay as they are.
+    let bloodOn = Prefs.v.blood !== 0; bloodMat.visible = bloodOn;
 
     /* ---- textures (drawn once; deterministic, because the static ones are redrawn after the fonts load) ---- */
     function blobPath(x, cx, cy, rad, jit, n, r) {
@@ -3797,6 +3802,7 @@ window.PX_LOAD = (function () {
     root.add(drops);
     let dNext = 0, dHigh = 0, dLive = 0;
     function drop(x, y, z, vx, vy, vz, life, sz) {
+      if (!bloodOn) return;
       const i = dNext; dNext = (dNext + 1) % MAXD;
       const o = i * 3;
       dPos[o] = x; dPos[o + 1] = y; dPos[o + 2] = z; dVel[o] = vx; dVel[o + 1] = vy; dVel[o + 2] = vz; dLife[i] = life; dSz[i] = sz || 1;
@@ -3805,6 +3811,7 @@ window.PX_LOAD = (function () {
     }
     // a spray from p in direction d (unit): n droplets, base speed spd, scatter, extra upward kick
     function spray(p, d, n, spd, scatter, up) {
+      if (!bloodOn) return;
       for (let i = 0; i < n; i++) {
         tn.set(R() * 2 - 1, R() * 2 - 1, R() * 2 - 1);
         const s = spd * (0.35 + 0.9 * R());
@@ -3856,6 +3863,7 @@ window.PX_LOAD = (function () {
     });
     const sCnt = [0, 0, 0, 0], sIdx = [0, 0, 0, 0];
     function splat(x, y, z, nx, ny, nz, size) {
+      if (!bloodOn) return;
       const v = (R() * SPL_N) | 0, im = splM[v], i = sIdx[v];
       sIdx[v] = (i + 1) % SPL_CAP; if (sCnt[v] < SPL_CAP) sCnt[v]++;
       tn.set(nx, ny, nz);
@@ -3884,6 +3892,7 @@ window.PX_LOAD = (function () {
     let chNext = 0, chHigh = 0;
     const CH_COL = [0x8b1a22, 0x5e0d12, 0xb64a52, 0x6c1218, 0xe4dcc8, 0xa5323a];
     function chunks(p, d, n) {
+      if (!bloodOn) return;
       for (let k = 0; k < n; k++) {
         const c = ch[chNext], i = chNext; chNext = (chNext + 1) % CH_CAP; if (i + 1 > chHigh) chHigh = i + 1;
         const s = 1 + 2.6 * R();
@@ -3936,6 +3945,7 @@ window.PX_LOAD = (function () {
     for (let i = 0; i < POOLS; i++) { const m = new THREE.Mesh(poolGeo, poolMat); m.visible = false; m.frustumCulled = false; root.add(m); pools.push({ m: m, on: false, t0: 0, r1: 0 }); }
     let poolNext = 0, clock = 0;
     function pool(x, y, z, r1) {
+      if (!bloodOn) return;
       const f = floorBelow(x, y, z); if (f === null) return;
       const p = pools[poolNext]; poolNext = (poolNext + 1) % POOLS;
       p.on = true; p.t0 = clock; p.r1 = r1; p.m.position.set(x, f + 0.012, z); p.m.rotation.y = R() * 6.28; p.m.scale.set(0.05, 1, 0.05); p.m.visible = true;
@@ -4154,7 +4164,7 @@ window.PX_LOAD = (function () {
       Ambience.scream(Math.min(1, vol), pan, kind !== 3);
     }
     function camPos(out) { headLocal(headL); return out.set(rig.position.x + headL.x, rig.position.y + headL.y, rig.position.z + headL.z); }
-    function screen(a) { lensA = Math.min(1, lensA + a); lensFlip = R() < 0.5 ? -1 : 1; lens.rotation.z = (R() - 0.5) * 0.5; }
+    function screen(a) { if (!bloodOn) return; lensA = Math.min(1, lensA + a); lensFlip = R() < 0.5 ? -1 : 1; lens.rotation.z = (R() - 0.5) * 0.5; }
 
     /* ---- the tear itself ---- */
     // kind 1 = left arm, 2 = right arm, 3 = head. p: where it came off, d: the way it goes (unit), q: the head's turn
@@ -4198,7 +4208,21 @@ window.PX_LOAD = (function () {
       }
     }
 
+    // switching blood off wipes what is already there (the torn-off pieces lying about stay)
+    function setBlood(on) {
+      bloodOn = !!on; bloodMat.visible = bloodOn;
+      if (bloodOn) return;
+      for (let i = 0; i < MAXD; i++) { dLife[i] = 0; dPos[i * 3 + 1] = -9999; }
+      dHigh = 0; dLive = 0; dNext = 0; drops.visible = false; dAttr.needsUpdate = true;
+      for (let v = 0; v < SPL_N; v++) { sCnt[v] = 0; sIdx[v] = 0; splM[v].count = 0; splM[v].visible = false; }
+      for (let i = 0; i < CH_CAP; i++) ch[i].on = false;
+      chHigh = 0; chNext = 0; chM.count = 0; chM.visible = false;
+      for (let i = 0; i < POOLS; i++) { pools[i].on = false; pools[i].m.visible = false; }
+      lensA = 0; lens.visible = false;
+    }
+
     return {
+      setBlood: setBlood, blood: function () { return bloodOn; },
       root: root, rip: rip, spray: spray, chunks: chunks, splat: splat, pool: pool, floorBelow: floorBelow, screen: screen,
       stumpFor: makeStump, stains: makeStains, piece: function (kind, fur, css) { return kind === 3 ? makeHead(fur, css) : makeArm(fur); },
       // the torn-off part and the blood, at once, for this avatar (marks it so the same loss seen later in its flags does not play it again)
@@ -4279,7 +4303,7 @@ window.PX_LOAD = (function () {
         let sp = 0; for (let v = 0; v < SPL_N; v++) sp += sCnt[v];
         let c = 0; for (let i = 0; i < chHigh; i++) if (ch[i].on) c++;
         let po = 0; for (let i = 0; i < POOLS; i++) if (pools[i].on) po++;
-        return { drops: dLive, splats: sp, chunks: c, parts: parts.length, pools: po, lens: lensA, vig: vigNow, kinds: parts.map(function (p) { return p.kind; }) };
+        return { blood: bloodOn, drops: dLive, splats: sp, chunks: c, parts: parts.length, pools: po, lens: lensA, vig: vigNow, kinds: parts.map(function (p) { return p.kind; }) };
       },
       parts: parts,
       STUMP_L: STUMP_L, FAR: FAR, armDir: armDir, aim: aimStump,
@@ -4823,7 +4847,7 @@ window.PX_LOAD = (function () {
       s[0] = rp.x + headL.x; s[1] = rp.y + headL.y; s[2] = rp.z + headL.z;
       if (Rag.state && !Hold.active) s[1] = rp.y + groundOffset() + 0.3;   // knocked out: lying on the ground (in a headset the virtual ground is floorY above the rig's origin); held in a monster's paw: hanging from it
       s[3] = myQ.x; s[4] = myQ.y; s[5] = myQ.z; s[6] = myQ.w;
-      let flags = (abilityT > 0 ? 1 : 0) | (away ? 8 : 0) | ((Backrooms.takeFlag() | Factory.takeFlag()) ? 16 : 0) | (Mon.mon ? 32 : 0) | (Steps.parity() ? 256 : 0) | (Rag.state === 1 ? 64 : 0) | (Rag.state === 2 ? 128 : 0);   // bit 6/7: knocked out / dead.  bit 4: just teleported (the server lets this one jump); bit 5: you are the monster
+      let flags = (abilityT > 0 ? 1 : 0) | (away ? 8 : 0) | ((Backrooms.takeFlag() | Factory.takeFlag() | Poolrooms.takeFlag()) ? 16 : 0) | (Mon.mon ? 32 : 0) | (Steps.parity() ? 256 : 0) | (Rag.state === 1 ? 64 : 0) | (Rag.state === 2 ? 128 : 0);   // bit 6/7: knocked out / dead.  bit 4: just teleported (the server lets this one jump); bit 5: you are the monster
       for (let i = 0; i < hands.length; i++) {
         const h = hands[i];
         const left = h.side === 'left' || (!h.side && h.i === 0);
@@ -5181,6 +5205,113 @@ window.PX_LOAD = (function () {
      the lift's buttons bring you back. Everything is built once at load; it is only drawn while someone is inside.
      ===================================================================== */
   const BR_SEED = 4713;
+
+  // a texture of n x n tiles drawn one by one: each a little different in colour, with glaze, bevelled edges, specks, hairline cracks, chips, stains and dirt creeping in from the grout (it repeats without a seam)
+  function tileTex(seed, o) {
+    return makeTex(256, 256, function (x, w, h) {
+      const r = mkRand(seed), n = o.n || 4, cs = w / n, g = o.gw || 3;
+      const cl = function (v) { return Math.max(0, Math.min(255, Math.round(v))); };
+      x.fillStyle = o.grout; x.fillRect(0, 0, w, h);
+      for (let i = 0; i < 700; i++) { x.fillStyle = 'rgba(120,120,120,' + (0.03 + r() * 0.07).toFixed(3) + ')'; x.fillRect(r() * w, r() * h, 1 + r() * 2, 1 + r() * 2); }
+      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+        const x0 = i * cs + g, y0 = j * cs + g, s = cs - 2 * g, k = 1 + (r() - 0.5) * 2 * (o.jit || 0.06), t = 0; r();
+        x.fillStyle = 'rgb(' + cl(o.base[0] * k - t) + ',' + cl(o.base[1] * k) + ',' + cl(o.base[2] * k + t) + ')';
+        x.fillRect(x0, y0, s, s);
+        const gr = x.createLinearGradient(x0, y0, x0 + s, y0 + s);                       // glaze: a sheen from the top left, shade to the bottom right
+        gr.addColorStop(0, 'rgba(255,255,255,0.2)'); gr.addColorStop(0.45, 'rgba(255,255,255,0.02)'); gr.addColorStop(1, 'rgba(120,120,120,0.07)');
+        x.fillStyle = gr; x.fillRect(x0, y0, s, s);
+        const dr = x.createLinearGradient(x0, y0 + s, x0, y0 + s * 0.5);                  // dirt along the bottom edge
+        dr.addColorStop(0, 'rgba(150,150,150,' + ((o.dirt || 0.2) * (0.4 + r() * 0.9)).toFixed(3) + ')'); dr.addColorStop(1, 'rgba(150,150,150,0)');
+        x.fillStyle = dr; x.fillRect(x0, y0, s, s);
+        x.strokeStyle = 'rgba(150,150,150,0.14)'; x.lineWidth = 3; x.strokeRect(x0 + 1.5, y0 + 1.5, s - 3, s - 3);   // the shadow the grout casts
+        x.fillStyle = 'rgba(255,255,255,0.4)'; x.fillRect(x0, y0, s, 2); x.fillRect(x0, y0, 2, s);                // bevel: lit top and left
+        x.fillStyle = 'rgba(150,150,150,0.3)'; x.fillRect(x0, y0 + s - 2, s, 2); x.fillRect(x0 + s - 2, y0, 2, s);   // shaded bottom and right
+        const sp = Math.round((o.speck || 14) * s * s / 3136);
+        for (let q = 0; q < sp; q++) { x.fillStyle = r() < 0.5 ? 'rgba(255,255,255,0.2)' : 'rgba(150,150,150,0.16)'; x.fillRect(x0 + 3 + r() * (s - 6), y0 + 3 + r() * (s - 6), 1.5, 1.5); }
+        if (o.dots) { x.fillStyle = 'rgba(165,165,165,0.55)'; for (let yy = y0 + 8; yy < y0 + s - 5; yy += 9) for (let xx = x0 + 8; xx < x0 + s - 5; xx += 9) if (r() > 0.12) x.fillRect(xx, yy, 2, 2); }
+        if (r() < (o.stain || 0)) { const sx = x0 + r() * s, sy = y0 + r() * s, sr = s * (0.25 + r() * 0.3), sg = x.createRadialGradient(sx, sy, 0, sx, sy, sr); sg.addColorStop(0, 'rgba(170,170,170,0.22)'); sg.addColorStop(1, 'rgba(170,170,170,0)'); x.fillStyle = sg; x.fillRect(x0, y0, s, s); }
+        if (r() < (o.crack || 0)) {
+          x.strokeStyle = 'rgba(160,160,160,0.55)'; x.lineWidth = 1; x.beginPath();
+          let cx = x0 + r() * s, cy = y0; x.moveTo(cx, cy);
+          for (let q = 0; q < 4; q++) { cx = Math.max(x0 + 2, Math.min(x0 + s - 2, cx + (r() - 0.5) * s * 0.45)); cy = Math.min(y0 + s - 2, cy + s * (0.15 + r() * 0.2)); x.lineTo(cx, cy); }
+          x.stroke();
+        }
+        if (r() < (o.chip || 0)) { const c = Math.floor(r() * 4), px = (c & 1) ? x0 + s : x0, py = (c & 2) ? y0 + s : y0, dx = (c & 1) ? -1 : 1, dy = (c & 2) ? -1 : 1, cz = 5 + r() * 6; x.fillStyle = o.grout; x.beginPath(); x.moveTo(px, py); x.lineTo(px + dx * cz, py); x.lineTo(px, py + dy * cz); x.fill(); }
+      }
+      for (let i = 0; i < 12; i++) {                                                    // big soft smudges (drawn again across the edges so the texture still repeats)
+        const bx = r() * w, by = r() * h, br = 18 + r() * 40, ba = ((o.dirt || 0.2) * 0.45 * (0.4 + r())).toFixed(3);
+        for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) { const gg = x.createRadialGradient(bx + dx * w, by + dy * h, 0, bx + dx * w, by + dy * h, br); gg.addColorStop(0, 'rgba(160,160,160,' + ba + ')'); gg.addColorStop(1, 'rgba(160,160,160,0)'); x.fillStyle = gg; x.fillRect(bx + dx * w - br, by + dy * h - br, br * 2, br * 2); }
+      }
+    });
+  }
+  // water: a surface with travelling ripples that picks up a glint and a sheen of reflected ceiling, clearer looking down and more mirror-like at a slant, seen from below as a dim ceiling of its own
+  const GL_FOGK = ['float fogK() {', '#if defined( USE_FOG ) && defined( FOG_EXP2 )', '  return 1.0 - exp( - fogDensity * fogDensity * fogDepth * fogDepth );', '#else', '  return 0.0;', '#endif', '}'].join('\n');
+  const GL_CAUS = [
+    'float caus(vec2 uv, float t) {',
+    '  vec2 p = mod(uv * 6.28318, 6.28318) - 250.0;',
+    '  vec2 i = p; float c = 1.0; float inten = 0.005;',
+    '  for (int n = 0; n < 4; n++) {',
+    '    float tt = t * (1.0 - (3.5 / float(n + 1)));',
+    '    i = p + vec2(cos(tt - i.x) + sin(tt + i.y), sin(tt - i.y) + cos(tt + i.x));',
+    '    c += 1.0 / length(vec2(p.x / (sin(i.x + tt) / inten), p.y / (cos(i.y + tt) / inten)));',
+    '  }',
+    '  c /= 4.0; c = 1.17 - pow(c, 1.4);',
+    '  return pow(abs(c), 8.0);',
+    '}'].join('\n');
+  const GL_LM = 'uniform sampler2D uLm; uniform vec4 uLmP;\nvec3 lmAt(vec2 xz) { if (uLmP.w < 0.5) return vec3(1.0); return texture2D(uLm, vec2((xz.x - uLmP.x) * uLmP.z, 1.0 - (xz.y - uLmP.y) * uLmP.z)).rgb; }';
+  const GL_VS = ['varying vec3 vW;', 'varying vec2 vUv;', '#include <fog_pars_vertex>', 'void main() {', '  vUv = uv;', '  vec4 wp = modelMatrix * vec4(position, 1.0);', '  vW = wp.xyz;', '  vec4 mvPosition = viewMatrix * wp;', '  gl_Position = projectionMatrix * mvPosition;', '#include <fog_vertex>', '}'].join('\n');
+  const WATER_FS = [
+    'uniform float uT; uniform vec3 uTint; uniform vec3 uSky; uniform float uAlpha; uniform float uCaus;',
+    GL_LM,
+    'varying vec3 vW; varying vec2 vUv;',
+    '#include <fog_pars_fragment>',
+    GL_CAUS,
+    'void main() {',
+    '  vec2 p = vW.xz;',
+    '  float c1 = cos(1.3 * p.x + 0.9 * uT), c2 = cos(0.4 * p.x + 1.7 * p.y - 0.8 * uT), c3 = cos(2.9 * (p.x + p.y) + 1.6 * uT), c4 = cos(4.3 * (p.x - p.y) - 2.1 * uT);',
+    '  float gx = 0.65 * c1 + 0.2 * c2 + 0.725 * c3 + 0.516 * c4;',
+    '  float gy = 0.85 * c2 + 0.725 * c3 - 0.516 * c4;',
+    '  vec3 n = normalize(vec3(-gx * 0.05, 1.0, -gy * 0.05));',
+    '  vec3 V = normalize(cameraPosition - vW);',
+    '  bool under = cameraPosition.y < vW.y;',
+    '  if (under) n = -n;',
+    '  float nv = clamp(dot(n, V), 0.0, 1.0);',
+    '  float fres = clamp(0.04 + 0.96 * pow(1.0 - nv, 4.0), 0.0, 1.0);',
+    '  vec3 R = reflect(-V, n);',
+    '  vec3 sky = uSky * (0.45 + 0.55 * smoothstep(0.0, 1.0, abs(R.y)));',
+    '  float glint = pow(max(dot(R, normalize(vec3(0.35, 0.85, 0.3))), 0.0), 140.0);',
+    '  float glint2 = pow(max(dot(R, normalize(vec3(-0.5, 0.8, -0.2))), 0.0), 90.0);',
+    '  vec3 col; float al;',
+    '  if (under) {',
+    '    col = mix(uTint * 0.7, sky * 0.7, fres * 0.6) + vec3(glint) * 0.15;',
+    '    if (uCaus > 0.0) col += uCaus * 0.5 * caus(p * 0.22, uT * 0.6) * vec3(1.0, 1.0, 1.0);',
+    '    al = 0.82;',
+    '  } else {',
+    '    col = mix(uTint, sky, fres) + (glint + 0.6 * glint2) * vec3(1.0, 1.0, 1.0) * 0.9;',
+    '    al = mix(uAlpha, 1.0, fres);',
+    '    if (uCaus > 0.0) col += uCaus * caus(p * 0.22, uT * 0.6) * vec3(1.0, 1.0, 1.0);',
+    '  }',
+    '  col *= lmAt(p);',
+    '  gl_FragColor = vec4(col, al);',
+    '#include <fog_fragment>',
+    '}'].join('\n');
+  const CAUS_FS = ['uniform float uT; uniform vec3 uCol; uniform float uK; uniform float uS;', 'varying vec3 vW; varying vec2 vUv;', '#include <fog_pars_fragment>', GL_FOGK, GL_LM, GL_CAUS,
+    'void main() {', '  float c = caus(vW.xz * uS, uT);', '  gl_FragColor = vec4(uCol * (c * uK) * (1.0 - fogK()) * lmAt(vW.xz), 1.0);', '}'].join('\n');
+  const GLOW_FS = ['uniform vec3 uCol; uniform float uK; uniform float uT; uniform float uS;', 'uniform sampler2D uLm; uniform vec4 uLmP;', 'varying vec3 vW; varying vec2 vUv;', '#include <fog_pars_fragment>', GL_FOGK,
+    'void main() {', '  vec2 d = vUv - 0.5;', '  float a = max(1.0 - dot(d, d) * 4.0, 0.0);', '  a = a * a;', '  gl_FragColor = vec4(uCol * (a * uK) * (1.0 - fogK()), 1.0);', '}'].join('\n');
+  function fogU(extra) { return THREE.UniformsUtils.merge([THREE.UniformsLib.fog, extra]); }
+  function waterMat(o) {
+    return new THREE.ShaderMaterial({
+      uniforms: fogU({ uT: { value: 0 }, uTint: { value: new THREE.Color(o.tint) }, uSky: { value: new THREE.Color(o.sky) }, uAlpha: { value: o.alpha }, uCaus: { value: o.caus }, uLm: { value: null }, uLmP: { value: new THREE.Vector4(0, 0, 1, 0) } }),
+      vertexShader: GL_VS, fragmentShader: WATER_FS, fog: true, transparent: o.alpha < 1, depthWrite: o.alpha >= 1, side: THREE.DoubleSide
+    });
+  }
+  function lightMat(fs, col, k, s) {                                                      // additive light: the caustics on a pool floor, a ceiling's ripple shimmer, a pool of light under a lamp
+    return new THREE.ShaderMaterial({
+      uniforms: fogU({ uT: { value: 0 }, uCol: { value: new THREE.Color(col) }, uK: { value: k }, uS: { value: s || 0.22 }, uLm: { value: null }, uLmP: { value: new THREE.Vector4(0, 0, 1, 0) } }),
+      vertexShader: GL_VS, fragmentShader: fs, fog: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide
+    });
+  }
   const Backrooms = (function () {
     const NX = 21, NZ = 28, CS = 4, X0 = 18, Z0 = -55, H = 2.8, T = 0.3;     // the maze is NX x NZ cells of 4 m; the lift bay stays where it was and the arrival point is still 9.5 / 13.5 cells in
     const own = [];                                             // this map's collision boxes: in the world's list only while someone is inside
@@ -5232,9 +5363,10 @@ window.PX_LOAD = (function () {
       put2(p0, m - 1.5); put2(m + 1.5, p1);
     }
     addWall(true, 0, 0, NX, false); addWall(true, NZ, 0, NX, false); addWall(false, 0, 0, NZ, false); addWall(false, NX, 0, NZ, false);   // outer walls
-    // the pitfalls hall: 6 x 6 cells (24 m) closed in by walls with a doorway in the middle of each side. Inside it is a grid of 6 x 6 square pits (2.83 m across, 1.8 m deep, which is
-    // as deep as the computer-mode climb reaches; in the headset you climb out by pulling on the pit's wall) with 1 m ledges between them and round them, as in the photo.
-    const HI0 = 6, HJ0 = 5, HN = 6, PD = 1.8, PL = 1;
+    // the pitfalls hall: 6 x 6 cells (24 m) closed in by walls with a doorway in the middle of each side. Inside it is a grid of 6 x 6 square pits (2.83 m across, 2.88 m deep) with 1 m ledges
+    // between them and round them, as in the photo. A pit has no floor you can stand on: what looks like the bottom is bright rippling water far below, and when you fall past it (the Poolrooms module watches
+    // for that) you are dropped into the Poolrooms. A solid floor 0.3 m under the bottom only catches things that are not you (a torn-off limb, a drop of blood) and keeps the pit from being open to the void.
+    const HI0 = 6, HJ0 = 5, HN = 6, PD = 2.88, PL = 1;
     const HR = { x0: X0 + HI0 * CS, x1: X0 + (HI0 + HN) * CS, z0: Z0 + HJ0 * CS, z1: Z0 + (HJ0 + HN) * CS };
     const PW = (HN * CS - 7 * PL) / 6, PS = PW + PL;
     const pits = [];
@@ -5303,10 +5435,10 @@ window.PX_LOAD = (function () {
       slab(r[0] - r[4], r[1] + r[5], -1, 0, r[2] - r[6], r[3] + r[7]);
     });
     // the hall: the pits' floor, and 7 ledges each way standing on it up to floor level (they cross, so each pit has a wall of ledge on every side)
-    slab(HR.x0, HR.x1, -PD - 1, -PD, HR.z0, HR.z1);
+    slab(HR.x0, HR.x1, -PD - 1.3, -PD - 0.3, HR.z0, HR.z1);
     for (let k = 0; k < 7; k++) {
-      slab(HR.x0, HR.x1, -PD, 0, HR.z0 + k * PS, HR.z0 + k * PS + PL);
-      slab(HR.x0 + k * PS, HR.x0 + k * PS + PL, -PD, 0, HR.z0, HR.z1);
+      slab(HR.x0, HR.x1, -PD - 0.3, 0, HR.z0 + k * PS, HR.z0 + k * PS + PL);
+      slab(HR.x0 + k * PS, HR.x0 + k * PS + PL, -PD - 0.3, 0, HR.z0, HR.z1);
       flat(fq, HR.x0, HR.x1, HR.z0 + k * PS, HR.z0 + k * PS + PL, 0);                                              // (what you see: the tops of the ledges, without overlaps)
       if (k < 6) for (let m = 0; m < 7; m++) flat(fq, HR.x0 + m * PS, HR.x0 + m * PS + PL, HR.z0 + k * PS + PL, HR.z0 + k * PS + PS, 0);
     }
@@ -5319,7 +5451,8 @@ window.PX_LOAD = (function () {
       pq.rect(new V3(p.x1, -PD, p.z0), new V3(0, 0, p.z1 - p.z0), new V3(0, PD, 0), 2.4);
     });
     const pitWall = new THREE.MeshBasicMaterial({ map: paper.tex, color: 0xb8b8a2, side: THREE.DoubleSide });         // darker than the halls, so a pit reads as a hole
-    const pitFloor = new THREE.MeshBasicMaterial({ map: carpet.tex, color: 0x4f4f45 });
+    const pitWater = waterMat({ tint: 0x9ccacc, sky: 0xe8eeee, alpha: 1, caus: 0.6 });
+    const pitFloor = pitWater;                                                                                          // the way down: bright rippling water far below
     qa.build(wallA, root); qb2.build(wallB, root); fq.build(floorMat, root); cq.build(ceilMat, root); pq.build(pitWall, root); pb.build(pitFloor, root);
     // a plain black door in the hall's north wall, above the middle of one ledge, as in the photo (only for show: it does not open)
     {
@@ -5416,6 +5549,7 @@ window.PX_LOAD = (function () {
       pits: pits,                                               // the 36 pits: {x0, x1, z0, z1} (their floor is 1.8 m below the halls')
       hall: HR,                                                 // the pitfalls hall's outline
       pitDepth: PD,
+      pitPaper: pitWall,                                        // the pits' wall material (the Poolrooms' shafts use it too)
       lightAt: lightAt,
       enter: function () {
         if (inBR) return;
@@ -5438,6 +5572,7 @@ window.PX_LOAD = (function () {
         if (!inBR) return;
         const k = (Math.sin(t * 37) * Math.sin(t * 11.3) > 0.55 || Math.sin(t * 3.1) > 0.97) ? 0.12 : 1;
         flickMat.color.setRGB(k, k, k * 0.9);
+        pitWater.uniforms.uT.value = t;                                                                  // the water at the bottom of the pits ripples
       },
       reset: function () {
         if (inBR) { fog.color.setHex(ST.fog); scene.background.setHex(ST.bg); fog.density = ST.dens; }
@@ -6631,6 +6766,333 @@ window.PX_LOAD = (function () {
   })();
 
   /* =====================================================================
+     THE POOLROOMS: another kind of Backrooms: tiled halls full of still water, lit by a few ceiling lamps and otherwise dark, with a great hall in the middle (6.4 m high, a pool 22 m across).
+     The pitfall hall's 36 pits come out of the great hall's ceiling: it has the same 6 x 6 holes in the same places, each one the bottom of a shaft that goes on up for 3.5 m to a ceiling of rippling water.
+     Fall through the bottom of a pit (see Backrooms) and you are dropped into the shaft of the hole above the same spot of the big pool, still falling, and out of the ceiling.
+     The way back is the EXIT door in the middle of the far wall of the north room: it puts you outside the south doorway of the pitfall hall. (Climbing up a shaft past its water takes you back up into the pit.)
+     64 m x 64 m, far east of the factory. Everything is built once at load; it is only drawn, and its collision boxes only in the world's list, while someone is inside. The water is only for show: you wade through it.
+     ===================================================================== */
+  const Poolrooms = (function () {
+    const PX0 = 214, PZ0 = -32, SZ = 64, HH = 6.4, HS = 4.2, T = 0.3, PDP = 1.1, WL = -0.3, RIM = 0.3;   // origin, size, heights of the great hall and the other rooms, wall thickness, pool depth, water level, pool edging
+    const SH = 3.5, ARR = HH + 1.5;                                                                        // how far the shafts go up above the great hall's ceiling; the height your feet are at when you arrive in one
+    const LOOK = { fog: 0x0a0a0a, dens: 0.032, wet: 0x1b2626, wetDens: 0.17 };
+    const X = function (u) { return PX0 + u; }, Z = function (v) { return PZ0 + v; };
+    const V3 = THREE.Vector3;
+    const own = [];
+    function box(x0, x1, y0, y1, z0, z1) { const s = addSolid(x0, y0, z0, x1, y1, z1); own.push(s); return s; }
+    const root = new THREE.Group();
+    scene.add(root);
+    const uniq = function (a) { return a.filter(function (v, i, b) { return b.indexOf(v) === i; }).sort(function (p, q) { return p - q; }); };
+
+    // ---- the light: the surfaces are drawn at their own colour and then multiplied by a light map (one pixel per 0.25 m over the whole 64 m): a little ambient everywhere, a pool of light under each lamp,
+    // a bluish glow round each hole in the ceiling and a green one by the exit. The headlight (B / E) lights what it points at as it does in the Backrooms' dark zones.
+    const lmU = { uLm: { value: null } };
+    function lit(m) {
+      m.onBeforeCompile = function (sh) {
+        THREE.Material.prototype.onBeforeCompile.call(m, sh);                                // the game's own grading and headlight code first (it brings the world position, vHLw, and the beam's view vector)
+        if (sh.fragmentShader.indexOf('vHLw') < 0 || sh.fragmentShader.indexOf('#include <fog_fragment>') < 0) return;
+        sh.uniforms.uLm = lmU.uLm;
+        sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'uniform sampler2D uLm;\nvoid main() {').replace('#include <fog_fragment>',
+          'vec3 lmC = texture2D(uLm, vec2((vHLw.x - ' + PX0.toFixed(1) + ') * 0.015625, 1.0 - (vHLw.z - ' + PZ0.toFixed(1) + ') * 0.015625)).rgb;\n' +
+          'float bmD = length(vHLv); float bmC = -vHLv.z / max(bmD, 0.001);\n' +
+          'lmC = max(lmC, vec3(uHLon * smoothstep(0.82, 0.96, bmC) * (1.0 - smoothstep(3.0, 20.0, bmD)) * 0.95));\n' +
+          'gl_FragColor.rgb *= lmC;\n#include <fog_fragment>');
+      };
+      return m;
+    }
+
+    // ---- surfaces: drawn tiles (white wall tiles, a blue band, big beige deck tiles, light edging, blue pool tiles, ceiling panels), dirt along the foot of the walls, water, caustics
+    const tileW = tileTex(51, { n: 4, base: [244, 244, 244], jit: 0.03, grout: '#cfcfcf', gw: 3, dirt: 0.26, speck: 16, crack: 0.1, chip: 0.1, stain: 0.08 });
+    const tileB = tileTex(52, { n: 4, base: [240, 240, 240], jit: 0.03, grout: '#d2d2d2', gw: 3, dirt: 0.2, speck: 22, crack: 0.04, chip: 0.06 });
+    const tileF = tileTex(53, { n: 2, base: [242, 242, 242], jit: 0.03, grout: '#c9c9c9', gw: 4, dirt: 0.3, speck: 60, crack: 0.25, chip: 0.25, stain: 0.3 });
+    const tileE = tileTex(54, { n: 4, base: [246, 246, 246], jit: 0.02, grout: '#d0d0d0', gw: 3, dirt: 0.24, speck: 16, crack: 0.06, chip: 0.1 });
+    const tileP = tileTex(55, { n: 4, base: [244, 244, 244], jit: 0.03, grout: '#d6d6d6', gw: 3, dirt: 0.2, speck: 18, crack: 0.05, chip: 0.08, stain: 0.06 });
+    const tileC = tileTex(57, { n: 2, base: [240, 240, 240], jit: 0.03, grout: '#cbcbcb', gw: 5, dirt: 0.2, speck: 6, dots: true, stain: 0.35 });
+    const grimeT = makeTex(64, 128, function (x, w, h) {
+      const r = mkRand(59), gr = x.createLinearGradient(0, h, 0, 0);
+      gr.addColorStop(0, 'rgba(150,150,150,0.4)'); gr.addColorStop(0.5, 'rgba(150,150,150,0.12)'); gr.addColorStop(1, 'rgba(150,150,150,0)');
+      x.fillStyle = gr; x.fillRect(0, 0, w, h);
+      for (let i = 0; i < 9; i++) { const sx = 3 + r() * (w - 6), sl = h * (0.35 + r() * 0.6), sg = x.createLinearGradient(0, h, 0, h - sl); sg.addColorStop(0, 'rgba(150,150,150,0.25)'); sg.addColorStop(1, 'rgba(150,150,150,0)'); x.fillStyle = sg; x.fillRect(sx, h - sl, 2 + r() * 3, sl); }
+    });
+    [tileW, tileB, tileF, tileE, tileP, tileC, grimeT].forEach(function (t) { t.tex.wrapS = t.tex.wrapT = THREE.RepeatWrapping; });
+    const mWallA = lit(new THREE.MeshBasicMaterial({ map: tileW.tex, color: 0xffffff, side: THREE.DoubleSide }));
+    const mWallB = lit(new THREE.MeshBasicMaterial({ map: tileW.tex, color: 0xf2f2f2, side: THREE.DoubleSide }));
+    const mBand = lit(new THREE.MeshBasicMaterial({ map: tileB.tex, color: 0xffffff, side: THREE.DoubleSide }));
+    const mGrime = lit(new THREE.MeshBasicMaterial({ map: grimeT.tex, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+    const mDeck = lit(new THREE.MeshBasicMaterial({ map: tileF.tex, color: 0xffffff }));
+    const mEdge = lit(new THREE.MeshBasicMaterial({ map: tileE.tex, color: 0xffffff }));
+    const mPool = lit(new THREE.MeshBasicMaterial({ map: tileP.tex, color: 0xffffff, side: THREE.DoubleSide }));
+    const mCeil = lit(new THREE.MeshBasicMaterial({ map: tileC.tex, color: 0xf6f6f6, side: THREE.DoubleSide }));
+    const mLane = lit(new THREE.MeshBasicMaterial({ color: 0xc4c6c6 }));
+    const mShaft = lit(new THREE.MeshBasicMaterial({ map: tileW.tex, color: 0xf2f2f2, side: THREE.DoubleSide }));                  // the pit goes on up through the ceiling in white tile
+    const mWater = waterMat({ tint: 0x8fc0c3, sky: 0xdfe7e7, alpha: 0.5, caus: 0 });
+    const mShaftWater = waterMat({ tint: 0x9ccacc, sky: 0xe8eeee, alpha: 1, caus: 0.8 });                                         // the underside of the pits' water: the ceiling of a shaft
+    const mCaus = lightMat(CAUS_FS, 0xe4eeee, 0.55, 0.22);                                 // light wobbling on the pool floors
+    const mShim = lightMat(CAUS_FS, 0xe4eeee, 0.3, 0.12);                                 // and on the ceilings above the pools
+    const mGlowX = lightMat(GLOW_FS, 0x38d27a, 0.55);                                      // green, in front of the exit
+    const lights = [mWater, mShaftWater, mCaus, mShim, mGlowX];
+    [mWater, mCaus, mShim].forEach(function (m) { m.uniforms.uLm = lmU.uLm; m.uniforms.uLmP.value.set(PX0, PZ0, 1 / SZ, 1); });
+    const qa = new QuadBuilder(), qb = new QuadBuilder(), qd = new QuadBuilder(), qe = new QuadBuilder(), qp = new QuadBuilder(), qc = new QuadBuilder(), qw = new QuadBuilder();
+    const qs = new QuadBuilder(), ql = new QuadBuilder(), qk = new QuadBuilder(), qh = new QuadBuilder(), qx = new QuadBuilder(), qn = new QuadBuilder(), qt = new QuadBuilder(), qv = new QuadBuilder();
+    function flat(q, x0, x1, z0, z1, y, sc) { q.rect(new V3(x0, y, z1), new V3(x1 - x0, 0, 0), new V3(0, 0, -(z1 - z0)), sc || 1.2); }       // a horizontal face looking up
+    function ceilQ(q, x0, x1, z0, z1, y, sc) { q.rect(new V3(x0, y, z0), new V3(x1 - x0, 0, 0), new V3(0, 0, z1 - z0), sc || 1.2); }         // looking down
+    function ceilW(q, x0, x1, z0, z1, y) {                                                                                                   // looking down, tiles lined up with the world (so the panels of neighbouring pieces meet)
+      q.pos.push(x0, y, z0, x1, y, z0, x1, y, z1, x0, y, z0, x1, y, z1, x0, y, z1);
+      const k = 1 / 1.2; q.uv.push(x0 * k, z0 * k, x1 * k, z0 * k, x1 * k, z1 * k, x0 * k, z0 * k, x1 * k, z1 * k, x0 * k, z1 * k);
+    }
+    function vface(q, ax, az, bx, bz, y0, y1, sc) { q.rect(new V3(ax, y0, az), new V3(bx - ax, 0, bz - az), new V3(0, y1 - y0, 0), sc || 1.2); }
+
+    // ---- walls: a wall along u (alongU) or along v at coordinate `fix`, from a0 to a1, h tall, with doorways [from, to] left open. Each face gets a dark blue tile band at 0.9 - 1.2 m and a strip of dirt at the foot.
+    function piece(alongU, fix, a0, a1, h) {
+      const e = T / 2, o = 0.012;
+      let x0, x1, z0, z1;
+      if (alongU) { x0 = X(a0) - e; x1 = X(a1) + e; z0 = Z(fix) - T / 2; z1 = Z(fix) + T / 2; }
+      else { x0 = X(fix) - T / 2; x1 = X(fix) + T / 2; z0 = Z(a0) - e; z1 = Z(a1) + e; }
+      box(x0, x1, -0.2, h, z0, z1);
+      vface(qa, x0, z0, x1, z0, 0, h); vface(qa, x0, z1, x1, z1, 0, h); vface(qb, x0, z0, x0, z1, 0, h); vface(qb, x1, z0, x1, z1, 0, h);
+      if (alongU) {
+        vface(qk, x0, z0 - o, x1, z0 - o, 0.9, 1.2); vface(qk, x0, z1 + o, x1, z1 + o, 0.9, 1.2);
+        vface(qn, x0, z0 - o, x1, z0 - o, 0, 0.55, 0.55); vface(qn, x0, z1 + o, x1, z1 + o, 0, 0.55, 0.55);
+      } else {
+        vface(qk, x0 - o, z0, x0 - o, z1, 0.9, 1.2); vface(qk, x1 + o, z0, x1 + o, z1, 0.9, 1.2);
+        vface(qn, x0 - o, z0, x0 - o, z1, 0, 0.55, 0.55); vface(qn, x1 + o, z0, x1 + o, z1, 0, 0.55, 0.55);
+      }
+    }
+    function wall(alongU, fix, a0, a1, gaps, h) { let p = a0; gaps.forEach(function (g) { if (g[0] > p) piece(alongU, fix, p, g[0], h); p = g[1]; }); if (a1 > p) piece(alongU, fix, p, a1, h); }
+    // nine rooms in three rows: the great hall in the middle, four rooms along its sides, four corner rooms; every neighbouring pair is joined by a doorway (6 m into the hall, 4 m elsewhere)
+    [[0, 18, HS, [[7, 11]]], [18, 46, HH, [[29, 35]]], [46, 64, HS, [[53, 57]]]].forEach(function (s) {
+      [18, 46].forEach(function (line) { wall(false, line, s[0], s[1], s[3], s[2]); wall(true, line, s[0], s[1], s[3], s[2]); });
+    });
+    wall(false, 0, 0, SZ, [], HS); wall(false, SZ, 0, SZ, [], HS); wall(true, 0, 0, SZ, [], HS); wall(true, SZ, 0, SZ, [], HS);
+
+    // ---- the holes in the great hall's ceiling: the pitfall hall's 36 pits, copied over to sit above the big pool (the hall's middle is over the pool's middle)
+    const BH = Backrooms.hall, BP = Backrooms.pits, OX = X(32) - (BH.x0 + BH.x1) / 2, OZ = Z(32) - (BH.z0 + BH.z1) / 2;
+    const holes = BP.map(function (p) { return { x0: p.x0 + OX, x1: p.x1 + OX, z0: p.z0 + OZ, z1: p.z1 + OZ }; });
+    const HA = { x0: BH.x0 + OX, x1: BH.x1 + OX, z0: BH.z0 + OZ, z1: BH.z1 + OZ };                       // the square they fill (24 m)
+    const exs = uniq(holes.reduce(function (a, h) { return a.concat([h.x0, h.x1]); }, [HA.x0, HA.x1])), ezs = uniq(holes.reduce(function (a, h) { return a.concat([h.z0, h.z1]); }, [HA.z0, HA.z1]));
+    const inHole = function (x, z, m) { for (let i = 0; i < holes.length; i++) { const h = holes[i]; if (x > h.x0 - (m || 0) && x < h.x1 + (m || 0) && z > h.z0 - (m || 0) && z < h.z1 + (m || 0)) return i; } return -1; };
+    const cells = [];                                                                                     // the ceiling between the holes, in pieces
+    for (let i = 0; i + 1 < exs.length; i++) for (let j = 0; j + 1 < ezs.length; j++) {
+      const cx = (exs[i] + exs[i + 1]) / 2, cz = (ezs[j] + ezs[j + 1]) / 2;
+      if (inHole(cx, cz) >= 0) continue;
+      cells.push({ x0: exs[i], x1: exs[i + 1], z0: ezs[j], z1: ezs[j + 1] });
+    }
+    const GR = { x0: X(18), x1: X(46), z0: Z(18), z1: Z(46) };                                           // the great hall's own outline
+    cells.forEach(function (c) { ceilW(qc, c.x0, c.x1, c.z0, c.z1, HH); });
+    [[GR.x0, HA.x0, GR.z0, GR.z1], [HA.x1, GR.x1, GR.z0, GR.z1], [HA.x0, HA.x1, GR.z0, HA.z0], [HA.x0, HA.x1, HA.z1, GR.z1]].forEach(function (a) {
+      ceilW(qc, a[0], a[1], a[2], a[3], HH); box(a[0], a[1], HH, HH + 1, a[2], a[3]);                    // the solid ceiling round the holes
+    });
+    for (let k = 0; k < exs.length; k += 2) { box(exs[k], exs[k + 1], HH, HH + SH, HA.z0, HA.z1); }       // the shafts' walls (the strips between the holes), for the body to stay inside them
+    for (let k = 0; k < ezs.length; k += 2) { box(HA.x0, HA.x1, HH, HH + SH, ezs[k], ezs[k + 1]); }
+    holes.forEach(function (h) {
+      vface(qt, h.x0, h.z0, h.x1, h.z0, HH, HH + SH); vface(qt, h.x0, h.z1, h.x1, h.z1, HH, HH + SH);
+      vface(qt, h.x0, h.z0, h.x0, h.z1, HH, HH + SH); vface(qt, h.x1, h.z0, h.x1, h.z1, HH, HH + SH);
+      flat(qv, h.x0, h.x1, h.z0, h.z1, HH + SH, 2.8);                                                    // the water at the top of the shaft
+    });
+
+    // ---- rooms: [x0, x1, z0, z1] in u, v, the ceiling height, and the pools [x0, x1, z0, z1]
+    const rooms = [
+      { x0: 18, x1: 46, z0: 18, z1: 46, h: HH, hall: true, pools: [[21, 43, 21, 43]] },           // the great hall: one big pool with a 3 m deck round it
+      { x0: 18, x1: 46, z0: 0, z1: 18, h: HS, pools: [[20, 44, 3, 7], [20, 44, 11, 15]] },        // the north room: two long pools (the exit is at the far end)
+      { x0: 18, x1: 46, z0: 46, z1: 64, h: HS, pools: [[21, 43, 49, 61]] },                        // the south room: a pool with four pillars standing in it
+      { x0: 0, x1: 18, z0: 18, z1: 46, h: HS, pools: [[3, 15, 21, 43]] },
+      { x0: 46, x1: 64, z0: 18, z1: 46, h: HS, pools: [[49, 53, 21, 43], [57, 61, 21, 43]] },
+      { x0: 0, x1: 18, z0: 0, z1: 18, h: HS, pools: [[4, 14, 4, 14]] },
+      { x0: 46, x1: 64, z0: 0, z1: 18, h: HS, pools: [[50, 60, 4, 14]] },
+      { x0: 0, x1: 18, z0: 46, z1: 64, h: HS, pools: [[4, 14, 50, 60]] },
+      { x0: 46, x1: 64, z0: 46, z1: 64, h: HS, pools: [[50, 60, 50, 60]] }
+    ];
+    const poolList = [], lampFr = new Batch(unitBox, new THREE.MeshBasicMaterial({ color: 0xdcdcdc })), lampPn = new Batch(unitBox, new THREE.MeshBasicMaterial({ color: 0xffffff }));
+    const lampList = [];                                                                                   // where the light comes from: {x, z, r (m), c (rgb), a}
+    const inPool = function (r, cx, cz, m) { return r.pools.some(function (p) { return cx > p[0] - m && cx < p[1] + m && cz > p[2] - m && cz < p[3] + m; }); };
+    function lamp(x, z, h, s, r) { lampFr.add(x, h - 0.02, z, s + 0.16, 0.04, s + 0.16); lampPn.add(x, h - 0.045, z, s, 0.03, s); lampList.push({ x: x, z: z, r: r, c: '255,252,244', a: 0.72 }); }
+    rooms.forEach(function (r) {
+      const xs = [r.x0, r.x1], zs = [r.z0, r.z1];
+      r.pools.forEach(function (p) { xs.push(p[0], p[1]); zs.push(p[2], p[3]); poolList.push(p); });
+      const ux = uniq(xs), uz = uniq(zs);
+      for (let i = 0; i + 1 < ux.length; i++) for (let j = 0; j + 1 < uz.length; j++) {                // the deck's collision: the room's floor in pieces, left out where a pool is
+        const cx = (ux[i] + ux[i + 1]) / 2, cz = (uz[j] + uz[j + 1]) / 2;
+        if (inPool(r, cx, cz, 0)) continue;
+        box(X(ux[i]), X(ux[i + 1]), -PDP - 0.2, 0, Z(uz[j]), Z(uz[j + 1]));
+      }
+      const vx = uniq(xs.concat(r.pools.reduce(function (a, p) { return a.concat([p[0] - RIM, p[1] + RIM]); }, []))), vz = uniq(zs.concat(r.pools.reduce(function (a, p) { return a.concat([p[2] - RIM, p[3] + RIM]); }, [])));
+      for (let i = 0; i + 1 < vx.length; i++) for (let j = 0; j + 1 < vz.length; j++) {                // the deck you see: big beige tiles, with a 0.3 m edging of light tiles round every pool
+        const cx = (vx[i] + vx[i + 1]) / 2, cz = (vz[j] + vz[j + 1]) / 2;
+        if (inPool(r, cx, cz, 0)) continue;
+        flat(inPool(r, cx, cz, RIM) ? qe : qd, X(vx[i]), X(vx[i + 1]), Z(vz[j]), Z(vz[j + 1]), 0);
+      }
+      r.pools.forEach(function (p) {                                                                 // a pool: tiled floor and sides, a dark band just under the water, lane lines, and the water's surface
+        flat(qp, X(p[0]), X(p[1]), Z(p[2]), Z(p[3]), -PDP);
+        flat(qw, X(p[0]), X(p[1]), Z(p[2]), Z(p[3]), WL);
+        flat(qx, X(p[0]), X(p[1]), Z(p[2]), Z(p[3]), -PDP + 0.014);
+        if (r.hall) {                                                                                // (the ripple shimmer on the ceiling: only on the ceiling that is there, not over the holes)
+          cells.forEach(function (c) { const a = Math.max(c.x0, X(p[0])), b = Math.min(c.x1, X(p[1])), d = Math.max(c.z0, Z(p[2])), e = Math.min(c.z1, Z(p[3])); if (b > a && e > d) ceilQ(qh, a, b, d, e, r.h - 0.012); });
+        } else ceilQ(qh, X(p[0]), X(p[1]), Z(p[2]), Z(p[3]), r.h - 0.012);
+        vface(qp, X(p[0]), Z(p[2]), X(p[1]), Z(p[2]), -PDP, 0); vface(qp, X(p[0]), Z(p[3]), X(p[1]), Z(p[3]), -PDP, 0);
+        vface(qp, X(p[0]), Z(p[2]), X(p[0]), Z(p[3]), -PDP, 0); vface(qp, X(p[1]), Z(p[2]), X(p[1]), Z(p[3]), -PDP, 0);
+        const o = 0.012;
+        vface(qk, X(p[0]) + o, Z(p[2]) + o, X(p[1]) - o, Z(p[2]) + o, -0.6, -0.3); vface(qk, X(p[0]) + o, Z(p[3]) - o, X(p[1]) - o, Z(p[3]) - o, -0.6, -0.3);
+        vface(qk, X(p[0]) + o, Z(p[2]) + o, X(p[0]) + o, Z(p[3]) - o, -0.6, -0.3); vface(qk, X(p[1]) - o, Z(p[2]) + o, X(p[1]) - o, Z(p[3]) - o, -0.6, -0.3);
+        const pw = p[1] - p[0], pd = p[3] - p[2], ly = -PDP + 0.012, lw = 0.1;
+        if (pw >= 3 * pd) for (let k = 1; k < 4; k++) flat(ql, X(p[0]) + 0.8, X(p[1]) - 0.8, Z(p[2] + pd * k / 4) - lw, Z(p[2] + pd * k / 4) + lw, ly);
+        else if (pd >= 3 * pw) for (let k = 1; k < 4; k++) flat(ql, X(p[0] + pw * k / 4) - lw, X(p[0] + pw * k / 4) + lw, Z(p[2]) + 0.8, Z(p[3]) - 0.8, ly);
+        else if (pw >= 8 && pd >= 8) {                                                               // a dark square 1.2 m in from the edge
+          const m = 1.2;
+          flat(ql, X(p[0] + m) - lw, X(p[0] + m) + lw, Z(p[2] + m) - lw, Z(p[3] - m) + lw, ly); flat(ql, X(p[1] - m) - lw, X(p[1] - m) + lw, Z(p[2] + m) - lw, Z(p[3] - m) + lw, ly);
+          flat(ql, X(p[0] + m) - lw, X(p[1] - m) + lw, Z(p[2] + m) - lw, Z(p[2] + m) + lw, ly); flat(ql, X(p[0] + m) - lw, X(p[1] - m) + lw, Z(p[3] - m) - lw, Z(p[3] - m) + lw, ly);
+        }
+      });
+      if (!r.hall) {
+        ceilQ(qc, X(r.x0), X(r.x1), Z(r.z0), Z(r.z1), r.h);
+        box(X(r.x0), X(r.x1), r.h, r.h + 1, Z(r.z0), Z(r.z1));
+        for (let u = r.x0 + 3; u < r.x1 - 1.5; u += 6) for (let v = r.z0 + 3; v < r.z1 - 1.5; v += 6) lamp(X(u), Z(v), r.h, 1.5, 4.4);
+      }
+    });
+    {                                                                                                    // the great hall's lamps: where the ceiling is solid (the crossings of the ledges between the holes, and the 2 m rim round them)
+      const lx = [], lz = [];
+      for (let k = 1; k < exs.length - 2; k += 4) lx.push((exs[k - 1] + exs[k]) / 2);
+      for (let k = 1; k < ezs.length - 2; k += 4) lz.push((ezs[k - 1] + ezs[k]) / 2);
+      lx.forEach(function (x) { lz.forEach(function (z) { lamp(x, z, HH, 0.8, 5.6); }); });
+      [[19, 27], [19, 37], [45, 27], [45, 37], [27, 19], [37, 19], [27, 45], [37, 45]].forEach(function (p) { lamp(X(p[0]), Z(p[1]), HH, 0.9, 5.6); });
+      holes.forEach(function (h) { lampList.push({ x: (h.x0 + h.x1) / 2, z: (h.z0 + h.z1) / 2, r: 3.6, c: '235,242,242', a: 0.12 }); });   // the holes' water glows
+    }
+    box(X(-1), X(SZ + 1), -PDP - 1.2, -PDP, Z(-1), Z(SZ + 1));                                       // the pools' floor (one slab under everything)
+    function pillar(u, v, s, y0, h) {
+      const a = X(u) - s / 2, b = X(u) + s / 2, c = Z(v) - s / 2, d = Z(v) + s / 2, o = 0.012;
+      box(a, b, y0, h, c, d);
+      vface(qa, a, c, b, c, y0, h); vface(qa, a, d, b, d, y0, h); vface(qb, a, c, a, d, y0, h); vface(qb, b, c, b, d, y0, h);
+      vface(qk, a, c - o, b, c - o, 0.9, 1.2); vface(qk, a, d + o, b, d + o, 0.9, 1.2); vface(qk, a - o, c, a - o, d, 0.9, 1.2); vface(qk, b + o, c, b + o, d, 0.9, 1.2);
+    }
+    [[19.5, 19.5], [44.5, 19.5], [19.5, 44.5], [44.5, 44.5]].forEach(function (p) { pillar(p[0], p[1], 1.0, 0, HH); });                    // in the great hall's corners
+    [[26, 52], [38, 52], [26, 58], [38, 58]].forEach(function (p) { pillar(p[0], p[1], 0.9, -PDP, HS); });                                // standing in the south room's pool
+
+    // ---- the exit: a lit door in the middle of the north room's far wall, with a green sign over it and a green glow on the floor in front
+    const EXU = 32, EX = { x0: X(EXU - 1.4), x1: X(EXU + 1.4), z0: Z(0), z1: Z(1.7) };
+    lampList.push({ x: X(EXU), z: Z(2.2), r: 4.2, c: '60,255,130', a: 0.34 });
+    {
+      const dz = Z(0) + T / 2 + 0.03;
+      const frame = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 2.5), new THREE.MeshBasicMaterial({ color: 0x1f5a3d })); frame.position.set(X(EXU), 1.25, dz); root.add(frame);
+      const leaf = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 2.3), new THREE.MeshBasicMaterial({ color: 0xd9f7e0 })); leaf.position.set(X(EXU), 1.15, dz + 0.012); root.add(leaf);
+      const sign = makeTex(256, 64, function (x, w, h) {
+        x.fillStyle = '#0b2418'; x.fillRect(0, 0, w, h); x.fillStyle = '#5dff9a'; x.textBaseline = 'middle'; x.textAlign = 'center'; x.font = '700 44px ' + FONT_D; x.fillText('EXIT', w / 2, h / 2 + 2);
+      });
+      const sp = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.3), new THREE.MeshBasicMaterial({ map: sign.tex })); sp.position.set(X(EXU), 2.85, dz + 0.012); root.add(sp);
+      flat(qs, X(EXU) - 3, X(EXU) + 3, Z(0.2), Z(5.2), 0.016, 6);
+    }
+    // ---- the light map itself
+    const LMS = SZ * 4;
+    const lmTex = makeTex(LMS, LMS, function (x, w, h) {
+      x.globalCompositeOperation = 'source-over'; x.fillStyle = 'rgb(42,42,42)'; x.fillRect(0, 0, w, h);
+      x.globalCompositeOperation = 'lighter';
+      lampList.forEach(function (l) {
+        const cx = (l.x - PX0) * 4, cy = (l.z - PZ0) * 4, rr = l.r * 4, g = x.createRadialGradient(cx, cy, 0, cx, cy, rr);
+        g.addColorStop(0, 'rgba(' + l.c + ',' + l.a + ')'); g.addColorStop(0.45, 'rgba(' + l.c + ',' + (l.a * 0.45).toFixed(3) + ')'); g.addColorStop(1, 'rgba(' + l.c + ',0)');
+        x.fillStyle = g; x.fillRect(cx - rr, cy - rr, rr * 2, rr * 2);
+      });
+      x.globalCompositeOperation = 'source-over';
+    });
+    lmTex.tex.generateMipmaps = false; lmTex.tex.minFilter = THREE.LinearFilter; lmTex.tex.magFilter = THREE.LinearFilter;
+    lmU.uLm.value = lmTex.tex;
+
+    function put(q, m, order) { const k = q.build(m, root); if (k) { if (order) k.renderOrder = order; k.frustumCulled = false; } return k; }
+    put(qa, mWallA); put(qb, mWallB); put(qd, mDeck); put(qe, mEdge); put(qp, mPool); put(qc, mCeil); put(ql, mLane); put(qk, mBand); put(qt, mShaft); put(qv, mShaftWater); put(qn, mGrime, 1);
+    put(qx, mCaus, 2); put(qw, mWater, 3); put(qh, mShim, 4); put(qs, mGlowX, 5);
+    lampFr.build(root); lampPn.build(root);
+
+    // ---- the collision boxes live in the world's list only while someone is inside
+    let inList = true;
+    function listOut() { if (!inList) return; const set = new Set(own); let j = 0; for (let i = 0; i < solids.length; i++) if (!set.has(solids[i])) solids[j++] = solids[i]; solids.length = j; inList = false; }
+    function listIn() { if (inList) return; for (let i = 0; i < own.length; i++) solids.push(own[i]); inList = true; }
+    listOut();
+
+    // ---- getting here and leaving
+    const spawn = new V3(X(32), 0, Z(32));
+    let inP = false, tp = false, under = false;
+    const SV = { fog: 0, bg: 0, dens: 0 };
+    function arrive() {
+      vel.set(0, 0, 0);
+      hands.forEach(function (h) { h.has = false; setTouch(h, false); });
+      tp = true;
+    }
+    function look(c, d) { fog.color.setHex(c); scene.background.setHex(c); fog.density = d; }
+    function enterNow() {
+      if (inP) return;
+      SV.fog = fog.color.getHex(); SV.bg = scene.background.getHex(); SV.dens = fog.density;
+      look(LOOK.fog, LOOK.dens); listIn(); root.visible = true; inP = true; under = false;
+      arrive();
+    }
+    function restoreLook() { fog.color.setHex(SV.fog); scene.background.setHex(SV.bg); fog.density = SV.dens; }
+    function leaveNow() {
+      if (!inP) return;
+      restoreLook(); inP = false; under = false; listOut();
+      arrive();
+    }
+    // out of the pit's bottom and into the shaft of the hole above the same spot, below its water and still falling (the velocity is kept): out of the ceiling and down into the pool
+    function drop() {
+      const H = Backrooms.hall, hx = (H.x0 + H.x1) / 2, hz = (H.z0 + H.z1) / 2, vx = vel.x, vy = vel.y, vz = vel.z;
+      const dx = Math.max(-11.7, Math.min(11.7, rig.position.x - hx)), dz = Math.max(-11.7, Math.min(11.7, rig.position.z - hz));
+      rig.position.set(X(32) + dx, ARR - floorY, Z(32) + dz);                                    // (moved first: arriving also lets go of whatever the paws were touching)
+      Backrooms.leave();
+      enterNow();
+      vel.set(vx, vy, vz);
+    }
+    // through the exit door: back to the Backrooms, just outside the pitfall hall's south doorway
+    function exitDoor() {
+      const H = Backrooms.hall;
+      rig.position.set((H.x0 + H.x1) / 2, -floorY, H.z1 + 2.4);
+      leaveNow();
+      Backrooms.enter();
+      vel.set(0, 0, 0);
+    }
+    // up a shaft and past its water: out of the matching pit, onto the ledge beside it
+    function upShaft(i) {
+      const p = BP[i];
+      rig.position.set((p.x0 + p.x1) / 2, -floorY, p.z1 + 0.5);
+      leaveNow();
+      Backrooms.enter();
+      vel.set(0, 0, 0);
+    }
+    root.visible = true;                                         // visible at load so its shaders compile with the rest
+    return {
+      active: function () { return inP; },
+      bounds: { x0: PX0, x1: PX0 + SZ, z0: PZ0, z1: PZ0 + SZ },
+      spawn: spawn,
+      pools: poolList.map(function (p) { return { x0: X(p[0]), x1: X(p[1]), z0: Z(p[2]), z1: Z(p[3]) }; }),
+      waterY: WL, poolDepth: PDP, dropY: ARR, hallCeil: HH, shaftTop: HH + SH,
+      holes: holes, holeArea: HA,
+      exitBox: EX,
+      enter: enterNow,
+      leave: leaveNow,
+      drop: drop,
+      exit: exitDoor,
+      takeFlag: function () { const f = tp; tp = false; return f; },
+      update: function (t) {
+        if (root.visible !== inP) root.visible = inP;
+        if (Backrooms.active()) {                                // watching for a fall past the bottom of a pit
+          const H = Backrooms.hall;
+          if (!Elevator.carrying && rig.position.y + floorY < -(Backrooms.pitDepth + 0.05) && rig.position.x > H.x0 - 0.5 && rig.position.x < H.x1 + 0.5 && rig.position.z > H.z0 - 0.5 && rig.position.z < H.z1 + 0.5) drop();
+          return;
+        }
+        if (!inP) return;
+        for (let i = 0; i < lights.length; i++) lights[i].uniforms.uT.value = t;
+        headLocal(headL);
+        const hx = rig.position.x + headL.x, hy = rig.position.y + headL.y, hz = rig.position.z + headL.z;
+        let wet = false;
+        if (hy < WL) for (let i = 0; i < poolList.length; i++) { const p = poolList[i]; if (hx > X(p[0]) && hx < X(p[1]) && hz > Z(p[2]) && hz < Z(p[3])) { wet = true; break; } }
+        if (wet !== under) { under = wet; look(wet ? LOOK.wet : LOOK.fog, wet ? LOOK.wetDens : LOOK.dens); }       // with your head under the water everything goes blue and murky
+        if (rig.position.x > EX.x0 && rig.position.x < EX.x1 && rig.position.z > EX.z0 && rig.position.z < EX.z1) { exitDoor(); return; }
+        if (rig.position.y + floorY > HH + SH + 0.2) { const i = inHole(rig.position.x, rig.position.z); if (i >= 0) upShaft(i); }
+      },
+      reset: function () {
+        if (inP) restoreLook();
+        inP = false; tp = false; under = false; root.visible = false; listOut();
+      },
+      solidCount: function () { return own.length; },
+      ownSolids: own
+    };
+  })();
+
+  /* =====================================================================
      EIGHT AI FOXES IN THE BACKROOMS (so the monster's grab can be tested alone)
      They wander the yellow halls on their own, drawn with the same fox avatar other players get, and only exist on your own screen.
      ===================================================================== */
@@ -7111,7 +7573,7 @@ window.PX_LOAD = (function () {
         if (Rag.state) {
           Rag.t -= dt;
           if (Rag.t <= 0) {
-            if (Rag.state === 2) { Backrooms.reset(); Factory.reset(); restart(); Rag.hits = 0; Rip.reset(); }      // dead: back at the spawn, whole again
+            if (Rag.state === 2) { Backrooms.reset(); Factory.reset(); Poolrooms.reset(); restart(); Rag.hits = 0; Rip.reset(); }      // dead: back at the spawn, whole again
             Rag.state = 0;
           }
         }
@@ -7780,8 +8242,8 @@ window.PX_LOAD = (function () {
     Rip.vrStep(dt);
     Carry.vrStep(dt);
     Turn.step(dt);
-    Ambience.music(Backrooms.active() || Factory.active() ? 0 : Math.max(0, Math.min(1, (rig.position.y + 6) / 3)));
-    Ambience.buzz(Backrooms.active() ? 1 : (Factory.active() ? 0.7 : 0));
+    Ambience.music(Backrooms.active() || Factory.active() || Poolrooms.active() ? 0 : Math.max(0, Math.min(1, (rig.position.y + 6) / 3)));
+    Ambience.buzz(Backrooms.active() ? 1 : (Factory.active() ? 0.7 : (Poolrooms.active() ? 0.4 : 0)));
     Ambience.rasp(Mon.mon ? 1 : 0);
   }
 
@@ -8122,7 +8584,7 @@ window.PX_LOAD = (function () {
       else { ab = 'SPRINT READY'; frac = 1; }
       if (ab !== lastAb) { lastAb = ab; abTxt.textContent = ab; }
       abBar.style.width = Math.round(frac * 100) + '%';
-      let tag = (Rag.state === 2 ? 'YOU DIED' : (Rag.state === 1 ? 'KNOCKED OUT ' + Rag.hits + '/' + Rag.max : (Hold.active ? 'RESTRAINED' : (Mon.mon ? 'MONSTER' : '')))) + ((Mon.mon || Hold.active || Rag.state) && (Backrooms.active() || Factory.active()) ? ' · ' : '') + (Backrooms.active() ? 'THE BACKROOMS' : (Factory.active() ? 'THE FACTORY' : '')) + (lockFailed && !locked ? ' · HOLD RIGHT MOUSE BUTTON TO LOOK' : '');
+      let tag = (Rag.state === 2 ? 'YOU DIED' : (Rag.state === 1 ? 'KNOCKED OUT ' + Rag.hits + '/' + Rag.max : (Hold.active ? 'RESTRAINED' : (Mon.mon ? 'MONSTER' : '')))) + ((Mon.mon || Hold.active || Rag.state) && (Backrooms.active() || Factory.active() || Poolrooms.active()) ? ' · ' : '') + (Backrooms.active() ? 'THE BACKROOMS' : (Factory.active() ? 'THE FACTORY' : (Poolrooms.active() ? 'THE POOLROOMS' : ''))) + (lockFailed && !locked ? ' · HOLD RIGHT MOUSE BUTTON TO LOOK' : '');
       { const rt = Rip.tag(); if (rt) tag = rt + (tag ? ' \u00B7 ' + tag : ''); }
       if (tag !== lastTag) { lastTag = tag; tagEl.textContent = tag; }
       computeAim();
@@ -8207,7 +8669,7 @@ window.PX_LOAD = (function () {
         menu.hidden = true;
         hud.hidden = false;
         floorY = 0; calib = 30;
-        Backrooms.reset(); Factory.reset(); Headlight.reset();
+        Backrooms.reset(); Factory.reset(); Poolrooms.reset(); Headlight.reset();
         Mon.mon = false; Mon.k = 1; Mon.target = 1; formHeld = false; applyLocalForm();
         hands[0].side = 'left'; hands[1].side = 'right';
         applyBodyColor(CONFIG.bodyColor);
@@ -8234,7 +8696,7 @@ window.PX_LOAD = (function () {
         camera.position.set(0, 1.6, 0);
         camera.rotation.set(0, 0, 0);
         abilityOverlay.scale.set(1, 1, 1); Gore.fit(null);
-        Backrooms.reset(); Factory.reset(); Headlight.reset();
+        Backrooms.reset(); Factory.reset(); Poolrooms.reset(); Headlight.reset();
         Ambience.stop();
         hud.hidden = true; pausePanel.hidden = true;
         menu.hidden = false;
@@ -8276,8 +8738,8 @@ window.PX_LOAD = (function () {
         animate(dt, t);
         hudUpdate();
         for (const c in L) L[c] = false;
-        Ambience.music(Backrooms.active() || Factory.active() ? 0 : Math.max(0, Math.min(1, (rig.position.y + 6) / 3)));
-        Ambience.buzz(Backrooms.active() ? 1 : (Factory.active() ? 0.7 : 0));
+        Ambience.music(Backrooms.active() || Factory.active() || Poolrooms.active() ? 0 : Math.max(0, Math.min(1, (rig.position.y + 6) / 3)));
+        Ambience.buzz(Backrooms.active() ? 1 : (Factory.active() ? 0.7 : (Poolrooms.active() ? 0.4 : 0)));
         Ambience.rasp(Mon.mon ? 1 : 0);
       }
     };
@@ -8330,6 +8792,10 @@ window.PX_LOAD = (function () {
     const vibBox = $('vibBox');
     vibBox.checked = !!Prefs.v.vib;
     vibBox.addEventListener('change', function () { Prefs.v.vib = vibBox.checked ? 1 : 0; Prefs.save(); });
+    const bloodBox = $('bloodBox');                                // blood on / off (off: limbs still come off, with no blood anywhere)
+    bloodBox.checked = !!Prefs.v.blood;
+    function setBlood(on) { on = !!on; Prefs.v.blood = on ? 1 : 0; bloodBox.checked = on; Gore.setBlood(on); Prefs.save(); }   // from the page's box or the panel inside the headset
+    bloodBox.addEventListener('change', function () { setBlood(bloodBox.checked); });
     if (IS_QUEST) $('rowFov').hidden = true;                    // the headset sets its own view
     btn.addEventListener('click', function () { set(!open); });
     $('setClose').addEventListener('click', function () { set(false); });
@@ -8341,20 +8807,21 @@ window.PX_LOAD = (function () {
       e.preventDefault();
       set(!open);
     });
-    return { set: set, isOpen: function () { return open; }, setPref: setPref };
+    return { set: set, isOpen: function () { return open; }, setPref: setPref, setBlood: setBlood };
   })();
 
   /* ---- the settings panel inside the headset ----
      The page's own menu cannot be seen in VR, so clicking the LEFT thumbstick in opens a panel that floats in front of you (and drifts after you if you
      walk off). (The headset's own three-line menu button is kept by the system and never reaches a web page, so it cannot be used for this.)
-     Poke a slider with a paw and slide it sideways; poke CLOSE (or click the stick again) to put it away. It shows saturation, contrast and the music and SFX volumes;
+     Poke a slider with a paw and slide it sideways; poke CLOSE (or click the stick again) to put it away. It shows saturation, contrast, the music and SFX volumes and a BLOOD on / off button;
      the field of view is set by the headset, so it is not offered here. It draws with its own tiny shader, so the grading never changes it. */
   const VRMenu = (function () {
-    const W = 0.7, CW = 560, CH = 660, H = W * CH / CW, D = 0.85;
+    const W = 0.7, CW = 560, CH = 738, H = W * CH / CW, D = 0.85;
     const TX0 = 50, TX1 = 510;
     const ROWS = [{ k: 'sat', name: 'SATURATION', ly: 125, ty: 170 }, { k: 'con', name: 'CONTRAST', ly: 235, ty: 280 }, { k: 'mus', name: 'MUSIC', ly: 365, ty: 410 }, { k: 'sfx', name: 'SFX', ly: 475, ty: 520 }];
     const SEC = { y: 330, name: 'SOUNDS' };                       // a thin divider with a label above the two volume sliders
-    const CLOSE = { x0: 170, x1: 390, y0: 572, y1: 632 };
+    const BLD = { x0: 40, x1: 520, y0: 566, y1: 626 }, BPILL = { x0: 350, x1: 510, y0: 574, y1: 618 };      // the BLOOD row (all of it is the button) and the ON / OFF pill in it
+    const CLOSE = { x0: 170, x1: 390, y0: 650, y1: 710 };
     const FONT = '"Barlow Condensed", "Arial Narrow", Impact, sans-serif';
     const cv = document.createElement('canvas'); cv.width = CW; cv.height = CH;
     const g = cv.getContext('2d');
@@ -8390,6 +8857,13 @@ window.PX_LOAD = (function () {
         g.beginPath(); g.arc(hx, r.ty, on ? 27 : 22, 0, 6.2832); g.fillStyle = on ? '#fff3c4' : '#e6eae8'; g.fill();
         g.lineWidth = 4; g.strokeStyle = '#e2b51d'; g.stroke();
       }
+      g.fillStyle = 'rgba(226,181,29,0.55)'; g.fillRect(40, BLD.y0 - 12, CW - 80, 2);
+      { const bon = !!Prefs.v.blood;
+        if (hover === 'blood') { rr(BLD.x0 - 6, BLD.y0, BLD.x1 - BLD.x0 + 12, BLD.y1 - BLD.y0, 12); g.fillStyle = 'rgba(226,181,29,0.14)'; g.fill(); }
+        g.fillStyle = '#e6eae8'; g.font = '34px ' + FONT; g.textAlign = 'left'; g.fillText('BLOOD', 40, BLD.y0 + 41);
+        rr(BPILL.x0, BPILL.y0, BPILL.x1 - BPILL.x0, BPILL.y1 - BPILL.y0, 22);
+        if (bon) { g.fillStyle = '#e2b51d'; g.fill(); } else { g.lineWidth = 3; g.strokeStyle = '#7d8684'; g.stroke(); }
+        g.fillStyle = bon ? '#0b0d0e' : '#7d8684'; g.font = 'bold 30px ' + FONT; g.textAlign = 'center'; g.fillText(bon ? 'ON' : 'OFF', (BPILL.x0 + BPILL.x1) / 2, BPILL.y0 + 33); }
       const c = hover === 'close';
       rr(CLOSE.x0, CLOSE.y0, CLOSE.x1 - CLOSE.x0, CLOSE.y1 - CLOSE.y0, 12);
       g.fillStyle = c ? '#e2b51d' : 'rgba(0,0,0,0)'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#e2b51d'; g.stroke();
@@ -8415,6 +8889,7 @@ window.PX_LOAD = (function () {
     function angD(a, b) { return Math.atan2(Math.sin(a - b), Math.cos(a - b)); }
     function hit(x, y) {
       for (let i = 0; i < ROWS.length; i++) if (Math.abs(y - my(ROWS[i].ty)) < 0.06 && x > mx(TX0) - 0.05 && x < mx(TX1) + 0.05) return ROWS[i].k;
+      if (x > mx(BLD.x0) && x < mx(BLD.x1) && y < my(BLD.y0) && y > my(BLD.y1)) return 'blood';
       if (x > mx(CLOSE.x0) && x < mx(CLOSE.x1) && y < my(CLOSE.y0) && y > my(CLOSE.y1)) return 'close';
       return '';
     }
@@ -8459,19 +8934,20 @@ window.PX_LOAD = (function () {
         const x = dv.x * c - dv.z * sn, y = dv.y, z = dv.x * sn + dv.z * c;
         if (eng[i]) {
           if (z > 0.16 || z < -0.3) eng[i] = null;
-          else { hv = eng[i]; if (eng[i] !== 'close') drag(eng[i], x); }
+          else { hv = eng[i]; if (eng[i] !== 'close' && eng[i] !== 'blood') drag(eng[i], x); }
         } else {
           const target = hit(x, y);
           if (target && z < 0.2 && z > -0.3) { if (!hv) hv = target; }
           if (target && z < 0.05 && z > -0.14 && cool <= 0) {
             Elevator.buzz(h);
             if (target === 'close') { setOpen(false); return; }
+            if (target === 'blood') { Settings.setBlood(!Prefs.v.blood); eng[i] = target; hv = target; continue; }      // one flip per poke: the paw has to come back out before it flips again
             eng[i] = target; hv = target; drag(target, x);
           }
         }
       }
       hover = hv;
-      const sg = Prefs.v.sat + '|' + Prefs.v.con + '|' + Prefs.v.mus + '|' + Prefs.v.sfx + '|' + hover;
+      const sg = Prefs.v.sat + '|' + Prefs.v.con + '|' + Prefs.v.mus + '|' + Prefs.v.sfx + '|' + Prefs.v.blood + '|' + hover;
       if (sg !== sig) { sig = sg; draw(); }
     }
     return { update: update, draw: draw, isOpen: function () { return open; }, setOpen: setOpen, mesh: mesh, pos: pos, yaw: function () { return yaw; }, size: { W: W, H: H, CW: CW, CH: CH }, canvas: cv };
@@ -8499,7 +8975,7 @@ window.PX_LOAD = (function () {
     VRMenu.setOpen(false);
     floorY = 0;
     calib = 0;
-    Backrooms.reset(); Factory.reset(); Headlight.reset();
+    Backrooms.reset(); Factory.reset(); Poolrooms.reset(); Headlight.reset();
     Grab.reset();
     Mon.mon = false; Mon.k = 1; Mon.target = 1; formHeld = false; applyLocalForm();
     Turn.start();
@@ -8554,7 +9030,7 @@ window.PX_LOAD = (function () {
   if (window.PX_LOAD) window.PX_LOAD.mark('script');
   let last = 0, wasPresenting = null;
   // test hook: only with ?debug in the address
-  try { if (/[?&]debug\b/.test(location.search)) window.__protex = { renderer: renderer, FoxLook: FoxLook, MP: MP, hands: hands, rig: rig, camera: camera, scene: scene, THREE: THREE, headL: headL, Desk: Desk, DeskMode: DeskMode, Mon: Mon, Elevator: Elevator, Backrooms: Backrooms, overlay: abilityOverlay, Grab: Grab, Bots: Bots, Hold: Hold, Rag: Rag, Punch: Punch, Prefs: Prefs, Grade: Grade, fog: fog, Ambience: Ambience, Steps: Steps, Gore: Gore, Rip: Rip, Carry: Carry, Headlight: Headlight, Lamp: Lamp, synth: { thud: synthThud, thump: synthThump, shriek: synthShriek, gore: synthGore, scream: synthScream }, VRMenu: VRMenu, Settings: Settings, LIFT: LIFT, BR_Y: BR_Y, BR_OX: BR_OX, Factory: Factory, FAC_Y: FAC_Y, FAC_OX: FAC_OX, goFAC: function () { const E = Elevator; E.at = 'fac'; E.dest = 'fac'; E.state = 'idle'; E.ox = FAC_OX; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'fac' ? 1 : 0; rig.position.set(LIFT.back + 1.4 + FAC_OX, 0, LIFT.z); vel.set(0, 0, 0); Factory.enter(); }, leaveFAC: function () { const E = Elevator; Factory.leave(); E.at = 'lobby'; E.dest = 'lobby'; E.state = 'idle'; E.ox = 0; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'lobby' ? 1 : 0; rig.position.set(LIFT.back + 1.4, 0, LIFT.z); vel.set(0, 0, 0); }, goBR: function () { const E = Elevator; E.at = 'br'; E.dest = 'br'; E.state = 'idle'; E.ox = BR_OX; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'br' ? 1 : 0; rig.position.set(LIFT.back + 1.4 + BR_OX, 0, LIFT.z); vel.set(0, 0, 0); Backrooms.enter(); }, leaveBR: function () { const E = Elevator; Backrooms.leave(); E.at = 'lobby'; E.dest = 'lobby'; E.state = 'idle'; E.ox = 0; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'lobby' ? 1 : 0; rig.position.set(LIFT.back + 1.4, 0, LIFT.z); vel.set(0, 0, 0); }, solids: solids, ab: function () { return [abilityT, abilityCool]; } }; } catch (e) { /* ignore */ }
+  try { if (/[?&]debug\b/.test(location.search)) window.__protex = { renderer: renderer, FoxLook: FoxLook, MP: MP, hands: hands, rig: rig, camera: camera, scene: scene, THREE: THREE, headL: headL, Desk: Desk, DeskMode: DeskMode, Mon: Mon, Elevator: Elevator, Backrooms: Backrooms, overlay: abilityOverlay, Grab: Grab, Bots: Bots, Hold: Hold, Rag: Rag, Punch: Punch, Prefs: Prefs, Grade: Grade, fog: fog, Ambience: Ambience, Steps: Steps, Gore: Gore, Rip: Rip, Carry: Carry, Headlight: Headlight, Lamp: Lamp, synth: { thud: synthThud, thump: synthThump, shriek: synthShriek, gore: synthGore, scream: synthScream }, VRMenu: VRMenu, Settings: Settings, LIFT: LIFT, BR_Y: BR_Y, BR_OX: BR_OX, Factory: Factory, Poolrooms: Poolrooms, FAC_Y: FAC_Y, FAC_OX: FAC_OX, goFAC: function () { const E = Elevator; E.at = 'fac'; E.dest = 'fac'; E.state = 'idle'; E.ox = FAC_OX; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'fac' ? 1 : 0; rig.position.set(LIFT.back + 1.4 + FAC_OX, 0, LIFT.z); vel.set(0, 0, 0); Factory.enter(); }, leaveFAC: function () { const E = Elevator; Factory.leave(); E.at = 'lobby'; E.dest = 'lobby'; E.state = 'idle'; E.ox = 0; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'lobby' ? 1 : 0; rig.position.set(LIFT.back + 1.4, 0, LIFT.z); vel.set(0, 0, 0); }, goBR: function () { const E = Elevator; E.at = 'br'; E.dest = 'br'; E.state = 'idle'; E.ox = BR_OX; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'br' ? 1 : 0; rig.position.set(LIFT.back + 1.4 + BR_OX, 0, LIFT.z); vel.set(0, 0, 0); Backrooms.enter(); }, leaveBR: function () { const E = Elevator; Backrooms.leave(); E.at = 'lobby'; E.dest = 'lobby'; E.state = 'idle'; E.ox = 0; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'lobby' ? 1 : 0; rig.position.set(LIFT.back + 1.4, 0, LIFT.z); vel.set(0, 0, 0); }, solids: solids, ab: function () { return [abilityT, abilityCool]; } }; } catch (e) { /* ignore */ }
   renderer.setAnimationLoop(function (now) {
     const dt = last ? Math.min((now - last) / 1000, 1 / 30) : 1 / 60;
     last = now;
@@ -8569,6 +9045,7 @@ window.PX_LOAD = (function () {
     Facility.update(t, dt);
     Backrooms.update(t);
     Factory.update(t);
+    Poolrooms.update(t);
     Bots.update(dt, t);
     Gore.update(dt, t);
     let cam = camera;
@@ -8582,7 +9059,7 @@ window.PX_LOAD = (function () {
       Grab.apply(dt);
       Carry.update(dt);
       const B = LOBBY.bounds;
-      if (!Backrooms.active() && !Factory.active() && !Elevator.carrying && (rig.position.y + floorY < -12 || Math.abs(rig.position.x) > B.x1 + 8 || Math.abs(rig.position.z) > B.z1 + 8)) respawn();
+      if (!Backrooms.active() && !Factory.active() && !Poolrooms.active() && !Elevator.carrying && (rig.position.y + floorY < -12 || Math.abs(rig.position.x) > B.x1 + 8 || Math.abs(rig.position.z) > B.z1 + 8)) respawn();
     } else {
       menuCam.position.set(Math.sin(t * 0.08) * 15, 22, Math.cos(t * 0.08) * 15 + 2);
       menuCam.lookAt(0, 0.5, 0);
