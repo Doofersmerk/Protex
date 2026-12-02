@@ -3119,8 +3119,8 @@ window.PX_LOAD = (function () {
      touches one, so it slides and settles). Springs do the same for the loose head and the tumbling body. */
   const Limp = (function () {
     const FIX = 1 / 90, TC = new THREE.Vector3(), TA = new THREE.Vector3(), QZ = new THREE.Vector3(0, 0, -1);
-    function arm() { return { e: new THREE.Vector3(), w: new THREE.Vector3(), pe: new THREE.Vector3(), pw: new THREE.Vector3(), ok: false, acc: 0, touch: 0 }; }
-    function init(a, E, W) { a.e.copy(E); a.pe.copy(E); a.w.copy(W); a.pw.copy(W); a.ok = true; a.acc = 0; a.touch = 0; }
+    function arm() { return { e: new THREE.Vector3(), w: new THREE.Vector3(), pe: new THREE.Vector3(), pw: new THREE.Vector3(), pS: new THREE.Vector3(), sS: new THREE.Vector3(), hasS: false, ok: false, acc: 0, touch: 0 }; }
+    function init(a, E, W) { a.e.copy(E); a.pe.copy(E); a.w.copy(W); a.pw.copy(W); a.ok = true; a.acc = 0; a.touch = 0; a.hasS = false; }
     function integrate(p, pr, g, damp) {
       const vx = (p.x - pr.x) * damp, vy = (p.y - pr.y) * damp, vz = (p.z - pr.z) * damp;
       pr.copy(p); p.x += vx; p.y += vy - g; p.z += vz;
@@ -3133,6 +3133,8 @@ window.PX_LOAD = (function () {
         TA.copy(a.w).sub(a.e); l = TA.length() || 1e-6; const d = (l - seg) / l * 0.5; a.e.addScaledVector(TA, d); a.w.addScaledVector(TA, -d);   // the forearm keeps its length
         TA.copy(a.w).sub(S); l = TA.length() || 1e-6; if (l < seg * 1.75) a.w.addScaledVector(TA, (seg * 1.75 - l) / l * 0.07);               // a stiff elbow: it does not fold up, the arm stays nearly straight
       }
+      TA.copy(a.e).sub(S); let l2 = TA.length() || 1e-6; a.e.copy(S).addScaledVector(TA, seg / l2);                                              // the last word: the joints are exactly where they belong
+      TA.copy(a.w).sub(a.e); l2 = TA.length() || 1e-6; a.w.copy(a.e).addScaledVector(TA, seg / l2);
       a.touch = 0;
       const pts = [a.e, a.w], prs = [a.pe, a.pw];
       for (let i = 0; i < 2; i++) {
@@ -3142,7 +3144,14 @@ window.PX_LOAD = (function () {
     // one frame: S = the shoulder in the world, seg = the length of each bone
     function step(a, S, seg, K, dt) {
       a.acc = Math.min(0.1, a.acc + dt);
-      while (a.acc >= FIX) { a.acc -= FIX; sub(a, S, seg, K); }
+      if (!a.hasS) { a.pS.copy(S); a.hasS = true; }
+      TA.copy(S).sub(a.pS); const jump = TA.length();
+      if (jump > 0.3 * K) {                                                                               // the shoulder moved far in one frame (thrown, carried, snapped): the arm goes with it
+        TA.multiplyScalar(1 - 0.3 * K / jump); a.e.add(TA); a.w.add(TA); a.pe.add(TA); a.pw.add(TA); a.pS.add(TA);
+      }
+      const n = Math.floor(a.acc / FIX);
+      for (let i = 1; i <= n; i++) { a.acc -= FIX; a.sS.copy(a.pS).lerp(S, i / n); sub(a, a.sS, seg, K); }   // (the shoulder glides across the sub-steps instead of jumping)
+      if (n > 0) a.pS.copy(S);
     }
     // the paw that goes with the chain: its centre is a little past the wrist along the forearm, pointing the way the forearm does
     function paw(a, pos, q) {
@@ -3166,15 +3175,18 @@ window.PX_LOAD = (function () {
       else { const s = 2 * Math.sqrt(1 + m33 - m11 - m22); q.set((m13 + m31) / s, (m23 + m32) / s, 0.25 * s, (m21 - m12) / s); }
       return q;
     }
-    const QT = new THREE.Quaternion(), EU = new THREE.Euler(), UP = new THREE.Vector3(0, 1, 0), DN = new THREE.Vector3(0, -1, 0), BF = new THREE.Vector3(0, 0, -1), TD = new THREE.Vector3(), TB = new THREE.Vector3();
+    const TU = new THREE.Vector3(), TP = new THREE.Vector3(), QT = new THREE.Quaternion(), EU = new THREE.Euler(), UP = new THREE.Vector3(0, 1, 0), DN = new THREE.Vector3(0, -1, 0), BF = new THREE.Vector3(0, 0, -1), TD = new THREE.Vector3(), TB = new THREE.Vector3();
     function ragSub(lm, P, K) {
       const g = GRAV * CONFIG.gravity * FIX * FIX;
       integrate(lm.C, lm.pC, g, 0.985); integrate(lm.Hp, lm.pHp, g, 0.975); integrate(lm.Hd, lm.pHd, g, 0.985); integrate(lm.Sd, lm.pSd, g, 0.975);
       TA.set(P.x, P.y - 0.17 * K, P.z); TD.copy(TA).sub(lm.C).multiplyScalar(1 - Math.exp(-14 * FIX)); lm.C.add(TD); lm.Hp.addScaledVector(TD, 0.8); lm.Sd.addScaledVector(TD, 0.8); lm.Hd.addScaledVector(TD, 0.9);                                      // the chest follows where the player's body really is (thrown, carried, lying)
       const spine = 0.475 * K, neck = 0.14 * K, side = 0.2 * K, diag = Math.hypot(0.2, 0.475) * K;
+      TU.copy(lm.C).sub(lm.Hp); if (TU.lengthSq() < 1e-8) TU.set(0, 1, 0); TU.normalize();                    // up along the torso
       for (let it = 0; it < 4; it++) {
         TA.copy(lm.Hp).sub(lm.C); let l = TA.length() || 1e-6; let d = (l - spine) / l; lm.Hp.addScaledVector(TA, -d * 0.8); lm.C.addScaledVector(TA, d * 0.2);        // the spine keeps its length
         TA.copy(lm.Hd).sub(lm.C); l = TA.length() || 1e-6; d = (l - neck) / l; lm.Hd.addScaledVector(TA, -d * 0.85); lm.C.addScaledVector(TA, d * 0.15);              // so does the neck
+        TA.copy(lm.Hd).sub(lm.C); l = TA.length() || 1e-6; TA.multiplyScalar(1 / l); const cs = TA.dot(TU);                     // the neck only bends so far: the head stays up on the chest, never down inside the body
+        if (cs < 0.55) { TP.copy(TA).addScaledVector(TU, -cs); const pl = TP.length(); if (pl < 1e-4) TP.crossVectors(TU, TB.set(1, 0, 0)).normalize(); else TP.multiplyScalar(1 / pl); lm.Hd.copy(lm.C).addScaledVector(TP, 0.835 * neck).addScaledVector(TU, 0.55 * neck); }
         TA.copy(lm.Sd).sub(lm.C); l = TA.length() || 1e-6; d = (l - side) / l; lm.Sd.addScaledVector(TA, -d * 0.6); lm.C.addScaledVector(TA, d * 0.4);                // the third point, out at the chest's side: it makes the torso a rigid body that can roll and twist
         TA.copy(lm.Sd).sub(lm.Hp); l = TA.length() || 1e-6; d = (l - diag) / l; lm.Sd.addScaledVector(TA, -d * 0.5); lm.Hp.addScaledVector(TA, d * 0.5);
       }
@@ -3215,7 +3227,7 @@ window.PX_LOAD = (function () {
     function make() {
       return { C: new THREE.Vector3(), Hp: new THREE.Vector3(), Hd: new THREE.Vector3(), Sd: new THREE.Vector3(), pC: new THREE.Vector3(), pHp: new THREE.Vector3(), pHd: new THREE.Vector3(), pSd: new THREE.Vector3(), qb: new THREE.Quaternion(), qh: new THREE.Quaternion(), rok: false, racc: 0, w: 0, t: undefined, arms: [arm(), arm()], px: 0, py: 0, pz: 0, pOk: false, vx: 0, vy: 0, vz: 0, lp: 0, lpv: 0, lr: 0, lrv: 0, bp: 0, bpv: 0, br: 0, brv: 0 };
     }
-    return { arm: arm, init: init, step: step, paw: paw, spring: spring, make: make, rag: rag, shoulder: shoulder };
+    return { thrF: 0, arm: arm, init: init, step: step, paw: paw, spring: spring, make: make, rag: rag, shoulder: shoulder };
   })();
   // slide the velocity along a surface we were pushed away from
   function slideVel(cv) {
@@ -4877,14 +4889,14 @@ window.PX_LOAD = (function () {
         av.head.quaternion.set(s[3], s[4], s[5], s[6]);
         const yaw = s[21];
         const fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
-        const rg = (s[29] | 0) & 192;
+        const rg = (s[29] | 0) & 192, lim = rg || ((s[29] | 0) & 65536);          // (65536: being thrown)
         // LIMP: how limp this fox is right now (0 standing .. 1 knocked out or dead) and how its head and body move
         const lm = av.lm || (av.lm = Limp.make());
         let dtR = 0;
         {
           const dtL = lm.t === undefined ? 0 : Math.min(0.1, Math.max(0, t - lm.t)); lm.t = t; dtR = dtL;
-          lm.w += ((rg ? 1 : 0) - lm.w) * (1 - Math.exp(-(rg ? 16 : 5) * dtL));
-          if (!rg && lm.w < 0.004) { lm.w = 0; lm.arms[0].ok = lm.arms[1].ok = false; lm.pOk = false; lm.rok = false; lm.lp = lm.lpv = lm.lr = lm.lrv = lm.bp = lm.bpv = lm.br = lm.brv = 0; }
+          lm.w += ((lim ? 1 : 0) - lm.w) * (1 - Math.exp(-(lim ? 16 : 5) * dtL));
+          if (!lim && lm.w < 0.004) { lm.w = 0; lm.arms[0].ok = lm.arms[1].ok = false; lm.pOk = false; lm.rok = false; lm.lp = lm.lpv = lm.lr = lm.lrv = lm.bp = lm.bpv = lm.br = lm.brv = 0; }
           if (lm.w > 0) {
             if (lm.pOk && dtL > 0) {                                   // how fast the head is moving (smoothed): it drives the tumble and the loll
               const a = Math.min(1, 12 * dtL);
@@ -5028,7 +5040,7 @@ window.PX_LOAD = (function () {
         flags |= 6;
       }
       for (const q of [10, 17]) if (!s[q + 3] && !s[q] && !s[q + 1] && !s[q + 2]) s[q + 3] = 1;   // a hand that is not tracked still sends a valid rotation
-      s[21] = bodyYaw; s[22] = bodyLean; s[29] = flags | Rip.flags() | Rip.pullFlag();   // (Rip: arms or head torn off, bleeding out; and which limb we are pulling: bits 13-14)
+      s[21] = bodyYaw; s[22] = bodyLean; s[29] = flags | Rip.flags() | Rip.pullFlag() | Grab.thrownFlag();   // (Rip: arms or head torn off, bleeding out; and which limb we are pulling: bits 13-14)
       const gT = Grab.targetId();
       s[30] = gT || Punch.targetId() || Grab.hitId(); s[31] = (!gT && !Punch.targetId() && Grab.hitId()) ? 5000 + Grab.hitSeq() : ((gT && Rip.code() && Rip.id() === gT) ? Rip.code() : (gT ? Grab.hand() : Punch.hand()) + 2 * (gT ? 0 : Punch.seq())); s[32] = Grab.throwSeq() + 1000 * Carry.code();   // (and the pieces we carry, above 1000) the monster's grab: which player is held, in which paw, and the number of the throw that is happening (0 = none)
       return s;
@@ -7439,7 +7451,7 @@ window.PX_LOAD = (function () {
         const c0 = i ? 26 : 23;
         st[c0] = 0.2; st[c0 + 1] = b.held ? 0.9 : 0.25; st[c0 + 2] = 0.2;
       }
-      st[21] = yaw; st[22] = 0; st[29] = 2 | 4 | (lie === 2 ? 128 : lie ? 64 : 0) | (b.la ? 512 : 0) | (b.ra ? 1024 : 0) | (b.hd ? 2048 : 0) | (b.bleed > 0 ? 4096 : 0); st[30] = 0; st[31] = 0; st[32] = 0;
+      st[21] = yaw; st[22] = 0; st[29] = 2 | 4 | (lie === 2 ? 128 : lie ? 64 : (b.thrown > 0 ? 65536 : 0)) | (b.la ? 512 : 0) | (b.ra ? 1024 : 0) | (b.hd ? 2048 : 0) | (b.bleed > 0 ? 4096 : 0); st[30] = 0; st[31] = 0; st[32] = 0;
       MP.Avatars.poseBot(b.av, st, t);
     }
     return {
@@ -7513,6 +7525,7 @@ window.PX_LOAD = (function () {
     let hold = null;                                   // { kind: 'p' player | 'b' bot, id, key, bot, hand }
     let thrw = null, throwNo = 0;                      // a throw in progress, told to everyone for 0.7 s: { seq, id, hand, t }
     const thrSeen = {}, punSeen = {}, hitSeen = {};    // the last throw / punch / thrown-body hit number seen from each player
+    let limpT = 0;                                     // seconds left in which we are a limp thrown body (the others see us go ragdoll)
     let flyT = 0, tHit = null, tHitNo = 0;             // flyT: seconds left in which we are a thrown body that can hit someone; tHit: a hit being told to everyone for 0.8 s: { seq, id, t }
     const THROW_V = 8, THROW_UP = 2.6;                 // m/s along where the monster faces, and a little lift (at 1.0x)
     let powStep = 3;                                   // throw power: 0..10 = 0.7x..1.7x (3 = 1.0x). It travels in the throw number: thr = 90 x step + number (1..89)
@@ -7548,7 +7561,7 @@ window.PX_LOAD = (function () {
       const vx = fx * THROW_V * pw, vy = Math.max(fy * THROW_V, 0) * pw + THROW_UP * pw, vz = fz * THROW_V * pw;
       if (Desk.on) DeskMode.launch(vx, vy, vz); else vel.set(vx, vy, vz);
       hands.forEach(function (h) { Elevator.buzz(h); });
-      flyT = 1.5;
+      flyT = 1.5; limpT = 1.5;
     }
     // a thrown body that reaches someone: it dies, and what it hit is knocked out like by a punch (a fox with a nearby head or body; an AI fox is knocked back the way we are flying)
     function thrownHit() {
@@ -7658,6 +7671,8 @@ window.PX_LOAD = (function () {
         if (thrw) { thrw.t -= dt; if (thrw.t <= 0) thrw = null; }
         if (tHit) { tHit.t -= dt; if (tHit.t <= 0) tHit = null; }
         if (flyT > 0) { flyT -= dt; if (Mon.mon || Rag.state === 2) flyT = 0; else thrownHit(); }
+        if (limpT > 0) { limpT -= dt; if (Mon.mon) limpT = 0; }
+        { const tg = limpT > 0 ? 1 : 0; Limp.thrF += (tg - Limp.thrF) * Math.min(1, (tg ? 14 : 5) * dt); if (Math.abs(Limp.thrF - tg) < 0.002) Limp.thrF = tg; }
         if (hold) {
           const h = handBySlot(hold.hand);
           if (!Mon.mon || br !== lastBR || !h || Hold.active) release();       // changing back, going to / leaving the Backrooms, or being grabbed yourself lets go
@@ -7705,7 +7720,8 @@ window.PX_LOAD = (function () {
         if (pushOut(hc, 0.2, hcor)) { rig.position.x += hcor.x; rig.position.y += hcor.y; rig.position.z += hcor.z; }
         vel.set(0, 0, 0);
       },
-      reset: function () { release(); thrw = null; flyT = 0; tHit = null; for (const k in hitSeen) delete hitSeen[k]; for (const k in thrSeen) delete thrSeen[k]; for (const k in punSeen) delete punSeen[k]; Punch.reset(); Hold.active = false; Hold.by = 0; vrHeld[0] = vrHeld[1] = false; gripT[0] = gripT[1] = 0; noGrab[0] = noGrab[1] = false; trPrev[0] = trPrev[1] = false; pvOk[0] = pvOk[1] = false; }
+      thrownFlag: function () { return limpT > 0 && !Mon.mon ? 65536 : 0; },
+      reset: function () { release(); thrw = null; flyT = 0; limpT = 0; Limp.thrF = 0; tHit = null; for (const k in hitSeen) delete hitSeen[k]; for (const k in thrSeen) delete thrSeen[k]; for (const k in punSeen) delete punSeen[k]; Punch.reset(); Hold.active = false; Hold.by = 0; vrHeld[0] = vrHeld[1] = false; gripT[0] = gripT[1] = 0; noGrab[0] = noGrab[1] = false; trPrev[0] = trPrev[1] = false; pvOk[0] = pvOk[1] = false; }
     };
     return api;
   })();
@@ -8839,7 +8855,8 @@ window.PX_LOAD = (function () {
         // LIMP: knocked out or dead, the paws hang and swing from the shoulders instead of staying at the side of the view
         {
           const a = limpL[i];
-          if (Rag.f > 0.002) {
+          const LF = Math.max(Rag.f, Limp.thrF);
+          if (LF > 0.002) {
             aS.copy(bodyG.position).addScaledVector(bRight, s * 0.15 * k); aS.y -= 0.1 * k; aS.add(rig.position);        // the shoulder, in the world
             if (!a.ok) {
               tA.set(0, 0, 1).applyQuaternion(qOut).multiplyScalar(0.06).add(off).add(rig.position);                         // the wrist as posed
@@ -8848,7 +8865,7 @@ window.PX_LOAD = (function () {
             }
             Limp.step(a, aS, 0.3 * reach, k, dt);
             Limp.paw(a, tA, qLimp); tA.sub(rig.position);
-            h.mesh.position.lerp(tA, Rag.f); h.mesh.quaternion.slerp(qLimp, Rag.f);
+            h.mesh.position.lerp(tA, LF); h.mesh.quaternion.slerp(qLimp, LF);
           } else a.ok = false;
         }
         h.mesh.scale.set(s > 0 ? -1.05 * k : 1.05 * k, 1.05 * k, 1.05 * k);
@@ -9034,8 +9051,8 @@ window.PX_LOAD = (function () {
         headLocal(headL);
         camera.position.copy(headL);
         { const sv = Math.max(-9, Math.min(9, vy)), sd = (wv.x + ext.x) * Math.cos(yaw) - (wv.z + ext.z) * Math.sin(yaw);        // how you are moving: the head swings with it
-          Limp.spring(camL, 'lp', 'lpv', Rag.f * Math.max(-0.5, Math.min(0.5, -sv * 0.05)), 40, 4, dt);
-          Limp.spring(camL, 'lr', 'lrv', Rag.f * Math.max(-0.6, Math.min(0.6, sd * 0.07)), 40, 4, dt); }
+          Limp.spring(camL, 'lp', 'lpv', Math.max(Rag.f, Limp.thrF) * Math.max(-0.5, Math.min(0.5, -sv * 0.05)), 40, 4, dt);
+          Limp.spring(camL, 'lr', 'lrv', Math.max(Rag.f, Limp.thrF) * Math.max(-0.6, Math.min(0.6, sd * 0.07)), 40, 4, dt); }
         camera.rotation.set(pitch - 0.3 * Rag.f + camL.lp, yaw, 0.85 * Rag.f + camL.lr);   // (knocked out: the view tips over and drops to the floor)
         camera.updateMatrix();
         bodyEye = headL.y - floorY;
