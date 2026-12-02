@@ -6893,7 +6893,7 @@ window.PX_LOAD = (function () {
     // ---- rooms: [x0, x1, z0, z1] in u, v, the ceiling height, and the pools [x0, x1, z0, z1]
     const rooms = [
       { x0: 18, x1: 46, z0: 18, z1: 46, h: HH, hall: true, pools: [[21, 43, 21, 43]] },           // the great hall: one big pool with a 3 m deck round it
-      { x0: 18, x1: 46, z0: 0, z1: 18, h: HS, pools: [[20, 44, 3, 7], [20, 44, 11, 15]] },        // the north room: two long pools (the exit is at the far end)
+      { x0: 18, x1: 46, z0: 0, z1: 18, h: HS, pools: [[20, 44, 3, 7], [20, 44, 11, 15]] },        // the north room: two long pools
       { x0: 18, x1: 46, z0: 46, z1: 64, h: HS, pools: [[21, 43, 49, 61]] },                        // the south room: a pool with four pillars standing in it
       { x0: 0, x1: 18, z0: 18, z1: 46, h: HS, pools: [[3, 15, 21, 43]] },
       { x0: 46, x1: 64, z0: 18, z1: 46, h: HS, pools: [[49, 53, 21, 43], [57, 61, 21, 43]] },
@@ -6966,18 +6966,18 @@ window.PX_LOAD = (function () {
     [[19.5, 19.5], [44.5, 19.5], [19.5, 44.5], [44.5, 44.5]].forEach(function (p) { pillar(p[0], p[1], 1.0, 0, HH); });                    // in the great hall's corners
     [[26, 52], [38, 52], [26, 58], [38, 58]].forEach(function (p) { pillar(p[0], p[1], 0.9, -PDP, HS); });                                // standing in the south room's pool
 
-    // ---- the exit: a lit door in the middle of the north room's far wall, with a green sign over it and a green glow on the floor in front
-    const EXU = 32, EX = { x0: X(EXU - 1.4), x1: X(EXU + 1.4), z0: Z(0), z1: Z(1.7) };
-    lampList.push({ x: X(EXU), z: Z(2.2), r: 4.2, c: '60,255,130', a: 0.34 });
+    // ---- the exit: a small plain door (0.72 m x 1.55 m, pale grey like the walls, no light on it, no big sign, no glow on the floor) in the far corner of the north-west corner room,
+    // in its north wall 2.4 m from the west wall. Only a tiny dim EXIT plate over it says what it is. Walk up to it (within 0.9 m) and you are out.
+    const EXU = 2.4, EX = { x0: X(EXU - 0.55), x1: X(EXU + 0.55), z0: Z(0), z1: Z(0.9) };
     {
       const dz = Z(0) + T / 2 + 0.03;
-      const frame = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 2.5), new THREE.MeshBasicMaterial({ color: 0x1f5a3d })); frame.position.set(X(EXU), 1.25, dz); root.add(frame);
-      const leaf = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 2.3), new THREE.MeshBasicMaterial({ color: 0xd9f7e0 })); leaf.position.set(X(EXU), 1.15, dz + 0.012); root.add(leaf);
-      const sign = makeTex(256, 64, function (x, w, h) {
-        x.fillStyle = '#0b2418'; x.fillRect(0, 0, w, h); x.fillStyle = '#5dff9a'; x.textBaseline = 'middle'; x.textAlign = 'center'; x.font = '700 44px ' + FONT_D; x.fillText('EXIT', w / 2, h / 2 + 2);
+      const frame = new THREE.Mesh(new THREE.PlaneGeometry(0.86, 1.65), lit(new THREE.MeshBasicMaterial({ color: 0xb7b7b3 }))); frame.position.set(X(EXU), 0.825, dz); root.add(frame);
+      const leaf = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 1.55), lit(new THREE.MeshBasicMaterial({ color: 0xdcdcd8 }))); leaf.position.set(X(EXU), 0.775, dz + 0.012); root.add(leaf);
+      const knob = new THREE.Mesh(new THREE.PlaneGeometry(0.05, 0.05), lit(new THREE.MeshBasicMaterial({ color: 0xb8a566 }))); knob.position.set(X(EXU) + 0.27, 0.8, dz + 0.02); root.add(knob);
+      const sign = makeTex(128, 32, function (x, w, h) {
+        x.fillStyle = '#16301f'; x.fillRect(0, 0, w, h); x.fillStyle = '#8fdcae'; x.textBaseline = 'middle'; x.textAlign = 'center'; x.font = '700 22px ' + FONT_D; x.fillText('EXIT', w / 2, h / 2 + 1);
       });
-      const sp = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.3), new THREE.MeshBasicMaterial({ map: sign.tex })); sp.position.set(X(EXU), 2.85, dz + 0.012); root.add(sp);
-      flat(qs, X(EXU) - 3, X(EXU) + 3, Z(0.2), Z(5.2), 0.016, 6);
+      const sp = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.07), lit(new THREE.MeshBasicMaterial({ map: sign.tex }))); sp.position.set(X(EXU), 1.74, dz + 0.012); root.add(sp);
     }
     // ---- the light map itself
     const LMS = SZ * 4;
