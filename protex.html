@@ -10300,7 +10300,7 @@ function makeVote(env) {
           qAim.setFromRotationMatrix(mat);
           aimP.copy(p.pt).sub(rig.position);                   // the target stays where it is in the world
           if (p.kind === 'lift') aimP.addScaledVector(p.dir, -0.06 * k);
-          else aimP.sub(tA.set(0, 0.03, -0.12).multiplyScalar(1.05 * k).applyQuaternion(qAim));   // the finger tip lands on the point
+          else aimP.sub((p.pu ? tA.set(0, 0.012, -0.085) : tA.set(0, 0.03, -0.12)).multiplyScalar(1.05 * k).applyQuaternion(qAim));   // the finger tip lands on the point (a punch: the knuckles)
           off.copy(restP).lerp(aimP, e);
           qOut.copy(qRest).slerp(qAim, e);
         } else {
@@ -10330,9 +10330,10 @@ function makeVote(env) {
         // fingers: relaxed at rest, tighter when running, and a pointing finger with a closed fist behind it when punching
         if (!h.cv) h.cv = { pointer: 0, pinky: 0, thumb: 0 };
         const run = Math.min(1, moveAmt);
-        const tg = hd ? { pointer: 0.9, pinky: 1, thumb: 1 } : { pointer: (0.2 + 0.25 * run) * (1 - e), pinky: Math.min(1, 0.25 + 0.3 * run + 0.75 * e), thumb: Math.min(1, 0.15 + 0.25 * run + 0.85 * e) };
+        const fist = p.pu && p.t >= 0 ? Math.min(1, e * 4) : 0;       // a punch (R) is a closed fist while the paw is thrown out and held, and it opens as the paw comes back
+        const tg = hd ? { pointer: 0.9, pinky: 1, thumb: 1 } : { pointer: (0.2 + 0.25 * run) * (1 - e) * (1 - fist) + fist, pinky: Math.min(1, 0.25 + 0.3 * run + 0.75 * e + fist), thumb: Math.min(1, 0.15 + 0.25 * run + 0.85 * e + fist) };
         const fg = h.mesh.userData.fingers;
-        const kk = Math.min(1, 18 * dt);
+        const kk = Math.min(1, (fist > 0 ? 45 : 18) * dt);
         for (const nm in tg) {
           h.cv[nm] += (tg[nm] - h.cv[nm]) * kk;
           if (fg) curlFinger(fg[nm], h.cv[nm]);
