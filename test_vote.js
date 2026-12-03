@@ -30,9 +30,9 @@ function client(name) {
   ok(A.last('vote') && A.last('vote').ph === 'map', 'a joiner gets the vote state (phase map)');
   A.at(0, 1.2, 5); B.at(0, 1.2, 6); C.at(2, 1.2, 5); await sleep(400);
   ok(A.last('vote').q.length === 0, 'nobody in the lobby: queue is empty');
-  // votes from outside the hall are ignored
+  // an empty hall has no vote going: whatever is cast then is dropped
   A.send({ t: 'vote', k: 'map', v: 'br' }); await sleep(300);
-  ok(!A.last('vote').v[ida], 'a vote from the lobby is ignored');
+  ok(!A.last('vote').v[ida], 'a vote while nobody is in the hall is dropped (the vote starts over)');
   // A walks in, then B: queue order
   A.at(0, 1.2, -15); await sleep(400);
   B.at(1, 1.2, -16); await sleep(400);
@@ -54,7 +54,7 @@ function client(name) {
   C.send({ t: 'vote', k: 'map', v: 'br' }); await sleep(300);
   ok(C.last('vote').v[idc][0] === 'br', 'third player votes');
   C.at(2, 1.2, 5); await sleep(450);
-  ok(!A.last('vote').v[idc], 'a player who leaves the hall takes their vote with them');
+  ok(A.last('vote').v[idc] && A.last('vote').v[idc][0] === 'br', 'a player who walks out of the hall keeps their vote (everybody in the game votes, in the hall or not)');
   await sleep(2000);
   v = A.last('vote');
   ok(v.ph === 'mode' && v.mapWin === 'fac', 'after the timer the most-voted map wins (' + v.ph + ' ' + v.mapWin + ')');
@@ -64,7 +64,7 @@ function client(name) {
   ok(v.rem > 0 && v.rem <= 8000, 'the first mode vote starts its own 8 s timer (' + v.rem + ' ms)');
   B.send({ t: 'vote', k: 'mode', v: 'mon' }); await sleep(2300);
   v = A.last('vote');
-  ok(v.ph === 'round' && v.modeWin === 'mon', 'mode picked: 1 MONSTER and the round starts at once, no countdown (' + v.ph + ' ' + v.modeWin + ')');
+  ok(v.ph === 'round' && v.modeWin === 'mon', 'mode picked by the timer: 1 MONSTER, and the round starts at once, no countdown (' + v.ph + ' ' + v.modeWin + ')');
   await sleep(1000);
   const r = A.last('round');
   ok(r && r.map === 'fac' && r.mode === 'mon' && r.ids.length === 2 && (r.mon === ida || r.mon === idb), 'round starts with the map, the mode and one monster chosen among the queue');
@@ -77,28 +77,32 @@ function client(name) {
   const e = A.last('roundend');
   ok(e && e.why === 'monster' && e.who === r.mon, 'monster wins when every fox is dead (' + (e && e.why) + ')');
   ok(A.last('vote').ph === 'map', 'after the round the vote starts over');
-  // everybody picks the same: the vote moves on at once (the real timers here are 1.2 s and 0.8 s)
+  // everybody IN THE GAME picks the same: the vote moves on at once (the real timers here are 1.2 s and 0.8 s). C stands in the lobby and votes from there.
   A.at(0, 1.2, -15); B.at(1, 1.2, -16); C.at(2, 1.2, 5); await sleep(500);
-  ok(A.last('vote').ph === 'map' && A.last('vote').q.length === 2, 'two in the hall, a fresh map vote');
+  ok(A.last('vote').ph === 'map' && A.last('vote').q.length === 2, 'two in the hall, one in the lobby: a fresh map vote');
   A.send({ t: 'vote', k: 'map', v: 'br' }); await sleep(150);
-  ok(A.last('vote').ph === 'map', 'one of two has voted: the vote waits');
+  ok(A.last('vote').ph === 'map', 'one of three has voted: the vote waits');
   B.send({ t: 'vote', k: 'map', v: 'br' }); await sleep(150);
-  ok(A.last('vote').ph === 'mode' && A.last('vote').mapWin === 'br', 'both pick the same map: the mode vote opens at once');
-  A.send({ t: 'vote', k: 'mode', v: 'kill' }); B.send({ t: 'vote', k: 'mode', v: 'mon' }); await sleep(250);
-  ok(A.last('vote').ph === 'mode', 'two different modes: the vote waits for the timer');
+  ok(A.last('vote').ph === 'map', 'both in the hall agree but the one in the lobby has not voted: it waits');
+  C.send({ t: 'vote', k: 'map', v: 'br' }); await sleep(150);
+  ok(A.last('vote').ph === 'mode' && A.last('vote').mapWin === 'br', 'the player in the lobby votes too: all three agree, the mode vote opens at once');
+  A.send({ t: 'vote', k: 'mode', v: 'kill' }); B.send({ t: 'vote', k: 'mode', v: 'mon' }); C.send({ t: 'vote', k: 'mode', v: 'kill' }); await sleep(250);
+  ok(A.last('vote').ph === 'mode', 'different modes: the vote waits for the timer');
   B.send({ t: 'vote', k: 'mode', v: 'kill' }); await sleep(350);
-  ok(A.last('vote').ph === 'round' && A.last('round') && A.last('round').mode === 'kill', 'both pick the same mode: the round starts at once');
+  ok(A.last('vote').ph === 'round' && A.last('round') && A.last('round').mode === 'kill' && A.last('round').ids.length === 2, 'all three pick the same mode: the round starts at once, for the two in the hall');
   A.at(56, 0, -1); await sleep(300); A.send({ t: 'npcdone' }); await sleep(400);
   ok(A.last('vote').ph === 'map', 'round over: the vote starts again');
   // solo: 1 MONSTER cannot win with one player
   A.at(0, 1.2, -15); B.at(0, 1.2, 5); await sleep(500);
   ok(A.last('vote').can === false, '1 MONSTER is not available with one player in the hall');
   A.send({ t: 'vote', k: 'map', v: 'br' }); await sleep(300);
-  ok(A.last('vote').ph === 'mode', 'alone in the hall: one vote is everybody, the mode vote opens at once');
+  ok(A.last('vote').ph === 'map', 'alone in the hall, but the other two in the game have not voted: it waits');
+  B.send({ t: 'vote', k: 'map', v: 'br' }); C.send({ t: 'vote', k: 'map', v: 'br' }); await sleep(300);
+  ok(A.last('vote').ph === 'mode', 'everybody in the game has voted: the mode vote opens at once');
   A.send({ t: 'vote', k: 'mode', v: 'mon' }); await sleep(300);
   v = A.last('vote');
   ok(!v.v[ida] || !v.v[ida][1], 'a vote for 1 MONSTER is refused with one player');
-  A.send({ t: 'vote', k: 'mode', v: 'kill' }); await sleep(500);
+  A.send({ t: 'vote', k: 'mode', v: 'kill' }); B.send({ t: 'vote', k: 'mode', v: 'kill' }); C.send({ t: 'vote', k: 'mode', v: 'kill' }); await sleep(500);
   const r2 = A.last('round');
   ok(r2 && r2.mode === 'kill' && r2.map === 'br' && r2.ids.length === 1 && r2.mon === 0, 'KILL THE NPCS round starts (' + JSON.stringify(r2) + ')');
   A.at(56, 0, -1); await sleep(300);

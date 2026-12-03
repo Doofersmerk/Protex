@@ -315,16 +315,16 @@ function makeVote(env) {
   const S = env.scale || 1;
   const T_MAP = 12000 * S, T_MODE = 8000 * S, T_IDLE = 40000 * S, T_READY = 0;     // 12 s to vote for a map, 8 s for a mode, then the round starts at once
   const MAPS = ['br', 'pool', 'fac'], MODES = ['kill', 'mon'];
-  const st = { ph: 'map', t0: 0, dur: 0, votes: {}, q: [], mapWin: null, modeWin: null, readyAt: 0, idleAt: 0, round: null, seq: 0 };
+  const st = { ph: 'map', t0: 0, dur: 0, votes: {}, q: [], all: [], mapWin: null, modeWin: null, readyAt: 0, idleAt: 0, round: null, seq: 0 };
   let lastSig = '';
   function reset() { st.ph = 'map'; st.t0 = 0; st.dur = 0; st.votes = {}; st.mapWin = null; st.modeWin = null; st.readyAt = 0; st.idleAt = 0; st.round = null; }
   function kindOf() { return st.ph === 'map' ? 'map' : st.ph === 'mode' ? 'mode' : null; }
   function voted(kind) { let n = 0; for (const id in st.votes) if (st.votes[id][kind]) n++; return n; }
-  function unanimous(kind) {                                                        // everybody in the hall has picked the very same option
-    if (!st.q.length) return false;
-    const first = st.votes[st.q[0]] && st.votes[st.q[0]][kind];
+  function unanimous(kind) {                                                        // EVERYBODY in the game (not only the hall) has picked the very same option
+    if (!st.all.length) return false;
+    const first = st.votes[st.all[0]] && st.votes[st.all[0]][kind];
     if (!first) return false;
-    return st.q.every(function (id) { return st.votes[id] && st.votes[id][kind] === first; });
+    return st.all.every(function (id) { return st.votes[id] && st.votes[id][kind] === first; });
   }
   function tally(kind) {
     const opts = kind === 'map' ? MAPS : MODES, c = {};
@@ -338,13 +338,14 @@ function makeVote(env) {
     opts.forEach(function (o) { if (c[o] > best) { best = c[o]; top = [o]; } else if (c[o] === best) top.push(o); });
     return top[Math.floor(env.rand() * top.length) % top.length];
   }
-  function setQueue(ids) {
-    const same = ids.length === st.q.length && ids.every(function (v, i) { return v === st.q[i]; });
+  function setQueue(ids, all) {                                                      // ids: who stands in the hall (the round's players); all: everybody in the game (they all vote)
+    all = all || ids;
+    const same = ids.length === st.q.length && ids.every(function (v, i) { return v === st.q[i]; }) && all.length === st.all.length && all.every(function (v, i) { return v === st.all[i]; });
     if (same) return;
-    st.q = ids.slice();
+    st.q = ids.slice(); st.all = all.slice();
     const set = {};
-    ids.forEach(function (i) { set[i] = true; });
-    for (const id in st.votes) if (!set[id]) delete st.votes[id];                 // somebody who walks out takes their vote with them
+    all.forEach(function (i) { set[i] = true; });
+    for (const id in st.votes) if (!set[id]) delete st.votes[id];                 // somebody who leaves the game takes their vote with them
     if (st.ph === 'round') return;
     if (!ids.length && st.ph !== 'ready') { reset(); return; }                      // an empty hall starts over
     const k = kindOf();
@@ -354,7 +355,7 @@ function makeVote(env) {
   function vote(id, kind, val) {
     if (st.ph === 'round' || st.ph === 'ready') return false;
     if (kind !== kindOf()) return false;
-    if (st.q.indexOf(id) < 0) return false;
+    if (st.all.indexOf(id) < 0) return false;                                          // anybody in the game may vote, in the hall or not
     if ((kind === 'map' ? MAPS : MODES).indexOf(val) < 0) return false;
     if (kind === 'mode' && val === 'mon' && st.q.length < 2) return false;           // 1 MONSTER needs two
     const v = st.votes[id] || (st.votes[id] = {});
@@ -366,6 +367,7 @@ function makeVote(env) {
   }
   function tick() {
     const now = env.now();
+    if ((st.ph === 'map' || st.ph === 'mode') && !st.q.length && (st.t0 || st.ph === 'mode' || Object.keys(st.votes).length)) { reset(); st.idleAt = now; }   // an empty hall starts over
     if (st.ph === 'map' || st.ph === 'mode') {
       if (st.t0 && unanimous(st.ph)) st.dur = 0;                                    // everybody picked the same: no need to wait for the timer
       if (st.t0 && now - st.t0 >= st.dur) {
@@ -444,12 +446,14 @@ function inRound(p) {
   return !!(r && r.ids.indexOf(p.id) >= 0);
 }
 function voteStep(room) {
-  const now = Date.now(), V = room.vote, ids = [];
+  const now = Date.now(), V = room.vote, ids = [], all = [];
   room.players.forEach(function (p) {
+    if (p.conn) all.push(p.id);                                // everybody connected votes, wherever they stand
     if (inHall(p)) { if (!p.qAt) p.qAt = now; ids.push(p); } else p.qAt = 0;
   });
   ids.sort(function (a, b) { return a.qAt - b.qAt || a.id - b.id; });
-  V.setQueue(ids.map(function (p) { return p.id; }));
+  all.sort(function (a, b) { return a - b; });
+  V.setQueue(ids.map(function (p) { return p.id; }), all);
   V.tick();
   const r = V.st.round;
   if (r) {                                                     // a round is on: is it over?
@@ -587,7 +591,10 @@ function handle(conn, text) {
       if (p && !inRound(p)) liftRequest(p.room, p, m.dest);
       return;
     case 'vote':                                               // a button in the voting hall: { k: 'map' | 'mode', v: the option }
-      if (p && typeof m.k === 'string' && typeof m.v === 'string' && inHall(p)) p.room.vote.vote(p.id, m.k, m.v);
+      if (p && typeof m.k === 'string' && typeof m.v === 'string') {
+        p.room.vote.vote(p.id, m.k, m.v);
+        const vs = p.room.vote.changed(); if (vs) broadcast(p.room, vs);          // everybody sees the new vote (or the next phase) at once
+      }
       return;
     case 'npcdone': {                                          // a player in a KILL THE NPCS round says every NPC on their screen is dead
       if (!p) return;
