@@ -7279,7 +7279,7 @@ window.PX_LOAD = (function () {
       }
       deck(15, 23, 61.5, 25.6); deck(59.5, 25.6, 61.5, 57.6); deck(29, 54.4, 59.5, 57.6);
       rail(15, 23.05, 61.5, 23.05); rail(61.45, 23.05, 61.45, 57.6); rail(29, 57.55, 61.45, 57.55);
-      rail(17.2, 25.55, 59.5, 25.55); rail(59.5, 25.6, 59.5, 54.4); rail(29, 54.45, 54.2, 54.45); rail(56.2, 54.45, 59.5, 54.45); rail(29, 54.4, 29, 57.6);   // (the rail stops where a staircase comes up)
+      rail(17.2, 25.55, 59.5, 25.55); rail(15.2, 23.05, 15.2, 25.55); rail(59.5, 25.6, 59.5, 54.4); rail(29, 54.45, 54.2, 54.45); rail(56.2, 54.45, 59.5, 54.45); rail(29, 54.4, 29, 57.6);   // (the rail stops where a staircase comes up)
       for (let v = 27; v < 57; v += 6) blk(X(60.5), 2.0, Zc(v), 0.3, 3.9, 0.3, 0x3a4144);
       for (let u = 20; u < 60; u += 8) blk(X(u), 2.0, Zc(24.3), 0.3, 3.9, 0.3, 0x3a4144);
       for (let u = 32; u < 60; u += 8) blk(X(u), 2.0, Zc(56), 0.3, 3.9, 0.3, 0x3a4144);
@@ -7290,10 +7290,15 @@ window.PX_LOAD = (function () {
           sol(X(u0), 0, Zc(a), X(u1), top, Zc(b)); bB.add(X((u0 + u1) / 2), top - 0.03, Zc((a + b) / 2), u1 - u0, 0.06, b - a, { c: 0x3c4346 }); bB.add(X((u0 + u1) / 2), top / 2, Zc((a + b) / 2), u1 - u0 - 0.1, top, b - a - 0.04, { c: 0x23282a });
         }
         for (let g = 0; g < 7; g++) {                                                                 // solid sides along the hand rails, three steps at a time
-          const va = vStart + dir * 0.45 * (3 * g), vb = vStart + dir * 0.45 * (3 * g + 3), a = Math.min(va, vb), b = Math.max(va, vb), top = 0.2 * (3 * g + 3) + 1.5;
+          const va = vStart + dir * 0.45 * (3 * g), vb = vStart + dir * 0.45 * (3 * g + 3), a = Math.min(va, vb), b = Math.max(va, vb), top = 0.2 * (3 * g + 3) + 1.2;
           [u0, u1].forEach(function (u) { sol(X(u) - 0.04, 0, Zc(a), X(u) + 0.04, top, Zc(b)); });
         }
-        [u0, u1].forEach(function (u) { for (let i = 0; i <= 21; i += 3) bB.add(X(u), 0.2 * i + 1.0, Zc(vStart + dir * 0.45 * i), 0.05, 0.95, 0.05, { c: 0xd0a818 }); bB.add(X(u), 3.5, Zc(vStart + dir * 4.725), 0.05, 0.05, 10.3, { c: 0xd0a818, r: [-dir * 0.418, 0, 0] }); });
+        // the hand rail follows the pitch line and ends exactly where the deck rail begins: top bar 5.3 m, lower bar 4.8 m, a post every three steps
+        [u0, u1].forEach(function (u) {
+          for (let i = 0; i <= 21; i += 3) bB.add(X(u), 0.2 * i + 0.55, Zc(vStart + dir * 0.45 * i), 0.06, 1.1, 0.06, { c: 0xd0a818 });
+          bB.add(X(u), 3.2, Zc(vStart + dir * 4.725), 0.05, 0.05, 10.341, { c: 0xd0a818, r: [-dir * 0.4182, 0, 0] });
+          bB.add(X(u), 2.7, Zc(vStart + dir * 4.725), 0.04, 0.04, 10.341, { c: 0xd0a818, r: [-dir * 0.4182, 0, 0] });
+        });
       }
       stairs(15.2, 17.2, 35, -1); stairs(54.2, 56.2, 45, 1);
             lamp(20, 24.4, 3.9, 0); lamp(36, 24.4, 3.9, 2); lamp(50, 24.4, 3.9, 0); lamp(60.5, 40, 3.9, 1); lamp(50, 56, 3.9, 0);
