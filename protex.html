@@ -9181,6 +9181,7 @@ window.PX_LOAD = (function () {
         if (Rag.hitT > 0) Rag.hitT -= dt;
         if (Rag.cool > 0) Rag.cool -= dt;
         if (pun) { pun.t -= dt; if (pun.t <= 0) pun = null; }
+        if (Rag.state === 2) { if (!Rag.c5) { Rag.c5 = 1; if (Hall.dying() && Rag.t > 5) Rag.t = 5; } } else Rag.c5 = 0;   // dead in a round: lobby after 5 s
         if (Rag.state) {
           Rag.t -= dt;
           if (Rag.t <= 0) {
@@ -9716,7 +9717,7 @@ function makeVote(env) {
     let ins = false, wasIn = false, tpF = false, wasOn = false, cool = 0, remoteAt = 0, remoteNear = false;
     const door = { p: 0, hold: 0, tgt: 0 };
     const toastQ = { text: '', t: 0 };
-    let hudSig = '', hudAt = 0, viewSig = '', viewAt = 0, npcSent = false;
+    let hudSig = '', hudAt = 0, viewSig = '', viewAt = 0, npcSent = false, gone = null;   // gone: the round you were knocked out of (still running for the others)
 
     function online() { return !!(MP.net.code && MP.net.id > 0); }
     function me() { return online() ? MP.net.id : 1; }
@@ -9827,6 +9828,7 @@ function makeVote(env) {
     function netRound(m) {
       if (m.ids.indexOf(me()) < 0) return;
       if (round) return;
+      gone = null;
       const mine = m.mode === 'kill' || m.mon === me();
       round = { map: m.map, mode: m.mode, ids: m.ids.slice(), mon: m.mon, t0: performance.now(), isMon: mine, out: false, over: false };
       npcSent = false;
@@ -9837,16 +9839,32 @@ function makeVote(env) {
       mapSpot(!(m.mode === 'mon' && m.mon === me()));
       toast(m.mode === 'kill' ? 'KILL THE NPCS: HUNT DOWN EVERY AI FOX' : (mine ? 'YOU ARE THE MONSTER: CATCH EVERY FOX' : 'YOU ARE A FOX: STAY ALIVE'), 6);
     }
-    function netEnd(e) {
+    // you died in the round: 5 s later you are back in the lobby and the round carries on without you
+    function leaveRound() {
       if (!round) return;
-      const r = round; round = null;
+      gone = round; round = null;
       Bots.setRound(null, '');
       leaveMaps();
-      Punch.reset(); setForm(false);
+      setForm(false);
       toHall();
+      toast('YOU DIED: BACK IN THE LOBBY', 4);
+      if (online()) MP.send({ t: 'out' }); else if (offE) offE.endRound('allout', 0);
+    }
+    function netEnd(e) {
+      const r = round || gone;
+      if (!r) return;
+      if (round) {
+        round = null;
+        Bots.setRound(null, '');
+        leaveMaps();
+        Punch.reset(); setForm(false);
+        toHall();
+      }
+      gone = null;
       let msg;
       if (e.why === 'npcs') msg = e.who === me() ? 'YOU CLEARED THE NPCS FIRST: YOU WIN' : who(e.who).name + ' CLEARED THE NPCS FIRST';
       else if (e.why === 'monster') msg = r.mon === me() ? 'EVERY FOX IS DEAD: YOU WIN' : 'THE MONSTER GOT EVERYONE: MONSTER WINS';
+      else if (e.why === 'allout') msg = 'EVERYONE WAS KNOCKED OUT: ROUND OVER';
       else if (e.why === 'time') msg = r.mode === 'mon' ? (r.mon === me() ? 'TIME IS UP: THE FOXES SURVIVED' : 'TIME IS UP: THE FOXES SURVIVED, YOU WIN') : 'TIME IS UP';
       else msg = 'ROUND OVER';
       toast(msg, 7);
@@ -10044,15 +10062,16 @@ function makeVote(env) {
       netLost: netLost,
       inside: function () { return ins; },
       inRound: function () { return !!round; },
-      rescue: function () { mapSpot(!(round && round.mode === 'mon' && round.mon === me())); },   // back to the start of the round's map (a pit fall or the exit door must not change the map)
+      rescue: function () { if (!round) return; mapSpot(!(round && round.mode === 'mon' && round.mon === me())); },   // back to the start of the round's map (a pit fall or the exit door must not change the map)
       lockForm: function () { return ins || !!round; },
       denyForm: function () { if (toastQ.t <= 0 || toastQ.text.indexOf('TRANSFORM') < 0) toast(round ? 'YOUR FORM IS DECIDED BY THE ROUND' : 'TRANSFORMING IS DISABLED IN THE HALL', 2); },
       takeFlag: function () { const f = tpF; tpF = false; return f; },
       onDeath: function () {
         if (!round) return 0;
-        if (round.mode === 'kill' || round.isMon) { mapSpot(true); toast(round.mode === 'kill' ? 'YOU WERE KNOCKED OUT: BACK TO THE FIGHT' : 'BACK IN THE HUNT', 2.5); return 2; }
-        round.out = true; toast('YOU ARE OUT: WAIT FOR THE ROUND TO END', 5); return 1;
+        leaveRound();                                          // (dead in a round, whatever the mode: back to the lobby)
+        return 2;
       },
+      dying: function () { if (!round) return false; toast('YOU DIED: BACK IN THE LOBBY IN 5 SECONDS', 5); return true; },
       buttons: function () { return HALLV ? HALLV.buttons : []; },
       label: function (slot) { const v = slotVote(slot); return v ? (v[1] ? 'VOTE: ' + (v[0] === 'map' ? MAPN : MODEN)[v[1]] : '1 MONSTER NEEDS 2 PLAYERS') : 'NO VOTE RIGHT NOW'; },
       state: function () { return S; },

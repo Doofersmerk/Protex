@@ -10,7 +10,7 @@ server needs no keys or accounts.
 | `server.js` | Rooms, room codes, players, pose relay, validation, reconnection, **the lift (one per room)**, **the voting hall vote and rounds**, static hosting of `protex.html` |
 | `protex.html` | The game (a copy of your project file; re-copy it after every game change) |
 | `test_server.js` | 65 automated protocol checks using real WebSocket clients, 28 of them for the lift (`npm test`; it takes about 90 seconds because it waits for real rides) |
-| `test_vote.js` | 23 checks for the voting hall (queue, 12 s map timer, 8 s mode timer, map and mode vote, 1 MONSTER needs 2, rounds); runs with `VOTE_SCALE=0.1` on its own port |
+| `test_vote.js` | 42 checks for the voting hall (queue, 12 s map timer, 8 s mode timer, map and mode vote, 1 MONSTER needs 2, rounds); runs with `VOTE_SCALE=0.1` on its own port |
 | `package.json` | `npm start` shortcut |
 
 ## 1. Install
@@ -263,6 +263,8 @@ names are sanitised; one room per connection.
 **Hall: the armchairs and the stockings in detail:** the two red armchairs by the fire (the hall's "couches") now have a winged, buttoned back with a rolled top, rolled arms with brass studs down the front, a piped seat cushion, a fringed skirt, four turned legs, a tasselled cushion, and one has a green tartan throw over its arm while the other has a cream knitted pillow. The six stockings on the mantel are knitted now: striped legs with diamonds, heel and toe patches, fluffy cuffs with a name tag, a loop on a gold hook, and something peeking out of each (a candy cane, a wrapped gift or a sprig of holly). The chairs' backs and arms are solid too (`pw_hallhit.js`). `server.js` did not change.
 
 **Settings in categories:** the settings window (M, or the three-lines button) has four tabs so it is not crowded: **Audio** (Music, SFX), **Gameplay** (Mouse sensitivity on a computer; Controller vibration in a headset browser), **Graphics** (Field of view on a computer, Saturation, Contrast) and **Gore** (Blood). It opens on Audio and keeps the tab you were on while the page is open. The left and right arrow keys, Home and End move between the tabs when one is selected, and on a phone the four tabs wrap into two rows. Nothing about how the settings work or are saved changed; the panel inside the headset is the same as before. `server.js` did not change (`pw_cats.js` checks the tabs).
+
+**1 MONSTER time limit and dying in a round:** a **1 MONSTER** round now lasts at most **3 minutes** (it was 4); when the time is up the foxes win. (KILL THE NPCS keeps its 6 minutes.) And when you **die in a round** (a fifth punch, a thrown body, a torn-off head, bleeding out) you stay down for **5 seconds** (a torn-off head used to take 7) and are then sent **back to the lobby (the voting hall)** as a fox, in either mode; the round goes on without you. The client tells the server with `{t:'out'}`; the server counts that player as out of the round: in 1 MONSTER the monster wins once every fox is dead or out, and in KILL THE NPCS the round ends (`allout`) when every player is out (a solo player's round simply ends). Somebody who is out can use the lobby lift again. Outside a round a death still just respawns you at the spawn point. **`server.js` changed: redeploy it on Render.**
 
 ## Not yet synced (ready to add)
 Monsters, objectives and doors are not synced between players yet (the elevator is: the server runs it). Remote players are visual avatars only (they do not collide). The server's `room.phase` and event messages are the place to add them.

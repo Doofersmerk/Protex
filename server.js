@@ -305,7 +305,7 @@ setInterval(function () {
 /* ------------------------------------------------------------------ the voting hall (north of the lobby): the queue, the votes and the rounds */
 const VOTE_SCALE = Math.max(0.02, Math.min(1, +process.env.VOTE_SCALE || 1));   // (tests shorten every timer with this)
 const HALL = { x0: -7.1, x1: 7.1, z0: -23.1, z1: -10.25, y0: -2, y1: 8 };     // a head inside this box is in the hall (and in the queue)
-const ROUND_CAP = { kill: 360000, mon: 240000 };
+const ROUND_CAP = { kill: 360000, mon: 180000 };           // round time limits in ms: KILL THE NPCS 6 minutes, 1 MONSTER 3 minutes
 /* ---- VOTE ENGINE (the same code runs in the server for a room and in the page when you play alone) ----
    Players standing in the voting hall form a queue (in the order they walked in). The map vote waits for the first vote; that
    starts a 12 s timer (or, when everybody in the hall picks the same map, it moves on at once); the most-voted map wins (a tie is drawn at random). Then the two game modes are offered (KILL THE NPCS and
@@ -443,7 +443,7 @@ function inHall(p) {
 }
 function inRound(p) {
   const r = p.room.vote && p.room.vote.st.round;
-  return !!(r && r.ids.indexOf(p.id) >= 0);
+  return !!(r && r.ids.indexOf(p.id) >= 0 && !(r.out && r.out[p.id]));      // (somebody who died and went back to the lobby is out of the round)
 }
 function voteStep(room) {
   const now = Date.now(), V = room.vote, ids = [], all = [];
@@ -459,14 +459,16 @@ function voteStep(room) {
   if (r) {                                                     // a round is on: is it over?
     const el = now - r.t0;
     const who = r.ids.map(function (i) { return room.players.get(i); }).filter(function (q) { return q && q.conn; });
+    const isOut = function (q) { return !!(r.out && r.out[q.id]); };      // died, and was sent back to the lobby 5 s later
     if (!who.length) V.endRound('empty');
+    else if (r.mode === 'kill' && who.every(isOut)) V.endRound('allout');
     else if (el > ROUND_CAP[r.mode] * VOTE_SCALE) V.endRound('time', r.mode === 'mon' ? 'foxes' : 0);
     else if (r.mode === 'mon') {
       const mon = room.players.get(r.mon);
       const foxes = who.filter(function (q) { return q.id !== r.mon; });
       if (!mon || !mon.conn) V.endRound('monlost');
       else if (!foxes.length) V.endRound('foxesgone');
-      else if (el > 5000 * VOTE_SCALE && foxes.every(function (q) { return q.state && (q.state[29] & 128); })) V.endRound('monster', r.mon);
+      else if (el > 5000 * VOTE_SCALE && foxes.every(function (q) { return isOut(q) || (q.state && (q.state[29] & 128)); })) V.endRound('monster', r.mon);
     }
   }
   const s = V.changed();
@@ -585,6 +587,11 @@ function handle(conn, text) {
       }
       broadcast(room, { t: 'phase', phase: room.phase });
       sendRoom(room);
+      return;
+    }
+    case 'out': {                                              // you died in a round and were sent back to the lobby: you are out of it
+      const r = p && p.room.vote && p.room.vote.st.round;
+      if (r && r.ids.indexOf(p.id) >= 0) { (r.out = r.out || {})[p.id] = true; voteStep(p.room); }
       return;
     }
     case 'lift':                                               // a lift button was pressed: the server decides what the cab does

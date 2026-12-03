@@ -108,6 +108,40 @@ function client(name) {
   A.at(56, 0, -1); await sleep(300);
   A.send({ t: 'npcdone' }); await sleep(300);
   ok(A.last('roundend') && A.last('roundend').why === 'npcs' && A.last('roundend').who === ida, 'first player to clear the NPCs ends the round');
+  // ---- dying in a round: the client sends 'out' 5 s after a death (it is back in the lobby), and the server counts that player as out
+  async function startRound(mode) {
+    A.at(0, 1.2, -15); B.at(1, 1.2, -16); C.at(2, 1.2, 5); await sleep(500);
+    for (const c of [A, B, C]) c.send({ t: 'vote', k: 'map', v: 'br' }); await sleep(250);
+    for (const c of [A, B, C]) c.send({ t: 'vote', k: 'mode', v: mode }); await sleep(450);
+    const rd = A.last('round'); A.clear();                  // (forget the old messages: the checks below look for a fresh 'roundend')
+    return rd;
+  }
+  let rr = await startRound('mon');
+  ok(rr && rr.mode === 'mon' && rr.ids.length === 2, 'a 1 MONSTER round with two players starts');
+  const mon2 = rr.mon === ida ? A : B, fox2 = rr.mon === ida ? B : A;
+  mon2.at(150, 0, 0, 32); fox2.at(150, 0, 3, 0); await sleep(6200);
+  ok(!A.last('roundend'), 'the fox is alive: the round goes on');
+  fox2.send({ t: 'out' }); await sleep(600);
+  ok(A.last('roundend') && A.last('roundend').why === 'monster' && A.last('roundend').who === rr.mon, 'the fox died and went back to the lobby (its flags are normal again): the monster still wins');
+  rr = await startRound('kill');
+  ok(rr && rr.mode === 'kill' && rr.ids.length === 2, 'a KILL THE NPCS round with two players starts');
+  A.at(56, 0, -1); B.at(56, 0, -3); await sleep(300);
+  A.send({ t: 'out' }); await sleep(600);
+  ok(!A.last('roundend'), 'one player went back to the lobby: the other one keeps playing');
+  C.send({ t: 'out' }); await sleep(400);
+  ok(!A.last('roundend'), 'somebody who is not in the round cannot knock it out');
+  B.send({ t: 'out' }); await sleep(600);
+  ok(A.last('roundend') && A.last('roundend').why === 'allout', 'everybody in the round is out: it ends (' + (A.last('roundend') && A.last('roundend').why) + ')');
+  // the 1 MONSTER time limit is 3 minutes (180 s; here x0.1 = 18 s)
+  rr = await startRound('mon');
+  ok(rr && rr.mode === 'mon', 'another 1 MONSTER round starts');
+  const t0 = Date.now(), mon3 = rr.mon === ida ? A : B, fox3 = rr.mon === ida ? B : A;
+  mon3.at(150, 0, 0, 32); fox3.at(150, 0, 3, 0);
+  await sleep(15500);
+  ok(!A.last('roundend'), 'still running after 15 s (the cap is 18 s here)');
+  await sleep(4000);
+  const te = A.last('roundend');
+  ok(te && te.why === 'time' && te.who === 'foxes' && Date.now() - t0 < 20500, 'time is up after 3 minutes (18 s scaled): the foxes win (' + (te && te.why) + ')');
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
   srv.kill(); process.exit(fail ? 1 : 0);
 })();
