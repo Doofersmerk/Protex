@@ -9407,7 +9407,8 @@ window.PX_LOAD = (function () {
   const Rip = (function () {
     const BLEED_T = 15, DEAD_T = 7;
     const st = { la: false, ra: false, hd: false, bleed: 0, one: 0, cause: '' };        // what this fox has lost; bleed: seconds to live (only while both arms are gone); one: a short red edge after a single arm
-    let rip = null, ripNo = 0, cool = 0, pulseT = 0;
+    let rip = null, ripNo = 0, cool = 0, pulseT = 0, chk = null;
+    const RIP_T = 1.6;                                    // how long the monster keeps telling the fox that a limb came off (s)
     const seen = {};
     let sqP = false, pullBuzz = 0;
     const PULL_R = 0.14, TEAR_D = 0.35;            // how near a paw must be to grip a limb (m, from its surface), and how far you pull before it tears (m)
@@ -9525,7 +9526,8 @@ window.PX_LOAD = (function () {
           const inf = MP.Avatars.info(hd.id);
           if (!inf || (inf.fl & 128) || (inf.fl & 2048) || (kind < 3 && (inf.fl & (256 << kind)))) return false;
           ripNo = ripNo % 400 + 1;
-          rip = { seq: ripNo, id: hd.id, hand: hd.hand, kind: kind, t: 0.8 };
+          rip = { seq: ripNo, id: hd.id, hand: hd.hand, kind: kind, t: RIP_T };
+          chk = { id: hd.id, kind: kind, t: 0, tries: 0 };
           av = inf.av;
         } else return false;
         cool = 0.4;
@@ -9560,10 +9562,10 @@ window.PX_LOAD = (function () {
       hitMe: function (hd) {
         if (Mon.mon || Rag.state === 2 || !(hd.rk || hd.all)) return;
         if (seen[hd.id] === hd.rs) return;
-        seen[hd.id] = hd.rs;
         headLocal(headL);
         tv.set(rig.position.x + headL.x, rig.position.y + headL.y, rig.position.z + headL.z);
-        if (tv.distanceTo(hd.av.head.position) > 4) return;
+        if (tv.distanceTo(hd.av.head.position) > 12) return;           // (the monster is holding us, so it is near; only a wild jump is ignored, and it is not marked as seen)
+        seen[hd.id] = hd.rs;
         const ks = hd.all ? [1, 2, 3] : [hd.rk]; let did = false;       // (a rage tear takes both arms and the head, in that order)
         for (let i = 0; i < ks.length; i++) {
           if (!apply(ks[i])) continue;
@@ -9601,6 +9603,17 @@ window.PX_LOAD = (function () {
       },
       update: function (dt, t) {
         if (rip) { rip.t -= dt; if (rip.t <= 0) rip = null; }
+        if (chk) {                                            // did the fox really lose it? (its own pose says so). If not, the message was missed: say it again
+          chk.t += dt;
+          const hh = Grab.holding();
+          if (!Mon.mon || !hh || hh.kind !== 'p' || hh.id !== chk.id) chk = null;
+          else if (chk.t > 1.3) {
+            const inf = MP.Avatars.info(chk.id), fl = inf ? inf.fl : 0;
+            if (!inf || (fl & 128) || (chk.kind === 3 ? (fl & 2048) : (fl & (256 << chk.kind)))) chk = null;
+            else if (chk.tries >= 3) chk = null;
+            else { chk.tries++; chk.t = 0; ripNo = ripNo % 400 + 1; rip = { seq: ripNo, id: chk.id, hand: hh.hand, kind: chk.kind, t: RIP_T }; }
+          }
+        }
         if (cool > 0) cool -= dt;
         if (st.bleed > 0 && !st.hd) {
           if (Rag.state !== 2) st.bleed -= dt;
@@ -9633,7 +9646,7 @@ window.PX_LOAD = (function () {
       },
       reset: function () {
         st.la = st.ra = st.hd = false; st.bleed = 0; st.one = 0; st.cause = '';
-        endPull(); rip = null; cool = 0; sqP = false;
+        endPull(); rip = null; chk = null; cool = 0; sqP = false;
         for (const k in seen) delete seen[k];
         loc[0].age = loc[1].age = 0; loc[0].acc[0] = loc[1].acc[0] = 0;
         for (let i = 0; i < 2; i++) locStump[i].visible = false;
