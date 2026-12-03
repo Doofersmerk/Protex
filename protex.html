@@ -6699,6 +6699,7 @@ window.PX_LOAD = (function () {
     const root = new THREE.Group();
     scene.add(root);
     const rnd = mkRand(9051);
+    let Factory_autoCount = 0, Factory_detail0 = 0, Factory_auto0 = 0; const Factory_autoList = [];
     const X = function (u) { return FX0 + u; }, Zc = function (v) { return FZ0 + v; };
     const own = [];                                              // this map's collision boxes
     function sol(x0, y0, z0, x1, y1, z1) { const s = addSolid(x0, y0, z0, x1, y1, z1); own.push(s); return s; }
@@ -7249,8 +7250,8 @@ window.PX_LOAD = (function () {
         f.c(-0.9, 0.35, -0.65, 0.7, 0.28, 0x151515, 'z', true); f.c(-0.9, 0.35, 0.65, 0.7, 0.28, 0x151515, 'z', true); f.c(0.8, 0.3, -0.65, 0.6, 0.26, 0x151515, 'z', true); f.c(0.8, 0.3, 0.65, 0.6, 0.26, 0x151515, 'z', true);
       })();
       pallet(31.5, 54.8, 1.4, 0xb0b8b0, 0); pallet(36.2, 55.0, 0.6, pick(PAL), 1); pallet(16.4, 47, 1.2, pick(PAL), 0); pallet(16.5, 49.4, 0.4, pick(PAL), 1); pallet(16.4, 52, 1.6, 0x8a929a, 0);
-      for (let i = 0; i < 7; i++) barrel(52 + (i % 4) * 0.7, 54.3 + Math.floor(i / 4) * 0.7, pick([0x2b4f7a, 0xa8281c, 0x2f6a46, 0x6a6a6a]));
-      blk(X(56), 0.2, Zc(48.4), 1.4, 0.4, 1.4, 0x5a4a30); cyl(X(56), 0.75, Zc(48.4), 1.4, 0.4, 0x6a4a28, 'x'); cyl(X(56), 0.75, Zc(48.4), 0.9, 0.5, 0x3a3a3a, 'x', true);
+      for (let i = 0; i < 7; i++) barrel(44 + (i % 4) * 0.7, 54.5 + Math.floor(i / 4) * 0.7, pick([0x2b4f7a, 0xa8281c, 0x2f6a46, 0x6a6a6a]));
+      blk(X(50.6), 0.2, Zc(47.2), 1.4, 0.4, 1.4, 0x5a4a30); cyl(X(50.6), 0.75, Zc(47.2), 1.4, 0.4, 0x6a4a28, 'x'); cyl(X(50.6), 0.75, Zc(47.2), 0.9, 0.5, 0x3a3a3a, 'x', true);
       blk(X(20), 0.5, Zc(36.2), 1.6, 1.0, 0.8, 0x2f6a46); blk(X(20), 1.05, Zc(36.2), 1.7, 0.1, 0.9, 0x9a9a8a, true); sgn(23, 20, 35.78, 0.7, 0.4, 0.15, 0);   // toolboxes
       // electrical cabinets, hose reel and fire cabinets along the walls
       [[17, 22.75, 0], [60, 22.75, 0], [59, 57.85, Math.PI], [32, 57.85, Math.PI]].forEach(function (c, i) {
@@ -7274,10 +7275,11 @@ window.PX_LOAD = (function () {
         for (let i = 0; i <= n; i++) bB.add(X(u0 + (u1 - u0) * i / n), 4.75, Zc(v0 + (v1 - v0) * i / n), 0.06, 1.1, 0.06, { c: 0xd0a818 });
         const sx = Math.abs(u1 - u0) > 0.01 ? Math.abs(u1 - u0) : 0.05, sz = Math.abs(v1 - v0) > 0.01 ? Math.abs(v1 - v0) : 0.05;
         bB.add(X((u0 + u1) / 2), 5.3, Zc((v0 + v1) / 2), sx, 0.05, sz, { c: 0xd0a818 }); bB.add(X((u0 + u1) / 2), 4.8, Zc((v0 + v1) / 2), sx, 0.04, sz, { c: 0xd0a818 });
+        sol(X(Math.min(u0, u1)) - 0.04, 4.2, Zc(Math.min(v0, v1)) - 0.04, X(Math.max(u0, u1)) + 0.04, 5.35, Zc(Math.max(v0, v1)) + 0.04);   // (a solid wall as high as the rail: you cannot walk or slip through it)
       }
       deck(15, 23, 61.5, 25.6); deck(59.5, 25.6, 61.5, 57.6); deck(29, 54.4, 59.5, 57.6);
       rail(15, 23.05, 61.5, 23.05); rail(61.45, 23.05, 61.45, 57.6); rail(29, 57.55, 61.45, 57.55);
-      rail(15, 25.55, 59.5, 25.55); rail(59.5, 25.6, 59.5, 54.4); rail(29, 54.45, 59.5, 54.45); rail(29, 54.4, 29, 57.6);
+      rail(17.2, 25.55, 59.5, 25.55); rail(59.5, 25.6, 59.5, 54.4); rail(29, 54.45, 54.2, 54.45); rail(56.2, 54.45, 59.5, 54.45); rail(29, 54.4, 29, 57.6);   // (the rail stops where a staircase comes up)
       for (let v = 27; v < 57; v += 6) blk(X(60.5), 2.0, Zc(v), 0.3, 3.9, 0.3, 0x3a4144);
       for (let u = 20; u < 60; u += 8) blk(X(u), 2.0, Zc(24.3), 0.3, 3.9, 0.3, 0x3a4144);
       for (let u = 32; u < 60; u += 8) blk(X(u), 2.0, Zc(56), 0.3, 3.9, 0.3, 0x3a4144);
@@ -7286,6 +7288,10 @@ window.PX_LOAD = (function () {
           const va = vStart + dir * 0.45 * i, vb = vStart + dir * 0.45 * (i + 1), top = 0.2 * (i + 1);
           const a = Math.min(va, vb), b = Math.max(va, vb);
           sol(X(u0), 0, Zc(a), X(u1), top, Zc(b)); bB.add(X((u0 + u1) / 2), top - 0.03, Zc((a + b) / 2), u1 - u0, 0.06, b - a, { c: 0x3c4346 }); bB.add(X((u0 + u1) / 2), top / 2, Zc((a + b) / 2), u1 - u0 - 0.1, top, b - a - 0.04, { c: 0x23282a });
+        }
+        for (let g = 0; g < 7; g++) {                                                                 // solid sides along the hand rails, three steps at a time
+          const va = vStart + dir * 0.45 * (3 * g), vb = vStart + dir * 0.45 * (3 * g + 3), a = Math.min(va, vb), b = Math.max(va, vb), top = 0.2 * (3 * g + 3) + 1.5;
+          [u0, u1].forEach(function (u) { sol(X(u) - 0.04, 0, Zc(a), X(u) + 0.04, top, Zc(b)); });
         }
         [u0, u1].forEach(function (u) { for (let i = 0; i <= 21; i += 3) bB.add(X(u), 0.2 * i + 1.0, Zc(vStart + dir * 0.45 * i), 0.05, 0.95, 0.05, { c: 0xd0a818 }); bB.add(X(u), 3.5, Zc(vStart + dir * 4.725), 0.05, 0.05, 10.3, { c: 0xd0a818, r: [-dir * 0.418, 0, 0] }); });
       }
@@ -7634,6 +7640,261 @@ window.PX_LOAD = (function () {
       tube(22, 54, 3.3, 1, 1.4); tube(26, 54, 3.3, 0, 1.4); dPool(23, 54, 4, 'rgba(255,230,190,0.1)');
     }
 
+    Factory_detail0 = own.length;
+    /* =========================================================================
+       MORE DETAIL (v23): services in the roof and along the walls, door frames and exit signs, extinguishers on the columns, machine
+       fittings, workshops, clutter and floor markings in every zone. qb = a box, qc = a cylinder, qg = a lit box, qf = a machine frame;
+       the last argument of qb / qc says whether the part is solid (they are left out of the automatic collision pass at the end).
+       ========================================================================= */
+    {
+      const PI = Math.PI, YEL = 0xd0a818, RDX = 0xa8281c, STL = 0x4a5256, WHT = 0xd8d4c0;
+      const qs = function (cx, cy, cz, sx, sy, sz) { const hx = Math.max(sx, 0.1) / 2, hy = Math.max(sy, 0.1) / 2, hz = Math.max(sz, 0.1) / 2; sol(cx - hx, cy - hy, cz - hz, cx + hx, cy + hy, cz + hz); };
+      const qb = function (u, y, v, sx, sy, sz, col, s, r) { bB.add(X(u), y, Zc(v), sx, sy, sz, { c: col, r: r || null, nc: 1 }); if (s) qs(X(u), y, Zc(v), sx, sy, sz); };
+      const qc = function (u, y, v, d, len, col, axis, s) {
+        bC.add(X(u), y, Zc(v), d, len, d, { c: col, r: axis === 'x' ? [0, 0, PI / 2] : (axis === 'z' ? [PI / 2, 0, 0] : null), nc: 1 });
+        if (s) qs(X(u), y, Zc(v), axis === 'x' ? len : d, (axis === 'x' || axis === 'z') ? d : len, axis === 'z' ? len : d);
+      };
+      const qg = function (u, y, v, sx, sy, sz, col) { glow(X(u), y, Zc(v), sx, sy, sz, col); };
+      const qf = function (u, v, rot) {                                                               // like fr(), but nothing is solid unless the last argument says so
+        const cs = [1, 0, -1, 0][rot & 3], sn = [0, 1, 0, -1][rot & 3], odd = rot & 1;
+        const W = function (lx, lz) { return [u + lx * cs + lz * sn, v - lx * sn + lz * cs]; };
+        const f = function (lx, ly, lz, sx, sy, sz, col, s) { const p = W(lx, lz); qb(p[0], ly, p[1], odd ? sz : sx, sy, odd ? sx : sz, col, s); };
+        f.g = function (lx, ly, lz, sx, sy, sz, col) { const p = W(lx, lz); qg(p[0], ly, p[1], odd ? sz : sx, sy, odd ? sx : sz, col); };
+        f.c = function (lx, ly, lz, d, len, col, axis, s) { const p = W(lx, lz); qc(p[0], ly, p[1], d, len, col, axis === 'y' ? 'y' : ((axis === 'x') === !odd ? 'x' : 'z'), s); };
+        return f;
+      };
+      const rotOf = function (nx, nz) { return nz > 0 ? 0 : (nz < 0 ? PI : (nx > 0 ? PI / 2 : -PI / 2)); };
+      // a flat plate on a wall: (u, v) is the point on the wall's surface and (nx, nz) the way the wall faces
+      const qp = function (u, v, nx, nz, y, w, h, col, off) { const o = off || 0.02; qb(u + nx * o, y, v + nz * o, nx ? 0.03 : w, h, nz ? 0.03 : w, col); };
+      // a box standing out of a wall by d, w wide along the wall
+      const qw = function (u, v, nx, nz, y, w, h, d, col, s) { qb(u + nx * d / 2, y, v + nz * d / 2, nx ? d : w, h, nz ? d : w, col, s); };
+      const extg = function (u, v, nx, nz) {                                                         // a fire extinguisher on a bracket with a red placard over it
+        const a = u + nx * 0.12, b = v + nz * 0.12;
+        qc(a, 0.95, b, 0.16, 0.5, RDX, 'y', true); qc(a, 1.25, b, 0.06, 0.1, 0x1a1a1a, 'y'); qc(a, 1.31, b, 0.04, 0.05, 0x888888, 'y'); qw(u, v, nx, nz, 0.62, 0.22, 0.04, 0.2, 0x2a2a2a);
+        qp(u, v, nx, nz, 1.75, 0.34, 0.34, 0xb02a1c); qp(u, v, nx, nz, 1.75, 0.2, 0.06, 0xe8e4d0, 0.032); qp(u, v, nx, nz, 1.75, 0.06, 0.2, 0xe8e4d0, 0.032);
+      };
+      const firstAid = function (u, v, nx, nz) { qw(u, v, nx, nz, 1.5, 0.5, 0.4, 0.14, 0xd8dccd); qp(u + nx * 0.14, v + nz * 0.14, nx, nz, 1.5, 0.3, 0.1, 0x2a8a4a, 0.01); qp(u + nx * 0.14, v + nz * 0.14, nx, nz, 1.5, 0.1, 0.3, 0x2a8a4a, 0.01); };
+      const estop = function (u, v, nx, nz, y) { qw(u, v, nx, nz, y, 0.16, 0.22, 0.1, 0xd0a818); qc(u + nx * 0.14, y, v + nz * 0.14, 0.09, 0.05, 0xc8281c, nx ? 'x' : 'z'); };
+      const cone = function (u, v) { bK.add(X(u), 0.3, Zc(v), 0.36, 0.6, 0.36, { c: 0xd8561c }); qb(u, 0.36, v, 0.2, 0.05, 0.2, 0xe8e4d0); qb(u, 0.02, v, 0.4, 0.04, 0.4, 0xd8561c); };
+      const bollard = function (u, v) { qc(u, 0.5, v, 0.2, 1.0, YEL, 'y', true); qc(u, 0.78, v, 0.205, 0.14, 0x1c1f20, 'y'); qc(u, 0.34, v, 0.205, 0.14, 0x1c1f20, 'y'); };
+      const bin = function (u, v, col) { qb(u, 0.5, v, 0.55, 1.0, 0.6, col, true); qb(u, 1.02, v, 0.6, 0.06, 0.66, 0x1c1f20); qb(u, 0.72, v + 0.31, 0.3, 0.04, 0.02, 0x8a8a80); };
+      const gauge = function (u, y, v, nx, nz) { qc(u + nx * 0.02, y, v + nz * 0.02, 0.3, 0.06, 0x2a2e30, nx ? 'x' : 'z'); qc(u + nx * 0.05, y, v + nz * 0.05, 0.25, 0.02, 0xe8e4d0, nx ? 'x' : 'z'); qb(u + nx * 0.065, y + 0.02, v + nz * 0.065, nx ? 0.01 : 0.02, nx ? 0.1 : 0.1, nz ? 0.01 : 0.02, 0xb02a1c, false, [0, 0, 0.7]); };
+      const rackBox = function (u, y, v, sx, sy, sz) { qb(u, y, v, sx, sy, sz, pick(PAL)); };
+
+      // ---- A. services in the roof and along the walls
+      [12, 28, 44, 60, 76].forEach(function (u) {                                                  // cable trays with bundles of cable and straps
+        qb(u, 6.78, 40, 0.5, 0.05, 78, 0x4a5256); qb(u - 0.25, 6.86, 40, 0.04, 0.14, 78, 0x4a5256); qb(u + 0.25, 6.86, 40, 0.04, 0.14, 78, 0x4a5256);
+        [0x14181a, 0x7a1c14, 0x1c3a6a, 0x30343a, 0x6a5a1c].forEach(function (c, i) { qb(u - 0.18 + i * 0.09, 6.85, 40, 0.07, 0.07, 76.5, c); });
+        for (let v = 3; v < 78; v += 5) qb(u, 6.93, v, 0.56, 0.02, 0.05, 0x3a3f42);
+        qs(X(u), 6.86, Zc(40), 0.5, 0.22, 78);
+      });
+      [24, 41.5, 56, 70].forEach(function (u) {                                                    // round ducts with flanges and inspection hatches
+        const gaps = u === 70 ? [[65.8, 80]] : (u === 24 || u === 41.5) ? [[26.0, 30.0]] : [];   // stop short of the furnace and the hall's hanging fixtures
+        const inGap = function (v) { return gaps.some(function (g) { return v > g[0] + 0.01 && v < g[1] - 0.01; }); };
+        let a = 3;
+        gaps.concat([[77, 77]]).forEach(function (g) { if (g[0] > a) { qc(u, 6.72, (a + g[0]) / 2, 0.6, g[0] - a, 0x9aa2a4, 'z', true); qc(u, 6.72, g[0] - 0.04, 0.72, 0.08, 0x6e7476, 'z'); } a = g[1] > a ? g[1] : a; if (g[1] < 77) qc(u, 6.72, g[1] + 0.04, 0.72, 0.08, 0x6e7476, 'z'); });
+        for (let v = 6; v < 76; v += 5) if (!inGap(v) && !gaps.some(function (g) { return Math.abs(v - g[0]) < 0.3; })) qc(u, 6.72, v, 0.7, 0.08, 0x6e7476, 'z');
+        for (let v = 9; v < 76; v += 10) if (!inGap(v)) qb(u, 6.38, v, 0.34, 0.05, 0.34, 0x5a6264);
+      });
+      [10, 18, 36, 48, 64, 72].forEach(function (v) {                                              // red sprinkler mains with a head every 3 m
+        qc(40, 6.86, v, 0.1, 78, 0xa8281c, 'x', true);
+        for (let u = 3; u < 78; u += 3) { qc(u, 6.74, v, 0.05, 0.14, 0xb89a3a, 'y'); qc(u, 6.64, v, 0.025, 0.07, 0xc83a2a, 'y'); }
+      });
+      qb(66, 6.3, 8.4, 24, 0.3, 0.26, 0x4c5558, true);                                            // a monorail over the docks with its hoist and hook
+      for (let u = 55; u <= 77; u += 4) qb(u, 6.8, 8.4, 0.14, 0.5, 0.14, 0x3a4144);
+      qb(70, 6.0, 8.4, 0.8, 0.45, 0.5, 0x8a6a1c, true); qc(70, 5.2, 8.4, 0.04, 1.4, 0x2a2a2a, 'y'); qb(70, 4.45, 8.4, 0.2, 0.28, 0.1, 0x777777); qb(70.3, 5.6, 8.5, 0.12, 0.34, 0.12, 0x2a2a2a);
+      const conduit = function (u0, v0, u1, v1, y) {                                               // a conduit along a wall with clips and a junction box
+        const alongU = Math.abs(u1 - u0) > Math.abs(v1 - v0), L = alongU ? Math.abs(u1 - u0) : Math.abs(v1 - v0), cu = (u0 + u1) / 2, cv = (v0 + v1) / 2, m0 = alongU ? Math.min(u0, u1) : Math.min(v0, v1);
+        qb(cu, y, cv, alongU ? L : 0.08, 0.08, alongU ? 0.08 : L, 0x7a8286, true);
+        for (let t = 1; t < L; t += 2) qb(alongU ? m0 + t : u0, y, alongU ? v0 : m0 + t, alongU ? 0.05 : 0.14, 0.14, alongU ? 0.14 : 0.05, 0x4a5256);
+        for (let t = 4; t < L; t += 8) qb(alongU ? m0 + t : u0, y, alongU ? v0 : m0 + t, alongU ? 0.3 : 0.16, 0.3, alongU ? 0.16 : 0.3, 0x6a7478);
+      };
+      conduit(0.4, 0.4, 79.6, 0.4, 6.2); conduit(0.4, 79.6, 79.6, 79.6, 6.2); conduit(0.4, 0.4, 0.4, 79.6, 6.2); conduit(79.6, 0.4, 79.6, 79.6, 7.5);
+      conduit(0.4, 21.93, 79.6, 21.93, 6.2); conduit(0.4, 22.37, 79.6, 22.37, 6.2); conduit(0.4, 57.93, 79.6, 57.93, 6.2); conduit(0.4, 58.37, 79.6, 58.37, 6.2);
+      conduit(13.93, 22.4, 13.93, 57.9, 6.2); conduit(14.37, 22.4, 14.37, 57.9, 6.2); conduit(61.93, 22.4, 61.93, 57.9, 6.2); conduit(62.37, 22.4, 62.37, 57.9, 6.2);
+
+      // ---- B. door frames in hazard yellow, and an exit sign over each side of every door
+      const doorFrame = function (alongU, c, g, n) {
+        const g0 = g[0], g1 = g[1], top = g[2] || 2.7, mid = (g0 + g1) / 2, w = g1 - g0;
+        if (alongU) {
+          qb(g0 + 0.05, top / 2, c, 0.1, top, 0.36, YEL); qb(g1 - 0.05, top / 2, c, 0.1, top, 0.36, YEL); qb(mid, top - 0.05, c, w - 0.2, 0.1, 0.36, YEL);
+          sgn(n % 2 ? 3 : 2, mid, c - 0.17, top + 0.4, 0.9, 0.34, PI); sgn(n % 2 ? 2 : 3, mid, c + 0.17, top + 0.4, 0.9, 0.34, 0);
+        } else {
+          qb(c, top / 2, g0 + 0.05, 0.36, top, 0.1, YEL); qb(c, top / 2, g1 - 0.05, 0.36, top, 0.1, YEL); qb(c, top - 0.05, mid, 0.36, 0.1, w - 0.2, YEL);
+          sgn(n % 2 ? 3 : 2, c - 0.17, mid, top + 0.4, 0.9, 0.34, -PI / 2); sgn(n % 2 ? 2 : 3, c + 0.17, mid, top + 0.4, 0.9, 0.34, PI / 2);
+        }
+      };
+      let dn = 0;
+      [[22.15, [[9, 11], [18.5, 21], [38, 41], [70, 73]]], [58.15, [[6, 8.5], [21, 24], [43, 48, 3.6], [68, 71]]], [40.15, [[69, 72]]]].forEach(function (w) { w[1].forEach(function (g) { doorFrame(true, w[0], g, dn++); }); });
+      [[28.15, [[9, 12]]], [54.15, [[9, 12]]], [14.15, [[35, 43, 3.7], [66, 68.5]]], [62.15, [[29, 32.5], [47, 50.5], [65, 68.5]]], [32.15, [[66, 68.5]]]].forEach(function (w) { w[1].forEach(function (g) { doorFrame(false, w[0], g, dn++); }); });
+
+      // ---- C. the columns of the assembly hall: base plates and bolts, a floor number, and a fire extinguisher on every other one
+      [18, 26, 34, 42, 50, 58].forEach(function (u, i) {
+        [26, 34, 42, 50].forEach(function (v, j) {
+          if ((u === 18 && v === 50) || (u === 26 && v === 50)) return;
+          qb(u, 0.03, v, 0.9, 0.06, 0.9, 0x2a2e30);
+          for (let k = 0; k < 4; k++) qb(u + (k & 1 ? 0.36 : -0.36), 0.09, v + (k & 2 ? 0.36 : -0.36), 0.07, 0.06, 0.07, 0x6a7074);
+          if ((i + j) % 2 === 0) extg(u, v + 0.25, 0, 1);
+          else { qw(u, v - 0.25, 0, -1, 2.0, 0.34, 0.22, 0.06, 0x1c1f20); qp(u, v - 0.31, 0, -1, 2.0, 0.28, 0.16, 0x0f6a38, 0.01); }
+          dText('C' + (i * 4 + j + 1), u, v + 1.3, 0.34, 'rgba(230,225,190,0.5)', 0);
+        });
+      });
+
+      // ---- D. the assembly hall
+      [26.5, 35.5, 44.5].forEach(function (u, i) {                                                // a hydraulic power pack beside each press, with its hose
+        const f = qf(u, 27, 0);
+        f(0, 0.5, 0, 1.5, 1.0, 1.1, 0x3a4a5a, true); f(0, 1.05, 0, 1.6, 0.1, 1.2, 0x2a3238); f.c(-0.45, 1.4, 0, 0.5, 0.6, 0x7a828a, 'y'); f(0.5, 1.25, 0, 0.4, 0.3, 0.5, 0x6a2a1c);
+        f.g(0.76, 0.9, 0.56, 0.12, 0.12, 0.02, i === 1 ? 0xd8281c : 0x20c060); f.c(-0.6, 1.8, 0.2, 0.05, 0.4, 0x1a1a1a, 'y'); gauge(u - 0.45, 1.65, 27.4, 0, 1);
+        const pe = [24.1, 33.1, 42.1][i], pw = u - 0.75; qc((pe + pw) / 2, 0.7, 27, 0.1, pw - pe, 0x1a1a1a, 'x');
+      });
+      [[59, 32, 3], [59, 44, 3], [17, 44, 1]].forEach(function (k) {                              // an operator's cabinet at the end of each line
+        const f = qf(k[0], k[1], k[2]);
+        f(0, 0.8, 0, 0.6, 1.6, 0.5, 0x6a7478, true); f(0, 1.65, 0, 0.66, 0.06, 0.56, 0x3a4144); f.g(0, 1.35, 0.26, 0.4, 0.26, 0.01, 0x144a30); f.g(0.2, 1.0, 0.26, 0.06, 0.06, 0.01, 0x20c060); f.g(0.1, 1.0, 0.26, 0.06, 0.06, 0.01, 0xd8281c);
+        f.c(-0.18, 1.05, 0.3, 0.1, 0.05, 0xc8281c, 'z'); f(-0.18, 1.05, 0.27, 0.16, 0.16, 0.04, YEL);
+      });
+      qb(58.4, 0.5, 32, 0.5, 0.4, 0.4, 0x3a4a52, true); qb(58.4, 0.5, 44, 0.5, 0.4, 0.4, 0x3a4a52, true);
+      (function () {                                                                               // the tool crib: a wire cage with shelves, a tool chest and a bench
+        fence(32, 46, 34.2, 46, 2.4); fence(35.8, 46, 38, 46, 2.4); fence(38, 46, 38, 51, 2.4); fence(38, 51, 32, 51, 2.4); fence(32, 46, 32, 51, 2.4);
+        sgn(22, 35, 45.9, 2.7, 1.9, 0.7, PI);
+        qb(32.5, 1.1, 48.5, 0.5, 2.2, 4.0, 0x6a7478, true);
+        for (let lv = 0; lv < 5; lv++) for (let k = 0; k < 7; k++) if (rnd() < 0.85) qb(32.85, 0.3 + lv * 0.42, 46.7 + k * 0.57, 0.12, 0.3, 0.4, pick([0x9a2a22, 0x2a4a8a, 0x6a6a60, 0x2f6a46, 0xc08a20]));
+        qb(37.3, 0.5, 49.6, 0.9, 1.0, 1.6, RDX, true); for (let k = 0; k < 4; k++) { qb(36.84, 0.25 + k * 0.22, 49.6, 0.02, 0.16, 1.4, 0x7a1c14); qb(36.82, 0.25 + k * 0.22, 49.6, 0.02, 0.03, 0.3, 0xb8b8a8); }
+        qb(36.6, 0.9, 47.1, 1.6, 0.06, 0.7, 0x7a6a50, true); qb(35.9, 0.45, 47.1, 0.06, 0.9, 0.6, 0x3a3a38); qb(37.3, 0.45, 47.1, 0.06, 0.9, 0.6, 0x3a3a38); qb(37.2, 1.0, 47.1, 0.18, 0.12, 0.18, 0x6a6a6a); qb(36.2, 0.97, 47.0, 0.4, 0.04, 0.3, 0xd8d4c0);
+        lamp(35, 48.5, 3.9, 0, 3);
+      })();
+      qb(46, 0.55, 47.5, 2.2, 1.1, 1.4, 0x2f6a46, true); qb(46, 1.12, 47.5, 2.3, 0.06, 1.5, 0x1f4a30); for (let k = 0; k < 7; k++) qb(46.6 - k * 0.22, 1.2 + (k % 2) * 0.05, 47.6 + (k % 3) * 0.2 - 0.2, 0.34, 0.1, 0.22, 0x8a8a8a, false, [0, k, 0.4]);    // a chip skip
+      (function () {                                                                               // a scissor lift, parked
+        qb(22.5, 0.15, 47.8, 2.4, 0.3, 1.4, 0xc9a31f, true); qb(22.5, 0.4, 47.8, 2.3, 0.1, 1.3, 0x3a4144, true);
+        [-1.1, 1.1].forEach(function (a) { [-0.6, 0.6].forEach(function (b) { qb(22.5 + a, 0.95, 47.8 + b, 0.05, 1.0, 0.05, YEL); }); }); qb(22.5, 1.42, 46.6 + 0.0, 2.3, 0.05, 0.05, YEL); qb(22.5, 1.42, 49.0, 2.3, 0.05, 0.05, YEL); qb(22.5, 1.0, 46.6, 2.3, 0.04, 0.05, YEL); qb(22.5, 1.0, 49.0, 2.3, 0.04, 0.05, YEL);
+        qb(21.3, 0.78, 48.5, 0.4, 0.35, 0.3, 0x4a5256, true); qg(21.3, 0.85, 48.66, 0.2, 0.1, 0.01, 0x20c060);
+      })();
+      for (let c = 0; c < 2; c++) for (let k = 0; k < 6; k++) dRect(c ? 43.8 + k * 0.5 : 28.7 + k * 0.5, c ? 31.0 : 31.0, (c ? 43.8 : 28.7) + k * 0.5 + 0.3, 33.0, 'rgba(230,225,200,0.5)');
+      for (let c = 0; c < 2; c++) for (let k = 0; k < 6; k++) dRect(c ? 43.8 + k * 0.5 : 28.7 + k * 0.5, 43.0, (c ? 43.8 : 28.7) + k * 0.5 + 0.3, 45.0, 'rgba(230,225,200,0.5)');
+      qb(35.2, 0.3, 24.2, 0.4, 0.6, 0.02, 0xe0c020, false, [0.3, 0, 0]); qb(35.2, 0.3, 24.5, 0.4, 0.6, 0.02, 0xe0c020, false, [-0.3, 0, 0]);                          // a wet-floor sign by the leak
+      [[42.6, 53.1], [41.6, 53.1], [43.6, 53.1], [33.1, 52.4], [34.1, 52.4]].forEach(function (c) { cone(c[0], c[1]); });
+      (function () {                                                                               // shelving under the south catwalk, with boxes
+        qb(48, 1.1, 57.7, 7.5, 2.2, 0.5, 0x6a7478, true);
+        for (let lv = 0; lv < 5; lv++) for (let k = 0; k < 13; k++) if (rnd() < 0.8) qb(44.6 + k * 0.55, 0.3 + lv * 0.42, 57.45, 0.4, 0.3, 0.12, pick(PAL));
+      })();
+      [[22, 33.5], [25.5, 33.5]].forEach(function (t, i) {                                         // tool trolleys
+        qb(t[0], 0.5, t[1], 0.9, 0.8, 0.5, i ? 0x2a4a8a : 0xa8281c, true); qb(t[0], 0.93, t[1], 0.95, 0.06, 0.55, 0x3a3f42); for (let k = 0; k < 3; k++) qb(t[0], 0.28 + k * 0.22, t[1] + 0.26, 0.8, 0.16, 0.02, 0x1c1f20); qb(t[0] - 0.4, 0.55, t[1] - 0.31, 0.04, 0.6, 0.04, 0x3a3f42);
+        for (let k = 0; k < 4; k++) qc(t[0] - 0.36 + (k & 1) * 0.72, 0.06, t[1] - 0.2 + (k >> 1) * 0.4, 0.12, 0.05, 0x111111, 'z');
+      });
+      extg(14.3, 25, 1, 0); extg(14.3, 47, 1, 0); extg(62.0, 40, -1, 0); extg(22, 22.3, 0, 1); extg(36, 22.3, 0, 1); extg(54, 22.3, 0, 1);
+      firstAid(14.3, 52, 1, 0); firstAid(62.0, 54, -1, 0); estop(14.3, 28, 1, 0, 1.3); estop(62.0, 44, -1, 0, 1.3); estop(44, 22.3, 0, 1, 1.3);
+      dRect(32.4, 49.5, 34.4, 51.0, 'rgba(160,140,70,0.28)'); dStain(24.5, 31, 1.3, 0.9, 'rgba(8,8,6,0.4)'); dStain(48, 29.5, 1.6, 1.0, 'rgba(70,95,110,0.3)'); dStain(40, 46, 1.4, 0.8, 'rgba(8,8,6,0.35)');
+
+      // ---- E. goods in
+      (function () {                                                                               // a roller conveyor for parcels, a stretch wrapper, a tea point and a gas bottle rack
+        qb(5.5, 0.7, 30.5, 7, 0.1, 0.8, 0x2a3033, true); for (let u = 2.2; u < 9; u += 0.22) qc(u, 0.78, 30.5, 0.07, 0.7, 0x8a9396, 'z');
+        for (let u = 2.4; u < 9; u += 1.6) { qb(u, 0.35, 30.15, 0.08, 0.7, 0.08, 0x2a3033); qb(u, 0.35, 30.85, 0.08, 0.7, 0.08, 0x2a3033); }
+        [[3.2, 0.5, 0.4, 0x9c6b3a], [5.4, 0.4, 0.35, 0x8a5a2b], [7.2, 0.6, 0.45, 0xa07840], [8.5, 0.35, 0.3, 0xb09a64]].forEach(function (p) { qb(p[0], 0.82 + p[2] / 2, 30.5, p[1], p[2], p[1] * 0.8, p[3]); });
+        qb(2.0, 0.55, 29.55, 0.25, 0.9, 0.25, 0x4a5256, true); qb(2.0, 1.05, 29.55, 0.1, 0.1, 0.9, 0x6a7478);
+        qc(10.3, 0.07, 33.5, 1.7, 0.1, 0x4a5256, 'y', true); qb(11.4, 1.1, 33.5, 0.2, 2.2, 0.3, 0x6a7478, true); qc(11.0, 1.2, 33.5, 0.28, 0.4, 0xc8d0c8, 'y'); qb(10.3, 0.3, 33.5, 1.1, 0.32, 0.8, 0x9c6b3a); qb(10.3, 0.55, 33.5, 1.14, 0.2, 0.84, 0xc8d0c8);
+        qb(1.0, 0.45, 53.0, 0.8, 0.9, 1.7, 0x5a5e56, true); qb(1.0, 0.92, 53.0, 0.86, 0.05, 1.76, 0x9a9684); qc(0.9, 1.1, 52.5, 0.12, 0.2, 0x8a1c14, 'y'); qb(1.0, 1.2, 53.4, 0.24, 0.2, 0.3, 0xd8dccd); qb(1.0, 1.3, 53.7, 0.3, 0.3, 0.02, 0x1a1a1a);
+        qb(0.95, 1.9, 52.2, 0.05, 0.3, 0.7, 0x6a4a28); qc(0.7, 1.7, 53.6, 0.08, 0.1, 0xd8d4c0, 'y');
+        ['0x2a4a8a', '0x1a1a1a', '0x8a1c14', '0x2a6a3a'].forEach(function (c, i) { qc(13.2, 0.76, 44.4 + i * 0.3, 0.23, 1.5, +c, 'y', true); qc(13.2, 1.56, 44.4 + i * 0.3, 0.1, 0.1, 0x888888, 'y'); });
+        qb(13.55, 0.9, 45, 0.04, 0.05, 1.3, 0x555555);
+        qb(13.4, 0.8, 56.5, 0.5, 1.6, 0.6, 0x6a7478, true); qg(13.2, 1.3, 56.2, 0.01, 0.2, 0.3, 0x20c060); qb(13.4, 0.15, 55.6, 0.5, 0.3, 0.6, 0x2a3033); qc(13.1, 0.8, 55.95, 0.06, 0.6, 0x1a1a1a, 'y');
+        [5, 7, 9, 11].forEach(function (u) { qc(u, 0.5, 27.4, 0.05, 1.0, 0xb8b8a8, 'y', true); qc(u, 1.0, 27.4, 0.1, 0.06, 0xb8b8a8, 'y'); });                  // queue posts and a strap
+        qb(6, 0.95, 27.4, 2.0, 0.04, 0.01, 0x8a1c14); qb(8, 0.95, 27.4, 2.0, 0.04, 0.01, 0x8a1c14); qb(10, 0.95, 27.4, 2.0, 0.04, 0.01, 0x8a1c14);
+      })();
+      extg(14.0, 48.5, -1, 0); firstAid(0.3, 34, 1, 0); estop(14.0, 44, -1, 0, 1.3); extg(0.3, 56, 1, 0); boardPlane(0.4, 41, 2.0, 2.2, 1.2, PI / 2, 1);
+      for (let k = 0; k < 5; k++) dText('BAY ' + (k + 1), 2.5 + k * 2.2, 57.3, 0.4, 'rgba(230,225,190,0.5)', 0);
+      dText('GOODS IN', 7, 27.8, 0.55, 'rgba(230,225,190,0.45)', 0); dStain(7, 31, 2.2, 0.7, 'rgba(70,95,110,0.2)'); dStain(11.5, 45, 1.2, 0.7, 'rgba(8,8,6,0.3)');
+
+      // ---- F. the offices
+      for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) {
+        const u = 12.5 + c * 3.8, v = 2.8 + r * 3.0;
+        qc(u - 1.05, 0.2, v + 0.3, 0.26, 0.4, 0x2a2e30, 'y', true);                              // a waste bin by every desk, and the little things on it
+        qc(u - 0.55, 0.83, v - 0.2, 0.08, 0.1, WHT, 'y'); qb(u - 0.2, 0.8, v - 0.1, 0.3, 0.05, 0.4, 0xd8d4c0); qb(u + 0.6, 0.97, v - 0.1, 0.05, 0.3, 0.05, 0x2a2a28); qb(u + 0.6, 1.12, v - 0.2, 0.18, 0.04, 0.1, 0x2a2a28); qb(u + 0.1, 0.8, v - 0.28, 0.2, 0.05, 0.12, 0x2a4a8a);
+      }
+      qb(26.5, 0.55, 9.8, 1.1, 1.1, 0.7, 0xd8dccd, true); qb(26.5, 1.15, 9.8, 1.1, 0.12, 0.7, 0x8a8e88); qg(26.1, 1.0, 10.16, 0.24, 0.1, 0.01, 0x20c060); qb(26.5, 1.0, 9.45, 0.7, 0.03, 0.4, 0xe8e8e0);
+      [[11.2, 12.1, 0], [27.0, 12.0, 1], [11.0, 1.4, 2]].forEach(function (p) { qc(p[0], 0.25, p[1], 0.4, 0.5, 0x4a3a28, 'y', true); for (let k = 0; k < 5; k++) qb(p[0], 0.85, p[1], 0.07, 0.8, 0.3, 0x2f6a3a, false, [0.3 + k * 0.1, k * 1.25, 0.2]); });
+      [13, 16.5, 23.5].forEach(function (u, i) { qw(u, 0.3, 0, 1, 1.9, 0.6, 0.45, 0.04, 0x3a2a1c); qw(u, 0.3, 0, 1, 1.9, 0.5, 0.36, 0.05, i === 1 ? 0xb8b098 : 0x8a9aa0); });
+      qw(28.0, 6, -1, 0, 1.9, 1.0, 0.6, 0.04, 0xd8dccd); qw(28.0, 6, -1, 0, 1.9, 0.9, 0.5, 0.045, 0x3a4a3a);
+      qb(10.8, 0.7, 9.0, 0.4, 1.4, 0.4, 0x4a3422, true); qb(10.8, 1.5, 9.0, 0.5, 0.05, 0.5, 0x3a2a1c);
+      extg(0.3, 12, 1, 0); extg(28.0, 15, -1, 0); firstAid(28.0, 4, -1, 0); dStain(20, 11.2, 2, 0.4, 'rgba(8,8,6,0.15)');
+
+      // ---- G. the warehouses
+      [32, 37, 42, 47, 52].forEach(function (u) {                                                  // rack end guards, and a label on every beam
+        [[1.2, 9], [13.5, 20.6]].forEach(function (rv) {
+          [[u - 1.1, -1], [u + 1.1, 1]].forEach(function (cu) { [[rv[0], -1], [rv[1], 1]].forEach(function (cv) { qb(cu[0] + cu[1] * 0.11, 0.45, cv[0] + cv[1] * 0.11, 0.22, 0.9, 0.22, YEL, true); qb(cu[0] + cu[1] * 0.11, 0.3, cv[0] + cv[1] * 0.11, 0.225, 0.12, 0.225, 0x1c1f20); }); });
+          const L = rv[1] - rv[0], bays = Math.round(L / 3);
+          for (let b = 0; b < bays; b++) for (let lv = 0; lv < 3; lv++) [-1, 1].forEach(function (s) { qb(u + s * 1.17, 1.42 + lv * 1.5, rv[0] + (b + 0.5) * (L / bays), 0.03, 0.12, 0.5, (b + lv) % 3 === 0 ? 0xe8a21c : WHT); });
+        });
+      });
+      [[56, 66.4, 12.1, 14.3], [69.2, 78.4, 12.1, 14.3], [56, 66.4, 17.1, 19.3], [69.2, 78.4, 17.1, 19.3]].forEach(function (rk) {
+        [[rk[0], -1, rk[2], -1], [rk[0], -1, rk[3], 1], [rk[1], 1, rk[2], -1], [rk[1], 1, rk[3], 1]].forEach(function (c) { qb(c[0] + c[1] * 0.11, 0.45, c[2] + c[3] * 0.11, 0.22, 0.9, 0.22, YEL, true); qb(c[0] + c[1] * 0.11, 0.3, c[2] + c[3] * 0.11, 0.225, 0.12, 0.225, 0x1c1f20); });
+        const L = rk[1] - rk[0], bays = Math.round(L / 3);
+        for (let b = 0; b < bays; b++) for (let lv = 0; lv < 3; lv++) [rk[2], rk[3]].forEach(function (q, i) { qb(rk[0] + (b + 0.5) * (L / bays), 1.42 + lv * 1.5, q + (i ? 0.07 : -0.07), 0.5, 0.12, 0.03, (b + lv) % 3 === 0 ? 0xe8a21c : WHT); });
+      });
+      [58, 66, 74].forEach(function (d, i) {                                                       // the dock doors: a traffic light, bollards, wheel chocks and the dock number
+        qb(d - 2.2, 3.2, 0.42, 0.22, 0.5, 0.1, 0x1a1c1c); qg(d - 2.2, 3.35, 0.47, 0.12, 0.12, 0.02, 0xd8281c); qg(d - 2.2, 3.08, 0.47, 0.12, 0.12, 0.02, 0x20c060);
+        bollard(d - 2.5, 2.6); bollard(d + 2.5, 2.6); qb(d - 0.9, 0.06, 4.2, 0.3, 0.12, 0.2, 0xd0a818); qb(d + 0.9, 0.06, 4.2, 0.3, 0.12, 0.2, 0xd0a818);
+        dText('DOCK ' + (i + 1), d, 5.0, 0.7, 'rgba(240,235,200,0.5)', 0); dRect(d - 1.8, 4.5, d + 1.8, 4.6, 'rgba(214,168,22,0.5)');
+      });
+      (function () {                                                                                // a baling press with a bale
+        const f = qf(74.5, 9.4, 0);
+        f(0, 1.0, 0, 1.4, 2.0, 1.1, 0x3a5a7a, true); f(0, 1.3, 0.56, 1.0, 0.7, 0.04, 0x1a1a1a); f(0.3, 0.3, 0.6, 0.5, 0.5, 0.3, 0x8a6a2a); f(-0.5, 1.4, 0.58, 0.2, 0.3, 0.04, YEL); f.g(-0.5, 1.7, 0.58, 0.08, 0.08, 0.02, 0xd8281c);
+      })();
+      [19.4, 20.2, 21.0].forEach(function (v, i) { bin(55.2, v, i === 1 ? 0x2a4a8a : 0x2f5a3a); });
+      extg(54.3, 6.5, 1, 0); extg(54.0, 14, -1, 0); extg(28.3, 15, 1, 0); firstAid(54.3, 16, 1, 0); estop(79.7, 12, -1, 0, 1.3); extg(79.7, 20, -1, 0); estop(40, 0.3, 0, 1, 1.3);
+      for (let k = 0; k < 10; k++) { const u = 56 + k * 2.4; qb(u, 0.02, 10.9, 0.6, 0.012, 0.15, 0xe8e4d0); }
+      dText('WAREHOUSE B', 66, 10.4, 0.55, 'rgba(230,225,190,0.4)', 0); dText('WAREHOUSE A', 40, 11.0, 0.55, 'rgba(230,225,190,0.4)', 0);
+      for (let k = 0; k < 5; k++) dText('AISLE ' + 'ABCDE'.charAt(k), 32 + k * 5, 10.3, 0.35, 'rgba(230,225,190,0.45)', 0);
+
+      // ---- H. the boiler house and the chemical store
+      [[69, 25.62, 0], [73, 25.62, 0], [69, 33.12, 0], [73, 33.12, 0]].forEach(function (g) { gauge(g[0], 3.2, g[1], 0, -1); });
+      for (let u = 64.6; u < 71.9; u += 1.2) { qc(u, 5.2, 27, 0.36, 0.1, 0x3a423e, 'x'); qc(u, 5.2, 34.5, 0.36, 0.1, 0x3a423e, 'x'); }
+      [[27, 0], [34.5, 1]].forEach(function (p, i) { qc(66, 2.9, p[0] + 1.6, 0.22, 0.12, 0xc8281c, 'y'); qb(66, 2.8, p[0] + 1.6, 0.04, 0.3, 0.04, 0x2a2e30); qc(76, 0.2, p[0] + 2.3, 0.5, 0.4, 0x2a2e30, 'y', true); });
+      qw(62.3, 52, 1, 0, 1.0, 0.6, 0.6, 0.4, YEL, true); qp(62.7, 52, 1, 0, 1.0, 0.4, 0.2, 0xb02a1c, 0.01); extg(62.3, 45, 1, 0); firstAid(62.3, 39, 1, 0);
+      for (let k = 0; k < 4; k++) { qb(65 + k * 2.2, 0.3, 58.0 - 0.6, 0.9, 0.6, 0.5, 0xc9a31f, true); }
+      dHaz(62.6, 40.6, 64.6, 42.6, 0.15);
+
+      // ---- I. the lockers, the toilets and the canteen
+      qb(0.9, 0.35, 73.5, 0.5, 0.7, 3.0, 0x6a5a40, true); for (let k = 0; k < 6; k++) { qb(0.9, 0.55 + (k % 2) * 0.1, 72.4 + k * 0.45, 0.3, 0.12, 0.16, pick([0x2a2a28, 0x6a4a28, 0x3a3a50])); }
+      qb(0.9, 1.0, 77.2, 0.5, 2.0, 1.0, 0x6a7478, true); qw(0.3, 72.5, 1, 0, 1.2, 0.5, 0.4, 0.04, 0xd8dccd); boardPlane(0.45, 70, 1.8, 1.8, 1.0, PI / 2, 1);
+      for (let k = 0; k < 6; k++) qw(0.3, 75 + k * 0.5, 1, 0, 1.9, 0.06, 0.06, 0.1, 0x9a9a8a);
+      [4, 8].forEach(function (u) { qb(u, 0.9, 58.55, 0.7, 0.1, 0.4, 0xd8dccd, true); qb(u, 1.3, 58.38, 0.6, 0.8, 0.03, 0x9ab0b4); qb(u, 0.45, 58.55, 0.08, 0.9, 0.08, 0xd8dccd); });
+      qw(13.9, 70.6, -1, 0, 1.3, 0.3, 0.3, 0.12, 0xd8dccd);
+      for (let r = 0; r < 3; r++) for (let c = 0; c < 2; c++) {
+        const u = 18.5 + c * 7.5, v = 62.5 + r * 3.6;
+        qc(u - 0.5, 0.84, v, 0.07, 0.12, 0xd8d4c0, 'y'); qc(u - 0.3, 0.84, v + 0.1, 0.06, 0.11, 0x8a1c14, 'y'); qb(u + 0.5, 0.78, v - 0.1, 0.4, 0.02, 0.3, 0x9a9a8a); qc(u + 0.5, 0.84, v - 0.1, 0.08, 0.1, 0xd8d4c0, 'y'); qb(u + 1.0, 0.8, v + 0.15, 0.25, 0.04, 0.2, 0xd8d4c0);
+      }
+      qb(15.6, 1.25, 79.0, 0.9, 0.5, 0.4, 0x7a8286, true); qc(15.6, 1.72, 79.0, 0.4, 0.4, 0x9aa8b0, 'y'); qb(16.8, 0.45, 79.0, 0.5, 0.9, 0.5, 0xd8dccd, true);
+      boardPlane(31.85, 66, 1.9, 2.4, 1.2, -PI / 2, 0); qw(32.0, 70, -1, 0, 1.3, 0.8, 0.5, 0.06, 0x3a2a1c); qw(14.4, 72, 1, 0, 1.6, 0.8, 0.5, 0.06, 0x1c1f20);
+
+      // ---- J. the machine shop and the foundry
+      (function () {
+        const f = qf(52, 76.5, 0);                                                                // a pillar drill
+        f(0, 0.05, 0, 0.7, 0.1, 0.8, 0x2a3236, true); f.c(0, 1.0, -0.25, 0.14, 1.9, 0x5a666c, 'y', true); f(0, 1.7, -0.05, 0.4, 0.4, 0.5, 0x3d4a52, true); f.c(0, 1.2, 0.1, 0.05, 0.35, 0xa0a6a8, 'y'); f(0, 0.8, 0.12, 0.5, 0.05, 0.4, 0x4a5256); f.g(0.22, 1.55, 0.2, 0.06, 0.06, 0.01, 0x20c060); f(0.2, 1.4, -0.05, 0.05, 0.3, 0.05, 0x2a2a28);
+        const g = qf(58.6, 77.2, 0);                                                              // a bench grinder on a stand
+        g(0, 0.5, 0, 0.5, 1.0, 0.5, 0x3a4044, true); g(0, 1.08, 0, 0.55, 0.16, 0.3, 0x4a5a62); g.c(-0.22, 1.08, 0, 0.22, 0.05, 0x8a8a84, 'x'); g.c(0.22, 1.08, 0, 0.22, 0.05, 0x8a8a84, 'x'); g(0, 1.25, 0.18, 0.4, 0.2, 0.02, 0x8ab0b8);
+      })();
+      qb(32.7, 1.2, 69, 0.6, 2.4, 6.4, 0x2a3236, true);                                          // cantilever racking for bar stock along the west wall
+      for (let k = 0; k < 4; k++) for (let j = 0; j < 5; j++) qc(33.2, 0.5 + k * 0.55, 66.4 + j * 1.3, 0.12 + (j % 2) * 0.05, 0.9, pick([0x888e90, 0x7a6a50, 0x6a7478, 0x2a4a8a]), 'x');
+      for (let j = 0; j < 4; j++) qb(32.6, 1.2, 66.0 + j * 2.1, 0.12, 2.4, 0.14, 0xc2661c);
+      qb(52.5, 0.5, 66.8, 1.6, 1.0, 0.7, 0x3a4044, true); qb(52.5, 1.02, 66.8, 1.7, 0.05, 0.8, 0x7a6a50);                       // a toolbox with a vice
+      qb(43.2, 0.7, 77.4, 0.6, 1.4, 0.6, 0x6a7478, true); qb(43.2, 1.45, 77.4, 0.7, 0.06, 0.7, 0x3a4044);
+      for (let k = 0; k < 6; k++) qb(44.0 + k * 0.45, 0.2, 60.0, 0.4, 0.4, 0.3, pick([0x2a4a8a, 0x2f6a46, 0xa8281c]), true);
+      extg(32.3, 63, 1, 0); extg(62.0, 62, -1, 0); firstAid(32.3, 75, 1, 0); estop(46, 58.3, 0, 1, 1.3);
+      for (let k = 0; k < 9; k++) qb(64.4 + (k % 3) * 0.55, 0.15 + Math.floor(k / 3) * 0.28, 70.4 - 0.0, 0.5, 0.26, 0.9, 0xb8c0c4);        // a pallet of ingots
+      qb(64.8, 0.07, 70.4, 1.6, 0.14, 1.1, 0x6a5030, true);
+      qb(78.4, 0.4, 78.4, 1.4, 0.8, 2.0, 0x14120f, true); for (let k = 0; k < 8; k++) qb(78.4 - 0.4 + (k % 2) * 0.8, 0.85, 77.7 + (k >> 1) * 0.3, 0.2, 0.2, 0.3, 0x4a4036, false, [k, k * 0.7, 0]);
+      qc(75.3, 0.5, 66.8, 0.1, 1.0, 0x2a2e30, 'y', true); qb(75.3, 1.05, 66.4, 0.05, 0.05, 0.9, 0x2a2e30); qb(75.3, 0.9, 66.9, 0.04, 0.5, 0.04, 0x3a3836); qb(75.3, 1.1, 66.0, 0.2, 0.1, 0.04, 0x3a3836);
+      dHaz(64.0, 74.4, 70.2, 79.2, 0.18); dStain(66, 69, 2.5, 1.5, 'rgba(40,20,10,0.4)'); dStain(77, 72, 1.8, 1.2, 'rgba(10,8,6,0.45)'); dStain(48, 62, 2.4, 0.9, 'rgba(8,8,6,0.35)'); dStain(40, 75, 2, 1, 'rgba(70,95,110,0.2)');
+
+      // ---- K. floor: drains, manholes, markings and the water under the skylights
+      floorOver('grate', 56, 5.05, 79, 5.35); floorOver('grate', 15, 29.05, 61, 29.3); floorOver('grate', 33, 71.9, 61, 72.15);
+      [[10, 20], [26, 40], [48, 52], [20, 68], [40, 4.5], [70, 62], [4, 40]].forEach(function (p) { qc(p[0], 0.015, p[1], 0.8, 0.03, 0x2a2e30, 'y'); qc(p[0], 0.03, p[1], 0.64, 0.02, 0x3c4144, 'y'); });
+      roofSky.forEach(function (s, n) { if (n % 3 === 1) dStain((s[0] + s[2]) / 2 + 3, (s[1] + s[3]) / 2 + 1.5, 1.6, 0.9, 'rgba(70,95,110,0.35)'); else dStain((s[0] + s[2]) / 2 + 2, (s[1] + s[3]) / 2 + 1.2, 0.5, 0.4, 'rgba(210,210,200,0.2)'); });
+      for (let k = 0; k < 8; k++) dLine(15 + k * 6, 56.6, 15 + k * 6 + 3, 56.6, 0.14, 'rgba(214,168,22,0.45)');
+      dText('KEEP CLEAR', 54, 49, 0.45, 'rgba(230,225,190,0.4)', 0); dText('STAIRS', 55.2, 43.3, 0.4, 'rgba(230,225,190,0.4)', 0); dText('STAIRS', 16.2, 37.3, 0.4, 'rgba(230,225,190,0.4)', 0);
+      dText('PRESS BAY', 31, 25.2, 0.6, 'rgba(230,225,190,0.35)', 0); dText('ASSEMBLY', 46, 48, 0.8, 'rgba(230,225,190,0.25)', 0);
+    }
+
+
     /* =========================================================================
        BUILD: lamps and their glow, light shafts under the skylights, the floor sheet, then everything into the scene
        ========================================================================= */
@@ -7695,6 +7956,36 @@ window.PX_LOAD = (function () {
       const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: signTex, side: THREE.DoubleSide, color: 0xd8d8d8 })); m.frustumCulled = false; root.add(m);
     }
     Object.keys(MT).forEach(function (k) { MT[k].qa.build(MT[k].ma, root); MT[k].qb.build(MT[k].mb, root); });
+    // every visible part that has no collision box yet gets one: the roof trusses, ducts, pipes, crane, lamps, machine parts and props (a paw can rest on them now, and nothing is a ghost)
+    {
+      const nOwn0 = own.length; Factory_auto0 = nOwn0;
+      const covered = function (x0, y0, z0, x1, y1, z1) {                                       // already inside one of this map's boxes (with a little slack)?
+        const e = 0.09;
+        for (let i = 0; i < own.length; i++) { const s = own[i]; if (x0 >= s.x0 - e && x1 <= s.x1 + e && y0 >= s.y0 - e && y1 <= s.y1 + e && z0 >= s.z0 - e && z1 <= s.z1 + e) return true; }
+        return false;
+      };
+      [bB, bC, bK, bOn, bFl, bDead].forEach(function (b, bi) {
+        b.items.forEach(function (it) {
+          const o = it[6];
+          if (o && o.nc) return;
+          let hx = it[3] / 2, hy = it[4] / 2, hz = it[5] / 2;
+          const r = o && o.r;
+          if (r) {                                                                              // a cylinder lying along x or z is a plain box; anything else tilted is left out
+            if (bi === 1 && r[0] === 0 && r[1] === 0 && Math.abs(r[2] - Math.PI / 2) < 1e-6) { hx = it[4] / 2; hy = it[3] / 2; hz = it[5] / 2; }
+            else if (bi === 1 && Math.abs(r[0] - Math.PI / 2) < 1e-6 && r[1] === 0 && r[2] === 0) { hy = it[5] / 2; hz = it[4] / 2; hx = it[3] / 2; }
+            else return;
+          }
+          const mx = Math.max(hx, hy, hz) * 2;
+          if (mx < 0.28 || (mx < 0.55 && it[1] < 3.0)) return;                                 // fixings and clutter (small things hanging from the roof stay)
+          if (it[1] + hy < 0.12) return;                                                       // lying flat on the floor
+          if (hy * 2 < 0.03 && it[1] < 3.2) return;                                            // sheets of paper and floor plates
+          if (covered(it[0] - hx, it[1] - hy, it[2] - hz, it[0] + hx, it[1] + hy, it[2] + hz)) return;
+          const ex = Math.max(hx, 0.05), ey = Math.max(hy, 0.05), ez = Math.max(hz, 0.05);
+          sol(it[0] - ex, it[1] - ey, it[2] - ez, it[0] + ex, it[1] + ey, it[2] + ez); Factory_autoList.push([bi, it[0] - FX0, it[1], it[2] - FZ0, hx * 2, hy * 2, hz * 2]);
+        });
+      });
+      Factory_autoCount = own.length - nOwn0;
+    }
     [bB, bC, bK, bG, bGC, bOn, bFl, bDead, bGlowGreen, bGlowOr].forEach(function (b) { b.build(root); });
     // dust in the air of the big hall
     const dust = (function () {
@@ -7761,6 +8052,8 @@ window.PX_LOAD = (function () {
         inF = false; tp = false; root.visible = false; listOut();
       },
       solidCount: function () { return own.length; },
+      autoCount: function () { return Factory_autoCount; },
+      autoList: Factory_autoList, detail0: function () { return Factory_detail0; }, auto0: function () { return Factory_auto0; },
       ownSolids: own
     };
   })();
