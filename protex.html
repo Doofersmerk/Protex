@@ -5844,17 +5844,17 @@ window.PX_LOAD = (function () {
         // being pulled apart by a monster: the arm it grips (or, for the head, the whole body) is drawn at the monster's free paw, so the arm (or neck) stretches
         {
           const pl = av.plL || av.plR;
-          if (pl) { av.plK = pl.k; av.plP.set(pl.x, pl.y, pl.z); }
+          if (pl) { av.plK = pl.k; av.plP.set(pl.x, pl.y, pl.z); if (!av.plOn) { av.plOn = true; (av.plP0 || (av.plP0 = new THREE.Vector3())).copy(av.plP); } } else av.plOn = false;   // (plP0: where the paw first gripped)
+          (av.headRest || (av.headRest = new THREE.Vector3())).copy(av.head.position);                  // (where the head really is, before any pull)
           const dtp = av.plT === undefined ? 0 : Math.min(0.1, Math.max(0, t - av.plT)); av.plT = t;
           const wt = pl ? 1 : 0, w0 = av.plW;
           av.plW = w0 + (wt - w0) * (1 - Math.exp(-(wt ? 22 : 9) * dtp));
           if (av.plW < 0.004) { av.plW = 0; av.plK = 0; }
           plO.set(0, 0, 0);
-          if (av.plK === 3 && !rg) {
-            plV.set(av.body.position.x, av.body.position.y - 0.24 * K, av.body.position.z);
-            plO.copy(av.plP).sub(plV).multiplyScalar(av.plW);
-            if (plO.length() > 0.9) plO.setLength(0.9);
-            av.body.position.add(plO);
+          if (av.plK === 3 && av.plP0) {                                  // the head follows the paw only by how far the paw has moved since it gripped (so it does not budge until you pull)
+            plO.copy(av.plP).sub(av.plP0).multiplyScalar(av.plW);
+            if (plO.length() > 0.7) plO.setLength(0.7);
+            av.head.position.add(plO);
           }
         }
         av.body.updateMatrix();
@@ -8369,7 +8369,7 @@ window.PX_LOAD = (function () {
     }
     function poseBot(b, t) {
       const yaw = b.yaw, fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
-      const jit = b.held ? Math.sin(t * 31 + b.i) * 0.02 : 0;
+      const jit = b.held && !b.av.plOn ? Math.sin(t * 31 + b.i) * 0.02 : 0;
       const lie = b.dead > 0 ? 2 : (b.rag > 0 ? 1 : 0);                 // 1 = knocked out, 2 = dead: lying on the floor
       st[0] = b.x + rx * jit; st[1] = lie ? (b.held ? b.y + 0.34 : Math.max(0.28, b.y - 0.57)) : b.y + (b.held ? 0.34 : Math.sin(b.phase * 2) * 0.012); st[2] = b.z + rz * jit;
       st[3] = 0; st[4] = Math.sin(yaw / 2); st[5] = 0; st[6] = Math.cos(yaw / 2);
@@ -8849,13 +8849,13 @@ window.PX_LOAD = (function () {
         if (d < bd) { bd = d; bk = i + 1; }
       }
       if (!vic.hd && !vic.dead) {
-        pA.set(0, -0.08, 0.03).applyMatrix4(av.body.matrix); pD.set(0, -0.4, 0.03).applyMatrix4(av.body.matrix);
-        const d = segDist(pA, pD, pP, tmpSeg) - 0.14;
+        pA.copy(av.headRest || av.head.position); pD.set(0, -0.4, 0.03).applyMatrix4(av.body.matrix);
+        const d = segDist(pA, pD, pP, tmpSeg) - 0.17;
         if (d < bd) { bd = d; bk = 3; }
       }
       if (!bk) return;
       pull.on = true; pull.kind = bk; pull.slot = fs; pull.av = av;
-      pull.r0 = pP.distanceTo(bk === 3 ? av.head.position : av.sh[bk - 1]);
+      pull.r0 = pP.distanceTo(bk === 3 ? (av.headRest || av.head.position) : av.sh[bk - 1]);
       pullBuzz = 0;
       rumble(Grab.handOf(fs), 0.35, 60);
     }
@@ -8990,7 +8990,7 @@ window.PX_LOAD = (function () {
         } else if (!sq || (pull.av !== vic.av) || (pull.kind === 1 && vic.la) || (pull.kind === 2 && vic.ra) || (pull.kind === 3 && (vic.hd || vic.dead))) {
           endPull();                                                       // let go (it snaps back), or the limb is already gone
         } else {
-          const anc = pull.kind === 3 ? vic.av.head.position : vic.av.sh[pull.kind - 1];
+          const anc = pull.kind === 3 ? (vic.av.headRest || vic.av.head.position) : vic.av.sh[pull.kind - 1];
           const stretch = pP.distanceTo(anc) - pull.r0, f = Math.max(0, Math.min(1, stretch / TEAR_D));
           MP.Avatars.setPull(vic.av, pull.kind, pP.x, pP.y, pP.z);
           pullBuzz -= dt;
