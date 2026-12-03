@@ -5718,7 +5718,7 @@ window.PX_LOAD = (function () {
               e.pw = w0 + (wt - w0) * (1 - Math.exp(-(wt ? 30 : 5) * dtu));
               if (e.pw < 0.002) e.pw = 0;
               if (e.pw > 0 && e.pinPos) {
-                const px = e.pinPos.x - sm[0], py = e.pinPos.y + ((sc[29] | 0) & 192 ? 0.14 : 0) - sm[1], pz = e.pinPos.z - sm[2], w = e.pw;
+                const px = e.pinPos.x - sm[0], py = e.pinPos.y + 0.34 - sm[1], pz = e.pinPos.z - sm[2], w = e.pw;
                 for (const o of [0, 7, 14]) { sm[o] += px * w; sm[o + 1] += py * w; sm[o + 2] += pz * w; }
               }
             }
@@ -8371,7 +8371,7 @@ window.PX_LOAD = (function () {
       const yaw = b.yaw, fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
       const jit = b.held ? Math.sin(t * 31 + b.i) * 0.02 : 0;
       const lie = b.dead > 0 ? 2 : (b.rag > 0 ? 1 : 0);                 // 1 = knocked out, 2 = dead: lying on the floor
-      st[0] = b.x + rx * jit; st[1] = lie ? (b.held ? b.y + 0.14 : Math.max(0.28, b.y - 0.57)) : b.y + (b.held ? 0 : Math.sin(b.phase * 2) * 0.012); st[2] = b.z + rz * jit;
+      st[0] = b.x + rx * jit; st[1] = lie ? (b.held ? b.y + 0.34 : Math.max(0.28, b.y - 0.57)) : b.y + (b.held ? 0.34 : Math.sin(b.phase * 2) * 0.012); st[2] = b.z + rz * jit;
       st[3] = 0; st[4] = Math.sin(yaw / 2); st[5] = 0; st[6] = Math.cos(yaw / 2);
       for (let i = 0; i < 2; i++) {
         const side = i ? 1 : -1, o = i ? 14 : 7;
@@ -8380,7 +8380,7 @@ window.PX_LOAD = (function () {
         else if (lie) { hx = b.x + rx * side * 0.38 - fx * 0.1; hy = st[1] - 0.06; hz = b.z + rz * side * 0.38 - fz * 0.1; }   // arms flop out to the sides
         else if (b.held || b.fall) {   // struggling (or flying through the air): both paws thrash above the head
           const w = Math.sin(b.struggle * 11 + i * 2.4) * 0.14;
-          hx = b.x + rx * side * (0.26 + w); hy = b.y + 0.3 + Math.abs(w); hz = b.z + rz * side * (0.26 + w) + fz * 0.08;
+          hx = b.x + rx * side * (0.26 + w); hy = st[1] + 0.3 + Math.abs(w); hz = b.z + rz * side * (0.26 + w) + fz * 0.08;
         } else {
           const sw = Math.sin(b.phase + (i ? Math.PI : 0)) * 0.18;
           hx = b.x + rx * side * 0.24 + fx * (0.28 + sw); hy = b.y - 0.38; hz = b.z + rz * side * 0.24 + fz * (0.28 + sw);
@@ -8434,7 +8434,7 @@ window.PX_LOAD = (function () {
         const y = Math.max(0.5, Math.min(2.5, p.y));
         sweep(b, p.x, p.z, Math.max(y - 0.55, FY));
         settle(b);
-        b.y = y; b.head.set(b.x, y, b.z);
+        b.y = y; b.head.set(b.x, y + 0.34, b.z);
         return Math.hypot(p.x - b.x, p.z - b.z);
       },
       // punched: knocked back and out for 3 s; the fifth punch kills it (it comes back after 5 s)
@@ -8487,7 +8487,7 @@ window.PX_LOAD = (function () {
     const ptl = [];
     function punchTargets() { ptl.length = 0; MP.Avatars.targets(ptl, true); Bots.targets(ptl, true); return ptl; }
     function byKey(k) { const l = targets(); for (let i = 0; i < l.length; i++) if (l[i].key === k) return l[i]; return null; }
-    function distTo(t, p) { tmp2.copy(t.head); const a = p.distanceTo(tmp2); tmp2.y -= 0.28; return Math.min(a, p.distanceTo(tmp2)); }
+    function distTo(t, p) { const hy = t.head.y, cy = Math.max(hy - 0.75, Math.min(hy - 0.08, p.y)); return Math.hypot(p.x - t.head.x, p.y - cy, p.z - t.head.z); }   // the torso: a line from just under the head down to the hips
     function nearest(p, maxD) {
       const l = targets(); let best = null, bd = maxD;
       for (let i = 0; i < l.length; i++) { const d = distTo(l[i], p); if (d < bd) { bd = d; best = l[i]; } }
