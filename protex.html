@@ -8608,6 +8608,12 @@ window.PX_LOAD = (function () {
       b.vx *= fr; b.vz *= fr;
       if (Math.hypot(b.vx, b.vz) < 0.05) { b.vx = 0; b.vz = 0; }
     }
+    // while a fox is rising, its head (the top of its ears is 0.43 m above the head point) is kept under the ceiling: it hits it, stops going up and falls back
+    function ceilClamp(b) {
+      if (b.vy <= 0) return;
+      pC.set(b.x, b.y + 0.1, b.z);
+      if (pushOut(pC, 0.33, cor) && cor.y < -1e-4) { b.y += cor.y; b.vy = 0; }
+    }
     function stepBot(b, dt) {
       let sp = 0;
       if (b.bleed > 0 && b.dead <= 0) { b.bleed -= dt; if (b.bleed <= 0) { b.bleed = 0; b.dead = 7; b.rag = 0; b.hits = Rag.max; } }   // both arms torn off: it bled out
@@ -8615,12 +8621,12 @@ window.PX_LOAD = (function () {
       if (b.dead > 0 || b.rag > 0) {                                     // knocked out (3 s) or dead (5 s, then it comes back somewhere else)
         if (b.dead > 0) { if (rmode !== 'npc') b.dead -= dt; if (b.dead <= 0) revive(b); }
         else { b.rag -= dt; if (b.rag <= 0) { b.rag = 0; b.stun = 0.5; } }
-        if (b.fall) { b.vy -= GRAV * gravMul * dt; b.y += b.vy * dt; if (b.y <= EYE) { b.y = EYE; b.vy = 0; b.fall = false; } }
+        if (b.fall) { b.vy -= GRAV * gravMul * dt; b.y += b.vy * dt; ceilClamp(b); if (b.y <= EYE) { b.y = EYE; b.vy = 0; b.fall = false; } }
       } else if (b.held) {
         b.struggle += dt;
       } else if (b.fall) {
         b.struggle += dt;
-        b.vy -= GRAV * gravMul * dt; b.y += b.vy * dt;
+        b.vy -= GRAV * gravMul * dt; b.y += b.vy * dt; ceilClamp(b);
         if (b.y <= EYE) { b.y = EYE; b.vy = 0; b.fall = false; b.stun = (b.vx || b.vz) ? 1.8 : 1.2; }
       } else if (b.stun > 0) {
         b.stun -= dt;
