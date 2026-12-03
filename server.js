@@ -308,7 +308,7 @@ const HALL = { x0: -7.1, x1: 7.1, z0: -23.1, z1: -10.25, y0: -2, y1: 8 };     //
 const ROUND_CAP = { kill: 360000, mon: 240000 };
 /* ---- VOTE ENGINE (the same code runs in the server for a room and in the page when you play alone) ----
    Players standing in the voting hall form a queue (in the order they walked in). The map vote waits for the first vote; that
-   starts a 12 s timer; the most-voted map wins (a tie is drawn at random). Then the two game modes are offered (KILL THE NPCS and
+   starts a 12 s timer (or, when everybody in the hall picks the same map, it moves on at once); the most-voted map wins (a tie is drawn at random). Then the two game modes are offered (KILL THE NPCS and
    1 MONSTER; 1 MONSTER needs at least two players in the hall). The first mode vote starts its own 8 s timer. The round
    starts at once for everybody who is in the hall at that moment. */
 function makeVote(env) {
@@ -320,6 +320,12 @@ function makeVote(env) {
   function reset() { st.ph = 'map'; st.t0 = 0; st.dur = 0; st.votes = {}; st.mapWin = null; st.modeWin = null; st.readyAt = 0; st.idleAt = 0; st.round = null; }
   function kindOf() { return st.ph === 'map' ? 'map' : st.ph === 'mode' ? 'mode' : null; }
   function voted(kind) { let n = 0; for (const id in st.votes) if (st.votes[id][kind]) n++; return n; }
+  function unanimous(kind) {                                                        // everybody in the hall has picked the very same option
+    if (!st.q.length) return false;
+    const first = st.votes[st.q[0]] && st.votes[st.q[0]][kind];
+    if (!first) return false;
+    return st.q.every(function (id) { return st.votes[id] && st.votes[id][kind] === first; });
+  }
   function tally(kind) {
     const opts = kind === 'map' ? MAPS : MODES, c = {};
     opts.forEach(function (o) { c[o] = 0; });
@@ -355,11 +361,13 @@ function makeVote(env) {
     if (v[kind] === val) delete v[kind]; else v[kind] = val;                          // pressing the same button again takes the vote back
     if (!st.t0 && voted(kind)) { st.t0 = env.now(); st.dur = kind === 'map' ? T_MAP : T_MODE; }   // SOMEBODY voted: 12 s (map) / 8 s (mode)
     else if (st.t0 && !voted(kind)) { st.t0 = 0; st.dur = 0; st.idleAt = env.now(); }
+    tick();                                                                           // (moves on at once when everybody agrees)
     return true;
   }
   function tick() {
     const now = env.now();
     if (st.ph === 'map' || st.ph === 'mode') {
+      if (st.t0 && unanimous(st.ph)) st.dur = 0;                                    // everybody picked the same: no need to wait for the timer
       if (st.t0 && now - st.t0 >= st.dur) {
         if (st.ph === 'map') {
           st.mapWin = pick('map'); st.ph = 'mode'; st.t0 = 0; st.dur = 0; st.idleAt = now;

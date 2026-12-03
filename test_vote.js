@@ -38,6 +38,7 @@ function client(name) {
   B.at(1, 1.2, -16); await sleep(400);
   ok(JSON.stringify(A.last('vote').q) === JSON.stringify([ida, idb]), 'queue lists players in the order they walked in');
   ok(A.last('vote').can === true, '1 MONSTER is available with two in the hall');
+  C.at(-2, 1.2, -14); await sleep(400);
   // mode vote before map vote is refused
   A.send({ t: 'vote', k: 'mode', v: 'kill' }); await sleep(300);
   ok(!A.last('vote').v[ida] || !A.last('vote').v[ida][1], 'mode votes are refused during the map vote');
@@ -49,8 +50,7 @@ function client(name) {
   B.send({ t: 'vote', k: 'map', v: 'fac' }); await sleep(300);
   v = B.last('vote');
   ok(v.v[ida][0] === 'fac' && v.v[idb][0] === 'fac', 'both votes are counted');
-  // C walks in and out: leaving removes the vote
-  C.at(-2, 1.2, -14); await sleep(400);
+  // C walks out again: leaving removes the vote
   C.send({ t: 'vote', k: 'map', v: 'br' }); await sleep(300);
   ok(C.last('vote').v[idc][0] === 'br', 'third player votes');
   C.at(2, 1.2, 5); await sleep(450);
@@ -77,15 +77,28 @@ function client(name) {
   const e = A.last('roundend');
   ok(e && e.why === 'monster' && e.who === r.mon, 'monster wins when every fox is dead (' + (e && e.why) + ')');
   ok(A.last('vote').ph === 'map', 'after the round the vote starts over');
+  // everybody picks the same: the vote moves on at once (the real timers here are 1.2 s and 0.8 s)
+  A.at(0, 1.2, -15); B.at(1, 1.2, -16); C.at(2, 1.2, 5); await sleep(500);
+  ok(A.last('vote').ph === 'map' && A.last('vote').q.length === 2, 'two in the hall, a fresh map vote');
+  A.send({ t: 'vote', k: 'map', v: 'br' }); await sleep(150);
+  ok(A.last('vote').ph === 'map', 'one of two has voted: the vote waits');
+  B.send({ t: 'vote', k: 'map', v: 'br' }); await sleep(150);
+  ok(A.last('vote').ph === 'mode' && A.last('vote').mapWin === 'br', 'both pick the same map: the mode vote opens at once');
+  A.send({ t: 'vote', k: 'mode', v: 'kill' }); B.send({ t: 'vote', k: 'mode', v: 'mon' }); await sleep(250);
+  ok(A.last('vote').ph === 'mode', 'two different modes: the vote waits for the timer');
+  B.send({ t: 'vote', k: 'mode', v: 'kill' }); await sleep(350);
+  ok(A.last('vote').ph === 'round' && A.last('round') && A.last('round').mode === 'kill', 'both pick the same mode: the round starts at once');
+  A.at(56, 0, -1); await sleep(300); A.send({ t: 'npcdone' }); await sleep(400);
+  ok(A.last('vote').ph === 'map', 'round over: the vote starts again');
   // solo: 1 MONSTER cannot win with one player
   A.at(0, 1.2, -15); B.at(0, 1.2, 5); await sleep(500);
   ok(A.last('vote').can === false, '1 MONSTER is not available with one player in the hall');
-  A.send({ t: 'vote', k: 'map', v: 'br' }); await sleep(2400);
+  A.send({ t: 'vote', k: 'map', v: 'br' }); await sleep(300);
+  ok(A.last('vote').ph === 'mode', 'alone in the hall: one vote is everybody, the mode vote opens at once');
   A.send({ t: 'vote', k: 'mode', v: 'mon' }); await sleep(300);
   v = A.last('vote');
   ok(!v.v[ida] || !v.v[ida][1], 'a vote for 1 MONSTER is refused with one player');
-  A.send({ t: 'vote', k: 'mode', v: 'kill' }); await sleep(2500);
-  await sleep(1000);
+  A.send({ t: 'vote', k: 'mode', v: 'kill' }); await sleep(500);
   const r2 = A.last('round');
   ok(r2 && r2.mode === 'kill' && r2.map === 'br' && r2.ids.length === 1 && r2.mon === 0, 'KILL THE NPCS round starts (' + JSON.stringify(r2) + ')');
   A.at(56, 0, -1); await sleep(300);
