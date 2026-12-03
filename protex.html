@@ -252,9 +252,10 @@ window.PX_LOAD = (function () {
 <div id="settings" hidden role="dialog" aria-label="Settings">
   <div class="sbox"><h2>Settings</h2><div id="setBody">
     <div class="srow" id="rowFov"><label for="fovRange">Field of view</label><output id="fovVal" for="fovRange"></output><input id="fovRange" type="range" min="50" max="110" step="1"></div>
+    <div class="srow" id="rowSens"><label for="sensRange">Mouse sensitivity</label><output id="sensVal" for="sensRange"></output><input id="sensRange" type="range" min="0" max="100" step="1"></div>
     <div class="srow"><label for="satRange">Saturation</label><output id="satVal" for="satRange"></output><input id="satRange" type="range" min="0" max="200" step="5"></div>
     <div class="srow"><label for="conRange">Contrast</label><output id="conVal" for="conRange"></output><input id="conRange" type="range" min="50" max="150" step="5"></div>
-    <div class="srow chk"><label for="vibBox">Controller vibration</label><input id="vibBox" type="checkbox" checked></div>
+    <div class="srow chk" id="rowVib" hidden><label for="vibBox">Controller vibration</label><input id="vibBox" type="checkbox" checked></div>
     <h3 class="ssec">Sounds</h3>
     <div class="srow"><label for="musRange">Music</label><output id="musVal" for="musRange"></output><input id="musRange" type="range" min="50" max="300" step="5"></div>
     <div class="srow"><label for="sfxRange">SFX</label><output id="sfxVal" for="sfxRange"></output><input id="sfxRange" type="range" min="50" max="300" step="5"></div>
@@ -335,8 +336,8 @@ window.PX_LOAD = (function () {
 
   /* ---- the player's settings (saved in this browser; they stay across updates) ---- */
   const Prefs = (function () {
-    const LIM = { fov: [50, 110, 88], sat: [0, 200, 100], con: [50, 150, 100], mus: [50, 300, 100], sfx: [50, 300, 100], vib: [0, 1, 1], blood: [0, 1, 1] };    // [min, max, default]  (mus: music volume %, sfx: sound-effects volume %)
-    const v = { fov: LIM.fov[2], sat: LIM.sat[2], con: LIM.con[2], mus: LIM.mus[2], sfx: LIM.sfx[2], vib: LIM.vib[2], blood: LIM.blood[2] };
+    const LIM = { fov: [50, 110, 88], sens: [0, 100, 20], sat: [0, 200, 100], con: [50, 150, 100], mus: [50, 300, 100], sfx: [50, 300, 100], vib: [0, 1, 1], blood: [0, 1, 1] };    // [min, max, default]  (mus: music volume %, sfx: sound-effects volume %)
+    const v = { fov: LIM.fov[2], sens: LIM.sens[2], sat: LIM.sat[2], con: LIM.con[2], mus: LIM.mus[2], sfx: LIM.sfx[2], vib: LIM.vib[2], blood: LIM.blood[2] };
     try {
       const o = JSON.parse(localStorage.getItem('protex_settings') || '{}') || {};
       for (const k in LIM) if (typeof o[k] === 'number' && isFinite(o[k])) v[k] = Math.max(LIM[k][0], Math.min(LIM[k][1], Math.round(o[k])));
@@ -4101,10 +4102,21 @@ window.PX_LOAD = (function () {
       return q;
     }
     const TU = new THREE.Vector3(), TP = new THREE.Vector3(), QT = new THREE.Quaternion(), EU = new THREE.Euler(), UP = new THREE.Vector3(0, 1, 0), DN = new THREE.Vector3(0, -1, 0), BF = new THREE.Vector3(0, 0, -1), TD = new THREE.Vector3(), TB = new THREE.Vector3();
+    function rotAbout(q, c, ax, cs, sn) {
+      const vx = q.x - c.x, vy = q.y - c.y, vz = q.z - c.z, k = (ax.x * vx + ax.y * vy + ax.z * vz) * (1 - cs);
+      q.set(c.x + vx * cs + (ax.y * vz - ax.z * vy) * sn + ax.x * k, c.y + vy * cs + (ax.z * vx - ax.x * vz) * sn + ax.y * k, c.z + vz * cs + (ax.x * vy - ax.y * vx) * sn + ax.z * k);
+    }
     function ragSub(lm, P, K) {
       const g = GRAV * CONFIG.gravity * FIX * FIX;
       integrate(lm.C, lm.pC, g, 0.985); integrate(lm.Hp, lm.pHp, g, 0.975); integrate(lm.Hd, lm.pHd, g, 0.985); integrate(lm.Sd, lm.pSd, g, 0.975);
-      TA.set(P.x, P.y - 0.17 * K, P.z); TD.copy(TA).sub(lm.C).multiplyScalar(1 - Math.exp(-14 * FIX)); lm.C.add(TD); lm.Hp.addScaledVector(TD, 0.8); lm.Sd.addScaledVector(TD, 0.8); lm.Hd.addScaledVector(TD, 0.9);                                      // the chest follows where the player's body really is (thrown, carried, lying)
+      let ox = 0, oy = -0.17 * K, oz = 0;
+      if (lm.spinW > 0.01) {
+        TB.copy(lm.C).sub(lm.Hp); const bl = TB.length();
+        if (bl > 1e-4) { ox = -TB.x / bl * 0.17 * K; oy = -TB.y / bl * 0.17 * K; oz = -TB.z / bl * 0.17 * K; }
+        const th = lm.spinW * FIX, cs = Math.cos(th), sn = Math.sin(th);
+        rotAbout(lm.Hp, lm.C, lm.spinAx, cs, sn); rotAbout(lm.pHp, lm.C, lm.spinAx, cs, sn); rotAbout(lm.Sd, lm.C, lm.spinAx, cs, sn); rotAbout(lm.pSd, lm.C, lm.spinAx, cs, sn);
+      }
+      TA.set(P.x + ox, P.y + oy, P.z + oz); TD.copy(TA).sub(lm.C).multiplyScalar(1 - Math.exp(-14 * FIX)); lm.C.add(TD); lm.Hp.addScaledVector(TD, 0.8); lm.Sd.addScaledVector(TD, 0.8); lm.Hd.addScaledVector(TD, 0.9);                                      // the chest follows where the player's body really is (thrown, carried, lying)
       const spine = 0.475 * K, neck = 0.14 * K, side = 0.2 * K, diag = Math.hypot(0.2, 0.475) * K;
       TU.copy(lm.C).sub(lm.Hp); if (TU.lengthSq() < 1e-8) TU.set(0, 1, 0); TU.normalize();                    // up along the torso
       for (let it = 0; it < 4; it++) {
@@ -4115,9 +4127,9 @@ window.PX_LOAD = (function () {
         TA.copy(lm.Sd).sub(lm.C); l = TA.length() || 1e-6; d = (l - side) / l; lm.Sd.addScaledVector(TA, -d * 0.6); lm.C.addScaledVector(TA, d * 0.4);                // the third point, out at the chest's side: it makes the torso a rigid body that can roll and twist
         TA.copy(lm.Sd).sub(lm.Hp); l = TA.length() || 1e-6; d = (l - diag) / l; lm.Sd.addScaledVector(TA, -d * 0.5); lm.Hp.addScaledVector(TA, d * 0.5);
       }
-      if (pushOut(lm.C, 0.17 * K, TC)) { lm.C.add(TC); lm.pC.lerp(lm.C, 0.3); }
-      if (pushOut(lm.Hp, 0.15 * K, TC)) { lm.Hp.add(TC); lm.pHp.lerp(lm.Hp, 0.4); }
-      if (pushOut(lm.Hd, 0.24 * K, TC)) { lm.Hd.add(TC); lm.pHd.lerp(lm.Hd, 0.45); }
+      if (pushOut(lm.C, 0.17 * K, TC)) { lm.C.add(TC); lm.pC.lerp(lm.C, 0.3); lm.touchT = 0.25; }
+      if (pushOut(lm.Hp, 0.15 * K, TC)) { lm.Hp.add(TC); lm.pHp.lerp(lm.Hp, 0.4); lm.touchT = 0.25; }
+      if (pushOut(lm.Hd, 0.24 * K, TC)) { lm.Hd.add(TC); lm.pHd.lerp(lm.Hd, 0.45); lm.touchT = 0.25; }
       if (pushOut(lm.Sd, 0.13 * K, TC)) { lm.Sd.add(TC); lm.pSd.lerp(lm.Sd, 0.4); }
     }
     function rag(lm, P, yaw, lean, K, dt) {
@@ -4150,7 +4162,7 @@ window.PX_LOAD = (function () {
     // where a shoulder is on the torso (side -1 left, +1 right)
     function shoulder(lm, side, K, out) { return out.set(side * 0.15 * K, -0.1 * K, 0).applyQuaternion(lm.qb).add(lm.C); }
     function make() {
-      return { C: new THREE.Vector3(), Hp: new THREE.Vector3(), Hd: new THREE.Vector3(), Sd: new THREE.Vector3(), pC: new THREE.Vector3(), pHp: new THREE.Vector3(), pHd: new THREE.Vector3(), pSd: new THREE.Vector3(), qb: new THREE.Quaternion(), qh: new THREE.Quaternion(), rok: false, racc: 0, w: 0, t: undefined, arms: [arm(), arm()], px: 0, py: 0, pz: 0, pOk: false, vx: 0, vy: 0, vz: 0, lp: 0, lpv: 0, lr: 0, lrv: 0, bp: 0, bpv: 0, br: 0, brv: 0 };
+      return { C: new THREE.Vector3(), Hp: new THREE.Vector3(), Hd: new THREE.Vector3(), Sd: new THREE.Vector3(), pC: new THREE.Vector3(), pHp: new THREE.Vector3(), pHd: new THREE.Vector3(), pSd: new THREE.Vector3(), qb: new THREE.Quaternion(), qh: new THREE.Quaternion(), rok: false, racc: 0, w: 0, spinW: 0, spinAx: new THREE.Vector3(1, 0, 0), touchT: 0, t: undefined, arms: [arm(), arm()], px: 0, py: 0, pz: 0, pOk: false, vx: 0, vy: 0, vz: 0, lp: 0, lpv: 0, lr: 0, lrv: 0, bp: 0, bpv: 0, br: 0, brv: 0 };
     }
     return { thrF: 0, arm: arm, init: init, step: step, paw: paw, spring: spring, make: make, rag: rag, shoulder: shoulder };
   })();
@@ -5824,7 +5836,7 @@ window.PX_LOAD = (function () {
         {
           const dtL = lm.t === undefined ? 0 : Math.min(0.1, Math.max(0, t - lm.t)); lm.t = t; dtR = dtL;
           lm.w += ((lim ? 1 : 0) - lm.w) * (1 - Math.exp(-(lim ? 16 : 5) * dtL));
-          if (!lim && lm.w < 0.004) { lm.w = 0; lm.arms[0].ok = lm.arms[1].ok = false; lm.pOk = false; lm.rok = false; lm.lp = lm.lpv = lm.lr = lm.lrv = lm.bp = lm.bpv = lm.br = lm.brv = 0; }
+          if (!lim && lm.w < 0.004) { lm.w = 0; lm.spinW = 0; lm.arms[0].ok = lm.arms[1].ok = false; lm.pOk = false; lm.rok = false; lm.lp = lm.lpv = lm.lr = lm.lrv = lm.bp = lm.bpv = lm.br = lm.brv = 0; }
           if (lm.w > 0) {
             if (lm.pOk && dtL > 0) {                                   // how fast the head is moving (smoothed): it drives the tumble and the loll
               const a = Math.min(1, 12 * dtL);
@@ -5834,6 +5846,11 @@ window.PX_LOAD = (function () {
             const side = lm.vx * Math.cos(yaw) - lm.vz * Math.sin(yaw);
             Limp.spring(lm, 'lp', 'lpv', 0.5 + Math.max(-0.6, Math.min(0.6, -lm.vy * 0.07)), 55, 4.5, dtL);     // the head hangs (chin down) and lolls
             Limp.spring(lm, 'lr', 'lrv', Math.max(-0.7, Math.min(0.7, side * 0.1)), 55, 4.5, dtL);
+            // thrown and in the air: the whole body tumbles (a forward turn about the way it flies); once it touches something, or when it is only knocked out, it does not
+            lm.touchT = Math.max(0, lm.touchT - dtL);
+            const sp3 = Math.hypot(lm.vx, lm.vy, lm.vz), hs = Math.hypot(lm.vx, lm.vz);
+            lm.spinW += ((!rg && ((s[29] | 0) & 65536) && lm.touchT <= 0 ? Math.min(9, 1.5 + 0.7 * sp3) : 0) - lm.spinW) * (1 - Math.exp(-10 * dtL));
+            if (hs > 0.5) lm.spinAx.set(lm.vz / hs, 0, -lm.vx / hs); else lm.spinAx.set(-rx, 0, -rz);
           }
         }
         if (lm.w > 0) Limp.rag(lm, P, yaw, s[22], K, dtR);                                    // the torso and the head are ragdolls: the chain moves, then it is drawn
@@ -10701,7 +10718,8 @@ function makeVote(env) {
       if (!Desk.on || paused) return;
       if (locked || (lockFailed && (e.buttons & 2))) {           // no pointer lock here: hold the right button and drag instead
         const mx = Math.max(-150, Math.min(150, e.movementX || 0)), my = Math.max(-150, Math.min(150, e.movementY || 0));
-        yaw -= mx * SENS; pitch = Math.max(-1.5, Math.min(1.5, pitch - my * SENS));
+        const sn = Math.max(1, Prefs.v.sens) / 20 * SENS;           // the slider: 20 is the old speed, 100 five times as fast (0 is the slowest, not frozen)
+        yaw -= mx * sn; pitch = Math.max(-1.5, Math.min(1.5, pitch - my * sn));
       }
     });
     cvs.addEventListener('mousedown', function (e) {
@@ -10862,10 +10880,11 @@ function makeVote(env) {
       }
     }
     // sliders: field of view (computer only), saturation and contrast, music and SFX volume (everywhere)
-    const rows = [['fov', 'fovRange', 'fovVal', '\u00B0'], ['sat', 'satRange', 'satVal', '%'], ['con', 'conRange', 'conVal', '%'], ['mus', 'musRange', 'musVal', '%'], ['sfx', 'sfxRange', 'sfxVal', '%']];
+    const rows = [['fov', 'fovRange', 'fovVal', '\u00B0'], ['sens', 'sensRange', 'sensVal', ''], ['sat', 'satRange', 'satVal', '%'], ['con', 'conRange', 'conVal', '%'], ['mus', 'musRange', 'musVal', '%'], ['sfx', 'sfxRange', 'sfxVal', '%']];
     function applyPref(k) {
       if (k === 'fov') { deskFov = Prefs.v.fov; if (!renderer.xr.isPresenting) { camera.fov = deskFov; camera.updateProjectionMatrix(); } }
       else if (k === 'mus' || k === 'sfx') Ambience.setVolume(k, Prefs.v[k]);
+      else if (k === 'sens') { /* read by the mouse look each time the mouse moves */ }
       else applyGrade();
     }
     const ui = {};
@@ -10891,7 +10910,7 @@ function makeVote(env) {
     bloodBox.checked = !!Prefs.v.blood;
     function setBlood(on) { on = !!on; Prefs.v.blood = on ? 1 : 0; bloodBox.checked = on; Gore.setBlood(on); Prefs.save(); }   // from the page's box or the panel inside the headset
     bloodBox.addEventListener('change', function () { setBlood(bloodBox.checked); });
-    if (IS_QUEST) $('rowFov').hidden = true;                    // the headset sets its own view
+    if (IS_QUEST) { $('rowFov').hidden = true; $('rowSens').hidden = true; $('rowVib').hidden = false; }   // the headset sets its own view and has no mouse; only a headset has controllers to vibrate
     btn.addEventListener('click', function () { set(!open); });
     $('setClose').addEventListener('click', function () { set(false); });
     window.addEventListener('keydown', function (e) {
