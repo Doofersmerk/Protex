@@ -3711,7 +3711,8 @@ window.PX_LOAD = (function () {
     const SUBS = [
       ['COSMETICS', 'FOR YOUR FOX'],
       ['MONSTER SKINS', 'FOR YOUR MONSTER'],
-      ['MONSTERS', 'EXTRA MONSTERS TO PLAY AS']
+      ['MONSTERS', 'EXTRA MONSTERS TO PLAY AS'],
+      ['SURVIVORS', 'EXTRA SURVIVORS TO PLAY AS']
     ];
     function drawTerm(t) {
       const x = termT.ctx, w = 512, h = 305;
@@ -3735,7 +3736,7 @@ window.PX_LOAD = (function () {
         ['PROTEX COMMISSARY', 'ITEM TERMINAL  v1.0', '--------------------------', 'STATUS : STANDBY', 'STOCK  : --', 'CREDITS: --'].forEach(function (l, i) { x.fillText(l, 16, 78 + i * 26); });
         if (Math.floor(t * 1.6) % 2 === 0) x.fillText('PLEASE WAIT_', 16, 78 + 6 * 26);
       } else {
-        for (let i = 0; i < 3; i++) tabBtn(8 + i * 170, 60, 164, 40, SUBS[i][0], term.sub === i, 'sub' + i, 15);
+        for (let i = 0; i < 4; i++) tabBtn(8 + i * 125, 60, 121, 40, SUBS[i][0], term.sub === i, 'sub' + i, 13);
         x.fillStyle = '#39d46a'; x.textAlign = 'left';
         x.font = '700 22px ' + FONT_M; x.fillText(SUBS[term.sub][0], 16, 132);
         x.font = '400 15px ' + FONT_M; x.fillStyle = '#2aa352'; x.fillText(SUBS[term.sub][1], 16, 158);
