@@ -2695,7 +2695,7 @@ window.PX_LOAD = (function () {
     present(slx - 0.12, slz - 0.5, 0.45, 0.4, 0.4, 0x2a6ac8, 0xf2ecd8, 0.45); present(slx + 0.15, slz + 0.1, 0.4, 0.3, 0.4, 0x1f7a3a, 0xd8b04a, 0.45); sph(slx, 0.5, slz + 0.5, 0.5, 0xa86a2a, 1.4);
     // wall wreaths with bows, over the windows and on the north wall
     const wreaths = [];
-    [[HX - 0.07, 4.2, -13.6, -PI / 2], [HX - 0.07, 4.2, -16.6, -PI / 2], [HX - 0.07, 4.2, -19.6, -PI / 2], [0, 3.6, ZN + 0.07, 0]].forEach(function (w) {
+    [[HX - 0.07, 4.2, -13.6, -PI / 2], [HX - 0.07, 4.2, -16.6, -PI / 2], [HX - 0.07, 4.2, -19.6, -PI / 2]].forEach(function (w) {
       const m = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.11, 8, 20), lam(0x1f6a3a));
       m.position.set(w[0], w[1], w[2]); m.rotation.y = w[3]; root.add(m);
       const nx = Math.sin(w[3]), nz = Math.cos(w[3]);
@@ -2982,14 +2982,14 @@ window.PX_LOAD = (function () {
     [halos, sparks, dust].forEach(function (pt) { pt.material.onBeforeCompile = function (sh) { sh.vertexShader = sh.vertexShader.replace('#include <fog_vertex>', '#include <fog_vertex>\n\t#ifdef USE_SIZEATTENUATION\n\tgl_PointSize = min(gl_PointSize, scale * 0.16);\n\t#endif'); }; });
     root.visible = true;
 
-    /* ---- the monster camera: a TV on the south wall, left of the door. While a round is on and you are in the hall (after you died, say) it shows what the monster sees.
+    /* ---- the monster camera: a TV on the back wall between the boards. While a round is on and you are in the hall (after you died, say) it shows what the monster sees.
        It is drawn again from the monster's head about 10 times a second, only while the TV is in view, and the map is only shown for that one picture. ---- */
-    const TVW = 2.0, TVH = 1.125, TVY = 3.7, TVX = -4.4, TVZ = ZS - 0.1;
+    const TVW = 2.4, TVH = 1.35, TVY = 3.3, TVX = 0, TVZ = ZN + 0.1;
     const tvRT = new THREE.WebGLRenderTarget(640, 360, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBFormat });
     const tvStby = c.makeTex(512, 288, function () {}, { dynamic: true });
     const tvInfo = c.makeTex(512, 64, function () {}, { dynamic: true });
     const tv = { on: false, pos: new V3(), quat: new THREE.Quaternion(), map: '', label: 'NO SIGNAL', peek: function () {}, hooked: false };
-    const tvG = new THREE.Group(); tvG.position.set(TVX, TVY, TVZ); tvG.rotation.y = PI; root.add(tvG);
+    const tvG = new THREE.Group(); tvG.position.set(TVX, TVY, TVZ); root.add(tvG);                                        // on the back (north) wall, between the two boards, facing the hall
     const tvPart = function (geo, mat, x, y, z) { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); tvG.add(m); return m; };
     tvPart(new THREE.BoxGeometry(TVW + 0.28, TVH + 0.28, 0.05), lam(0xc9a24a), 0, 0, -0.075);                            // gold trim
     tvPart(new THREE.BoxGeometry(TVW + 0.16, TVH + 0.16, 0.1), lam(0x14100c), 0, 0, -0.04);                              // bezel
