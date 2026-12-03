@@ -6200,31 +6200,33 @@ window.PX_LOAD = (function () {
       root.position.set(K.x, 0, K.z);
       root.rotation.y = -Math.PI / 2;                              // local +z faces the spawn point (world -x)
       scene.add(root);
+      const DROP = 0.3;                                              // how far the console is lowered (the desk is 0.3 m shorter, the screen and keyboard sit 0.3 m lower)
+      const low = new THREE.Group(); low.scale.y = (0.78 - DROP) / 0.78; root.add(low);   // the desk body: squashed to the lower height
       const steel = new THREE.MeshLambertMaterial({ color: 0x3a4246, emissive: 0x0d1011 });
       const dark = new THREE.MeshLambertMaterial({ color: 0x16191b });
       function box(m, x, y, z, w, h, d) { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); root.add(o); return o; }
-      box(steel, 0, 0.39, 0, 1.24, 0.78, 0.52);                         // desk body
-      box(dark, 0, 0.04, 0.265, 1.24, 0.08, 0.02);                      // kick strip
+      low.add(box(steel, 0, 0.39, 0, 1.24, 0.78, 0.52));               // desk body
+      low.add(box(dark, 0, 0.04, 0.265, 1.24, 0.08, 0.02));            // kick strip
       const kfront = new THREE.Mesh(new THREE.PlaneGeometry(1.24, 0.56), new THREE.MeshLambertMaterial({ map: kioskFrontTex().tex, emissive: 0x0d1011 }));
-      kfront.position.set(0, 0.37, 0.263); root.add(kfront);
+      kfront.position.set(0, 0.37, 0.263); low.add(kfront);
       const ktop = new THREE.Mesh(new THREE.PlaneGeometry(1.24, 0.52), new THREE.MeshLambertMaterial({ map: kioskTopTex().tex, emissive: 0x0d1011 }));
-      ktop.rotation.x = -Math.PI / 2; ktop.position.set(0, 0.784, 0); root.add(ktop);
+      ktop.rotation.x = -Math.PI / 2; ktop.position.set(0, 0.784, 0); low.add(ktop);
       [-1, 1].forEach(function (sd) {
         const ks = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.78), new THREE.MeshLambertMaterial({ map: sidePanelTex(4400 + sd, '#4b555a', '#1b2023').tex, emissive: 0x0d1011 }));
-        ks.rotation.y = sd * Math.PI / 2; ks.position.set(sd * 0.623, 0.39, 0); root.add(ks);
+        ks.rotation.y = sd * Math.PI / 2; ks.position.set(sd * 0.623, 0.39, 0); low.add(ks);
       });              // painted front, between the kick strip and the yellow band
       const hz = new THREE.Mesh(new THREE.PlaneGeometry(1.24, 0.08), new THREE.MeshBasicMaterial({ color: 0xe2b51d }));
-      hz.position.set(0, 0.7, 0.2625); root.add(hz);
-      box(steel, 0, 1.28, -0.2, 0.34, 1.0, 0.1);                        // stand behind the screen
-      const frame = box(dark, 0, 1.62, -0.07, SC_W + 0.1, SC_H + 0.1, 0.06); frame.rotation.x = -0.25;
+      hz.position.set(0, 0.7, 0.2625); low.add(hz);
+      box(steel, 0, 1.28 - DROP, -0.2, 0.34, 1.0, 0.1);                        // stand behind the screen
+      const frame = box(dark, 0, 1.62 - DROP, -0.07, SC_W + 0.1, SC_H + 0.1, 0.06); frame.rotation.x = -0.25;
       const screen = new THREE.Mesh(new THREE.PlaneGeometry(SC_W, SC_H), new THREE.MeshBasicMaterial({ map: scTex.tex }));
-      screen.position.set(0, 1.62, -0.035); screen.rotation.x = -0.25; root.add(screen);
-      const trayBack = box(dark, 0, 0.95, 0.1, KB_W + 0.08, KB_H + 0.08, 0.04); trayBack.rotation.x = -0.6;
+      screen.position.set(0, 1.62 - DROP, -0.035); screen.rotation.x = -0.25; root.add(screen);
+      const trayBack = box(dark, 0, 0.95 - DROP, 0.1, KB_W + 0.08, KB_H + 0.08, 0.04); trayBack.rotation.x = -0.6;
       const kb = new THREE.Mesh(new THREE.PlaneGeometry(KB_W, KB_H), new THREE.MeshBasicMaterial({ map: kbTex.tex }));
-      kb.position.set(0, 0.95, 0.125); kb.rotation.x = -0.6; root.add(kb);
+      kb.position.set(0, 0.95 - DROP, 0.125); kb.rotation.x = -0.6; root.add(kb);
       // solid parts, so you can push off the desk but your hands pass through the screen and keys
-      solidBox(K.x, 0.39, K.z, 0.52, 0.78, 1.24);
-      solidBox(K.x + 0.2, 1.28, K.z, 0.1, 1.0, 0.34);
+      solidBox(K.x, (0.78 - DROP) / 2, K.z, 0.52, 0.78 - DROP, 1.24);
+      solidBox(K.x + 0.2, 1.28 - DROP, K.z, 0.1, 1.0, 0.34);
       root.updateMatrixWorld(true);
       const scInv = new THREE.Matrix4().copy(screen.matrixWorld).invert();
       const kbInv = new THREE.Matrix4().copy(kb.matrixWorld).invert();
