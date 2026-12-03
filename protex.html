@@ -5661,9 +5661,9 @@ window.PX_LOAD = (function () {
           map.forEach(function (e, id) {
             if (res || !e.buf.length) return;
             const last = e.buf[e.buf.length - 1], s = last.s, f = s[29] | 0;
-            if ((f & 32) && !(f & 8) && (s[30] | 0) === myId && (s[31] | 0) < 5000 && now - last.t < 2.5) {
-              const c = s[31] | 0, r = c >= 1000 ? c - 1000 : 0;                    // 1000 and up: a limb torn off (see Rip), otherwise paw + 2 x the punch number
-              res = { id: id, av: e.av, hand: r ? r & 1 : c & 1, pun: r ? 0 : c >> 1, rk: r ? (r >> 1) & 3 : 0, rs: r >> 3, thr: (s[32] | 0) % 1000, rage: !!(f & 32768), all: !!(r && !((r >> 1) & 3)), q: [s[3], s[4], s[5], s[6]] };
+            if ((f & 32) && !(f & 8) && (s[30] | 0) === myId && ((s[31] | 0) < 5000 || ((s[31] | 0) >= 20000 && (s[31] | 0) < 21000)) && now - last.t < 2.5) {
+              const c0 = s[31] | 0, hp = c0 >= 20000, c = hp ? c0 - 20000 : c0, r = c >= 1000 ? c - 1000 : 0;                    // 1000 and up: a limb torn off (see Rip), otherwise paw + 2 x the punch number
+              res = { id: id, av: e.av, hp: hp, hand: r ? r & 1 : c & 1, pun: r ? 0 : c >> 1, rk: r ? (r >> 1) & 3 : 0, rs: r >> 3, thr: (s[32] | 0) % 1000, rage: !!(f & 32768), all: !!(r && !((r >> 1) & 3)), q: [s[3], s[4], s[5], s[6]] };
             }
           });
           return res;
@@ -5675,7 +5675,7 @@ window.PX_LOAD = (function () {
           map.forEach(function (e, id) {
             if (res || !e.buf.length) return;
             const last = e.buf[e.buf.length - 1], s = last.s;
-            if ((s[30] | 0) === myId && (s[31] | 0) >= 5000 && now - last.t < 2.5) res = { id: id, av: e.av, seq: (s[31] | 0) - 5000 };
+            if ((s[30] | 0) === myId && (s[31] | 0) >= 5000 && (s[31] | 0) < 6000 && now - last.t < 2.5) res = { id: id, av: e.av, seq: (s[31] | 0) - 5000 };
           });
           return res;
         },
@@ -5970,7 +5970,7 @@ window.PX_LOAD = (function () {
       for (const q of [10, 17]) if (!s[q + 3] && !s[q] && !s[q + 1] && !s[q + 2]) s[q + 3] = 1;   // a hand that is not tracked still sends a valid rotation
       s[21] = bodyYaw; s[22] = bodyLean; s[29] = flags | Rip.flags() | Rip.pullFlag() | Grab.thrownFlag();   // (Rip: arms or head torn off, bleeding out; and which limb we are pulling: bits 13-14)
       const gT = Grab.targetId();
-      s[30] = gT || Punch.targetId() || Grab.hitId(); s[31] = (!gT && !Punch.targetId() && Grab.hitId()) ? 5000 + Grab.hitSeq() : ((gT && Rip.code() && Rip.id() === gT) ? Rip.code() : (gT ? Grab.hand() : Punch.hand()) + 2 * (gT ? 0 : Punch.seq())); s[32] = Grab.throwSeq() + 1000 * Carry.code();   // (and the pieces we carry, above 1000) the monster's grab: which player is held, in which paw, and the number of the throw that is happening (0 = none)
+      s[30] = gT || Punch.targetId() || Grab.hitId(); s[31] = (!gT && !Punch.targetId() && Grab.hitId()) ? 5000 + Grab.hitSeq() : ((gT && Rip.code() && Rip.id() === gT) ? Rip.code() : ((gT && Punch.targetId() === gT) ? 20000 : 0) + (gT ? Grab.hand() : Punch.hand()) + 2 * ((gT && Punch.targetId() !== gT) ? 0 : Punch.seq())); s[32] = Grab.throwSeq() + 1000 * Carry.code();   // (and the pieces we carry, above 1000) the monster's grab: which player is held, in which paw, and the number of the throw that is happening (0 = none)
       return s;
     }
     function sendPose(t, away) {
@@ -8744,10 +8744,11 @@ window.PX_LOAD = (function () {
         return Math.hypot(p.x - b.x, p.z - b.z);
       },
       // punched: knocked back and out for 3 s; the fifth punch kills it (it comes back after 5 s)
-      hit: function (b, dx, dz) {
-        if (b.dead > 0 || b.held) return false;
+      hit: function (b, dx, dz, inHand) {
+        if (b.dead > 0 || (b.held && !inHand)) return false;
         b.hits = Math.min(Rag.max, b.hits + rageM());
         if (b.hits >= Rag.max) { b.dead = 5; b.rag = 0; } else b.rag = 3;
+        if (b.held && b.dead <= 0) return true;                   // punched in the paw: it goes limp but stays held
         b.vx = dx * 5 * rageM(); b.vz = dz * 5 * rageM(); b.vy = 2.2; b.fall = true; b.y = Math.max(b.y, EYE);
         return true;
       },
@@ -8838,6 +8839,7 @@ window.PX_LOAD = (function () {
     }
     const api = {
       holding: function () { return hold; },
+      heldTarget: function () { return hold ? byKey(hold.key) : null; },
       targetId: function () { return hold ? (hold.kind === 'p' ? hold.id : 0) : (thrw ? thrw.id : 0); },
       hand: function () { return hold ? hold.hand : (thrw ? thrw.hand : 0); },
       power: function () { return powOf(powStep); },
@@ -8942,7 +8944,7 @@ window.PX_LOAD = (function () {
         }
         if (holder && holder.pun) {                       // a punch (every punch has its own number)
           if (punSeen[holder.id] !== holder.pun) { punSeen[holder.id] = holder.pun; Punch.hitMe(holder); }
-          holder = null;
+          if (!holder.hp) holder = null;
         }
         if (holder && (holder.rk || holder.all)) Rip.hitMe(holder);       // something torn off us (it still holds us, unless it was the head: that kills us and the next line lets go)
         if (Rag.state === 2) holder = null;               // dead: nobody holds us (a knocked-out fox can be held: it hangs limp from the paw)
@@ -9007,9 +9009,15 @@ window.PX_LOAD = (function () {
       seq: function () { return pun ? pun.seq : 0; },
       // the monster's paw lands: hit the nearest fox in front of you (o = eye, d = the way you are looking)
       swing: function (o, d, reach, hand, hObj) {
-        if (!Mon.mon || Hold.active || Rag.state || Grab.holding()) return null;
-        const l = Grab.punchTargets();
+        if (!Mon.mon || Hold.active || Rag.state) return null;
+        const held = Grab.holding();
+        if (held && held.hand === hand) return null;                       // the paw that holds someone is busy
+        const l = held ? [] : Grab.punchTargets();
         let best = null, bt = reach;
+        if (held) {                                                         // the other paw punches the fox that is held (it has to be close enough)
+          best = Grab.heldTarget();
+          if (!best || Math.hypot(o.x - best.head.x, o.y - (best.head.y - 0.28), o.z - best.head.z) > reach + 0.9 * Mon.k) return null;
+        }
         for (let i = 0; i < l.length; i++) {
           let t = rs(o, d, l[i].head, 0.5, reach);
           tmp.copy(l[i].head); tmp.y -= 0.28;
@@ -9019,7 +9027,7 @@ window.PX_LOAD = (function () {
         }
         if (!best) return null;
         const hl = Math.hypot(d.x, d.z) || 1;
-        if (best.kind === 'b') { if (!Bots.hit(best.bot, d.x / hl, d.z / hl)) return null; }
+        if (best.kind === 'b') { if (!Bots.hit(best.bot, d.x / hl, d.z / hl, !!held)) return null; }
         else { punNo = punNo % 400 + 1; pun = { seq: punNo, id: best.id, hand: hand, t: 0.7 }; }
         Ambience.thud(0.9);
         const hh = hObj || hands[hand]; if (hh) Elevator.buzz(hh);
@@ -9030,7 +9038,7 @@ window.PX_LOAD = (function () {
         for (let i = 0; i < hands.length; i++) {
           const h = hands[i], slot = Grab.slotOf(h);
           if (pcool[slot] > 0) pcool[slot] -= dt;
-          if (pcool[slot] > 0 || !Mon.mon || Hold.active || Rag.state || Grab.holding() || !h.mesh.visible) continue;
+          if (pcool[slot] > 0 || !Mon.mon || Hold.active || Rag.state || (Grab.holding() && Grab.hand() === slot) || !h.mesh.visible) continue;
           const gp = h.src && h.src.gamepad;
           if (!(gp && gp.buttons && gp.buttons[0] && gp.buttons[0].pressed && gp.buttons[1] && gp.buttons[1].pressed)) continue;
           const v = Grab.pawVel(slot), sp = Math.hypot(v.x, v.y, v.z);
@@ -9052,7 +9060,7 @@ window.PX_LOAD = (function () {
         Ambience.thud(1);
         Rag.hits = Math.min(Rag.max, Rag.hits + (hd.rage ? 2 : 1)); Rag.hitT = 0.35;            // (a raging monster's punch counts twice and throws twice as hard)
         if (Rag.hits >= Rag.max) { Rag.state = 2; Rag.t = DEAD_T; } else { Rag.state = 1; Rag.t = RAG_T; }
-        launch(fx * KB * (hd.rage ? 2 : 1), KB_UP * (hd.rage ? 1.3 : 1), fz * KB * (hd.rage ? 2 : 1));
+        if (!Hold.active) launch(fx * KB * (hd.rage ? 2 : 1), KB_UP * (hd.rage ? 1.3 : 1), fz * KB * (hd.rage ? 2 : 1));   // (held in a paw: it goes limp but is not knocked away)
         hands.forEach(function (h) { Elevator.buzz(h); });
       },
       // we were hit by a body that was thrown (th.av is the thrown fox): knocked away from it like a punch (it counts as one; the fifth kills)
@@ -9292,7 +9300,7 @@ window.PX_LOAD = (function () {
         if (!vic || !fh || !gp || !fh.mesh.visible) { endPull(); sqP = sq; return; }
         pP.copy(fh.mesh.position).add(rig.position);                       // the free paw, in the world
         if (!pull.on) {
-          if (sq && !sqP && cool <= 0 && !Carry.has(fs)) startPull(vic, fs);
+          if (sq && !sqP && cool <= 0 && !Carry.has(fs) && !(gp.buttons[0] && gp.buttons[0].pressed)) startPull(vic, fs);   // (grip with the trigger is a fist: that punches)
         } else if (!sq || (pull.av !== vic.av) || (pull.kind === 1 && vic.la) || (pull.kind === 2 && vic.ra) || (pull.kind === 3 && (vic.hd || vic.dead))) {
           endPull();                                                       // let go (it snaps back), or the limb is already gone
         } else {
@@ -10488,17 +10496,18 @@ function makeVote(env) {
     // R: a punch (monster only), alternating paws
     let nextPaw = 1;
     function punchKey() {
-      if (!Mon.mon || Hold.active || Rag.state || Grab.holding() || Rag.cool > 0) return;
+      if (!Mon.mon || Hold.active || Rag.state || Rag.cool > 0) return;
+      const gh = Grab.holding(), busy = function (n) { return Rip.lost(n) || (gh && gh.hand === n) || (punch[n].t >= 0 && punch[n].t < 0.3); };
       let i = nextPaw;
-      if (Rip.lost(i)) i = 1 - i;
-      if (punch[i].t >= 0 && punch[i].t < 0.3) i = 1 - i;
-      if (punch[i].t >= 0 && punch[i].t < 0.3) return;
+      if (busy(i)) i = 1 - i;
+      if (busy(i)) return;
       nextPaw = 1 - i;
       const p = punch[i], k = Mon.k;
       computeAim();
       startPunch(i);
       p.pu = true;
       if (aim.kind !== 'fox') { p.kind = 'air'; p.pt.copy(eyeW).addScaledVector(dir, 1.5 * k); }
+      if (gh) { const ht = Grab.heldTarget(); if (ht) { p.kind = 'fox'; p.pt.set(ht.head.x, ht.head.y - 0.28, ht.head.z); p.dir.copy(p.pt).sub(eyeW).normalize(); } }   // (holding someone: the paw swings at the one in the other paw)
       Rag.cool = 0.5;
     }
 
@@ -10659,7 +10668,7 @@ function makeVote(env) {
       { const rt = Rip.tag(); if (rt) tag = rt + (tag ? ' \u00B7 ' + tag : ''); }
       if (tag !== lastTag) { lastTag = tag; tagEl.textContent = tag; }
       computeAim();
-      const tip = (Hold.active || Rag.state) ? '' : (Grab.holding() ? 'C: THROW  \u00B7  G: DROP  \u00B7  Z: TEAR OFF LEFT ARM  \u00B7  X: RIGHT ARM  \u00B7  V: HEAD' + (rageT > 0 ? '  \u00B7  T: TEAR OFF EVERYTHING' : '') : (Carry.any() ? 'C: THROW  \u00B7  G: DROP' : (aim.kind === 'part' ? 'G: ' + aim.label : ((aim.kind === 'lift' || aim.kind === 'kiosk') ? 'CLICK: ' + aim.label : ''))));
+      const tip = (Hold.active || Rag.state) ? '' : (Grab.holding() ? 'R: PUNCH  \u00B7  C: THROW  \u00B7  G: DROP  \u00B7  Z: TEAR OFF LEFT ARM  \u00B7  X: RIGHT ARM  \u00B7  V: HEAD' + (rageT > 0 ? '  \u00B7  T: TEAR OFF EVERYTHING' : '') : (Carry.any() ? 'C: THROW  \u00B7  G: DROP' : (aim.kind === 'part' ? 'G: ' + aim.label : ((aim.kind === 'lift' || aim.kind === 'kiosk') ? 'CLICK: ' + aim.label : ''))));
       if (tip !== lastTip) { lastTip = tip; tipEl.textContent = tip; crossEl.className = tip ? 'hot' : ''; }
     }
 
