@@ -3531,6 +3531,7 @@ window.PX_LOAD = (function () {
       x.beginPath(); x.moveTo(w * 0.2, 0); x.lineTo(w * 0.5, 0); x.lineTo(w * 0.1, h); x.lineTo(-w * 0.2, h); x.closePath(); x.fill();
     });
     const MZ = 1.8, MY = SY + 1.4;
+    let shopMirror = null;                                                       // (the mirror glass, so the live camera can leave it out of its picture)
     colorBox(0x14181a, -2.03, MY, MZ, 0.06, 2.4, 1.64, false);                 // backing
     colorBox(0x3a2a1c, -2.05, MY + 1.18, MZ, 0.1, 0.12, 1.74, false);           // frame
     colorBox(0x3a2a1c, -2.05, MY - 1.18, MZ, 0.1, 0.12, 1.74, false);
@@ -3552,7 +3553,7 @@ window.PX_LOAD = (function () {
       const mirror = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 2.28), mirrorMat);
       mirror.position.set(-2.097, MY, MZ);
       mirror.rotation.y = -Math.PI / 2;
-      root.add(mirror);
+      root.add(mirror); shopMirror = mirror;
       const vcam = new THREE.PerspectiveCamera();
       vcam.layers.enable(5);   // the mirror camera also draws the fox head (layer 5), which your own cameras never do
       const mWP = new THREE.Vector3(), cWP = new THREE.Vector3(), mN = new THREE.Vector3(), mView = new THREE.Vector3(), mLook = new THREE.Vector3(), mTarget = new THREE.Vector3();
@@ -3610,6 +3611,63 @@ window.PX_LOAD = (function () {
       };
     }
     plane(plateTex('MIRROR', null, 512, 128), 1.2, 0.3, -2.03, SY + 2.95, MZ, -Math.PI / 2);
+
+    /* ---- the live camera: a screen floating next to the inventory screen, showing a live third-person view of YOU (a camera over your shoulder) ----
+       It is drawn again from that camera, about 15 times a second, and only while you are down in the shop and the screen is in view. */
+    const LCW = 1.6, LCH = 0.9, LCX = -2.5, LCZ = -3.5, LCY = SY + 1.45;
+    const lcRT = new THREE.WebGLRenderTarget(640, 360, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBFormat });
+    const lcG = new THREE.Group(); lcG.position.set(LCX, LCY, LCZ); lcG.rotation.y = -Math.PI / 2; root.add(lcG);
+    const lcDark = new THREE.MeshLambertMaterial({ color: 0x1b2024 });
+    const lcPart = function (geo, mat, x, y, z) { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); lcG.add(m); return m; };
+    lcPart(new THREE.BoxGeometry(LCW + 0.1, LCH + 0.1, 0.05), lcDark, 0, 0, 0);                                           // bezel
+    lcPart(new THREE.BoxGeometry(LCW + 0.1, 0.02, 0.07), new THREE.MeshBasicMaterial({ color: 0x39d46a }), 0, -(LCH / 2 + 0.07), 0);   // a green light strip under it
+    const lcScreen = lcPart(new THREE.PlaneGeometry(LCW, LCH), new THREE.MeshBasicMaterial({ map: lcRT.texture, color: 0xf0f0f0 }), 0, 0, 0.028);
+    lcPart(new THREE.PlaneGeometry(0.9, 0.225), new THREE.MeshBasicMaterial({ map: plateTex('LIVE CAMERA', null, 512, 128).tex, color: 0xd2d2d2 }), 0.07, LCH / 2 + 0.27, 0.03);
+    const lcDot = lcPart(new THREE.CircleGeometry(0.035, 16), new THREE.MeshBasicMaterial({ color: 0xff2a2a }), -0.46, LCH / 2 + 0.27, 0.031);   // the red "recording" light
+    const lcCam = new THREE.PerspectiveCamera(58, LCW / LCH, 0.1, 80);
+    lcCam.layers.enable(5);                                                       // it also draws the fox head (layer 5), like the mirror
+    const lcV = new THREE.Vector3(), lcF = new THREE.Vector3(), lcH = new THREE.Vector3(), lcP = new THREE.Vector3(), lcN = new THREE.Vector3(), lcR = new THREE.Matrix4(), lcYaw = new THREE.Vector3(0, 0, -1);
+    let lcLast = 0;
+    function lcFree(p) { for (let i = 0; i < solids.length; i++) { const b = solids[i]; if (p.x > b.x0 && p.x < b.x1 && p.y > b.y0 && p.y < b.y1 && p.z > b.z0 && p.z < b.z1) return false; } return true; }
+    lcScreen.onBeforeRender = function (rend, scn, cam) {
+      const now = performance.now();
+      if (now - lcLast < 66) return;
+      lcH.setFromMatrixPosition(cam.matrixWorld);
+      if (lcH.y > SY + 4.5 || lcH.y < SY - 1) return;                              // not in the shop
+      lcScreen.updateMatrixWorld();
+      lcP.setFromMatrixPosition(lcScreen.matrixWorld);
+      lcN.set(0, 0, 1).applyMatrix4(lcR.extractRotation(lcScreen.matrixWorld));
+      if (lcV.subVectors(lcH, lcP).dot(lcN) < 0) return;                            // behind the screen
+      lcLast = now;
+      lcR.extractRotation(cam.matrixWorld);
+      lcF.set(0, 0, -1).applyMatrix4(lcR); lcF.y = 0;
+      if (lcF.lengthSq() > 0.04) { lcF.normalize(); lcYaw.copy(lcF); } else lcF.copy(lcYaw);
+      lcV.set(-lcF.z, 0, lcF.x).multiplyScalar(0.5).addScaledVector(lcF, -2.2); lcV.y = 0.6;   // 2.2 m behind your head, 0.6 m up, 0.5 m to the right
+      let k = 1;
+      for (let s = 1; s <= 10; s++) { lcP.copy(lcH).addScaledVector(lcV, s / 10); if (!lcFree(lcP)) { k = (s - 1) / 10 * 0.9; break; } }   // never inside a wall
+      lcCam.position.copy(lcH).addScaledVector(lcV, k);
+      lcCam.lookAt(lcH.x + lcF.x * 0.4, lcH.y - 0.25, lcH.z + lcF.z * 0.4);
+      lcCam.updateMatrixWorld();
+      const prevRT = rend.getRenderTarget(), prevXR = rend.xr.enabled, prevShadow = rend.shadowMap.autoUpdate;
+      lcScreen.visible = false;
+      const mvWas = shopMirror ? shopMirror.visible : false; if (shopMirror) shopMirror.visible = false;
+      const ovWas = abilityOverlay.visible; abilityOverlay.visible = false;
+      const goreWas = Gore.hideOverlays();
+      rend.xr.enabled = false;
+      rend.shadowMap.autoUpdate = false;
+      rend.setRenderTarget(lcRT);
+      rend.state.buffers.depth.setMask(true);
+      if (rend.autoClear === false) rend.clear();
+      const lampWas = Lamp.on.value; Lamp.on.value = 0;
+      rend.render(scn, lcCam);
+      Lamp.on.value = lampWas;
+      rend.xr.enabled = prevXR;
+      rend.shadowMap.autoUpdate = prevShadow;
+      rend.setRenderTarget(prevRT);
+      if (cam.viewport !== undefined) rend.state.viewport(cam.viewport);
+      abilityOverlay.visible = ovWas; Gore.showOverlays(goreWas);
+      lcScreen.visible = true; if (shopMirror) shopMirror.visible = mvWas;
+    };
 
     /* ---- computer nook ---- */
     colorBox(0x3a4045, -11, SY + 0.4, 7.55, 1.7, 0.8, 0.7, true);               // desk
@@ -3734,6 +3792,8 @@ window.PX_LOAD = (function () {
         tubeMats.flick.color.setRGB(0.84 * f, 0.94 * f, 0.86 * f);
         const v = 0.93 + 0.07 * Math.sin(t * 100);
         tubeMats.steady.color.setRGB(0.84 * v, 0.94 * v, 0.86 * v);
+        lcG.position.y = LCY + 0.02 * Math.sin(t * 1.3);                         // the live camera screen floats and bobs a little
+        lcDot.material.color.setHex(Math.floor(t * 1.2) % 2 ? 0x5a0a0a : 0xff2a2a);
         if (t - lastTerm > 0.25) { lastTerm = t; drawTerm(t); drawDesk(t); }
       }
     };
