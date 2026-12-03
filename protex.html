@@ -1092,10 +1092,8 @@ window.PX_LOAD = (function () {
       E.cool -= dt;
       E.bUp.set(LIFT.back + 0.205 + E.ox, E.cabY + 1.45, LIFT.z - 0.2);
       E.bDn.set(LIFT.back + 0.205 + E.ox, E.cabY + 1.1, LIFT.z - 0.2);
-      E.bBr.set(LIFT.back + 0.205 + E.ox, E.cabY + 0.75, LIFT.z - 0.2);
-      E.bFa.set(LIFT.back + 0.205 + E.ox, E.cabY + 0.75, LIFT.z + 0.2);
       if (E.state === 'idle' && E.cool <= 0 && (renderer.xr.isPresenting || Desk.on)) {
-        const list = [[E.levels.lobby.btn, 'lobby'], [E.levels.shop.btn, 'shop'], [E.bUp, 'lobby'], [E.bDn, 'shop'], [E.bBr, 'br'], [E.bFa, 'fac']];
+        const list = [[E.levels.lobby.btn, 'lobby'], [E.levels.shop.btn, 'shop'], [E.bUp, 'lobby'], [E.bDn, 'shop']];
         if (E.levels.br) list.push([E.levels.br.btn, 'br']);
         if (E.levels.fac) list.push([E.levels.fac.btn, 'fac']);
         for (let i = 0; i < hands.length; i++) {
@@ -1144,7 +1142,7 @@ window.PX_LOAD = (function () {
       setSolid(E.cab.floorS, LIFT.back + E.ox, E.cabY - 0.12, LIFT.z - 1.43, LIFT.front + E.ox, E.cabY, LIFT.z + 1.43);
       setSolid(E.cab.roofS, LIFT.back + E.ox, E.cabY + 2.8, LIFT.z - 1.43, LIFT.front + E.ox, E.cabY + 2.92, LIFT.z + 1.43);
       setSolid(E.cab.panelS, LIFT.back + 0.1 + E.ox, E.cabY + 0.93, LIFT.z - 0.35, LIFT.back + 0.19 + E.ox, E.cabY + 2.03, LIFT.z + 0.35);
-      setSolid(E.cab.panelS2, LIFT.back + 0.1 + E.ox, E.cabY + 0.57, LIFT.z - 0.35, LIFT.back + 0.19 + E.ox, E.cabY + 0.93, LIFT.z + 0.35);
+      setSolid(E.cab.panelS2, 0, -500, 0, 0, -500, 0);                               // (the short plate with the B2 / B3 buttons is gone)
       const blink = Math.sin(t * 9) > 0;
       for (const nm in E.levels) {
         const lv = E.levels[nm];
@@ -3218,7 +3216,6 @@ window.PX_LOAD = (function () {
     // control panel: one tall plate on the back wall (buttons keep their positions: x -16.295, z - 0.2, y 1.45 and 1.1)
     box(cabG, darkMat, LIFT.back + 0.145, 1.48, Z, 0.09, 1.1, 0.7);                 // x -16.40 .. -16.31
     const upMat = new THREE.MeshBasicMaterial({ color: 0x22e06c }), dnMat = new THREE.MeshBasicMaterial({ color: 0xe8b030 }), brMat = new THREE.MeshBasicMaterial({ color: 0xe8b030 }), faMat = new THREE.MeshBasicMaterial({ color: 0xe8b030 });
-    box(cabG, darkMat, LIFT.back + 0.145, 0.75, Z, 0.09, 0.36, 0.7);                // a short second plate under the first, for the B2 and B3 buttons (x -16.40 .. -16.31)
     const face2Tex = c.makeTex(280, 144, function (x, w, h) {
       const g = x.createLinearGradient(0, 0, w, h);
       g.addColorStop(0, '#2a3033'); g.addColorStop(1, '#1b1f21');
@@ -3231,11 +3228,8 @@ window.PX_LOAD = (function () {
       x.font = '600 14px ' + FONT_D; x.fillStyle = '#9aa39e'; x.fillText('BACKROOMS', 220, 126); x.fillText('FACTORY', 60, 126);
     });
     const face2 = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.36), new THREE.MeshBasicMaterial({ map: face2Tex.tex, color: 0xd2d2d2 }));
-    face2.rotation.y = Math.PI / 2; face2.position.set(LIFT.back + 0.194, 0.75, Z); cabG.add(face2);
     box(cabG, upMat, LIFT.back + 0.205, 1.45, Z - 0.2, 0.03, 0.1, 0.1);
     box(cabG, dnMat, LIFT.back + 0.205, 1.1, Z - 0.2, 0.03, 0.1, 0.1);
-    box(cabG, brMat, LIFT.back + 0.205, 0.75, Z - 0.2, 0.03, 0.1, 0.1);
-    box(cabG, faMat, LIFT.back + 0.205, 0.75, Z + 0.2, 0.03, 0.1, 0.1);
     // button detail on the panel: steel bezels, a raised cap with a glyph on each floor button, screws, and raised round caps for the other buttons
     (function () {
       const px = LIFT.back + 0.19;                                          // front face of the panel
@@ -3247,7 +3241,7 @@ window.PX_LOAD = (function () {
       };
       const tri = function (up) { return function (x) { x.fillStyle = '#0b0d0e'; x.beginPath(); if (up) { x.moveTo(32, 12); x.lineTo(54, 50); x.lineTo(10, 50); } else { x.moveTo(10, 14); x.lineTo(54, 14); x.lineTo(32, 52); } x.closePath(); x.fill(); }; };
       const sg = new THREE.CylinderGeometry(0.008, 0.008, 0.006, 8);
-      [[1.45, upMat, true, -0.2], [1.1, dnMat, false, -0.2], [0.75, brMat, false, -0.2], [0.75, faMat, false, 0.2]].forEach(function (b) {
+      [[1.45, upMat, true, -0.2], [1.1, dnMat, false, -0.2]].forEach(function (b) {
         const yb = b[0], zb = Z + b[3];
         const bar = function (sy, sz, dy, dz) { box(cabG, steel, px + 0.02, yb + dy, zb + dz, 0.04, sy, sz); };
         bar(0.025, 0.16, 0.0675, 0); bar(0.025, 0.16, -0.0675, 0); bar(0.11, 0.025, 0, 0.0675); bar(0.11, 0.025, 0, -0.0675);   // bezel, front face at px + 0.04
@@ -6075,7 +6069,7 @@ window.PX_LOAD = (function () {
     /* ---------------- the lobby console: screen + keyboard ---------------- */
     const Console = (function () {
       const KB_W = 0.99, KB_H = 0.45, KB_PX = 880, KB_PY = 400;    // keyboard: metres (10% smaller than before: 1.1 x 0.5) and canvas pixels
-      const SC_W = 1.1, SC_H = 0.619, SC_PX = 640, SC_PY = 360;
+      const SC_W = 0.88, SC_H = 0.495, SC_PX = 640, SC_PY = 360;     // the screen: 20% smaller than before (1.1 x 0.619), so the buttons on it are closer together
       const keys = [];
       (function layout() {
         const U = 80;
@@ -6219,9 +6213,9 @@ window.PX_LOAD = (function () {
       const hz = new THREE.Mesh(new THREE.PlaneGeometry(1.24, 0.08), new THREE.MeshBasicMaterial({ color: 0xe2b51d }));
       hz.position.set(0, 0.7, 0.2625); low.add(hz);
       box(steel, 0, 1.28 - DROP, -0.2, 0.34, 1.0, 0.1);                        // stand behind the screen
-      const frame = box(dark, 0, 1.62 - DROP, -0.07, SC_W + 0.1, SC_H + 0.1, 0.06); frame.rotation.x = -0.25;
+      const frame = box(dark, 0, 1.56 - DROP, -0.07, SC_W + 0.1, SC_H + 0.1, 0.06); frame.rotation.x = -0.25;
       const screen = new THREE.Mesh(new THREE.PlaneGeometry(SC_W, SC_H), new THREE.MeshBasicMaterial({ map: scTex.tex }));
-      screen.position.set(0, 1.62 - DROP, -0.035); screen.rotation.x = -0.25; root.add(screen);
+      screen.position.set(0, 1.56 - DROP, -0.035); screen.rotation.x = -0.25; root.add(screen);
       const trayBack = box(dark, 0, 0.95 - DROP, 0.1, KB_W + 0.08, KB_H + 0.08, 0.04); trayBack.rotation.x = -0.6;
       const kb = new THREE.Mesh(new THREE.PlaneGeometry(KB_W, KB_H), new THREE.MeshBasicMaterial({ map: kbTex.tex }));
       kb.position.set(0, 0.95 - DROP, 0.125); kb.rotation.x = -0.6; root.add(kb);
@@ -10499,7 +10493,7 @@ function makeVote(env) {
       let bestT = Infinity;
       const E = Elevator;
       if (E.levels && E.levels.lobby && E.levels.shop) {
-        const list = [[E.levels.lobby.btn, 'lobby', 'CALL THE LIFT'], [E.levels.shop.btn, 'shop', 'CALL THE LIFT'], [E.bUp, 'lobby', 'GO UP'], [E.bDn, 'shop', 'GO DOWN'], [E.bBr, 'br', 'GO DOWN: BACKROOMS'], [E.bFa, 'fac', 'GO DOWN: FACTORY']];
+        const list = [[E.levels.lobby.btn, 'lobby', 'CALL THE LIFT'], [E.levels.shop.btn, 'shop', 'CALL THE LIFT'], [E.bUp, 'lobby', 'GO UP'], [E.bDn, 'shop', 'GO DOWN']];
         if (E.levels.br) list.push([E.levels.br.btn, 'br', 'CALL THE LIFT']);
         if (E.levels.fac) list.push([E.levels.fac.btn, 'fac', 'CALL THE LIFT']);
         for (let i = 0; i < list.length; i++) {

@@ -272,5 +272,9 @@ names are sanitised; one room per connection.
 
 **Smaller keyboard buttons:** each key on the console keyboard is another 10% smaller (centred in its cell, so there are slightly wider gaps); the keyboard itself keeps its size, and the pressing area of each key shrinks with it.
 
+**Smaller console screen:** the screen above the console keyboard (callsign, HOST A ROOM, JOIN A ROOM) is **20% smaller** (0.88 m x 0.495 m instead of 1.1 m x 0.619 m) and sits a little lower, so its buttons are closer together and easier to reach.
+
+**No lift buttons for the Backrooms and the Factory:** the cab's **B2 (Backrooms)** and **B3 (Factory)** buttons are gone, together with their short plate, labels and collision; the cab panel now has only the **L1 (lobby)** and **B1 (shop)** buttons. The maps are reached through the voting hall (the lift still rides there when a round starts), and the "call the lift" buttons inside the Backrooms and the Factory still bring you back. `server.js` is unchanged (it still accepts those destinations).
+
 ## Not yet synced (ready to add)
 Monsters, objectives and doors are not synced between players yet (the elevator is: the server runs it). Remote players are visual avatars only (they do not collide). The server's `room.phase` and event messages are the place to add them.
