@@ -270,5 +270,7 @@ names are sanitised; one room per connection.
 
 **Smaller console keyboard:** the console's keyboard is 10% smaller (0.99 m x 0.45 m instead of 1.1 m x 0.5 m); the keys and the pressing area shrink with it.
 
+**Smaller keyboard buttons:** each key on the console keyboard is another 10% smaller (centred in its cell, so there are slightly wider gaps); the keyboard itself keeps its size, and the pressing area of each key shrinks with it.
+
 ## Not yet synced (ready to add)
 Monsters, objectives and doors are not synced between players yet (the elevator is: the server runs it). Remote players are visual avatars only (they do not collide). The server's `room.phase` and event messages are the place to add them.

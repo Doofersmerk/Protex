@@ -6083,7 +6083,8 @@ window.PX_LOAD = (function () {
           let x = off * U;
           defs.forEach(function (d) {
             const w = (d.w || 1) * U;
-            keys.push({ x: x + 3, y: y * U + 3, w: w - 6, h: U - 6, label: d.l, act: d.a || 'char', ch: d.c });
+            const kw = (w - 6) * 0.9, kh = (U - 6) * 0.9;                    // 10% smaller keys, centred in their cell
+            keys.push({ x: x + (w - kw) / 2, y: y * U + (U - kh) / 2, w: kw, h: kh, label: d.l, act: d.a || 'char', ch: d.c });
             x += w;
           });
         }
