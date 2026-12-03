@@ -268,5 +268,7 @@ names are sanitised; one room per connection.
 
 **Lower code console:** the service terminal next to the spawn (the keyboard and screen where you pick a callsign and host or join a room) is **0.3 m lower**: the desk is 0.48 m high instead of 0.78 m, the keyboard sits at about 0.65 m and the screen is centred at about 1.3 m, so both are easy to reach in a headset. Its collision follows. Nothing else changed (`server.js` is untouched by this one).
 
+**Smaller console keyboard:** the console's keyboard is 10% smaller (0.99 m x 0.45 m instead of 1.1 m x 0.5 m); the keys and the pressing area shrink with it.
+
 ## Not yet synced (ready to add)
 Monsters, objectives and doors are not synced between players yet (the elevator is: the server runs it). Remote players are visual avatars only (they do not collide). The server's `room.phase` and event messages are the place to add them.
