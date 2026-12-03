@@ -7968,6 +7968,14 @@ window.PX_LOAD = (function () {
       [18, 46].forEach(function (line) { wall(false, line, s[0], s[1], s[3], s[2]); wall(true, line, s[0], s[1], s[3], s[2]); });
     });
     wall(false, 0, 0, SZ, [], HS); wall(false, SZ, 0, SZ, [], HS); wall(true, 0, 0, SZ, [], HS); wall(true, SZ, 0, SZ, [], HS);
+    // the great hall is taller than the rooms round it: over each of its four doorways the wall goes on up to the hall's ceiling (the gap used to show the empty dark above the next room)
+    function lintel(alongU, fix, a0, a1, y0, y1) {
+      const o = 0.012; let x0, x1, z0, z1;
+      if (alongU) { x0 = X(a0); x1 = X(a1); z0 = Z(fix) - T / 2; z1 = Z(fix) + T / 2; } else { x0 = X(fix) - T / 2; x1 = X(fix) + T / 2; z0 = Z(a0); z1 = Z(a1); }
+      box(x0, x1, y0, y1, z0, z1);
+      vface(qa, x0, z0, x1, z0, y0, y1); vface(qa, x0, z1, x1, z1, y0, y1); vface(qb, x0, z0, x0, z1, y0, y1); vface(qb, x1, z0, x1, z1, y0, y1);
+    }
+    [18, 46].forEach(function (line) { lintel(false, line, 29, 35, HS, HH); lintel(true, line, 29, 35, HS, HH); });
 
     // ---- the holes in the great hall's ceiling: the pitfall hall's 36 pits, copied over to sit above the big pool (the hall's middle is over the pool's middle)
     const BH = Backrooms.hall, BP = Backrooms.pits, OX = X(32) - (BH.x0 + BH.x1) / 2, OZ = Z(32) - (BH.z0 + BH.z1) / 2;
@@ -8174,7 +8182,7 @@ window.PX_LOAD = (function () {
         if (root.visible !== inP) root.visible = inP;
         if (Backrooms.active()) {                                // watching for a fall past the bottom of a pit
           const H = Backrooms.hall;
-          if (!Elevator.carrying && rig.position.y + floorY < -(Backrooms.pitDepth + 0.05) && rig.position.x > H.x0 - 0.5 && rig.position.x < H.x1 + 0.5 && rig.position.z > H.z0 - 0.5 && rig.position.z < H.z1 + 0.5) drop();
+          if (!Elevator.carrying && rig.position.y + floorY < -(Backrooms.pitDepth + 0.05) && rig.position.x > H.x0 - 0.5 && rig.position.x < H.x1 + 0.5 && rig.position.z > H.z0 - 0.5 && rig.position.z < H.z1 + 0.5) { if (Hall.inRound()) Hall.rescue(); else drop(); }   // (in a round the map is fixed: a fall into a pit just puts you back at the start)
           return;
         }
         if (!inP) return;
@@ -8184,8 +8192,8 @@ window.PX_LOAD = (function () {
         let wet = false;
         if (hy < WL) for (let i = 0; i < poolList.length; i++) { const p = poolList[i]; if (hx > X(p[0]) && hx < X(p[1]) && hz > Z(p[2]) && hz < Z(p[3])) { wet = true; break; } }
         if (wet !== under) { under = wet; look(wet ? LOOK.wet : LOOK.fog, wet ? LOOK.wetDens : LOOK.dens); }       // with your head under the water everything goes blue and murky
-        if (rig.position.x > EX.x0 && rig.position.x < EX.x1 && rig.position.z > EX.z0 && rig.position.z < EX.z1) { exitDoor(); return; }
-        if (rig.position.y + floorY > HH + SH + 0.2) { const i = inHole(rig.position.x, rig.position.z); if (i >= 0) upShaft(i); }
+        if (rig.position.x > EX.x0 && rig.position.x < EX.x1 && rig.position.z > EX.z0 && rig.position.z < EX.z1) { if (Hall.inRound()) Hall.rescue(); else exitDoor(); return; }
+        if (rig.position.y + floorY > HH + SH + 0.2) { const i = inHole(rig.position.x, rig.position.z); if (i >= 0) { if (Hall.inRound()) Hall.rescue(); else upShaft(i); } }
       },
       reset: function () {
         if (inP) restoreLook();
@@ -9626,6 +9634,7 @@ function makeVote(env) {
       netLost: netLost,
       inside: function () { return ins; },
       inRound: function () { return !!round; },
+      rescue: function () { mapSpot(!(round && round.mode === 'mon' && round.mon === me())); },   // back to the start of the round's map (a pit fall or the exit door must not change the map)
       lockForm: function () { return ins || !!round; },
       denyForm: function () { if (toastQ.t <= 0 || toastQ.text.indexOf('TRANSFORM') < 0) toast(round ? 'YOUR FORM IS DECIDED BY THE ROUND' : 'TRANSFORMING IS DISABLED IN THE HALL', 2); },
       takeFlag: function () { const f = tpF; tpF = false; return f; },
