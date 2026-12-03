@@ -1,4 +1,4 @@
-// Voting hall: queue, 20 s vote timer, map winner, mode vote, 1 MONSTER needing two players, round and its end.
+// Voting hall: queue, 12 s map timer, 8 s mode timer, map winner, mode vote, 1 MONSTER needing two players, round and its end.
 // Run: node test_vote.js   (the server is started with VOTE_SCALE=0.1, so every timer is a tenth of its real length)
 const { spawn } = require('child_process');
 const PORT = 18081;
@@ -44,7 +44,7 @@ function client(name) {
   ok(A.last('vote').rem === 0, 'no timer until somebody votes');
   A.send({ t: 'vote', k: 'map', v: 'fac' }); await sleep(300);
   let v = A.last('vote');
-  ok(v.rem > 0 && v.rem <= 20000, 'first vote starts the timer (' + v.rem + ' ms)');
+  ok(v.rem > 0 && v.rem <= 12000, 'first vote starts the 12 s timer (' + v.rem + ' ms)');
   B.send({ t: 'vote', k: 'map', v: 'pool' }); await sleep(100);
   B.send({ t: 'vote', k: 'map', v: 'fac' }); await sleep(300);
   v = B.last('vote');
@@ -61,10 +61,10 @@ function client(name) {
   // modes
   A.send({ t: 'vote', k: 'mode', v: 'mon' }); await sleep(300);
   v = A.last('vote');
-  ok(v.rem > 0, 'the first mode vote starts its own timer');
+  ok(v.rem > 0 && v.rem <= 8000, 'the first mode vote starts its own 8 s timer (' + v.rem + ' ms)');
   B.send({ t: 'vote', k: 'mode', v: 'mon' }); await sleep(2300);
   v = A.last('vote');
-  ok(v.ph === 'ready' && v.modeWin === 'mon', 'mode picked: 1 MONSTER (' + v.ph + ' ' + v.modeWin + ')');
+  ok(v.ph === 'round' && v.modeWin === 'mon', 'mode picked: 1 MONSTER and the round starts at once, no countdown (' + v.ph + ' ' + v.modeWin + ')');
   await sleep(1000);
   const r = A.last('round');
   ok(r && r.map === 'fac' && r.mode === 'mon' && r.ids.length === 2 && (r.mon === ida || r.mon === idb), 'round starts with the map, the mode and one monster chosen among the queue');

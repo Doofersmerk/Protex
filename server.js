@@ -308,12 +308,12 @@ const HALL = { x0: -7.1, x1: 7.1, z0: -23.1, z1: -10.25, y0: -2, y1: 8 };     //
 const ROUND_CAP = { kill: 360000, mon: 240000 };
 /* ---- VOTE ENGINE (the same code runs in the server for a room and in the page when you play alone) ----
    Players standing in the voting hall form a queue (in the order they walked in). The map vote waits for the first vote; that
-   starts a 20 s timer; the most-voted map wins (a tie is drawn at random). Then the two game modes are offered (KILL THE NPCS and
-   1 MONSTER; 1 MONSTER needs at least two players in the hall). The first mode vote starts its own 20 s timer. A short countdown
-   and the round starts for everybody who is in the hall at that moment. */
+   starts a 12 s timer; the most-voted map wins (a tie is drawn at random). Then the two game modes are offered (KILL THE NPCS and
+   1 MONSTER; 1 MONSTER needs at least two players in the hall). The first mode vote starts its own 8 s timer. The round
+   starts at once for everybody who is in the hall at that moment. */
 function makeVote(env) {
   const S = env.scale || 1;
-  const T_VOTE = 20000 * S, T_IDLE = 40000 * S, T_READY = 6000 * S;
+  const T_MAP = 12000 * S, T_MODE = 8000 * S, T_IDLE = 40000 * S, T_READY = 0;     // 12 s to vote for a map, 8 s for a mode, then the round starts at once
   const MAPS = ['br', 'pool', 'fac'], MODES = ['kill', 'mon'];
   const st = { ph: 'map', t0: 0, dur: 0, votes: {}, q: [], mapWin: null, modeWin: null, readyAt: 0, idleAt: 0, round: null, seq: 0 };
   let lastSig = '';
@@ -353,7 +353,7 @@ function makeVote(env) {
     if (kind === 'mode' && val === 'mon' && st.q.length < 2) return false;           // 1 MONSTER needs two
     const v = st.votes[id] || (st.votes[id] = {});
     if (v[kind] === val) delete v[kind]; else v[kind] = val;                          // pressing the same button again takes the vote back
-    if (!st.t0 && voted(kind)) { st.t0 = env.now(); st.dur = T_VOTE; }                // SOMEBODY voted: 20 s
+    if (!st.t0 && voted(kind)) { st.t0 = env.now(); st.dur = kind === 'map' ? T_MAP : T_MODE; }   // SOMEBODY voted: 12 s (map) / 8 s (mode)
     else if (st.t0 && !voted(kind)) { st.t0 = 0; st.dur = 0; st.idleAt = env.now(); }
     return true;
   }
@@ -372,7 +372,8 @@ function makeVote(env) {
       } else if (!st.t0 && st.ph === 'mode' && st.q.length && now - st.idleAt >= T_IDLE) {   // nobody picks a mode: the simple one
         st.modeWin = 'kill'; st.ph = 'ready'; st.readyAt = now + T_READY;
       }
-    } else if (st.ph === 'ready' && now >= st.readyAt) {
+    }
+    if (st.ph === 'ready' && now >= st.readyAt) {                                    // (no countdown: the round starts in the same tick)
       let ids = st.q.slice();
       let mode = st.modeWin;
       if (!ids.length) { reset(); return; }

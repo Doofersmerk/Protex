@@ -10,7 +10,7 @@ server needs no keys or accounts.
 | `server.js` | Rooms, room codes, players, pose relay, validation, reconnection, **the lift (one per room)**, **the voting hall vote and rounds**, static hosting of `protex.html` |
 | `protex.html` | The game (a copy of your project file; re-copy it after every game change) |
 | `test_server.js` | 65 automated protocol checks using real WebSocket clients, 28 of them for the lift (`npm test`; it takes about 90 seconds because it waits for real rides) |
-| `test_vote.js` | 23 checks for the voting hall (queue, 20 s timer, map and mode vote, 1 MONSTER needs 2, rounds); runs with `VOTE_SCALE=0.1` on its own port |
+| `test_vote.js` | 23 checks for the voting hall (queue, 12 s map timer, 8 s mode timer, map and mode vote, 1 MONSTER needs 2, rounds); runs with `VOTE_SCALE=0.1` on its own port |
 | `package.json` | `npm start` shortcut |
 
 ## 1. Install
@@ -54,7 +54,7 @@ To host the page elsewhere, add `?server=wss://your-server.example.com` to the p
 | `TICK_HZ` | 15 | Snapshots sent per second (5–30) |
 | `ALLOWED_ORIGINS` | any | Comma list of page origins allowed to connect, e.g. `https://my-game.example.com` |
 | `GAME_FILE` | ./protex.html | Game page to serve |
-| `VOTE_SCALE` | 1 | Multiplies every voting-hall timer (20 s vote, 6 s countdown, 40 s idle, round caps). Only for testing, e.g. `0.1` |
+| `VOTE_SCALE` | 1 | Multiplies every voting-hall timer (12 s map vote, 8 s mode vote, 40 s idle, round caps). Only for testing, e.g. `0.1` |
 
 ## 6. Room codes
 The server creates a random code when someone hosts and nobody picks it. A code is deleted when the room becomes empty.
@@ -234,9 +234,9 @@ The big door under the PROTEX sign in the lobby **opens by itself** (two leaves 
 - **Lighting and effects:** the room is lit like a cabin at night. While you are inside the room light is dimmed and warmed (it fades in as you step through the door and is put back exactly when you leave or a round starts). The fireplace gives a flickering orange light and a glow on the floor, the tree and a lamp add their own warm lights, every bulb has a soft halo, sparks rise from the fire and dust drifts in the warm air. It is only drawn while you are near it or inside.
 - **Monster form is locked** from the moment you walk in (you are turned back into a fox) and **comes back when you walk out** (F / X / the VR gesture say so in a toast while inside).
 - **Queue:** everybody standing in the hall is in the queue, in the order they walked in. The QUEUE board shows the order, who has voted and your own place; the hall status board shows the phase.
-- **Step 1, vote for a map:** BACKROOMS, POOL ROOMS or FACTORY. Each has a plinth with a snow-globe and a big VOTE button (touch it with a hand in VR; click it on a computer). Press the same button again to take your vote back. **The first vote starts a 20 s timer** (the round timer ornament above the room counts down); when it ends the map with the most votes wins (a tie is drawn at random).
-- **Step 2, vote for a mode:** **KILL THE NPCS** or **1 MONSTER** (1 MONSTER needs at least **2 players in the hall**; it is greyed out otherwise). The first mode vote starts its own 20 s timer. If nobody votes for 40 s, KILL THE NPCS is used. A 6 s countdown follows.
-- Anybody who walks out takes their vote with them; an empty hall starts over. People who walk in after the countdown wait for the next round.
+- **Step 1, vote for a map:** BACKROOMS, POOL ROOMS or FACTORY. Each has a plinth with a snow-globe and a big VOTE button (touch it with a hand in VR; click it on a computer). Press the same button again to take your vote back. **The first vote starts a 12 s timer** (the round timer ornament above the room counts down); when it ends the map with the most votes wins (a tie is drawn at random).
+- **Step 2, vote for a mode:** **KILL THE NPCS** or **1 MONSTER** (1 MONSTER needs at least **2 players in the hall**; it is greyed out otherwise). The first mode vote starts its own **8 s** timer. If nobody votes for 40 s, KILL THE NPCS is used. **The round starts the instant the mode vote ends** (there is no countdown any more).
+- Anybody who walks out takes their vote with them; an empty hall starts over. People who walk in after the round has started wait for the next round.
 - **KILL THE NPCS:** everybody in the round is a monster on the chosen map, hunting the 8 AI foxes (on your own screen). First to kill them all ends the round (6 min limit).
 - **1 MONSTER:** the server picks one of the players to be the monster; the others stay foxes. Dead foxes stay dead; the monster wins when all foxes are dead, the foxes win after 4 min. No AI foxes.
 - The lift is off for the people in a round. When the round ends everybody is returned to the hall as a fox.
@@ -249,6 +249,8 @@ Gravity is now 1.08 times 9.8 m/s² (it was 0.9), 20 % stronger. Falls are quick
 ## Validation and limits
 Messages over 8 KB are refused; head speed above 40 m/s is clamped; hands are held within 2.2 m of the head; positions are limited to ±300 m; idle sockets are closed after 45 s;
 names are sanitised; one room per connection.
+
+**Faster voting:** the map vote now lasts **12 s** (it was 20 s) and the mode vote **8 s** (it was 20 s), and the round starts the moment the mode vote ends (the 6 s "GET READY" countdown is gone). This changes `server.js` (the vote engine), so a hosted room needs the new `server.js` deployed; the page has the same engine for playing alone.
 
 ## Not yet synced (ready to add)
 Monsters, objectives and doors are not synced between players yet (the elevator is: the server runs it). Remote players are visual avatars only (they do not collide). The server's `room.phase` and event messages are the place to add them.
