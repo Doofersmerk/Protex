@@ -304,7 +304,7 @@ setInterval(function () {
 
 /* ------------------------------------------------------------------ the voting hall (north of the lobby): the queue, the votes and the rounds */
 const VOTE_SCALE = Math.max(0.02, Math.min(1, +process.env.VOTE_SCALE || 1));   // (tests shorten every timer with this)
-const HALL = { x0: -11.6, x1: 11.6, z0: -28.6, z1: -10.25, y0: -2, y1: 8 };     // a head inside this box is in the hall (and in the queue)
+const HALL = { x0: -7.1, x1: 7.1, z0: -23.1, z1: -10.25, y0: -2, y1: 8 };     // a head inside this box is in the hall (and in the queue)
 const ROUND_CAP = { kill: 360000, mon: 240000 };
 /* ---- VOTE ENGINE (the same code runs in the server for a room and in the page when you play alone) ----
    Players standing in the voting hall form a queue (in the order they walked in). The map vote waits for the first vote; that
