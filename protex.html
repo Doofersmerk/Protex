@@ -8562,7 +8562,7 @@ window.PX_LOAD = (function () {
       release: release,
       // desktop: the paw has reached the fox it was aimed at
       grabKey: function (key, slot) {
-        if (!Mon.mon || hold || Hold.active) return false;
+        if (!Mon.mon || hold || Hold.active || Carry.has(slot)) return false;
         const h = handBySlot(slot), t = byKey(key);
         if (!h || !t) return false;
         mh.copy(h.mesh.position).add(rig.position);
@@ -8596,7 +8596,7 @@ window.PX_LOAD = (function () {
           pk[slot] = Math.max(fwd, pk[slot] * Math.exp(-dt / 0.12));                 // (the best of the last moments: you let go as the thrust ends)
           if (!sq) { gripT[slot] = 0; noGrab[slot] = false; } else gripT[slot] += dt;
           // a squeeze (grip, with or without the trigger: a full fist) grabs when the paw is next to a fox and not mid-thrust, so a punch comes first
-          if (sq && !hold && !noGrab[slot] && gripT[slot] > 0.15 && pv[slot].length() < 1.5 && !Hold.active && h.mesh.visible) {
+          if (sq && !hold && !noGrab[slot] && gripT[slot] > 0.15 && pv[slot].length() < 1.5 && !Hold.active && h.mesh.visible && !Carry.has(slot)) {   // (a paw with a severed limb in it cannot also take a fox)
             mh.copy(h.mesh.position).add(rig.position);
             const t = nearest(mh, 0.6 * Mon.k * rageM());
             if (t) grab(slot, t);
@@ -8986,7 +8986,7 @@ window.PX_LOAD = (function () {
         if (!vic || !fh || !gp || !fh.mesh.visible) { endPull(); sqP = sq; return; }
         pP.copy(fh.mesh.position).add(rig.position);                       // the free paw, in the world
         if (!pull.on) {
-          if (sq && !sqP && cool <= 0) startPull(vic, fs);
+          if (sq && !sqP && cool <= 0 && !Carry.has(fs)) startPull(vic, fs);
         } else if (!sq || (pull.av !== vic.av) || (pull.kind === 1 && vic.la) || (pull.kind === 2 && vic.ra) || (pull.kind === 3 && (vic.hd || vic.dead))) {
           endPull();                                                       // let go (it snaps back), or the limb is already gone
         } else {
@@ -9086,7 +9086,7 @@ window.PX_LOAD = (function () {
       },
       // computer: the paw has reached the piece G asked for
       grab: function (part, slot) {
-        if (held[slot] || Hold.active || Rag.state || Rip.lost(slot)) return false;
+        if (held[slot] || Hold.active || Rag.state || Rip.lost(slot) || (Grab.holding() && Grab.hand() === slot)) return false;
         const at = pawAt(slot, pw); if (!at) return false;
         const f = Gore.nearPart(at.x, at.y, at.z, 0.8 * Math.max(1, Mon.k));
         return pick(slot, f);
