@@ -2588,7 +2588,8 @@ window.PX_LOAD = (function () {
       box(x, 0.93, z + 0.2, 0.26, 0.07, 0.06, 0xf4f0e6);                                                       // moustache
       sph(x - 0.07, 1.12, z + 0.14, 0.05, 0x101010); sph(x + 0.07, 1.12, z + 0.14, 0.05, 0x101010);
       cyl(x, 1.4, z, 0.3, 0.45, 0x1a1a1a); cyl(x, 1.18, z, 0.36, 0.04, 0x1a1a1a); box(x, 1.5, z + 0.15, 0.1, 0.12, 0.02, 0xc9a24a); sph(x, 1.66, z, 0.1, 0xc8202c);
-      c.solidBox(x, 0.9, z, 0.6, 1.8, 0.45);
+      c.solidBox(x, 0.5, z, 0.8, 1.0, 0.34);                                                               // legs, coat and arms
+      c.solidBox(x, 1.33, z, 0.34, 0.66, 0.34);                                                            // head and hat (1.0 to 1.66 m)
     });
     // coat bench left of the door
     box(-4.8, 0.42, ZS - 0.4, 2.2, 0.08, 0.5, 0x5e2a1c, true); box(-4.8, 0.2, ZS - 0.4, 2.0, 0.4, 0.44, 0x3a1a10);
@@ -2895,8 +2896,8 @@ window.PX_LOAD = (function () {
     c.solidBox(-2.12, 1.95, -11.1, 0.24, 3.9, 0.2); c.solidBox(2.12, 1.95, -11.1, 0.24, 3.9, 0.2);   // the wooden trim either side of the doorway
     c.solidBox(-6.2, 2.55, -11.95, 0.56, 0.5, 0.66);                                   // the top of the grandfather clock
     c.solidBox(5.1, 1.12, -11.55, 0.5, 0.64, 0.4); c.solidBox(3.9, 0.98, -11.65, 0.34, 0.36, 0.34);   // the things standing on the table by the door
-    c.solidBox(0, 2.875, -16.0, 1.2, 0.95, 1.2); c.solidBox(0, 3.925, -16.0, 0.84, 1.15, 0.84);       // the upper tiers of the tree (the low solid stopped at 2.4 m)
-    c.solidBox(0, 4.2, -19.9, 1.9, 0.9, 1.9);                                          // the chandelier
+    c.solidBox(0, 2.65, -16.0, 1.0, 0.5, 1.0); c.solidBox(0, 3.0, -16.0, 1.2, 0.8, 1.2); c.solidBox(0, 3.6, -16.0, 0.8, 0.5, 0.8); c.solidBox(0, 4.175, -16.0, 0.44, 0.65, 0.44);   // the upper tiers of the tree, tier by tier (the low solid stopped at 2.4 m)
+    c.solidBox(-0.75, 4.2, -19.9, 0.4, 0.9, 1.9); c.solidBox(0.75, 4.2, -19.9, 0.4, 0.9, 1.9); c.solidBox(0, 4.2, -20.65, 1.1, 0.9, 0.4); c.solidBox(0, 4.2, -19.15, 1.1, 0.9, 0.4);   // the chandelier: its ring, open in the middle
     [-12.8, -15.2, -17.6, -20.0].forEach(function (bz) { c.solidBox(0, 5.03, bz, 2 * HX, 0.34, 0.42); });   // the ceiling's cross beams
     /* ---- build the instanced props ---- */
     bBox.build(root); bCyl.build(root); bSph.build(root); bCone.build(root); bConeS.build(root); bBeam.build(ceil);

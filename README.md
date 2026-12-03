@@ -258,5 +258,7 @@ names are sanitised; one room per connection.
 
 **Voting hall hitboxes:** the props in the hall that had no collision are solid now: the **armchair** in the north-west corner (seat, both arms and the back), the whole **bookshelf** (it was only its two side panels), the **bench** by the door (its body, not just the top of the seat), the wooden **trim** either side of the doorway, the **top of the grandfather clock**, the **jar and lamp on the table** by the door, the **upper tiers of the Christmas tree** (the old solid stopped at 2.4 m), the **chandelier** and the ceiling's **cross beams**. The doorway, the runner, the front of every vote plinth and the middle of the hall stay open (`pw_hallhit.js` checks all of it). `server.js` did not change for this.
 
+**Hall hitboxes trimmed:** the two **nutcrackers** by the door had one tall block (1.8 m high and a flat top); they now follow the figure: a body block (0.8 m wide, 1.0 m high: legs, coat and arms) and a narrow head-and-hat column up to 1.66 m. The **chandelier**'s hitbox is now its ring (open in the middle) and the **tree's upper tiers** are stepped to the shape of the tiers, instead of plain blocks. `server.js` did not change.
+
 ## Not yet synced (ready to add)
 Monsters, objectives and doors are not synced between players yet (the elevator is: the server runs it). Remote players are visual avatars only (they do not collide). The server's `room.phase` and event messages are the place to add them.
