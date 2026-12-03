@@ -1600,30 +1600,34 @@ window.PX_LOAD = (function () {
       }
       /* ---- door details (all non-solid and set clear of the surfaces beneath them) ---- */
       if (s.kind === 'blast') {
-        // rivet columns down both leaves, skipping the cross bars at y 0.55 / 1.6 / 2.7
+        // every detail is fixed to its leaf (a child of the leaf mesh), so it slides with the leaf instead of hanging in the doorway
         [-1, 1].forEach(function (lf) {
-          [0.18, 1.82].forEach(function (aa) {
+          const l = HALLDOOR.leaves.filter(function (q) { return q.sd === lf; })[0];
+          const bp = new c.Batch(c.unitBox, bProps.mat), bk = new c.Batch(c.unitBox, bBlack.mat), br = new c.Batch(c.unitBox, bRed.mat), bt = new c.Batch(c.unitBox, bTape.mat);
+          const lp = function (B, a, y, d, along, up, thick, col) {
+            const cx = F.p.x + F.t.x * a + F.n.x * d, cz = F.p.z + F.t.z * a + F.n.z * d;
+            B.add(cx - l.x0, y - s.h / 2, cz - HALLDOOR.z, F.ns ? along : thick, up, F.ns ? thick : along, col === undefined ? null : { c: col });
+          };
+          [0.18, 1.82].forEach(function (aa) {                                       // rivet columns, skipping the cross bars at y 0.55 / 1.6 / 2.7
             for (let yy = 0.95; yy < 3.6; yy += 0.4) {
               if (Math.abs(yy - 0.55) < 0.16 || Math.abs(yy - 1.6) < 0.16 || Math.abs(yy - 2.7) < 0.16) continue;
-              put(bProps, F, lf * aa, yy, 0.245, 0.07, 0.07, 0.05, 0x7a8288, false);
+              lp(bp, lf * aa, yy, 0.245, 0.07, 0.07, 0.05, 0x7a8288);
             }
           });
-          // hinge knuckles on the outer edge
-          [0.4, 1.9, 3.4].forEach(function (yy) { put(bProps, F, lf * 1.94, yy, 0.26, 0.1, 0.3, 0.08, 0x1c2022, false); });
-          // lock wheel: hub plate, spokes and rim bars
-          put(bProps, F, lf * 0.42, 1.1, 0.245, 0.34, 0.34, 0.05, 0x59606a, false);
-          put(bProps, F, lf * 0.42, 1.1, 0.31, 0.3, 0.04, 0.08, 0x8a8f94, false);
-          put(bProps, F, lf * 0.42, 1.1, 0.31, 0.04, 0.3, 0.08, 0x8a8f94, false);
-          put(bProps, F, lf * 0.42, 1.1, 0.35, 0.07, 0.07, 0.03, 0xb0b5b8, false);
+          [0.4, 1.9, 3.4].forEach(function (yy) { lp(bp, lf * 1.94, yy, 0.26, 0.1, 0.3, 0.08, 0x1c2022); });   // hinge knuckles on the outer edge
+          lp(bp, lf * 0.42, 1.1, 0.245, 0.34, 0.34, 0.05, 0x59606a);                  // lock wheel: hub plate, spokes and rim bars
+          lp(bp, lf * 0.42, 1.1, 0.31, 0.3, 0.04, 0.08, 0x8a8f94);
+          lp(bp, lf * 0.42, 1.1, 0.31, 0.04, 0.3, 0.08, 0x8a8f94);
+          lp(bp, lf * 0.42, 1.1, 0.35, 0.07, 0.07, 0.03, 0xb0b5b8);
+          lp(bp, lf * 0.94, 0.12, 0.235, 1.8, 0.24, 0.03, 0x1e2326);                  // kick plate (one half on each leaf)
+          if (lf === 1) {                                                             // pressure gauge on the right leaf
+            lp(bk, 1.4, 2.1, 0.245, 0.24, 0.24, 0.04); lp(bp, 1.4, 2.1, 0.275, 0.28, 0.28, 0.02, 0x59606a);
+            lp(bk, 1.4, 2.1, 0.292, 0.2, 0.2, 0.012); lp(br, 1.4, 2.13, 0.3, 0.02, 0.09, 0.012);
+          } else {                                                                    // stencilled warning plate on the left leaf
+            lp(bp, -1.4, 2.1, 0.245, 0.3, 0.2, 0.04, 0x59606a); lp(bt, -1.4, 2.1, 0.272, 0.26, 0.04, 0.012); lp(bt, -1.4, 2.0, 0.272, 0.26, 0.04, 0.012);
+          }
+          [bp, bk, br, bt].forEach(function (B) { B.build(l.m); });
         });
-        put(bProps, F, 0, 0.12, 0.235, 3.7, 0.24, 0.03, 0x1e2326, false);          // kick plate
-        put(bBlack, F, 1.4, 2.1, 0.245, 0.24, 0.24, 0.04, undefined, false);        // pressure gauge face
-        put(bProps, F, 1.4, 2.1, 0.275, 0.28, 0.28, 0.02, 0x59606a, false);
-        put(bBlack, F, 1.4, 2.1, 0.292, 0.2, 0.2, 0.012, undefined, false);
-        put(bRed, F, 1.4, 2.13, 0.3, 0.02, 0.09, 0.012, undefined, false);          // gauge needle
-        put(bProps, F, -1.4, 2.1, 0.245, 0.3, 0.2, 0.04, 0x59606a, false);          // stencilled warning plate
-        put(bTape, F, -1.4, 2.1, 0.272, 0.26, 0.04, 0.012, undefined, false);
-        put(bTape, F, -1.4, 2.0, 0.272, 0.26, 0.04, 0.012, undefined, false);
       } else if (s.kind === 'single') {
         // window frame
         put(bProps, F, 0, 2.14, 0.22, 0.6, 0.05, 0.04, 0x59606a, false);
