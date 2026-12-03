@@ -1,0 +1,96 @@
+// Voting hall: queue, 20 s vote timer, map winner, mode vote, 1 MONSTER needing two players, round and its end.
+// Run: node test_vote.js   (the server is started with VOTE_SCALE=0.1, so every timer is a tenth of its real length)
+const { spawn } = require('child_process');
+const PORT = 18081;
+const srv = spawn(process.execPath, ['server.js'], { env: Object.assign({}, process.env, { PORT: String(PORT), MAX_PLAYERS: '4', VOTE_SCALE: '0.1' }), cwd: __dirname });
+let out = ''; srv.stdout.on('data', d => out += d); srv.stderr.on('data', d => out += d);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let pass = 0, fail = 0;
+function ok(c, msg) { if (c) { pass++; console.log('  ok   ' + msg); } else { fail++; console.log('  FAIL ' + msg); } }
+function client(name) {
+  const c = { name, msgs: [], ws: new WebSocket('ws://127.0.0.1:' + PORT), open: null, pos: [0, 1.2, 5], flags: 0 };
+  c.open = new Promise(r => c.ws.addEventListener('open', r));
+  c.ws.addEventListener('message', e => c.msgs.push(JSON.parse(e.data)));
+  c.send = o => c.ws.send(JSON.stringify(o));
+  c.last = t => { for (let i = c.msgs.length - 1; i >= 0; i--) if (c.msgs[i].t === t) return c.msgs[i]; return null; };
+  c.all = t => c.msgs.filter(m => m.t === t);
+  c.clear = () => { c.msgs.length = 0; };
+  c.at = (x, y, z, f) => { c.pos = [x, y, z]; c.flags = f || 0; c.pose(); };
+  c.pose = () => { const a = new Array(33).fill(0); a[0] = c.pos[0]; a[1] = c.pos[1]; a[2] = c.pos[2]; a[6] = 1; a[13] = 1; a[20] = 1; a[7] = c.pos[0] - 0.3; a[8] = c.pos[1] - 0.3; a[9] = c.pos[2] - 0.3; a[14] = c.pos[0] + 0.3; a[15] = c.pos[1] - 0.3; a[16] = c.pos[2] - 0.3; a[29] = c.flags | 16; c.send({ t: 'st', s: a }); };
+  return c;
+}
+(async () => {
+  await sleep(600);
+  const A = client('ALPHA'), B = client('BRAVO'), C = client('CHARLIE');
+  await Promise.all([A.open, B.open, C.open]);
+  A.send({ t: 'host', name: 'ALPHA' }); await sleep(150);
+  const code = A.last('joined').code, ida = A.last('joined').id;
+  B.send({ t: 'join', name: 'BRAVO', code }); C.send({ t: 'join', name: 'CHARLIE', code }); await sleep(200);
+  const idb = B.last('joined').id, idc = C.last('joined').id;
+  ok(A.last('vote') && A.last('vote').ph === 'map', 'a joiner gets the vote state (phase map)');
+  A.at(0, 1.2, 5); B.at(0, 1.2, 6); C.at(2, 1.2, 5); await sleep(400);
+  ok(A.last('vote').q.length === 0, 'nobody in the lobby: queue is empty');
+  // votes from outside the hall are ignored
+  A.send({ t: 'vote', k: 'map', v: 'br' }); await sleep(300);
+  ok(!A.last('vote').v[ida], 'a vote from the lobby is ignored');
+  // A walks in, then B: queue order
+  A.at(0, 1.2, -15); await sleep(400);
+  B.at(1, 1.2, -16); await sleep(400);
+  ok(JSON.stringify(A.last('vote').q) === JSON.stringify([ida, idb]), 'queue lists players in the order they walked in');
+  ok(A.last('vote').can === true, '1 MONSTER is available with two in the hall');
+  // mode vote before map vote is refused
+  A.send({ t: 'vote', k: 'mode', v: 'kill' }); await sleep(300);
+  ok(!A.last('vote').v[ida] || !A.last('vote').v[ida][1], 'mode votes are refused during the map vote');
+  ok(A.last('vote').rem === 0, 'no timer until somebody votes');
+  A.send({ t: 'vote', k: 'map', v: 'fac' }); await sleep(300);
+  let v = A.last('vote');
+  ok(v.rem > 0 && v.rem <= 20000, 'first vote starts the timer (' + v.rem + ' ms)');
+  B.send({ t: 'vote', k: 'map', v: 'pool' }); await sleep(100);
+  B.send({ t: 'vote', k: 'map', v: 'fac' }); await sleep(300);
+  v = B.last('vote');
+  ok(v.v[ida][0] === 'fac' && v.v[idb][0] === 'fac', 'both votes are counted');
+  // C walks in and out: leaving removes the vote
+  C.at(-2, 1.2, -14); await sleep(400);
+  C.send({ t: 'vote', k: 'map', v: 'br' }); await sleep(300);
+  ok(C.last('vote').v[idc][0] === 'br', 'third player votes');
+  C.at(2, 1.2, 5); await sleep(450);
+  ok(!A.last('vote').v[idc], 'a player who leaves the hall takes their vote with them');
+  await sleep(2000);
+  v = A.last('vote');
+  ok(v.ph === 'mode' && v.mapWin === 'fac', 'after the timer the most-voted map wins (' + v.ph + ' ' + v.mapWin + ')');
+  // modes
+  A.send({ t: 'vote', k: 'mode', v: 'mon' }); await sleep(300);
+  v = A.last('vote');
+  ok(v.rem > 0, 'the first mode vote starts its own timer');
+  B.send({ t: 'vote', k: 'mode', v: 'mon' }); await sleep(2300);
+  v = A.last('vote');
+  ok(v.ph === 'ready' && v.modeWin === 'mon', 'mode picked: 1 MONSTER (' + v.ph + ' ' + v.modeWin + ')');
+  await sleep(1000);
+  const r = A.last('round');
+  ok(r && r.map === 'fac' && r.mode === 'mon' && r.ids.length === 2 && (r.mon === ida || r.mon === idb), 'round starts with the map, the mode and one monster chosen among the queue');
+  ok(B.last('round') && !C.last('round') === false, 'everybody gets the round message');
+  // the round: foxes all dead -> monster wins
+  const mon = r.mon === ida ? A : B, fox = r.mon === ida ? B : A;
+  mon.at(150, 0, 0, 32); fox.at(150, 0, 3); await sleep(800);
+  ok(!A.last('roundend'), 'round keeps going while the fox lives');
+  fox.at(150, 0.1, 3, 128); await sleep(1500);
+  const e = A.last('roundend');
+  ok(e && e.why === 'monster' && e.who === r.mon, 'monster wins when every fox is dead (' + (e && e.why) + ')');
+  ok(A.last('vote').ph === 'map', 'after the round the vote starts over');
+  // solo: 1 MONSTER cannot win with one player
+  A.at(0, 1.2, -15); B.at(0, 1.2, 5); await sleep(500);
+  ok(A.last('vote').can === false, '1 MONSTER is not available with one player in the hall');
+  A.send({ t: 'vote', k: 'map', v: 'br' }); await sleep(2400);
+  A.send({ t: 'vote', k: 'mode', v: 'mon' }); await sleep(300);
+  v = A.last('vote');
+  ok(!v.v[ida] || !v.v[ida][1], 'a vote for 1 MONSTER is refused with one player');
+  A.send({ t: 'vote', k: 'mode', v: 'kill' }); await sleep(2500);
+  await sleep(1000);
+  const r2 = A.last('round');
+  ok(r2 && r2.mode === 'kill' && r2.map === 'br' && r2.ids.length === 1 && r2.mon === 0, 'KILL THE NPCS round starts (' + JSON.stringify(r2) + ')');
+  A.at(56, 0, -1); await sleep(300);
+  A.send({ t: 'npcdone' }); await sleep(300);
+  ok(A.last('roundend') && A.last('roundend').why === 'npcs' && A.last('roundend').who === ida, 'first player to clear the NPCs ends the round');
+  console.log('\n' + pass + ' passed, ' + fail + ' failed');
+  srv.kill(); process.exit(fail ? 1 : 0);
+})();

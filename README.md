@@ -7,9 +7,10 @@ server needs no keys or accounts.
 ## Files
 | File | What it is |
 |---|---|
-| `server.js` | Rooms, room codes, players, pose relay, validation, reconnection, **the lift (one per room)**, static hosting of `protex.html` |
+| `server.js` | Rooms, room codes, players, pose relay, validation, reconnection, **the lift (one per room)**, **the voting hall vote and rounds**, static hosting of `protex.html` |
 | `protex.html` | The game (a copy of your project file; re-copy it after every game change) |
 | `test_server.js` | 65 automated protocol checks using real WebSocket clients, 28 of them for the lift (`npm test`; it takes about 90 seconds because it waits for real rides) |
+| `test_vote.js` | 23 checks for the voting hall (queue, 20 s timer, map and mode vote, 1 MONSTER needs 2, rounds); runs with `VOTE_SCALE=0.1` on its own port |
 | `package.json` | `npm start` shortcut |
 
 ## 1. Install
@@ -53,6 +54,7 @@ To host the page elsewhere, add `?server=wss://your-server.example.com` to the p
 | `TICK_HZ` | 15 | Snapshots sent per second (5–30) |
 | `ALLOWED_ORIGINS` | any | Comma list of page origins allowed to connect, e.g. `https://my-game.example.com` |
 | `GAME_FILE` | ./protex.html | Game page to serve |
+| `VOTE_SCALE` | 1 | Multiplies every voting-hall timer (20 s vote, 6 s countdown, 40 s idle, round caps). Only for testing, e.g. `0.1` |
 
 ## 6. Room codes
 The server creates a random code when someone hosts and nobody picks it. A code is deleted when the room becomes empty.
@@ -199,6 +201,19 @@ Falling through the bottom of any pit drops you out of the ceiling of the Poolro
 Eight AI foxes (BOT ONE to BOT EIGHT) wander the Backrooms so the grab can be tried alone: two start near the arrival point and the others further out (about 8 to 20 m, 14 to 26 m, 20 to 34 m, 26 to 42 m, 34 to 52 m and 40 to 60 m away), so they are spread over the bigger maze. They run on each player's own screen (they are not shared), only exist inside the Backrooms, and can be grabbed, thrown, punched and torn apart like any fox.
 **They keep off the pits** (next section): a fox on the ground treats a pit's edge like a wall, none starts beside one, and one that is flung or carried over a pit and let go comes down on the ledge it last stood on.
 **A fox with both arms torn off cannot walk** (it has nothing to swing): it stands where it is until it bleeds out after 15 s (one arm gone does not stop it). It can still be pushed, grabbed, thrown and punched.
+
+### The voting hall (Christmas lounge behind the lobby door)
+The big door under the PROTEX sign in the lobby now **opens by itself** (two leaves slide apart, a lamp turns from red to green) when you or another player walk up to it, and leads into a Christmas-themed **VOTING HALL**: a bit smaller than the lobby, with a decorated tree, fireplace, garlands, candles, windows with falling snow, presents, a cocoa table and a stanchion queue lane. It is only drawn while you are near it or inside.
+- **Monster form is locked** from the moment you walk in (you are turned back into a fox) and **comes back when you walk out** (F / X / the VR gesture say so in a toast while inside).
+- **Queue:** everybody standing in the hall is in the queue, in the order they walked in. The QUEUE board shows the order, who has voted and your own place; the hall status board shows the phase.
+- **Step 1, vote for a map:** BACKROOMS, POOL ROOMS or FACTORY. Each has a plinth with a snow-globe and a big VOTE button (touch it with a hand in VR; click it on a computer). Press the same button again to take your vote back. **The first vote starts a 20 s timer** (the round timer ornament above the room counts down); when it ends the map with the most votes wins (a tie is drawn at random).
+- **Step 2, vote for a mode:** **KILL THE NPCS** or **1 MONSTER** (1 MONSTER needs at least **2 players in the hall**; it is greyed out otherwise). The first mode vote starts its own 20 s timer. If nobody votes for 40 s, KILL THE NPCS is used. A 6 s countdown follows.
+- Anybody who walks out takes their vote with them; an empty hall starts over. People who walk in after the countdown wait for the next round.
+- **KILL THE NPCS:** everybody in the round is a monster on the chosen map, hunting the 8 AI foxes (on your own screen). First to kill them all ends the round (6 min limit).
+- **1 MONSTER:** the server picks one of the players to be the monster; the others stay foxes. Dead foxes stay dead; the monster wins when all foxes are dead, the foxes win after 4 min. No AI foxes.
+- The lift is off for the people in a round. When the round ends everybody is returned to the hall as a fox.
+- **Online** the server runs the vote (`makeVote` in `server.js`, the same engine the page uses on its own when you play alone). Messages: client -> server `{t:'vote',k:'map'|'mode',v}` and `{t:'npcdone'}`; server -> client `vote` (snapshot: `ph, rem, q, v, mapWin, modeWin, can, round`), `round {map,mode,ids,mon,el}` and `roundend {why,who,map,mode,mon}`. **After updating you must redeploy the server** (`server.js` changed); alone/offline the page runs the same vote locally.
+- Tests: `node test_vote.js` (server only, 23 checks).
 
 ## Gravity
 Gravity is now 1.08 times 9.8 m/s² (it was 0.9), 20 % stronger. Falls are quicker and jumps are a little lower; nothing else about movement or climbing was changed.

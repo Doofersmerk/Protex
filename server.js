@@ -198,6 +198,8 @@ function welcome(p) {
   p.room.players.forEach(function (q) { if (q.state && q.id !== p.id) all[q.id] = q.state; });
   if (Object.keys(all).length) p.conn.send({ t: 'snap', p: all });
   p.conn.send(liftMsg(p.room.lift, true));
+  p.conn.send(p.room.vote.snap());
+  if (p.room.vote.st.round) p.conn.send(roundMsg(p.room));
 }
 
 function removePlayer(p, reason) {
@@ -299,6 +301,166 @@ setInterval(function () {
   });
 }, 50);
 
+
+/* ------------------------------------------------------------------ the voting hall (north of the lobby): the queue, the votes and the rounds */
+const VOTE_SCALE = Math.max(0.02, Math.min(1, +process.env.VOTE_SCALE || 1));   // (tests shorten every timer with this)
+const HALL = { x0: -11.6, x1: 11.6, z0: -28.6, z1: -10.25, y0: -2, y1: 8 };     // a head inside this box is in the hall (and in the queue)
+const ROUND_CAP = { kill: 360000, mon: 240000 };
+/* ---- VOTE ENGINE (the same code runs in the server for a room and in the page when you play alone) ----
+   Players standing in the voting hall form a queue (in the order they walked in). The map vote waits for the first vote; that
+   starts a 20 s timer; the most-voted map wins (a tie is drawn at random). Then the two game modes are offered (KILL THE NPCS and
+   1 MONSTER; 1 MONSTER needs at least two players in the hall). The first mode vote starts its own 20 s timer. A short countdown
+   and the round starts for everybody who is in the hall at that moment. */
+function makeVote(env) {
+  const S = env.scale || 1;
+  const T_VOTE = 20000 * S, T_IDLE = 40000 * S, T_READY = 6000 * S;
+  const MAPS = ['br', 'pool', 'fac'], MODES = ['kill', 'mon'];
+  const st = { ph: 'map', t0: 0, dur: 0, votes: {}, q: [], mapWin: null, modeWin: null, readyAt: 0, idleAt: 0, round: null, seq: 0 };
+  let lastSig = '';
+  function reset() { st.ph = 'map'; st.t0 = 0; st.dur = 0; st.votes = {}; st.mapWin = null; st.modeWin = null; st.readyAt = 0; st.idleAt = 0; st.round = null; }
+  function kindOf() { return st.ph === 'map' ? 'map' : st.ph === 'mode' ? 'mode' : null; }
+  function voted(kind) { let n = 0; for (const id in st.votes) if (st.votes[id][kind]) n++; return n; }
+  function tally(kind) {
+    const opts = kind === 'map' ? MAPS : MODES, c = {};
+    opts.forEach(function (o) { c[o] = 0; });
+    for (const id in st.votes) { const v = st.votes[id][kind]; if (v && c[v] !== undefined) c[v]++; }
+    return c;
+  }
+  function pick(kind) {
+    const c = tally(kind), opts = kind === 'map' ? MAPS : MODES;
+    let best = -1, top = [];
+    opts.forEach(function (o) { if (c[o] > best) { best = c[o]; top = [o]; } else if (c[o] === best) top.push(o); });
+    return top[Math.floor(env.rand() * top.length) % top.length];
+  }
+  function setQueue(ids) {
+    const same = ids.length === st.q.length && ids.every(function (v, i) { return v === st.q[i]; });
+    if (same) return;
+    st.q = ids.slice();
+    const set = {};
+    ids.forEach(function (i) { set[i] = true; });
+    for (const id in st.votes) if (!set[id]) delete st.votes[id];                 // somebody who walks out takes their vote with them
+    if (st.ph === 'round') return;
+    if (!ids.length && st.ph !== 'ready') { reset(); return; }                      // an empty hall starts over
+    const k = kindOf();
+    if (k && st.t0 && !voted(k)) { st.t0 = 0; st.dur = 0; st.idleAt = env.now(); }  // the last vote left: the timer waits for the next one
+    if (st.ph === 'mode' && st.modeWin === null && ids.length < 2) { for (const id in st.votes) if (st.votes[id].mode === 'mon') delete st.votes[id].mode; }
+  }
+  function vote(id, kind, val) {
+    if (st.ph === 'round' || st.ph === 'ready') return false;
+    if (kind !== kindOf()) return false;
+    if (st.q.indexOf(id) < 0) return false;
+    if ((kind === 'map' ? MAPS : MODES).indexOf(val) < 0) return false;
+    if (kind === 'mode' && val === 'mon' && st.q.length < 2) return false;           // 1 MONSTER needs two
+    const v = st.votes[id] || (st.votes[id] = {});
+    if (v[kind] === val) delete v[kind]; else v[kind] = val;                          // pressing the same button again takes the vote back
+    if (!st.t0 && voted(kind)) { st.t0 = env.now(); st.dur = T_VOTE; }                // SOMEBODY voted: 20 s
+    else if (st.t0 && !voted(kind)) { st.t0 = 0; st.dur = 0; st.idleAt = env.now(); }
+    return true;
+  }
+  function tick() {
+    const now = env.now();
+    if (st.ph === 'map' || st.ph === 'mode') {
+      if (st.t0 && now - st.t0 >= st.dur) {
+        if (st.ph === 'map') {
+          st.mapWin = pick('map'); st.ph = 'mode'; st.t0 = 0; st.dur = 0; st.idleAt = now;
+          for (const id in st.votes) delete st.votes[id].mode;
+        } else {
+          let w = pick('mode');
+          if (w === 'mon' && st.q.length < 2) w = 'kill';
+          st.modeWin = w; st.ph = 'ready'; st.readyAt = now + T_READY; st.t0 = 0;
+        }
+      } else if (!st.t0 && st.ph === 'mode' && st.q.length && now - st.idleAt >= T_IDLE) {   // nobody picks a mode: the simple one
+        st.modeWin = 'kill'; st.ph = 'ready'; st.readyAt = now + T_READY;
+      }
+    } else if (st.ph === 'ready' && now >= st.readyAt) {
+      let ids = st.q.slice();
+      let mode = st.modeWin;
+      if (!ids.length) { reset(); return; }
+      if (mode === 'mon' && ids.length < 2) mode = 'kill';
+      const mon = mode === 'mon' ? ids[Math.floor(env.rand() * ids.length) % ids.length] : 0;
+      st.round = { map: st.mapWin, mode: mode, ids: ids, mon: mon, t0: now };
+      st.ph = 'round';
+      st.votes = {};
+      if (env.onRound) env.onRound(st.round);
+    }
+  }
+  function endRound(why, who) {
+    if (st.ph !== 'round') return;
+    const r = st.round;
+    reset();
+    st.idleAt = env.now();
+    if (env.onEnd) env.onEnd({ why: why, who: who || 0, map: r.map, mode: r.mode, ids: r.ids, mon: r.mon });
+  }
+  function snap() {
+    const now = env.now();
+    const v = {};
+    for (const id in st.votes) v[id] = [st.votes[id].map || '', st.votes[id].mode || ''];
+    let rem = 0;
+    if (st.ph === 'ready') rem = Math.max(0, st.readyAt - now);
+    else if (st.t0) rem = Math.max(0, st.dur - (now - st.t0));
+    return {
+      t: 'vote', ph: st.ph, rem: Math.round(rem / S), q: st.q.slice(), v: v, mapWin: st.mapWin, modeWin: st.modeWin,
+      can: st.q.length >= 2, round: st.round ? { map: st.round.map, mode: st.round.mode, ids: st.round.ids, mon: st.round.mon, el: Math.round((now - st.round.t0) / S) } : null
+    };
+  }
+  // true when a message is worth sending: something changed, or a running timer crossed into a new whole second
+  function changed() {
+    const s = snap();
+    const sig = [s.ph, Math.ceil(s.rem / 1000), s.q.join(','), JSON.stringify(s.v), s.mapWin, s.modeWin, s.round ? s.round.el >> 10 : ''].join('|');
+    if (sig === lastSig) return null;
+    lastSig = sig;
+    return s;
+  }
+  return { st: st, setQueue: setQueue, vote: vote, tick: tick, endRound: endRound, snap: snap, changed: changed, tally: tally, reset: reset, MAPS: MAPS, MODES: MODES };
+}
+
+function voteNew(room) {
+  const V = makeVote({
+    now: Date.now, rand: Math.random, scale: VOTE_SCALE,
+    onRound: function (r) { broadcast(room, roundMsg(room)); },
+    onEnd: function (e) { broadcast(room, { t: 'roundend', why: e.why, who: e.who, map: e.map, mode: e.mode, mon: e.mon }); }
+  });
+  return V;
+}
+function roundMsg(room) {
+  const r = room.vote.st.round;
+  return { t: 'round', map: r.map, mode: r.mode, ids: r.ids, mon: r.mon, el: Math.round((Date.now() - r.t0) / VOTE_SCALE) };
+}
+function inHall(p) {
+  const s = p.state;
+  return !!(p.conn && s && s[0] > HALL.x0 && s[0] < HALL.x1 && s[2] > HALL.z0 && s[2] < HALL.z1 && s[1] > HALL.y0 && s[1] < HALL.y1);
+}
+function inRound(p) {
+  const r = p.room.vote && p.room.vote.st.round;
+  return !!(r && r.ids.indexOf(p.id) >= 0);
+}
+function voteStep(room) {
+  const now = Date.now(), V = room.vote, ids = [];
+  room.players.forEach(function (p) {
+    if (inHall(p)) { if (!p.qAt) p.qAt = now; ids.push(p); } else p.qAt = 0;
+  });
+  ids.sort(function (a, b) { return a.qAt - b.qAt || a.id - b.id; });
+  V.setQueue(ids.map(function (p) { return p.id; }));
+  V.tick();
+  const r = V.st.round;
+  if (r) {                                                     // a round is on: is it over?
+    const el = now - r.t0;
+    const who = r.ids.map(function (i) { return room.players.get(i); }).filter(function (q) { return q && q.conn; });
+    if (!who.length) V.endRound('empty');
+    else if (el > ROUND_CAP[r.mode] * VOTE_SCALE) V.endRound('time', r.mode === 'mon' ? 'foxes' : 0);
+    else if (r.mode === 'mon') {
+      const mon = room.players.get(r.mon);
+      const foxes = who.filter(function (q) { return q.id !== r.mon; });
+      if (!mon || !mon.conn) V.endRound('monlost');
+      else if (!foxes.length) V.endRound('foxesgone');
+      else if (el > 5000 * VOTE_SCALE && foxes.every(function (q) { return q.state && (q.state[29] & 128); })) V.endRound('monster', r.mon);
+    }
+  }
+  const s = V.changed();
+  if (s) broadcast(room, s);
+}
+setInterval(function () { rooms.forEach(voteStep); }, 250);
+
 /* ------------------------------------------------------------------ state validation */
 function num(v, lim) { return typeof v === 'number' && isFinite(v) && Math.abs(v) <= lim; }
 const STATE_LEN = 33;
@@ -357,6 +519,7 @@ function handle(conn, text) {
       const code = makeCode();
       if (!code) return err(conn, 'SERVER_FULL', 'Could not make a room code.');
       const room = { code: code, hostId: 0, phase: 'lobby', players: new Map(), createdAt: Date.now(), lift: liftNew() };
+      room.vote = voteNew(room);
       rooms.set(code, room);
       const np = addPlayer(room, conn, name);
       room.hostId = np.id;
@@ -412,8 +575,17 @@ function handle(conn, text) {
       return;
     }
     case 'lift':                                               // a lift button was pressed: the server decides what the cab does
-      if (p) liftRequest(p.room, p, m.dest);
+      if (p && !inRound(p)) liftRequest(p.room, p, m.dest);
       return;
+    case 'vote':                                               // a button in the voting hall: { k: 'map' | 'mode', v: the option }
+      if (p && typeof m.k === 'string' && typeof m.v === 'string' && inHall(p)) p.room.vote.vote(p.id, m.k, m.v);
+      return;
+    case 'npcdone': {                                          // a player in a KILL THE NPCS round says every NPC on their screen is dead
+      if (!p) return;
+      const V = p.room.vote, r = V.st.round;
+      if (r && r.mode === 'kill' && r.ids.indexOf(p.id) >= 0 && Date.now() - r.t0 > 3000 * VOTE_SCALE) V.endRound('npcs', p.id);
+      return;
+    }
     case 'st': {                                               // a player's pose
       if (!p) return;
       const now = Date.now();
