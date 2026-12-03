@@ -284,5 +284,7 @@ names are sanitised; one room per connection.
 
 **Torn-off limbs on real players stick:** a bug report said that in a headset a limb torn off a real player looked torn off for the monster but came straight back and the player did not bleed out or die. The fox is told about a tear through the monster's pose (slot 31), so the monster now keeps that message for **1.6 s** (it was 0.8 s) and then **checks the fox's own pose**: if the fox has not reported the lost arm or head after about 1.3 s, the monster says it again (up to 3 times). The fox also no longer drops the message if the monster looked far away for one moment. This is checked with a test where the fox deliberately misses the first message. `server.js` is unchanged.
 
+**Tendons:** every wound now has a few thin, pinkish, stringy tendons hanging out of it: the arm stumps on a body, the neck stump, the torn-off arm lying about and the torn-off head. Each one is a short chain of three thin segments that bends a little more each time, so it droops like wet sinew. They are tiny (a few thin cylinders per wound) and only drawn where there is a wound. `server.js` is unchanged.
+
 ## Not yet synced (ready to add)
 Monsters, objectives and doors are not synced between players yet (the elevator is: the server runs it). Remote players are visual avatars only (they do not collide). The server's `room.phase` and event messages are the place to add them.

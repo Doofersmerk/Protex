@@ -5217,12 +5217,32 @@ window.PX_LOAD = (function () {
     /* ---- pieces: the stumps left on a body, and the arm or head that flies off ---- */
     const STUMP_L = 0.2;                                                // how much of the upper arm is left on the body (m, times the fox's size)
     const FAR = 0.44;                                                   // a torn-off arm: how far its far end (the wrist) is down its own axis from the torn end
+    const tendonMat = new THREE.MeshLambertMaterial({ color: 0xc8a595, emissive: 0x3a1812 });
+    // a few stringy tendons out of a wound at (x, y, z): up = 1 when the wound faces +y (they rise, then flop over), -1 when it faces -y (they hang). Each is a chain of three thin
+    // segments that bend on a little more each time, so it curves and droops like wet sinew.
+    function tendons(g, x, y, z, up, n) {
+      const Y = new THREE.Vector3(0, 1, 0);
+      for (let i = 0; i < n; i++) {
+        const a = i / n * Math.PI * 2 + 0.7, th = 0.25 + 0.1 * (i % 2), w = 0.0036 - 0.0005 * (i % 2);
+        const sg = new THREE.Group(); sg.position.set(x + Math.cos(a) * 0.016, y, z + Math.sin(a) * 0.016);
+        sg.quaternion.setFromUnitVectors(Y, new THREE.Vector3(Math.cos(a) * Math.sin(th), up * Math.cos(th), Math.sin(a) * Math.sin(th)));
+        let par = sg, len = 0;
+        for (let k = 0; k < 3; k++) {
+          const l = 0.03 + 0.01 * ((i + k) % 3), wk = w * (1 - 0.18 * k);
+          const seg = new THREE.Group(); seg.position.y = len; seg.rotation.set(k ? 0.5 + 0.12 * (i % 2) : 0, 0, k ? (i % 2 ? -0.28 : 0.28) : 0); par.add(seg);
+          const m = new THREE.Mesh(armGeo, tendonMat); m.scale.set(wk, l, wk); m.position.y = l / 2; seg.add(m);
+          par = seg; len = l;
+        }
+        g.add(sg);
+      }
+    }
     function makeStump(fur, neck) {
       const g = new THREE.Group();
       if (neck) {
         const cap = ball(0.05, fleshMat); cap.scale.y *= 0.6; g.add(cap);
         const bone = new THREE.Mesh(armGeo, boneMat); bone.scale.set(0.014, 0.045, 0.014); bone.position.y = 0.03; g.add(bone);
         for (let i = 0; i < 3; i++) { const t = new THREE.Mesh(armGeo, bloodMat); t.scale.set(0.01, 0.05, 0.01); t.position.set((i - 1) * 0.022, 0.01, (i % 2) * 0.02 - 0.01); t.rotation.z = (i - 1) * 0.5; g.add(t); }
+        tendons(g, 0, 0.0, 0, 1, 4);
       } else {
         // an arm that was torn off part-way: the upper arm is still on the shoulder (the group's origin, hanging down its own -y) and ends in a ragged red wound
         const sh = ball(0.066, fur); g.add(sh);
@@ -5232,6 +5252,7 @@ window.PX_LOAD = (function () {
         const bone = new THREE.Mesh(armGeo, boneMat); bone.scale.set(0.014, 0.045, 0.014); bone.position.set(0.004, -STUMP_L - 0.026, 0); g.add(bone);   // a splinter of bone
         const rag = ball(1, bloodMat); rag.scale.set(0.038, 0.03, 0.038); rag.position.set(-0.016, -STUMP_L - 0.022, 0.012); g.add(rag);                // torn meat hanging off the edge
         const rag2 = ball(1, fleshMat); rag2.scale.set(0.025, 0.04, 0.025); rag2.position.set(0.02, -STUMP_L - 0.03, -0.014); g.add(rag2);
+        tendons(g, 0, -STUMP_L - 0.01, 0, -1, 4);
       }
       g.visible = false;
       return g;
@@ -5253,6 +5274,7 @@ window.PX_LOAD = (function () {
       const cut = ball(0.056, fleshMat); cut.scale.y *= 0.55; g.add(cut);
       const bone = new THREE.Mesh(armGeo, boneMat); bone.scale.set(0.014, 0.05, 0.014); bone.position.y = 0.03; g.add(bone);
       const sm = ball(0.05, bloodMat); sm.scale.set(0.055, 0.12, 0.055); sm.position.set(0, -0.06, 0.012); g.add(sm);
+      tendons(g, 0, 0.01, 0, 1, 4);
       return g;
     }
     function makeHead(fur, css) {
@@ -5261,6 +5283,7 @@ window.PX_LOAD = (function () {
       const cut = ball(0.055, fleshMat); cut.scale.set(0.055, 0.033, 0.055); cut.position.set(0, -0.075, 0.085); g.add(cut);
       const bone = new THREE.Mesh(armGeo, boneMat); bone.scale.set(0.013, 0.05, 0.013); bone.position.set(0, -0.1, 0.085); g.add(bone);
       for (let i = 0; i < 3; i++) { const t = new THREE.Mesh(armGeo, bloodMat); t.scale.set(0.012, 0.09, 0.012); t.position.set((i - 1) * 0.025, -0.12, 0.085 + (i % 2) * 0.02); g.add(t); }
+      tendons(g, 0, -0.085, 0.085, -1, 4);
       return g;
     }
     function makePart(kind, css) {
