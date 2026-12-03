@@ -3633,16 +3633,17 @@ window.PX_LOAD = (function () {
     colorBox(0x23282b, -11, SY + 0.815, 7.78, 0.4, 0.03, 0.25, false);          // stand base
     colorBox(0x2a2f33, -11, SY + 0.9, 7.82, 0.12, 0.22, 0.08, false);           // neck
     colorBox(0x2b3034, -11, SY + 1.25, 7.75, 0.95, 0.58, 0.07, true);           // monitor housing
-    const TW = 512, TH = 305;                                                   // the shop terminal's screen (0.84 m x 0.5 m): a touch screen with two tabs, SHOP and INVENTORY
-    const termT = c.makeTex(TW, TH, function () {}, { dynamic: true });
-    const term = { tab: 0, sub: 0, regions: [], flash: '', flashAt: 0, W: 0.84, H: 0.5 };
+    // the big touch screen on the east wall, next to the mirror: two tabs, SHOP and INVENTORY (drawn in a 512 x 305 layout on a canvas twice as big, so it stays sharp)
+    const termT = c.makeTex(1024, 610, function () {}, { dynamic: true });
+    const term = { tab: 0, sub: 0, regions: [], flash: '', flashAt: 0, W: 2.5, H: 2.5 * 305 / 512 };
     const SUBS = [
       ['COSMETICS', 'FOR YOUR FOX'],
       ['MONSTER SKINS', 'FOR YOUR MONSTER'],
       ['MONSTERS', 'EXTRA MONSTERS TO PLAY AS']
     ];
     function drawTerm(t) {
-      const x = termT.ctx, w = TW, h = TH;
+      const x = termT.ctx, w = 512, h = 305;
+      x.setTransform(2, 0, 0, 2, 0, 0);
       x.fillStyle = '#04110a'; x.fillRect(0, 0, w, h);
       term.regions = [];
       x.textBaseline = 'middle';
@@ -3682,8 +3683,26 @@ window.PX_LOAD = (function () {
       drawTerm(performance.now() / 1000);
     };
     drawTerm(0);
-    const termMesh = plane(termT, 0.84, 0.5, -11, SY + 1.25, 7.705, Math.PI, 0xd8d8d8);
-    term.mesh = termMesh;
+    {
+      const bz = -0.9, by = SY + 1.25, WW = term.W, WH = term.H;                      // east wall, just north of the mirror (the 'PROTEX SHOP' sign is above it)
+      colorBox(0x14181a, -2.06, by, bz, 0.08, WH + 0.16, WW + 0.16, false);          // bezel
+      colorBox(0x2a2f33, -2.06, by - WH / 2 - 0.1, bz, 0.12, 0.04, WW + 0.3, false);   // a ledge under it
+      term.mesh = plane(termT, WW, WH, -2.105, by, bz, -Math.PI / 2, 0xf0f0f0);
+    }
+    // the desk monitor keeps the old standby screen
+    const deskT = c.makeTex(384, 256, function () {}, { dynamic: true });
+    function drawDesk(t) {
+      const x = deskT.ctx, w = 384, h = 256;
+      x.fillStyle = '#04110a'; x.fillRect(0, 0, w, h);
+      x.fillStyle = '#39d46a'; x.font = '400 19px ' + FONT_M; x.textAlign = 'left'; x.textBaseline = 'top';
+      ['PROTEX COMMISSARY', 'ITEM TERMINAL  v1.0', '--------------------------', 'STATUS : STANDBY', 'STOCK  : --', 'CREDITS: --', ''].forEach(function (l, i) { x.fillText(l, 16, 16 + i * 26); });
+      if (Math.floor(t * 1.6) % 2 === 0) x.fillText('PLEASE WAIT_', 16, 16 + 7 * 26);
+      x.fillStyle = 'rgba(0,0,0,0.18)';
+      for (let y = 0; y < h; y += 4) x.fillRect(0, y, w, 1);
+      deskT.tex.needsUpdate = true;
+    }
+    drawDesk(0);
+    plane(deskT, 0.84, 0.5, -11, SY + 1.25, 7.705, Math.PI, 0xd8d8d8);
     plane(plateTex('COMPUTER', null, 512, 128), 1.4, 0.35, -11, SY + 2.6, 8.15, Math.PI);
 
     /* ---- ceiling lights ---- */
@@ -3715,7 +3734,7 @@ window.PX_LOAD = (function () {
         tubeMats.flick.color.setRGB(0.84 * f, 0.94 * f, 0.86 * f);
         const v = 0.93 + 0.07 * Math.sin(t * 100);
         tubeMats.steady.color.setRGB(0.84 * v, 0.94 * v, 0.86 * v);
-        if (t - lastTerm > 0.25) { lastTerm = t; drawTerm(t); }
+        if (t - lastTerm > 0.25) { lastTerm = t; drawTerm(t); drawDesk(t); }
       }
     };
   });
