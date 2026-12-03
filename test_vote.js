@@ -142,6 +142,22 @@ function client(name) {
   await sleep(4000);
   const te = A.last('roundend');
   ok(te && te.why === 'time' && te.who === 'foxes' && Date.now() - t0 < 20500, 'time is up after 3 minutes (18 s scaled): the foxes win (' + (te && te.why) + ')');
+  // ---- the monster is chosen in turns: p1, p2, p3, p1, ... (everybody stands in the hall here)
+  const mons = [];
+  for (let i = 0; i < 4; i++) {
+    A.at(0, 1.2, -15, 0); B.at(1, 1.2, -16, 0); C.at(2, 1.2, -15.5, 0); await sleep(500);
+    for (const c of [A, B, C]) c.send({ t: 'vote', k: 'map', v: 'br' }); await sleep(250);
+    for (const c of [A, B, C]) c.send({ t: 'vote', k: 'mode', v: 'mon' }); await sleep(450);
+    const rd = A.last('round'); A.clear();
+    mons.push(rd && rd.mon);
+    if (!rd || rd.mode !== 'mon') break;
+    const byId = { [ida]: A, [idb]: B, [idc]: C };
+    for (const id of [ida, idb, idc]) if (id !== rd.mon) byId[id].at(byId[id].pos[0], byId[id].pos[1], byId[id].pos[2], 128);   // the foxes die: the round ends
+    await sleep(1400);
+    for (const c of [A, B, C]) c.at(c.pos[0], c.pos[1], c.pos[2], 0);
+  }
+  const ord = [ida, idb, idc].sort((a, b) => a - b);
+  ok(mons.length === 4 && mons.every((m, i) => m === ord[(ord.indexOf(mons[0]) + i) % 3]) && new Set(mons.slice(0, 3)).size === 3, 'the monster goes round in turns: ' + mons.join(', ') + ' (players ' + ord.join(', ') + ')');
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
   srv.kill(); process.exit(fail ? 1 : 0);
 })();

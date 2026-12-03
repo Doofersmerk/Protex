@@ -10,7 +10,7 @@ server needs no keys or accounts.
 | `server.js` | Rooms, room codes, players, pose relay, validation, reconnection, **the lift (one per room)**, **the voting hall vote and rounds**, static hosting of `protex.html` |
 | `protex.html` | The game (a copy of your project file; re-copy it after every game change) |
 | `test_server.js` | 65 automated protocol checks using real WebSocket clients, 28 of them for the lift (`npm test`; it takes about 90 seconds because it waits for real rides) |
-| `test_vote.js` | 42 checks for the voting hall (queue, 12 s map timer, 8 s mode timer, map and mode vote, 1 MONSTER needs 2, rounds); runs with `VOTE_SCALE=0.1` on its own port |
+| `test_vote.js` | 43 checks for the voting hall (queue, 12 s map timer, 8 s mode timer, map and mode vote, 1 MONSTER needs 2, rounds); runs with `VOTE_SCALE=0.1` on its own port |
 | `package.json` | `npm start` shortcut |
 
 ## 1. Install
@@ -275,6 +275,8 @@ names are sanitised; one room per connection.
 **Smaller console screen:** the screen above the console keyboard (callsign, HOST A ROOM, JOIN A ROOM) is **20% smaller** (0.88 m x 0.495 m instead of 1.1 m x 0.619 m) and sits a little lower, so its buttons are closer together and easier to reach.
 
 **No lift buttons for the Backrooms and the Factory:** the cab's **B2 (Backrooms)** and **B3 (Factory)** buttons are gone, together with their short plate, labels and collision; the cab panel now has only the **L1 (lobby)** and **B1 (shop)** buttons. The maps are reached through the voting hall (the lift still rides there when a round starts), and the "call the lift" buttons inside the Backrooms and the Factory still bring you back. `server.js` is unchanged (it still accepts those destinations).
+
+**The monster is chosen in turns:** in a 1 MONSTER round the monster is no longer picked at random. It goes round the players of the round in order of player number: **p1, p2, p3, then p1 again**. The server (and the solo engine) remembers who was the monster last and the next round takes the next player after them (by number) among those standing in the hall; if nobody has a higher number it wraps to the lowest. If only some players are in the hall, those players take turns in the same order. **`server.js` changed: redeploy it on Render.**
 
 ## Not yet synced (ready to add)
 Monsters, objectives and doors are not synced between players yet (the elevator is: the server runs it). Remote players are visual avatars only (they do not collide). The server's `room.phase` and event messages are the place to add them.

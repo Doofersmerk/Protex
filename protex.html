@@ -9582,7 +9582,7 @@ function makeVote(env) {
   const S = env.scale || 1;
   const T_MAP = 12000 * S, T_MODE = 8000 * S, T_IDLE = 40000 * S, T_READY = 0;     // 12 s to vote for a map, 8 s for a mode, then the round starts at once
   const MAPS = ['br', 'pool', 'fac'], MODES = ['kill', 'mon'];
-  const st = { ph: 'map', t0: 0, dur: 0, votes: {}, q: [], all: [], mapWin: null, modeWin: null, readyAt: 0, idleAt: 0, round: null, seq: 0 };
+  const st = { ph: 'map', t0: 0, dur: 0, votes: {}, q: [], all: [], mapWin: null, modeWin: null, readyAt: 0, idleAt: 0, round: null, seq: 0, lastMon: 0 };
   let lastSig = '';
   function reset() { st.ph = 'map'; st.t0 = 0; st.dur = 0; st.votes = {}; st.mapWin = null; st.modeWin = null; st.readyAt = 0; st.idleAt = 0; st.round = null; }
   function kindOf() { return st.ph === 'map' ? 'map' : st.ph === 'mode' ? 'mode' : null; }
@@ -9655,7 +9655,12 @@ function makeVote(env) {
       let mode = st.modeWin;
       if (!ids.length) { reset(); return; }
       if (mode === 'mon' && ids.length < 2) mode = 'kill';
-      const mon = mode === 'mon' ? ids[Math.floor(env.rand() * ids.length) % ids.length] : 0;
+      let mon = 0;
+      if (mode === 'mon') {                                                        // the monster is chosen in turns: p1, p2, p3, then p1 again (the next player after the last monster; the lowest if there is none)
+        const order = ids.slice().sort(function (a, b) { return a - b; });
+        mon = order.find(function (id) { return id > st.lastMon; }) || order[0];
+        st.lastMon = mon;
+      }
       st.round = { map: st.mapWin, mode: mode, ids: ids, mon: mon, t0: now };
       st.ph = 'round';
       st.votes = {};
