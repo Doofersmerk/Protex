@@ -2445,9 +2445,23 @@ window.PX_LOAD = (function () {
     }
     const fireLight = new THREE.PointLight(0xff7a30, 2.1, 13, 2); fireLight.position.set(fpx + 1.3, 0.8, fpz); scene.add(fireLight);
     // stockings and candles on the mantel, a wreath and a framed winter print above it
+    // six knitted stockings on little gold hooks: striped legs, diamonds, heel and toe patches, fluffy cuffs with a name tag, and something peeking out of the top of each
+    const stk = [[0xc8202c, 0xf4f0e6, 0x1f7a3a], [0x1f7a3a, 0xf4f0e6, 0xc8202c], [0xb01c28, 0xe8c02a, 0x1f5a34], [0x1f6a3a, 0xc8202c, 0xf4f0e6], [0xc8202c, 0xf4f0e6, 0x2a6ac8], [0x2a7a42, 0xe8c02a, 0xc8202c]];
     [-1.6, -0.95, -0.3, 0.35, 0.95, 1.55].forEach(function (dz, i) {
-      const col = [0xc8202c, 0x1f7a3a, 0xc8202c, 0x1f7a3a, 0xc8202c, 0x1f7a3a][i];
-      box(fpx + 1.06, 1.3, fpz + dz, 0.08, 0.5, 0.2, col); box(fpx + 1.06, 1.05, fpz + dz + 0.06, 0.09, 0.16, 0.26, col); box(fpx + 1.07, 1.52, fpz + dz, 0.1, 0.1, 0.26, 0xf4f0e6);
+      const C = stk[i], x0 = fpx + 1.06, z0 = fpz + dz, W = 0xf4f0e6, G = 0xc9a24a;
+      sph(x0 - 0.03, 1.62, z0 - 0.1, 0.05, G); box(x0 - 0.03, 1.57, z0 - 0.1, 0.03, 0.1, 0.03, C[2]);        // the gold hook and the loop the stocking hangs by
+      box(x0 + 0.01, 1.5, z0, 0.11, 0.14, 0.27, W); box(x0 + 0.012, 1.435, z0, 0.12, 0.03, 0.285, 0xe6dcc4);   // the fluffy cuff and its rolled edge
+      for (let k = -1; k <= 1; k++) sph(x0 + 0.01, 1.575, z0 + k * 0.085, 0.1, W, 0.8);                    // fluff along the top
+      box(x0 + 0.07, 1.47, z0 + 0.07, 0.012, 0.07, 0.1, 0xfaf4e0); box(x0 + 0.075, 1.47, z0 + 0.07, 0.006, 0.02, 0.06, C[0]);   // a name tag
+      box(x0, 1.345, z0, 0.08, 0.17, 0.22, C[0]); box(x0 + 0.005, 1.37, z0, 0.086, 0.035, 0.226, C[1]); box(x0 + 0.005, 1.305, z0, 0.086, 0.02, 0.226, C[1]);   // the leg and its stripes
+      box(x0, 1.2, z0 + 0.005, 0.08, 0.13, 0.2, C[0]);
+      for (let j = -1; j <= 1; j++) box(x0 + 0.043, 1.205, z0 + j * 0.06, 0.012, 0.05, 0.05, C[1], false, [Math.PI / 4, 0, 0]);   // knitted diamonds
+      box(x0, 1.11, z0 - 0.095, 0.09, 0.1, 0.07, C[2]);                                                    // the heel patch
+      box(x0, 1.055, z0 + 0.06, 0.08, 0.11, 0.26, C[0]); box(x0 + 0.004, 1.06, z0 + 0.06, 0.086, 0.025, 0.1, C[1]);   // the foot and a stripe on it
+      box(x0, 1.05, z0 + 0.2, 0.09, 0.11, 0.07, C[2]); sph(x0, 1.05, z0 + 0.235, 0.11, C[2], 0.95);       // the toe patch
+      if (i % 3 === 0) { cyl(x0, 1.66, z0 - 0.02, 0.028, 0.24, W); for (let k = 0; k < 3; k++) cyl(x0, 1.6 + k * 0.07, z0 - 0.02, 0.03, 0.03, 0xc8202c); sph(x0, 1.78, z0 - 0.045, 0.05, W); }   // a candy cane
+      else if (i % 3 === 1) { box(x0, 1.63, z0 + 0.03, 0.09, 0.11, 0.1, 0x2a6ac8); box(x0 + 0.005, 1.63, z0 + 0.03, 0.095, 0.115, 0.02, 0xe8c02a); sph(x0, 1.7, z0 + 0.03, 0.06, 0xe8c02a); }   // a little wrapped gift
+      else { for (let k = 0; k < 3; k++) sph(x0, 1.62 + (k % 2) * 0.03, z0 - 0.04 + k * 0.05, 0.08, [0x1f6a3a, 0x2a7a42, 0x174f2c][k]); sph(x0 + 0.03, 1.66, z0, 0.04, 0xc8202c); sph(x0 + 0.03, 1.65, z0 + 0.06, 0.04, 0xc8202c); }   // a sprig of holly
     });
     [-1.9, 1.9, -0.6, 0.6].forEach(function (dz) { cyl(fpx + 0.9, 1.78, fpz + dz, 0.07, 0.2, 0xf2ecd8); bGlow.add(fpx + 0.9, 1.93, fpz + dz, 0.07, 0.11, 0.07, { c: 0xffd070 }); });
     for (let i = 0; i < 16; i++) { const u = i / 15; sph(fpx + 0.88, 1.82 + Math.sin(u * PI * 3) * 0.04, fpz - 1.9 + u * 3.8, 0.17, pick([0x1f6a3a, 0x2a7a42, 0x174f2c])); if (i % 4 === 2) sph(fpx + 0.95, 1.86, fpz - 1.9 + u * 3.8, 0.09, 0xc8202c); }
@@ -2502,13 +2516,36 @@ window.PX_LOAD = (function () {
     });
     const printM = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 1.5), new THREE.MeshBasicMaterial({ map: print.tex, color: 0xd8d8d8 }));
     printM.position.set(fpx + 0.99, 3.15, fpz); printM.rotation.y = PI / 2; root.add(printM);
-    // armchairs by the fire
-    [[-14.4, 0.55], [-17.8, -0.55]].forEach(function (a) {
-      const x = -HX + 2.3, z = a[0];
-      box(x, 0.3, z, 0.95, 0.5, 0.95, 0x7a1620, true); box(x + 0.4, 0.78, z, 0.2, 0.7, 0.95, 0x7a1620); box(x, 0.57, z, 0.78, 0.12, 0.78, 0x962030);
-      box(x, 0.52, z - 0.5, 0.95, 0.5, 0.14, 0x6a1219); box(x, 0.52, z + 0.5, 0.95, 0.5, 0.14, 0x6a1219);
-      box(x + 0.4, 0.07, z - 0.4, 0.1, 0.14, 0.1, 0x2a1408); box(x + 0.4, 0.07, z + 0.4, 0.1, 0.14, 0.1, 0x2a1408);
-      box(x + 0.25, 0.72, z, 0.12, 0.34, 0.34, 0xe0b040, false, [0, 0.4, 0.2]);   // a cushion
+    // two deep red velvet armchairs by the fire: a winged and buttoned back with a rolled top, rolled arms with brass studs, a piped seat cushion, a fringed skirt, turned legs, a lumbar cushion with tassels, and a tartan throw / a knitted pillow
+    [[-14.4, 0.55], [-17.8, -0.55]].forEach(function (a, ci) {
+      const x = -HX + 2.3, z = a[0], RED = 0x7a1620, RED2 = 0x962030, RED3 = 0x6a1219, GLD = 0xc9a24a, WOOD = 0x2a1408;
+      box(x, 0.3, z, 0.95, 0.5, 0.95, RED, true);                                                  // the seat base
+      box(x + 0.4, 0.88, z, 0.2, 0.66, 0.95, RED); cyl(x + 0.4, 1.22, z, 0.24, 0.98, RED2, [Math.PI / 2, 0, 0]);   // the back and its rolled top
+      box(x + 0.36, 0.9, z - 0.5, 0.28, 0.6, 0.14, RED3); box(x + 0.36, 0.9, z + 0.5, 0.28, 0.6, 0.14, RED3);       // the wings
+      box(x - 0.02, 0.61, z, 0.74, 0.13, 0.78, RED2);                                              // the seat cushion
+      box(x - 0.4, 0.61, z, 0.02, 0.035, 0.78, GLD); box(x - 0.02, 0.68, z - 0.39, 0.74, 0.03, 0.02, GLD); box(x - 0.02, 0.68, z + 0.39, 0.74, 0.03, 0.02, GLD);   // gold piping round it
+      [-0.5, 0.5].forEach(function (dz) {
+        box(x, 0.52, z + dz, 0.95, 0.5, 0.14, RED3);                                               // the arm
+        cyl(x, 0.82, z + dz, 0.2, 0.95, RED2, [0, 0, Math.PI / 2]); sph(x - 0.48, 0.82, z + dz, 0.2, RED2);   // its rolled top and scroll
+        for (let j = 0; j < 4; j++) sph(x - 0.485, 0.33 + j * 0.09, z + dz, 0.035, GLD);           // brass studs down the front
+      });
+      box(x - 0.46, 0.13, z, 0.05, 0.16, 0.9, RED3);                                               // the skirt
+      for (let j = 0; j < 9; j++) box(x - 0.49, 0.055, z - 0.4 + j * 0.1, 0.02, 0.09, 0.03, GLD); // its fringe
+      [-0.4, 0.4].forEach(function (dz) { [-0.42, 0.42].forEach(function (dx) { cyl(x + dx, 0.06, z + dz, 0.09, 0.14, WOOD); sph(x + dx, 0.14, z + dz, 0.11, WOOD, 0.7); }); });   // four turned legs
+      [-0.28, 0, 0.28].forEach(function (zz, r) { [0.72, 0.88, 1.04].forEach(function (yy, q) { sph(x + 0.295, yy, z + zz + (q % 2 ? 0.14 : 0), 0.05, 0x3a0a10); }); });   // the tufting buttons on the back
+      box(x + 0.25, 0.72, z, 0.12, 0.34, 0.34, 0xe0b040, false, [0, 0.4, 0.2]);                  // a cushion
+      sph(x + 0.2, 0.9, z + 0.14, 0.05, GLD); sph(x + 0.2, 0.54, z - 0.16, 0.05, GLD);            // with tassels
+      if (ci === 0) {                                                                              // a green tartan throw over the arm
+        box(x - 0.02, 0.935, z + 0.5, 0.6, 0.03, 0.3, 0x1f5a34, false, [0.35, 0, 0]); box(x - 0.02, 0.7, z + 0.62, 0.6, 0.4, 0.03, 0x1f5a34);
+        [-0.2, 0, 0.2].forEach(function (dx) { box(x + dx - 0.02, 0.7, z + 0.635, 0.04, 0.4, 0.01, 0xc8202c); });
+        [-0.12, 0.06].forEach(function (dy) { box(x - 0.02, 0.7 + dy, z + 0.635, 0.6, 0.03, 0.01, 0xe8c02a); });
+        for (let j = 0; j < 7; j++) box(x - 0.29 + j * 0.095, 0.47, z + 0.62, 0.02, 0.07, 0.02, 0xf4f0e6);
+      } else {                                                                                     // a cream knitted pillow on the seat
+        box(x - 0.1, 0.76, z + 0.02, 0.36, 0.34, 0.12, 0xf2ecd8, false, [0, 0.35, 0.15]);
+        box(x - 0.045, 0.78, z + 0.02, 0.1, 0.1, 0.02, 0xc8202c, false, [0, 0.35, 0.15 + Math.PI / 4]);
+      }
+      c.solidBox(x + 0.4, 0.9, z, 0.26, 0.7, 0.99);                                                // the back stops hands and heads too
+      c.solidBox(x - 0.02, 0.72, z - 0.5, 0.97, 0.34, 0.2); c.solidBox(x - 0.02, 0.72, z + 0.5, 0.97, 0.34, 0.2);   // and so do the arms
     });
     // a little table between them with cocoa and a book
     cyl(-HX + 2.3, 0.3, fpz, 0.55, 0.05, 0x5e2a1c); cyl(-HX + 2.3, 0.15, fpz, 0.1, 0.3, 0x3a1a10); cyl(-HX + 2.3, 0.02, fpz, 0.4, 0.04, 0x3a1a10); c.solidBox(-HX + 2.3, 0.3, fpz, 0.55, 0.6, 0.55);

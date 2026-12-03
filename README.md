@@ -260,5 +260,7 @@ names are sanitised; one room per connection.
 
 **Hall hitboxes trimmed:** the two **nutcrackers** by the door had one tall block (1.8 m high and a flat top); they now follow the figure: a body block (0.8 m wide, 1.0 m high: legs, coat and arms) and a narrow head-and-hat column up to 1.66 m. The **chandelier**'s hitbox is now its ring (open in the middle) and the **tree's upper tiers** are stepped to the shape of the tiers, instead of plain blocks. `server.js` did not change.
 
+**Hall: the armchairs and the stockings in detail:** the two red armchairs by the fire (the hall's "couches") now have a winged, buttoned back with a rolled top, rolled arms with brass studs down the front, a piped seat cushion, a fringed skirt, four turned legs, a tasselled cushion, and one has a green tartan throw over its arm while the other has a cream knitted pillow. The six stockings on the mantel are knitted now: striped legs with diamonds, heel and toe patches, fluffy cuffs with a name tag, a loop on a gold hook, and something peeking out of each (a candy cane, a wrapped gift or a sprig of holly). The chairs' backs and arms are solid too (`pw_hallhit.js`). `server.js` did not change.
+
 ## Not yet synced (ready to add)
 Monsters, objectives and doors are not synced between players yet (the elevator is: the server runs it). Remote players are visual avatars only (they do not collide). The server's `room.phase` and event messages are the place to add them.
