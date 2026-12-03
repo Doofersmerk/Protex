@@ -3633,19 +3633,57 @@ window.PX_LOAD = (function () {
     colorBox(0x23282b, -11, SY + 0.815, 7.78, 0.4, 0.03, 0.25, false);          // stand base
     colorBox(0x2a2f33, -11, SY + 0.9, 7.82, 0.12, 0.22, 0.08, false);           // neck
     colorBox(0x2b3034, -11, SY + 1.25, 7.75, 0.95, 0.58, 0.07, true);           // monitor housing
-    const termT = c.makeTex(384, 256, function () {}, { dynamic: true });
+    const TW = 512, TH = 305;                                                   // the shop terminal's screen (0.84 m x 0.5 m): a touch screen with two tabs, SHOP and INVENTORY
+    const termT = c.makeTex(TW, TH, function () {}, { dynamic: true });
+    const term = { tab: 0, sub: 0, regions: [], flash: '', flashAt: 0, W: 0.84, H: 0.5 };
+    const SUBS = [
+      ['COSMETICS', 'FOR YOUR FOX'],
+      ['MONSTER SKINS', 'FOR YOUR MONSTER'],
+      ['MONSTERS', 'EXTRA MONSTERS TO PLAY AS']
+    ];
     function drawTerm(t) {
-      const x = termT.ctx, w = 384, h = 256;
+      const x = termT.ctx, w = TW, h = TH;
       x.fillStyle = '#04110a'; x.fillRect(0, 0, w, h);
-      x.fillStyle = '#39d46a'; x.font = '400 19px ' + FONT_M; x.textAlign = 'left'; x.textBaseline = 'top';
-      ['PROTEX COMMISSARY', 'ITEM TERMINAL  v1.0', '--------------------------', 'STATUS : STANDBY', 'STOCK  : --', 'CREDITS: --', ''].forEach(function (l, i) { x.fillText(l, 16, 16 + i * 26); });
-      if (Math.floor(t * 1.6) % 2 === 0) x.fillText('PLEASE WAIT_', 16, 16 + 7 * 26);
+      term.regions = [];
+      x.textBaseline = 'middle';
+      const tabBtn = function (x0, y0, bw, bh, label, on, id, size) {
+        const hot = term.flash === id && performance.now() - term.flashAt < 220;
+        x.fillStyle = hot ? '#d8ffe4' : (on ? '#39d46a' : '#06200f'); x.fillRect(x0, y0, bw, bh);
+        x.strokeStyle = '#39d46a'; x.lineWidth = 2; x.strokeRect(x0 + 1, y0 + 1, bw - 2, bh - 2);
+        x.fillStyle = (on || hot) ? '#04110a' : '#39d46a'; x.font = '700 ' + size + 'px ' + FONT_M; x.textAlign = 'center';
+        x.fillText(label, x0 + bw / 2, y0 + bh / 2 + 1);
+        term.regions.push({ id: id, x: x0, y: y0, w: bw, h: bh });
+      };
+      tabBtn(8, 8, 244, 42, 'SHOP', term.tab === 0, 'tab0', 20);
+      tabBtn(260, 8, 244, 42, 'INVENTORY', term.tab === 1, 'tab1', 20);
+      x.fillStyle = '#39d46a'; x.textAlign = 'left';
+      if (term.tab === 0) {
+        x.font = '400 19px ' + FONT_M;
+        ['PROTEX COMMISSARY', 'ITEM TERMINAL  v1.0', '--------------------------', 'STATUS : STANDBY', 'STOCK  : --', 'CREDITS: --'].forEach(function (l, i) { x.fillText(l, 16, 78 + i * 26); });
+        if (Math.floor(t * 1.6) % 2 === 0) x.fillText('PLEASE WAIT_', 16, 78 + 6 * 26);
+      } else {
+        for (let i = 0; i < 3; i++) tabBtn(8 + i * 170, 60, 164, 40, SUBS[i][0], term.sub === i, 'sub' + i, 15);
+        x.fillStyle = '#39d46a'; x.textAlign = 'left';
+        x.font = '700 22px ' + FONT_M; x.fillText(SUBS[term.sub][0], 16, 132);
+        x.font = '400 15px ' + FONT_M; x.fillStyle = '#2aa352'; x.fillText(SUBS[term.sub][1], 16, 158);
+        x.fillStyle = '#39d46a'; x.font = '400 19px ' + FONT_M;
+        x.fillText('NOTHING OWNED YET', 16, 205);
+        x.fillText('OWNED : 0', 16, 233);
+        if (Math.floor(t * 1.6) % 2 === 0) x.fillText('_', 16, 261);
+      }
       x.fillStyle = 'rgba(0,0,0,0.18)';
       for (let y = 0; y < h; y += 4) x.fillRect(0, y, w, 1);
       termT.tex.needsUpdate = true;
     }
+    term.press = function (id) {                                                 // a tab was touched
+      if (id === 'tab0') term.tab = 0; else if (id === 'tab1') term.tab = 1;
+      else if (id.indexOf('sub') === 0) term.sub = +id.slice(3) | 0;
+      term.flash = id; term.flashAt = performance.now();
+      drawTerm(performance.now() / 1000);
+    };
     drawTerm(0);
-    plane(termT, 0.84, 0.5, -11, SY + 1.25, 7.705, Math.PI, 0xd8d8d8);
+    const termMesh = plane(termT, 0.84, 0.5, -11, SY + 1.25, 7.705, Math.PI, 0xd8d8d8);
+    term.mesh = termMesh;
     plane(plateTex('COMPUTER', null, 512, 128), 1.4, 0.35, -11, SY + 2.6, 8.15, Math.PI);
 
     /* ---- ceiling lights ---- */
@@ -3667,6 +3705,7 @@ window.PX_LOAD = (function () {
     let lastTerm = -1;
     return {
       name: 'shop',
+      term: term,
       spawn: { x: -9, y: SY, z: -1 },
       bounds: { x0: FX0, x1: FX1, z0: FZ0, z1: FZ1 },
       doors: [],
@@ -6302,6 +6341,50 @@ window.PX_LOAD = (function () {
       };
     })();
 
+    /* ---------------- the shop's computer: touch the tabs with a paw (or punch them on a computer) ---------------- */
+    const ShopTerm = (function () {
+      const sec = Facility.built.shop, T = sec && sec.term;
+      if (!T) return { update: function () {}, rayHit: function () { return null; } };
+      T.mesh.updateMatrixWorld(true);
+      const inv = new THREE.Matrix4().copy(T.mesh.matrixWorld).invert();
+      const tip = new THREE.Vector3(), loc = new THREE.Vector3();
+      return {
+        update: function (presenting) {
+          if (!presenting) return;
+          for (let i = 0; i < hands.length; i++) {
+            const h = hands[i];
+            if (!h.mesh.visible || (Desk.on && !h.hit)) { h.stLock = false; continue; }
+            tip.set(0, 0.03, -0.12).multiplyScalar(1.05 * Mon.k).applyQuaternion(h.mesh.quaternion).add(h.mesh.position).add(rig.position);
+            loc.copy(tip).applyMatrix4(inv);
+            const W = T.W, H = T.H;
+            const near = Math.abs(loc.x) <= W / 2 + 0.05 && Math.abs(loc.y) <= H / 2 + 0.05 && loc.z < 0.035 && loc.z > -0.08;
+            let hit = null;
+            if (Math.abs(loc.x) <= W / 2 && Math.abs(loc.y) <= H / 2 && loc.z <= 0.012 && loc.z >= -0.05) {
+              const px = (loc.x / W + 0.5) * 512, py = (0.5 - loc.y / H) * 305, list = T.regions;
+              for (let k = 0; k < list.length; k++) { const r = list[k]; if (px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h) { hit = r.id; break; } }
+            }
+            if (hit === null) { if (!near) h.stLock = false; continue; }
+            if (h.stLock) continue;
+            h.stLock = true;
+            Elevator.buzz(h);
+            Ambience.click();
+            T.press(hit);
+          }
+        },
+        // where a ray from the eye meets the shop terminal's screen (computer mode aims the paw there)
+        rayHit: function (o, d, maxT) {
+          const lo = o.clone().applyMatrix4(inv), ld = d.clone().transformDirection(inv);
+          if (ld.z >= -1e-4 || lo.z <= 0) return null;
+          const t = -lo.z / ld.z;
+          if (t > maxT) return null;
+          const x = lo.x + ld.x * t, y = lo.y + ld.y * t;
+          if (Math.abs(x) > T.W / 2 || Math.abs(y) > T.H / 2) return null;
+          return { t: t, point: new THREE.Vector3(x, y, 0.003).applyMatrix4(T.mesh.matrixWorld) };
+        },
+        debug: function () { return T; }
+      };
+    })();
+
     /* ---------------- the menu form (desktop browsers) ---------------- */
     const Form = (function () {
       const el = function (id) { return document.getElementById(id); };
@@ -6353,7 +6436,7 @@ window.PX_LOAD = (function () {
     } catch (e) { /* ignore */ }
 
     return {
-      net: net, ui: ui, Act: Act, Avatars: Avatars, Console: Console, send: send, inRoom: inRoom,
+      net: net, ui: ui, Act: Act, Avatars: Avatars, Console: Console, ShopTerm: ShopTerm, send: send, inRoom: inRoom,
       update: function (t, dt, presenting) {
         if (net.status === 'offline') warm();
         // a connection attempt that hangs (a sleeping host, a lost packet) is dropped after 4 s and tried again at once
@@ -6370,6 +6453,7 @@ window.PX_LOAD = (function () {
         if (presenting) sendPose(t, false);
         Avatars.update(t);
         Console.update(presenting);
+        ShopTerm.update(presenting);
         Form.update();
       },
       onSessionEnd: function () { if (inRoom() && haveSent) { const s = lastSent.slice(); s[29] = (s[29] | 0) | 8; send({ t: 'st', s: s }); } },
@@ -10528,6 +10612,8 @@ function makeVote(env) {
       }
       const ch = MP.Console && MP.Console.rayHit ? MP.Console.rayHit(eyeW, dir, maxT) : null;
       if (ch && ch.t < bestT && ch.t <= tS + 0.1) { bestT = ch.t; aim.kind = 'kiosk'; aim.point.copy(ch.point); aim.label = 'PRESS'; aim.t = ch.t; }
+      const sh = MP.ShopTerm && MP.ShopTerm.rayHit ? MP.ShopTerm.rayHit(eyeW, dir, maxT) : null;
+      if (sh && sh.t < bestT && sh.t <= tS + 0.1) { bestT = sh.t; aim.kind = 'kiosk'; aim.point.copy(sh.point); aim.label = 'PRESS'; aim.t = sh.t; }
       // as the monster, a fox is a target too (a head-sized sphere on the head and another on the body)
       if (Mon.mon && !Grab.holding() && !Hold.active) {
         const l = Grab.targets();
