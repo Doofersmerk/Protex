@@ -150,8 +150,15 @@ body.showform .mp { display: block; }
 #settings { position: fixed; inset: 0; z-index: 9; display: grid; place-items: center; background: rgba(5, 7, 7, 0.4); padding: 16px; box-sizing: border-box; }
 #settings .sbox { width: min(34rem, 100%); max-height: 100%; overflow: auto; box-sizing: border-box; background: #0b0d0e; border: 1px solid var(--line); border-radius: 6px; padding: 8px 24px 22px; }
 #settings h2 { margin: 12px 0 0; font-family: var(--font-display); font-size: 2rem; letter-spacing: 0.2em; text-transform: uppercase; color: var(--hazard); }
-#settings #setBody { margin-top: 10px; padding-bottom: 8px; border-top: 1px solid var(--line); }
+#settings #setBody { margin-top: 0; padding-bottom: 8px; min-height: 9rem; }
 #settings .actions { justify-content: flex-end; }
+#setTabs { display: flex; gap: 4px; margin-top: 14px; }
+#setTabs button { flex: 1 1 0; min-width: 0; padding: 10px 2px 9px; background: transparent; border: 1px solid var(--line); border-bottom: 3px solid var(--line); border-radius: 4px 4px 0 0; color: var(--dim); font-family: var(--font-display); font-size: 0.95rem; letter-spacing: 0.12em; text-transform: uppercase; cursor: pointer; }
+#setTabs button:hover, #setTabs button:focus-visible { color: var(--fg); border-color: var(--hazard); }
+#setTabs button[aria-selected="true"] { color: var(--hazard); border-color: var(--line); border-bottom-color: var(--hazard); background: rgba(255, 255, 255, 0.04); }
+.spanel[hidden] { display: none; }
+@media (max-width: 520px) { #setTabs { flex-wrap: wrap; } #setTabs button { flex: 1 1 40%; border-radius: 4px; } }
+.spanel > .srow:first-child { margin-top: 6px; }
 
 /* loading screen: covers everything until the game is fully built and has drawn its first frames */
 #loading { position: fixed; inset: 0; z-index: 100000; display: grid; place-items: center; overflow: hidden;
@@ -250,17 +257,30 @@ window.PX_LOAD = (function () {
 </div>
 <button id="setBtn" type="button" aria-label="Settings (M)" title="Settings (M)"><i></i><i></i><i></i></button>
 <div id="settings" hidden role="dialog" aria-label="Settings">
-  <div class="sbox"><h2>Settings</h2><div id="setBody">
-    <div class="srow" id="rowFov"><label for="fovRange">Field of view</label><output id="fovVal" for="fovRange"></output><input id="fovRange" type="range" min="50" max="110" step="1"></div>
-    <div class="srow" id="rowSens"><label for="sensRange">Mouse sensitivity</label><output id="sensVal" for="sensRange"></output><input id="sensRange" type="range" min="0" max="100" step="1"></div>
-    <div class="srow"><label for="satRange">Saturation</label><output id="satVal" for="satRange"></output><input id="satRange" type="range" min="0" max="200" step="5"></div>
-    <div class="srow"><label for="conRange">Contrast</label><output id="conVal" for="conRange"></output><input id="conRange" type="range" min="50" max="150" step="5"></div>
-    <div class="srow chk" id="rowVib" hidden><label for="vibBox">Controller vibration</label><input id="vibBox" type="checkbox" checked></div>
-    <h3 class="ssec">Sounds</h3>
-    <div class="srow"><label for="musRange">Music</label><output id="musVal" for="musRange"></output><input id="musRange" type="range" min="50" max="300" step="5"></div>
-    <div class="srow"><label for="sfxRange">SFX</label><output id="sfxVal" for="sfxRange"></output><input id="sfxRange" type="range" min="50" max="300" step="5"></div>
-    <h3 class="ssec">Gore</h3>
-    <div class="srow chk"><label for="bloodBox">Blood</label><input id="bloodBox" type="checkbox" checked></div>
+  <div class="sbox"><h2>Settings</h2>
+  <div id="setTabs" role="tablist" aria-label="Settings categories">
+    <button type="button" role="tab" id="tabAudio" data-cat="Audio" aria-controls="catAudio" aria-selected="true">Audio</button>
+    <button type="button" role="tab" id="tabGameplay" data-cat="Gameplay" aria-controls="catGameplay" aria-selected="false" tabindex="-1">Gameplay</button>
+    <button type="button" role="tab" id="tabGraphics" data-cat="Graphics" aria-controls="catGraphics" aria-selected="false" tabindex="-1">Graphics</button>
+    <button type="button" role="tab" id="tabGore" data-cat="Gore" aria-controls="catGore" aria-selected="false" tabindex="-1">Gore</button>
+  </div>
+  <div id="setBody">
+    <div class="spanel" id="catAudio" role="tabpanel" aria-labelledby="tabAudio">
+      <div class="srow"><label for="musRange">Music</label><output id="musVal" for="musRange"></output><input id="musRange" type="range" min="50" max="300" step="5"></div>
+      <div class="srow"><label for="sfxRange">SFX</label><output id="sfxVal" for="sfxRange"></output><input id="sfxRange" type="range" min="50" max="300" step="5"></div>
+    </div>
+    <div class="spanel" id="catGameplay" role="tabpanel" aria-labelledby="tabGameplay" hidden>
+      <div class="srow" id="rowSens"><label for="sensRange">Mouse sensitivity</label><output id="sensVal" for="sensRange"></output><input id="sensRange" type="range" min="0" max="100" step="1"></div>
+      <div class="srow chk" id="rowVib" hidden><label for="vibBox">Controller vibration</label><input id="vibBox" type="checkbox" checked></div>
+    </div>
+    <div class="spanel" id="catGraphics" role="tabpanel" aria-labelledby="tabGraphics" hidden>
+      <div class="srow" id="rowFov"><label for="fovRange">Field of view</label><output id="fovVal" for="fovRange"></output><input id="fovRange" type="range" min="50" max="110" step="1"></div>
+      <div class="srow"><label for="satRange">Saturation</label><output id="satVal" for="satRange"></output><input id="satRange" type="range" min="0" max="200" step="5"></div>
+      <div class="srow"><label for="conRange">Contrast</label><output id="conVal" for="conRange"></output><input id="conRange" type="range" min="50" max="150" step="5"></div>
+    </div>
+    <div class="spanel" id="catGore" role="tabpanel" aria-labelledby="tabGore" hidden>
+      <div class="srow chk"><label for="bloodBox">Blood</label><input id="bloodBox" type="checkbox" checked></div>
+    </div>
   </div><div class="actions"><button id="setClose" class="primary">Close</button></div></div>
 </div>
 <div id="deskPause" hidden>
@@ -10974,6 +10994,28 @@ function makeVote(env) {
     if (IS_QUEST) { $('rowFov').hidden = true; $('rowSens').hidden = true; $('rowVib').hidden = false; }   // the headset sets its own view and has no mouse; only a headset has controllers to vibrate
     btn.addEventListener('click', function () { set(!open); });
     $('setClose').addEventListener('click', function () { set(false); });
+    // the four categories: one tab shows its options, the others are hidden (the last one you looked at stays while the page is open)
+    const tabs = Array.prototype.slice.call(document.querySelectorAll('#setTabs [role=tab]'));
+    let curCat = 'Audio';
+    function showCat(name, focus) {
+      if (!tabs.some(function (t) { return t.dataset.cat === name; })) return;
+      curCat = name;
+      tabs.forEach(function (t) {
+        const on = t.dataset.cat === name;
+        t.setAttribute('aria-selected', on ? 'true' : 'false'); t.tabIndex = on ? 0 : -1;
+        $('cat' + t.dataset.cat).hidden = !on;
+        if (on && focus) { try { t.focus(); } catch (e) { /* ignore */ } }
+      });
+    }
+    tabs.forEach(function (t, i) {
+      t.addEventListener('click', function () { showCat(t.dataset.cat); });
+      t.addEventListener('keydown', function (e) {                // left / right / Home / End move between the tabs
+        const k = e.key, n = k === 'ArrowRight' ? i + 1 : k === 'ArrowLeft' ? i - 1 : k === 'Home' ? 0 : k === 'End' ? tabs.length - 1 : null;
+        if (n === null) return;
+        e.preventDefault(); e.stopPropagation();
+        showCat(tabs[(n + tabs.length) % tabs.length].dataset.cat, true);
+      });
+    });
     window.addEventListener('keydown', function (e) {
       if (e.code === 'Escape' && open && !Desk.on) { set(false); return; }
       if (e.code !== 'KeyM' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -10982,7 +11024,7 @@ function makeVote(env) {
       e.preventDefault();
       set(!open);
     });
-    return { set: set, isOpen: function () { return open; }, setPref: setPref, setBlood: setBlood };
+    return { set: set, isOpen: function () { return open; }, setPref: setPref, setBlood: setBlood, showCat: showCat, cat: function () { return curCat; } };
   })();
 
   /* ---- the settings panel inside the headset ----
