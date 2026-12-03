@@ -2982,12 +2982,83 @@ window.PX_LOAD = (function () {
     [halos, sparks, dust].forEach(function (pt) { pt.material.onBeforeCompile = function (sh) { sh.vertexShader = sh.vertexShader.replace('#include <fog_vertex>', '#include <fog_vertex>\n\t#ifdef USE_SIZEATTENUATION\n\tgl_PointSize = min(gl_PointSize, scale * 0.16);\n\t#endif'); }; });
     root.visible = true;
 
+    /* ---- the monster camera: a TV on the south wall, left of the door. While a round is on and you are in the hall (after you died, say) it shows what the monster sees.
+       It is drawn again from the monster's head about 10 times a second, only while the TV is in view, and the map is only shown for that one picture. ---- */
+    const TVW = 2.0, TVH = 1.125, TVY = 3.7, TVX = -4.4, TVZ = ZS - 0.1;
+    const tvRT = new THREE.WebGLRenderTarget(640, 360, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBFormat });
+    const tvStby = c.makeTex(512, 288, function () {}, { dynamic: true });
+    const tvInfo = c.makeTex(512, 64, function () {}, { dynamic: true });
+    const tv = { on: false, pos: new V3(), quat: new THREE.Quaternion(), map: '', label: 'NO SIGNAL', peek: function () {}, hooked: false };
+    const tvG = new THREE.Group(); tvG.position.set(TVX, TVY, TVZ); tvG.rotation.y = PI; root.add(tvG);
+    const tvPart = function (geo, mat, x, y, z) { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); tvG.add(m); return m; };
+    tvPart(new THREE.BoxGeometry(TVW + 0.28, TVH + 0.28, 0.05), lam(0xc9a24a), 0, 0, -0.075);                            // gold trim
+    tvPart(new THREE.BoxGeometry(TVW + 0.16, TVH + 0.16, 0.1), lam(0x14100c), 0, 0, -0.04);                              // bezel
+    const tvScreen = tvPart(new THREE.PlaneGeometry(TVW, TVH), new THREE.MeshBasicMaterial({ map: tvStby.tex, color: 0xf0f0f0 }), 0, 0, 0.012);
+    tvPart(new THREE.PlaneGeometry(TVW, TVW / 8), new THREE.MeshBasicMaterial({ map: tvInfo.tex, color: 0xe6e6e6, transparent: true }), 0, -TVH / 2 + TVW / 16, 0.02);   // the name bar along the bottom of the picture
+    const tvDot = tvPart(new THREE.CircleGeometry(0.04, 16), new THREE.MeshBasicMaterial({ color: 0xff2a2a }), -TVW / 2 + 0.1, TVH / 2 + 0.1, 0.02);   // the red "recording" light
+    const tvCam = new THREE.PerspectiveCamera(80, TVW / TVH, 0.05, 120);
+    let tvLast = 0, tvDrawn = '', tvDrawT = -1;
+    function tvDraw(t) {
+      const wasOn = tvScreen.material.map === tvRT.texture;
+      if (tv.on !== wasOn) { tvScreen.material.map = tv.on ? tvRT.texture : tvStby.tex; tvDrawn = ''; }
+      tvDot.material.color.setHex(tv.on && Math.floor(t * 1.2) % 2 ? 0x5a0a0a : (tv.on ? 0xff2a2a : 0x401010));
+      const sig = tv.label + (tv.on ? '1' : '0');
+      if (sig !== tvDrawn) {
+        tvDrawn = sig;
+        const x = tvInfo.ctx; x.clearRect(0, 0, 512, 64);
+        x.fillStyle = 'rgba(12,9,6,0.72)'; x.fillRect(0, 0, 512, 64); x.fillStyle = '#c9a24a'; x.fillRect(0, 0, 512, 3);
+        x.fillStyle = tv.on ? '#ffd9a0' : '#9a8a6a'; x.font = '700 26px ' + FD; x.textAlign = 'center'; x.textBaseline = 'middle';
+        x.fillText(tv.label, 256, 34, 490);
+        tvInfo.tex.needsUpdate = true;
+      }
+      if (!tv.on && t - tvDrawT > 0.15) {                                        // the standby picture: static and a message
+        tvDrawT = t;
+        const x = tvStby.ctx;
+        x.fillStyle = '#0a0b0c'; x.fillRect(0, 0, 512, 288);
+        for (let i = 0; i < 260; i++) { const g = 40 + Math.floor(R() * 90); x.fillStyle = 'rgb(' + g + ',' + g + ',' + g + ')'; x.fillRect(R() * 512, R() * 288, 2 + R() * 14, 1 + R() * 2); }
+        x.fillStyle = 'rgba(0,0,0,0.45)'; x.fillRect(96, 100, 320, 88);
+        x.fillStyle = '#ffd9a0'; x.font = '700 38px ' + FD; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('NO SIGNAL', 256, 130);
+        x.font = '500 18px ' + FD; x.fillStyle = '#c9b48a'; x.fillText('WATCH THE MONSTER WHEN A ROUND STARTS', 256, 166, 300);
+        tvStby.tex.needsUpdate = true;
+      }
+    }
+    tvScreen.onBeforeRender = function (rend, scn, cam) {
+      if (!tv.on || tvScreen.material.map !== tvRT.texture) return;
+      const now = performance.now();
+      if (now - tvLast < 100) return;
+      tvLast = now;
+      tvCam.position.copy(tv.pos);
+      tvCam.quaternion.copy(tv.quat);
+      tvCam.translateZ(-0.12);                                                   // just in front of the monster's face
+      tvCam.updateMatrixWorld(true);
+      const prevRT = rend.getRenderTarget(), prevXR = rend.xr.enabled, prevShadow = rend.shadowMap.autoUpdate;
+      tvScreen.visible = false;
+      const ovWas = abilityOverlay.visible; abilityOverlay.visible = false;
+      const goreWas = Gore.hideOverlays();
+      tv.peek(tv.map, true);                                                     // show the map for this one picture
+      rend.xr.enabled = false;
+      rend.shadowMap.autoUpdate = false;
+      rend.setRenderTarget(tvRT);
+      rend.state.buffers.depth.setMask(true);
+      if (rend.autoClear === false) rend.clear();
+      const lampWas = Lamp.on.value; Lamp.on.value = 0;
+      rend.render(scn, tvCam);
+      Lamp.on.value = lampWas;
+      tv.peek(tv.map, false);
+      rend.xr.enabled = prevXR;
+      rend.shadowMap.autoUpdate = prevShadow;
+      rend.setRenderTarget(prevRT);
+      if (cam.viewport !== undefined) rend.state.viewport(cam.viewport);
+      abilityOverlay.visible = ovWas; Gore.showOverlays(goreWas);
+      tvScreen.visible = true;
+    };
+
     const TWK = [0xff3b30, 0xffd23a, 0x4fc3ff, 0x6bff7a, 0xff7ad8];
     let lastTw = -1;
     HALLV = {
       buttons: buttons, plinths: plinths, drawSign: drawSign, drawQueue: drawQueue, drawVote: drawVote, drawTimer: drawTimer,
       icons: iconTex, bounds: { x0: -HX, x1: HX, z0: ZN, z1: ZS },
-      PL_Z: PL_Z, PL_X: PL_X, root: root, show: true,
+      PL_Z: PL_Z, PL_X: PL_X, root: root, show: true, tv: tv,
       fx: { fire: fireLight, tree: treeLight, lamp: lampLight, halos: halos, sparks: sparks, dust: dust }
     };
 
@@ -3054,6 +3125,7 @@ window.PX_LOAD = (function () {
           p.bcap.position.z = 0.575 - 0.06 * Math.min(1, p.press * 3);
           p.bm.emissive.setRGB(0.33 + 0.25 * Math.sin(t * 4 + i) * (p.vis > 0.5 ? 1 : 0), 0.06, 0.04);
         }
+        tvDraw(t);
         if (HALLV.frame) HALLV.frame(t, dt);
       }
     };
@@ -3531,7 +3603,6 @@ window.PX_LOAD = (function () {
       x.beginPath(); x.moveTo(w * 0.2, 0); x.lineTo(w * 0.5, 0); x.lineTo(w * 0.1, h); x.lineTo(-w * 0.2, h); x.closePath(); x.fill();
     });
     const MZ = 1.8, MY = SY + 1.4;
-    let shopMirror = null;                                                       // (the mirror glass, so the live camera can leave it out of its picture)
     colorBox(0x14181a, -2.03, MY, MZ, 0.06, 2.4, 1.64, false);                 // backing
     colorBox(0x3a2a1c, -2.05, MY + 1.18, MZ, 0.1, 0.12, 1.74, false);           // frame
     colorBox(0x3a2a1c, -2.05, MY - 1.18, MZ, 0.1, 0.12, 1.74, false);
@@ -3553,7 +3624,7 @@ window.PX_LOAD = (function () {
       const mirror = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 2.28), mirrorMat);
       mirror.position.set(-2.097, MY, MZ);
       mirror.rotation.y = -Math.PI / 2;
-      root.add(mirror); shopMirror = mirror;
+      root.add(mirror);
       const vcam = new THREE.PerspectiveCamera();
       vcam.layers.enable(5);   // the mirror camera also draws the fox head (layer 5), which your own cameras never do
       const mWP = new THREE.Vector3(), cWP = new THREE.Vector3(), mN = new THREE.Vector3(), mView = new THREE.Vector3(), mLook = new THREE.Vector3(), mTarget = new THREE.Vector3();
@@ -3611,63 +3682,6 @@ window.PX_LOAD = (function () {
       };
     }
     plane(plateTex('MIRROR', null, 512, 128), 1.2, 0.3, -2.03, SY + 2.95, MZ, -Math.PI / 2);
-
-    /* ---- the live camera: a screen floating next to the inventory screen, showing a live third-person view of YOU (a camera over your shoulder) ----
-       It is drawn again from that camera, about 15 times a second, and only while you are down in the shop and the screen is in view. */
-    const LCW = 1.6, LCH = 0.9, LCX = -2.5, LCZ = -3.5, LCY = SY + 1.45;
-    const lcRT = new THREE.WebGLRenderTarget(640, 360, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBFormat });
-    const lcG = new THREE.Group(); lcG.position.set(LCX, LCY, LCZ); lcG.rotation.y = -Math.PI / 2; root.add(lcG);
-    const lcDark = new THREE.MeshLambertMaterial({ color: 0x1b2024 });
-    const lcPart = function (geo, mat, x, y, z) { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); lcG.add(m); return m; };
-    lcPart(new THREE.BoxGeometry(LCW + 0.1, LCH + 0.1, 0.05), lcDark, 0, 0, 0);                                           // bezel
-    lcPart(new THREE.BoxGeometry(LCW + 0.1, 0.02, 0.07), new THREE.MeshBasicMaterial({ color: 0x39d46a }), 0, -(LCH / 2 + 0.07), 0);   // a green light strip under it
-    const lcScreen = lcPart(new THREE.PlaneGeometry(LCW, LCH), new THREE.MeshBasicMaterial({ map: lcRT.texture, color: 0xf0f0f0 }), 0, 0, 0.028);
-    lcPart(new THREE.PlaneGeometry(0.9, 0.225), new THREE.MeshBasicMaterial({ map: plateTex('LIVE CAMERA', null, 512, 128).tex, color: 0xd2d2d2 }), 0.07, LCH / 2 + 0.27, 0.03);
-    const lcDot = lcPart(new THREE.CircleGeometry(0.035, 16), new THREE.MeshBasicMaterial({ color: 0xff2a2a }), -0.46, LCH / 2 + 0.27, 0.031);   // the red "recording" light
-    const lcCam = new THREE.PerspectiveCamera(58, LCW / LCH, 0.1, 80);
-    lcCam.layers.enable(5);                                                       // it also draws the fox head (layer 5), like the mirror
-    const lcV = new THREE.Vector3(), lcF = new THREE.Vector3(), lcH = new THREE.Vector3(), lcP = new THREE.Vector3(), lcN = new THREE.Vector3(), lcR = new THREE.Matrix4(), lcYaw = new THREE.Vector3(0, 0, -1);
-    let lcLast = 0;
-    function lcFree(p) { for (let i = 0; i < solids.length; i++) { const b = solids[i]; if (p.x > b.x0 && p.x < b.x1 && p.y > b.y0 && p.y < b.y1 && p.z > b.z0 && p.z < b.z1) return false; } return true; }
-    lcScreen.onBeforeRender = function (rend, scn, cam) {
-      const now = performance.now();
-      if (now - lcLast < 66) return;
-      lcH.setFromMatrixPosition(cam.matrixWorld);
-      if (lcH.y > SY + 4.5 || lcH.y < SY - 1) return;                              // not in the shop
-      lcScreen.updateMatrixWorld();
-      lcP.setFromMatrixPosition(lcScreen.matrixWorld);
-      lcN.set(0, 0, 1).applyMatrix4(lcR.extractRotation(lcScreen.matrixWorld));
-      if (lcV.subVectors(lcH, lcP).dot(lcN) < 0) return;                            // behind the screen
-      lcLast = now;
-      lcR.extractRotation(cam.matrixWorld);
-      lcF.set(0, 0, -1).applyMatrix4(lcR); lcF.y = 0;
-      if (lcF.lengthSq() > 0.04) { lcF.normalize(); lcYaw.copy(lcF); } else lcF.copy(lcYaw);
-      lcV.set(-lcF.z, 0, lcF.x).multiplyScalar(0.5).addScaledVector(lcF, -2.2); lcV.y = 0.6;   // 2.2 m behind your head, 0.6 m up, 0.5 m to the right
-      let k = 1;
-      for (let s = 1; s <= 10; s++) { lcP.copy(lcH).addScaledVector(lcV, s / 10); if (!lcFree(lcP)) { k = (s - 1) / 10 * 0.9; break; } }   // never inside a wall
-      lcCam.position.copy(lcH).addScaledVector(lcV, k);
-      lcCam.lookAt(lcH.x + lcF.x * 0.4, lcH.y - 0.25, lcH.z + lcF.z * 0.4);
-      lcCam.updateMatrixWorld();
-      const prevRT = rend.getRenderTarget(), prevXR = rend.xr.enabled, prevShadow = rend.shadowMap.autoUpdate;
-      lcScreen.visible = false;
-      const mvWas = shopMirror ? shopMirror.visible : false; if (shopMirror) shopMirror.visible = false;
-      const ovWas = abilityOverlay.visible; abilityOverlay.visible = false;
-      const goreWas = Gore.hideOverlays();
-      rend.xr.enabled = false;
-      rend.shadowMap.autoUpdate = false;
-      rend.setRenderTarget(lcRT);
-      rend.state.buffers.depth.setMask(true);
-      if (rend.autoClear === false) rend.clear();
-      const lampWas = Lamp.on.value; Lamp.on.value = 0;
-      rend.render(scn, lcCam);
-      Lamp.on.value = lampWas;
-      rend.xr.enabled = prevXR;
-      rend.shadowMap.autoUpdate = prevShadow;
-      rend.setRenderTarget(prevRT);
-      if (cam.viewport !== undefined) rend.state.viewport(cam.viewport);
-      abilityOverlay.visible = ovWas; Gore.showOverlays(goreWas);
-      lcScreen.visible = true; if (shopMirror) shopMirror.visible = mvWas;
-    };
 
     /* ---- computer nook ---- */
     colorBox(0x3a4045, -11, SY + 0.4, 7.55, 1.7, 0.8, 0.7, true);               // desk
@@ -3792,8 +3806,6 @@ window.PX_LOAD = (function () {
         tubeMats.flick.color.setRGB(0.84 * f, 0.94 * f, 0.86 * f);
         const v = 0.93 + 0.07 * Math.sin(t * 100);
         tubeMats.steady.color.setRGB(0.84 * v, 0.94 * v, 0.86 * v);
-        lcG.position.y = LCY + 0.02 * Math.sin(t * 1.3);                         // the live camera screen floats and bobs a little
-        lcDot.material.color.setHex(Math.floor(t * 1.2) % 2 ? 0x5a0a0a : 0xff2a2a);
         if (t - lastTerm > 0.25) { lastTerm = t; drawTerm(t); drawDesk(t); }
       }
     };
@@ -6663,6 +6675,7 @@ window.PX_LOAD = (function () {
       vertexShader: GL_VS, fragmentShader: fs, fog: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide
     });
   }
+  const PEEKSV = { br: {}, fac: {}, pool: {} };                    // what the fog looked like before a map was shown on the hall's TV
   const Backrooms = (function () {
     const NX = 21, NZ = 28, CS = 4, X0 = 18, Z0 = -55, H = 2.8, T = 0.3;     // the maze is NX x NZ cells of 4 m; the lift bay stays where it was and the arrival point is still 9.5 / 13.5 cells in
     const own = [];                                             // this map's collision boxes: in the world's list only while someone is inside
@@ -6902,6 +6915,12 @@ window.PX_LOAD = (function () {
       pitDepth: PD,
       pitPaper: pitWall,                                        // the pits' wall material (the Poolrooms' shafts use it too)
       lightAt: lightAt,
+      peek: function (on) {                                      // draw the maze for the hall's TV (nobody is in it)
+        if (inBR) return;
+        const v = PEEKSV.br;
+        if (on) { v.fog = fog.color.getHex(); v.bg = scene.background.getHex(); v.dens = fog.density; fog.color.setHex(0x8c8536); scene.background.setHex(0x8c8536); fog.density = 0.026; Lamp.dzOn.value = 1; root.visible = true; }
+        else { fog.color.setHex(v.fog); scene.background.setHex(v.bg); fog.density = v.dens; Lamp.dzOn.value = 0; root.visible = false; }
+      },
       enter: function () {
         if (inBR) return;
         ST.fog = fog.color.getHex(); ST.bg = scene.background.getHex(); ST.dens = fog.density;
@@ -8273,6 +8292,12 @@ window.PX_LOAD = (function () {
       active: function () { return inF; },
       bounds: { x0: FX0, x1: FX0 + FW, z0: FZ0, z1: FZ0 + FD },
       spawn: spawn,
+      peek: function (on) {                                      // draw the factory for the hall's TV (nobody is in it)
+        if (inF) return;
+        const v = PEEKSV.fac;
+        if (on) { v.fog = fog.color.getHex(); v.bg = scene.background.getHex(); v.dens = fog.density; v.hemi = hemi ? hemi.intensity : 0; fog.color.setHex(0x0e1512); scene.background.setHex(0x0e1512); fog.density = 0.03; if (hemi) hemi.intensity = 0.62; root.visible = true; }
+        else { fog.color.setHex(v.fog); scene.background.setHex(v.bg); fog.density = v.dens; if (hemi) hemi.intensity = v.hemi; root.visible = false; }
+      },
       enter: function () {
         if (inF) return;
         SV.fog = fog.color.getHex(); SV.bg = scene.background.getHex(); SV.dens = fog.density; SV.hemi = hemi ? hemi.intensity : 0;
@@ -8718,6 +8743,12 @@ window.PX_LOAD = (function () {
       waterY: WL, poolDepth: PDP, dropY: ARR, hallCeil: HH, shaftTop: HH + SH,
       holes: holes, holeArea: HA,
       exitBox: EX,
+      peek: function (on) {                                      // draw the pool rooms for the hall's TV (nobody is in them)
+        if (inP) return;
+        const v = PEEKSV.pool;
+        if (on) { v.fog = fog.color.getHex(); v.bg = scene.background.getHex(); v.dens = fog.density; look(LOOK.fog, LOOK.dens); root.visible = true; }
+        else { fog.color.setHex(v.fog); scene.background.setHex(v.bg); fog.density = v.dens; root.visible = false; }
+      },
       enter: enterNow,
       leave: leaveNow,
       drop: drop,
@@ -9984,6 +10015,25 @@ function makeVote(env) {
       const s = online() ? MP.net.slot : 0;
       toSpot(-2.4 + (s % 5) * 1.2 + (Math.random() - 0.5) * 0.3, -12.5 - Math.floor(s / 5) * 0.9);
     }
+    // the hall's TV: while a round runs and you are here (not in it), it follows the monster (in KILL THE NPCS: the first other player who is still on the map)
+    function tvStep() {
+      const tv = HALLV && HALLV.tv;
+      if (!tv) return;
+      if (!tv.hooked) { tv.hooked = true; tv.peek = function (m, on) { const M = mapMod(m); if (M && M.peek) M.peek(on); }; }
+      let on = false, label = 'NO SIGNAL';
+      const r = S && S.ph === 'round' && S.round;
+      if (r && !round && ins !== undefined && !Backrooms.active() && !Factory.active() && !Poolrooms.active() && HALLV.show) {
+        let tid = 0;
+        if (r.mode === 'mon') tid = r.mon;
+        else r.ids.forEach(function (id) { if (tid || id === me()) return; const i = MP.Avatars.info(id); if (i && !(i.fl & 128)) tid = id; });
+        const inf = tid && tid !== me() ? MP.Avatars.info(tid) : null;
+        if (inf && inf.av && inf.av.head) {
+          tv.pos.copy(inf.av.head.position); tv.quat.copy(inf.av.head.quaternion); tv.map = r.map; on = true;
+          label = (r.mode === 'mon' ? 'MONSTER CAM: ' : 'LIVE: ') + who(tid).name;
+        } else label = 'WAITING FOR THE ' + (r.mode === 'mon' ? 'MONSTER' : 'PLAYERS');
+      }
+      tv.on = on; tv.label = label;
+    }
     function mapSpot(near) {
       const q = near ? Bots.spot(2, 7) : Bots.spot(26, 44);
       toSpot(q[0], q[1]);
@@ -10214,6 +10264,7 @@ function makeVote(env) {
       if (round && round.mode === 'kill' && Bots.list.length && Bots.deadCount() >= Bots.list.length) { round.allDeadT = (round.allDeadT || 0) + dt; if (round.allDeadT > 0.8) npcDone(); } else if (round) round.allDeadT = 0;
       if (round && round.out === false && round.mode === 'mon' && !round.isMon && Rag.state === 2) round.out = true;
       if (HALLV) HALLV.show = !playing || ins || door.p > 0.001;
+      tvStep();
       drawView(t, dt);
       hudStep(t, dt);
     }
