@@ -288,3 +288,5 @@ names are sanitised; one room per connection.
 
 ## Not yet synced (ready to add)
 Monsters, objectives and doors are not synced between players yet (the elevator is: the server runs it). Remote players are visual avatars only (they do not collide). The server's `room.phase` and event messages are the place to add them.
+
+**Stretching tendons:** while a monster is pulling a limb off a fox (arm or head), a few pinkish tendons now show between the shoulder (or neck) and the monster's paw. They start slack and sagging, bulge out around the limb, and pull straighter and thinner the further the limb is dragged, then vanish when the limb tears off or snaps back. Only drawn while a pull is happening. `server.js` is unchanged.

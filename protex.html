@@ -6099,7 +6099,8 @@ window.PX_LOAD = (function () {
         av.head.visible = !headOff;
         const nkA = headOff ? nkTA.set(0, -0.02, 0.035).applyMatrix4(av.body.matrix) : nkTA.set(0, -0.08, 0.1).applyQuaternion(av.head.quaternion).add(av.head.position);
         const nkB = nkTB.set(0, -0.1, 0.03).applyMatrix4(av.body.matrix);
-        { const nl = nkA.distanceTo(nkB), thin = (av.plW > 0 && nl > 0.16) ? Math.max(0.4, Math.sqrt(0.16 / nl)) : 1; placeLimb(av.neck, nkA, nkB, 0.045 * K * thin); }   // (pulled long it gets thinner)
+        { const nl = nkA.distanceTo(nkB), thin = (av.plW > 0 && nl > 0.16) ? Math.max(0.4, Math.sqrt(0.16 / nl)) : 1; placeLimb(av.neck, nkA, nkB, 0.045 * K * thin);   // (pulled long it gets thinner)
+          const pd = av.plP0 ? av.plP.distanceTo(av.plP0) : 0; stretchTendons(av, 2, nkA, nkB, Math.min(1, pd / 0.35), av.plK === 3 && av.plW > 0.2 && pd > 0.03 && nl > 0.12 && !headOff); }
         av.sh[2].copy(nkA); av.sd[2].set(0, 1, 0); av.tp[2].copy(nkA);
         av.stumps[2].visible = headOff; if (headOff) { av.stumps[2].position.copy(nkA); av.stumps[2].scale.setScalar(K); }
         // arms and paws (slot 0 = left hand, slot 1 = right hand)
@@ -6116,7 +6117,7 @@ window.PX_LOAD = (function () {
           if (lm.w > 0) { Limp.shoulder(lm, side, K, limpV3); av.sh[i].lerp(limpV3, lm.w); }      // (the shoulders move with the ragdoll torso)
           Gore.armDir(rx, rz, side, stD); av.tp[i].copy(av.sh[i]).addScaledVector(stD, Gore.STUMP_L * K);                       // where the arm was torn (the end of what is left of it)
           av.stumps[i].visible = lost; if (lost) { av.stumps[i].position.copy(av.sh[i]); av.stumps[i].scale.setScalar(K); Gore.aim(av.stumps[i], stD); }
-          if (!vis) continue;
+          if (!vis) { stretchTendons(av, i, null, null, 0, false); continue; }
           h.mesh.position.set(s[o], s[o + 1], s[o + 2]);
           if (pulled) h.mesh.position.lerp(av.plP, av.plW);                  // the pulled arm ends in the monster's paw
           else if (plO.x || plO.y || plO.z) h.mesh.position.add(plO);        // (the body is being stretched away: the paws go with it)
@@ -6140,6 +6141,7 @@ window.PX_LOAD = (function () {
           }
           curlFinger(fg.pointer, cu.pointer); curlFinger(fg.pinky, cu.pinky); curlFinger(fg.thumb, cu.thumb);
           poseArm(h, h.mesh.position, side, av.body.position, rx, rz, fx, fz, K, limpE, limpW, av.sh[i]);
+          { const pd = av.plP0 ? av.plP.distanceTo(av.plP0) : 0; stretchTendons(av, i, av.sh[i], h.mesh.position, Math.min(1, pd / 0.35), pulled && av.plW > 0.2 && pd > 0.03); }
         }
         av.lmT = t;
         carryRemote(av, Math.floor((s[32] | 0) / 1000), t);
@@ -6152,6 +6154,31 @@ window.PX_LOAD = (function () {
 
     // two-bone arm for a remote player (the same shape as your own arm, but it needs no hitboxes)
     const limpV2 = new THREE.Vector3(), limpV3 = new THREE.Vector3();
+    // the tendons of a limb that is being pulled: slot 0 / 1 = the left / right arm (from the shoulder to the paw), slot 2 = the neck. f = 0 slack .. 1 about to tear.
+    const stretchMat = new THREE.MeshLambertMaterial({ color: 0xd0aa9a, emissive: 0x3a1812 });
+    const sA = new THREE.Vector3(), sB = new THREE.Vector3(), sM = new THREE.Vector3(), sD = new THREE.Vector3(), sP = new THREE.Vector3(), sQ = new THREE.Vector3(), sO = new THREE.Vector3(), sUp = new THREE.Vector3();
+    function stretchTendons(av, slot, a, b, f, on) {
+      let set = av.tnd && av.tnd[slot];
+      if (!on) { if (set) set.visible = false; return; }
+      if (!set) {
+        set = new THREE.Group(); set.userData.m = [];
+        for (let j = 0; j < 3; j++) for (let k = 0; k < 2; k++) { const m = new THREE.Mesh(armGeo, stretchMat); set.add(m); set.userData.m.push(m); }
+        av.g.add(set); (av.tnd || (av.tnd = []))[slot] = set;
+      }
+      set.visible = true;
+      sD.copy(b).sub(a); const len = sD.length(); if (len < 0.05) { set.visible = false; return; }
+      sD.multiplyScalar(1 / len);
+      if (Math.abs(sD.y) > 0.9) sUp.set(1, 0, 0); else sUp.set(0, 1, 0);
+      sP.crossVectors(sD, sUp).normalize(); sQ.crossVectors(sD, sP);
+      const ms = set.userData.m, r = 0.0055 * (1 - 0.5 * f), sagk = 0.04 * (1 - f), mid0 = 0.085 * (1 - 0.4 * f);      // (they bulge out round the limb in the middle, and pull in tight as it is about to tear)
+      for (let j = 0; j < 3; j++) {
+        const ang = j * 2.094 + slot * 0.8, cs = Math.cos(ang), sn = Math.sin(ang);
+        sA.copy(a).addScaledVector(sP, cs * 0.03).addScaledVector(sQ, sn * 0.03);
+        sB.copy(b).addScaledVector(sP, cs * 0.03).addScaledVector(sQ, sn * 0.03);
+        sM.copy(a).add(b).multiplyScalar(0.5).addScaledVector(sP, cs * mid0).addScaledVector(sQ, sn * mid0); sM.y -= sagk * (1 + 0.5 * j);
+        placeLimb(ms[j * 2], sA, sM, r); placeLimb(ms[j * 2 + 1], sM, sB, r);
+      }
+    }
     function poseArm(h, H, side, bodyPos, rx, rz, fx, fz, K, limpE, limpW, shL) {
       K = K || 1;
       const u = h.arm.userData;
