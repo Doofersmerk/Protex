@@ -2886,6 +2886,18 @@ window.PX_LOAD = (function () {
       };
       sampler('NOEL', '#f4ecd8', '#b8202c', -4.8, 2.75); sampler('JOY', '#e8f0f6', '#1f6a3a', 4.8, 2.75);
     }
+    /* ---- v139: hitboxes for hall props that had none (they are all solid now: hands and bodies stop at them) ---- */
+    c.solidBox(-5.6, 0.225, -21.0, 0.9, 0.45, 2.0);                                   // the armchair in the north-west corner: seat,
+    c.solidBox(-6.02, 0.65, -21.0, 0.08, 0.4, 2.0); c.solidBox(-5.18, 0.65, -21.0, 0.08, 0.4, 2.0);   // both arms
+    c.solidBox(-5.6, 0.875, -22.0, 0.9, 0.85, 0.1);                                    // and the back
+    c.solidBox(-6.28, 1.4, -20.9, 0.4, 2.8, 1.98);                                     // the bookshelf on the west wall (a solid block, not just its two side panels)
+    c.solidBox(-4.8, 0.23, -11.4, 2.0, 0.46, 0.44);                                    // the bench by the door (its legs and body, not only the seat's top)
+    c.solidBox(-2.12, 1.95, -11.1, 0.24, 3.9, 0.2); c.solidBox(2.12, 1.95, -11.1, 0.24, 3.9, 0.2);   // the wooden trim either side of the doorway
+    c.solidBox(-6.2, 2.55, -11.95, 0.56, 0.5, 0.66);                                   // the top of the grandfather clock
+    c.solidBox(5.1, 1.12, -11.55, 0.5, 0.64, 0.4); c.solidBox(3.9, 0.98, -11.65, 0.34, 0.36, 0.34);   // the things standing on the table by the door
+    c.solidBox(0, 2.875, -16.0, 1.2, 0.95, 1.2); c.solidBox(0, 3.925, -16.0, 0.84, 1.15, 0.84);       // the upper tiers of the tree (the low solid stopped at 2.4 m)
+    c.solidBox(0, 4.2, -19.9, 1.9, 0.9, 1.9);                                          // the chandelier
+    [-12.8, -15.2, -17.6, -20.0].forEach(function (bz) { c.solidBox(0, 5.03, bz, 2 * HX, 0.34, 0.42); });   // the ceiling's cross beams
     /* ---- build the instanced props ---- */
     bBox.build(root); bCyl.build(root); bSph.build(root); bCone.build(root); bConeS.build(root); bBeam.build(ceil);
     const glowMesh = bGlow.build(root), glowBox = bGlowB.build(root);
