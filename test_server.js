@@ -76,9 +76,41 @@ const st = (x, y, z, extra) => { const a = new Array(33).fill(0); a[0] = x; a[1]
   const far = B.last('snap');
   ok(far && far.p[j.id] && far.p[j.id][0] < 15, 'teleport clamped (asked for x=150 after 0.1 s, got ' + (far && far.p[j.id][0]) + ')');
   B.clear();
+  A.send({ t: 'st', s: st(56, 1.5, -2, { 29: 16 }) }); await sleep(200);
+  const tpd = B.last('snap');
+  ok(tpd && tpd.p[j.id] && Math.abs(tpd.p[j.id][0] - 56) < 1, 'a flagged teleport (Backrooms, flag bit 4) is allowed to jump (got x=' + (tpd && tpd.p[j.id][0]) + ')');
+  A.send({ t: 'st', s: st(1, 1.5, 2, { 29: 16 }) }); await sleep(150);
+  B.clear();
+  A.send({ t: 'st', s: st(1, 1.5, 2) }); await sleep(100);
+  A.send({ t: 'st', s: st(1, 1.5, 2) }); await sleep(100);
+  B.clear();
   A.send({ t: 'st', s: st(1, 1.5, 2, { 7: 9, 8: 1.5, 9: 2 }) }); await sleep(200);
   const reach = B.last('snap');
   ok(reach && Math.hypot(reach.p[j.id][7] - reach.p[j.id][0], reach.p[j.id][8] - reach.p[j.id][1], reach.p[j.id][9] - reach.p[j.id][2]) < 2.3, 'hand stretched 9 m from head is clamped to arm reach');
+  // limbs torn off: the flags go up to 8191 (512 left arm gone, 1024 right arm gone, 2048 head gone, 4096 bleeding out) and the monster's tear code (1000 + 2 x (4 x number + kind) + paw, up to about 4200) travels in slot 31
+  B.clear();
+  A.send({ t: 'st', s: st(1, 1.5, 2, { 29: 8191, 30: 3, 31: 4207, 32: 5 }) }); await sleep(200);
+  const rp = B.last('snap');
+  ok(rp && rp.p[j.id] && rp.p[j.id][29] === 8191 && rp.p[j.id][30] === 3 && rp.p[j.id][31] === 4207 && rp.p[j.id][32] === 5, 'flags up to 8191 and a tear code of 4207 in slot 31 are relayed unchanged');
+  // a headset pull (flags bits 13-14 say which limb is being pulled: up to 32767 with everything else set) is relayed too
+  B.clear();
+  A.send({ t: 'st', s: st(1, 1.5, 2, { 29: 32 | 6 | (3 << 13), 30: 3, 31: 1 }) }); await sleep(200);
+  const rq = B.last('snap');
+  ok(rq && rq.p[j.id] && rq.p[j.id][29] === (32 | 6 | (3 << 13)) && rq.p[j.id][30] === 3, 'the pull flags (bits 13-14) and the fox being pulled are relayed unchanged');
+  B.clear();
+  A.send({ t: 'st', s: st(1, 1.5, 2, { 29: 32767 }) }); await sleep(200);
+  const rq2 = B.last('snap');
+  ok(rq2 && rq2.p[j.id] && rq2.p[j.id][29] === 32767, 'flags up to 32767 (every bit, including the pull) are relayed unchanged');
+  // the pieces a player carries ride above 1000 in the throw-number slot (3 bits per paw, up to 63 x 1000 + 999)
+  B.clear();
+  A.send({ t: 'st', s: st(1, 1.5, 2, { 29: 32 | 6, 32: 63 * 1000 + 7 }) }); await sleep(200);
+  const rq3 = B.last('snap');
+  ok(rq3 && rq3.p[j.id] && rq3.p[j.id][32] === 63007, 'a carried-piece code in slot 32 (63007) is relayed unchanged');
+  B.clear();
+  A.send({ t: 'st', s: st(1, 1.5, 2, { 29: 1, 31: 100001 }) }); await sleep(150);
+  ok(!B.last('snap'), 'a slot-31 value of 100001 is still refused');
+  A.send({ t: 'st', s: st(1, 1.5, 2) }); await sleep(100);
+  B.clear();
 
   // host-only controls and game phase
   B.clear(); B.send({ t: 'start' }); await sleep(100);
@@ -86,7 +118,7 @@ const st = (x, y, z, extra) => { const a = new Array(33).fill(0); a[0] = x; a[1]
   A.send({ t: 'start' }); await sleep(150);
   ok(B.last('phase') && B.last('phase').phase === 'playing' && C.last('phase'), 'host starts: everyone gets phase=playing');
   D.send({ t: 'join', name: 'DELTA', code }); await sleep(100);
-  ok(D.last('err') && ['ROOM_CLOSED', 'ROOM_FULL'].includes(D.last('err').code), 'cannot join after the game started');
+  ok(D.last('err') && D.last('err').code === 'ROOM_FULL', 'a full room refuses more players (a started game no longer closes the room)');
   A.send({ t: 'end' }); await sleep(120);
   ok(B.last('phase') && B.last('phase').phase === 'lobby', 'host ends the session: phase back to lobby');
 
@@ -115,6 +147,98 @@ const st = (x, y, z, extra) => { const a = new Array(33).fill(0); a[0] = x; a[1]
   for (let i = 0; i < 500; i++) F.send({ t: 'ping', c: i });
   await sleep(300);
   ok(F.all('pong').length < 500, 'message flood is rate limited (' + F.all('pong').length + ' of 500 answered)');
+
+  // the lift is run by the server: one cab per room, every player sees the same one
+  const waitFor = async (c, pred, ms) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { const m = c.msgs.find(pred); if (m) return m; await sleep(20); } return null; };
+  const LA = client('LA'), LB = client('LB'), LC = client('LC'), LD = client('LD');
+  await Promise.all([LA.open, LB.open, LC.open, LD.open]);
+  LA.send({ t: 'host', name: 'LA' }); await sleep(150);
+  const lcode = LA.last('joined').code;
+  LB.send({ t: 'join', name: 'LB', code: lcode }); await sleep(150);
+  const w0 = LA.all('lift')[0];
+  ok(w0 && w0.full === true && w0.at === 'lobby' && w0.st === 'idle' && w0.p === 1, 'a new room starts with its lift at the lobby, doors open (sent with the welcome)');
+  ok(LB.all('lift').length === 1 && LB.all('lift')[0].full === true, 'a joining player is sent the lift\'s state too');
+  LA.clear(); LB.clear();
+  LA.send({ t: 'lift', dest: 'shop' }); await sleep(200);
+  ok(LA.all('lift').length === 0, 'a button press from a player with no position yet (so not near the lift) is ignored');
+  LA.send({ t: 'st', s: st(-14.4, 1.5, -1) }); await sleep(100);
+  LA.send({ t: 'lift', dest: 'nowhere' }); LA.send({ t: 'lift', dest: '__proto__' }); LA.send({ t: 'lift', dest: 7 }); LA.send({ t: 'lift' }); await sleep(200);
+  ok(LA.all('lift').length === 0, 'a button press naming no real stop is ignored');
+  const tReq = Date.now();
+  LA.send({ t: 'lift', dest: 'shop' });
+  const c1 = await waitFor(LA, m => m.t === 'lift' && m.st === 'closing', 1000);
+  ok(c1 && c1.dest === 'shop' && c1.at === 'lobby' && c1.full === false, 'a press near the lift starts it: doors closing, heading for the shop');
+  const c1b = await waitFor(LB, m => m.t === 'lift' && m.st === 'closing', 1000);
+  ok(!!c1b, 'the other player gets the same message');
+  LB.send({ t: 'st', s: st(-14.4, 1.5, -1) }); await sleep(80);
+  LB.send({ t: 'lift', dest: 'br' }); LA.send({ t: 'lift', dest: 'lobby' }); await sleep(200);
+  ok(!LA.all('lift').some(m => m.dest === 'br' || m.dest === 'lobby'), 'while the cab is busy nobody can change its mind');
+  const mv = await waitFor(LA, m => m.t === 'lift' && m.st === 'moving', 3000);
+  const tMv = Date.now() - tReq;
+  ok(mv && tMv > 1200 && tMv < 1900, 'the doors take about 1.4 s to shut, then it moves (' + tMv + ' ms)');
+  ok(mv && mv.from === 0 && mv.to === -8 && Math.abs(mv.dur - 6.5) < 0.01, 'the ride to the shop is 8 m and takes 6.5 s: from ' + (mv && mv.from) + ' to ' + (mv && mv.to) + ' in ' + (mv && mv.dur));
+  await sleep(3200);
+  const mid = LB.all('lift').filter(m => m.st === 'moving').pop();
+  ok(mid && mid.tm > 2.0 && mid.tm < 4.0, 'while it moves the server keeps sending how far along it is (tm=' + (mid && mid.tm) + ')');
+  ok(LB.all('lift').filter(m => m.st === 'moving').length >= 8, 'about five progress messages per second (' + LB.all('lift').filter(m => m.st === 'moving').length + ')');
+  LC.send({ t: 'join', name: 'LC', code: lcode }); await sleep(200);
+  const lj = LC.all('lift')[0];
+  ok(lj && lj.full === true && lj.st === 'moving' && lj.tm > 2.5 && lj.from === 0 && lj.to === -8, 'a player who joins during the ride is told it is mid-way (tm=' + (lj && lj.tm) + ')');
+  const op = await waitFor(LA, m => m.t === 'lift' && m.st === 'opening', 6000);
+  ok(op && op.at === 'shop' && op.dest === 'shop' && op.p < 0.2, 'it arrives at the shop and the doors start to open');
+  const idl = await waitFor(LA, m => m.t === 'lift' && m.st === 'idle', 3000);
+  const tIdle = Date.now() - tReq;
+  ok(idl && idl.at === 'shop' && idl.p === 1 && tIdle > 9000 && tIdle < 10200, 'doors open, it is idle at the shop after about 9.3 s (' + tIdle + ' ms)');
+  const phases = c => { const out = []; c.all('lift').forEach(m => { if (!out.length || out[out.length - 1].split(':')[0] !== m.st) out.push(m.st + ':' + m.at); }); return out; };
+  const pa = phases(LA), pb = phases(LB), seqs = LB.all('lift').map(m => m.seq);
+  ok(pa.join() === pb.join() && pa.map(x => x.split(':')[0]).join('>') === 'closing>moving>opening>idle' && seqs.every((v, i) => i === 0 || v >= seqs[i - 1]), 'both players saw the same phases, in the same order: ' + pa.join(' > '));
+  // a player far from the lift cannot work it
+  LD.send({ t: 'join', name: 'LD', code: lcode }); await sleep(150);
+  ok(LD.last('err') && LD.last('err').code === 'ROOM_FULL', '(room is full; the far-away player is LC)');
+  LC.send({ t: 'st', s: st(120, 1.5, 120, { 29: 16 }) }); await sleep(100);
+  LA.clear(); LC.send({ t: 'lift', dest: 'lobby' }); await sleep(250);
+  ok(LA.all('lift').length === 0, 'a player 150 m away cannot call the lift');
+  // the Backrooms stop: the cab rides to y=-16 and is then set down in the bay 66.9 m east
+  LA.clear();
+  LA.send({ t: 'st', s: st(-14.4, -6.5, -1, { 29: 16 }) }); await sleep(100);
+  LA.send({ t: 'lift', dest: 'br' });
+  const mv2 = await waitFor(LA, m => m.t === 'lift' && m.st === 'moving', 3000);
+  ok(mv2 && mv2.from === -8 && mv2.to === -16 && Math.abs(mv2.dur - 6.5) < 0.01, 'shop to B2 is one more floor: 8 m, 6.5 s');
+  const op2 = await waitFor(LA, m => m.t === 'lift' && m.st === 'opening', 9000);
+  ok(op2 && op2.at === 'br', 'it arrives at the Backrooms stop');
+  const id2 = await waitFor(LA, m => m.t === 'lift' && m.st === 'idle', 3000);
+  ok(id2 && id2.at === 'br' && id2.p === 1, 'and sits there idle with its doors open');
+  LA.send({ t: 'st', s: st(52, 1.5, -1, { 29: 16 }) }); await sleep(100);        // standing in the Backrooms' bay
+  LA.clear(); LA.send({ t: 'lift', dest: 'lobby' });
+  const mv3 = await waitFor(LA, m => m.t === 'lift' && m.st === 'moving', 3000);
+  ok(mv3 && mv3.at === 'br' && mv3.from === -16 && mv3.to === 0 && Math.abs(mv3.dur - 10.56) < 0.05, 'calling it back from the Backrooms: B2 to the lobby is 16 m, ' + (mv3 && mv3.dur) + ' s');
+  await waitFor(LA, m => m.t === 'lift' && m.st === 'idle', 16000);
+  // the factory stop (B3): y=-24, set down in the factory bay 127.1 m east
+  LA.send({ t: 'st', s: st(-14.4, 1.5, -1, { 29: 16 }) }); await sleep(100);
+  LA.clear(); LA.send({ t: 'lift', dest: 'fac' });
+  const mv4 = await waitFor(LA, m => m.t === 'lift' && m.st === 'moving', 3000);
+  ok(mv4 && mv4.at === 'lobby' && mv4.from === 0 && mv4.to === -24 && Math.abs(mv4.dur - 14.03) < 0.1, 'the lobby to the factory is 24 m, three floors: ' + (mv4 && mv4.dur) + ' s');
+  const op4 = await waitFor(LA, m => m.t === 'lift' && m.st === 'opening', 18000);
+  ok(op4 && op4.at === 'fac', 'it arrives at the factory stop');
+  const id4 = await waitFor(LA, m => m.t === 'lift' && m.st === 'idle', 3000);
+  ok(id4 && id4.at === 'fac' && id4.p === 1, 'and sits there idle with its doors open');
+  LA.send({ t: 'st', s: st(52, 1.5, -1, { 29: 16 }) }); await sleep(100);        // standing in the Backrooms' bay: its call button brings the cab up from the factory
+  LA.clear(); LA.send({ t: 'lift', dest: 'br' });
+  const mv5 = await waitFor(LA, m => m.t === 'lift' && m.st === 'moving', 3000);
+  ok(mv5 && mv5.at === 'fac' && mv5.from === -24 && mv5.to === -16 && Math.abs(mv5.dur - 6.5) < 0.01, 'the Backrooms call button fetches the cab from the factory: B3 to B2, 8 m, 6.5 s');
+  await waitFor(LA, m => m.t === 'lift' && m.st === 'idle', 9000);
+  LA.send({ t: 'st', s: st(112.2, 1.5, -1, { 29: 16 }) }); await sleep(100);       // standing in the factory's bay (only its own call button is near)
+  LA.clear(); LA.send({ t: 'lift', dest: 'fac' });
+  const mv6 = await waitFor(LA, m => m.t === 'lift' && m.st === 'moving', 3000);
+  ok(mv6 && mv6.at === 'br' && mv6.from === -16 && mv6.to === -24, 'a press from the factory bay works: B2 down to B3 (' + (mv6 && mv6.from) + ' to ' + (mv6 && mv6.to) + ')');
+  await waitFor(LA, m => m.t === 'lift' && m.st === 'idle', 9000);
+  LA.send({ t: 'st', s: st(-14.4, 1.5, -1, { 29: 16 }) }); await sleep(100);
+  LA.clear(); LA.send({ t: 'lift', dest: 'fac' }); await sleep(250);
+  ok(LA.all('lift').length === 0, 'a press for the stop it is already at, with the doors open, changes nothing');
+  // a pressed button for the stop it is already at while the doors are shut reopens them (not testable from outside: doors are open at idle), so only check the room keeps running after everyone leaves
+  LA.send({ t: 'leave' }); LB.send({ t: 'leave' }); LC.send({ t: 'leave' }); await sleep(300);
+  const h3 = await fetch('http://127.0.0.1:' + PORT + '/health').then(r => r.json());
+  ok(h3.rooms === 0, 'the lift stops with its room (no rooms left)');
 
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
   console.log('server log:', out.slice(-600));

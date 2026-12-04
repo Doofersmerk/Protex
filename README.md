@@ -149,6 +149,11 @@ Below the Backrooms there is now a fourth stop, **B3, the abandoned PROTEX plant
 - **Nothing runs while nobody is in it**: the factory's 760-odd collision boxes are taken out of the physics list until you arrive and put back when you leave, so the lobby, shop and Backrooms are not slowed down.
 - **The server needs the new `server.js`**: the stop `fac` is part of the protocol (`LIFT_Y.fac = -24`, call-button spot at x = 114.2), and the new `test_server.js` checks the 24 m ride, the arrival, the call buttons from the Backrooms and from the factory bay, and that nothing changes when you press the stop you are already at.
 - Not synced between players beyond the lift and the usual pose messages (the factory has no monsters of its own yet).
+- **Fixes, details and hitboxes (v51)**:
+  - *Signs*: after the map is built every wall sign is snapped flush onto the wall face behind it (114 of 136 are flush; the others are meant to hang from the roof or sit over a door). Five signs that faced into the machine they were meant to label (press bay x3, boiler house x2), the machine shop sign half hidden behind a door lintel, a welding sign floating 4 m from anything, a sign straddling a doorway and a toolbox label are fixed. Eight new signs: COLLAPSED, PEDESTRIAN, NIGHT SHIFT, SPILL KIT, QUARANTINE, CCTV, LOST PROPERTY and SHIFT CHANGE.
+  - *Hitboxes*: free-standing props that had none (the pallet loads, the ingot stack, the control boxes on top of machines) are now solid, and everything new has a hitbox. All rooms and doors were checked to still be reachable with a body 1 m wide.
+  - *New details*: forklifts, pallet walls, a skip, a generator, barricades with tape, workshop machines (CNC, bandsaw, compressor), benches and tool walls, canteen and locker fittings, a pump skid, valve manifold and hose reel, spill kits, a quench tank, CCTV cameras, and blood stains, footprints, scrawled writing and handprints on the floors and walls.
+  - *Blood setting*: the red parts (floor blood, blood writing, handprints) follow the Blood setting and are hidden when it is off. `server.js` is unchanged.
 
 ### Tearing a fox apart (monster only, gore)
 While the monster **holds a fox** (see "Grabbing as the monster") it can tear the fox's limbs off. It is cartoon-fox horror-game gore: blood, flying parts, screams, nothing more.

@@ -7274,9 +7274,11 @@ window.PX_LOAD = (function () {
       ['CONTROL ROOM', 'AUTHORISED ONLY', '#333a3c', '#e8e8e0'], ['FIRST AID', '✚', '#0f6a38', '#fff'], ['EMERGENCY STOP', '', '#b3201a', '#fff'], ['LOADING BAY', 'DO NOT BLOCK', '#d8b020', '#111'],
       ['NO SMOKING', '', '#b3201a', '#fff'], ['SAFETY FIRST', 'THINK BEFORE YOU ACT', '#0f6a38', '#fff'], ['SHIFT ROTA', 'WEEK 47', '#d8d4c0', '#222'], ['OUT OF ORDER', 'SORRY', '#e8e4d0', '#a02018'],
       ['B3  LIFT', '▲ L1', '#0c0d0d', '#e8a21c'], ['BOILER 1', 'DO NOT OPERATE', '#d8b020', '#111'], ['WELDING', 'SCREENS REQUIRED', '#1f4f8a', '#fff'], ['SCRAP', 'METAL ONLY', '#333a3c', '#e8e8e0'],
-      ['PRESS 2', 'LOCKED OUT', '#b3201a', '#fff'], ['ARCHIVE', 'DO NOT REMOVE FILES', '#333a3c', '#e8e8e0'], ['SERVER', 'ROOM', '#111', '#40d070'], ['TOILETS', '♀   ♂', '#1f4f8a', '#fff']
+      ['PRESS 2', 'LOCKED OUT', '#b3201a', '#fff'], ['ARCHIVE', 'DO NOT REMOVE FILES', '#333a3c', '#e8e8e0'], ['SERVER', 'ROOM', '#111', '#40d070'], ['TOILETS', '♀   ♂', '#1f4f8a', '#fff'],
+      ['COLLAPSED', 'RACKING - KEEP OUT', '#b3201a', '#fff'], ['PEDESTRIAN', 'WALKWAY', '#0f6a38', '#fff'], ['NIGHT SHIFT', 'NO LONE WORKING', '#111', '#e8c020'], ['SPILL KIT', 'EYEWASH →', '#0f6a38', '#fff'],
+      ['QUARANTINE', 'DO NOT RELEASE', '#b3201a', '#fff'], ['CCTV', 'RECORDING 24H', '#111', '#e8e8e0'], ['LOST', 'PROPERTY', '#333a3c', '#e8e8e0'], ['SHIFT CHANGE', '06:00   22:00', '#d8d4c0', '#222']
     ];
-    const SC = 4, SR = 10, SCW = 256, SCH = 96;                                                  // atlas cells
+    const SC = 4, SR = 12, SCW = 256, SCH = 96;                                                  // atlas cells
     const signTex = (function () {
       const t = makeTex(SC * SCW, SR * SCH, function (x, w, h) {
         const r = mkRand(77);
@@ -7314,9 +7316,10 @@ window.PX_LOAD = (function () {
     const greenMat = new THREE.MeshBasicMaterial({ color: 0xffffff }), orMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
     const bGlowGreen = new Batch(unitBox, greenMat), bGlowOr = new Batch(unitBox, orMat);
     function floorOver(mt, u0, v0, u1, v1) { flatTop(mt, X(u0), Zc(v0), X(u1), Zc(v1), 0.012); }
+    const FLATS = [], BLOODY = [], DECB = [];                    // every flat plane (so they can sit flush on their wall), the blood marks on walls, and the drawing of the blood on the floor
     function flatMesh(tex, cx, cy, cz, w, h, rotY, opts) {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial(Object.assign({ map: tex, side: THREE.DoubleSide }, opts || {})));
-      m.rotation.y = rotY; m.position.set(cx, cy, cz); root.add(m); return m;
+      m.rotation.y = rotY; m.position.set(cx, cy, cz); root.add(m); FLATS.push(m); return m;
     }
     const tBoard = [0, 1].map(function (k) {
       return makeTex(256, 128, function (x, w, h) {
@@ -7547,7 +7550,7 @@ window.PX_LOAD = (function () {
         f(2.2, 0.8, 1.8, 0.7, 1.6, 0.5, 0x42484a); f.g(2.2, 1.35, 2.07, 0.4, 0.2, 0.02, i === 0 ? 0x1a8a44 : (i === 1 ? 0xb8281c : 0x3a3a1a));   // operator panel with its lamp
         f(-2.4, 2.2, -1.9, 0.08, 4.2, 0.06, 0xd0a818, true); f(2.4, 2.2, -1.9, 0.08, 4.2, 0.06, 0xd0a818, true);
         dHaz(u - 3.4, 25.2, u + 3.4, 31.4, 0.25); dStain(u + 1, 31.8, 1.2, 0.6, 'rgba(8,8,6,0.5)');
-        sgn(i === 1 ? 36 : 19, u, 26.28, 3.6, 1.5, 0.56, 0);
+        sgn(i === 1 ? 36 : 19, u, 26.888, i === 1 ? 2.4 : 3.3, 1.5, 0.56, Math.PI);
         lamp(u, 29, 6.2, i === 2 ? 1 : 0);
       });
       sgn(19, 14.33, 30, 4.4, 2.4, 0.9, Math.PI / 2);
@@ -7599,7 +7602,7 @@ window.PX_LOAD = (function () {
       pallet(31.5, 54.8, 1.4, 0xb0b8b0, 0); pallet(36.2, 55.0, 0.6, pick(PAL), 1); pallet(16.4, 47, 1.2, pick(PAL), 0); pallet(16.5, 49.4, 0.4, pick(PAL), 1); pallet(16.4, 52, 1.6, 0x8a929a, 0);
       for (let i = 0; i < 7; i++) barrel(44 + (i % 4) * 0.7, 54.5 + Math.floor(i / 4) * 0.7, pick([0x2b4f7a, 0xa8281c, 0x2f6a46, 0x6a6a6a]));
       blk(X(50.6), 0.2, Zc(47.2), 1.4, 0.4, 1.4, 0x5a4a30); cyl(X(50.6), 0.75, Zc(47.2), 1.4, 0.4, 0x6a4a28, 'x'); cyl(X(50.6), 0.75, Zc(47.2), 0.9, 0.5, 0x3a3a3a, 'x', true);
-      blk(X(20), 0.5, Zc(36.2), 1.6, 1.0, 0.8, 0x2f6a46); blk(X(20), 1.05, Zc(36.2), 1.7, 0.1, 0.9, 0x9a9a8a, true); sgn(23, 20, 35.78, 0.7, 0.4, 0.15, 0);   // toolboxes
+      blk(X(20), 0.5, Zc(36.2), 1.6, 1.0, 0.8, 0x2f6a46); blk(X(20), 1.05, Zc(36.2), 1.7, 0.1, 0.9, 0x9a9a8a, true); sgn(23, 20, 35.78, 0.7, 0.4, 0.15, Math.PI);   // toolboxes
       // electrical cabinets, hose reel and fire cabinets along the walls
       [[17, 22.75, 0], [60, 22.75, 0], [59, 57.85, Math.PI], [32, 57.85, Math.PI]].forEach(function (c, i) {
         blk(X(c[0]), 1.1, Zc(c[1] + (c[2] ? -0.2 : 0.2)), 1.6, 2.2, 0.4, 0x7a8286); sgn(0, c[0], c[1] + (c[2] ? -0.43 : 0.43), 1.75, 0.5, 0.19, c[2]);
@@ -7833,7 +7836,7 @@ window.PX_LOAD = (function () {
         f.c(2.8, 5.5, 0, 1.1, 5.4, 0x4a4e4c, 'y'); f.c(-1, 4.1, 0.6, 0.35, 0.9, 0x8a928c, 'y', true);
         f.c(-3.6, 2.9, 1.45, 0.4, 0.06, 0xd8d4c0, 'z', true); f.g(-3.6, 2.9, 1.5, 0.3, 0.3, 0.01, 0xf0e8c8);
         const sy = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.5), new THREE.MeshBasicMaterial({ map: signTex, transparent: false })); void sy;
-        sgn(i ? 14 : 33, p[0] - 3.5, p[1] - 1.78, 3.6, 1.3, 0.49, 0);
+        sgn(i ? 14 : 33, p[0] - 4.0, p[1] - 1.612, 2.45, 1.3, 0.49, Math.PI);
         dStain(p[0], p[1] + 2.3, 3.5, 0.8, 'rgba(50,70,85,0.3)');
         lamp(p[0], p[1], 6.0, i === 1 ? 1 : 0, 4.5);
       });
@@ -7913,7 +7916,7 @@ window.PX_LOAD = (function () {
       blk(X(28.5), 0.85, Zc(77.7), 1.2, 1.7, 0.9, 0xc8ccc4); blk(X(28.5), 0.5, Zc(79.3), 3.0, 1.0, 0.5, 0x8d9498); bB.add(X(25.5), 1.8, Zc(79.3), 2.8, 0.05, 0.4, { c: 0x6a7478 });
       for (let i = 0; i < 9; i++) { cyl(X(24.2 + i * 0.3), 1.95, Zc(79.3), 0.22, 0.14 + (i % 3) * 0.04, pick([0x8d9498, 0x6a4a28, 0x303436]), 'y', true); }
       for (let i = 0; i < 2; i++) { blk(X(14.6), 1.0, Zc(61 + i * 1.3), 0.8, 2.0, 0.95, 0x2a3033); const v1 = new THREE.Mesh(new THREE.PlaneGeometry(0.84, 1.86), new THREE.MeshBasicMaterial({ map: vendTex().tex, color: 0x707070 })); v1.rotation.y = Math.PI / 2; v1.position.set(X(14.6) + 0.41, 1.0, Zc(61 + i * 1.3)); root.add(v1); }
-      sgn(12, 23, 58.32, 3.0, 2.6, 0.97, 0); sgn(32, 31.8, 60, 2.4, 1.0, 0.38, -Math.PI / 2); sgn(3, 24.6, 57.95, 2.7, 1.0, 0.38, Math.PI); sgn(30, 14.45, 66, 1.6, 0.9, 0.34, Math.PI / 2);
+      sgn(12, 23, 58.32, 3.0, 2.6, 0.97, 0); sgn(32, 31.8, 60, 2.4, 1.0, 0.38, -Math.PI / 2); sgn(3, 24.6, 57.95, 2.7, 1.0, 0.38, Math.PI); sgn(30, 14.45, 64.7, 1.6, 0.9, 0.34, Math.PI / 2);
       clockAt(31.97, 71, 2.6, -Math.PI / 2, 0.5);
       blk(X(31.73), 2.4, Zc(64), 0.45, 0.4, 0.5, 0x2a2a28); glow(X(31.49), 2.4, Zc(64), 0.01, 0.3, 0.38, 0x0e0f0e);
       [[17, 62], [23, 62], [29, 62], [18, 68], [25, 68], [30, 68], [20, 77], [27, 77]].forEach(function (p, i) { tube(p[0], p[1], 3.5, i === 3 ? 1 : (i === 6 ? 2 : 0), 1.4); dPool(p[0], p[1], 3.8, 'rgba(255,230,190,0.12)'); });
@@ -7939,7 +7942,7 @@ window.PX_LOAD = (function () {
       // welding bay: screens, a table, a flickering arc light
       blk(X(56), 0.45, Zc(66.2), 2.2, 0.9, 1.1, 0x4a4a42); blk(X(54.6), 1.1, Zc(65.4), 0.06, 2.2, 0.06, 0x3a3a36); blk(X(54.4), 1.0, Zc(66.2), 0.04, 2.0, 2.2, 0xc8721c, true); blk(X(57.6), 1.0, Zc(66.2), 0.04, 2.0, 2.2, 0xc8721c, true);
       cyl(X(56.4), 0.85, Zc(67.4), 0.3, 1.7, 0x2a4a8a, 'y'); cyl(X(56.9), 0.85, Zc(67.4), 0.3, 1.7, 0xa8281c, 'y');
-      sgn(15, 44.5, 58.32, 3.4, 2.4, 0.9, 0); sgn(34, 56, 61, 2.8, 1.5, 0.56, 0); sgn(22, 32.45, 78, 2.6, 1.1, 0.4, Math.PI / 2); sgn(4, 61.85, 76.5, 2.5, 1.4, 0.52, -Math.PI / 2); sgn(8, 61.85, 72, 3.3, 1.4, 0.52, -Math.PI / 2);
+      sgn(15, 44.5, 58.37, 3.2, 2.4, 0.9, 0); sgn(34, 56, 64.76, 2.45, 1.5, 0.56, Math.PI); blk(X(55.1), 1.4, Zc(64.8), 0.08, 2.8, 0.08, 0x3a3a36, true); blk(X(56.9), 1.4, Zc(64.8), 0.08, 2.8, 0.08, 0x3a3a36, true); sgn(22, 32.45, 78, 2.6, 1.1, 0.4, Math.PI / 2); sgn(4, 61.85, 76.5, 2.5, 1.4, 0.52, -Math.PI / 2); sgn(8, 61.85, 72, 3.3, 1.4, 0.52, -Math.PI / 2);
       [[37, 62], [48, 62], [56, 62], [38, 69.5], [50, 69.5], [44, 75], [55, 75], [58, 68]].forEach(function (p, i) { lamp(p[0], p[1], 6.0, i === 3 ? 1 : (i === 6 ? 2 : 0), 4.6); });
       dLine(32.5, 66.4, 62, 66.4, 0.14, 'rgba(214,168,22,0.5)', [1.2, 0.8]); dPool(56, 66.2, 3, 'rgba(120,170,255,0.12)');
     }
@@ -8244,6 +8247,209 @@ window.PX_LOAD = (function () {
       for (let k = 0; k < 8; k++) dLine(15 + k * 6, 56.6, 15 + k * 6 + 3, 56.6, 0.14, 'rgba(214,168,22,0.45)');
       dText('KEEP CLEAR', 54, 49, 0.45, 'rgba(230,225,190,0.4)', 0); dText('STAIRS', 55.2, 43.3, 0.4, 'rgba(230,225,190,0.4)', 0); dText('STAIRS', 16.2, 37.3, 0.4, 'rgba(230,225,190,0.4)', 0);
       dText('PRESS BAY', 31, 25.2, 0.6, 'rgba(230,225,190,0.35)', 0); dText('ASSEMBLY', 46, 48, 0.8, 'rgba(230,225,190,0.25)', 0);
+
+      // ---- L. (v51) more details, every one with a hitbox: a parked forklift, pallet walls and a skip in the lanes, a generator, barricades, workshop machines,
+      //         canteen and washroom fittings, spill kits, pumps, a quench tank, security cameras, new signs, and blood and scrawls (those follow the blood setting)
+      const alongWall = function (u, v, nx, nz, s) { return [u + (nz ? s : 0), v + (nx ? s : 0)]; };    // the point s along a wall that faces (nx, nz)
+      const palletS = function (u, v, rot, h, col, y0) {                                              // a pallet with a wrapped load (solid); returns the height of its top
+        const f = qf(u, v, rot), y = y0 || 0;
+        f(0, y + 0.07, 0, 1.2, 0.14, 0.8, 0x6a5030, true);
+        if (h > 0) { f(0, y + 0.14 + h / 2, 0, 1.12, h, 0.74, col || pick(PAL), true); f(0, y + 0.16 + h, 0, 1.16, 0.03, 0.78, 0x9aa8a8); }
+        return y + 0.14 + h + 0.03;
+      };
+      const forklift = function (u, v, rot, load, lift) {                                             // a parked forklift: its forks point along +x of its own frame
+        const f = qf(u, v, rot), ly = lift === undefined ? 0.12 : lift;
+        f(0, 0.5, 0, 1.7, 0.5, 1.05, 0xc9a31f, true);                                                 // chassis
+        f(-0.9, 0.75, 0, 0.55, 0.9, 1.05, 0x2a2e30, true);                                            // counterweight
+        f(-0.35, 1.08, 0, 0.7, 0.16, 0.7, 0x1c1f20, true); f(-0.62, 1.4, 0, 0.12, 0.5, 0.64, 0x1c1f20);   // seat and back
+        f.c(0.3, 1.25, 0, 0.34, 0.05, 0x1a1a1a, 'y'); f(0.3, 1.0, 0, 0.1, 0.5, 0.1, 0x2a2e30);         // steering wheel and column
+        [[-0.7, -0.5], [-0.7, 0.5], [0.45, -0.5], [0.45, 0.5]].forEach(function (p) { f(p[0], 1.6, p[1], 0.06, 1.1, 0.06, 0x2a2e30); });   // guard posts
+        f(-0.1, 2.17, 0, 1.4, 0.06, 1.1, 0x2a2e30, true); f.g(-0.1, 2.27, 0, 0.14, 0.1, 0.14, 0xe8901c);   // guard roof and its beacon
+        [[-0.6, -0.55], [-0.6, 0.55], [0.55, -0.55], [0.55, 0.55]].forEach(function (p) { f.c(p[0], 0.3, p[1], 0.6, 0.24, 0x111111, 'z', true); });   // wheels
+        f(1.05, 1.1, -0.38, 0.1, 2.2, 0.1, 0x2a2e30, true); f(1.05, 1.1, 0.38, 0.1, 2.2, 0.1, 0x2a2e30, true); f(1.05, 2.15, 0, 0.1, 0.1, 0.9, 0x2a2e30);   // mast
+        f(1.12, ly + 0.3, 0, 0.08, 0.6, 0.95, 0x3a3f42);                                              // carriage
+        f(1.95, ly, -0.3, 1.6, 0.06, 0.12, 0x4a5256, true); f(1.95, ly, 0.3, 1.6, 0.06, 0.12, 0x4a5256, true);   // forks
+        if (load) { f(1.95, ly + 0.15, 0, 1.2, 0.12, 0.8, 0x6a5030, true); f(1.95, ly + 0.21 + load / 2, 0, 1.1, load, 0.74, pick(PAL), true); f(1.95, ly + 0.23 + load, 0, 1.14, 0.03, 0.78, 0x9aa8a8); }
+      };
+      const skipBin = function (u, v, rot, col) {                                                     // a steel waste skip with scrap piled above the rim
+        const f = qf(u, v, rot);
+        f(0, 0.62, 0, 2.5, 1.0, 1.3, col, true); f(0, 1.15, -0.62, 2.6, 0.08, 0.1, 0x2a2e30); f(0, 1.15, 0.62, 2.6, 0.08, 0.1, 0x2a2e30); f(0, 0.8, 0.66, 2.0, 0.2, 0.02, YEL);
+        for (let k = 0; k < 5; k++) f(-0.9 + k * 0.45, 1.2 + (k % 2) * 0.12, ((k * 5) % 3 - 1) * 0.22, 0.35 + (k % 2) * 0.25, 0.22, 0.3, pick([0x7a3f1c, 0x5a6064, 0x3a3836, 0x6a4a28]));
+      };
+      const genset = function (u, v, rot) {                                                           // a diesel generator on a skid with an exhaust stack
+        const f = qf(u, v, rot);
+        f(0, 0.12, 0, 2.2, 0.16, 1.0, 0x2a2e30, true); f(0, 0.8, 0, 2.0, 1.2, 0.9, 0x6a2a1c, true); f(0.5, 1.45, 0, 0.8, 0.1, 0.8, 0x3a3f42);
+        f.c(-0.6, 1.95, 0.2, 0.14, 1.3, 0x1a1a1a, 'y', true); f(-1.02, 0.8, 0, 0.04, 0.5, 0.6, 0x1c1f20);
+        f(0.2, 0.8, 0.46, 1.4, 0.7, 0.02, 0x2a3236); f.g(0.9, 1.0, 0.47, 0.12, 0.08, 0.01, 0xd8281c);
+      };
+      const barricade = function (u, v, rot) {                                                        // pallets stood on edge across a lane, with hazard tape
+        const f = qf(u, v, rot);
+        for (let i = 0; i < 3; i++) { f(-1.25 + i * 1.25, 0.6, 0, 1.2, 1.2, 0.14, 0x6a5030, true); f(-1.25 + i * 1.25, 0.15, 0.3, 0.14, 0.3, 0.5, 0x4a3a28, true); }
+        f(0, 1.32, 0.09, 3.7, 0.12, 0.03, YEL); f(0, 1.1, 0.09, 3.7, 0.04, 0.03, 0x1c1f20);
+      };
+      const bench = function (u, v, rot, len) {                                                       // a steel workbench with a vice, a lamp arm and tools
+        const f = qf(u, v, rot), L = len || 2.0;
+        f(0, 0.9, 0, L, 0.07, 0.7, 0x7a6a50, true); f(-L / 2 + 0.07, 0.45, 0, 0.08, 0.9, 0.62, 0x3a3f42, true); f(L / 2 - 0.07, 0.45, 0, 0.08, 0.9, 0.62, 0x3a3f42, true); f(0, 0.25, 0, L - 0.2, 0.05, 0.6, 0x3a3f42, true);
+        f(-L / 2 + 0.3, 1.0, 0.2, 0.16, 0.14, 0.22, 0x4a5256); f(0.1, 1.2, -0.28, 0.04, 0.55, 0.04, 0x2a2e30); f(0.1, 1.48, -0.16, 0.04, 0.04, 0.3, 0x2a2e30);
+        for (let k = 0; k < 4; k++) f(0.3 + k * 0.2, 0.96, 0.05 + (k % 2) * 0.12, 0.1 + (k % 2) * 0.1, 0.03, 0.04, pick([0xb8b8a8, 0x8a1c14, 0x2a4a8a]));
+      };
+      const toolWall = function (u, v, nx, nz, w, y) {                                                // a pegboard of tools on a wall
+        qw(u, v, nx, nz, y, w, 1.2, 0.05, 0x6a5a40);
+        for (let k = 0; k < 14; k++) { const p = alongWall(u, v, nx, nz, -w / 2 + 0.2 + (k + 0.5) * (w - 0.4) / 14); qw(p[0], p[1], nx, nz, y + 0.45 - (k % 3) * 0.32, 0.05 + (k % 2) * 0.04, 0.22 + (k % 3) * 0.06, 0.09, pick([0xa0a0a0, 0x8a1c14, 0x2a2a28, 0xb8a040, 0x2a4a8a])); }
+      };
+      const cnc = function (u, v, rot) {                                                              // a CNC machining centre in a guarded cabinet
+        const f = qf(u, v, rot);
+        f(0, 1.0, 0, 3.0, 2.0, 1.9, 0x8a9498, true); f(0, 1.15, 0.96, 1.8, 0.9, 0.04, 0x1a2a2a); f.g(0, 1.15, 0.98, 1.7, 0.8, 0.01, 0x103a30);
+        f(1.9, 0.95, 0.4, 0.5, 1.9, 0.8, 0x2a3236, true); f(1.9, 1.3, 0.82, 0.4, 0.4, 0.04, 0x1a1a1a); f.g(1.9, 1.3, 0.85, 0.34, 0.3, 0.01, 0x30c070);
+        f(-1.8, 0.3, 0.2, 0.6, 0.6, 1.2, 0x3a4044, true); f.g(0, 2.05, 0.6, 0.2, 0.1, 0.2, 0xd8281c);
+      };
+      const bandsaw = function (u, v, rot) {                                                          // an upright band saw
+        const f = qf(u, v, rot);
+        f(0, 0.5, 0, 0.8, 1.0, 0.7, 0x3a5a7a, true); f(0.3, 1.2, 0, 0.12, 1.3, 0.3, 0x46646a, true); f(-0.05, 1.8, 0, 0.7, 0.2, 0.3, 0x3a5a7a, true); f(0, 1.03, 0, 0.7, 0.06, 0.6, 0x7a8286); f.g(0.45, 0.8, 0.36, 0.06, 0.06, 0.01, 0x20c060);
+      };
+      const compressor = function (u, v, rot) {                                                       // an air compressor: a red tank on legs with a motor on top
+        const f = qf(u, v, rot);
+        f.c(0, 0.7, 0, 0.6, 1.5, 0xa8281c, 'x', true); f(-0.55, 0.2, 0, 0.12, 0.4, 0.4, 0x2a2e30, true); f(0.55, 0.2, 0, 0.12, 0.4, 0.4, 0x2a2e30, true);
+        f(0, 1.25, 0, 0.7, 0.35, 0.45, 0x2a4a8a, true); f.c(0.3, 1.0, 0.3, 0.18, 0.04, 0xe8e4d0, 'z'); f.c(-0.3, 1.5, 0, 0.08, 0.12, 0x1a1a1a, 'y');
+      };
+      const cctv = function (u, v, nx, nz, y) {                                                       // a security camera on a bracket, with a red light
+        qw(u, v, nx, nz, y, 0.1, 0.1, 0.12, 0x2a2e30); const c = [u + nx * 0.2, v + nz * 0.2];
+        qb(c[0], y - 0.04, c[1], nx ? 0.4 : 0.2, 0.16, nz ? 0.4 : 0.2, 0x3a3f42); qg(c[0] + nx * 0.21, y - 0.04, c[1] + nz * 0.21, nx ? 0.02 : 0.06, 0.06, nz ? 0.02 : 0.06, 0xd8281c);
+      };
+      // blood on the floor is its own sheet (DECB), and the blood and handprints on the walls are listed (BLOODY), so the blood setting can switch them all off
+      const bStain = function (u, v, rx, rz, a) {
+        const al = a === undefined ? 0.6 : a, dots = [];
+        for (let k = 0; k < Math.round(4 + rx * 5); k++) { const an = rnd() * 6.283, d = (0.9 + rnd() * 1.1) * Math.max(rx, rz); dots.push([u + Math.cos(an) * d * (rx / Math.max(rx, rz)), v + Math.sin(an) * d * (rz / Math.max(rx, rz)), 0.025 + rnd() * 0.05]); }
+        DECB.push(function (x) {
+          x.fillStyle = 'rgba(70,6,5,' + (al * 0.55).toFixed(2) + ')'; x.beginPath(); x.ellipse(u, v, rx, rz, 0, 0, 6.283); x.fill();
+          x.fillStyle = 'rgba(100,10,8,' + al.toFixed(2) + ')'; x.beginPath(); x.ellipse(u, v, rx * 0.78, rz * 0.78, 0, 0, 6.283); x.fill();
+          x.fillStyle = 'rgba(100,10,8,' + (al * 0.9).toFixed(2) + ')'; dots.forEach(function (d) { x.beginPath(); x.arc(d[0], d[1], d[2], 0, 6.283); x.fill(); });
+        });
+      };
+      const bLine = function (u0, v0, u1, v1, w, a) { DECB.push(function (x) { x.strokeStyle = 'rgba(95,9,7,' + (a === undefined ? 0.45 : a) + ')'; x.lineWidth = w; x.lineCap = 'round'; x.beginPath(); x.moveTo(u0, v0); x.lineTo(u1, v1); x.stroke(); }); };
+      const footprints = function (u0, v0, u1, v1, n) {                                               // bloody prints, alternating feet, along a line
+        const dx = u1 - u0, dz = v1 - v0, L = Math.sqrt(dx * dx + dz * dz) || 1, px = -dz / L, pz = dx / L;
+        for (let k = 0; k < n; k++) { const t = (k + 0.5) / n, s = (k & 1) ? 1 : -1; bStain(u0 + dx * t + px * 0.14 * s, v0 + dz * t + pz * 0.14 * s, 0.09, 0.16, 0.6 - 0.3 * t); }
+      };
+      const sheeted = function (u, v, rot) {                                                          // something human-sized under a dirty sheet, with a dark stain
+        const f = qf(u, v, rot);
+        f(0, 0.16, 0, 1.0, 0.3, 0.62, 0x8a8f86, true); f(-0.75, 0.2, 0, 0.5, 0.36, 0.38, 0x848a80, true); f(0.8, 0.12, 0.08, 0.7, 0.22, 0.46, 0x8a8f86, true); f(0.2, 0.34, 0, 0.4, 0.06, 0.5, 0x7a8078);
+        bStain(u + 0.3, v + 0.35, 0.9, 0.55, 0.65); bStain(u - 0.5, v + 0.5, 0.3, 0.2, 0.55);
+      };
+      // writing and marks on the walls: transparent planes
+      const MARKS = {};
+      const markTex = function (key, w, h, draw) { if (!MARKS[key]) MARKS[key] = makeTex(w, h, function (x, pw, ph) { x.clearRect(0, 0, pw, ph); draw(x, pw, ph, mkRand(key.length * 97 + key.charCodeAt(0) * 31 + key.charCodeAt(key.length - 1))); }).tex; return MARKS[key]; };
+      const markAt = function (tex, u, v, nx, nz, y, w, h, blood) {
+        const m = flatMesh(tex, X(u + nx * 0.025), y, Zc(v + nz * 0.025), w, h, rotOf(nx, nz), { transparent: true, depthWrite: false, color: 0xb0b0b0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+        if (blood) BLOODY.push(m);
+      };
+      const scrawl = function (txt, u, v, nx, nz, y, w) {
+        markAt(markTex('s:' + txt, 512, 128, function (x, pw, ph, r) {
+          x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = 'italic 700 ' + (txt.length > 14 ? 46 : 64) + 'px ' + FONT_D;
+          x.fillStyle = 'rgba(100,8,6,0.92)'; x.fillText(txt, pw / 2, 50); x.fillStyle = 'rgba(150,18,12,0.45)'; x.fillText(txt, pw / 2 + 2, 53);
+          const mw = x.measureText(txt).width, x0 = pw / 2 - mw / 2;
+          for (let i = 0; i < 10; i++) { const dx = x0 + r() * mw, dl = 14 + r() * 48, g = x.createLinearGradient(0, 72, 0, 72 + dl); g.addColorStop(0, 'rgba(100,8,6,0.9)'); g.addColorStop(1, 'rgba(100,8,6,0)'); x.fillStyle = g; x.fillRect(dx, 72, 2 + r() * 2.5, dl); }
+        }), u, v, nx, nz, y, w, w / 4, true);
+      };
+      const handprints = function (u, v, nx, nz, y, w) {
+        markAt(markTex('hands', 256, 128, function (x, pw, ph, r) {
+          for (let k = 0; k < 4; k++) {
+            const cx = 40 + k * 56 + r() * 10, cy = 40 + r() * 20, a = (r() - 0.5) * 0.5;
+            x.save(); x.translate(cx, cy); x.rotate(a); x.fillStyle = 'rgba(110,10,8,0.85)';
+            x.beginPath(); x.ellipse(0, 6, 14, 17, 0, 0, 6.283); x.fill();
+            [[-12, -14, -0.35], [-4, -22, -0.1], [5, -23, 0.1], [13, -15, 0.35]].forEach(function (q) { x.beginPath(); x.ellipse(q[0], q[1], 3.6, 11, q[2], 0, 6.283); x.fill(); });
+            x.beginPath(); x.ellipse(-17, 6, 4, 9, -1.0, 0, 6.283); x.fill();
+            const g = x.createLinearGradient(0, 20, 0, 20 + 30 + r() * 30); g.addColorStop(0, 'rgba(110,10,8,0.7)'); g.addColorStop(1, 'rgba(110,10,8,0)'); x.fillStyle = g; x.fillRect(-9, 20, 7, 60); x.fillRect(3, 20, 5, 40);
+            x.restore();
+          }
+        }), u, v, nx, nz, y, w, w / 2, true);
+      };
+      const claws = function (u, v, nx, nz, y, w) {                                                   // gouges in the paint (not blood)
+        markAt(markTex('claws', 256, 128, function (x, pw, ph, r) {
+          for (let k = 0; k < 4; k++) {
+            const ox = 60 + k * 26;
+            x.strokeStyle = 'rgba(25,24,22,0.8)'; x.lineWidth = 5; x.beginPath(); x.moveTo(ox, 8); x.quadraticCurveTo(ox + 14 + r() * 8, 60, ox - 6, 120); x.stroke();
+            x.strokeStyle = 'rgba(190,186,170,0.7)'; x.lineWidth = 2; x.beginPath(); x.moveTo(ox + 2, 8); x.quadraticCurveTo(ox + 16 + r() * 8, 60, ox - 4, 120); x.stroke();
+          }
+        }), u, v, nx, nz, y, w, w / 2, false);
+      };
+
+      // -- the goods-in bay by the lift: a parked forklift, pallets stacked against the wall, blood to the hall, writing on the walls
+      forklift(8.0, 43.2, 0, 0.9);
+      (function () { palletS(0.74, 24.0, 1, 1.4, 0, 0); palletS(0.74, 25.3, 1, 1.0, 0, 0); palletS(0.74, 26.6, 1, 0.5, 0, 0); palletS(3.0, 24.4, 0, 1.6, 0, 0); })();      // (kept low, so the sign above them on the wall stays readable)
+      bStain(5.0, 39.0, 0.9, 0.6, 0.65); bLine(4.6, 39.1, 13.6, 39.7, 0.34, 0.4); bStain(9.5, 39.45, 0.5, 0.2, 0.5); bStain(12.4, 39.7, 0.4, 0.25, 0.55);
+      footprints(4.5, 38.2, 13.4, 36.6, 9); dStain(7.6, 45.2, 1.0, 0.45, 'rgba(8,8,6,0.4)');
+      scrawl('IT HEARS YOU', 0.3, 32.6, 1, 0, 1.75, 2.4); scrawl("DON'T LOOK UP", 14.0, 28.4, -1, 0, 1.8, 2.2); handprints(14.0, 46.2, -1, 0, 1.4, 1.1); claws(14.3, 31.0, 1, 0, 1.5, 1.4);
+      sgn(42, 13.98, 24.6, 2.5, 1.5, 0.56, -PI / 2); sgn(44, 13.98, 32.6, 2.4, 1.5, 0.56, -PI / 2); sgn(41, 30, 57.98, 2.5, 2.2, 0.82, PI);
+      cctv(14.0, 23.6, -1, 0, 3.6); cctv(0.3, 56.6, 1, 0, 3.6); cctv(0.3, 23.0, 1, 0, 3.6);
+
+      // -- the assembly hall: cover in the main lane, a body under a sheet, a generator, a barricade across the east lane
+      skipBin(28.8, 40.6, 0, 0x3a5a3a); genset(46.1, 22.84, 0); barricade(56.4, 39.4, 1); sheeted(19.0, 38.9, 0);
+      bLine(14.6, 39.4, 18.2, 38.95, 0.3, 0.45); footprints(15.2, 40.2, 18.0, 39.9, 5); dStain(36, 40.5, 1.4, 0.7, 'rgba(8,8,6,0.35)');
+      qb(26.75, 0.2, 34.0, 0.9, 0.4, 0.9, 0x5a5448, true); qb(26.75, 0.42, 34.0, 0.94, 0.04, 0.94, 0x8a1c14);    // a bin and its lid, pushed up against the pillar
+      bench(30.5, 22.7, 0, 2.4); bench(52.1, 22.7, 0, 2.4);                                                     // two workbenches along the north wall (clear of the pipes and the doorways)
+      claws(62.0, 52.0, -1, 0, 1.5, 1.4); scrawl('NOT ALONE', 62.0, 42.4, -1, 0, 1.7, 2.0);
+      cctv(14.3, 57.0, 1, 0, 3.8); cctv(62.0, 23.0, -1, 0, 3.8); cctv(62.0, 57.0, -1, 0, 3.8);
+
+      // -- the offices
+      (function () {
+        qb(15.2, 0.5, 11.45, 0.8, 1.0, 0.65, 0xd8dccd, true); qb(15.2, 1.02, 11.45, 0.84, 0.05, 0.7, 0x8a8e88); qg(15.5, 0.8, 11.78, 0.2, 0.08, 0.01, 0x20c060); qb(15.2, 1.18, 11.3, 0.6, 0.03, 0.4, 0xe8e8e0);   // a photocopier with paper on it
+        qb(21.2, 0.5, 11.5, 0.5, 1.0, 0.5, 0x2a2e30, true); qb(21.2, 1.05, 11.5, 0.45, 0.12, 0.45, 0x8a8e88); qc(21.2, 1.2, 11.5, 0.2, 0.2, 0xe8e4d0, 'y');                                      // a coffee machine
+        qc(24.4, 0.45, 11.3, 0.5, 0.9, 0x3a3f42, 'y', true); qc(24.4, 0.95, 11.3, 0.58, 0.06, 0x1c1f20, 'y');                                                                              // a bin
+        qb(2.6, 0.2, 6.9, 0.7, 0.4, 0.7, 0x2a2420, true); qb(2.6, 0.55, 6.62, 0.6, 0.5, 0.05, 0x8a1c14);                                                                                    // a safe, door open
+        scrawl('NOT ALONE', 7.0, 0.5, 0, 1, 1.9, 1.9); scrawl('SHIFT 3 NEVER LEFT', 8.7, 19.8, -1, 0, 1.75, 2.6); handprints(8.7, 14.2, -1, 0, 1.3, 1.0);
+        sgn(46, 6.3, 12.38, 2.2, 1.1, 0.4, PI); cctv(28.0, 0.7, -1, 0, 3.0);
+        bStain(3.3, 9.0, 1.2, 0.5, 0.6); footprints(3.0, 8.6, 6.7, 9.9, 6);
+      })();
+
+      // -- the warehouses: a forklift in the cross aisle, tape and a danger sign at the collapsed rack, a body in the docks, dock fittings
+      forklift(43.2, 11.8, 0, 0.7);
+      qc(43.2, 1.35, 13.2, 0.12, 2.7, YEL, 'y', true); qc(45.8, 1.35, 13.2, 0.12, 2.7, YEL, 'y', true); qb(44.5, 2.7, 13.2, 2.7, 0.05, 0.05, 0x2a2e30); qb(44.5, 0.95, 13.2, 2.6, 0.06, 0.02, 0xd8281c); qb(44.5, 0.75, 13.2, 2.6, 0.06, 0.02, 0xe8e4d0);
+      sgn(40, 44.5, 13.17, 2.33, 1.5, 0.56, PI); sgn(40, 44.5, 13.23, 2.33, 1.5, 0.56, 0);                 // hung from the bar, readable from the cross aisle and from inside the aisle
+      qb(43.95, 2.65, 13.2, 0.03, 0.1, 0.03, 0x2a2e30); qb(45.05, 2.65, 13.2, 0.03, 0.1, 0.03, 0x2a2e30);
+      sheeted(70.3, 9.9, 1); bLine(66, 1.5, 70.2, 9.0, 0.3, 0.4); footprints(66.0, 1.8, 70.0, 8.6, 9);
+      [58, 66, 74].forEach(function (d) { [-1.2, 1.2].forEach(function (o) { qb(d + o, 0.35, 0.37, 0.5, 0.5, 0.14, 0x1c1f20); }); dRect(d - 1.4, 0.45, d + 1.4, 2.4, 'rgba(120,120,108,0.35)'); dLine(d - 1.4, 2.4, d + 1.4, 2.4, 0.1, 'rgba(214,168,22,0.55)'); });
+      scrawl('RUN', 28.3, 16.2, 1, 0, 1.6, 1.6); scrawl('HELP ME', 79.7, 14.0, -1, 0, 1.55, 1.8);
+      palletS(77.6, 10.2, 0, 1.3, 0, 0); palletS(77.6, 10.2, 0, 0.8, 0, 1.47); cctv(54.3, 1.0, 1, 0, 4.0); cctv(79.7, 21.0, -1, 0, 4.0);
+
+      // -- the boiler house and the chemical store: a pump skid, a valve manifold, a hose reel, spill kits
+      (function () {
+        const f = qf(77.0, 23.7, 0);
+        f(0, 0.18, 0, 1.8, 0.16, 0.9, 0x2a3236, true); f.c(-0.45, 0.62, 0, 0.5, 0.85, 0x2a4a8a, 'x', true); f(0.5, 0.52, 0, 0.55, 0.6, 0.5, 0x6a7478, true); f.c(0.5, 1.05, 0, 0.2, 0.5, 0x8a928c, 'y'); f.c(0.9, 0.55, 0, 0.18, 0.5, 0x8a928c, 'x'); f.g(-0.45, 1.0, 0.27, 0.06, 0.06, 0.01, 0x20c060);
+        qc(79.55, 1.2, 29.2, 0.18, 6.0, 0x8a928c, 'z', true); qc(79.55, 1.65, 29.2, 0.14, 6.0, 0x6a2a22, 'z', true);                                                                 // a valve manifold along the east wall
+        for (let k = 0; k < 4; k++) { const v = 26.9 + k * 1.5; qc(79.55, 1.43, v, 0.1, 0.5, 0x8a928c, 'y'); qc(79.55, 1.72, v, 0.3, 0.04, 0xc8281c, 'y'); }
+        [27.0, 29.2, 31.4].forEach(function (v) { qb(79.64, 1.4, v, 0.08, 1.0, 0.1, 0x2a2e30); });
+        qw(62.3, 38.4, 1, 0, 1.2, 0.6, 0.6, 0.3, 0xb02a1c, true); qc(62.62, 1.2, 38.4, 0.5, 0.1, 0x2a2e30, 'x');                                   // a hose reel
+        qw(62.3, 46.2, 1, 0, 0.5, 0.6, 0.7, 0.4, YEL, true); qp(62.7, 46.2, 1, 0, 0.55, 0.4, 0.2, 0xe8e4d0, 0.01); sgn(43, 62.32, 46.2, 1.8, 1.4, 0.52, PI / 2);          // a spill kit
+        [[63.4, 52.6], [76.6, 49.0], [63.4, 56.1], [76.6, 56.1]].forEach(function (p) { bollard(p[0], p[1]); });     // (none in the east doorway's line)
+        qc(66, 0.45, 40.43, 0.18, 0.9, 0xb02a1c, 'y', true);                                                                                                                                // a standpipe
+        scrawl('IT IS UNDER THE FLOOR', 62.3, 27.2, 1, 0, 1.7, 2.6); scrawl("DON'T BREATHE", 74, 58.0, 0, -1, 1.7, 2.2); handprints(79.7, 33.4, -1, 0, 1.3, 1.1);
+        dStain(77, 23.7, 1.4, 0.7, 'rgba(8,8,6,0.4)'); dStain(66, 41.6, 1.2, 0.6, 'rgba(70,120,50,0.35)');
+      })();
+
+      // -- the lockers, the canteen and the kitchen
+      (function () {
+        qb(9.2, 0.25, 64.4, 0.45, 0.5, 0.5, 0xc9a31f, true); qb(9.2, 0.6, 64.4, 0.4, 0.2, 0.4, 0xc9a31f); qb(9.6, 0.5, 64.9, 0.3, 0.9, 0.03, 0xd8d4c0);  // a mop bucket and a wet-floor board
+        qb(2.4, 0.2, 73.2, 0.5, 0.4, 0.4, 0x3a3f42, true); qb(2.4, 0.5, 73.2, 0.6, 0.2, 0.5, 0x6a7a62);                                           // a bag left on the floor
+        footprints(10.5, 76.4, 13.2, 69.0, 10); bStain(10.6, 76.8, 0.9, 0.5, 0.6); scrawl('HE IS WATCHING', 3.0, 79.7, 0, -1, 1.9, 2.2);
+        qb(30.6, 0.65, 59.6, 0.5, 1.3, 0.5, 0x4a4036, true); for (let k = 0; k < 6; k++) qb(30.6, 0.3 + k * 0.2, 59.6, 0.54, 0.04, 0.54, 0x2c3033);   // a tower of stacked chairs
+        qb(31.58, 0.95, 62.2, 0.8, 1.9, 0.75, 0xd8dccd, true); qb(31.18, 1.15, 61.95, 0.04, 0.5, 0.04, 0x8a8e88); qb(31.18, 0.5, 61.95, 0.04, 0.3, 0.04, 0x8a8e88);   // a fridge, back to the wall
+        bin(14.64, 72.6, 0x2a2e30); bin(31.68, 72.4, 0x3a3f46);
+        qb(28.9, 0.5, 66.2, 1.2, 1.0, 0.6, 0x8d9498, true); qc(28.9, 1.1, 66.2, 0.4, 0.3, 0x9aa8b0, 'y');                                                  // a trolley with a big pot
+        scrawl('WE ARE STILL HERE', 17.5, 58.3, 0, 1, 1.9, 2.4); sgn(47, 14.31, 69.6, 2.3, 1.2, 0.45, PI / 2); sgn(46, 13.98, 63.5, 2.0, 1.1, 0.4, -PI / 2);
+        bStain(26, 72.4, 1.1, 0.5, 0.55); cctv(32.0, 59.4, -1, 0, 3.2); cctv(0.3, 59.4, 1, 0, 3.0);
+      })();
+
+      // -- the machine shop: a CNC centre, a band saw, a compressor, workbenches, a pegboard of tools, coolant drums
+      cnc(40.3, 73.4, 0); bandsaw(49.6, 74.0, 0); compressor(54.6, 74.4, 0); bench(40.0, 64.4, 2, 2.4); bench(50.0, 64.4, 2, 2.4); bench(58.6, 67.4, 1, 2.4);
+      toolWall(37.5, 58.3, 0, 1, 3.4, 1.5); barrel(34.8, 71.6, 0x2a4a8a); barrel(35.6, 72.3, 0x2f6a46); barrel(34.9, 73.1, 0x8a1c14);
+      sgn(40, 32.31, 70.5, 2.0, 1.6, 0.6, PI / 2); scrawl('IT LIKES THE DARK', 54.5, 79.7, 0, -1, 2.2, 2.4);
+      dStain(40.3, 75.0, 1.6, 0.7, 'rgba(10,10,8,0.5)'); dStain(54.6, 75.6, 1.1, 0.6, 'rgba(10,10,8,0.4)'); dStain(49, 67, 1.6, 0.5, 'rgba(70,95,110,0.25)');
+
+      // -- the foundry: a quench tank and a tongs rack
+      qb(77.2, 0.45, 72.6, 2.4, 0.9, 1.4, 0x3a3836, true); qb(77.2, 0.91, 72.6, 2.1, 0.03, 1.1, 0x16323e); qb(77.2, 0.95, 72.6, 2.55, 0.1, 1.55, 0x2a2420);
+      qw(79.7, 74.8, -1, 0, 1.3, 1.4, 1.2, 0.15, 0x3a3836, true); for (let k = 0; k < 5; k++) qw(79.55, 74.2 + k * 0.3, -1, 0, 1.3, 0.05, 1.0, 0.3, 0x6a6a64);
+      dStain(77.2, 73.8, 1.5, 0.5, 'rgba(30,50,60,0.5)');
     }
 
 
@@ -8289,6 +8495,17 @@ window.PX_LOAD = (function () {
     });
     const decal = new THREE.Mesh(new THREE.PlaneGeometry(FW, FD), new THREE.MeshBasicMaterial({ map: tDecal.tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
     decal.rotation.x = -Math.PI / 2; decal.position.set(X(FW / 2), 0.022, Zc(FD / 2)); decal.renderOrder = 1; root.add(decal);
+    // (v51) the blood on the floor, drawn on a sheet of its own, and the blood writing and handprints on the walls: all switched by the blood setting
+    const tDecalB = makeTex(1024, 1024, function (x, w, h) {
+      x.clearRect(0, 0, w, h); x.save(); x.setTransform(w / FW, 0, 0, h / FD, 0, 0);
+      DECB.forEach(function (f) { f(x); });
+      x.restore();
+    });
+    const decalB = new THREE.Mesh(new THREE.PlaneGeometry(FW, FD), new THREE.MeshBasicMaterial({ map: tDecalB.tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
+    decalB.rotation.x = -Math.PI / 2; decalB.position.set(X(FW / 2), 0.026, Zc(FD / 2)); decalB.renderOrder = 2; root.add(decalB);
+    let bloodShown = null;
+    function syncBlood() { const b = Gore.blood(); if (b === bloodShown) return; bloodShown = b; decalB.visible = b; for (let i = 0; i < BLOODY.length; i++) BLOODY[i].visible = b; }
+    syncBlood();
     // see-through things: the wire fences and the cracked glass
     const tFence = mkT(64, 64, 40, function (x, w, h) {
       x.clearRect(0, 0, w, h); x.strokeStyle = 'rgba(165,170,165,0.95)'; x.lineWidth = 2;
@@ -8302,11 +8519,6 @@ window.PX_LOAD = (function () {
     });
     fenceQ.build(new THREE.MeshBasicMaterial({ map: tFence, transparent: true, alphaTest: 0.35, side: THREE.DoubleSide }), root);
     glassQ.build(new THREE.MeshBasicMaterial({ map: tGlass, transparent: true, depthWrite: false, side: THREE.DoubleSide }), root);
-    // the signs, as one mesh
-    {
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(sigPos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(sigUv, 2));
-      const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: signTex, side: THREE.DoubleSide, color: 0xd8d8d8 })); m.frustumCulled = false; root.add(m);
-    }
     Object.keys(MT).forEach(function (k) { MT[k].qa.build(MT[k].ma, root); MT[k].qb.build(MT[k].mb, root); });
     // every visible part that has no collision box yet gets one: the roof trusses, ducts, pipes, crane, lamps, machine parts and props (a paw can rest on them now, and nothing is a ghost)
     {
@@ -8336,7 +8548,50 @@ window.PX_LOAD = (function () {
           sol(it[0] - ex, it[1] - ey, it[2] - ez, it[0] + ex, it[1] + ey, it[2] + ez); Factory_autoList.push([bi, it[0] - FX0, it[1], it[2] - FZ0, hx * 2, hy * 2, hz * 2]);
         });
       });
+      // (v51) a second pass for free-standing parts that were drawn without any collision (pallet loads, an ingot stack, posts under the crane): anything at least 18 cm thick every way and half a metre long
+      [bB, bC].forEach(function (b, bi) {
+        b.items.forEach(function (it) {
+          const o = it[6]; if (!o || !o.nc || o.r) return;
+          const hx = it[3] / 2, hy = it[4] / 2, hz = it[5] / 2;
+          if (Math.min(hx, hy, hz) < 0.09 || Math.max(hx, hy, hz) < 0.25) return;
+          if (it[1] - hy > 3.0 || it[1] + hy < 0.2) return;
+          if (covered(it[0] - hx, it[1] - hy, it[2] - hz, it[0] + hx, it[1] + hy, it[2] + hz)) return;
+          sol(it[0] - hx, it[1] - hy, it[2] - hz, it[0] + hx, it[1] + hy, it[2] + hz); Factory_autoList.push([bi, it[0] - FX0, it[1], it[2] - FZ0, hx * 2, hy * 2, hz * 2]);
+        });
+      });
       Factory_autoCount = own.length - nOwn0;
+    }
+    // (v51) signs, notice boards and clocks sit flush on whatever is behind them: many were hung 15-35 cm off their wall
+    {
+      const rayBack = function (mx, my, mz, nx, ny, nz) {                                       // how far back (along -n) the first collision box is: up to 0.45 m, else 9
+        let best = 9; const o = [mx, my, mz], d = [-nx, -ny, -nz];
+        for (let i = 0; i < own.length; i++) {
+          const b = own[i]; if (b.x1 - b.x0 > 60 && b.z1 - b.z0 > 60) continue;
+          const lo = [b.x0, b.y0, b.z0], hi = [b.x1, b.y1, b.z1]; let t0 = 0, t1 = 0.45, ok = true;
+          for (let a = 0; a < 3 && ok; a++) {
+            if (Math.abs(d[a]) < 1e-6) { if (o[a] < lo[a] - 0.01 || o[a] > hi[a] + 0.01) ok = false; }
+            else { let ta = (lo[a] - o[a]) / d[a], tb = (hi[a] - o[a]) / d[a]; if (ta > tb) { const t = ta; ta = tb; tb = t; } if (ta > t0) t0 = ta; if (tb < t1) t1 = tb; if (t0 > t1) ok = false; }
+          }
+          if (ok && t0 < best) best = t0;
+        }
+        return best;
+      };
+      for (let q = 0; q + 17 < sigPos.length; q += 18) {
+        const ax = sigPos[q], ay = sigPos[q + 1], az = sigPos[q + 2], bx = sigPos[q + 3], by = sigPos[q + 4], bz = sigPos[q + 5], cx = sigPos[q + 6], cy = sigPos[q + 7], cz = sigPos[q + 8];
+        let nx = (by - ay) * (cz - az) - (bz - az) * (cy - ay), ny = (bz - az) * (cx - ax) - (bx - ax) * (cz - az), nz = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+        const nl = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1; nx /= nl; ny /= nl; nz /= nl;
+        const g = rayBack((ax + cx) / 2, (ay + cy) / 2, (az + cz) / 2, nx, ny, nz);
+        if (g > 0.03 && g < 0.45) for (let k = 0; k < 6; k++) { sigPos[q + k * 3] -= nx * (g - 0.012); sigPos[q + k * 3 + 1] -= ny * (g - 0.012); sigPos[q + k * 3 + 2] -= nz * (g - 0.012); }
+      }
+      FLATS.forEach(function (m) {
+        const nx = Math.sin(m.rotation.y), nz = Math.cos(m.rotation.y), g = rayBack(m.position.x, m.position.y, m.position.z, nx, 0, nz);
+        if (g > 0.03 && g < 0.45) { m.position.x -= nx * (g - 0.012); m.position.z -= nz * (g - 0.012); }
+      });
+    }
+    // the signs, as one mesh
+    {
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(sigPos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(sigUv, 2));
+      const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: signTex, side: THREE.DoubleSide, color: 0xd8d8d8 })); m.frustumCulled = false; root.add(m);
     }
     [bB, bC, bK, bG, bGC, bOn, bFl, bDead, bGlowGreen, bGlowOr].forEach(function (b) { b.build(root); });
     // dust in the air of the big hall
@@ -8383,7 +8638,7 @@ window.PX_LOAD = (function () {
         if (inF) return;
         SV.fog = fog.color.getHex(); SV.bg = scene.background.getHex(); SV.dens = fog.density; SV.hemi = hemi ? hemi.intensity : 0;
         fog.color.setHex(0x0e1512); scene.background.setHex(0x0e1512); fog.density = 0.03; if (hemi) hemi.intensity = 0.62;
-        listIn(); root.visible = true; inF = true;
+        listIn(); root.visible = true; inF = true; syncBlood();
         arrive();
       },
       leave: function () {
@@ -8395,6 +8650,7 @@ window.PX_LOAD = (function () {
       update: function (t) {
         if (root.visible !== inF) root.visible = inF;
         if (!inF) return;
+        syncBlood();
         const fk = (Math.sin(t * 37) * Math.sin(t * 11.3) > 0.55 || Math.sin(t * 3.1) > 0.97) ? 0.1 : 1;
         flickMat.color.setRGB(fk, fk, fk * 0.9); haloMats[1].opacity = 0.55 * fk;
         greenMat.color.setRGB(0.45 + 0.2 * Math.sin(t * 1.7), 0.8 + 0.2 * Math.sin(t * 1.3), 0.35);
