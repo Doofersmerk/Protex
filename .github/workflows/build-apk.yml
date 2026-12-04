@@ -48,6 +48,12 @@ jobs:
           if [ -z "$KEYSTORE_B64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then echo "::error::Add the KEYSTORE_B64 and KEYSTORE_PASSWORD secrets first (see the top of this file)."; exit 1; fi
           mkdir -p twa
           echo "$KEYSTORE_B64" | base64 -d > twa/android.keystore
+      - name: Make the SDK look the way Bubblewrap expects
+        run: |
+          ls "$ANDROID_HOME"
+          [ -e "$ANDROID_HOME/tools" ] || ln -s "$ANDROID_HOME/cmdline-tools/latest" "$ANDROID_HOME/tools" || sudo ln -s "$ANDROID_HOME/cmdline-tools/latest" "$ANDROID_HOME/tools"
+          ls "$ANDROID_HOME/tools/bin" | head
+          grep -rn "androidSdk isn't correct" "$(npm root -g)/@meta-quest/bubblewrap-cli" 2>/dev/null | head -3 || true
       - name: Configure Bubblewrap
         run: |
           mkdir -p ~/.bubblewrap
