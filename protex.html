@@ -5802,6 +5802,25 @@ window.PX_LOAD = (function () {
       }
     }
 
+    // a torn-off piece that is used up (put back on its fox): it is gone from the floor / the paw. regain() also remembers it for a few seconds so a copy that is being carried on another screen is not dropped
+    const regains = [];
+    function removePart(p) {
+      if (!p || p.gone) return;
+      p.gone = true; p.held = false; if (p.g.parent) p.g.parent.remove(p.g);
+      const i = parts.indexOf(p); if (i >= 0) parts.splice(i, 1);
+    }
+    function regain(kind, css, x, y, z) {
+      regains.push({ k: kind, css: css, t: clock }); if (regains.length > 8) regains.shift();
+      let best = null, bd = 64;
+      for (let i = 0; i < parts.length; i++) {
+        const p = parts[i]; if (p.gone || p.kind !== kind || (css && p.css !== css)) continue;
+        const q = p.g.position, d = (q.x - x) * (q.x - x) + (q.y - y) * (q.y - y) + (q.z - z) * (q.z - z);
+        if (d < bd) { bd = d; best = p; }
+      }
+      if (best) removePart(best);
+    }
+    function recentRegain(kind, css) { for (let i = 0; i < regains.length; i++) if (regains[i].k === kind && regains[i].css === css && clock - regains[i].t < 4) return true; return false; }
+
     // switching blood off wipes what is already there (the torn-off pieces lying about stay)
     function setBlood(on) {
       bloodOn = !!on; bloodMat.visible = bloodOn;
@@ -5844,6 +5863,7 @@ window.PX_LOAD = (function () {
       },
       emitLimb: emitLimb,
       hear: hear,
+      regain: regain, removePart: removePart, recentRegain: recentRegain,
       // the red frame that closes in while bleeding out (0..1)
       vignette: function (v) { vigWant = v; },
       fit: function (sx, sy) {                                           // computer view: size the frames to this screen (null = the headset's, 1:1)
@@ -6230,6 +6250,17 @@ window.PX_LOAD = (function () {
           });
           return res;
         },
+        // has a cat just put an arm back on this player? (its newest pose says so: slot 30 = who, slot 31 = 7000 + 10 x the number of it + the arm, 1 left, 2 right)
+        healerOf: function (myId) {
+          const now = performance.now() / 1000;
+          let res = null;
+          map.forEach(function (e, id) {
+            if (res || !e.buf.length) return;
+            const last = e.buf[e.buf.length - 1], s = last.s, c = s[31] | 0;
+            if ((s[30] | 0) === myId && c >= 7000 && c < 8000 && now - last.t < 2.5) res = { id: id, av: e.av, seq: ((c - 7000) / 10) | 0, kind: (c - 7000) % 10 };
+          });
+          return res;
+        },
         // the avatar of this player and its newest flags (for the monster's tearing)
         info: function (id) { const e = map.get(id); if (!e || !e.buf.length) return null; return { av: e.av, fl: e.buf[e.buf.length - 1].s[29] | 0 }; },
         count: function () { return map.size; },
@@ -6238,6 +6269,14 @@ window.PX_LOAD = (function () {
           const rt = performance.now() / 1000 - INTERP_DELAY;
           // other monsters pulling a fox's limb (their pose says which: bits 13-14 of the flags, the fox in slot 30, the held paw in slot 31): that fox is drawn pulled toward the monster's free paw
           map.forEach(function (e) { e.av.plR = null; });
+          map.forEach(function (e) {                                   // a cat puts an arm back on someone (slot 30 = who, slot 31 = 7000 + 10 x the number + the arm): the torn-off arm it held is used up on this screen too
+            if (!e.buf.length) return;
+            const last = e.buf[e.buf.length - 1], s = last.s, c = s[31] | 0, vid = s[30] | 0;
+            if (!vid || c < 7000 || c >= 8000 || performance.now() / 1000 - last.t > 1.5 || e.healSeq === c) return;
+            e.healSeq = c;
+            const v = map.get(vid); if (!v) return;
+            Gore.regain((c - 7000) % 10, v.av.color, v.av.head.position.x, v.av.head.position.y - 0.3, v.av.head.position.z);
+          });
           map.forEach(function (e) {
             if (!e.buf.length) return;
             const last = e.buf[e.buf.length - 1], s = last.s, f = s[29] | 0, pk = (f >> 13) & 3, vid = s[30] | 0;
@@ -6327,7 +6366,7 @@ window.PX_LOAD = (function () {
           let c = av.cr[i];
           if (c && (!kind || kind !== c.kind || !h.mesh.visible)) {
             av.cr[i] = null; av.g.remove(c.g);
-            Gore.spawnPart(c.kind, c.g.position, c.g.quaternion, c.vx * 1.2, c.vy * 1.2, c.vz * 1.2, c.css);
+            if (!Gore.recentRegain(c.kind, c.css)) Gore.spawnPart(c.kind, c.g.position, c.g.quaternion, c.vx * 1.2, c.vy * 1.2, c.vz * 1.2, c.css);
             c = null;
           }
           if (!kind || !h.mesh.visible) continue;
@@ -6602,7 +6641,7 @@ window.PX_LOAD = (function () {
       for (const q of [10, 17]) if (!s[q + 3] && !s[q] && !s[q + 1] && !s[q + 2]) s[q + 3] = 1;   // a hand that is not tracked still sends a valid rotation
       s[21] = bodyYaw; s[22] = bodyLean; s[29] = flags | Rip.flags() | Rip.pullFlag() | Grab.thrownFlag();   // (Rip: arms or head torn off, bleeding out; and which limb we are pulling: bits 13-14)
       const gT = Grab.targetId();
-      s[30] = gT || Punch.targetId() || Grab.hitId(); s[31] = (!gT && !Punch.targetId() && Grab.hitId()) ? 5000 + Grab.hitSeq() : ((gT && Rip.code() && Rip.id() === gT) ? Rip.code() : ((gT && Punch.targetId() === gT) ? 20000 : 0) + (gT ? Grab.hand() : Punch.hand()) + 2 * ((gT && Punch.targetId() !== gT) ? 0 : Punch.seq())); s[32] = Grab.throwSeq() + 1000 * Carry.code() + (CaneBling.code() + Survivors.code() + MedkitBling.code()) / 100;   // (and the pieces we carry, above 1000) the monster's grab: which player is held, in which paw, and the number of the throw that is happening (0 = none)
+      s[30] = Heal.id() || gT || Punch.targetId() || Grab.hitId(); s[31] = Heal.id() ? Heal.code() : (!gT && !Punch.targetId() && Grab.hitId()) ? 5000 + Grab.hitSeq() : ((gT && Rip.code() && Rip.id() === gT) ? Rip.code() : ((gT && Punch.targetId() === gT) ? 20000 : 0) + (gT ? Grab.hand() : Punch.hand()) + 2 * ((gT && Punch.targetId() !== gT) ? 0 : Punch.seq())); s[32] = Grab.throwSeq() + 1000 * Carry.code() + (CaneBling.code() + Survivors.code() + MedkitBling.code()) / 100;   // (and the pieces we carry, above 1000) the monster's grab: which player is held, in which paw, and the number of the throw that is happening (0 = none)
       return s;
     }
     function sendPose(t, away) {
@@ -9751,7 +9790,7 @@ window.PX_LOAD = (function () {
     const V3 = THREE.Vector3;
     let hold = null;                                   // { kind: 'p' player | 'b' bot, id, key, bot, hand }
     let thrw = null, throwNo = 0;                      // a throw in progress, told to everyone for 0.7 s: { seq, id, hand, t }
-    const thrSeen = {}, punSeen = {}, hitSeen = {};    // the last throw / punch / thrown-body hit number seen from each player
+    const thrSeen = {}, punSeen = {}, hitSeen = {}, healSeen = {};    // the last throw / punch / thrown-body hit number seen from each player
     let limpT = 0;                                     // seconds left in which we are a limp thrown body (the others see us go ragdoll)
     let flyT = 0, tHit = null, tHitNo = 0;             // flyT: seconds left in which we are a thrown body that can hit someone; tHit: a hit being told to everyone for 0.8 s: { seq, id, t }
     const THROW_V = 8, THROW_UP = 2.6;                 // m/s along where the monster faces, and a little lift (at 1.0x)
@@ -9914,6 +9953,10 @@ window.PX_LOAD = (function () {
         if (!Mon.mon && MP.net && MP.net.id) {                // someone thrown at us has hit us (every hit has its own number)
           const th = MP.Avatars.hitterOf(MP.net.id);
           if (th && hitSeen[th.id] !== th.seq) { hitSeen[th.id] = th.seq; Punch.hitByThrown(th); }
+        }
+        if (!Mon.mon && MP.net && MP.net.id) {                // a cat puts one of our arms back on (every heal has its own number)
+          const hl = MP.Avatars.healerOf(MP.net.id);
+          if (hl && healSeen[hl.id] !== hl.seq) { healSeen[hl.id] = hl.seq; Rip.restore(hl.kind, hl.av); }
         }
         if (holder && holder.pun) {                       // a punch (every punch has its own number)
           if (punSeen[holder.id] !== holder.pun) { punSeen[holder.id] = holder.pun; Punch.hitMe(holder); }
@@ -10280,6 +10323,16 @@ window.PX_LOAD = (function () {
         if (!did) return;
         hands.forEach(function (h) { Elevator.buzz(h); setTimeout(function () { Elevator.buzz(h); }, 120); });
       },
+      // a cat puts one of our arms back on (kind 1 left, 2 right; from = the cat's avatar): the arm is there again and we are no longer bleeding out
+      restore: function (kind, from) {
+        if (Mon.mon || Rag.state === 2 || (kind !== 1 && kind !== 2)) return false;
+        if (from) { headLocal(headL); tv.set(rig.position.x + headL.x, rig.position.y + headL.y, rig.position.z + headL.z); if (tv.distanceTo(from.head.position) > 6) return false; }
+        if (kind === 1) { if (!st.la) return false; st.la = false; } else { if (!st.ra) return false; st.ra = false; }
+        st.bleed = 0; st.one = 0;
+        Gore.regain(kind, CONFIG.bodyColor, rig.position.x, rig.position.y, rig.position.z);
+        hands.forEach(function (h) { Elevator.buzz(h); });
+        return true;
+      },
       // which limb we are pulling right now, for the pose flags (bits 13-14)
       pullFlag: function () { return pull.on ? pull.kind << 13 : 0; },
       pulling: function () { return pull.on ? pull.kind : 0; },
@@ -10408,6 +10461,7 @@ window.PX_LOAD = (function () {
       has: function (slot) { return !!held[slot]; },
       any: function () { return !!(held[0] || held[1]); },
       kind: function (slot) { return held[slot] ? held[slot].part.kind : 0; },
+      part: function (slot) { return held[slot] ? held[slot].part : null; },
       // what the pose says we carry: 3 bits per paw (the piece, and 4 when it hangs by its paw end), the left paw in the low bits
       code: function () {
         let c = 0;
@@ -10552,13 +10606,23 @@ window.PX_LOAD = (function () {
   /* =====================================================================
      THE CAT'S MEDKIT (the cat's ability, on the key and button where the fox sprints)
      Press the ability (Q on a computer, Y on the left controller) as the cat and it pulls a medkit out into a free paw (the right paw first). It stays out until the
-     button is pressed again, then it is put away (no timer and no cooldown). It only takes it out for now: the medkit does nothing else yet. Other players see it in
+     button is pressed again, then it is put away (no timer and no cooldown). With a torn-off arm in the other paw, next to the fox that lost it, the button puts the arm back on instead (the arm is used up, the fox has it again and stops bleeding out). Other players see it in
      the paw: bit 8 of the small fraction in slot 32 of the pose is "medkit out" and bit 16 says it is the right paw. The cat does not run any faster.
      ===================================================================== */
+  const Heal = (function () {                        // the cat tells the fox it just put an arm back on (a number that changes with every heal, in the pose)
+    let id = 0, kind = 0, seq = 0, t = 0;
+    return {
+      id: function () { return t > 0 ? id : 0; },
+      code: function () { return 7000 + seq * 10 + kind; },
+      fire: function (pid, k) { id = pid; kind = k; seq = (seq + 1) % 100; t = 1.5; },
+      update: function (dt) { if (t > 0) t -= dt; }
+    };
+  })();
   const MedkitBling = (function () {
     const V3 = THREE.Vector3;
     const HAND_P = new V3(0.012, 0.0, -0.03), OUT_P = new V3(0.012, -0.2, 0.1);
     let kit = null, slot = -1, t = 0, geo = null, mats = null;
+    const HEAL_R = 2.2, healP = new V3();                       // how near the fox has to be for the medkit to put its arm back (m)
     function paint(w, h, draw) {
       const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
       const c = cv.getContext('2d'); draw(c, w, h);
@@ -10632,6 +10696,30 @@ window.PX_LOAD = (function () {
     return {
       has: function (s) { return !!kit && slot === s; },
       code: function () { return kit && t > 0.05 ? 8 + (slot === 1 ? 16 : 0) : 0; },
+      // the ability button with the medkit out and a torn-off arm in the other paw, next to the fox that lost it: the arm goes back on (true if it did)
+      heal: function () {
+        if (!kit || t < 0.9) return false;
+        let hs = -1;
+        for (let i = 0; i < 2; i++) if (i !== slot && (Carry.kind(i) === 1 || Carry.kind(i) === 2)) hs = i;
+        if (hs < 0) return false;
+        const part = Carry.part(hs), kind = part.kind, bit = kind === 1 ? 512 : 1024;
+        headLocal(headL); healP.set(rig.position.x + headL.x, rig.position.y + headL.y, rig.position.z + headL.z);
+        const list = []; MP.Avatars.targets(list); Bots.targets(list);
+        let best = null, bd = HEAL_R * HEAL_R;
+        for (let i = 0; i < list.length; i++) {
+          const e = list[i]; let has, color;
+          if (e.kind === 'p') { const inf = MP.Avatars.info(e.id); if (!inf) continue; has = !!(inf.fl & bit); color = inf.av.color; }
+          else { has = kind === 1 ? !!e.bot.la : !!e.bot.ra; color = e.bot.av.color; }
+          if (!has || color !== part.css) continue;
+          const d = healP.distanceToSquared(e.head);
+          if (d < bd) { bd = d; best = e; }
+        }
+        if (!best) return false;
+        if (best.kind === 'p') Heal.fire(best.id, kind); else { if (kind === 1) best.bot.la = false; else best.bot.ra = false; best.bot.bleed = 0; }
+        Gore.removePart(part); Gore.regain(kind, part.css, best.head.x, best.head.y - 0.3, best.head.z);
+        for (let i = 0; i < 2; i++) { const h = Grab.handOf(i); if (h) Elevator.buzz(h); }
+        return true;
+      },
       update: function (dt) {
         const want = abilityT > 0 && Survivors.isCat() && !Mon.mon && !Hold.active && !Rag.state;
         if (want && !kit) {
@@ -11370,7 +11458,7 @@ function makeVote(env) {
     }
     if (abilityT > 1e8 && (!Survivors.isCat() || Mon.mon || Hold.active || Rag.state)) abilityT = 0;     // the cat's medkit has no timer; it is put away if you change character, transform, are grabbed or are knocked out
     let kitOff = false;
-    if (yDown && !abilityHeld && Survivors.isCat() && !Mon.mon && abilityT > 0) { abilityT = 0; kitOff = true; Elevator.buzz(yHand); }       // pressing the button again puts the medkit away
+    if (yDown && !abilityHeld && Survivors.isCat() && !Mon.mon && abilityT > 0) { if (MedkitBling.heal()) { kitOff = true; Elevator.buzz(yHand); } else { abilityT = 0; kitOff = true; Elevator.buzz(yHand); } }       // pressing the button again puts the medkit away
     if (yDown && !abilityHeld && !kitOff && !Mon.mon && !Hold.active && !Rag.state && abilityT <= 0 && abilityCool <= 0) { abilityT = Survivors.isCat() ? 1e9 : CHARACTER.ability.duration; Elevator.buzz(yHand); }
     abilityHeld = yDown;
     if (abilityT > 0 && !Survivors.isCat()) {                       // fast heartbeat (164 beats a minute) while the ability is on; fades out over the last 2 s
@@ -12468,7 +12556,7 @@ function makeVote(env) {
       Grab.apply(dt);
       Carry.update(dt);
       CaneBling.update(dt);
-      MedkitBling.update(dt);
+      MedkitBling.update(dt); Heal.update(dt);
       const B = LOBBY.bounds;
       if (!Backrooms.active() && !Factory.active() && !Poolrooms.active() && !Elevator.carrying && (rig.position.y + floorY < -12 || Math.abs(rig.position.x) > B.x1 + 8 || rig.position.z > B.z1 + 8 || rig.position.z < -(B.z1 + 20))) respawn();
     } else {
