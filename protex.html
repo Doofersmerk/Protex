@@ -5485,25 +5485,82 @@ window.PX_LOAD = (function () {
     // the spine: a chain of bloody vertebrae with side spurs and a dark cord, from the neck point out along the line from the head's centre through the neck (so held by the head it hangs straight down)
     const spineMat = new THREE.MeshLambertMaterial({ color: 0x8f5f52, emissive: 0x2e100c });
     const NECKP = new THREE.Vector3(0, -0.075, 0.085);
+    const SP_N = 18, SP_STEP = 0.029;
     function makeSpine() {
-      const sp = new THREE.Group(); sp.position.copy(NECKP);
-      sp.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), NECKP.clone().normalize());
-      const N = 18, STEP = 0.029;
-      for (let i = 0; i < N; i++) {
-        const t = 1 - 0.35 * i / N, y = 0.015 + i * STEP, cx = 0.012 * Math.sin(i * 0.55), cz = 0.008 * Math.sin(i * 0.8 + 1);
-        const v = ball(1, spineMat); v.scale.set(0.024 * t, 0.015, 0.024 * t); v.position.set(cx, y, cz); sp.add(v);
-        const sx = new THREE.Mesh(armGeo, spineMat); sx.scale.set(0.058 * t, 0.006, 0.008); sx.position.set(cx, y, cz); sx.rotation.y = i * 0.5; sp.add(sx);
-        if (i % 3 === 1) { const bl = ball(1, bloodMat); bl.scale.set(0.02 * t, 0.009, 0.02 * t); bl.position.set(cx, y + 0.008, cz); sp.add(bl); }
+      const sp = new THREE.Group(), U = { sp: sp, N: SP_N, pts: [], prev: [], vert: [], spur: [], blood: [], link: [], twist: [], init: false };
+      const n = NECKP.clone().normalize();
+      for (let i = 0; i <= SP_N; i++) { U.pts.push(new THREE.Vector3()); U.prev.push(new THREE.Vector3()); }
+      for (let k = 0; k < SP_N; k++) {
+        const t = 1 - 0.35 * k / SP_N;
+        const v = ball(1, spineMat); v.scale.set(0.024 * t, 0.015, 0.024 * t); sp.add(v); U.vert.push(v);
+        const sx = new THREE.Mesh(armGeo, spineMat); sx.scale.set(0.058 * t, 0.006, 0.008); sp.add(sx); U.spur.push(sx);
+        U.twist.push(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), k * 0.5));
+        let bl = null; if (k % 3 === 1) { bl = ball(1, bloodMat); bl.scale.set(0.02 * t, 0.009, 0.02 * t); sp.add(bl); } U.blood.push(bl);
+        const lk = new THREE.Mesh(armGeo, bloodMat); lk.scale.set(0.0045, SP_STEP, 0.0045); sp.add(lk); U.link.push(lk);
       }
-      const cord = new THREE.Mesh(armGeo, bloodMat); cord.scale.set(0.0045, N * STEP, 0.0045); cord.position.set(0, N * STEP / 2 + 0.01, 0); sp.add(cord);
-      const tip = ball(1, fleshMat); tip.scale.set(0.014, 0.02, 0.014); tip.position.set(0.004, N * STEP + 0.02, 0); sp.add(tip);
+      const tip = ball(1, fleshMat); tip.scale.set(0.014, 0.02, 0.014); sp.add(tip); U.tip = tip;
+      for (let i = 0; i <= SP_N; i++) U.pts[i].copy(NECKP).addScaledVector(n, 0.015 + i * SP_STEP);       // (straight, along the line out through the neck, to start with; in the head's own frame)
+      U.local = true;
+      spineShow(U);
+      sp.userData = U;
       return sp;
+    }
+    // draw the vertebrae along the points (in the head's own frame)
+    const spY = new THREE.Vector3(0, 1, 0), spA = new THREE.Vector3(), spB = new THREE.Vector3(), spD = new THREE.Vector3(), spQ = new THREE.Quaternion();
+    function spineShow(U) {
+      const P = U.pts;
+      for (let k = 0; k < U.N; k++) {
+        spA.copy(P[k]); spB.copy(P[k + 1]); spD.copy(spB).sub(spA); const l = spD.length() || 1e-6; spD.multiplyScalar(1 / l);
+        spQ.setFromUnitVectors(spY, spD);
+        U.vert[k].position.copy(spB); U.vert[k].quaternion.copy(spQ);
+        U.spur[k].position.copy(spB); U.spur[k].quaternion.copy(spQ).multiply(U.twist[k]);
+        if (U.blood[k]) { U.blood[k].position.copy(spB).addScaledVector(spD, 0.008); U.blood[k].quaternion.copy(spQ); }
+        U.link[k].position.copy(spA).add(spB).multiplyScalar(0.5); U.link[k].quaternion.copy(spQ); U.link[k].scale.y = l;
+      }
+      spA.copy(P[U.N]); U.tip.position.copy(spA);
+    }
+    // the physics: the points live in the world while it runs, the head holds the first one
+    const spInv = new THREE.Matrix4(), spAnc = new THREE.Vector3(), spDir = new THREE.Vector3(), spC = new THREE.Vector3(), spT = new THREE.Vector3(), spX = new THREE.Vector3(), spCam = new THREE.Vector3();
+    function spineStep(g, dt) {
+      const U = g.userData && g.userData.spine; if (!U) return;
+      dt = Math.min(0.033, Math.max(0.001, dt || 0.016));
+      camPos(spCam); if (spCam.distanceToSquared(g.position) > 1600) return;                       // (far away: it just hangs where it was)
+      g.updateMatrixWorld(true);
+      const P = U.pts, Q = U.prev, N = U.N;
+      if (U.local) {                                                    // first time: from the head's frame into the world
+        for (let i = 0; i <= N; i++) { P[i].applyMatrix4(g.matrixWorld); Q[i].copy(P[i]); }
+        U.local = false;
+      }
+      spAnc.copy(NECKP).applyMatrix4(g.matrixWorld);
+      spDir.copy(NECKP).normalize().applyQuaternion(g.quaternion);
+      const damp = Math.exp(-2.6 * dt), g2 = -9.8 * dt * dt;
+      P[0].copy(spAnc); Q[0].copy(spAnc);
+      for (let i = 1; i <= N; i++) {                                    // inertia + gravity (the points keep moving the way they were going)
+        spT.copy(P[i]); P[i].x += (P[i].x - Q[i].x) * damp; P[i].y += (P[i].y - Q[i].y) * damp + g2; P[i].z += (P[i].z - Q[i].z) * damp; Q[i].copy(spT);
+      }
+      for (let it = 0; it < 3; it++) {
+        spC.copy(spAnc).addScaledVector(spDir, SP_STEP * 1.0);          // the first link keeps to the neck's line (a little give)
+        P[1].lerp(spC, 0.55);
+        for (let i = 1; i <= N; i++) {
+          if (i >= 2) { spX.copy(P[i - 1]).multiplyScalar(2).sub(P[i - 2]); P[i].lerp(spX, 0.1); }      // a little stiffness: it bends like a spine, not like string
+          spT.copy(P[i]).sub(P[i - 1]); const l = spT.length() || 1e-6; P[i].copy(P[i - 1]).addScaledVector(spT, SP_STEP / l);
+        }
+      }
+      for (let i = 2; i <= N; i += 1) {                                 // the floor and the walls
+        spT.copy(P[i]);
+        if (pushOut(spT, 0.014, spC)) { P[i].add(spC); Q[i].lerp(P[i], 0.6); }
+      }
+      // back into the head's frame to draw
+      spInv.copy(g.matrixWorld).invert();
+      for (let i = 0; i <= N; i++) U.pts[i].applyMatrix4(spInv);
+      spineShow(U);
+      for (let i = 0; i <= N; i++) U.pts[i].applyMatrix4(g.matrixWorld);
     }
     function makeHead(fur, css) {
       const g = new THREE.Group(), h = new THREE.Group();
       fillFoxHead(h, fur, css); h.scale.setScalar(1.25); g.add(h);
       const cut = ball(0.055, fleshMat); cut.scale.set(0.055, 0.033, 0.055); cut.position.set(0, -0.075, 0.085); g.add(cut);
-      g.add(makeSpine());                                                // the spine comes out with the head and hangs below it
+      const spn = makeSpine(); g.add(spn); g.userData.spine = spn.userData;     // the spine comes out with the head and hangs below it
       for (let i = 0; i < 3; i++) { const t = new THREE.Mesh(armGeo, bloodMat); t.scale.set(0.012, 0.09, 0.012); t.position.set((i - 1) * 0.025, -0.12, 0.085 + (i % 2) * 0.02); g.add(t); }
       tendons(g, 0, -0.085, 0.085, -1, 4);
       return g;
@@ -5538,6 +5595,7 @@ window.PX_LOAD = (function () {
         p.age += dt;
         if (p.age > 46) { p.gone = true; root.remove(g); parts.splice(i, 1); continue; }
         if (p.age > 42) { const k = (46 - p.age) / 4; g.scale.setScalar(Math.max(0.01, k)); }
+        if (p.kind === 3 && g.userData.spine && (p.rest < 1 || (p.sf = (p.sf || 0) + dt) < 2.5)) spineStep(g, dt);          // the spine swings and settles (then it is left alone)
         if (p.rest >= 1) {                                                                // lying still: an arm settles flat
           if (p.kind === 3 && p.rest < 2) { p.rest += dt * 2; tv.set(0, -0.075, 0.085).normalize().applyQuaternion(g.quaternion); tv.y = 0; if (tv.lengthSq() < 1e-4) tv.set(1, 0, 0); tv.normalize(); tn.set(0, -0.075, 0.085).normalize(); tq.setFromUnitVectors(tn, tv); g.quaternion.slerp(tq, Math.min(1, dt * 7)); }
           if (p.kind !== 3 && p.rest < 2) { p.rest += dt * 2; tv.set(0, -1, 0).applyQuaternion(g.quaternion); tv.y = 0; if (tv.lengthSq() < 1e-4) tv.set(1, 0, 0); tv.normalize(); tq.setFromUnitVectors(DOWN, tv); g.quaternion.slerp(tq, Math.min(1, dt * 7)); }
@@ -5614,8 +5672,8 @@ window.PX_LOAD = (function () {
       }
       return best ? { part: best, t: bt } : null;
     }
-    function holdPart(p) { p.held = 1; p.age = 0; p.rest = 0; p.ground = 0; p.emit = 0; p.v.set(0, 0, 0); p.w.set(0, 0, 0); }
-    function freePart(p, vx, vy, vz) { p.held = 0; p.age = Math.min(p.age, 20); p.rest = 0; p.ground = 0; p.v.set(vx, vy, vz); p.w.set((R() - 0.5) * 12, (R() - 0.5) * 12, (R() - 0.5) * 12); }
+    function holdPart(p) { p.sf = 0; p.held = 1; p.age = 0; p.rest = 0; p.ground = 0; p.emit = 0; p.v.set(0, 0, 0); p.w.set(0, 0, 0); }
+    function freePart(p, vx, vy, vz) { p.sf = 0; p.held = 0; p.age = Math.min(p.age, 20); p.rest = 0; p.ground = 0; p.v.set(vx, vy, vz); p.w.set((R() - 0.5) * 12, (R() - 0.5) * 12, (R() - 0.5) * 12); }
     // a piece that fell out of someone's paw somewhere else (we only saw it dropped or thrown)
     function spawnPart(kind, pos, quat, vx, vy, vz, css) {
       const g = makePart(kind, css);
@@ -5641,6 +5699,7 @@ window.PX_LOAD = (function () {
       if (kind === 3) tv.set(0, 0.075, -0.085); else tv.set(0, flip ? -FAR : 0, 0);        // the point it is held by (a head by its crown, the spine hanging below)
       tv.applyQuaternion(g.quaternion);
       g.position.set(px - tv.x, py - tv.y, pz - tv.z);
+      if (kind === 3 && g.userData.spine) spineStep(g, dt);
     }
     function dripFrom(g, kind, dt, c) {                                  // blood keeps dripping from the torn end of a piece in a paw (c.emit counts up)
       c.emit = (c.emit || 0) + dt * 6;
