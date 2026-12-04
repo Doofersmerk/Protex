@@ -92,6 +92,12 @@ jobs:
             "fallbackType": "customtabs",
             "features": {},
             "isChromeOSOnly": false,
+            "splashScreenFadeOutDuration": 300,
+            "enableSiteSettingsShortcut": false,
+            "shortcuts": [],
+            "retainedBundles": [],
+            "additionalTrustedOrigins": [],
+            "isMetaQuest": true,
             "horizonOSAppMode": "$MODE"
           }
           JSON
@@ -99,6 +105,11 @@ jobs:
       - name: Generate the Android project
         working-directory: twa
         run: bubblewrap update --skipVersionUpgrade
+      - name: Show the generated build file
+        working-directory: twa
+        run: |
+          sed -n 25,80p app/build.gradle
+          grep -n -E ":[ ]*,|=[ ]*$|undefined|null" app/build.gradle || true
       - name: Apply the Quest build settings
         working-directory: twa
         run: |
