@@ -10161,8 +10161,8 @@ window.PX_LOAD = (function () {
   /* =====================================================================
      THE CANDY CANE (a cosmetic, worn on the back)
      Put it on from the terminal in the shop (INVENTORY, COSMETICS). It hangs across your back, has no collision (it never blocks you or your paws), and can be
-     grabbed: headset: reach back and squeeze the grip of a paw next to it, let go of the grip and it goes back on your back; computer: B takes it out into a
-     free paw and B puts it away. It is only worn in the fox form, and it goes back on the back if you are knocked out, held, or lose that paw. Other players
+     grabbed in a headset: reach back and squeeze the grip of a paw next to it, let go of the grip and it goes back on your back. On a computer it just stays
+     on the back (it cannot be taken off). It is only worn in the fox form, and it goes back on the back if you are knocked out, held, or lose that paw. Other players
      see it: slot 32 of the pose carries a small fraction (0.01 = on the back, 0.02 = in the left paw, 0.03 = in the right paw), so the server is unchanged.
      ===================================================================== */
   const CaneBling = (function () {
@@ -10214,12 +10214,6 @@ window.PX_LOAD = (function () {
           w0.set(0, -0.34, 0).applyMatrix4(cane.matrixWorld); w1.set(0, 0.45, 0).applyMatrix4(cane.matrixWorld);
           if (segDist(at, w0, w1) < 0.24) take(s);
         }
-      },
-      // computer: B takes the cane out into the free paw, or puts it away
-      toggle: function (s) {
-        sync();
-        if (!cane) return;
-        if (slot >= 0) stow(); else if (s >= 0 && !Hold.active && !Rag.state) take(s);
       },
       update: function (dt) {
         sync();
@@ -11301,7 +11295,7 @@ function makeVote(env) {
     function freePaw() {
       for (let n = 0; n < 2; n++) {
         const i = 1 - n;
-        if (Rip.lost(i) || (Grab.holding() && Grab.hand() === i) || Carry.has(i) || CaneBling.has(i)) continue;
+        if (Rip.lost(i) || (Grab.holding() && Grab.hand() === i) || Carry.has(i)) continue;
         const p = punch[i];
         if (p.t >= 0 && p.t < 0.3) continue;
         return i;
@@ -11426,7 +11420,7 @@ function makeVote(env) {
         const ph = phase + (s > 0 ? Math.PI : 0);
         const sw = Math.sin(ph) * moveAmt, lift = Math.max(0, Math.cos(ph)) * moveAmt;
         // rest pose, in the view's own space (right, up, forward is -z): the paw sits low at the side of the screen
-        const hd = (Grab.holding() && Grab.hand() === i) || Carry.has(i) || CaneBling.has(i);       // the paw holding someone (or a severed piece, or the candy cane) is kept out in front, a little to the side
+        const hd = (Grab.holding() && Grab.hand() === i) || Carry.has(i);       // the paw holding someone (or a severed piece) is kept out in front, a little to the side
         if (hd) { const y = yankT > 0 ? Math.sin((1 - yankT / 0.4) * Math.PI) : 0; off.set(s * 0.42 - s * 0.2 * y, -0.2 + Math.sin(t * 2.2) * 0.02 + 0.12 * y, -0.95 + 0.5 * y); }   // (y: the yank when something is torn off)
         else off.set(s * 0.25, -0.31 + 0.07 * lift + Math.sin(t * 1.6 + i * 2.1) * 0.01, -0.44 + 0.2 * sw);
         off.multiplyScalar(k);
@@ -11558,7 +11552,7 @@ function makeVote(env) {
     cvs.addEventListener('contextmenu', function (e) { if (Desk.on) e.preventDefault(); });
 
     /* ---- the keyboard ---- */
-    const GAME = { KeyG: 1, KeyC: 1, KeyR: 1, KeyW: 1, KeyA: 1, KeyS: 1, KeyD: 1, Space: 1, KeyQ: 1, KeyY: 1, KeyF: 1, KeyX: 1, KeyE: 1, KeyV: 1, KeyZ: 1, KeyT: 1, KeyB: 1, ArrowUp: 1, ArrowDown: 1, ArrowLeft: 1, ArrowRight: 1 };
+    const GAME = { KeyG: 1, KeyC: 1, KeyR: 1, KeyW: 1, KeyA: 1, KeyS: 1, KeyD: 1, Space: 1, KeyQ: 1, KeyF: 1, KeyX: 1, KeyE: 1, KeyV: 1, KeyZ: 1, KeyT: 1, ArrowUp: 1, ArrowDown: 1, ArrowLeft: 1, ArrowRight: 1 };
     window.addEventListener('keydown', function (e) {
       if (!Desk.on) return;
       if (e.code === 'Escape' && Settings.isOpen()) { Settings.set(false, true); return; }
@@ -11579,7 +11573,6 @@ function makeVote(env) {
       if (!e.repeat) {
         L[e.code] = true;
         if (e.code === 'KeyE') Headlight.toggle();                 // E: the headlight
-        else if (e.code === 'KeyB') CaneBling.toggle(freePaw());   // B: take the candy cane off your back into a free paw, or put it back
         else if (e.code === 'KeyG') {                              // G: grab the fox (monster) or the severed arm / head you are aiming at, and press it again to let go
           computeAim();
           if (aim.kind === 'part' && freePaw() >= 0 && !Hold.active && !Rag.state) { gArm = true; gT = 0.8; }   // (a free paw takes the piece even while the other holds a fox)
@@ -11663,7 +11656,7 @@ function makeVote(env) {
         if (K.ArrowUp) pitch = Math.min(1.5, pitch + 1.6 * dt);
         if (K.ArrowDown) pitch = Math.max(-1.5, pitch - 1.6 * dt);
         tearTick(dt);
-        monTick(dt, !!(K.KeyF || L.KeyF || (!xTear && (K.KeyX || L.KeyX))), hands[0]);
+        monTick(dt, !!(K.KeyF || L.KeyF), hands[0]);
         move(dt);
         headLocal(headL);
         camera.position.copy(headL);
@@ -11674,7 +11667,7 @@ function makeVote(env) {
         camera.updateMatrix();
         bodyEye = headL.y - floorY;
         updateBodyFrame(dt);
-        abilityTick(dt, !!(K.KeyQ || K.KeyY || L.KeyQ || L.KeyY), hands[0]);
+        abilityTick(dt, !!(K.KeyQ || L.KeyQ), hands[0]);
         grabTick(dt);
         animate(dt, t);
         hudUpdate();
