@@ -324,3 +324,7 @@ Monsters, objectives and doors are not synced between players yet (the elevator 
 - **Joining the game puts you straight into a room with people in it.** The page connects and sends `quick`: the server puts you in the room with the **most people** that still has space, or opens a **new room** when nobody is here. A callsign is made for you when you have none (`Fox` + two digits); if somebody in that room already uses your name, two digits are added. Leaving a room yourself (the menu's leave) does **not** drop you back in; a lost connection tries again. Pages opened with `?debug` or `?solo` do not do this (`?debug&autojoin` forces it, for tests).
 - **The 1 MONSTER round counts DOWN from 3:00** (what you see in the round and on the voting hall's board, which then says LEFT). KILL THE NPCS still counts up. The server ends a 1 MONSTER round at 3:00 as before.
 - **The server needs the new `server.js`** (the `quick` message); the page alone does nothing without it.
+
+## Slow tear (v67) and a stiffer spine (v68)
+- **P (computer) is a toggle for tearing slowly (v67):** while you hold a fox as the monster, press **P** and its next limb is pulled off slowly: every limb takes **2.5 seconds**, everyone sees it stretch, and the order is left arm, right arm, then the head. Press **P** again to stop: the limb snaps back and nothing is torn off. Z, X and V still tear at once.
+- **The torn-out spine is stiffer (v68):** it still swings and drags, but it settles quickly and no longer whips about.

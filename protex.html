@@ -261,7 +261,7 @@ window.PX_LOAD = (function () {
   <div id="deskTag"></div>
   <div id="deskPow" hidden><div>THROW POWER<span class="dk">←</span><span id="deskPowTxt">1.0x</span><span class="dk">→</span></div><i><b id="deskPowBar"></b><u id="deskPowKnob"></u></i></div>
   <div id="deskAb"><div><span class="dk">Q</span><span id="deskAbTxt">SPRINT READY</span></div><i><b id="deskAbBar"></b></i></div>
-  <div id="deskKeys">WASD move &middot; mouse look &middot; Space jump &middot; click press &middot; E headlight &middot; Q sprint (monster: RAGE) &middot; F monster &middot; G grab a fox or a severed limb &middot; Z / X / V tear off its left arm / right arm / head &middot; C throw (monster: ← → throw power) &middot; Esc pause</div>
+  <div id="deskKeys">WASD move &middot; mouse look &middot; Space jump &middot; click press &middot; E headlight &middot; Q sprint (monster: RAGE) &middot; F monster &middot; G grab a fox or a severed limb &middot; Z / X / V tear off its left arm / right arm / head &middot; P slowly tear its next limb (2.5 s each, press again to stop) &middot; C throw (monster: ← → throw power) &middot; Esc pause</div>
 </div>
 <button id="setBtn" type="button" aria-label="Settings (M)" title="Settings (M)"><i></i><i></i><i></i></button>
 <div id="settings" hidden role="dialog" aria-label="Settings">
@@ -5533,16 +5533,16 @@ window.PX_LOAD = (function () {
       }
       spAnc.copy(NECKP).applyMatrix4(g.matrixWorld);
       spDir.copy(NECKP).normalize().applyQuaternion(g.quaternion);
-      const damp = Math.exp(-2.6 * dt), g2 = -9.8 * dt * dt;
+      const damp = Math.exp(-7 * dt), g2 = -5 * dt * dt;
       P[0].copy(spAnc); Q[0].copy(spAnc);
       for (let i = 1; i <= N; i++) {                                    // inertia + gravity (the points keep moving the way they were going)
         spT.copy(P[i]); P[i].x += (P[i].x - Q[i].x) * damp; P[i].y += (P[i].y - Q[i].y) * damp + g2; P[i].z += (P[i].z - Q[i].z) * damp; Q[i].copy(spT);
       }
       for (let it = 0; it < 3; it++) {
         spC.copy(spAnc).addScaledVector(spDir, SP_STEP * 1.0);          // the first link keeps to the neck's line (a little give)
-        P[1].lerp(spC, 0.55);
+        P[1].lerp(spC, 0.9);
         for (let i = 1; i <= N; i++) {
-          if (i >= 2) { spX.copy(P[i - 1]).multiplyScalar(2).sub(P[i - 2]); P[i].lerp(spX, 0.1); }      // a little stiffness: it bends like a spine, not like string
+          if (i >= 2) { spX.copy(P[i - 1]).multiplyScalar(2).sub(P[i - 2]); P[i].lerp(spX, 0.65); }      // a good deal of stiffness: it bends like a spine, not like string
           spT.copy(P[i]).sub(P[i - 1]); const l = spT.length() || 1e-6; P[i].copy(P[i - 1]).addScaledVector(spT, SP_STEP / l);
         }
       }
@@ -10067,6 +10067,22 @@ window.PX_LOAD = (function () {
       return null;
     }
     function endPull() { if (pull.av) MP.Avatars.setPull(pull.av, 0); pull.on = false; pull.av = null; pull.kind = 0; }
+    const SLOW_T = 2.5;                                    // computer: P tears a limb slowly, this many seconds each
+    const slow = { on: false, t: 0 };
+    function slowEnd() { slow.on = false; slow.t = 0; endPull(); }
+    function slowKind(vic) { return !vic.la ? 1 : (!vic.ra ? 2 : ((!vic.hd && !vic.dead) ? 3 : 0)); }
+    function slowStep(dt) {                                // (runs from vrStep every frame while a slow tear is going)
+      const hd = Grab.holding(), vic = (Mon.mon && hd && !Hold.active && !Rag.state) ? victimOf(hd) : null, k = pull.kind;
+      if (!vic || vic.av !== pull.av || (k === 1 && vic.la) || (k === 2 && vic.ra) || (k === 3 && (vic.hd || vic.dead))) { slowEnd(); return; }
+      slow.t += dt;
+      const f = Math.min(1, slow.t / SLOW_T), av = vic.av;
+      if (k === 3) { pA.copy(av.headRest || av.head.position); pD.copy(pA); }
+      else { pA.copy(av.sh[k - 1]); const h = av.hs[k - 1]; if (h.mesh.visible) pD.copy(h.mesh.position); else pD.set(pA.x, pA.y - 0.4, pA.z); }
+      camera.getWorldPosition(pB); pB.sub(pA); if (pB.lengthSq() < 1e-6) pB.set(0, 0, 1); pB.normalize();             // (the limb is drawn out toward the monster)
+      pP.copy(pD).addScaledVector(pB, f * TEAR_D);
+      MP.Avatars.setPull(av, k, pP.x, pP.y, pP.z);
+      if (slow.t >= SLOW_T) { const key = k === 1 ? 'L' : (k === 2 ? 'R' : 'H'); slowEnd(); api.tear(key); }
+    }
     function rumble(h, v, ms) {
       try {
         if (!Prefs.v.vib) return;
@@ -10220,8 +10236,19 @@ window.PX_LOAD = (function () {
       // which limb we are pulling right now, for the pose flags (bits 13-14)
       pullFlag: function () { return pull.on ? pull.kind << 13 : 0; },
       pulling: function () { return pull.on ? pull.kind : 0; },
+      slowToggle: function () {
+        if (slow.on) { slowEnd(); return true; }
+        const hd = Grab.holding();
+        if (!Desk.on || !Mon.mon || !hd || Hold.active || Rag.state || cool > 0) return false;
+        const vic = victimOf(hd); if (!vic) return false;
+        const k = slowKind(vic); if (!k) return false;
+        slow.on = true; slow.t = 0; pull.on = true; pull.kind = k; pull.slot = 0; pull.av = vic.av;
+        return true;
+      },
+      slowing: function () { return slow.on ? slow.t / SLOW_T : 0; },
       // headset: the paw that does not hold the fox grips one of its limbs and pulls
       vrStep: function (dt) {
+        if (slow.on) return;                              // (a slow tear is stepped from update)
         const hd = Grab.holding();
         const vic = (Mon.mon && hd && !Hold.active && !Rag.state) ? victimOf(hd) : null;
         const fs = hd ? 1 - hd.hand : 0, fh = hd ? Grab.handOf(fs) : null, hh = hd ? Grab.handOf(hd.hand) : null;
@@ -10244,6 +10271,7 @@ window.PX_LOAD = (function () {
         sqP = sq;
       },
       update: function (dt, t) {
+        if (slow.on) slowStep(dt);
         if (rip) { rip.t -= dt; if (rip.t <= 0) rip = null; }
         if (chk) {                                            // did the fox really lose it? (its own pose says so). If not, the message was missed: say it again
           chk.t += dt;
@@ -11901,7 +11929,7 @@ function makeVote(env) {
     cvs.addEventListener('contextmenu', function (e) { if (Desk.on) e.preventDefault(); });
 
     /* ---- the keyboard ---- */
-    const GAME = { KeyG: 1, KeyC: 1, KeyR: 1, KeyW: 1, KeyA: 1, KeyS: 1, KeyD: 1, Space: 1, KeyQ: 1, KeyF: 1, KeyX: 1, KeyE: 1, KeyV: 1, KeyZ: 1, KeyT: 1, ArrowUp: 1, ArrowDown: 1, ArrowLeft: 1, ArrowRight: 1 };
+    const GAME = { KeyG: 1, KeyC: 1, KeyR: 1, KeyW: 1, KeyA: 1, KeyS: 1, KeyD: 1, Space: 1, KeyQ: 1, KeyF: 1, KeyX: 1, KeyE: 1, KeyV: 1, KeyZ: 1, KeyT: 1, KeyP: 1, ArrowUp: 1, ArrowDown: 1, ArrowLeft: 1, ArrowRight: 1 };
     window.addEventListener('keydown', function (e) {
       if (!Desk.on) return;
       if (e.code === 'Escape' && Settings.isOpen()) { Settings.set(false, true); return; }
@@ -11934,6 +11962,7 @@ function makeVote(env) {
         else if (e.code === 'KeyR') punchKey();                    // R: punch (monster only)
         else if (e.code === 'KeyV') tearKey('H');                  // V: tear off the head of the fox you hold
         else if (e.code === 'KeyZ') tearKey('L');                  // Z: its left arm
+        else if (e.code === 'KeyP') Rip.slowToggle();              // P: tear the next limb of the fox you hold, slowly (2.5 s); press again to stop
         else if (e.code === 'KeyT') Rip.tearAll();                 // T: everything at once (only while the rage lasts)
         else if (e.code === 'KeyX' && Mon.mon && Grab.holding()) { tearKey('R'); xTear = true; L.KeyX = false; }   // X: its right arm (while you hold a fox X does not change your form: F still does)
       }
