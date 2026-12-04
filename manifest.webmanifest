@@ -3,7 +3,7 @@
   "short_name": "PROTEX",
   "description": "A VR arm-swing horror platformer with online multiplayer.",
   "id": "/",
-  "start_url": "/",
+  "start_url": "/?official",
   "scope": "/",
   "display": "standalone",
   "orientation": "landscape",

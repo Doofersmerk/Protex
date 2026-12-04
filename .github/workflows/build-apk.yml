@@ -70,7 +70,7 @@ jobs:
             "navigationDividerColorDark": "#000000",
             "backgroundColor": "#8a0101",
             "enableNotifications": false,
-            "startUrl": "/",
+            "startUrl": "/?official",
             "iconUrl": "https://$HOST/icon-512.png",
             "maskableIconUrl": "https://$HOST/icon-512-maskable.png",
             "appVersionName": "1.0.$VCODE",

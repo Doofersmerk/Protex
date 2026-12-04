@@ -130,6 +130,7 @@ body.showform .mp { display: block; }
 #deskPow i { position: relative; display: block; width: 220px; height: 7px; background: rgba(0, 0, 0, 0.55); border: 1px solid var(--line); border-radius: 4px; background-image: repeating-linear-gradient(90deg, transparent 0, transparent calc(10% - 1px), rgba(230, 234, 232, 0.22) calc(10% - 1px), rgba(230, 234, 232, 0.22) 10%); }
 #deskPow b { position: absolute; left: 0; top: 0; bottom: 0; width: 30%; background: var(--hazard); border-radius: 3px; }
 #deskPow u { position: absolute; top: -4px; width: 4px; height: 13px; margin-left: -2px; background: var(--fg); border-radius: 2px; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6); }
+.official #enterDesk, .official #deskKeys { display: none !important; }
 #deskKeys { position: absolute; left: 0; right: 0; bottom: max(12px, env(safe-area-inset-bottom, 0px)); text-align: center; color: var(--dim); font-size: 0.8rem; text-shadow: 0 1px 3px #000; padding: 0 12px; }
 #deskPause { position: fixed; inset: 0; z-index: 6; display: grid; place-items: center; background: rgba(5, 7, 7, 0.72); }
 #deskPause .pbox { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 8px 28px 22px; text-align: center; }
@@ -183,7 +184,7 @@ body.showform .mp { display: block; }
    the whole game script has run (the world is built), the shaders are compiled and several frames have really been drawn. */
 window.PX_LOAD = (function () {
   var el = document.getElementById('loading'), bar = document.getElementById('loadBar'), msg = document.getElementById('loadMsg');
-  var t0 = Date.now(), MIN_MS = 1500, NEED_FRAMES = 6;
+  var t0 = Date.now(), MIN_MS = /[?&]official\b/.test(location.search) ? 4000 : 1500, NEED_FRAMES = 6;   // the official game shows the logo for at least 4 s
   var f = { page: false, fonts: false, script: false, frames: 0 }, finished = false;
   function pct() { return (f.page ? 20 : 0) + (f.fonts ? 15 : 0) + (f.script ? 35 : 0) + Math.min(f.frames, NEED_FRAMES) / NEED_FRAMES * 30; }
   function check() {
@@ -313,6 +314,8 @@ window.PX_LOAD = (function () {
   const MON_SIZE = 1.5;
   // Computer mode (keyboard and mouse): `on` while someone plays without a headset. The logic lives in DeskMode further down.
   const Desk = { on: false, eye: 0.85 };
+  const OFFICIAL = /[?&]official\b/.test(location.search);       // the official game: VR only, no keyboard and no computer mode
+  if (OFFICIAL) document.documentElement.classList.add('official');
   // Restrained: a monster is holding you. While active you cannot move, sprint or change form; your head is pulled to (tx, ty, tz), the holder's paw. (See Grab.)
   const Hold = { active: false, by: 0, tx: 0, ty: 0, tz: 0 };
   // Punched by a monster: state 1 = knocked out (ragdoll) for 3 s, 2 = dead (5 punches) until the respawn. While it is not 0 you cannot move, sprint, jump or change form. (See Punch.)
@@ -11852,7 +11855,7 @@ function makeVote(env) {
 
     return {
       start: function () {
-        if (Desk.on) return;
+        if (Desk.on || OFFICIAL) return;
         Ambience.start();
         Desk.on = true;
         menu.hidden = true;
@@ -12016,7 +12019,7 @@ function makeVote(env) {
     });
     window.addEventListener('keydown', function (e) {
       if (e.code === 'Escape' && open && !Desk.on) { set(false); return; }
-      if (e.code !== 'KeyM' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (OFFICIAL || e.code !== 'KeyM' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
       const t = e.target, tn = t && t.tagName;
       if (tn === 'TEXTAREA' || tn === 'SELECT' || (t && t.isContentEditable) || (tn === 'INPUT' && !/^(range|checkbox|radio|button|submit)$/.test(t.type))) return;   // typing a callsign or room code
       e.preventDefault();
@@ -12214,19 +12217,20 @@ function makeVote(env) {
     menu.hidden = false;
   });
 
+  const NO_VR = 'PROTEX is a VR game. Open it on a Meta Quest headset.';
   if (navigator.xr && navigator.xr.isSessionSupported) {
     navigator.xr.isSessionSupported('immersive-vr').then(function (ok) {
       if (ok) {
         vrBtn.disabled = false;
         xrNote.textContent = 'Headset ready. Clear some space, then press Enter VR.';
       } else {
-        xrNote.textContent = 'No VR headset found in this view. On a Quest, open this page directly in the Meta Quest Browser.';
+        xrNote.textContent = OFFICIAL ? NO_VR : 'No VR headset found in this view. On a Quest, open this page directly in the Meta Quest Browser.';
       }
     }).catch(function () {
-      xrNote.textContent = 'VR is not available in this view.';
+      xrNote.textContent = OFFICIAL ? NO_VR : 'VR is not available in this view.';
     });
   } else {
-    xrNote.textContent = 'This browser has no VR support.';
+    xrNote.textContent = OFFICIAL ? NO_VR : 'This browser has no VR support.';
   }
 
   function resize() {
