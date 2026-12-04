@@ -7639,11 +7639,18 @@ window.PX_LOAD = (function () {
         for (let i = 0; i < 21; i++) {
           const va = vStart + dir * 0.45 * i, vb = vStart + dir * 0.45 * (i + 1), top = 0.2 * (i + 1);
           const a = Math.min(va, vb), b = Math.max(va, vb);
-          sol(X(u0), 0, Zc(a), X(u1), top, Zc(b)); bB.add(X((u0 + u1) / 2), top - 0.03, Zc((a + b) / 2), u1 - u0, 0.06, b - a, { c: 0x3c4346 }); bB.add(X((u0 + u1) / 2), top / 2, Zc((a + b) / 2), u1 - u0 - 0.1, top, b - a - 0.04, { c: 0x23282a });
+          bB.add(X((u0 + u1) / 2), top - 0.03, Zc((a + b) / 2), u1 - u0, 0.06, b - a, { c: 0x3c4346 }); bB.add(X((u0 + u1) / 2), top / 2, Zc((a + b) / 2), u1 - u0 - 0.1, top, b - a - 0.04, { c: 0x23282a });
+        }
+        {                                                                                             // (v54) the collision of the stairs: a ramp of 7.5 cm slabs along the pitch line, 10 cm under the nosings, starting 22 cm before the first riser
+          const RUN = 0.075, S0 = -0.225, S1 = 21 * 0.45;
+          for (let q = S0; q < S1 - 1e-6; q += RUN) {
+            const qa = vStart + dir * q, qb2 = vStart + dir * Math.min(q + RUN, S1), qh = Math.min(4.2, Math.max(0.03, 0.1 + (0.2 / 0.45) * (q + RUN)));
+            sol(X(u0), 0, Zc(Math.min(qa, qb2)), X(u1), qh, Zc(Math.max(qa, qb2)));
+          }
         }
         for (let g = 0; g < 7; g++) {                                                                 // solid sides along the hand rails, three steps at a time
           const va = vStart + dir * 0.45 * (3 * g), vb = vStart + dir * 0.45 * (3 * g + 3), a = Math.min(va, vb), b = Math.max(va, vb), top = 0.2 * (3 * g + 3) + 1.2;
-          [u0, u1].forEach(function (u) { sol(X(u) - 0.04, 0, Zc(a), X(u) + 0.04, top, Zc(b)); });
+          sol(X(u0) - 0.30, 0, Zc(a), X(u0) + 0.04, top, Zc(b)); sol(X(u1) - 0.04, 0, Zc(a), X(u1) + 0.30, top, Zc(b));   // (v54) 34 cm thick, outwards, so nothing can pass through
         }
         // the hand rail follows the pitch line and ends exactly where the deck rail begins: top bar 5.3 m, lower bar 4.8 m, a post every three steps
         [u0, u1].forEach(function (u) {
