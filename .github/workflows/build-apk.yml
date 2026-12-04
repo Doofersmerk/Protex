@@ -12,9 +12,9 @@ on:
         description: "Where the game is hosted, without https:// (example: protex.onrender.com)"
         required: true
       app_mode:
-        description: "2D = opens in a window, then Enter VR. immersive = starts straight in VR"
+        description: "immersive = starts straight in VR (the official game). 2D = opens in a window first"
         required: true
-        default: "2D"
+        default: "immersive"
       version_code:
         description: "Whole number; raise it by 1 for every new upload to the store"
         required: true

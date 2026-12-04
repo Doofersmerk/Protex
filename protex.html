@@ -131,6 +131,11 @@ body.showform .mp { display: block; }
 #deskPow b { position: absolute; left: 0; top: 0; bottom: 0; width: 30%; background: var(--hazard); border-radius: 3px; }
 #deskPow u { position: absolute; top: -4px; width: 4px; height: 13px; margin-left: -2px; background: var(--fg); border-radius: 2px; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6); }
 .official #enterDesk, .official #deskKeys { display: none !important; }
+.official #menu .panel { display: none; }
+.official.novr #menu .panel { display: block; }
+.official.novr #menu .actions, .official.novr #menu #mp, .official.novr #menu .tag { display: none; }
+#goVR { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 90; padding: 0.9em 2.2em; font: 700 1.6rem/1 var(--font-display, sans-serif); letter-spacing: 0.25em; text-transform: uppercase; color: #0a0c0d; background: #f2c200; border: 0; border-radius: 6px; cursor: pointer; box-shadow: 0 0 0 4px rgba(0,0,0,0.5), 0 8px 30px rgba(0,0,0,0.6); }
+#goVR[hidden] { display: none; }
 #deskKeys { position: absolute; left: 0; right: 0; bottom: max(12px, env(safe-area-inset-bottom, 0px)); text-align: center; color: var(--dim); font-size: 0.8rem; text-shadow: 0 1px 3px #000; padding: 0 12px; }
 #deskPause { position: fixed; inset: 0; z-index: 6; display: grid; place-items: center; background: rgba(5, 7, 7, 0.72); }
 #deskPause .pbox { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 8px 28px 22px; text-align: center; }
@@ -196,6 +201,7 @@ window.PX_LOAD = (function () {
       setTimeout(function () {
         if (bar) bar.style.width = '100%';
         el.classList.add('done');
+        window.PX_LOADED = true; try { document.dispatchEvent(new Event('px-loaded')); } catch (e) { /* ignore */ }
         setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 1100);
       }, wait + 150);
     }
@@ -12182,9 +12188,11 @@ function makeVote(env) {
       const session = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'bounded-floor'] });
       renderer.xr.setReferenceSpaceType('local-floor');
       await renderer.xr.setSession(session);
+      return true;
     } catch (err) {
       Ambience.stop();
       xrNote.textContent = 'VR could not start here (' + (err && err.name ? err.name : 'error') + '). On a Quest, open this page directly in the Meta Quest Browser instead of inside another page.';
+      return false;
     }
   }
   vrBtn.addEventListener('click', enterVR);
@@ -12217,20 +12225,42 @@ function makeVote(env) {
     menu.hidden = false;
   });
 
-  const NO_VR = 'PROTEX is a VR game. Open it on a Meta Quest headset.';
+  function noVR() { document.documentElement.classList.add('novr'); return 'PROTEX is a VR game. Open it on a Meta Quest headset.'; }
   if (navigator.xr && navigator.xr.isSessionSupported) {
     navigator.xr.isSessionSupported('immersive-vr').then(function (ok) {
       if (ok) {
         vrBtn.disabled = false;
         xrNote.textContent = 'Headset ready. Clear some space, then press Enter VR.';
       } else {
-        xrNote.textContent = OFFICIAL ? NO_VR : 'No VR headset found in this view. On a Quest, open this page directly in the Meta Quest Browser.';
+        xrNote.textContent = OFFICIAL ? noVR() : 'No VR headset found in this view. On a Quest, open this page directly in the Meta Quest Browser.';
       }
     }).catch(function () {
-      xrNote.textContent = OFFICIAL ? NO_VR : 'VR is not available in this view.';
+      xrNote.textContent = OFFICIAL ? noVR() : 'VR is not available in this view.';
     });
   } else {
-    xrNote.textContent = OFFICIAL ? NO_VR : 'This browser has no VR support.';
+    xrNote.textContent = OFFICIAL ? noVR() : 'This browser has no VR support.';
+  }
+
+  if (OFFICIAL) {
+    const goBtn = document.createElement('button');
+    goBtn.id = 'goVR'; goBtn.type = 'button'; goBtn.textContent = 'Enter VR'; goBtn.hidden = true;
+    document.body.appendChild(goBtn);
+    window.__goVRtries = 0;
+    const tryEnter = function () {
+      window.__goVRtries++;
+      return enterVR().then(function (ok) { goBtn.hidden = !!ok; return ok; });
+    };
+    goBtn.addEventListener('click', tryEnter);
+    renderer.xr.addEventListener('sessionstart', function () { goBtn.hidden = true; });
+    renderer.xr.addEventListener('sessionend', function () { if (!document.documentElement.classList.contains('novr')) goBtn.hidden = false; });
+    const auto = function () {                                  // the logo screen is done: go straight in (waits up to 5 s for the headset check)
+      let n = 0;
+      (function wait() {
+        if (vrBtn.disabled) { if (document.documentElement.classList.contains('novr') || n++ > 25) return; return setTimeout(wait, 200); }
+        tryEnter();
+      })();
+    };
+    if (window.PX_LOADED) auto(); else document.addEventListener('px-loaded', auto, { once: true });
   }
 
   function resize() {
