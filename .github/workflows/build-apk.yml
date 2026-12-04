@@ -5,6 +5,7 @@ name: Build Quest APK
 # Needs two repository secrets (Settings -> Secrets and variables -> Actions):
 #   KEYSTORE_B64       the signing keystore, base64 text
 #   KEYSTORE_PASSWORD  its password (used for the store and the key)
+# To upload to Meta from here as well, add a third secret, OCULUS_APP_SECRET (the App Secret from the dashboard's API page), and tick "upload".
 on:
   workflow_dispatch:
     inputs:
@@ -19,6 +20,14 @@ on:
         description: "Whole number; raise it by 1 for every new upload to the store"
         required: true
         default: "1"
+      upload:
+        description: "Also upload the finished APK to the Meta release channel below (needs the OCULUS_APP_SECRET secret)"
+        type: boolean
+        default: false
+      channel:
+        description: "Meta release channel to upload to (ALPHA, BETA, RC or STORE)"
+        required: true
+        default: "ALPHA"
 
 jobs:
   build:
@@ -142,3 +151,22 @@ jobs:
           name: protex-quest-apk
           path: twa/app-release-signed.apk
           if-no-files-found: error
+
+  upload:
+    if: ${{ inputs.upload }}
+    needs: build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: protex-quest-apk
+      - uses: buildalon/setup-ovr-platform-util@v1
+      - name: Upload to Meta
+        shell: bash
+        env:
+          APP_SECRET: ${{ secrets.OCULUS_APP_SECRET }}
+          CHANNEL: ${{ inputs.channel }}
+        run: |
+          if [ -z "$APP_SECRET" ]; then echo "::error::Add the OCULUS_APP_SECRET secret first."; exit 1; fi
+          ls -la
+          ovr-platform-util upload-quest-build --app-id 1494306960428629 --app-secret "$APP_SECRET" --apk app-release-signed.apk --channel "$CHANNEL" --age-group TEENS_AND_ADULTS --notes "PROTEX build from GitHub"
