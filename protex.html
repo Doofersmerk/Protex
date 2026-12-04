@@ -5354,7 +5354,7 @@ window.PX_LOAD = (function () {
     const ch = [];
     for (let i = 0; i < CH_CAP; i++) ch.push({ p: new V3(), v: new V3(), s: 0.03, rest: true, life: 0, rot: new V3(), on: false });
     let chNext = 0, chHigh = 0;
-    const CH_COL = [0x8b1a22, 0x5e0d12, 0xb64a52, 0x6c1218, 0xe4dcc8, 0xa5323a];
+    const CH_COL = [0x8b1a22, 0x5e0d12, 0xb64a52, 0x6c1218, 0x9a2a32, 0xa5323a];
     function chunks(p, d, n) {
       if (!bloodOn) return;
       for (let k = 0; k < n; k++) {
@@ -5448,7 +5448,6 @@ window.PX_LOAD = (function () {
       const g = new THREE.Group();
       if (neck) {
         const cap = ball(0.05, fleshMat); cap.scale.y *= 0.6; g.add(cap);
-        const bone = new THREE.Mesh(armGeo, boneMat); bone.scale.set(0.014, 0.045, 0.014); bone.position.y = 0.03; g.add(bone);
         for (let i = 0; i < 3; i++) { const t = new THREE.Mesh(armGeo, bloodMat); t.scale.set(0.01, 0.05, 0.01); t.position.set((i - 1) * 0.022, 0.01, (i % 2) * 0.02 - 0.01); t.rotation.z = (i - 1) * 0.5; g.add(t); }
         tendons(g, 0, 0.0, 0, 1, 4);
       } else {
@@ -5457,7 +5456,6 @@ window.PX_LOAD = (function () {
         const up = new THREE.Mesh(limbGeo, fur); up.scale.set(0.064, STUMP_L, 0.064); up.position.y = -STUMP_L / 2; up.rotation.x = Math.PI; g.add(up);   // (flipped: thick at the shoulder)
         const soak = ball(1, bloodMat); soak.scale.set(0.058, 0.055, 0.058); soak.position.y = -STUMP_L + 0.032; g.add(soak);                          // the fur soaked dark red above the tear
         const cut = ball(1, fleshMat); cut.scale.set(0.055, 0.032, 0.055); cut.position.y = -STUMP_L - 0.004; g.add(cut);                              // raw flesh at the end
-        const bone = new THREE.Mesh(armGeo, boneMat); bone.scale.set(0.014, 0.045, 0.014); bone.position.set(0.004, -STUMP_L - 0.026, 0); g.add(bone);   // a splinter of bone
         const rag = ball(1, bloodMat); rag.scale.set(0.038, 0.03, 0.038); rag.position.set(-0.016, -STUMP_L - 0.022, 0.012); g.add(rag);                // torn meat hanging off the edge
         const rag2 = ball(1, fleshMat); rag2.scale.set(0.025, 0.04, 0.025); rag2.position.set(0.02, -STUMP_L - 0.03, -0.014); g.add(rag2);
         tendons(g, 0, -STUMP_L - 0.01, 0, -1, 4);
@@ -5480,16 +5478,32 @@ window.PX_LOAD = (function () {
       const el = ball(0.05, fur); el.position.y = -0.16; g.add(el);
       const paw = ball(0.058, skin); paw.scale.set(0.058 * 0.85, 0.058 * 1.25, 0.058); paw.position.y = -0.47; g.add(paw);
       const cut = ball(0.056, fleshMat); cut.scale.y *= 0.55; g.add(cut);
-      const bone = new THREE.Mesh(armGeo, boneMat); bone.scale.set(0.014, 0.05, 0.014); bone.position.y = 0.03; g.add(bone);
       const sm = ball(0.05, bloodMat); sm.scale.set(0.055, 0.12, 0.055); sm.position.set(0, -0.06, 0.012); g.add(sm);
       tendons(g, 0, 0.01, 0, 1, 4);
       return g;
+    }
+    // the spine: a chain of bloody vertebrae with side spurs and a dark cord, from the neck point out along the line from the head's centre through the neck (so held by the head it hangs straight down)
+    const spineMat = new THREE.MeshLambertMaterial({ color: 0x8f5f52, emissive: 0x2e100c });
+    const NECKP = new THREE.Vector3(0, -0.075, 0.085);
+    function makeSpine() {
+      const sp = new THREE.Group(); sp.position.copy(NECKP);
+      sp.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), NECKP.clone().normalize());
+      const N = 18, STEP = 0.029;
+      for (let i = 0; i < N; i++) {
+        const t = 1 - 0.35 * i / N, y = 0.015 + i * STEP, cx = 0.012 * Math.sin(i * 0.55), cz = 0.008 * Math.sin(i * 0.8 + 1);
+        const v = ball(1, spineMat); v.scale.set(0.024 * t, 0.015, 0.024 * t); v.position.set(cx, y, cz); sp.add(v);
+        const sx = new THREE.Mesh(armGeo, spineMat); sx.scale.set(0.058 * t, 0.006, 0.008); sx.position.set(cx, y, cz); sx.rotation.y = i * 0.5; sp.add(sx);
+        if (i % 3 === 1) { const bl = ball(1, bloodMat); bl.scale.set(0.02 * t, 0.009, 0.02 * t); bl.position.set(cx, y + 0.008, cz); sp.add(bl); }
+      }
+      const cord = new THREE.Mesh(armGeo, bloodMat); cord.scale.set(0.0045, N * STEP, 0.0045); cord.position.set(0, N * STEP / 2 + 0.01, 0); sp.add(cord);
+      const tip = ball(1, fleshMat); tip.scale.set(0.014, 0.02, 0.014); tip.position.set(0.004, N * STEP + 0.02, 0); sp.add(tip);
+      return sp;
     }
     function makeHead(fur, css) {
       const g = new THREE.Group(), h = new THREE.Group();
       fillFoxHead(h, fur, css); h.scale.setScalar(1.25); g.add(h);
       const cut = ball(0.055, fleshMat); cut.scale.set(0.055, 0.033, 0.055); cut.position.set(0, -0.075, 0.085); g.add(cut);
-      const bone = new THREE.Mesh(armGeo, boneMat); bone.scale.set(0.013, 0.05, 0.013); bone.position.set(0, -0.1, 0.085); g.add(bone);
+      g.add(makeSpine());                                                // the spine comes out with the head and hangs below it
       for (let i = 0; i < 3; i++) { const t = new THREE.Mesh(armGeo, bloodMat); t.scale.set(0.012, 0.09, 0.012); t.position.set((i - 1) * 0.025, -0.12, 0.085 + (i % 2) * 0.02); g.add(t); }
       tendons(g, 0, -0.085, 0.085, -1, 4);
       return g;
@@ -5525,6 +5539,7 @@ window.PX_LOAD = (function () {
         if (p.age > 46) { p.gone = true; root.remove(g); parts.splice(i, 1); continue; }
         if (p.age > 42) { const k = (46 - p.age) / 4; g.scale.setScalar(Math.max(0.01, k)); }
         if (p.rest >= 1) {                                                                // lying still: an arm settles flat
+          if (p.kind === 3 && p.rest < 2) { p.rest += dt * 2; tv.set(0, -0.075, 0.085).normalize().applyQuaternion(g.quaternion); tv.y = 0; if (tv.lengthSq() < 1e-4) tv.set(1, 0, 0); tv.normalize(); tn.set(0, -0.075, 0.085).normalize(); tq.setFromUnitVectors(tn, tv); g.quaternion.slerp(tq, Math.min(1, dt * 7)); }
           if (p.kind !== 3 && p.rest < 2) { p.rest += dt * 2; tv.set(0, -1, 0).applyQuaternion(g.quaternion); tv.y = 0; if (tv.lengthSq() < 1e-4) tv.set(1, 0, 0); tv.normalize(); tq.setFromUnitVectors(DOWN, tv); g.quaternion.slerp(tq, Math.min(1, dt * 7)); }
           continue;
         }
@@ -5620,10 +5635,10 @@ window.PX_LOAD = (function () {
     // a piece hanging from a paw at (px, py, pz): it swings (the paw's speed vx, vz pushes the hanging end back). flip: held by its paw end, so the torn end hangs
     function hold(g, kind, flip, px, py, pz, vx, vz, dt) {
       tn.set(-vx * 0.1, -1, -vz * 0.1).normalize();
-      if (kind === 3) tv.set(0, 0.075, -0.085).normalize(); else tv.set(0, flip ? 1 : -1, 0);
+      if (kind === 3) tv.set(0, -0.075, 0.085).normalize(); else tv.set(0, flip ? 1 : -1, 0);          // (a head: the spine points down)
       tq.setFromUnitVectors(tv, tn);
       g.quaternion.slerp(tq, Math.min(1, 12 * dt));
-      if (kind === 3) tv.set(0, -0.075, 0.085); else tv.set(0, flip ? -FAR : 0, 0);        // the point it is held by (a head by its neck)
+      if (kind === 3) tv.set(0, 0.075, -0.085); else tv.set(0, flip ? -FAR : 0, 0);        // the point it is held by (a head by its crown, the spine hanging below)
       tv.applyQuaternion(g.quaternion);
       g.position.set(px - tv.x, py - tv.y, pz - tv.z);
     }
@@ -5659,6 +5674,7 @@ window.PX_LOAD = (function () {
       const head = kind === 3;
       spray(p, d, head ? 190 : 100, head ? 4.8 : 3.4, head ? 0.75 : 0.65, head ? 3.2 : 1.2);
       chunks(p, d, head ? 34 : 18);
+      if (head) { spray(p, d, 80, 3.6, 0.7, 2.4); chunks(p, d, 14); }            // (the spine tears out of the neck)
       launch(kind, p, d, colorStr, q);
       // an instant mess on whatever is close behind the stump
       for (let i = 0; i < 4; i++) {
@@ -6403,7 +6419,7 @@ window.PX_LOAD = (function () {
         placeLimb(ms[j * 2], sA, sM, rr); placeLimb(ms[j * 2 + 1], sM, sB, rr);
       }
       const on2 = !!caps && Gore.blood();                                  // a red wound on the body, and the torn end of the arm: raw flesh with a splinter of bone sticking out of it
-      for (let q = 0; q < 4; q++) cp[q].visible = on2;
+      for (let q = 0; q < 4; q++) cp[q].visible = on2 && q !== 2;       // (q 2 was the white splinter of bone: gone)
       if (on2) {
         cp[0].position.copy(a); cp[0].scale.setScalar(0.04 * K);
         cp[1].position.copy(b); cp[1].scale.set(0.07 * K, 0.03 * K, 0.07 * K); cp[1].quaternion.setFromUnitVectors(sY, sD);
