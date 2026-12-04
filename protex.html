@@ -6142,7 +6142,7 @@ window.PX_LOAD = (function () {
           }
           curlFinger(fg.pointer, cu.pointer); curlFinger(fg.pinky, cu.pinky); curlFinger(fg.thumb, cu.thumb);
           const pdA = av.plP0 ? av.plP.distanceTo(av.plP0) : 0, onA = pulled && av.plW > 0.2 && pdA > 0.01, fA = Math.min(1, pdA / 0.35);
-          if (onA) { pullSepV.copy(h.mesh.position).sub(av.sh[i]); if (pullSepV.lengthSq() > 1e-6) { pullSepV.normalize().multiplyScalar(0.2 * Math.min(1, pdA / 0.3)); pullSepOn = true; } }
+          if (onA) { pullSepV.copy(h.mesh.position).sub(av.sh[i]); if (pullSepV.lengthSq() > 1e-6) { pullSepV.normalize().multiplyScalar(0.14 * Math.pow(Math.min(1, pdA / 0.34), 1.3)); pullSepOn = true; } }
           poseArm(h, h.mesh.position, side, av.body.position, rx, rz, fx, fz, K, limpE, limpW, av.sh[i]);
           pullSepOn = false;
           { const E = h.arm.userData.shoulder.position; stretchTendons(av, i, av.sh[i], E, fA, onA, true); bD.copy(h.mesh.position).sub(E).normalize(); pullBlood(av, i, E, bD, fA, onA, t); }
@@ -6164,14 +6164,15 @@ window.PX_LOAD = (function () {
     const woundGeo = new THREE.SphereGeometry(1, 10, 8);
     const sA = new THREE.Vector3(), sB = new THREE.Vector3(), sM = new THREE.Vector3(), sD = new THREE.Vector3(), sP = new THREE.Vector3(), sQ = new THREE.Vector3(), sUp = new THREE.Vector3(), bD = new THREE.Vector3();
     const pullSepV = new THREE.Vector3(); let pullSepOn = false;       // (poseArm: how far the pulled arm's shoulder end has come away from the socket)
-    const NSTR = 8;
+    const NSTR = 12, NBL = 4, sY = new THREE.Vector3(0, 1, 0);
+    const sinewMat = new THREE.MeshLambertMaterial({ color: 0xb8887a, emissive: 0x3a1812 }), gooMat = new THREE.MeshLambertMaterial({ color: 0x6e0a0a, emissive: 0x240303 }), boneMat2 = new THREE.MeshLambertMaterial({ color: 0xe4dcc8, emissive: 0x2a2820 });
     function stretchTendons(av, slot, a, b, f, on, caps) {
       let set = av.tnd && av.tnd[slot];
       if (!on) { if (set) set.visible = false; return; }
       if (!set) {
         set = new THREE.Group(); set.userData.m = [];
-        for (let j = 0; j < NSTR; j++) for (let k = 0; k < 2; k++) { const m = new THREE.Mesh(armGeo, stretchMat); set.add(m); set.userData.m.push(m); }
-        set.userData.c = [new THREE.Mesh(woundGeo, woundMat), new THREE.Mesh(woundGeo, woundMat)]; set.add(set.userData.c[0]); set.add(set.userData.c[1]);
+        for (let j = 0; j < NSTR + NBL; j++) for (let k = 0; k < 2; k++) { const m = new THREE.Mesh(armGeo, j >= NSTR ? gooMat : (j % 3 === 0 ? sinewMat : stretchMat)); set.add(m); set.userData.m.push(m); }
+        set.userData.c = [new THREE.Mesh(woundGeo, woundMat), new THREE.Mesh(woundGeo, woundMat), new THREE.Mesh(armGeo, boneMat2), new THREE.Mesh(woundGeo, gooMat)]; for (let q = 0; q < 4; q++) set.add(set.userData.c[q]);
         av.g.add(set); (av.tnd || (av.tnd = []))[slot] = set;
       }
       set.visible = true;
@@ -6180,25 +6181,32 @@ window.PX_LOAD = (function () {
       if (Math.abs(sD.y) > 0.9) sUp.set(1, 0, 0); else sUp.set(0, 1, 0);
       sP.crossVectors(sD, sUp).normalize(); sQ.crossVectors(sD, sP);
       const ms = set.userData.m, cp = set.userData.c, r = 0.0075 * (1 - 0.4 * f), sagk = Math.min(0.05, len * 0.4) * (1 - f), mid0 = 0.018 + 0.04 * (1 - f), K = av.k || 1;
-      for (let j = 0; j < NSTR; j++) {
-        const ang = j * (6.2832 / NSTR) + slot * 0.8, cs = Math.cos(ang), sn = Math.sin(ang), ring = j % 2 ? 0.03 : 0.02;
+      for (let j = 0; j < NSTR + NBL; j++) {
+        const bl = j >= NSTR, ang = j * 2.4 + slot * 0.8, cs = Math.cos(ang), sn = Math.sin(ang), ring = 0.012 + 0.022 * ((j * 7) % 5) / 4, rr = bl ? r * 0.8 : (j % 3 === 0 ? r * 1.7 : r * (0.8 + 0.12 * (j % 4)));
         sA.copy(a).addScaledVector(sP, cs * ring).addScaledVector(sQ, sn * ring);
         sB.copy(b).addScaledVector(sP, cs * ring).addScaledVector(sQ, sn * ring);
-        sM.copy(a).add(b).multiplyScalar(0.5).addScaledVector(sP, cs * mid0).addScaledVector(sQ, sn * mid0); sM.y -= sagk * (1 + 0.4 * (j % 3));
-        placeLimb(ms[j * 2], sA, sM, r); placeLimb(ms[j * 2 + 1], sM, sB, r);
+        const slack = (bl ? 2.2 : 1 + 0.35 * (j % 3)) * sagk, bulge = mid0 * (bl ? 1.3 : 1 - 0.1 * (j % 3));
+        sM.copy(a).add(b).multiplyScalar(0.5).addScaledVector(sP, cs * bulge).addScaledVector(sQ, sn * bulge); sM.y -= slack;
+        placeLimb(ms[j * 2], sA, sM, rr); placeLimb(ms[j * 2 + 1], sM, sB, rr);
       }
-      const on2 = !!caps && Gore.blood();                                  // a red wound on the body and a red torn end on the arm
-      cp[0].visible = cp[1].visible = on2;
-      if (on2) { cp[0].position.copy(a); cp[0].scale.setScalar(0.045 * K); cp[1].position.copy(b); cp[1].scale.setScalar(0.052 * K); }
+      const on2 = !!caps && Gore.blood();                                  // a red wound on the body, and the torn end of the arm: raw flesh with a splinter of bone sticking out of it
+      for (let q = 0; q < 4; q++) cp[q].visible = on2;
+      if (on2) {
+        cp[0].position.copy(a); cp[0].scale.setScalar(0.04 * K);
+        cp[1].position.copy(b); cp[1].scale.set(0.07 * K, 0.03 * K, 0.07 * K); cp[1].quaternion.setFromUnitVectors(sY, sD);
+        cp[2].position.copy(b).addScaledVector(sD, -0.03 * K); cp[2].scale.set(0.017 * K, 0.07 * K, 0.017 * K); cp[2].quaternion.setFromUnitVectors(sY, sD);
+        cp[3].position.copy(a).addScaledVector(sD, 0.012 * K); cp[3].scale.set(0.034 * K, 0.018 * K, 0.034 * K); cp[3].quaternion.setFromUnitVectors(sY, sD);
+      }
     }
     // blood spraying from where a limb is being pulled out: more of it the further it has stretched
     function pullBlood(av, slot, p, d, f, on, t) {
       const T = av.bT || (av.bT = [0, 0, 0]), A = av.bA || (av.bA = [0, 0, 0]);
       const dt = Math.min(0.1, Math.max(0, t - (T[slot] || t))); T[slot] = t;
       if (!on) { A[slot] = 0; return; }
-      A[slot] += dt * (14 + 55 * f);
-      let n = Math.floor(A[slot]); A[slot] -= n; if (n > 6) n = 6;
-      if (n > 0) { bD.copy(d).multiplyScalar(0.5); bD.y -= 0.6; bD.normalize(); Gore.spray(p, bD, n, 0.7, 0.6, 0.3); }
+      A[slot] += dt * (40 + 170 * f) * (0.55 + 0.9 * Math.abs(Math.sin(t * 8)));       // (it gushes in time with a heartbeat, harder the further it stretches)
+      let n = Math.floor(A[slot]); A[slot] -= n; if (n > 12) n = 12;
+      if (n > 0) { bD.copy(d).multiplyScalar(0.5); bD.y -= 0.6; bD.normalize(); Gore.spray(p, bD, n, 0.8 + 0.8 * f, 0.7, 0.4); }
+      const C = av.bC || (av.bC = [0, 0, 0]); C[slot] += dt * 6 * f * f; if (C[slot] >= 1) { C[slot] -= 1; Gore.chunks(p, d, 1 + (f > 0.8 ? 1 : 0)); }       // (and bits of flesh come away near the end)
     }
     function poseArm(h, H, side, bodyPos, rx, rz, fx, fz, K, limpE, limpW, shL) {
       K = K || 1;
