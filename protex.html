@@ -5255,7 +5255,7 @@ window.PX_LOAD = (function () {
     let lensA = 0, lensFlip = 1, vigWant = 0, vigNow = 0;
 
     /* ---- droplets: one Points object, a ring of slots ---- */
-    const MAXD = 700;
+    const MAXD = 1100;
     const dPos = new Float32Array(MAXD * 3), dVel = new Float32Array(MAXD * 3), dLife = new Float32Array(MAXD), dSz = new Float32Array(MAXD);
     for (let i = 0; i < MAXD; i++) dPos[i * 3 + 1] = -9999;
     const dGeo = new THREE.BufferGeometry();
@@ -5314,7 +5314,7 @@ window.PX_LOAD = (function () {
     }
 
     /* ---- splats: four rings of decals ---- */
-    const SPL_CAP = 110, SPL_N = 4;
+    const SPL_CAP = 170, SPL_N = 4;
     const splGeo = new THREE.PlaneGeometry(1, 1);
     const splM = splTex.map(function (t) {
       const im = new THREE.InstancedMesh(splGeo, new THREE.MeshLambertMaterial({ map: t.tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, emissive: 0x2a0305 }), SPL_CAP);
@@ -5345,7 +5345,7 @@ window.PX_LOAD = (function () {
     }
 
     /* ---- chunks of flesh and bone ---- */
-    const CH_CAP = 90;
+    const CH_CAP = 150;
     const chM = new THREE.InstancedMesh(ballGeo, new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x1a0507 }), CH_CAP);
     chM.frustumCulled = false; chM.count = 0; chM.visible = false;
     for (let i = 0; i < CH_CAP; i++) { tcol.setRGB(1, 1, 1); chM.setColorAt(i, tcol); }
@@ -5402,7 +5402,7 @@ window.PX_LOAD = (function () {
     }
 
     /* ---- pools of blood under the dead ---- */
-    const POOLS = 6;
+    const POOLS = 12;
     const poolGeo = new THREE.PlaneGeometry(1, 1); poolGeo.rotateX(-Math.PI / 2);
     const poolMat = new THREE.MeshLambertMaterial({ map: poolTex.tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, emissive: 0x2a0305 });
     const pools = [];
@@ -5467,6 +5467,38 @@ window.PX_LOAD = (function () {
       const out = [], at = [[0.03, -0.2, 0.045, 0.05], [-0.04, -0.29, 0.05, 0.07], [0.0, -0.14, 0.06, 0.035], [0.05, -0.33, 0.035, 0.05], [-0.06, -0.2, 0.04, 0.04]];
       for (let i = 0; i < at.length; i++) { const m = ball(1, bloodMat); m.scale.set(at[i][2], at[i][3], 0.012); m.position.set(at[i][0], at[i][1], FoxLook.torsoFront(at[i][0], at[i][1]) - 0.004); m.visible = false; out.push(m); }
       return out;
+    }
+    // bruises: flat blotches (purple, blue, green-yellow) on the belly and the face of a fox; they come up as it is thrown, knocked out and torn (level 0 to 1) and fade slowly
+    const BRU_COL = [0x5b2a73, 0x2f3d86, 0x6a1f45, 0x7d8a2b, 0x4a2a6a];
+    const bruTex = makeTex(64, 64, function (x, w, h) {                  // a soft blotch, darker in the middle, mottled
+      const g = x.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+      g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.45, 'rgba(255,255,255,0.7)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+      x.fillStyle = g; x.fillRect(0, 0, w, h);
+      for (let i = 0; i < 12; i++) { const px = w * (0.25 + 0.5 * R()), py = h * (0.25 + 0.5 * R()), r = 4 + 7 * R(), q = x.createRadialGradient(px, py, 0, px, py, r); q.addColorStop(0, 'rgba(0,0,0,0.35)'); q.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = q; x.fillRect(px - r, py - r, 2 * r, 2 * r); }
+    });
+    function makeBruises(body, foxH) {
+      const out = [];
+      const add = function (par, zfn, x, y, rx, ry, th, ci, off) {                 // a patch of 11 x 11 points, each laid on the surface itself (so the blotch wraps around the body or the skull)
+        const mat = new THREE.MeshLambertMaterial({ color: BRU_COL[ci % BRU_COL.length], emissive: 0x100408, map: bruTex.tex, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+        const N = 10, pos = [], uv = [], idx = [], hx = rx * 1.35, hy = ry * 1.35;
+        for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) { const px = x + (i / N * 2 - 1) * hx, py = y + (j / N * 2 - 1) * hy; pos.push(px, py, zfn(px, py) - off); uv.push(i / N, j / N); }
+        for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const p = j * (N + 1) + i, q = p + 1, r = p + N + 1, u = r + 1; idx.push(p, r, q, q, r, u); }
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+        const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.visible = false; par.add(m); out.push({ m: m, th: th });
+      };
+      [[-0.07, -0.18, 0.04, 0.03, 0.1, 0], [0.06, -0.22, 0.045, 0.035, 0.3, 1], [-0.02, -0.30, 0.05, 0.04, 0.5, 2], [0.07, -0.30, 0.03, 0.04, 0.7, 3], [-0.075, -0.27, 0.03, 0.025, 0.85, 4]].forEach(function (b) {
+        add(body, FoxLook.torsoFront, b[0], b[1], b[2], b[3], b[4], b[5], 0.003);
+      });
+      [[0.05, -0.016, 0.028, 0.02, 0.05, 0], [-0.052, -0.016, 0.03, 0.021, 0.4, 1], [0.028, 0.055, 0.03, 0.018, 0.6, 2], [-0.076, -0.045, 0.026, 0.022, 0.75, 3], [0.077, -0.045, 0.024, 0.02, 0.9, 4]].forEach(function (b) {
+        add(foxH, FoxLook.skullZ, b[0], b[1], b[2], b[3], b[4], b[5], 0.0015);
+      });
+      return out;
+    }
+    function setBruises(list, lv) {
+      for (let i = 0; i < list.length; i++) {
+        const b = list[i], o = Math.max(0, Math.min(1, (lv - b.th) / 0.25)) * 0.92;
+        b.m.visible = o > 0.02; b.m.material.opacity = o;
+      }
     }
     const parts = [];
     function makeArm(fur) {
@@ -5731,32 +5763,32 @@ window.PX_LOAD = (function () {
     // kind 1 = left arm, 2 = right arm, 3 = head. p: where it came off, d: the way it goes (unit), q: the head's turn
     function rip(kind, p, d, colorStr, q, me) {
       const head = kind === 3;
-      spray(p, d, head ? 190 : 100, head ? 4.8 : 3.4, head ? 0.75 : 0.65, head ? 3.2 : 1.2);
-      chunks(p, d, head ? 34 : 18);
-      if (head) { spray(p, d, 80, 3.6, 0.7, 2.4); chunks(p, d, 14); }            // (the spine tears out of the neck)
+      spray(p, d, head ? 300 : 170, head ? 5.0 : 3.8, head ? 0.8 : 0.7, head ? 3.4 : 1.4);
+      chunks(p, d, head ? 56 : 32);
+      if (head) { spray(p, d, 130, 3.8, 0.75, 2.6); chunks(p, d, 22); }            // (the spine tears out of the neck)
       launch(kind, p, d, colorStr, q);
       // an instant mess on whatever is close behind the stump
-      for (let i = 0; i < 4; i++) {
-        tn.set(d.x + (R() - 0.5) * 1.2, d.y + (R() - 0.5) * 1.2, d.z + (R() - 0.5) * 1.2).normalize();
-        const hit = hitSolid(p.x, p.y, p.z, p.x + tn.x * 1.6, p.y + tn.y * 1.6, p.z + tn.z * 1.6);
-        if (hit) splat(hit.x, hit.y, hit.z, hit.nx, hit.ny, hit.nz, 0.55 + 0.45 * R());
+      for (let i = 0; i < 9; i++) {
+        tn.set(d.x + (R() - 0.5) * 1.6, d.y + (R() - 0.5) * 1.6, d.z + (R() - 0.5) * 1.6).normalize();
+        const hit = hitSolid(p.x, p.y, p.z, p.x + tn.x * 2.2, p.y + tn.y * 2.2, p.z + tn.z * 2.2);
+        if (hit) splat(hit.x, hit.y, hit.z, hit.nx, hit.ny, hit.nz, 0.7 + 0.6 * R());
       }
       const f = floorBelow(p.x, p.y, p.z);
-      if (f !== null) splat(p.x + (R() - 0.5) * 0.4, f, p.z + (R() - 0.5) * 0.4, 0, 1, 0, 0.7 + 0.5 * R());
+      if (f !== null) for (let i = 0; i < 4; i++) splat(p.x + (R() - 0.5) * 0.9, f, p.z + (R() - 0.5) * 0.9, 0, 1, 0, 0.8 + 0.7 * R());
       camPos(tv);
       const dist = tv.distanceTo(p);
       if (me) { screen(head ? 1 : 0.7); Ambience.gore(1, 0, head); Ambience.scream(1, 0, !head); }
       else { screen(Math.max(0, (head ? 0.85 : 0.6) * (1 - dist / 3.4))); hear(p, kind); }
-      if (head) pool(p.x, p.y, p.z, 0.8);
+      pool(p.x, p.y, p.z, head ? 1.15 : 0.7);
     }
 
     // how much a stump bleeds: kind 1/2 an arm, 3 the head. age = seconds since it came off; bt = seconds since both arms were gone (the bleed-out), or -1
     function emitLimb(kind, p, d, age, bt, acc, k, dt) {
       let r;
-      if (kind === 3) r = (age < 14 ? 130 * Math.exp(-age / 2.6) : 0) + (age < 26 ? 9 : 0);
+      if (kind === 3) r = (age < 18 ? 200 * Math.exp(-age / 3.2) : 0) + (age < 34 ? 14 : 0);
       else {
-        r = 30 * Math.exp(-age / 6) + (age < 18 ? 6 : 0);
-        if (bt >= 0) r = Math.max(r, 24 + 12 * Math.min(1, bt / 15));
+        r = 50 * Math.exp(-age / 7.5) + (age < 24 ? 10 : 0);
+        if (bt >= 0) r = Math.max(r, 36 + 18 * Math.min(1, bt / 15));
       }
       const pulse = Math.pow(Math.max(0, Math.sin(clock * 8.2)), 2);
       acc[k] += r * (0.3 + 0.95 * pulse) * dt;
@@ -5786,7 +5818,7 @@ window.PX_LOAD = (function () {
     return {
       setBlood: setBlood, blood: function () { return bloodOn; },
       root: root, rip: rip, spray: spray, chunks: chunks, splat: splat, pool: pool, floorBelow: floorBelow, screen: screen,
-      stumpFor: makeStump, stains: makeStains, piece: function (kind, fur, css) { return kind === 3 ? makeHead(fur, css) : makeArm(fur); },
+      stumpFor: makeStump, stains: makeStains, bruises: makeBruises, setBruises: setBruises, piece: function (kind, fur, css) { return kind === 3 ? makeHead(fur, css) : makeArm(fur); },
       // the torn-off part and the blood, at once, for this avatar (marks it so the same loss seen later in its flags does not play it again)
       tearFx: function (av, kind, t) {
         const bit = 256 << kind;                                          // 512, 1024, 2048
@@ -6123,7 +6155,7 @@ window.PX_LOAD = (function () {
         const stains = Gore.stains(); stains.forEach(function (m) { body.add(m); });
         const V = function () { return new THREE.Vector3(); };
         scene.add(g);
-        return { g: g, head: head, foxH: foxH, monH: monH, bib: bib, body: body, tail: tail, neck: neck, hs: hs, tag: tag, fur: fur, name: info.name, color: info.color, mon: false, k: 1, stumps: stumps, stains: stains, sh: [V(), V(), V()], sd: [V(), V(), V()], tp: [V(), V(), V()], cr: [null, null], plL: null, plR: null, plK: 0, plW: 0, plP: V() };
+        return { g: g, head: head, foxH: foxH, monH: monH, bib: bib, body: body, tail: tail, neck: neck, hs: hs, tag: tag, fur: fur, name: info.name, color: info.color, mon: false, k: 1, stumps: stumps, stains: stains, bruises: Gore.bruises(body, foxH), bru: 0, sh: [V(), V(), V()], sd: [V(), V(), V()], tp: [V(), V(), V()], cr: [null, null], plL: null, plR: null, plK: 0, plW: 0, plP: V() };
       }
       function dispose(e) {
         scene.remove(e.av.g);
@@ -6446,6 +6478,20 @@ window.PX_LOAD = (function () {
         av.tag.position.set(s[0], s[1] + (headOff ? 0.12 : 0.36) * K, s[2]);
         const nSt = Math.min(5, ((fl & 512) ? 2 : 0) + ((fl & 1024) ? 2 : 0) + (headOff ? 3 : 0));       // blood on the chest
         for (let i = 0; i < av.stains.length; i++) av.stains[i].visible = i < nSt;
+        {                                                                                         // bruises: they come up as the fox is thrown, knocked out and torn, and fade over a few minutes
+          const bf = fl & (64 | 128 | 512 | 1024 | 2048 | 65536);
+          if (av.bruF === undefined) { av.bruF = bf; av.bruT = t; av.bru = ((fl & 512) ? 0.25 : 0) + ((fl & 1024) ? 0.25 : 0) + ((fl & 2048) ? 0.3 : 0) + ((fl & 192) ? 0.3 : 0); }
+          const nw = bf & ~av.bruF; av.bruF = bf;
+          const dtb = Math.min(0.1, Math.max(0, t - av.bruT)); av.bruT = t;
+          av.bru = Math.max(0, av.bru - dtb / 240);
+          if (nw & 65536) av.bru += 0.2;
+          if (nw & 64) av.bru += 0.3;
+          if (nw & 128) av.bru += 0.3;
+          if (nw & (512 | 1024)) av.bru += 0.25;
+          if (nw & 2048) av.bru += 0.3;
+          if (av.bru > 1) av.bru = 1;
+          Gore.setBruises(av.bruises, av.bru);
+        }
         { const dtg = av.gT === undefined ? 0 : Math.min(0.1, Math.max(0, t - av.gT)); av.gT = t; Gore.avatar(av, fl, dtg); }
       }
     })();
