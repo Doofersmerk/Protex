@@ -1,5 +1,4 @@
 <title>PROTEX</title>
-<meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=DM+Sans:wght@400;500;700&family=Share+Tech+Mono&display=swap">
@@ -365,6 +364,53 @@ window.PX_LOAD = (function () {
     return { v: v, lim: LIM, save: function () { try { localStorage.setItem('protex_settings', JSON.stringify(v)); } catch (e) { /* ignore */ } } };
   })();
   const IS_QUEST = /OculusBrowser|Quest/i.test(navigator.userAgent || '');
+
+  /* ---- cosmetics: things a fox can wear. The free ones are owned from the start; what is worn is saved in this browser. ---- */
+  const Cosmetics = (function () {
+    const LIST = [{ id: 'cane', name: 'CANDY CANE', cost: 0 }];
+    const worn = {};
+    LIST.forEach(function (it) { worn[it.id] = false; });
+    try {
+      const o = JSON.parse(localStorage.getItem('protex_cosmetics') || '{}') || {};
+      LIST.forEach(function (it) { worn[it.id] = o[it.id] === 1; });
+    } catch (e) { /* storage is optional */ }
+    function save() {
+      try { const o = {}; LIST.forEach(function (it) { o[it.id] = worn[it.id] ? 1 : 0; }); localStorage.setItem('protex_cosmetics', JSON.stringify(o)); } catch (e) { /* ignore */ }
+    }
+    // the candy cane: a red and white spiral stick with a crook. Its origin is the grip point on the shaft (the shaft runs from y -0.36 to 0.40, the crook curls over to +x).
+    let caneGeo = null, caneMat = null, capGeo = null;
+    function caneParts() {
+      if (caneGeo) return;
+      const cv = document.createElement('canvas'); cv.width = 64; cv.height = 64;
+      const x = cv.getContext('2d');
+      x.fillStyle = '#c4202a'; x.fillRect(0, 0, 64, 64);
+      x.fillStyle = '#f5f0e6';
+      for (let o = -64; o <= 0; o += 64) { x.beginPath(); x.moveTo(o + 8, 0); x.lineTo(o + 40, 0); x.lineTo(o + 104, 64); x.lineTo(o + 72, 64); x.closePath(); x.fill(); }
+      const tex = new THREE.CanvasTexture(cv);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(14, 1);
+      caneMat = new THREE.MeshLambertMaterial({ map: tex, emissive: 0x2a1616 });
+      const pts = [], R = 0.12, top = 0.40;
+      for (let y = -0.36; y < top - 0.001; y += 0.08) pts.push(new THREE.Vector3(0, y, 0));
+      for (let i = 0; i <= 14; i++) { const a = Math.PI - Math.PI * i / 14; pts.push(new THREE.Vector3(R + R * Math.cos(a), top + R * Math.sin(a), 0)); }
+      caneGeo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 72, 0.028, 10, false);
+      capGeo = new THREE.SphereGeometry(0.028, 10, 8);
+    }
+    function makeCane() {
+      caneParts();
+      const g = new THREE.Group();
+      g.add(new THREE.Mesh(caneGeo, caneMat));
+      const a = new THREE.Mesh(capGeo, caneMat); a.position.set(0, -0.36, 0); g.add(a);
+      const b = new THREE.Mesh(capGeo, caneMat); b.position.set(0.24, 0.40, 0); g.add(b);
+      return g;
+    }
+    return {
+      list: LIST,
+      owned: function (id) { for (let i = 0; i < LIST.length; i++) if (LIST[i].id === id) return LIST[i].cost === 0; return false; },
+      worn: function (id) { return !!worn[id]; },
+      toggle: function (id) { if (!this.owned(id)) return; worn[id] = !worn[id]; save(); },
+      makeCane: makeCane
+    };
+  })();
 
   /* ---- saturation and contrast ----
      Every built-in material gets two shared uniforms and a few lines at the end of its fragment shader (just before the fog is mixed in),
@@ -3408,8 +3454,8 @@ window.PX_LOAD = (function () {
 
   /* ---------------------------------------------------------------------
      SECTION: SHOP  (B1, one floor below the lobby). Reached by the lift. It has the computer nook,
-     three empty display bays (top hat, tie, suit), an "items" floor, and a mirror.
-     There is no currency and there are no items yet.
+     two display bays (an empty one for a top hat, and the candy cane), an "items" floor, and a mirror.
+     There is no currency yet; the candy cane is free.
      --------------------------------------------------------------------- */
   Facility.register('shop', function (c) {
     const SY = SHOP_Y, WH = 3.6, Y1 = SY + WH;
@@ -3574,9 +3620,9 @@ window.PX_LOAD = (function () {
     colorBox(0x2a2f32, -12.94, SY + 1.2, -3.05, 0.08, 0.36, 0.2, true);    // call button plate (the lamp is made by Elevator.addLevel)
     plane(plateTex('LIFT', 'L1 LOBBY ▲', 512, 128), 1.8, 0.45, -12.97, SY + 3.35, LIFT.z, Math.PI / 2);
 
-    /* ---- three empty display bays along the north wall: top hat, tie, suit ---- */
+    /* ---- two display bays along the north wall: a top hat (not made yet) and the candy cane ---- */
     const coneMat = new THREE.MeshBasicMaterial({ color: 0xf2e8c8, transparent: true, opacity: 0.05, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
-    [[-10.5, 'TOP HAT'], [-7.5, 'TIE'], [-4.5, 'SUIT']].forEach(function (b) {
+    [[-10.5, 'TOP HAT', null], [-7.5, 'CANDY CANE', 'FREE']].forEach(function (b) {
       const bx = b[0];
       colorBox(0x1c2224, bx, SY + 1.7, -5.46, 2.3, 2.6, 0.08, false);                          // dark backing panel
       colorBox(0x8c7418, bx, SY + 3.0, -5.42, 2.4, 0.08, 0.12, false);                         // amber frame
@@ -3584,12 +3630,15 @@ window.PX_LOAD = (function () {
       colorBox(0x8c7418, bx + 1.16, SY + 1.7, -5.42, 0.08, 2.6, 0.12, false);
       colorBox(0x6b6f6a, bx, SY + 0.5, -4.9, 0.9, 1.0, 0.9, true);                             // empty plinth
       colorBox(0x2c3235, bx, SY + 1.03, -4.9, 1.0, 0.06, 1.0, true);                           // cap
-      plane(plateTex(b[1], null, 512, 128), 1.4, 0.35, bx, SY + 2.6, -5.4, 0);
+      plane(plateTex(b[1], b[2], 512, 128), 1.4, 0.35, bx, SY + 2.6, -5.4, 0);
       colorBox(0x1c2022, bx, Y1 - 0.06, -4.9, 0.34, 0.12, 0.34, false);                        // spotlight housing
       const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.62, 2.55, 16, 1, true), coneMat);
       cone.position.set(bx, Y1 - 0.12 - 1.275, -4.9);
       root.add(cone);
     });
+
+    const showCane = Cosmetics.makeCane();                                                        // the candy cane on its plinth, turning slowly
+    showCane.position.set(-7.5, SY + 1.46, -4.9); showCane.scale.setScalar(1.1); root.add(showCane);
 
     /* ---- big wall sign above the lift side of the east wall ---- */
     plane(plateTex('PROTEX SHOP', 'B1  //  LEVEL ONE BELOW', 768, 192), 3.2, 0.8, -2.03, SY + 2.5, -2.4, -Math.PI / 2);
@@ -3741,9 +3790,17 @@ window.PX_LOAD = (function () {
         x.font = '700 22px ' + FONT_M; x.fillText(SUBS[term.sub][0], 16, 132);
         x.font = '400 15px ' + FONT_M; x.fillStyle = '#2aa352'; x.fillText(SUBS[term.sub][1], 16, 158);
         x.fillStyle = '#39d46a'; x.font = '400 19px ' + FONT_M;
-        x.fillText('NOTHING OWNED YET', 16, 205);
-        x.fillText('OWNED : 0', 16, 233);
-        if (Math.floor(t * 1.6) % 2 === 0) x.fillText('_', 16, 261);
+        if (term.sub === 0) {
+          x.fillText('OWNED : ' + Cosmetics.list.length, 16, 190);
+          Cosmetics.list.forEach(function (it, i) {
+            const on = Cosmetics.worn(it.id);
+            tabBtn(8, 204 + i * 48, 496, 42, it.name + '   FREE   ' + (on ? 'TAKE OFF' : 'WEAR'), on, 'wear_' + it.id, 15);
+          });
+        } else {
+          x.fillText('NOTHING OWNED YET', 16, 205);
+          x.fillText('OWNED : 0', 16, 233);
+          if (Math.floor(t * 1.6) % 2 === 0) x.fillText('_', 16, 261);
+        }
       }
       x.fillStyle = 'rgba(0,0,0,0.18)';
       for (let y = 0; y < h; y += 4) x.fillRect(0, y, w, 1);
@@ -3752,6 +3809,7 @@ window.PX_LOAD = (function () {
     term.press = function (id) {                                                 // a tab was touched
       if (id === 'tab0') term.tab = 0; else if (id === 'tab1') term.tab = 1;
       else if (id.indexOf('sub') === 0) term.sub = +id.slice(3) | 0;
+      else if (id.indexOf('wear_') === 0) Cosmetics.toggle(id.slice(5));
       term.flash = id; term.flashAt = performance.now();
       drawTerm(performance.now() / 1000);
     };
@@ -3807,6 +3865,7 @@ window.PX_LOAD = (function () {
         tubeMats.flick.color.setRGB(0.84 * f, 0.94 * f, 0.86 * f);
         const v = 0.93 + 0.07 * Math.sin(t * 100);
         tubeMats.steady.color.setRGB(0.84 * v, 0.94 * v, 0.86 * v);
+        showCane.rotation.y = t * 0.6;
         if (t - lastTerm > 0.25) { lastTerm = t; drawTerm(t); drawDesk(t); }
       }
     };
@@ -5674,7 +5733,7 @@ window.PX_LOAD = (function () {
         } else {
           if (net.wantRoom) leaveLocal('Lost connection to the server.');
           net.status = 'offline';
-          if (!opened && !(quiet && !net.pending)) setMsg('CANNOT REACH THE SERVER' + (location.protocol === 'https:' && !net.serverOk ? ' (THE CLAUDE PREVIEW BLOCKS SOCKETS: USE YOUR OWN SERVER)' : '') + '.', 'err');
+          if (!opened && !(quiet && !net.pending)) setMsg('CANNOT REACH THE SERVER' + (location.protocol === 'https:' && !net.serverOk ? ' (THIS PREVIEW BLOCKS SOCKETS: USE YOUR OWN SERVER)' : '') + '.', 'err');
           else if (wasOnline) setMsg('DISCONNECTED FROM THE SERVER.', 'warn');
         }
         dirty();
@@ -6149,6 +6208,7 @@ window.PX_LOAD = (function () {
         }
         av.lmT = t;
         carryRemote(av, Math.floor((s[32] | 0) / 1000), t);
+        CaneBling.remote(av, s[32]);
         av.tag.position.set(s[0], s[1] + (headOff ? 0.12 : 0.36) * K, s[2]);
         const nSt = Math.min(5, ((fl & 512) ? 2 : 0) + ((fl & 1024) ? 2 : 0) + (headOff ? 3 : 0));       // blood on the chest
         for (let i = 0; i < av.stains.length; i++) av.stains[i].visible = i < nSt;
@@ -6262,7 +6322,7 @@ window.PX_LOAD = (function () {
       for (const q of [10, 17]) if (!s[q + 3] && !s[q] && !s[q + 1] && !s[q + 2]) s[q + 3] = 1;   // a hand that is not tracked still sends a valid rotation
       s[21] = bodyYaw; s[22] = bodyLean; s[29] = flags | Rip.flags() | Rip.pullFlag() | Grab.thrownFlag();   // (Rip: arms or head torn off, bleeding out; and which limb we are pulling: bits 13-14)
       const gT = Grab.targetId();
-      s[30] = gT || Punch.targetId() || Grab.hitId(); s[31] = (!gT && !Punch.targetId() && Grab.hitId()) ? 5000 + Grab.hitSeq() : ((gT && Rip.code() && Rip.id() === gT) ? Rip.code() : ((gT && Punch.targetId() === gT) ? 20000 : 0) + (gT ? Grab.hand() : Punch.hand()) + 2 * ((gT && Punch.targetId() !== gT) ? 0 : Punch.seq())); s[32] = Grab.throwSeq() + 1000 * Carry.code();   // (and the pieces we carry, above 1000) the monster's grab: which player is held, in which paw, and the number of the throw that is happening (0 = none)
+      s[30] = gT || Punch.targetId() || Grab.hitId(); s[31] = (!gT && !Punch.targetId() && Grab.hitId()) ? 5000 + Grab.hitSeq() : ((gT && Rip.code() && Rip.id() === gT) ? Rip.code() : ((gT && Punch.targetId() === gT) ? 20000 : 0) + (gT ? Grab.hand() : Punch.hand()) + 2 * ((gT && Punch.targetId() !== gT) ? 0 : Punch.seq())); s[32] = Grab.throwSeq() + 1000 * Carry.code() + CaneBling.code() / 100;   // (and the pieces we carry, above 1000) the monster's grab: which player is held, in which paw, and the number of the throw that is happening (0 = none)
       return s;
     }
     function sendPose(t, away) {
@@ -10098,6 +10158,93 @@ window.PX_LOAD = (function () {
     return api;
   })();
 
+  /* =====================================================================
+     THE CANDY CANE (a cosmetic, worn on the back)
+     Put it on from the terminal in the shop (INVENTORY, COSMETICS). It hangs across your back, has no collision (it never blocks you or your paws), and can be
+     grabbed: headset: reach back and squeeze the grip of a paw next to it, let go of the grip and it goes back on your back; computer: B takes it out into a
+     free paw and B puts it away. It is only worn in the fox form, and it goes back on the back if you are knocked out, held, or lose that paw. Other players
+     see it: slot 32 of the pose carries a small fraction (0.01 = on the back, 0.02 = in the left paw, 0.03 = in the right paw), so the server is unchanged.
+     ===================================================================== */
+  const CaneBling = (function () {
+    const V3 = THREE.Vector3;
+    let cane = null, slot = -1, tw = null;
+    const BACK_P = new V3(0, -0.22, 0.225), BACK_Q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.12, 0, 0.42));
+    const HAND_P = new V3(0.012, 0.1, -0.03), HAND_Q = new THREE.Quaternion();
+    const gripT = [0, 0], w0 = new V3(), w1 = new V3(), w2 = new V3(), pw = new V3();
+    function place(obj, held) { obj.position.copy(held ? HAND_P : BACK_P); obj.quaternion.copy(held ? HAND_Q : BACK_Q); }
+    function move(parent, held) {                    // reparent keeping where it is in the world, then glide to its place over a moment
+      parent.attach(cane);
+      tw = { t: 0, p: cane.position.clone(), q: cane.quaternion.clone(), held: held };
+    }
+    function stow() { if (cane && slot >= 0) { slot = -1; move(bodyG, false); } }
+    function take(s) {
+      const h = Grab.handOf(s);
+      if (!cane || slot >= 0 || !h) return false;
+      slot = s; move(h.mesh, true);
+      Elevator.buzz(h);
+      return true;
+    }
+    function sync() {
+      const want = Cosmetics.worn('cane') && !Mon.mon;
+      if (want && !cane) { cane = Cosmetics.makeCane(); bodyG.add(cane); place(cane, false); slot = -1; tw = null; }
+      else if (!want && cane) { if (cane.parent) cane.parent.remove(cane); cane = null; slot = -1; tw = null; }
+    }
+    function pawAt(s, out) { const h = Grab.handOf(s); if (!h || !h.mesh.visible) return null; return out.copy(h.mesh.position).add(rig.position); }
+    function segDist(p, a, b) {                      // distance from p to the segment a-b
+      const abx = b.x - a.x, aby = b.y - a.y, abz = b.z - a.z;
+      const t = Math.max(0, Math.min(1, ((p.x - a.x) * abx + (p.y - a.y) * aby + (p.z - a.z) * abz) / (abx * abx + aby * aby + abz * abz || 1)));
+      return Math.hypot(p.x - a.x - abx * t, p.y - a.y - aby * t, p.z - a.z - abz * t);
+    }
+    return {
+      has: function (s) { return !!cane && slot === s; },
+      code: function () { return cane ? (slot >= 0 ? 2 + slot : 1) : 0; },
+      // headset: squeeze the grip of a paw next to the cane on your back to take it, let go to put it back
+      vrStep: function (dt) {
+        sync();
+        for (let i = 0; i < hands.length; i++) {
+          const h = hands[i], gp = h.src && h.src.gamepad, s = Grab.slotOf(h);
+          const sq = !!(gp && gp.buttons && gp.buttons[1] && gp.buttons[1].pressed);
+          if (!sq) { gripT[s] = 0; if (cane && slot === s) stow(); continue; }
+          gripT[s] += dt;
+          if (!cane || slot >= 0 || gripT[s] < 0.12 || !h.mesh.visible || Hold.active || Rag.state || Rip.lost(s) || Carry.has(s)) continue;
+          if (Grab.holding() && Grab.hand() === s) continue;
+          const at = pawAt(s, pw); if (!at) continue;
+          if (Gore.nearPart(at.x, at.y, at.z, 0.26)) continue;                           // a severed piece next to the paw is taken first
+          cane.updateMatrixWorld(true);
+          w0.set(0, -0.34, 0).applyMatrix4(cane.matrixWorld); w1.set(0, 0.45, 0).applyMatrix4(cane.matrixWorld);
+          if (segDist(at, w0, w1) < 0.24) take(s);
+        }
+      },
+      // computer: B takes the cane out into the free paw, or puts it away
+      toggle: function (s) {
+        sync();
+        if (!cane) return;
+        if (slot >= 0) stow(); else if (s >= 0 && !Hold.active && !Rag.state) take(s);
+      },
+      update: function (dt) {
+        sync();
+        if (!cane) return;
+        if (slot >= 0 && (Hold.active || Rag.state || Rip.lost(slot))) stow();
+        if (tw) {
+          tw.t = Math.min(1, tw.t + dt / 0.14);
+          const e = tw.t * tw.t * (3 - 2 * tw.t), tp = tw.held ? HAND_P : BACK_P, tq = tw.held ? HAND_Q : BACK_Q;
+          cane.position.lerpVectors(tw.p, tp, e); cane.quaternion.copy(tw.q).slerp(tq, e);
+          if (tw.t >= 1) tw = null;
+        }
+      },
+      // another player's avatar: st is the fraction in slot 32 (0 none, 1 on the back, 2 left paw, 3 right paw)
+      remote: function (av, v) {
+        const st = Math.round((v - Math.floor(v)) * 100);
+        if (!st || st > 3 || av.mon || !av.g.visible) { if (av.cane) av.cane.visible = false; return; }
+        const par = st === 1 ? av.body : av.hs[st - 2].mesh, held = st > 1;
+        if (!av.cane) av.cane = Cosmetics.makeCane();
+        if (av.cane.parent !== par) { par.add(av.cane); place(av.cane, held); }
+        av.cane.visible = true;
+      },
+      reset: function () { stow(); }
+    };
+  })();
+
   /* ---- the monster's footsteps: one thump each time a paw lands (so the sound lines up with what you see and feel) ----
      Computer: when the walking paw comes down in the walk animation. Headset: when a paw hits the ground. Other players: the thump is announced in the
      pose flags (bit 256 flips on every footfall) so it is played when their paw lands on your screen too. */
@@ -10982,6 +11129,7 @@ function makeVote(env) {
     Punch.vrStep(dt);
     Rip.vrStep(dt);
     Carry.vrStep(dt);
+    CaneBling.vrStep(dt);
     Turn.step(dt);
     Ambience.music(Backrooms.active() || Factory.active() || Poolrooms.active() ? 0 : Math.max(0, Math.min(1, (rig.position.y + 6) / 3)));
     Ambience.buzz(Backrooms.active() ? 1 : (Factory.active() ? 0.7 : (Poolrooms.active() ? 0.4 : 0)));
@@ -11153,7 +11301,7 @@ function makeVote(env) {
     function freePaw() {
       for (let n = 0; n < 2; n++) {
         const i = 1 - n;
-        if (Rip.lost(i) || (Grab.holding() && Grab.hand() === i) || Carry.has(i)) continue;
+        if (Rip.lost(i) || (Grab.holding() && Grab.hand() === i) || Carry.has(i) || CaneBling.has(i)) continue;
         const p = punch[i];
         if (p.t >= 0 && p.t < 0.3) continue;
         return i;
@@ -11278,7 +11426,7 @@ function makeVote(env) {
         const ph = phase + (s > 0 ? Math.PI : 0);
         const sw = Math.sin(ph) * moveAmt, lift = Math.max(0, Math.cos(ph)) * moveAmt;
         // rest pose, in the view's own space (right, up, forward is -z): the paw sits low at the side of the screen
-        const hd = (Grab.holding() && Grab.hand() === i) || Carry.has(i);       // the paw holding someone (or a severed piece) is kept out in front, a little to the side
+        const hd = (Grab.holding() && Grab.hand() === i) || Carry.has(i) || CaneBling.has(i);       // the paw holding someone (or a severed piece, or the candy cane) is kept out in front, a little to the side
         if (hd) { const y = yankT > 0 ? Math.sin((1 - yankT / 0.4) * Math.PI) : 0; off.set(s * 0.42 - s * 0.2 * y, -0.2 + Math.sin(t * 2.2) * 0.02 + 0.12 * y, -0.95 + 0.5 * y); }   // (y: the yank when something is torn off)
         else off.set(s * 0.25, -0.31 + 0.07 * lift + Math.sin(t * 1.6 + i * 2.1) * 0.01, -0.44 + 0.2 * sw);
         off.multiplyScalar(k);
@@ -11410,7 +11558,7 @@ function makeVote(env) {
     cvs.addEventListener('contextmenu', function (e) { if (Desk.on) e.preventDefault(); });
 
     /* ---- the keyboard ---- */
-    const GAME = { KeyG: 1, KeyC: 1, KeyR: 1, KeyW: 1, KeyA: 1, KeyS: 1, KeyD: 1, Space: 1, KeyQ: 1, KeyY: 1, KeyF: 1, KeyX: 1, KeyE: 1, KeyV: 1, KeyZ: 1, KeyT: 1, ArrowUp: 1, ArrowDown: 1, ArrowLeft: 1, ArrowRight: 1 };
+    const GAME = { KeyG: 1, KeyC: 1, KeyR: 1, KeyW: 1, KeyA: 1, KeyS: 1, KeyD: 1, Space: 1, KeyQ: 1, KeyY: 1, KeyF: 1, KeyX: 1, KeyE: 1, KeyV: 1, KeyZ: 1, KeyT: 1, KeyB: 1, ArrowUp: 1, ArrowDown: 1, ArrowLeft: 1, ArrowRight: 1 };
     window.addEventListener('keydown', function (e) {
       if (!Desk.on) return;
       if (e.code === 'Escape' && Settings.isOpen()) { Settings.set(false, true); return; }
@@ -11431,6 +11579,7 @@ function makeVote(env) {
       if (!e.repeat) {
         L[e.code] = true;
         if (e.code === 'KeyE') Headlight.toggle();                 // E: the headlight
+        else if (e.code === 'KeyB') CaneBling.toggle(freePaw());   // B: take the candy cane off your back into a free paw, or put it back
         else if (e.code === 'KeyG') {                              // G: grab the fox (monster) or the severed arm / head you are aiming at, and press it again to let go
           computeAim();
           if (aim.kind === 'part' && freePaw() >= 0 && !Hold.active && !Rag.state) { gArm = true; gT = 0.8; }   // (a free paw takes the piece even while the other holds a fox)
@@ -11847,7 +11996,7 @@ function makeVote(env) {
   if (window.PX_LOAD) window.PX_LOAD.mark('script');
   let last = 0, wasPresenting = null;
   // test hook: only with ?debug in the address
-  try { if (/[?&]debug\b/.test(location.search)) window.__protex = { Hall: Hall, HALLV: HALLV, HALLDOOR: HALLDOOR, makeVote: makeVote, Limp: Limp, Rage: { t: function () { return rageT; }, cool: function () { return rageCool; }, m: rageM, set: function (a, b) { rageT = a; rageCool = b; } }, renderer: renderer, FoxLook: FoxLook, MP: MP, hands: hands, rig: rig, camera: camera, scene: scene, THREE: THREE, headL: headL, Desk: Desk, DeskMode: DeskMode, Mon: Mon, Elevator: Elevator, Backrooms: Backrooms, overlay: abilityOverlay, Grab: Grab, Bots: Bots, Hold: Hold, Rag: Rag, Punch: Punch, Prefs: Prefs, Grade: Grade, fog: fog, Ambience: Ambience, Steps: Steps, Gore: Gore, Rip: Rip, Carry: Carry, Headlight: Headlight, Lamp: Lamp, synth: { thud: synthThud, thump: synthThump, shriek: synthShriek, gore: synthGore, scream: synthScream }, VRMenu: VRMenu, Settings: Settings, LIFT: LIFT, BR_Y: BR_Y, BR_OX: BR_OX, Factory: Factory, Poolrooms: Poolrooms, FAC_Y: FAC_Y, FAC_OX: FAC_OX, goFAC: function () { const E = Elevator; E.at = 'fac'; E.dest = 'fac'; E.state = 'idle'; E.ox = FAC_OX; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'fac' ? 1 : 0; rig.position.set(LIFT.back + 1.4 + FAC_OX, 0, LIFT.z); vel.set(0, 0, 0); Factory.enter(); }, leaveFAC: function () { const E = Elevator; Factory.leave(); E.at = 'lobby'; E.dest = 'lobby'; E.state = 'idle'; E.ox = 0; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'lobby' ? 1 : 0; rig.position.set(LIFT.back + 1.4, 0, LIFT.z); vel.set(0, 0, 0); }, goBR: function () { const E = Elevator; E.at = 'br'; E.dest = 'br'; E.state = 'idle'; E.ox = BR_OX; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'br' ? 1 : 0; rig.position.set(LIFT.back + 1.4 + BR_OX, 0, LIFT.z); vel.set(0, 0, 0); Backrooms.enter(); }, leaveBR: function () { const E = Elevator; Backrooms.leave(); E.at = 'lobby'; E.dest = 'lobby'; E.state = 'idle'; E.ox = 0; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'lobby' ? 1 : 0; rig.position.set(LIFT.back + 1.4, 0, LIFT.z); vel.set(0, 0, 0); }, solids: solids, ab: function () { return [abilityT, abilityCool]; } }; } catch (e) { /* ignore */ }
+  try { if (/[?&]debug\b/.test(location.search)) window.__protex = { Cosmetics: Cosmetics, CaneBling: CaneBling, Hall: Hall, HALLV: HALLV, HALLDOOR: HALLDOOR, makeVote: makeVote, Limp: Limp, Rage: { t: function () { return rageT; }, cool: function () { return rageCool; }, m: rageM, set: function (a, b) { rageT = a; rageCool = b; } }, renderer: renderer, FoxLook: FoxLook, MP: MP, hands: hands, rig: rig, camera: camera, scene: scene, THREE: THREE, headL: headL, Desk: Desk, DeskMode: DeskMode, Mon: Mon, Elevator: Elevator, Backrooms: Backrooms, overlay: abilityOverlay, Grab: Grab, Bots: Bots, Hold: Hold, Rag: Rag, Punch: Punch, Prefs: Prefs, Grade: Grade, fog: fog, Ambience: Ambience, Steps: Steps, Gore: Gore, Rip: Rip, Carry: Carry, Headlight: Headlight, Lamp: Lamp, synth: { thud: synthThud, thump: synthThump, shriek: synthShriek, gore: synthGore, scream: synthScream }, VRMenu: VRMenu, Settings: Settings, LIFT: LIFT, BR_Y: BR_Y, BR_OX: BR_OX, Factory: Factory, Poolrooms: Poolrooms, FAC_Y: FAC_Y, FAC_OX: FAC_OX, goFAC: function () { const E = Elevator; E.at = 'fac'; E.dest = 'fac'; E.state = 'idle'; E.ox = FAC_OX; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'fac' ? 1 : 0; rig.position.set(LIFT.back + 1.4 + FAC_OX, 0, LIFT.z); vel.set(0, 0, 0); Factory.enter(); }, leaveFAC: function () { const E = Elevator; Factory.leave(); E.at = 'lobby'; E.dest = 'lobby'; E.state = 'idle'; E.ox = 0; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'lobby' ? 1 : 0; rig.position.set(LIFT.back + 1.4, 0, LIFT.z); vel.set(0, 0, 0); }, goBR: function () { const E = Elevator; E.at = 'br'; E.dest = 'br'; E.state = 'idle'; E.ox = BR_OX; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'br' ? 1 : 0; rig.position.set(LIFT.back + 1.4 + BR_OX, 0, LIFT.z); vel.set(0, 0, 0); Backrooms.enter(); }, leaveBR: function () { const E = Elevator; Backrooms.leave(); E.at = 'lobby'; E.dest = 'lobby'; E.state = 'idle'; E.ox = 0; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'lobby' ? 1 : 0; rig.position.set(LIFT.back + 1.4, 0, LIFT.z); vel.set(0, 0, 0); }, solids: solids, ab: function () { return [abilityT, abilityCool]; } }; } catch (e) { /* ignore */ }
   renderer.setAnimationLoop(function (now) {
     const dt = last ? Math.min((now - last) / 1000, 1 / 30) : 1 / 60;
     last = now;
@@ -11875,6 +12024,7 @@ function makeVote(env) {
       Headlight.update(dt, presenting);
       Grab.apply(dt);
       Carry.update(dt);
+      CaneBling.update(dt);
       const B = LOBBY.bounds;
       if (!Backrooms.active() && !Factory.active() && !Poolrooms.active() && !Elevator.carrying && (rig.position.y + floorY < -12 || Math.abs(rig.position.x) > B.x1 + 8 || rig.position.z > B.z1 + 8 || rig.position.z < -(B.z1 + 20))) respawn();
     } else {
