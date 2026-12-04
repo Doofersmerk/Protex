@@ -161,6 +161,7 @@ jobs:
         with:
           name: protex-quest-apk
       - uses: buildalon/setup-ovr-platform-util@v1
+        continue-on-error: true      # it installs the tool, then stumbles on reading the version number; the tool itself is fine
       - name: Upload to Meta
         shell: bash
         env:
@@ -169,4 +170,5 @@ jobs:
         run: |
           if [ -z "$APP_SECRET" ]; then echo "::error::Add the OCULUS_APP_SECRET secret first."; exit 1; fi
           ls -la
-          ovr-platform-util upload-quest-build --app-id 1494306960428629 --app-secret "$APP_SECRET" --apk app-release-signed.apk --channel "$CHANNEL" --age-group TEENS_AND_ADULTS --notes "PROTEX build from GitHub"
+          ls -la "$RUNNER_TEMP/ovr-platform-util.exe"
+          "$RUNNER_TEMP/ovr-platform-util.exe" upload-quest-build --app-id 1494306960428629 --app-secret "$APP_SECRET" --apk app-release-signed.apk --channel "$CHANNEL" --age-group TEENS_AND_ADULTS --notes "PROTEX build from GitHub"
