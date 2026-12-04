@@ -1,4 +1,6 @@
 <title>PROTEX</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" href="/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=DM+Sans:wght@400;500;700&family=Share+Tech+Mono&display=swap">
@@ -364,6 +366,7 @@ window.PX_LOAD = (function () {
     return { v: v, lim: LIM, save: function () { try { localStorage.setItem('protex_settings', JSON.stringify(v)); } catch (e) { /* ignore */ } } };
   })();
   const IS_QUEST = /OculusBrowser|Quest/i.test(navigator.userAgent || '');
+  try { if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) navigator.serviceWorker.register('/sw.js').catch(function () {}); } catch (e) {}   // the installable app: the service worker caches nothing
 
   /* ---- survivors: the fox (always owned) and the cat (free). The one you pick is saved in this browser; other players see it through the pose. ---- */
   const Survivors = (function () {

@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.doofersmerk.protex",
+      "sha256_cert_fingerprints": ["ED:AE:51:30:EE:86:79:24:B4:FE:05:ED:2B:FF:D1:28:AC:1B:DC:9E:16:86:88:0D:21:CD:4A:C3:3B:39:72:52"]
+    }
+  }
+]

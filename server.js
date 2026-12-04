@@ -655,6 +655,15 @@ function gameHtml() {
     return gameCache;
   } catch (e) { return null; }
 }
+const STATIC = {
+  '/manifest.webmanifest': ['manifest.webmanifest', 'application/manifest+json', 'no-cache'],
+  '/sw.js': ['sw.js', 'application/javascript; charset=utf-8', 'no-cache'],
+  '/icon-192.png': ['icon-192.png', 'image/png'],
+  '/icon-512.png': ['icon-512.png', 'image/png'],
+  '/icon-512-maskable.png': ['icon-512-maskable.png', 'image/png'],
+  '/privacy': ['privacy.html', 'text/html; charset=utf-8'],
+  '/.well-known/assetlinks.json': ['assetlinks.json', 'application/json', 'no-cache']
+};
 const server = http.createServer(function (req, res) {
   const url = (req.url || '/').split('?')[0];
   if (url === '/health') {
@@ -668,6 +677,15 @@ const server = http.createServer(function (req, res) {
     if (!html) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('protex.html not found next to server.js (or set GAME_FILE).'); }
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
     return res.end(html);
+  }
+  const asset = STATIC[url];
+  if (asset) {                                                  // the web app files (manifest, icons, service worker, privacy page, the store link file)
+    let body = null;
+    try { body = fs.readFileSync(path.join(__dirname, asset[0])); } catch (e) { body = null; }
+    if (body) {
+      res.writeHead(200, { 'Content-Type': asset[1], 'Cache-Control': asset[2] || 'public, max-age=3600' });
+      return res.end(body);
+    }
   }
   res.writeHead(404, { 'Content-Type': 'text/plain' });
   res.end('Not found');
