@@ -126,8 +126,9 @@ jobs:
             [ -f "$f" ] || continue
             sed -i 's/jcenter()/mavenCentral()/g' "$f"
             sed -i -E 's/targetSdk(Version)?[ =]+[0-9]+/targetSdk = 34/' "$f"
+            sed -i -E 's/minSdkVersion[ =]+[0-9]+/minSdkVersion 23/' "$f"
           done
-          grep -n "targetSdk" app/build.gradle || true
+          grep -n "targetSdk\|minSdk" app/build.gradle || true
       - name: Build and sign
         working-directory: twa
         env:
