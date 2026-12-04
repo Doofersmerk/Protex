@@ -7564,13 +7564,14 @@ window.PX_LOAD = (function () {
         m.rotation.x = -Math.PI / 2; m.position.set(X((u0 + u1) / 2), 1.005, Zc(v)); root.add(m); belts.push(m);
       }
       function beltTex(len) { const t = new THREE.CanvasTexture(tBelt.image); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(len / 2.0, 1); return t; }
-      conveyor(18, 28.6, 32); conveyor(31.4, 43.6, 32); conveyor(46.4, 58, 32);
-      conveyor(18, 28.6, 44); conveyor(31.4, 43.6, 44); conveyor(46.4, 58, 44);
+      conveyor(19.8, 28.6, 32); conveyor(31.4, 43.6, 32); conveyor(46.4, 58, 32);
+      conveyor(18, 28.6, 44); conveyor(31.4, 43.6, 44); conveyor(46.4, 52.2, 44);
       // units on the belts (some of them toppled onto the floor)
       for (let i = 0; i < 16; i++) {
         const u = 19 + rnd() * 38, v = rnd() < 0.5 ? 32 : 44;
         if ((u > 28.4 && u < 31.6) || (u > 43.4 && u < 46.6)) continue;
-        blk(X(u), 1.0 + 0.3, Zc(v), 0.7, 0.6, 0.7, pick([0x8a5a2b, 0xa8a89a, 0x3a5a7a, 0x9c6b3a]));
+        const cc = pick([0x8a5a2b, 0xa8a89a, 0x3a5a7a, 0x9c6b3a]);
+        if (!((v === 32 && u < 20.2) || (v === 44 && u > 52.0))) blk(X(u), 1.0 + 0.3, Zc(v), 0.7, 0.6, 0.7, cc);   // (v55) nothing sits on a belt that is no longer there
       }
       // (v52) six cubes thrown down at random in the main lane are gone
       dLine(18, 34.3, 58, 34.3, 0.16, 'rgba(214,168,22,0.7)'); dLine(18, 41.7, 58, 41.7, 0.16, 'rgba(214,168,22,0.7)');
@@ -7639,7 +7640,7 @@ window.PX_LOAD = (function () {
         for (let i = 0; i < 21; i++) {
           const va = vStart + dir * 0.45 * i, vb = vStart + dir * 0.45 * (i + 1), top = 0.2 * (i + 1);
           const a = Math.min(va, vb), b = Math.max(va, vb);
-          bB.add(X((u0 + u1) / 2), top - 0.03, Zc((a + b) / 2), u1 - u0, 0.06, b - a, { c: 0x3c4346 }); bB.add(X((u0 + u1) / 2), top / 2, Zc((a + b) / 2), u1 - u0 - 0.1, top, b - a - 0.04, { c: 0x23282a });
+          bB.add(X((u0 + u1) / 2), top - 0.03, Zc((a + b) / 2), u1 - u0, 0.06, b - a, { c: 0x3c4346 }); bB.add(X((u0 + u1) / 2), top / 2 - 0.03, Zc((a + b) / 2), u1 - u0 - 0.1, top - 0.06, b - a - 0.04, { c: 0x23282a });
         }
         {                                                                                             // (v54) the collision of the stairs: a ramp of 7.5 cm slabs along the pitch line, 10 cm under the nosings, starting 22 cm before the first riser
           const RUN = 0.075, S0 = -0.225, S1 = 21 * 0.45;
