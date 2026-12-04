@@ -327,4 +327,5 @@ Monsters, objectives and doors are not synced between players yet (the elevator 
 
 ## Slow tear (v67) and a stiffer spine (v68)
 - **P (computer) is a toggle for tearing slowly (v67):** while you hold a fox as the monster, press **P** and its next limb is pulled off slowly: every limb takes **2.5 seconds**, everyone sees it stretch, and the order is left arm, right arm, then the head. Press **P** again to stop: the limb snaps back and nothing is torn off. Z, X and V still tear at once.
+- **The slow tear does not stretch the limb like rubber (v69):** with P the limb is drawn out only a little (about 12 cm), shakes harder and harder, strains and bleeds as before, and then comes off. (A headset pull still stretches to 35 cm.)
 - **The torn-out spine is stiffer (v68):** it still swings and drags, but it settles quickly and no longer whips about.

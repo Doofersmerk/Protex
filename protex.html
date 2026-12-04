@@ -6158,7 +6158,7 @@ window.PX_LOAD = (function () {
         },
         unpin: function (id) { const e = map.get(id); if (e) e.pin = false; },
         // our own monster is pulling this fox's arm (k = 1 left, 2 right) or, for the head, its body (k = 3) toward its free paw at (x, y, z); k = 0 lets go
-        setPull: function (av, k, x, y, z) { av.plL = k ? { k: k, x: x, y: y, z: z } : null; },
+        setPull: function (av, k, x, y, z, sc) { av.plL = k ? { k: k, x: x, y: y, z: z } : null; av.plS = (k && sc) ? sc : 0.35; },   // (sc: how far the limb is pulled before it tears; 0.35 m from a headset)
         // AI foxes (the Backrooms test bots) are drawn with the same avatar and pose code
         addBot: function (info) { return build(info); },
         poseBot: function (av, s, t) { pose(av, s, t); },
@@ -6392,7 +6392,7 @@ window.PX_LOAD = (function () {
         const nkA = headOff ? nkTA.set(0, -0.02, 0.035).applyMatrix4(av.body.matrix) : nkTA.set(0, -0.08, 0.1).applyQuaternion(av.head.quaternion).add(av.head.position);
         const nkB = nkTB.set(0, -0.1, 0.03).applyMatrix4(av.body.matrix);
         { const nl = nkA.distanceTo(nkB), thin = (av.plW > 0 && nl > 0.16) ? Math.max(0.4, Math.sqrt(0.16 / nl)) : 1; placeLimb(av.neck, nkA, nkB, 0.045 * K * thin);   // (pulled long it gets thinner)
-          const pd = av.plP0 ? av.plP.distanceTo(av.plP0) : 0, onN = av.plK === 3 && av.plW > 0.2 && pd > 0.01 && nl > 0.1 && !headOff, fN = Math.min(1, pd / 0.35);
+          const pd = av.plP0 ? av.plP.distanceTo(av.plP0) : 0, onN = av.plK === 3 && av.plW > 0.2 && pd > 0.01 && nl > 0.1 && !headOff, fN = Math.min(1, pd / (av.plS || 0.35));
           stretchTendons(av, 2, nkB, nkA, fN, onN, false); bD.copy(nkA).sub(nkB).normalize(); pullBlood(av, 2, nkB, bD, fN, onN, t); }
         av.sh[2].copy(nkA); av.sd[2].set(0, 1, 0); av.tp[2].copy(nkA);
         av.stumps[2].visible = headOff; if (headOff) { av.stumps[2].position.copy(nkA); av.stumps[2].scale.setScalar(K); }
@@ -6433,7 +6433,7 @@ window.PX_LOAD = (function () {
             limpE = a.e; limpW = lm.w;
           }
           curlFinger(fg.pointer, cu.pointer); curlFinger(fg.pinky, cu.pinky); curlFinger(fg.thumb, cu.thumb);
-          const pdA = av.plP0 ? av.plP.distanceTo(av.plP0) : 0, onA = pulled && av.plW > 0.2 && pdA > 0.01, fA = Math.min(1, pdA / 0.35);
+          const pdA = av.plP0 ? av.plP.distanceTo(av.plP0) : 0, onA = pulled && av.plW > 0.2 && pdA > 0.01, fA = Math.min(1, pdA / (av.plS || 0.35));
           if (onA) { pullSepV.copy(h.mesh.position).sub(av.sh[i]); if (pullSepV.lengthSq() > 1e-6) { pullSepV.normalize().multiplyScalar(0.14 * Math.pow(Math.min(1, pdA / 0.34), 1.3)); pullSepOn = true; } }
           poseArm(h, h.mesh.position, side, av.body.position, rx, rz, fx, fz, K, limpE, limpW, av.sh[i]);
           pullSepOn = false;
@@ -10067,6 +10067,7 @@ window.PX_LOAD = (function () {
       return null;
     }
     function endPull() { if (pull.av) MP.Avatars.setPull(pull.av, 0); pull.on = false; pull.av = null; pull.kind = 0; }
+    const SLOW_D = 0.12;                                   // the slow tear draws the limb out only this far (m): it strains and trembles, it does not stretch like rubber
     const SLOW_T = 2.5;                                    // computer: P tears a limb slowly, this many seconds each
     const slow = { on: false, t: 0 };
     function slowEnd() { slow.on = false; slow.t = 0; endPull(); }
@@ -10079,8 +10080,8 @@ window.PX_LOAD = (function () {
       if (k === 3) { pA.copy(av.headRest || av.head.position); pD.copy(pA); }
       else { pA.copy(av.sh[k - 1]); const h = av.hs[k - 1]; if (h.mesh.visible) pD.copy(h.mesh.position); else pD.set(pA.x, pA.y - 0.4, pA.z); }
       camera.getWorldPosition(pB); pB.sub(pA); if (pB.lengthSq() < 1e-6) pB.set(0, 0, 1); pB.normalize();             // (the limb is drawn out toward the monster)
-      pP.copy(pD).addScaledVector(pB, f * TEAR_D);
-      MP.Avatars.setPull(av, k, pP.x, pP.y, pP.z);
+      pP.copy(pD).addScaledVector(pB, f * SLOW_D); pP.x += Math.sin(slow.t * 58) * 0.014 * f; pP.y += Math.cos(slow.t * 47) * 0.014 * f;      // (it shakes more and more)
+      MP.Avatars.setPull(av, k, pP.x, pP.y, pP.z, SLOW_D);
       if (slow.t >= SLOW_T) { const key = k === 1 ? 'L' : (k === 2 ? 'R' : 'H'); slowEnd(); api.tear(key); }
     }
     function rumble(h, v, ms) {
