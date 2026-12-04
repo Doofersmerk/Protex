@@ -305,7 +305,7 @@ setInterval(function () {
 /* ------------------------------------------------------------------ the voting hall (north of the lobby): the queue, the votes and the rounds */
 const VOTE_SCALE = Math.max(0.02, Math.min(1, +process.env.VOTE_SCALE || 1));   // (tests shorten every timer with this)
 const HALL = { x0: -7.1, x1: 7.1, z0: -23.1, z1: -10.25, y0: -2, y1: 8 };     // a head inside this box is in the hall (and in the queue)
-const ROUND_CAP = { kill: 360000, mon: 180000 };           // round time limits in ms: KILL THE NPCS 6 minutes, 1 MONSTER 3 minutes
+const ROUND_CAP = { kill: 360000, mon: 180000, shape: 180000 };           // round time limits in ms: KILL THE NPCS 6 minutes, 1 MONSTER and the SHAPESHIFTER 3 minutes
 /* ---- VOTE ENGINE (the same code runs in the server for a room and in the page when you play alone) ----
    Players standing in the voting hall form a queue (in the order they walked in). The map vote waits for the first vote; that
    starts a 12 s timer (or, when everybody in the hall picks the same map, it moves on at once); the most-voted map wins (a tie is drawn at random). Then the two game modes are offered (KILL THE NPCS and
@@ -314,7 +314,7 @@ const ROUND_CAP = { kill: 360000, mon: 180000 };           // round time limits 
 function makeVote(env) {
   const S = env.scale || 1;
   const T_MAP = 12000 * S, T_MODE = 8000 * S, T_IDLE = 40000 * S, T_READY = 0;     // 12 s to vote for a map, 8 s for a mode, then the round starts at once
-  const MAPS = ['br', 'pool', 'fac'], MODES = ['kill', 'mon'];
+  const MAPS = ['br', 'pool', 'fac'], MODES = ['kill', 'mon', 'shape'];
   const st = { ph: 'map', t0: 0, dur: 0, votes: {}, q: [], all: [], mapWin: null, modeWin: null, readyAt: 0, idleAt: 0, round: null, seq: 0, lastMon: 0 };
   let lastSig = '';
   function reset() { st.ph = 'map'; st.t0 = 0; st.dur = 0; st.votes = {}; st.mapWin = null; st.modeWin = null; st.readyAt = 0; st.idleAt = 0; st.round = null; }
@@ -350,14 +350,14 @@ function makeVote(env) {
     if (!ids.length && st.ph !== 'ready') { reset(); return; }                      // an empty hall starts over
     const k = kindOf();
     if (k && st.t0 && !voted(k)) { st.t0 = 0; st.dur = 0; st.idleAt = env.now(); }  // the last vote left: the timer waits for the next one
-    if (st.ph === 'mode' && st.modeWin === null && ids.length < 2) { for (const id in st.votes) if (st.votes[id].mode === 'mon') delete st.votes[id].mode; }
+    if (st.ph === 'mode' && st.modeWin === null && ids.length < 2) { for (const id in st.votes) if (st.votes[id].mode === 'mon' || st.votes[id].mode === 'shape') delete st.votes[id].mode; }
   }
   function vote(id, kind, val) {
     if (st.ph === 'round' || st.ph === 'ready') return false;
     if (kind !== kindOf()) return false;
     if (st.all.indexOf(id) < 0) return false;                                          // anybody in the game may vote, in the hall or not
     if ((kind === 'map' ? MAPS : MODES).indexOf(val) < 0) return false;
-    if (kind === 'mode' && val === 'mon' && st.q.length < 2) return false;           // 1 MONSTER needs two
+    if (kind === 'mode' && (val === 'mon' || val === 'shape') && st.q.length < 2) return false;           // 1 MONSTER and the SHAPESHIFTER need two
     const v = st.votes[id] || (st.votes[id] = {});
     if (v[kind] === val) delete v[kind]; else v[kind] = val;                          // pressing the same button again takes the vote back
     if (!st.t0 && voted(kind)) { st.t0 = env.now(); st.dur = kind === 'map' ? T_MAP : T_MODE; }   // SOMEBODY voted: 12 s (map) / 8 s (mode)
@@ -376,7 +376,7 @@ function makeVote(env) {
           for (const id in st.votes) delete st.votes[id].mode;
         } else {
           let w = pick('mode');
-          if (w === 'mon' && st.q.length < 2) w = 'kill';
+          if ((w === 'mon' || w === 'shape') && st.q.length < 2) w = 'kill';
           st.modeWin = w; st.ph = 'ready'; st.readyAt = now + T_READY; st.t0 = 0;
         }
       } else if (!st.t0 && st.ph === 'mode' && st.q.length && now - st.idleAt >= T_IDLE) {   // nobody picks a mode: the simple one
@@ -387,9 +387,9 @@ function makeVote(env) {
       let ids = st.q.slice();
       let mode = st.modeWin;
       if (!ids.length) { reset(); return; }
-      if (mode === 'mon' && ids.length < 2) mode = 'kill';
+      if ((mode === 'mon' || mode === 'shape') && ids.length < 2) mode = 'kill';
       let mon = 0;
-      if (mode === 'mon') {                                                        // the monster is chosen in turns: p1, p2, p3, then p1 again (the next player after the last monster; the lowest if there is none)
+      if (mode === 'mon' || mode === 'shape') {                                    // the monster (or the shapeshifter) is chosen in turns: p1, p2, p3, then p1 again (the next player after the last monster; the lowest if there is none)
         const order = ids.slice().sort(function (a, b) { return a - b; });
         mon = order.find(function (id) { return id > st.lastMon; }) || order[0];
         st.lastMon = mon;
@@ -467,8 +467,8 @@ function voteStep(room) {
     const isOut = function (q) { return !!(r.out && r.out[q.id]); };      // died, and was sent back to the lobby 5 s later
     if (!who.length) V.endRound('empty');
     else if (r.mode === 'kill' && who.every(isOut)) V.endRound('allout');
-    else if (el > ROUND_CAP[r.mode] * VOTE_SCALE) V.endRound('time', r.mode === 'mon' ? 'foxes' : 0);
-    else if (r.mode === 'mon') {
+    else if (el > ROUND_CAP[r.mode] * VOTE_SCALE) V.endRound('time', (r.mode === 'mon' || r.mode === 'shape') ? 'foxes' : 0);
+    else if (r.mode === 'mon' || r.mode === 'shape') {
       const mon = room.players.get(r.mon);
       const foxes = who.filter(function (q) { return q.id !== r.mon; });
       if (!mon || !mon.conn) V.endRound('monlost');
