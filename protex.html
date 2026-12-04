@@ -11834,7 +11834,7 @@ function makeVote(env) {
   /* ---- THE STALKER's ability, PHANTOM TELEPORT (the ability button, in place of the rage): a blink forward that stops short of walls, with five red lines left along the way you went; 8 s cooldown.
      Others see it through the pose: the update that carries the jump is flagged "teleported" (bit 4, so the server lets it through) and every screen draws the lines. ---- */
   const Phantom = (function () {
-    const DIST = 10.5, COOL = 8, STEP = 0.1, MIN = 1.2, LIFE = 2.5;     // metres, seconds of cooldown, the sweep step, the least room for a blink, seconds the red lines hang there
+    const DIST = 10.5, COOL = 8, STEP = 0.1, MIN = 1.2, LIFE = 1.8;     // metres, seconds of cooldown, the sweep step, the least room for a blink, seconds the red lines hang there
     let cool = 0, tp = false, geo = null;
     const fwd = new THREE.Vector3(), upv = new THREE.Vector3(), qh = new THREE.Quaternion(), dirv = new THREE.Vector3(), Yaxis = new THREE.Vector3(0, 1, 0);
     const shown = [];                                              // the red lines on the screen: { ms: [meshes], mat, t }
