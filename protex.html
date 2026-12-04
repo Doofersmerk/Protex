@@ -7255,7 +7255,8 @@ window.PX_LOAD = (function () {
     function pick(a) { return a[Math.floor(rnd() * a.length)]; }
     const PAL = [0x8a5a2b, 0x9c6b3a, 0x7d5226, 0xa07840, 0x6c4a28];                                  // cardboard
     const crates = function (cx, cz, nx, nz, sz, y0) { for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const h = sz * (0.7 + rnd() * 0.5); blk(cx + (i - (nx - 1) / 2) * sz * 1.02, (y0 || 0) + h / 2, cz + (j - (nz - 1) / 2) * sz * 1.02, sz * 0.96, h, sz * 0.96, pick(PAL)); } };
-    function pallet(u, v, h, col, rot) {                                                       // a wooden pallet with a stack of goods wrapped in plastic
+    function pallet(u, v, h, col, rot) {
+      if (h > 0) return;                                                                           // (v53) the plain wrapped-load blocks are gone                                                       // a wooden pallet with a stack of goods wrapped in plastic
       const f = fr(u, v, rot || 0);
       f(0, 0.07, 0, 1.2, 0.14, 0.8, 0x6a5030);
       if (h > 0) { f(0, 0.14 + h / 2, 0, 1.12, h, 0.74, col || pick(PAL)); f(0, 0.14 + h + 0.02, 0, 1.16, 0.03, 0.78, 0x9aa8a8, true); }
@@ -8252,7 +8253,8 @@ window.PX_LOAD = (function () {
       // ---- L. (v51) more details, every one with a hitbox: a parked forklift, pallet walls and a skip in the lanes, a generator, barricades, workshop machines,
       //         canteen and washroom fittings, spill kits, pumps, a quench tank, security cameras, new signs, and blood and scrawls (those follow the blood setting)
       const alongWall = function (u, v, nx, nz, s) { return [u + (nz ? s : 0), v + (nx ? s : 0)]; };    // the point s along a wall that faces (nx, nz)
-      const palletS = function (u, v, rot, h, col, y0) {                                              // a pallet with a wrapped load (solid); returns the height of its top
+      const palletS = function (u, v, rot, h, col, y0) {
+        if (h > 0) return (y0 || 0) + 0.14 + h + 0.03;                                                // (v53) the plain wrapped-load blocks are gone                                              // a pallet with a wrapped load (solid); returns the height of its top
         const f = qf(u, v, rot), y = y0 || 0;
         f(0, y + 0.07, 0, 1.2, 0.14, 0.8, 0x6a5030, true);
         if (h > 0) { f(0, y + 0.14 + h / 2, 0, 1.12, h, 0.74, col || pick(PAL), true); f(0, y + 0.16 + h, 0, 1.16, 0.03, 0.78, 0x9aa8a8); }
