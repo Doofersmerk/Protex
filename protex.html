@@ -11831,10 +11831,10 @@ function makeVote(env) {
     h.arm.visible = true;
   }
 
-  /* ---- THE STALKER's ability, PHANTOM TELEPORT (the ability button, in place of the rage): a blink forward that stops short of walls, with five red lines left along the way you went; 10 s cooldown.
+  /* ---- THE STALKER's ability, PHANTOM TELEPORT (the ability button, in place of the rage): a blink forward that stops short of walls, with five red lines left along the way you went; 8 s cooldown.
      Others see it through the pose: the update that carries the jump is flagged "teleported" (bit 4, so the server lets it through) and every screen draws the lines. ---- */
   const Phantom = (function () {
-    const DIST = 7, COOL = 10, STEP = 0.1, MIN = 1.2, LIFE = 0.9;
+    const DIST = 10.5, COOL = 8, STEP = 0.1, MIN = 1.2, LIFE = 2.5;     // metres, seconds of cooldown, the sweep step, the least room for a blink, seconds the red lines hang there
     let cool = 0, tp = false, geo = null;
     const fwd = new THREE.Vector3(), upv = new THREE.Vector3(), qh = new THREE.Quaternion(), dirv = new THREE.Vector3(), Yaxis = new THREE.Vector3(0, 1, 0);
     const shown = [];                                              // the red lines on the screen: { ms: [meshes], mat, t }
@@ -11888,7 +11888,7 @@ function makeVote(env) {
       }
       return false;
     }
-    // the blink: forward along the floor the way you look, as far as the body fits (at most 7 m)
+    // the blink: forward along the floor the way you look, as far as the body fits (at most 10.5 m)
     function use(hand) {
       if (cool > 0 || !Mon.mon || !Monsters.isStalker() || Hold.active || Rag.state) return false;
       qh.setFromRotationMatrix(camMat());
@@ -11917,7 +11917,7 @@ function makeVote(env) {
       const go = blocked ? ok - 0.15 : ok;                                                       // stopped by something: stay a hand's width short of it
       if (go < MIN) { Elevator.buzz(hand); return false; }                                       // (too close to a wall: nothing happens and the cooldown is not used)
       const hx = rp.x + headL.x, hy = rp.y + headL.y, hz = rp.z + headL.z;
-      if (Grab.holding()) Grab.releaseHeld();                                                          // (whoever the paws were holding is let go: on its own screen a holder that is suddenly 7 m away lets go anyway)
+      if (Grab.holding()) Grab.releaseHeld();                                                          // (whoever the paws were holding is let go: on its own screen a holder that is suddenly 10 m away lets go anyway)
       rp.x += fwd.x * go; rp.z += fwd.z * go;
       hands.forEach(function (h) { h.has = false; setTouch(h, false); });                       // (a paw that was holding on to something lets go, as in the game's other teleports)
       lines(hx, hy, hz, hx + fwd.x * go, hy, hz + fwd.z * go, Desk.on ? Desk.eye * k : headL.y - floorY);
@@ -11931,7 +11931,7 @@ function makeVote(env) {
       const f = sq[29] | 0;
       if (!(f & 16) || !(f & 32) || !Monsters.stalkerOf(sq[32])) return false;
       const d = Math.hypot(sq[0] - sp[0], sq[2] - sp[2]);
-      return d > 1.8 && d < 9 && Math.abs(sq[1] - sp[1]) < 2;
+      return d > 1.8 && d < DIST + 1.5 && Math.abs(sq[1] - sp[1]) < 2;
     }
     return {
       DIST: DIST, COOL: COOL,
@@ -11946,7 +11946,7 @@ function makeVote(env) {
           const g = shown[i]; g.t += dt;
           const u = g.t / LIFE;
           if (u >= 1) { drop(g); shown.splice(i, 1); continue; }
-          g.mat.opacity = (1 - u) * (1 - u);
+          g.mat.opacity = u < 0.3 ? 1 : Math.pow(1 - (u - 0.3) / 0.7, 2);                     // (full strength for the first third of the time, then it fades out)
           const th = 1 - 0.6 * u;
           g.ms.forEach(function (m) { m.scale.x = m.scale.z = m.userData.r * th; });
         }
