@@ -10067,10 +10067,10 @@ window.PX_LOAD = (function () {
       return null;
     }
     function endPull() { if (pull.av) MP.Avatars.setPull(pull.av, 0); pull.on = false; pull.av = null; pull.kind = 0; }
-    const SLOW_D = 0.02, SLOW_S = 0.05;                                   // the slow tear draws the limb out only this far (m): it strains and trembles, it does not stretch like rubber
+    const SLOW_D = 0.06, SLOW_S = 0.08;                                   // the slow tear draws the limb out only this far (m): it strains and trembles, it does not stretch like rubber
     const SLOW_T = 2.5;                                    // computer: P tears a limb slowly, this many seconds each
-    const slow = { on: false, t: 0 };
-    function slowEnd() { slow.on = false; slow.t = 0; endPull(); }
+    const slow = { on: false, t: 0, has: false, off: new THREE.Vector3() };
+    function slowEnd() { slow.on = false; slow.t = 0; slow.has = false; endPull(); }
     function slowKind(vic) { return !vic.la ? 1 : (!vic.ra ? 2 : ((!vic.hd && !vic.dead) ? 3 : 0)); }
     function slowStep(dt) {                                // (runs from vrStep every frame while a slow tear is going)
       const hd = Grab.holding(), vic = (Mon.mon && hd && !Hold.active && !Rag.state) ? victimOf(hd) : null, k = pull.kind;
@@ -10078,7 +10078,7 @@ window.PX_LOAD = (function () {
       slow.t += dt;
       const f = Math.min(1, slow.t / SLOW_T), av = vic.av;
       if (k === 3) { pA.copy(av.headRest || av.head.position); pD.copy(pA); }
-      else { pA.copy(av.sh[k - 1]); const h = av.hs[k - 1]; if (h.mesh.visible) pD.copy(h.mesh.position); else pD.set(pA.x, pA.y - 0.4, pA.z); }
+      else { pA.copy(av.sh[k - 1]); if (!slow.has) { const h = av.hs[k - 1]; if (h.mesh.visible) slow.off.copy(h.mesh.position).sub(pA); else slow.off.set(0, -0.4, 0); slow.has = true; } pD.copy(pA).add(slow.off); }   // (the paw's rest place, taken once, from the shoulder: not from where it is drawn now, or it would creep further every frame)
       camera.getWorldPosition(pB); pB.sub(pA); if (pB.lengthSq() < 1e-6) pB.set(0, 0, 1); pB.normalize();             // (the limb is drawn out toward the monster)
       pP.copy(pD).addScaledVector(pB, f * SLOW_D); pP.x += Math.sin(slow.t * 61) * 0.03 * f; pP.y += Math.cos(slow.t * 53) * 0.03 * f; pP.z += Math.sin(slow.t * 47) * 0.02 * f;      // (it shakes more and more)
       MP.Avatars.setPull(av, k, pP.x, pP.y, pP.z, SLOW_S);
