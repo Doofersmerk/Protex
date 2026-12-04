@@ -11128,7 +11128,7 @@ function makeVote(env) {
     if (Mon.mon === on) return;
     Mon.mon = on; Mon.target = on ? MON_SIZE : 1;
     if (!on && rageT > 0) { rageT = 0; rageCool = RAGE.cool; }
-    if (on && abilityT > 0) { abilityT = 0; abilityCool = CHARACTER.ability.cooldown; }
+    if (on && abilityT > 0) { abilityT = 0; abilityCool = Survivors.isCat() ? 0 : CHARACTER.ability.cooldown; }
     applyLocalForm(); if (on) Ambience.shriek(1); else Ambience.growl(false);
   }
   function monTick(dt, xDown, xHand) {
@@ -11136,7 +11136,7 @@ function makeVote(env) {
     if (xDown && !formHeld && !Hall.lockForm() && !Hold.active && !Rag.state && !Rip.hurt()) {   // (a fox with a limb torn off cannot change form)
       Mon.mon = !Mon.mon; Mon.target = Mon.mon ? MON_SIZE : 1;
       if (!Mon.mon && rageT > 0) { rageT = 0; rageCool = RAGE.cool; }          // changing back ends the rage (its cooldown starts)
-      if (Mon.mon && abilityT > 0) { abilityT = 0; abilityCool = CHARACTER.ability.cooldown; }   // the sprint switches off when you transform (it is back when you change back)
+      if (Mon.mon && abilityT > 0) { abilityT = 0; abilityCool = Survivors.isCat() ? 0 : CHARACTER.ability.cooldown; }   // the sprint switches off when you transform (it is back when you change back)
       applyLocalForm(); if (Mon.mon) Ambience.shriek(1); else Ambience.growl(false); Elevator.buzz(xHand);
     }
     formHeld = xDown;
@@ -11153,7 +11153,7 @@ function makeVote(env) {
     if (rageT > 0) { rageBeat -= dt; if (rageBeat <= 0) { rageBeat = 60 / 190; Ambience.beat(Math.min(1, rageT / 2)); } } else rageBeat = 0;
     if (abilityT > 0) {
       abilityT = Math.max(0, abilityT - dt);
-      if (abilityT <= 0) abilityCool = CHARACTER.ability.cooldown;   // the 20 s cooldown starts when the boost ends
+      if (abilityT <= 0) abilityCool = Survivors.isCat() ? 0 : CHARACTER.ability.cooldown;   // the 20 s cooldown starts when the boost ends
     } else if (abilityCool > 0) {
       abilityCool = Math.max(0, abilityCool - dt);
     }
