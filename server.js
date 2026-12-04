@@ -546,6 +546,34 @@ function handle(conn, text) {
       welcome(np);
       return;
     }
+    case 'quick': {                                            // QUICK JOIN: the room with the most people in it that still has space; a new room when nobody is here
+      if (p) return err(conn, 'ALREADY_IN_ROOM', 'Leave your current room first.');
+      let name = cleanName(m.name) || ('Fox' + (10 + Math.floor(Math.random() * 90)));
+      let best = null, bestN = 0;
+      rooms.forEach(function (rm) {
+        let n = 0; rm.players.forEach(function (q) { if (q.conn) n++; });
+        if (n > bestN && rm.players.size < MAX_PLAYERS) { best = rm; bestN = n; }
+      });
+      let room = best, fresh = false;
+      if (!room) {
+        if (rooms.size >= MAX_ROOMS) return err(conn, 'SERVER_FULL', 'The server is full. Try again later.');
+        const code = makeCode();
+        if (!code) return err(conn, 'SERVER_FULL', 'Could not make a room code.');
+        room = { code: code, hostId: 0, phase: 'lobby', players: new Map(), createdAt: Date.now(), lift: liftNew() };
+        room.vote = voteNew(room);
+        rooms.set(code, room);
+        fresh = true;
+      } else {                                                 // somebody here already has this name: add two digits
+        const taken = function (nm) { let d = false; room.players.forEach(function (q) { if (q.name.toLowerCase() === nm.toLowerCase()) d = true; }); return d; };
+        for (let i = 0; taken(name) && i < 50; i++) name = name.slice(0, 10) + (10 + Math.floor(Math.random() * 90));
+        if (taken(name)) return err(conn, 'NAME_TAKEN', 'Someone in that room already uses that name.');
+      }
+      const np = addPlayer(room, conn, name);
+      if (fresh) room.hostId = np.id;
+      welcome(np);
+      if (!fresh) { broadcast(room, { t: 'ev', k: 'join', name: np.name }, np.id); sendRoom(room); }
+      return;
+    }
     case 'join': {
       if (p) return err(conn, 'ALREADY_IN_ROOM', 'Leave your current room first.');
       const name = cleanName(m.name);
