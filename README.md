@@ -387,3 +387,9 @@ Both of the Stalker's hands are spikes now, the same size (the left one used to 
 ## The Stalker's spike is solid (v81)
 
 In the headset the Stalker's hands and spikes now push you out of walls and objects along their whole length (a ball every 15 cm, plus one around the hand), the way your arms already did, so a spike can no longer stick through a wall. A paw that is touching something (climbing, standing on the ground) switches its own spike hitbox off so it does not fight your grip.
+
+## The Stalker pierces and cannot grab (v82)
+
+The Stalker can no longer grab: no fox, and no severed piece, in a headset or on a computer (G does nothing for it).
+
+Its spikes pierce instead. In a headset, hold grip and trigger and thrust a spike along its own length: a fox anywhere along the spike is hit, not just one next to the hand. A hit from a Stalker kills the fox at once (the same as a fifth punch: the fox is down for 5 seconds and comes back at the spawn). Other monsters still need five punches.

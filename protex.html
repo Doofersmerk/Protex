@@ -10324,7 +10324,7 @@ window.PX_LOAD = (function () {
       release: release,
       // desktop: the paw has reached the fox it was aimed at
       grabKey: function (key, slot) {
-        if (!Mon.mon || hold || Hold.active || Carry.has(slot)) return false;
+        if (!Mon.mon || hold || Hold.active || Carry.has(slot) || Monsters.isStalker()) return false;
         const h = handBySlot(slot), t = byKey(key);
         if (!h || !t) return false;
         mh.copy(h.mesh.position).add(rig.position);
@@ -10358,7 +10358,7 @@ window.PX_LOAD = (function () {
           pk[slot] = Math.max(fwd, pk[slot] * Math.exp(-dt / 0.12));                 // (the best of the last moments: you let go as the thrust ends)
           if (!sq) { gripT[slot] = 0; noGrab[slot] = false; } else gripT[slot] += dt;
           // a squeeze (grip, with or without the trigger: a full fist) grabs when the paw is next to a fox and not mid-thrust, so a punch comes first
-          if (sq && !hold && !noGrab[slot] && gripT[slot] > 0.15 && pv[slot].length() < 1.5 && !Hold.active && h.mesh.visible && !Carry.has(slot)) {   // (a paw with a severed limb in it cannot also take a fox)
+          if (sq && !(Mon.mon && Monsters.isStalker()) && !hold && !noGrab[slot] && gripT[slot] > 0.15 && pv[slot].length() < 1.5 && !Hold.active && h.mesh.visible && !Carry.has(slot)) {   // (a paw with a severed limb in it cannot also take a fox)
             mh.copy(h.mesh.position).add(rig.position);
             const t = nearest(mh, 0.6 * Mon.k * rageM());
             if (t) grab(slot, t);
@@ -10508,7 +10508,14 @@ window.PX_LOAD = (function () {
           if (sp < PUNCH_V * Math.max(1, Mon.k * 0.8)) continue;                 // it has to be a real thrust
           pd.x = v.x / sp; pd.y = v.y / sp; pd.z = v.z / sp;
           po.x = h.mesh.position.x + rig.position.x; po.y = h.mesh.position.y + rig.position.y; po.z = h.mesh.position.z + rig.position.z;
-          if (api.swing(po, pd, 0.45 * Mon.k * rageM(), slot, h)) { pcool[slot] = 0.5; Grab.blockGrab(slot); }
+          let rch = 0.45 * Mon.k * rageM();
+          const sk = h.arm.userData;
+          if (Monsters.isStalker() && sk.spW && sk.spkMesh && sk.spkMesh.visible) {          // the stalker pierces: a thrust along the spike, and the whole length of it can hit
+            if (pd.x * sk.spV.x + pd.y * sk.spV.y + pd.z * sk.spV.z < 0.5) continue;
+            po.x = sk.spW.x + rig.position.x; po.y = sk.spW.y + rig.position.y; po.z = sk.spW.z + rig.position.z;
+            pd.x = sk.spV.x; pd.y = sk.spV.y; pd.z = sk.spV.z; rch = sk.spF;
+          }
+          if (api.swing(po, pd, rch, slot, h)) { pcool[slot] = 0.5; Grab.blockGrab(slot); }
         }
       },
       // we were punched by this monster
@@ -10517,6 +10524,12 @@ window.PX_LOAD = (function () {
         headLocal(headL);
         tmp.set(rig.position.x + headL.x, rig.position.y + headL.y, rig.position.z + headL.z);
         if (tmp.distanceTo(hd.av.head.position) > 4) return;
+        if (hd.av.stk) {                                                                  // pierced by a stalker's spike: dead at once (the same as a fifth punch)
+          Ambience.thud(1);
+          Rag.hits = Rag.max; Rag.hitT = 0.35; Rag.state = 2; Rag.t = DEAD_T;
+          hands.forEach(function (h) { Elevator.buzz(h); });
+          return;
+        }
         const q = hd.q, x = q[0], y = q[1], z = q[2], w = q[3];
         let fx = -2 * (x * z + w * y), fz = -(1 - 2 * (x * x + y * y));
         const hl = Math.hypot(fx, fz) || 1; fx /= hl; fz /= hl;
@@ -10892,7 +10905,7 @@ window.PX_LOAD = (function () {
     const pw = new V3();
     function pawAt(slot, out) { const h = Grab.handOf(slot); if (!h || !h.mesh.visible) return null; return out.copy(h.mesh.position).add(rig.position); }
     function pick(slot, f) {                       // f: { part, u } from Gore.nearPart
-      if (held[slot] || !f) return false;
+      if (held[slot] || !f || (Mon.mon && Monsters.isStalker())) return false;
       const p = f.part;
       Gore.holdPart(p);
       held[slot] = { part: p, flip: p.kind !== 3 && f.u > 0.5, t: 0, p0: p.g.position.clone(), x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, ok: false };
@@ -12692,7 +12705,7 @@ function makeVote(env) {
       if (!e.repeat) {
         L[e.code] = true;
         if (e.code === 'KeyE') Headlight.toggle();                 // E: the headlight
-        else if (e.code === 'KeyG') {                              // G: grab the fox (monster) or the severed arm / head you are aiming at, and press it again to let go
+        else if (e.code === 'KeyG' && !(Mon.mon && Monsters.isStalker())) {                              // G: grab the fox (monster) or the severed arm / head you are aiming at, and press it again to let go
           computeAim();
           if (aim.kind === 'part' && freePaw() >= 0 && !Hold.active && !Rag.state) { gArm = true; gT = 0.8; }   // (a free paw takes the piece even while the other holds a fox)
           else if (Grab.holding()) { gArm = false; Grab.release(); }
