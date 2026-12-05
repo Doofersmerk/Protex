@@ -305,7 +305,7 @@ setInterval(function () {
 /* ------------------------------------------------------------------ the voting hall (north of the lobby): the queue, the votes and the rounds */
 const VOTE_SCALE = Math.max(0.02, Math.min(1, +process.env.VOTE_SCALE || 1));   // (tests shorten every timer with this)
 const HALL = { x0: -7.1, x1: 7.1, z0: -23.1, z1: -10.25, y0: -2, y1: 8 };     // a head inside this box is in the hall (and in the queue)
-const ROUND_CAP = { kill: 360000, mon: 180000, shape: 180000 };           // round time limits in ms: KILL THE NPCS 6 minutes, 1 MONSTER and the SHAPESHIFTER 3 minutes
+const ROUND_CAP = { kill: 360000, mon: 300000, shape: 300000 };           // round time limits in ms: KILL THE NPCS 6 minutes, 1 MONSTER and the SHAPESHIFTER 5 minutes (and then the monster wins: the foxes had to run the 5 generators)
 /* ---- VOTE ENGINE (the same code runs in the server for a room and in the page when you play alone) ----
    Players standing in the voting hall form a queue (in the order they walked in). The map vote waits for the first vote; that
    starts a 12 s timer (or, when everybody in the hall picks the same map, it moves on at once); the most-voted map wins (a tie is drawn at random). Then the two game modes are offered (KILL THE NPCS and
@@ -394,7 +394,7 @@ function makeVote(env) {
         mon = order.find(function (id) { return id > st.lastMon; }) || order[0];
         st.lastMon = mon;
       }
-      st.round = { map: st.mapWin, mode: mode, ids: ids, mon: mon, t0: now };
+      st.round = { map: st.mapWin, mode: mode, ids: ids, mon: mon, t0: now, gens: 0, gp: null };       // (gens: which of the 5 generators run, gp: where they stand)
       st.ph = 'round';
       st.votes = {};
       if (env.onRound) env.onRound(st.round);
@@ -467,7 +467,8 @@ function voteStep(room) {
     const isOut = function (q) { return !!(r.out && r.out[q.id]); };      // died, and was sent back to the lobby 5 s later
     if (!who.length) V.endRound('empty');
     else if (r.mode === 'kill' && who.every(isOut)) V.endRound('allout');
-    else if (el > ROUND_CAP[r.mode] * VOTE_SCALE) V.endRound('time', (r.mode === 'mon' || r.mode === 'shape') ? 'foxes' : 0);
+    else if ((r.mode === 'mon' || r.mode === 'shape') && r.gens === 31) V.endRound('escaped', r.mon);                  // every generator runs: the foxes escape
+    else if (el > ROUND_CAP[r.mode] * VOTE_SCALE) V.endRound('time', (r.mode === 'mon' || r.mode === 'shape') ? r.mon : 0);
     else if (r.mode === 'mon' || r.mode === 'shape') {
       const mon = room.players.get(r.mon);
       const foxes = who.filter(function (q) { return q.id !== r.mon; });
@@ -636,6 +637,23 @@ function handle(conn, text) {
         const vs = p.room.vote.changed(); if (vs) broadcast(p.room, vs);          // everybody sees the new vote (or the next phase) at once
       }
       return;
+    case 'gensp': {                                            // where the 5 generators stand: the first player to say wins, the rest use that
+      if (!p) return;
+      const r = p.room.vote.st.round;
+      if (!r || (r.mode !== 'mon' && r.mode !== 'shape') || r.gp || r.ids.indexOf(p.id) < 0 || !Array.isArray(m.p) || m.p.length !== 15 || !m.p.every(function (v) { return num(v, WORLD); })) return;
+      r.gp = m.p.map(function (v) { return Math.round(v * 100) / 100; });
+      broadcast(p.room, { t: 'gensp', p: r.gp });
+      return;
+    }
+    case 'gen': {                                              // a fox has run generator i for long enough
+      if (!p) return;
+      const r = p.room.vote.st.round, i = m.i | 0;
+      if (!r || (r.mode !== 'mon' && r.mode !== 'shape') || !r.gp || r.ids.indexOf(p.id) < 0 || p.id === r.mon || (r.out && r.out[p.id]) || i < 0 || i > 4 || (p.state && (p.state[29] & 192))) return;
+      if (r.gens & (1 << i)) return;
+      r.gens |= 1 << i;
+      broadcast(p.room, { t: 'gens', m: r.gens });
+      return;
+    }
     case 'npcdone': {                                          // a player in a KILL THE NPCS round says every NPC on their screen is dead
       if (!p) return;
       const V = p.room.vote, r = V.st.round;

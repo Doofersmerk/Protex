@@ -405,3 +405,12 @@ The Stalker's spikes are always their full length. They no longer shorten at the
 A pierced fox now has the spike through its chest: its head hangs 0.3 m above the spike and the body drapes below it, instead of being held by the head. Everything else about being stuck is as before (dies at once, stuck until the other spike pushes it off, clock waits, teleporting shakes it off).
 
 Frame rate in the headset: every light costs every pixel it could reach even when it reaches nothing. In the Backrooms, the Factory and the Poolrooms none of the lobby's lights reach anything, so all of them are switched off there. In the lobby the hall's three lights (fire, tree, lamp) are off while the hall is hidden, and on in the hall and in the menu view. All three shader variants are built while the game loads, so switching costs no hitch. A test renders the same frame both ways and checks that not one pixel differs. The headset picture is also drawn at 90% of its size (about a fifth fewer pixels).
+
+## Five generators, to escape (v85)
+
+In the two one-monster modes (1 MONSTER and the SHAPESHIFTER), on every map, five generators stand around the map. The foxes escape by running all five: put a paw on a generator and keep it there for 7 seconds (the controller buzzes while you do; take the paw off and the bar drains slowly). A pillar of light on top shows how far along it is (red and short, amber and taller while it runs, green when it runs) and is seen from every side. When all five run, the foxes escape and win at once; everybody goes back to the lobby. The monster cannot run them, and neither can a fox that is down, dead or held.
+
+The clock for these two modes is 5 minutes (it was 3) and when it runs out the foxes did not escape, so the monster wins (it used to be the foxes). KILL THE NPCS has no generators.
+
+The five spots are picked by the first player's game and the server tells everybody the same ones, so they stand in the same places for everyone. They are spread round the map, kept clear on all sides, away from where the foxes arrive and from the lift, and never in a closet or on an island. Each is solid (a box on the map) until the round ends. The HUD shows how many are running.
+
