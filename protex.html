@@ -4344,13 +4344,18 @@ window.PX_LOAD = (function () {
   const tmpCorr = new THREE.Vector3();
   const tmpP = new THREE.Vector3();
 
-  function pushOut(p, r, out) {
+  // (from: where p was a moment ago; with it a thin slab cannot be jumped through however far p moved: see v86)
+  function pushOut(p, r, out, from, ref) {
     let x = p.x, y = p.y, z = p.z;
     let any = false;
     for (let pass = 0; pass < 2; pass++) {
       let hit = false;
       for (let i = 0; i < solids.length; i++) {
         const b = solids[i];
+        if (from && x + r >= b.x0 && x - r <= b.x1 && z + r >= b.z0 && z - r <= b.z1) {
+          if (from.y >= b.y1 && y <= b.y1) { y = b.y1 + r; hit = true; any = true; continue; }           // it was above this box and is now at its top or inside or under it: back on top
+          if (from.y <= b.y0 && y >= b.y0) { y = b.y0 - r; hit = true; any = true; continue; }           // it was under it and is now at its bottom or inside or over it: back under
+        }
         if (x + r < b.x0 || x - r > b.x1 || y + r < b.y0 || y - r > b.y1 || z + r < b.z0 || z - r > b.z1) continue;
         const qx = x < b.x0 ? b.x0 : (x > b.x1 ? b.x1 : x);
         const qy = y < b.y0 ? b.y0 : (y > b.y1 ? b.y1 : y);
@@ -4365,7 +4370,8 @@ window.PX_LOAD = (function () {
         } else {
           const l = x - b.x0, rr = b.x1 - x, dn = y - b.y0, up = b.y1 - y, f = z - b.z0, bk = b.z1 - z;
           const m = Math.min(l, rr, dn, up, f, bk);
-          if (m === up) y = b.y1 + r;
+          if ((m === up || m === dn) && ref !== undefined && b.y1 - b.y0 < 0.5) y = ref >= (b.y0 + b.y1) * 0.5 ? b.y1 + r : b.y0 - r;     // (centre inside a thin slab: out by the side the body is on, not by the nearest face)
+          else if (m === up) y = b.y1 + r;
           else if (m === dn) y = b.y0 - r;
           else if (m === l) x = b.x0 - r;
           else if (m === rr) x = b.x1 + r;
@@ -6110,6 +6116,40 @@ window.PX_LOAD = (function () {
         drop(tv.x, tv.y, tv.z, (R() - 0.5) * 0.5, -0.1 + R() * 0.3, (R() - 0.5) * 0.5, 1.2 + R(), 0.6 + 0.5 * R());
       }
     }
+    /* ---- a spike through a fox: key tells wounds apart, u is the arm's userData (it holds the spike), S where the spike starts in the world, d its direction (unit), F its length ---- */
+    const wounds = new Map(), wA = new V3(), wB = new V3(), wC = new V3(), wD = new V3();
+    function sleeve(u, on) {                                          // the blood on the spike: a slightly fatter copy of it from 40% of the way out to the tip, a child of it so it moves with it
+      let m = u.spBlood;
+      if (!m) { if (!on || !u.spkMesh) return; m = u.spBlood = new THREE.Mesh(u.spkMesh.geometry, bloodMat); m.scale.set(0.69, 0.6, 0.69); m.position.y = 0.5 - 0.3; u.spkMesh.add(m); }
+      m.visible = on;
+    }
+    function wound(key, u, S, d, F, dt) {
+      wA.copy(S).addScaledVector(d, 0.55 * F);                         // where it goes through the chest
+      let w = wounds.get(key);
+      if (!w) {
+        w = { u: u, t: 0, a: 0, b: 0, pool: false, seen: clock }; wounds.set(key, w);
+        if (bloodOn) {                                                // the moment it goes through: a heavy spray out of the back, a smaller one out of the front, and a mess on what is close
+          wB.copy(wA).addScaledVector(d, 0.12); spray(wB, d, 110, 3.4, 0.55, 0.9);
+          wB.copy(wA).addScaledVector(d, -0.1); wC.copy(d).negate(); spray(wB, wC, 45, 1.7, 0.9, 0.5);
+          for (let i = 0; i < 7; i++) {
+            wD.set(d.x * 1.4 + (R() - 0.5) * 1.8, d.y * 1.4 + (R() - 0.5) * 1.8 - 0.3, d.z * 1.4 + (R() - 0.5) * 1.8).normalize();
+            const hit = hitSolid(wA.x, wA.y, wA.z, wA.x + wD.x * 2.4, wA.y + wD.y * 2.4, wA.z + wD.z * 2.4);
+            if (hit) splat(hit.x, hit.y, hit.z, hit.nx, hit.ny, hit.nz, 0.5 + 0.5 * R());
+          }
+        }
+      }
+      w.u = u; w.seen = clock; w.t += dt;
+      sleeve(u, true);
+      if (!bloodOn) return;
+      w.a += dt * (w.t < 1.5 ? 14 : 8);                                 // running out of the wound (heavier at first)
+      while (w.a >= 1) { w.a -= 1; drop(wA.x + (R() - 0.5) * 0.07, wA.y - 0.03 + (R() - 0.5) * 0.05, wA.z + (R() - 0.5) * 0.07, (R() - 0.5) * 0.3, -0.15 - R() * 0.3, (R() - 0.5) * 0.3, 1.4 + R(), 0.7 + 0.7 * R()); }
+      w.b += dt * 3;                                                   // and dripping off the spike beyond it
+      while (w.b >= 1) { w.b -= 1; wB.copy(S).addScaledVector(d, F * (0.62 + 0.36 * R())); drop(wB.x, wB.y, wB.z, 0, -0.1, 0, 1.2 + R(), 0.6 + 0.5 * R()); }
+      if (!w.pool && w.t > 1.2) { w.pool = true; pool(wA.x, wA.y, wA.z, 0.5); }       // (one pool under it, which then spreads)
+    }
+    function woundStep() {
+      wounds.forEach(function (w, k) { if (clock - w.seen > 0.3) { sleeve(w.u, false); wounds.delete(k); } });         // the spike let go of it (or the other screen stopped telling us): the wound and the blood on the spike go
+    }
     function armDir(rx, rz, side, out) { return out.set(rx * side * 0.3, -1, rz * side * 0.3).normalize(); }   // the way a stump hangs from the shoulder: down, a little outward
     function aimStump(g, d) { g.quaternion.setFromUnitVectors(DOWN, d); }
 
@@ -6271,8 +6311,10 @@ window.PX_LOAD = (function () {
         chunkStep(dt);
         partStep(dt);
         poolStep();
+        woundStep();
       },
       clear: function () {
+        wounds.forEach(function (w) { sleeve(w.u, false); }); wounds.clear();
         for (let i = 0; i < MAXD; i++) { dLife[i] = 0; dPos[i * 3 + 1] = -9999; }
         dHigh = 0; dLive = 0; dNext = 0; drops.visible = false; dAttr.needsUpdate = true;
         for (let v = 0; v < SPL_N; v++) { sCnt[v] = 0; sIdx[v] = 0; splM[v].count = 0; splM[v].visible = false; }
@@ -6291,7 +6333,7 @@ window.PX_LOAD = (function () {
       parts: parts,
       STUMP_L: STUMP_L, FAR: FAR, armDir: armDir, aim: aimStump,
       nearPart: nearPart, rayPart: rayPart, holdPart: holdPart, freePart: freePart, spawnPart: spawnPart, takePart: takePart, makePart: makePart,
-      hold: hold, dripFrom: dripFrom
+      hold: hold, dripFrom: dripFrom, wound: wound
     };
   })();
 
@@ -6619,6 +6661,22 @@ window.PX_LOAD = (function () {
           });
           return res;
         },
+        // the stalkers whose spike a dead fox hangs on (a stalker holding somebody who is dead): out = [{ id, vid, vdead, u }], u the arm's userData with the spike in it
+        spikes: function (out) {
+          const now = performance.now() / 1000; out.length = 0;
+          map.forEach(function (e, id) {
+            if (!e.buf.length || !e.av.stk) return;
+            const last = e.buf[e.buf.length - 1], s = last.s, f = s[29] | 0, vid = s[30] | 0, c = s[31] | 0;
+            if (!(f & 32) || (f & 8) || !vid || c >= 5000 || now - last.t > 2.5) return;
+            const r = c >= 1000 ? c - 1000 : 0, hm = e.av.hs[r ? r & 1 : c & 1], u = hm && hm.arm ? hm.arm.userData : null;
+            if (!u || !u.spW || !u.spkMesh || !u.spkMesh.visible) return;
+            const ve = map.get(vid), vdead = !!(ve && ve.buf.length && (ve.buf[ve.buf.length - 1].s[29] & 128));
+            if (vdead) ve.av.speared = now;
+            out.push({ id: id, vid: vid, vdead: vdead, u: u });
+          });
+          return out;
+        },
+        speared: function (id) { const e = map.get(id); if (e) e.av.speared = performance.now() / 1000; },
         // has a thrown body just hit this player? (the newest pose of whoever was thrown says so: slot 30 = who was hit, slot 31 = 5000 + the number of the hit)
         hitterOf: function (myId) {
           const now = performance.now() / 1000;
@@ -6937,7 +6995,7 @@ window.PX_LOAD = (function () {
         CaneBling.remote(av, av.dis ? av.disV : s[32]);
         MedkitBling.remote(av, av.dis ? 0 : s[32]);
         av.tag.position.set(s[0], s[1] + (headOff ? 0.12 : 0.36) * K, s[2]);
-        const nSt = Math.min(5, ((fl & 512) ? 2 : 0) + ((fl & 1024) ? 2 : 0) + (headOff ? 3 : 0));       // blood on the chest
+        const nSt = Math.min(5, ((fl & 512) ? 2 : 0) + ((fl & 1024) ? 2 : 0) + (headOff ? 3 : 0) + (av.speared && performance.now() / 1000 - av.speared < 0.5 ? 5 : 0));       // blood on the chest
         for (let i = 0; i < av.stains.length; i++) av.stains[i].visible = i < nSt;
         {                                                                                         // bruises: they come up as the fox is thrown, knocked out and torn, and fade over a few minutes
           const bf = fl & (64 | 128 | 512 | 1024 | 2048 | 65536);
@@ -10242,7 +10300,8 @@ window.PX_LOAD = (function () {
     const thrSeen = {}, punSeen = {}, hitSeen = {}, healSeen = {};    // the last throw / punch / thrown-body hit number seen from each player
     let limpT = 0;                                     // seconds left in which we are a limp thrown body (the others see us go ragdoll)
     let flyT = 0, tHit = null, tHitNo = 0;             // flyT: seconds left in which we are a thrown body that can hit someone; tHit: a hit being told to everyone for 0.8 s: { seq, id, t }
-    const spkP = new V3();                             // where on a stalker's spike a pierced fox hangs
+    const spkP = new V3(), wS = new V3(), spkL = [];     // where on a stalker's spike a pierced fox hangs; the start of our own spike in the world; the spikes of the others that hold a dead fox
+    let stkPrev = false;
     const IMPALE = 0.3;                           // how far above the spike the head of a pierced fox is (so the spike goes through the chest)
     const THROW_V = 8, THROW_UP = 2.6;                 // m/s along where the monster faces, and a little lift (at 1.0x)
     const HOLD_FAR = 12, HOLD_LOST = 2;                // m: how far the paw may be drawn from you on your screen and still hold you; s: how long the monster keeps a fox that does not come to the paw
@@ -10443,6 +10502,19 @@ window.PX_LOAD = (function () {
           if (tmp.distanceTo(p) < HOLD_FAR) { on = true; Hold.tx = p.x; Hold.ty = p.y; Hold.tz = p.z; Hold.by = holder.id; }   // (a holder that teleported away lets go. Every screen draws the others about a quarter of a second late, so on a running fox's screen the paw can still be a few metres off when the hold begins: he is pulled in from there)
         }
         Hold.stk = !!(on && holder && holder.av.stk);
+        if (Hold.stk && !stkPrev && Rag.state === 2) Gore.screen(0.5);                      // (it goes through us: blood on the lens)
+        stkPrev = Hold.stk;
+        {                                                                                   // blood where a spike goes through a fox: one wound per spike, drawn from the spike itself
+          if (hold && hold.spike) {
+            const h = handBySlot(hold.hand), su = h && h.arm ? h.arm.userData : null;
+            if (su && su.spW && su.spkMesh && su.spkMesh.visible) { wS.copy(su.spW).add(rig.position); Gore.wound('m', su, wS, su.spV, su.spF, dt); if (hold.kind === 'p') MP.Avatars.speared(hold.id); }
+          }
+          const myId = MP.net && MP.net.id;
+          MP.Avatars.spikes(spkL).forEach(function (sp) {
+            if (sp.vid === myId ? Rag.state !== 2 : !sp.vdead) return;
+            Gore.wound('a' + sp.id, sp.u, sp.u.spW, sp.u.spV, sp.u.spF, dt);
+          });
+        }
         if (on && !Hold.active) { Hold.active = true; hands.forEach(function (h) { Elevator.buzz(h); }); }
         else if (!on && Hold.active) { Hold.active = false; Hold.by = 0; }
       },
@@ -11262,7 +11334,7 @@ window.PX_LOAD = (function () {
      ===================================================================== */
   const disp = new THREE.Vector3();
   const dHand = new THREE.Vector3();
-  const wHand = new THREE.Vector3();
+  const wHand = new THREE.Vector3(), rigPrev = new THREE.Vector3(), fromP = new THREE.Vector3(), handPrev = new THREE.Vector3();
   const velEst = new THREE.Vector3();
   const shoulder = new THREE.Vector3();
   const vHand = new THREE.Vector3();
@@ -11548,20 +11620,156 @@ function makeVote(env) {
     const G = { on: false, map: '', sp: null, mask: 0, sent: 0, p: [0, 0, 0, 0, 0], sol: [], buz: 0, tt: 0 };
     const gens = [];
     (function () {
-      const bx = new THREE.BoxGeometry(1, 1, 1), cy = new THREE.CylinderGeometry(1, 1, 1, 10), ball = null;
-      const mBody = new THREE.MeshLambertMaterial({ color: 0x7d8a82, emissive: 0x20261f }), mDark = new THREE.MeshLambertMaterial({ color: 0x353b39, emissive: 0x101312 }), mWarn = new THREE.MeshBasicMaterial({ color: 0xd9a81e }), mBg = new THREE.MeshBasicMaterial({ color: 0x090b0a });
+      const bx = new THREE.BoxGeometry(1, 1, 1), cy = new THREE.CylinderGeometry(1, 1, 1, 10), cy6 = new THREE.CylinderGeometry(1, 1, 1, 6);
+      const mDark = new THREE.MeshLambertMaterial({ color: 0x353b39, emissive: 0x101312 }), mBg = new THREE.MeshBasicMaterial({ color: 0x090b0a });
+      // ---- the pictures (drawn once, the same every time)
+      const bodyTex = makeTex(256, 256, function (x, w, h) {
+        const r = mkRand(4711);
+        const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#8b988f'); g.addColorStop(1, '#66736b'); x.fillStyle = g; x.fillRect(0, 0, w, h);
+        for (let i = 0; i < 1400; i++) { x.fillStyle = r() < 0.5 ? 'rgba(255,255,255,' + (0.02 + 0.04 * r()) + ')' : 'rgba(0,0,0,' + (0.03 + 0.05 * r()) + ')'; x.fillRect(r() * w, r() * h, 1 + r() * 3, 1 + r() * 2); }        // worn paint
+        x.strokeStyle = 'rgba(22,28,25,0.7)'; x.lineWidth = 2; x.strokeRect(5, 5, w - 10, h - 10);                                                                         // panel seams
+        x.beginPath(); x.moveTo(w / 2, 5); x.lineTo(w / 2, h - 5); x.moveTo(5, h * 0.36); x.lineTo(w - 5, h * 0.36); x.stroke();
+        for (let k = 0; k < 10; k++) for (let e = 0; e < 4; e++) {                                                                                                          // rivets
+          const px = e < 2 ? 5 + (w - 10) * k / 9 : (e === 2 ? 5 : w - 5), py = e < 2 ? (e === 0 ? 5 : h - 5) : 5 + (h - 10) * k / 9;
+          x.fillStyle = 'rgba(0,0,0,0.5)'; x.beginPath(); x.arc(px + 1, py + 1, 2.4, 0, 6.3); x.fill(); x.fillStyle = 'rgba(200,205,198,0.55)'; x.beginPath(); x.arc(px, py, 2, 0, 6.3); x.fill();
+        }
+        for (let i = 0; i < 7; i++) { x.fillStyle = 'rgba(18,22,20,0.8)'; x.fillRect(16, h * 0.42 + i * 11, 58, 5); x.fillStyle = 'rgba(255,255,255,0.12)'; x.fillRect(16, h * 0.42 + i * 11 + 5, 58, 1); }   // louvres
+        for (let i = 0; i < 9; i++) {                                                                                                                                         // grime running down from the top and up from the foot
+          const px = r() * w, g2 = x.createLinearGradient(0, 0, 0, h * (0.2 + 0.4 * r())); g2.addColorStop(0, 'rgba(25,20,12,0.45)'); g2.addColorStop(1, 'rgba(25,20,12,0)');
+          x.fillStyle = g2; x.fillRect(px, 0, 2 + r() * 5, h);
+        }
+        const g3 = x.createLinearGradient(0, h, 0, h * 0.55); g3.addColorStop(0, 'rgba(30,22,12,0.62)'); g3.addColorStop(1, 'rgba(30,22,12,0)'); x.fillStyle = g3; x.fillRect(0, h * 0.55, w, h * 0.45);
+        for (let i = 0; i < 11; i++) {                                                                                                                                        // rust
+          const px = r() < 0.6 ? r() * w : (r() < 0.5 ? 0 : w), py = h * (0.55 + 0.45 * r()) * (r() < 0.7 ? 1 : 0.5), rr = 8 + r() * 26, g4 = x.createRadialGradient(px, py, 0, px, py, rr);
+          g4.addColorStop(0, 'rgba(150,72,26,0.7)'); g4.addColorStop(0.6, 'rgba(110,52,20,0.3)'); g4.addColorStop(1, 'rgba(110,52,20,0)'); x.fillStyle = g4; x.fillRect(px - rr, py - rr, rr * 2, rr * 2);
+        }
+        for (let i = 0; i < 26; i++) { x.strokeStyle = r() < 0.7 ? 'rgba(220,225,215,0.35)' : 'rgba(30,25,20,0.5)'; x.lineWidth = 1; const px = r() * w, py = r() * h, a = r() * 6.3, l = 6 + r() * 22; x.beginPath(); x.moveTo(px, py); x.lineTo(px + Math.cos(a) * l, py + Math.sin(a) * l); x.stroke(); }   // scratches
+        x.fillStyle = 'rgba(235,225,190,0.5)'; x.font = 'bold 26px monospace'; x.textAlign = 'right'; x.fillText('GEN', w - 14, 44);                                           // the stencil
+      });
+      const gaugeTex = makeTex(128, 64, function (x, w, h) {
+        x.fillStyle = '#0b0d0c'; x.fillRect(0, 0, w, h);
+        for (let d = 0; d < 2; d++) {
+          const cx = d ? 96 : 32, cy2 = 32;
+          x.fillStyle = '#d6d2bd'; x.beginPath(); x.arc(cx, cy2, 27, 0, 6.3); x.fill();
+          x.fillStyle = 'rgba(80,60,30,0.25)'; x.beginPath(); x.arc(cx, cy2, 27, 0, 6.3); x.arc(cx + 3, cy2 - 2, 20, 0, 6.3, true); x.fill();                              // yellowed
+          x.strokeStyle = '#1a1a18'; x.lineWidth = 1.5; for (let k = 0; k <= 10; k++) { const a = -2.4 + k * 0.48 - 1.57 + 1.57, ca = Math.cos(-2.4 + k * 0.48 - 1.5708), sa = Math.sin(-2.4 + k * 0.48 - 1.5708); x.beginPath(); x.moveTo(cx + ca * 20, cy2 + sa * 20); x.lineTo(cx + ca * (k % 5 ? 23 : 25), cy2 + sa * (k % 5 ? 23 : 25)); x.stroke(); }
+          x.strokeStyle = '#b02218'; x.lineWidth = 3; x.beginPath(); x.arc(cx, cy2, 17, -1.5708 + 0.95, -1.5708 + 1.25, false); x.stroke();                                  // the red zone
+          x.fillStyle = '#222'; x.beginPath(); x.arc(cx, cy2, 3, 0, 6.3); x.fill();
+          x.fillStyle = 'rgba(255,255,255,0.18)'; x.beginPath(); x.ellipse(cx - 8, cy2 - 11, 11, 5, -0.5, 0, 6.3); x.fill();                                              // the glass
+        }
+      });
+      const softTex = makeTex(64, 64, function (x, w, h) { const g = x.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.5, 'rgba(255,255,255,0.35)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, w, h); });
+      const hazTex = makeTex(128, 16, function (x, w, h) { x.fillStyle = '#d4a21a'; x.fillRect(0, 0, w, h); x.fillStyle = '#16140f'; for (let i = -2; i < 12; i++) { x.beginPath(); x.moveTo(i * 16, h); x.lineTo(i * 16 + 8, h); x.lineTo(i * 16 + 16, 0); x.lineTo(i * 16 + 8, 0); x.closePath(); x.fill(); } x.fillStyle = 'rgba(40,28,10,0.35)'; for (let i = 0; i < 60; i++) x.fillRect((i * 37) % w, (i * 11) % h, 3, 2); });
+      hazTex.tex.wrapS = THREE.RepeatWrapping; hazTex.tex.repeat.set(3, 1);
+      const mBody = new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x20261f, map: bodyTex.tex });
+      const mHaz = new THREE.MeshBasicMaterial({ color: 0xffffff, map: hazTex.tex });
+      const mDet = new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x1a1c1b, vertexColors: true });
+      const mGaugeF = new THREE.MeshBasicMaterial({ map: gaugeTex.tex });
+      const mDyn = new THREE.MeshBasicMaterial({ vertexColors: true });
+      const mShadow = new THREE.MeshBasicMaterial({ map: softTex.tex, color: 0x000000, transparent: true, opacity: 0.62, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+      const shGeo = new THREE.PlaneGeometry(1.7, 1.7), glGeo = new THREE.PlaneGeometry(2.0, 2.0);
+      // ---- a merged piece: boxes, tubes and bolts of one colour each, collected and made into one mesh
+      const M4 = new THREE.Matrix4(), Q4 = new THREE.Quaternion(), E4 = new THREE.Euler(), V4 = new THREE.Vector3(), S4 = new THREE.Vector3(), UPY = new THREE.Vector3(0, 1, 0);
+      function Batch() { return { P: [], N: [], C: [], I: [] }; }
+      function put(B, geo, col) {
+        const g = geo.clone(); g.applyMatrix4(M4);
+        const p = g.attributes.position.array, n = g.attributes.normal.array, ix = g.index.array, base = B.P.length / 3, cr = ((col >> 16) & 255) / 255, cg = ((col >> 8) & 255) / 255, cb = (col & 255) / 255;
+        for (let i = 0; i < p.length; i += 3) { B.P.push(p[i], p[i + 1], p[i + 2]); B.N.push(n[i], n[i + 1], n[i + 2]); B.C.push(cr, cg, cb); }
+        for (let i = 0; i < ix.length; i++) B.I.push(ix[i] + base);
+        g.dispose();
+        return [base, B.P.length / 3];
+      }
+      function box(B, x, y, z, sx, sy, sz, col, rx, ry, rz) { Q4.setFromEuler(E4.set(rx || 0, ry || 0, rz || 0)); M4.compose(V4.set(x, y, z), Q4, S4.set(sx, sy, sz)); return put(B, bx, col); }
+      function tube(B, x, y, z, r, h, col, ax, six) { Q4.setFromEuler(E4.set(ax === 'z' ? 1.5708 : 0, 0, ax === 'x' ? 1.5708 : 0)); M4.compose(V4.set(x, y, z), Q4, S4.set(r, h, r)); return put(B, six ? cy6 : cy, col); }
+      function seg(B, ax, ay, az, bx2, by, bz, r, col) {
+        const dx = bx2 - ax, dy = by - ay, dz = bz - az, l = Math.hypot(dx, dy, dz) || 1e-4;
+        Q4.setFromUnitVectors(UPY, V4.set(dx / l, dy / l, dz / l)); M4.compose(S4.set((ax + bx2) / 2, (ay + by) / 2, (az + bz) / 2), Q4, V4.set(r, l, r)); return put(B, cy6, col);
+      }
+      function wire(B, a, b, sag, r, col, n, sideways) {                // a cable from a to b that sags in the middle (a = [x, y, z])
+        let px = a[0], py = a[1], pz = a[2];
+        for (let k = 1; k <= n; k++) {
+          const t = k / n, qx = a[0] + (b[0] - a[0]) * t + (sideways ? Math.sin(t * 3.14) * sideways : 0), qy = a[1] + (b[1] - a[1]) * t - Math.sin(t * 3.14) * sag, qz = a[2] + (b[2] - a[2]) * t;
+          seg(B, px, py, pz, qx, qy, qz, r, col); px = qx; py = qy; pz = qz;
+        }
+      }
+      function mesh(B, mat) {
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(B.P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(B.N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(B.C, 3));
+        g.setIndex(B.I); const m = new THREE.Mesh(g, mat); m.frustumCulled = false; return m;
+      }
+      function buildDetail() {
+        const D = Batch(), En = Batch(), Dy = Batch(), Fa = Batch();
+        const IRON = 0x2b302e, STEEL = 0x9aa19c, DARKM = 0x3d4340, COPPER = 0xa4622f, RUSTC = 0x7a4a2a, BLK = 0x0e0f0e, YEL = 0xc9981c, RED = 0xa8231a;
+        // angle-iron on the corners and the top edge, a plinth
+        [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (c) { box(D, c[0] * 0.352, 0.41, c[1] * 0.352, 0.05, 0.84, 0.05, IRON); });
+        box(D, 0, 0.81, 0.352, 0.74, 0.04, 0.05, IRON); box(D, 0, 0.81, -0.352, 0.74, 0.04, 0.05, IRON); box(D, -0.352, 0.81, 0, 0.05, 0.04, 0.74, IRON); box(D, 0.352, 0.81, 0, 0.05, 0.04, 0.74, IRON);
+        // the front panel and what is on it (the bar's trough is part of it: the bar itself is separate, it is what shows the progress)
+        box(D, 0, 0.52, 0.355, 0.5, 0.36, 0.02, 0x2c3230); box(D, 0, 0.46, 0.368, 0.4, 0.07, 0.01, 0x070908);
+        for (let i = 0; i < 6; i++) { const px = i < 3 ? -0.235 : 0.235, py = [0.35, 0.52, 0.69][i % 3]; tube(D, px, py, 0.368, 0.011, 0.012, STEEL, 'z', true); }             // bolts around it
+        for (let i = 0; i < 4; i++) tube(D, -0.17 + i * 0.113, 0.345, 0.368, 0.01, 0.012, STEEL, 'z', true);
+        [-0.15, -0.05].forEach(function (px) { box(D, px, 0.385, 0.372, 0.05, 0.04, 0.016, 0x131515); tube(D, px, 0.395, 0.386, 0.007, 0.05, STEEL, 'y', true); });           // two toggle switches
+        tube(D, 0.15, 0.385, 0.372, 0.04, 0.01, YEL, 'z'); tube(D, 0.15, 0.385, 0.382, 0.028, 0.02, RED, 'z');                                                              // the emergency button
+        box(D, 0.19, 0.69 - 0.0, 0.372, 0.07, 0.014, 0.008, 0x1a1c1b);                                                                                                       // a label plate
+        box(D, 0.2, 0.595, 0.372, 0.04, 0.14, 0.01, 0x0d0f0e);                                                                                                               // the strip the lights are in
+        // the feet: bolts on the plinth
+        for (let i = 0; i < 8; i++) tube(D, -0.3 + (i % 4) * 0.2, 0.12, i < 4 ? 0.362 : -0.362, 0.014, 0.012, DARKM, 'z', true);
+        // the side with the fan: a round grille, a handle on the other side
+        tube(D, -0.358, 0.4, 0.02, 0.115, 0.016, 0x151716, 'x'); for (let i = 0; i < 4; i++) box(D, -0.385, 0.4 + (i - 1.5) * 0.045, 0.02, 0.006, 0.006, 0.23, DARKM);
+        box(D, 0.37, 0.55, -0.15, 0.04, 0.03, 0.03, STEEL); box(D, 0.37, 0.55, 0.15, 0.04, 0.03, 0.03, STEEL); box(D, 0.395, 0.55, 0, 0.02, 0.025, 0.34, STEEL);
+        // the open junction box at the back left, with wires hanging out of it
+        box(D, -0.356, 0.6, -0.2, 0.025, 0.2, 0.2, 0x1a1c1b); box(D, -0.37, 0.6, -0.2, 0.012, 0.17, 0.17, 0x060707);
+        wire(D, [-0.375, 0.56, -0.25], [-0.52, 0.15, -0.3], 0.07, 0.008, RED, 6, 0.0); wire(D, [-0.375, 0.55, -0.2], [-0.48, 0.03, -0.12], 0.05, 0.008, YEL, 6, 0.03);
+        wire(D, [-0.375, 0.53, -0.15], [-0.56, 0.04, -0.2], 0.1, 0.008, 0x2a54a8, 6, -0.03); wire(D, [-0.375, 0.5, -0.2], [-0.41, 0.3, -0.05], 0.06, 0.008, BLK, 5, 0);
+        // pipes: a copper one up the left to the engine with flanges, a hose on the back, a drain at the bottom right
+        tube(D, -0.43, 0.46, 0.2, 0.025, 0.8, COPPER, 'y'); [0.1, 0.46, 0.82].forEach(function (y) { tube(D, -0.43, y, 0.2, 0.04, 0.025, STEEL, 'y', true); });
+        box(D, -0.4, 0.82, 0.2, 0.08, 0.04, 0.04, COPPER); box(D, -0.36, 0.1, 0.2, 0.08, 0.04, 0.04, COPPER); tube(D, -0.43, 0.92, 0.2, 0.025, 0.2, COPPER, 'y');
+        seg(D, -0.43, 1.02, 0.2, -0.3, 1.04, 0.1, 0.025, COPPER);
+        tube(D, 0.3, 0.45, -0.4, 0.03, 0.9, 0x1b1d1c, 'y'); tube(D, 0.3, 0.9, -0.4, 0.045, 0.03, STEEL, 'y', true);
+        wire(D, [0.3, 0.92, -0.4], [0.18, 1.0, -0.2], -0.0, 0.03, 0x1b1d1c, 4, 0);
+        tube(D, 0.25, 0.06, 0.2, 0.022, 0.2, RUSTC, 'x'); tube(D, 0.36, 0.06, 0.2, 0.034, 0.03, STEEL, 'x', true);
+        // cables on the floor: out of the panel's foot and back in at the corner
+        wire(D, [0.22, 0.17, 0.37], [0.52, 0.015, 0.5], -0.0, 0.016, BLK, 8, 0.05); wire(D, [0.52, 0.015, 0.5], [0.2, 0.015, 0.62], 0.0, 0.016, BLK, 6, 0.0);
+        wire(D, [0.0, 0.17, 0.37], [-0.2, 0.015, 0.52], -0.0, 0.013, 0x7a1d17, 6, -0.04);
+        // on top: a cable down from the engine to the side, a latch
+        wire(D, [0.15, 0.95, 0.1], [0.36, 0.72, 0.18], 0.12, 0.012, BLK, 6, 0);
+        // the engine (it shakes, so it is a mesh of its own): the block, the exhaust with its rain cap, the fuel cap with a chain, bolts on the cover
+        box(En, 0, 0.92, -0.05, 0.56, 0.24, 0.5, DARKM); box(En, 0, 1.06, -0.05, 0.5, 0.04, 0.44, 0x2a2f2d); for (let i = 0; i < 4; i++) box(En, -0.18 + i * 0.12, 1.0, 0.2, 0.05, 0.12, 0.03, 0x1a1d1c);
+        tube(En, 0.22, 1.12, -0.2, 0.05, 0.3, 0x2d3231, 'y'); tube(En, 0.22, 1.29, -0.2, 0.07, 0.025, RUSTC, 'y');
+        tube(En, -0.1, 1.09, 0.05, 0.06, 0.04, RED, 'y'); wire(En, [-0.1, 1.1, 0.05], [-0.2, 1.05, 0.12], 0.03, 0.006, STEEL, 4, 0);
+        for (let i = 0; i < 6; i++) tube(En, -0.24 + (i % 3) * 0.24, 1.085, i < 3 ? -0.2 : 0.1, 0.014, 0.012, STEEL, 'y', true);
+        // the lights and the needles (these change every frame): vertex colours / positions are rewritten
+        const led = [];
+        [0.64, 0.595, 0.55].forEach(function (py) { led.push(box(Dy, 0.2, py, 0.378, 0.02, 0.02, 0.008, 0x333333)); });
+        led.push(box(Dy, -0.55, 0.045, -0.2, 0.014, 0.014, 0.014, 0x000000));               // a spark where a loose wire is
+        const nd = [box(Dy, -0.06, 0.595 + 0.022, 0.374, 0.004, 0.044, 0.003, 0xb01a10), box(Dy, 0.06, 0.595 + 0.022, 0.374, 0.004, 0.044, 0.003, 0xb01a10)];
+        // the fan's blades
+        for (let i = 0; i < 4; i++) box(Fa, 0, 0, 0, 0.012, 0.18, 0.046, 0x1c1f1e, i * 0.7854, 0, 0);
+        return { D: D, En: En, Dy: Dy, Fa: Fa, led: led, nd: nd };
+      }
+      let det = null;
+      try { det = buildDetail(); } catch (e) { det = null; }
       for (let i = 0; i < GEN_N; i++) {
         const g = new THREE.Group(); g.visible = false;
         const part = function (geo, mat, x, y, z, sx, sy, sz) { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.scale.set(sx, sy, sz); g.add(o); return o; };
-        part(bx, mBody, 0, 0.4, 0, 0.7, 0.8, 0.7);                     // the body
-        part(bx, mDark, 0, 0.92, -0.05, 0.56, 0.24, 0.5);              // the engine on top
-        part(cy, mDark, 0.22, 1.12, -0.2, 0.05, 0.3, 0.05);            // the exhaust
-        part(bx, mWarn, 0, 0.05, 0, 0.72, 0.1, 0.72);                  // the yellow hazard band at the foot
-        part(bx, mDark, 0, 0.52, 0.355, 0.5, 0.36, 0.02);              // the panel on the front
-        part(bx, mBg, 0, 0.46, 0.368, 0.4, 0.07, 0.01);                // the bar's trough
+        const shadow = part(shGeo, mShadow, 0, 0.011, 0, 1, 1, 1); shadow.rotation.x = -1.5708;                        // under it, so it sits in the floor instead of on it
+        part(bx, mBody, 0, 0.4, 0, 0.7, 0.8, 0.7);                                                                       // the body
+        part(bx, mHaz, 0, 0.05, 0, 0.72, 0.1, 0.72);                                                                     // the hazard band at the foot
+        let eng = null, fan = null, dyn = null, glow = null, smoke = null;
+        if (det) {
+          const dm = mesh(det.D, mDet); g.add(dm);
+          eng = mesh(det.En, mDet); g.add(eng);
+          fan = mesh(det.Fa, mDet); fan.position.set(-0.372, 0.4, 0.02); g.add(fan);
+          dyn = mesh(det.Dy, mDyn); dyn.geometry.userData.base = new Float32Array(dyn.geometry.attributes.position.array); g.add(dyn);
+          const gf = part(new THREE.PlaneGeometry(0.24, 0.12), mGaugeF, 0, 0.595, 0.37, 1, 1, 1);
+          glow = new THREE.Mesh(glGeo, new THREE.MeshBasicMaterial({ map: softTex.tex, color: 0xffb020, transparent: true, opacity: 0.2, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
+          glow.rotation.x = -1.5708; glow.position.set(0, 0.016, 0.85); glow.visible = false; g.add(glow);
+          const sp = new Float32Array(12), sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(sp, 3));
+          smoke = new THREE.Points(sg, new THREE.PointsMaterial({ map: softTex.tex, color: 0x8f9693, size: 0.22, transparent: true, opacity: 0.28, depthWrite: false, sizeAttenuation: true })); smoke.frustumCulled = false; smoke.visible = false; g.add(smoke);
+        } else {
+          part(bx, mDark, 0, 0.92, -0.05, 0.56, 0.24, 0.5); part(cy, mDark, 0.22, 1.12, -0.2, 0.05, 0.3, 0.05); part(bx, mDark, 0, 0.52, 0.355, 0.5, 0.36, 0.02); part(bx, mBg, 0, 0.46, 0.368, 0.4, 0.07, 0.01);
+        }
         const bar = part(bx, new THREE.MeshBasicMaterial({ color: 0xffb020 }), -0.2, 0.46, 0.376, 0.001, 0.05, 0.01);
-        const lamp = part(bx, new THREE.MeshBasicMaterial({ color: 0xff2a1a }), -0.2, 1.1, -0.22, 0.08, 0.4, 0.08);       // the pillar of light on top: red, then taller and amber while it is run, green when it runs (seen from every side and from far)
-        scene.add(g); gens.push({ g: g, bar: bar, lamp: lamp, x: 0, z: 0 });
+        const lamp = part(bx, new THREE.MeshBasicMaterial({ color: 0xff2a1a }), -0.2, 1.1, -0.22, 0.08, 0.4, 0.08);       // the pillar of light on top: red, then taller and amber while it is run, green when it runs (seen from every side and from far away)
+        scene.add(g); gens.push({ g: g, bar: bar, lamp: lamp, x: 0, z: 0, eng: eng, fan: fan, dyn: dyn, glow: glow, smoke: smoke, det: det, fa: 0 });
       }
     })();
     function genDone(i) { return (G.mask >> i & 1) === 1; }
@@ -11625,6 +11833,37 @@ function makeVote(env) {
         o.bar.material.color.setHex(genDone(i) ? 0x44e06a : 0xffb020);
         o.lamp.scale.y = 0.4 + 0.6 * f; o.lamp.position.y = 1.04 + o.lamp.scale.y / 2;
         o.lamp.material.color.setHex(genDone(i) ? 0x44e06a : (G.p[i] > 0 ? (Math.sin(t * 14) > 0 ? 0xffb020 : 0x7a4a08) : 0xff2a1a));
+        if (o.dyn) genAnim(o, i, dt, t, f);
+      }
+    }
+    // the moving parts: the engine shakes (more while it runs), the fan turns, the needles swing, the lights flicker, a little smoke while it runs, a glow on the floor. (None of it is looked at from far away.)
+    const gaV = new THREE.Vector3();
+    function genAnim(o, i, dt, t, f) {
+      const dx = o.x - rig.position.x, dz = o.z - rig.position.z;
+      const near = dx * dx + dz * dz < 1600;
+      const done = genDone(i), run = done ? 1 : (G.p[i] > 0 ? 0.55 : 0);
+      o.glow.visible = near && run > 0; o.smoke.visible = near && run > 0;
+      if (!near) return;
+      const a = 0.0012 + 0.0042 * run;
+      o.eng.position.set(Math.sin(t * 61 + i * 2) * a, Math.sin(t * 47 + i) * a * 0.8, Math.sin(t * 53 + i * 3) * a * 0.6);
+      o.fa += dt * (done ? 17 : run > 0 ? 9 : 1.3 + 0.6 * Math.sin(t * 0.7 + i)); o.fan.rotation.x = o.fa;
+      const g = o.dyn.geometry, pos = g.attributes.position.array, base = g.userData.base, col = g.attributes.color.array, det = o.det;
+      for (let k = 0; k < 2; k++) {                                          // the needles: the first is the pressure (it shakes), the second the temperature (it climbs while it runs)
+        const r = det.nd[k], px = k ? 0.06 : -0.06, py = 0.595, ang = k ? -1.0 + (done ? 1.5 : f * 1.2) + Math.sin(t * 2.1 + i) * 0.04 : -1.0 + run * 1.7 + Math.sin(t * 38 + i) * 0.05 * (0.3 + run) + Math.sin(t * 1.7 + i * 2) * 0.1;
+        const cs = Math.cos(ang), sn = Math.sin(ang);
+        for (let v = r[0]; v < r[1]; v++) { const bxv = base[v * 3] - px, byv = base[v * 3 + 1] - py; pos[v * 3] = px + bxv * cs - byv * sn; pos[v * 3 + 1] = py + bxv * sn + byv * cs; }
+      }
+      const setLed = function (k, hex, b) { const r = det.led[k]; for (let v = r[0]; v < r[1]; v++) { col[v * 3] = ((hex >> 16) & 255) / 255 * b; col[v * 3 + 1] = ((hex >> 8) & 255) / 255 * b; col[v * 3 + 2] = (hex & 255) / 255 * b; } };
+      setLed(0, 0xffa020, Math.sin(t * 3.1 + i) > -0.3 ? 1 : 0.15);                                                   // power
+      setLed(1, done ? 0x30ff60 : run > 0 ? 0xffb020 : 0xff2a1a, done ? 1 : run > 0 ? (Math.sin(t * 12) > 0 ? 1 : 0.3) : (Math.sin(t * 23 + i * 5) * Math.sin(t * 7.3 + i) > -0.3 ? 1 : 0.2));      // status (it flickers while nothing runs)
+      setLed(2, 0xff2a1a, !done && Math.sin(t * 1.3 + i * 2.1) > 0.9 ? 1 : 0.12);                                      // fault
+      setLed(3, 0xfff0b0, Math.sin(t * 9.3 + i * 4) * Math.sin(t * 3.7 + i) > 0.86 ? 1 : 0);                           // the loose wire sparks now and then
+      g.attributes.position.needsUpdate = true; g.attributes.color.needsUpdate = true;
+      if (run > 0) {
+        const sp = o.smoke.geometry.attributes.position.array;
+        for (let k = 0; k < 4; k++) { const ph = (t * 0.55 + k / 4 + i * 0.13) % 1; sp[k * 3] = 0.22 + ph * 0.22 + Math.sin(ph * 6 + k) * 0.03; sp[k * 3 + 1] = 1.33 + ph * 0.75; sp[k * 3 + 2] = -0.2 + Math.sin(ph * 5 + k * 2) * 0.03; }
+        o.smoke.geometry.attributes.position.needsUpdate = true; o.smoke.material.opacity = 0.12 + 0.2 * run * (0.8 + 0.2 * Math.sin(t * 5 + i));
+        o.glow.material.color.setHex(done ? 0x44e06a : 0xffb020); o.glow.material.opacity = (0.1 + 0.16 * Math.max(f, run * 0.4)) * (0.88 + 0.12 * Math.sin(t * 17 + i * 3));
       }
     }
 
@@ -12252,6 +12491,7 @@ function makeVote(env) {
     }
     let n = 0;
     disp.set(0, 0, 0);
+    rigPrev.copy(rig.position);
     for (let i = 0; i < hands.length; i++) {
       const h = hands[i];
       const g = h.grip;
@@ -12283,17 +12523,19 @@ function makeVote(env) {
       updateArm(h, vHand);
       dHand.copy(vHand).sub(h.prev);
       h.prev.copy(vHand);
-      if (!h.has) { h.has = true; continue; }
+      if (!h.has) { h.has = true; h.world.copy(vHand).add(rig.position); continue; }
       wHand.copy(vHand).add(rig.position);
+      handPrev.copy(h.world);
+      const hOk = handPrev.distanceTo(wHand) < 2;                                  // (a paw that seems to have moved 2 m in one step was lost and found again, or the body was moved: no history then)
       h.world.copy(wHand);
-      if (pushOut(wHand, HAND_R * Mon.k, tmpCorr)) {
+      if (pushOut(wHand, HAND_R * Mon.k, tmpCorr, hOk ? handPrev : null)) {
         // hand is in a surface: pin it there and move the body the opposite way
         if (!h.touch && h.air > 0.15 && Mon.mon && !Hold.active && !Rag.state && tmpCorr.y > 0.5 * (tmpCorr.length() || 1)) {      // a monster's paw landing on the ground after being in the air: a thump, heavier the harder it lands
           const hit = dHand.length() / Math.max(dt, 0.001);
           if (hit > 0.7) Steps.foot(Math.min(1, 0.5 + 0.12 * hit), h.i ? 1 : 0);
         }
         wHand.sub(dHand);
-        pushOut(wHand, HAND_R * Mon.k, tmpCorr);
+        pushOut(wHand, HAND_R * Mon.k, tmpCorr, hOk ? handPrev : null);
         disp.x += -dHand.x + tmpCorr.x;
         disp.y += -dHand.y + tmpCorr.y;
         disp.z += -dHand.z + tmpCorr.z;
@@ -12330,11 +12572,14 @@ function makeVote(env) {
     // body: feet, chest and head keep you out of the scenery and standing on things
     vrGrounded = false;
     const KK = Mon.k;
+    const refY = rigPrev.y + floorY + 0.05;
+    const bOk = rigPrev.distanceTo(rig.position) < 2.5;                              // (no history for a teleport or a ride in the lift)
     const spheres = [[floorY + 0.25 * KK, 0.25 * KK, true], [headL.y - 0.24, 0.12 * KK, false], [headL.y, 0.15 * KK, false]];
     for (let i = 0; i < spheres.length; i++) {
       const s = spheres[i];
       tmpP.set(rig.position.x + headL.x, rig.position.y + s[0], rig.position.z + headL.z);
-      if (pushOut(tmpP, s[1], tmpCorr)) {
+      fromP.set(rigPrev.x + headL.x, rigPrev.y + s[0], rigPrev.z + headL.z);
+      if (pushOut(tmpP, s[1], tmpCorr, bOk ? fromP : null, refY)) {
         rig.position.add(tmpCorr);
         if (s[2] && tmpCorr.y > 0.0005) { vrGrounded = true; if (vel.y < 0) vel.y = 0; }
         slideVel(tmpCorr);
@@ -12359,10 +12604,12 @@ function makeVote(env) {
       const q = bp[i];
       q[3] *= Mon.k;
       tmpP.set(rig.position.x + q[0], rig.position.y + q[1], rig.position.z + q[2]);
-      if (pushOut(tmpP, q[3], tmpCorr)) {
+      fromP.set(rigPrev.x + q[0], rigPrev.y + q[1], rigPrev.z + q[2]);
+      if (pushOut(tmpP, q[3], tmpCorr, bOk ? fromP : null, refY)) {
         // never lift you: with the hands down at the floor the elbows bend below them, and an upward push
         // from those would hold your hands off the ground
         if (tmpCorr.y > 0) tmpCorr.y = 0;
+        else if (tmpP.y < rig.position.y + floorY + 0.35 * Mon.k) tmpCorr.y = 0;           // (an arm hanging down at the floor and a deck under it must not push the body down through the deck it stands on)
         if (tmpCorr.lengthSq() < 1e-10) continue;
         rig.position.add(tmpCorr);
         slideVel(tmpCorr);
