@@ -383,3 +383,7 @@ The spike on the right arm followed the controller's grip, which on a Quest cont
 Now the spike follows the controller's pointing ray, measured on the controller itself every frame, and it stops at the floor and at anything solid in its way (it is drawn shorter there and grows back to full length when the way is clear). On a computer nothing changes except that it no longer goes through the floor.
 
 Both of the Stalker's hands are spikes now, the same size (the left one used to be a human hand).
+
+## The Stalker's spike is solid (v81)
+
+In the headset the Stalker's hands and spikes now push you out of walls and objects along their whole length (a ball every 15 cm, plus one around the hand), the way your arms already did, so a spike can no longer stick through a wall. A paw that is touching something (climbing, standing on the ground) switches its own spike hitbox off so it does not fight your grip.

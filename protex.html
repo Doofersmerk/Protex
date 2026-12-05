@@ -5390,6 +5390,7 @@ window.PX_LOAD = (function () {
         let L = cut;
         if (u.spL !== undefined && cut > u.spL) L = Math.min(cut, u.spL + Math.max(0, now - (u.spT || now)) * 2.5 * full);
         u.spL = L; u.spT = now;
+        (u.spW || (u.spW = new THREE.Vector3())).copy(w); (u.spV || (u.spV = new THREE.Vector3())).copy(spD); u.spF = full;       // (for the spike's hitbox)
         placeLimb(u.spkMesh, w, spB.copy(w).addScaledVector(spD, L), 0.02 * K);
       }
     }
@@ -12216,6 +12217,11 @@ function makeVote(env) {
       bp.push([(s.x + e.x) / 2, (s.y + e.y) / 2, (s.z + e.z) / 2, 0.05]);          // upper arm
       bp.push([e.x, e.y, e.z, 0.05]);                                              // elbow
       bp.push([e.x * 0.65 + w.x * 0.35, e.y * 0.65 + w.y * 0.35, e.z * 0.65 + w.z * 0.35, 0.045]); // forearm
+      const sk = h.arm.userData;                                                   // the stalker's spike: the hand and the whole spike are solid too (not while the paw holds on to or touches something)
+      if (sk.spkMesh && sk.spkMesh.visible && sk.spW && !h.touch) {
+        bp.push([h.mesh.position.x, h.mesh.position.y, h.mesh.position.z, 0.06]);                                   // the hand
+        for (let t = 0.12; t <= sk.spF + 1e-3; t += 0.15) bp.push([sk.spW.x + sk.spV.x * t, sk.spW.y + sk.spV.y * t, sk.spW.z + sk.spV.z * t, 0.03]);   // the spike, a ball every 15 cm
+      }
     }
     for (let i = 0; i < bp.length; i++) {
       const q = bp[i];
