@@ -384,12 +384,16 @@ Now the spike follows the controller's pointing ray, measured on the controller 
 
 Both of the Stalker's hands are spikes now, the same size (the left one used to be a human hand).
 
-## The Stalker's spike is solid (v81)
+## The Stalker's spike does not move you (v81, taken back)
 
-In the headset the Stalker's hands and spikes now push you out of walls and objects along their whole length (a ball every 15 cm, plus one around the hand), the way your arms already did, so a spike can no longer stick through a wall. A paw that is touching something (climbing, standing on the ground) switches its own spike hitbox off so it does not fight your grip.
+For a short while the Stalker's hands and spikes pushed the player out of walls in the headset, like the arms do. With a spike a metre long that moved the player about, made the player vibrate and could push the player out of the map, so it is out again. The spike is still kept out of floors and walls the other way: it is drawn shorter where it would go through one (see v79).
 
 ## The Stalker pierces and cannot grab (v82)
 
 The Stalker can no longer grab: no fox, and no severed piece, in a headset or on a computer (G does nothing for it).
 
 Its spikes pierce instead. In a headset, hold grip and trigger and thrust a spike along its own length: a fox anywhere along the spike is hit, not just one next to the hand. A hit from a Stalker kills the fox at once (the same as a fifth punch: the fox is down for 5 seconds and comes back at the spawn). Other monsters still need five punches.
+
+## Stuck on the spike (v83)
+
+A fox pierced by a Stalker's spike dies at once as before, but now its body hangs on the spike (about half way along it) and it cannot come back until the Stalker pushes it off: thrust the other spike at the stuck fox (or click with the other paw on a computer) and it falls free, and its 5 seconds begin. The same spike cannot push it off, and the Stalker cannot pierce another fox while one is stuck. A phantom teleport also shakes it off. While a fox is stuck its respawn clock waits.

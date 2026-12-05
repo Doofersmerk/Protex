@@ -323,7 +323,7 @@ window.PX_LOAD = (function () {
   const OFFICIAL = /[?&]official\b/.test(location.search);       // the official game: VR only, no keyboard and no computer mode
   if (OFFICIAL) document.documentElement.classList.add('official');
   // Restrained: a monster is holding you. While active you cannot move, sprint or change form; your head is pulled to (tx, ty, tz), the holder's paw. (See Grab.)
-  const Hold = { active: false, by: 0, tx: 0, ty: 0, tz: 0 };
+  const Hold = { active: false, stk: false, by: 0, tx: 0, ty: 0, tz: 0 };       // (stk: the holder is a stalker and this is its spike)
   // Punched by a monster: state 1 = knocked out (ragdoll) for 3 s, 2 = dead (5 punches) until the respawn. While it is not 0 you cannot move, sprint, jump or change form. (See Punch.)
   const Rag = { state: 0, t: 0, hits: 0, f: 0, hitT: 0, cool: 0, max: 5 };
   const GRAV = 9.8;
@@ -10233,6 +10233,7 @@ window.PX_LOAD = (function () {
     const thrSeen = {}, punSeen = {}, hitSeen = {}, healSeen = {};    // the last throw / punch / thrown-body hit number seen from each player
     let limpT = 0;                                     // seconds left in which we are a limp thrown body (the others see us go ragdoll)
     let flyT = 0, tHit = null, tHitNo = 0;             // flyT: seconds left in which we are a thrown body that can hit someone; tHit: a hit being told to everyone for 0.8 s: { seq, id, t }
+    const spkP = new V3();                             // where on a stalker's spike a pierced fox hangs
     const THROW_V = 8, THROW_UP = 2.6;                 // m/s along where the monster faces, and a little lift (at 1.0x)
     const HOLD_FAR = 12, HOLD_LOST = 2;                // m: how far the paw may be drawn from you on your screen and still hold you; s: how long the monster keeps a fox that does not come to the paw
     let powStep = 3;                                   // throw power: 0..10 = 0.7x..1.7x (3 = 1.0x). It travels in the throw number: thr = 90 x step + number (1..89)
@@ -10322,6 +10323,11 @@ window.PX_LOAD = (function () {
       slotOf: slotOf,
       handOf: handBySlot,
       release: release,
+      // a stalker's spike has pierced this fox: it hangs on that spike until the other spike pushes it off
+      pierce: function (slot, t) {
+        if (!Mon.mon || hold || Hold.active || !Monsters.isStalker() || !t || t.kind !== 'p') return false;
+        grab(slot, t); hold.spike = true; return true;
+      },
       // desktop: the paw has reached the fox it was aimed at
       grabKey: function (key, slot) {
         if (!Mon.mon || hold || Hold.active || Carry.has(slot) || Monsters.isStalker()) return false;
@@ -10385,10 +10391,12 @@ window.PX_LOAD = (function () {
         if (hold) {
           const h = handBySlot(hold.hand);
           if (!Mon.mon || br !== lastBR || !h || Hold.active) release();       // changing back, going to / leaving the Backrooms, or being grabbed yourself lets go
-          else if (!byKey(hold.key)) release();                                // the fox left, or turned into a monster
+          else if (hold.spike ? (!Monsters.isStalker() || !MP.Avatars.info(hold.id)) : !byKey(hold.key)) release();      // the fox left, or turned into a monster (a fox stuck on a spike is dead, so it is not in the list: it only has to be there)
           else if (hold.kind === 'b') { mh.copy(h.mesh.position).add(rig.position); if (Bots.carry(hold.bot, mh) > 1.7 * Mon.k * rageM()) release(); }   // (the fox cannot be dragged through a wall: pull it too far round a corner and it slips out of the paw)
           else if (hold.kind === 'p') {
-            mh.copy(h.mesh.position).add(rig.position); MP.Avatars.pin(hold.id, mh.x, mh.y, mh.z);
+            mh.copy(h.mesh.position).add(rig.position);
+            if (hold.spike) { const su = h.arm.userData; if (su.spW) mh.copy(su.spW).addScaledVector(su.spV, 0.55 * su.spF).add(rig.position); }       // (on a spike: half way along it)
+            MP.Avatars.pin(hold.id, mh.x, mh.y, mh.z);
             // a hold that the other screen has not taken up (the player never came to the paw: where he really is, from his own newest pose, stays far from it) is let go after a moment, so nobody is left holding a picture of a player who is running about
             const lp = MP.Avatars.latest(hold.id);
             if (lp && Math.hypot(lp.x - mh.x, lp.y - mh.y, lp.z - mh.z) > HOLD_FAR) { const now = performance.now() / 1000; if (!hold.far) hold.far = now; else if (now - hold.far > HOLD_LOST) release(); } else hold.far = 0;
@@ -10410,18 +10418,21 @@ window.PX_LOAD = (function () {
           if (!holder.hp) holder = null;
         }
         if (holder && (holder.rk || holder.all)) Rip.hitMe(holder);       // something torn off us (it still holds us, unless it was the head: that kills us and the next line lets go)
-        if (Rag.state === 2) holder = null;               // dead: nobody holds us (a knocked-out fox can be held: it hangs limp from the paw)
+        if (Rag.state === 2 && !(holder && holder.av.stk)) holder = null;               // dead: nobody holds us (a knocked-out fox can be held: it hangs limp from the paw)
         if (holder && holder.thr) {                       // the holder is throwing us (every throw has its own number)
           if (thrSeen[holder.id] !== holder.thr) { thrSeen[holder.id] = holder.thr; if (Hold.active) throwMe(holder); }
           holder = null;
         }
         if (holder) {
           const hm = holder.av.hs[holder.hand];
-          const p = hm && hm.mesh.visible ? hm.mesh.position : holder.av.head.position;
+          let p = hm && hm.mesh.visible ? hm.mesh.position : holder.av.head.position;
+          const su = holder.av.stk && hm && hm.arm ? hm.arm.userData : null;
+          if (su && su.spW) p = spkP.copy(su.spW).addScaledVector(su.spV, 0.55 * su.spF);                         // hanging on a stalker's spike
           headLocal(headL);
           tmp.set(rig.position.x + headL.x, rig.position.y + headL.y, rig.position.z + headL.z);
           if (tmp.distanceTo(p) < HOLD_FAR) { on = true; Hold.tx = p.x; Hold.ty = p.y; Hold.tz = p.z; Hold.by = holder.id; }   // (a holder that teleported away lets go. Every screen draws the others about a quarter of a second late, so on a running fox's screen the paw can still be a few metres off when the hold begins: he is pulled in from there)
         }
+        Hold.stk = !!(on && holder && holder.av.stk);
         if (on && !Hold.active) { Hold.active = true; hands.forEach(function (h) { Elevator.buzz(h); }); }
         else if (!on && Hold.active) { Hold.active = false; Hold.by = 0; }
       },
@@ -10475,6 +10486,17 @@ window.PX_LOAD = (function () {
         if (!Mon.mon || Hold.active || Rag.state) return null;
         const held = Grab.holding();
         if (held && held.hand === hand) return null;                       // the paw that holds someone is busy
+        if (held && held.spike) {                                           // a fox is stuck on a spike: the other spike pushes it off
+          const hv = MP.Avatars.info(held.id);
+          if (!hv) return null;
+          const hc = hv.av.head.position;
+          let t = rs(o, d, hc, 0.5, reach); tmp.copy(hc); tmp.y -= 0.28; const t2 = rs(o, d, tmp, 0.5, reach);
+          if (t < 0 || (t2 >= 0 && t2 < t)) t = t2;
+          if (t < 0) return null;
+          const hk = held.key, hid = held.id; Grab.release(); Ambience.thud(0.9);
+          const hh2 = hObj || hands[hand]; if (hh2) Elevator.buzz(hh2);
+          return { kind: 'p', id: hid, key: hk };
+        }
         const l = held ? [] : Grab.punchTargets();
         let best = null, bt = reach;
         if (held) {                                                         // the other paw punches the fox that is held (it has to be close enough)
@@ -10491,7 +10513,7 @@ window.PX_LOAD = (function () {
         if (!best) return null;
         const hl = Math.hypot(d.x, d.z) || 1;
         if (best.kind === 'b') { if (!Bots.hit(best.bot, d.x / hl, d.z / hl, !!held)) return null; }
-        else { punNo = punNo % 400 + 1; pun = { seq: punNo, id: best.id, hand: hand, t: 0.7 }; }
+        else { punNo = punNo % 400 + 1; pun = { seq: punNo, id: best.id, hand: hand, t: 0.7 }; if (Monsters.isStalker()) Grab.pierce(hand, best); }       // (a stalker's spike: the fox is stuck on it)
         Ambience.thud(0.9);
         const hh = hObj || hands[hand]; if (hh) Elevator.buzz(hh);
         return best;
@@ -10566,7 +10588,7 @@ window.PX_LOAD = (function () {
         if (pun) { pun.t -= dt; if (pun.t <= 0) pun = null; }
         if (Rag.state === 2) { if (!Rag.c5) { Rag.c5 = 1; if (Hall.dying() && Rag.t > 5) Rag.t = 5; } } else Rag.c5 = 0;   // dead in a round: lobby after 5 s
         if (Rag.state) {
-          Rag.t -= dt;
+          if (!(Rag.state === 2 && Hold.active && Hold.stk)) Rag.t -= dt;            // (stuck on a stalker's spike: the clock waits until it is pushed off)
           if (Rag.t <= 0) {
             let hr = 0;
             if (Rag.state === 2) { hr = Hall.onDeath(); if (!hr) { Backrooms.reset(); Factory.reset(); Poolrooms.reset(); restart(); } if (hr !== 1) { Rag.hits = 0; Rip.reset(); } }      // dead: back at the spawn, whole again (in a round: back in the fight, or out until the round ends)
@@ -12230,11 +12252,6 @@ function makeVote(env) {
       bp.push([(s.x + e.x) / 2, (s.y + e.y) / 2, (s.z + e.z) / 2, 0.05]);          // upper arm
       bp.push([e.x, e.y, e.z, 0.05]);                                              // elbow
       bp.push([e.x * 0.65 + w.x * 0.35, e.y * 0.65 + w.y * 0.35, e.z * 0.65 + w.z * 0.35, 0.045]); // forearm
-      const sk = h.arm.userData;                                                   // the stalker's spike: the hand and the whole spike are solid too (not while the paw holds on to or touches something)
-      if (sk.spkMesh && sk.spkMesh.visible && sk.spW && !h.touch) {
-        bp.push([h.mesh.position.x, h.mesh.position.y, h.mesh.position.z, 0.06]);                                   // the hand
-        for (let t = 0.12; t <= sk.spF + 1e-3; t += 0.15) bp.push([sk.spW.x + sk.spV.x * t, sk.spW.y + sk.spV.y * t, sk.spW.z + sk.spV.z * t, 0.03]);   // the spike, a ball every 15 cm
-      }
     }
     for (let i = 0; i < bp.length; i++) {
       const q = bp[i];
