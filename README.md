@@ -375,3 +375,11 @@ Monsters, objectives and doors are not synced between players yet (the elevator 
 Every screen draws the other players about a quarter of a second behind where they really are. When a fox and a monster both run, the monster could grab a fox that the fox's own screen thought was several metres away. The fox's screen then refused the hold, so he kept running while the monster saw him in its paw, and when the monster let go he jumped back to where he really was.
 
 Now a fox is held when the paw is drawn up to 12 m from him on his own screen, and he is pulled in from there. If a hold is never taken up (the fox really stays more than 12 m from the paw), the monster lets go after 2 seconds, so nobody keeps holding a picture of a player who is running about.
+
+## The Stalker's spike (v79)
+
+The spike on the right arm followed the controller's grip, which on a Quest controller points well above where you point, so held normally it stuck up or sideways. It also went straight through floors and walls (a metre long, a long way under the floor when the arm hangs low).
+
+Now the spike follows the controller's pointing ray, measured on the controller itself every frame, and it stops at the floor and at anything solid in its way (it is drawn shorter there and grows back to full length when the way is clear). On a computer nothing changes except that it no longer goes through the floor.
+
+Both of the Stalker's hands are spikes now, the same size (the left one used to be a human hand).

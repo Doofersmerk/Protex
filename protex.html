@@ -5357,6 +5357,25 @@ window.PX_LOAD = (function () {
       }
       setHand(hnd, mode);
     }
+    // where the pointing ray lies against the grip (measured on the controller, in the grip's own frame), and where the arm is in the world (ox, oy, oz: what to add to its position; fy: the floor under it)
+    const aimOff = new THREE.Quaternion(), aimTmp = new THREE.Quaternion(), env = { ox: 0, oy: 0, oz: 0, fy: -1e9 };
+    function aimFrom(gq, cq) { aimTmp.copy(gq).invert().multiply(cq); if (Math.abs(aimTmp.w) > 0.7) aimOff.copy(aimTmp); }       // (a sane difference only: under about 90 degrees)
+    function at(ox, oy, oz, fy) { env.ox = ox; env.oy = oy; env.oz = oz; env.fy = fy; }
+    // how far from o (in the arm's own frame) along d (a unit vector) a spike of length len reaches before it meets the floor or a solid box
+    function reach(o, d, len) {
+      const ox = o.x + env.ox, oy = o.y + env.oy, oz = o.z + env.oz;
+      let L = len;
+      if (d.y < -1e-4) { const t = (env.fy + 0.02 - oy) / d.y; if (t < L) L = Math.max(0.02, t); }
+      for (let i = 0; i < solids.length; i++) {
+        const b = solids[i];
+        let t0 = 0, t1 = L, hit = true;
+        if (Math.abs(d.x) < 1e-6) { if (ox < b.x0 || ox > b.x1) continue; } else { let ta = (b.x0 - ox) / d.x, tb = (b.x1 - ox) / d.x; if (ta > tb) { const q = ta; ta = tb; tb = q; } if (ta > t0) t0 = ta; if (tb < t1) t1 = tb; if (t0 > t1) continue; }
+        if (Math.abs(d.y) < 1e-6) { if (oy < b.y0 || oy > b.y1) continue; } else { let ta = (b.y0 - oy) / d.y, tb = (b.y1 - oy) / d.y; if (ta > tb) { const q = ta; ta = tb; tb = q; } if (ta > t0) t0 = ta; if (tb < t1) t1 = tb; if (t0 > t1) continue; }
+        if (Math.abs(d.z) < 1e-6) { if (oz < b.z0 || oz > b.z1) continue; } else { let ta = (b.z0 - oz) / d.z, tb = (b.z1 - oz) / d.z; if (ta > tb) { const q = ta; ta = tb; tb = q; } if (ta > t0) t0 = ta; if (tb < t1) t1 = tb; if (t0 > t1) continue; }
+        if (t0 > 1e-4 && hit) L = Math.max(0.02, t0 - 0.01);                                     // (a box the spike starts inside of is ignored)
+      }
+      return L;
+    }
     // the joints, the cuff at the wrist and the spike, put where layArm has just put the arm (K: the body size); the spike is as long as the arm
     function fit(u, a, e, w, K, q) {
       const r = 0.05 * K * SF;
@@ -5364,7 +5383,15 @@ window.PX_LOAD = (function () {
       spA.copy(w).sub(e); const fl = spA.length() || 1e-3; spA.multiplyScalar(1 / fl);
       placeLimb(u.cuff, spB.copy(w).addScaledVector(spA, -0.1), spC.copy(w).addScaledVector(spA, 0.012), r * 1.32);
       // the spike points the way the paw does (the controller's forward, -z), so it points forward when the controller is held normally; with no paw given it carries on from the forearm
-      if (u.spkMesh && u.spkMesh.visible) placeLimb(u.spkMesh, w, spB.copy(w).addScaledVector(q ? spD.set(0, 0, -1).applyQuaternion(spQ.copy(q).normalize()) : spA, a.distanceTo(e) + fl), 0.02 * K);
+      // (now it follows where the controller points, and it stops at the floor and at walls: it is drawn shorter when it would go through one, and grows back to its length quickly)
+      if (u.spkMesh && u.spkMesh.visible) {
+        if (q) spD.set(0, 0, -1).applyQuaternion(aimOff).applyQuaternion(spQ.copy(q).normalize()); else spD.copy(spA);
+        const full = a.distanceTo(e) + fl, cut = reach(w, spD, full), now = performance.now() / 1000;
+        let L = cut;
+        if (u.spL !== undefined && cut > u.spL) L = Math.min(cut, u.spL + Math.max(0, now - (u.spT || now)) * 2.5 * full);
+        u.spL = L; u.spT = now;
+        placeLimb(u.spkMesh, w, spB.copy(w).addScaledVector(spD, L), 0.02 * K);
+      }
     }
     // the neck: black, narrower under the head and wider at the chest (on = the stalker's, off = back to the fox's)
     function neck(m, on) {
@@ -5378,7 +5405,7 @@ window.PX_LOAD = (function () {
       if (av.stkH) { av.stkH.visible = on; av.stkB.visible = on; }
       av.monH.visible = av.mon && !on;
       av.tbody.visible = !on; av.bib.visible = !on;
-      av.hs.forEach(function (h, i) { limb(h.mesh, h.arm, on ? (i === 0 ? 1 : 2) : 0); });
+      av.hs.forEach(function (h) { limb(h.mesh, h.arm, on ? 2 : 0); });
       neck(av.neck, on);
       if (on) av.hs.forEach(function (h) { h.mat.color.setHex(SKIN); h.mat.emissive.setHex(SKIN).multiplyScalar(0.3); });
     }
@@ -5392,7 +5419,7 @@ window.PX_LOAD = (function () {
       return { drop: drop, sy: Math.max(0.25, Math.min(1, (budget - drop) / (BOT * K))) };
     }
     return {
-      SKIN: SKIN, dark: dark, limb: limb, fit: fit, neck: neck, avatar: avatar, fillHead: fillHead, fillBody: fillBody, room: room,
+      SKIN: SKIN, dark: dark, limb: limb, fit: fit, at: at, aimFrom: aimFrom, reach: reach, aim: function () { return aimOff; }, neck: neck, avatar: avatar, fillHead: fillHead, fillBody: fillBody, room: room,
       drop: function (K) { return ND * Math.max(0, Math.min(1, (K - 1) / 0.5)); }                 // how far the body hangs lower than a fox's (it grows with the monster's size)
     };
   })();
@@ -5469,7 +5496,7 @@ window.PX_LOAD = (function () {
   // which paw is the human hand and which is the spike (the right one is mirrored: its scale is negative); checked every frame because the controllers say which side they are late
   function stalkerSync() {
     const stk = Mon.mon && Monsters.isStalker();
-    hands.forEach(function (h) { Stalker.limb(h.mesh, h.arm, stk ? (h.mesh.scale.x < 0 ? 2 : 1) : 0); });
+    hands.forEach(function (h) { Stalker.limb(h.mesh, h.arm, stk ? 2 : 0); });
   }
 
   // picking another survivor in the shop: new coat and head at once, and the ability starts over
@@ -6840,7 +6867,7 @@ window.PX_LOAD = (function () {
         else {
           let drp = 0, sy = 1;
           if (av.stk) {                                                         // a stalker: its body must fit between its head and the floor (see Stalker.room)
-            if (t - (av.gT === undefined ? -9 : av.gT) > 0.25) { av.gT = t; av.gy = groundUnder(s[0], s[1], s[2]); }
+            if (t - (av.gT === undefined ? -9 : av.gT) > 0.25) { av.gT = t; av.gy = groundUnder(s[0], s[1], s[2]); av.hs[0].gy = av.hs[1].gy = av.gy; }
             const r = Stalker.room(K, s[1] - av.gy);
             const ds = av.sT === undefined ? 1 : Math.min(1, 12 * Math.max(0, t - av.sT)); av.sT = t;           // (eased over about a tenth of a second, whatever the frame rate)
             if (av.sy === undefined) { av.sy = r.sy; av.dr = r.drop; } else { av.sy += (r.sy - av.sy) * ds; av.dr += (r.drop - av.dr) * ds; }
@@ -7017,6 +7044,7 @@ window.PX_LOAD = (function () {
       }
       if (limpE) { aS.copy(shL); aEl.lerp(limpE, limpW); }                                // a limp arm: the elbow is where the physics put it
       aWr.set(0, 0, 1).applyQuaternion(h.mesh.quaternion).multiplyScalar(0.06).add(H);
+      Stalker.at(0, 0, 0, h.gy === undefined ? -1e9 : h.gy);
       layArm(u, aS, aEl, aWr, K, h.mesh.quaternion);
     }
 
@@ -11861,6 +11889,7 @@ function makeVote(env) {
     // The wrist follows the paw's own orientation (not the forearm's), so when you tilt your hand down the
     // wrist stays attached to the back of the paw and the forearm bends to meet it.
     aWr.set(0, 0, 1).applyQuaternion(h.mesh.quaternion).multiplyScalar(0.06).add(H);
+    Stalker.at(rig.position.x, rig.position.y, rig.position.z, rig.position.y + groundOffset());
     layArm(u, aS, aEl, aWr, K, h.mesh.quaternion);
     h.arm.visible = true;
   }
@@ -12095,6 +12124,7 @@ function makeVote(env) {
       h.mesh.visible = true;
       h.mesh.position.copy(vHand);
       h.mesh.quaternion.copy(g.quaternion);
+      if (h.ctl.visible) Stalker.aimFrom(g.quaternion, h.ctl.quaternion);        // (where the controller points, against its grip: for the stalker's spike)
       h.mesh.scale.set(h.side === 'right' ? -1.05 * Mon.k : 1.05 * Mon.k, 1.05 * Mon.k, 1.05 * Mon.k);   // paw size (bigger as the monster)
       // finger curl from the controller: trigger = pointer, grip = pinky, face buttons / stick click = thumb
       {
