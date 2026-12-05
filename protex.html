@@ -6631,6 +6631,7 @@ window.PX_LOAD = (function () {
         },
         // the avatar of this player and its newest flags (for the monster's tearing)
         info: function (id) { const e = map.get(id); if (!e || !e.buf.length) return null; return { av: e.av, fl: e.buf[e.buf.length - 1].s[29] | 0 }; },
+        latest: function (id) { const e = map.get(id); if (!e || !e.buf.length) return null; const s = e.buf[e.buf.length - 1].s; return { x: s[0], y: s[1], z: s[2] }; },        // where the player really is (his newest pose, not the drawn one)
         count: function () { return map.size; },
         peek: function () { const out = []; map.forEach(function (e) { out.push({ name: e.av.name, color: e.av.color, shown: e.av.g.visible, head: { x: e.av.head.position.x, y: e.av.head.position.y, z: e.av.head.position.z }, lh: { x: e.av.hs[0].mesh.position.x, y: e.av.hs[0].mesh.position.y, z: e.av.hs[0].mesh.position.z }, lvis: e.av.hs[0].mesh.visible, rvis: e.av.hs[1].mesh.visible, yaw: e.av.body.rotation.y, mon: !!e.av.mon, k: e.av.k, buf: e.buf.length, fl: e.buf.length ? (e.buf[e.buf.length - 1].s[29] | 0) : 0, bx: e.av.body.rotation.x }); }); return out; },
         update: function (t) {
@@ -10204,6 +10205,7 @@ window.PX_LOAD = (function () {
     let limpT = 0;                                     // seconds left in which we are a limp thrown body (the others see us go ragdoll)
     let flyT = 0, tHit = null, tHitNo = 0;             // flyT: seconds left in which we are a thrown body that can hit someone; tHit: a hit being told to everyone for 0.8 s: { seq, id, t }
     const THROW_V = 8, THROW_UP = 2.6;                 // m/s along where the monster faces, and a little lift (at 1.0x)
+    const HOLD_FAR = 12, HOLD_LOST = 2;                // m: how far the paw may be drawn from you on your screen and still hold you; s: how long the monster keeps a fox that does not come to the paw
     let powStep = 3;                                   // throw power: 0..10 = 0.7x..1.7x (3 = 1.0x). It travels in the throw number: thr = 90 x step + number (1..89)
     const powOf = function (st) { return (7 + Math.max(0, Math.min(10, st | 0))) / 10; };
     let lastBR = false;
@@ -10356,7 +10358,12 @@ window.PX_LOAD = (function () {
           if (!Mon.mon || br !== lastBR || !h || Hold.active) release();       // changing back, going to / leaving the Backrooms, or being grabbed yourself lets go
           else if (!byKey(hold.key)) release();                                // the fox left, or turned into a monster
           else if (hold.kind === 'b') { mh.copy(h.mesh.position).add(rig.position); if (Bots.carry(hold.bot, mh) > 1.7 * Mon.k * rageM()) release(); }   // (the fox cannot be dragged through a wall: pull it too far round a corner and it slips out of the paw)
-          else if (hold.kind === 'p') { mh.copy(h.mesh.position).add(rig.position); MP.Avatars.pin(hold.id, mh.x, mh.y, mh.z); }
+          else if (hold.kind === 'p') {
+            mh.copy(h.mesh.position).add(rig.position); MP.Avatars.pin(hold.id, mh.x, mh.y, mh.z);
+            // a hold that the other screen has not taken up (the player never came to the paw: where he really is, from his own newest pose, stays far from it) is let go after a moment, so nobody is left holding a picture of a player who is running about
+            const lp = MP.Avatars.latest(hold.id);
+            if (lp && Math.hypot(lp.x - mh.x, lp.y - mh.y, lp.z - mh.z) > HOLD_FAR) { const now = performance.now() / 1000; if (!hold.far) hold.far = now; else if (now - hold.far > HOLD_LOST) release(); } else hold.far = 0;
+          }
         }
         lastBR = br;
         let on = false, holder = null;
@@ -10384,7 +10391,7 @@ window.PX_LOAD = (function () {
           const p = hm && hm.mesh.visible ? hm.mesh.position : holder.av.head.position;
           headLocal(headL);
           tmp.set(rig.position.x + headL.x, rig.position.y + headL.y, rig.position.z + headL.z);
-          if (tmp.distanceTo(p) < 4) { on = true; Hold.tx = p.x; Hold.ty = p.y; Hold.tz = p.z; Hold.by = holder.id; }   // (a holder that teleported away lets go)
+          if (tmp.distanceTo(p) < HOLD_FAR) { on = true; Hold.tx = p.x; Hold.ty = p.y; Hold.tz = p.z; Hold.by = holder.id; }   // (a holder that teleported away lets go. Every screen draws the others about a quarter of a second late, so on a running fox's screen the paw can still be a few metres off when the hold begins: he is pulled in from there)
         }
         if (on && !Hold.active) { Hold.active = true; hands.forEach(function (h) { Elevator.buzz(h); }); }
         else if (!on && Hold.active) { Hold.active = false; Hold.by = 0; }

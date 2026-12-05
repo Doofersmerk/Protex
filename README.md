@@ -369,3 +369,9 @@ Monsters, objectives and doors are not synced between players yet (the elevator 
 - **The spike points where the paw points.** The right arm's spike used to carry on from the forearm, which at rest points up and down. It now points the way the paw does (the controller's forward), so holding the controller normally points it straight ahead. It is the same on every screen, because it follows the paw's pose.
 - Tuning: `BOT`, `DROP_MIN` and `GAP` in `Stalker.room` (`protex.html`).
 - Test: `pw_stalker_vr.js` (the body against the floor at the headset's height and at a computer's, looking in several directions, the spike against the paw, and a friend's view of both).
+
+## Grabbing a running player (v78)
+
+Every screen draws the other players about a quarter of a second behind where they really are. When a fox and a monster both run, the monster could grab a fox that the fox's own screen thought was several metres away. The fox's screen then refused the hold, so he kept running while the monster saw him in its paw, and when the monster let go he jumped back to where he really was.
+
+Now a fox is held when the paw is drawn up to 12 m from him on his own screen, and he is pulled in from there. If a hold is never taken up (the fox really stays more than 12 m from the paw), the monster lets go after 2 seconds, so nobody keeps holding a picture of a player who is running about.
