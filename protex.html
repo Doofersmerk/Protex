@@ -5204,7 +5204,7 @@ window.PX_LOAD = (function () {
       };
       return KIT;
     }
-    const spA = new THREE.Vector3(), spB = new THREE.Vector3(), spC = new THREE.Vector3();
+    const spA = new THREE.Vector3(), spB = new THREE.Vector3(), spC = new THREE.Vector3(), spD = new THREE.Vector3(), spQ = new THREE.Quaternion();
     function el(g, mat, sx, sy, sz, x, y, z) { const m = ball(1, mat); m.scale.set(sx, sy, sz); m.position.set(x, y, z); g.add(m); return m; }
     function cone(g, mat, r, len, x, y, z, rx, rz) { const m = new THREE.Mesh(new THREE.ConeGeometry(r, len, 6), mat); m.position.set(x, y, z); m.rotation.set(rx || 0, 0, rz || 0); g.add(m); return m; }
     // the body (the frame of the fox torso: the group sits so that the shoulder joints are at its top; no legs): ribcage, cord belt, thin black waist, ragged black shorts
@@ -5358,12 +5358,13 @@ window.PX_LOAD = (function () {
       setHand(hnd, mode);
     }
     // the joints, the cuff at the wrist and the spike, put where layArm has just put the arm (K: the body size); the spike is as long as the arm
-    function fit(u, a, e, w, K) {
+    function fit(u, a, e, w, K, q) {
       const r = 0.05 * K * SF;
       u.shoulder.scale.setScalar(0.066 * K * SF * 1.3); u.elbow.scale.setScalar(r * 1.45); u.wrist.scale.setScalar(r * 0.9);
       spA.copy(w).sub(e); const fl = spA.length() || 1e-3; spA.multiplyScalar(1 / fl);
       placeLimb(u.cuff, spB.copy(w).addScaledVector(spA, -0.1), spC.copy(w).addScaledVector(spA, 0.012), r * 1.32);
-      if (u.spkMesh && u.spkMesh.visible) placeLimb(u.spkMesh, w, spB.copy(w).addScaledVector(spA, a.distanceTo(e) + fl), 0.02 * K);
+      // the spike points the way the paw does (the controller's forward, -z), so it points forward when the controller is held normally; with no paw given it carries on from the forearm
+      if (u.spkMesh && u.spkMesh.visible) placeLimb(u.spkMesh, w, spB.copy(w).addScaledVector(q ? spD.set(0, 0, -1).applyQuaternion(spQ.copy(q).normalize()) : spA, a.distanceTo(e) + fl), 0.02 * K);
     }
     // the neck: black, narrower under the head and wider at the chest (on = the stalker's, off = back to the fox's)
     function neck(m, on) {
@@ -5381,8 +5382,17 @@ window.PX_LOAD = (function () {
       neck(av.neck, on);
       if (on) av.hs.forEach(function (h) { h.mat.color.setHex(SKIN); h.mat.emissive.setHex(SKIN).multiplyScalar(0.3); });
     }
+    // the body must fit between the head and the floor: in the headset the head is only 0.68 m up. BOT: how far the lowest spike of the body hangs below its top, per unit of size; DROP_MIN: the least the body hangs below the head
+    const BOT = 0.51, DROP_MIN = 0.12, GAP = 0.06;
+    function room(K, headAbove) {
+      const d0 = ND * Math.max(0, Math.min(1, (K - 1) / 0.5));
+      const budget = headAbove - 0.12 - GAP;                                   // from the top of the body (0.12 under the head) down to 6 cm above the floor
+      if (d0 + BOT * K <= budget) return { drop: d0, sy: 1 };
+      const drop = Math.min(d0, DROP_MIN);
+      return { drop: drop, sy: Math.max(0.25, Math.min(1, (budget - drop) / (BOT * K))) };
+    }
     return {
-      SKIN: SKIN, dark: dark, limb: limb, fit: fit, neck: neck, avatar: avatar, fillHead: fillHead, fillBody: fillBody,
+      SKIN: SKIN, dark: dark, limb: limb, fit: fit, neck: neck, avatar: avatar, fillHead: fillHead, fillBody: fillBody, room: room,
       drop: function (K) { return ND * Math.max(0, Math.min(1, (K - 1) / 0.5)); }                 // how far the body hangs lower than a fox's (it grows with the monster's size)
     };
   })();
@@ -6770,6 +6780,11 @@ window.PX_LOAD = (function () {
           Gore.dripFrom(c.g, kind, dtc, c);
         }
       }
+      function groundUnder(x, y, z) {                                    // the top of the highest thing under a head (the floor it stands on)
+        let g = -1e9;
+        for (let i = 0; i < solids.length; i++) { const b = solids[i]; if (b.y1 <= y && b.y1 > g && x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1) g = b.y1; }
+        return g;
+      }
       function pose(av, s, t) {
         setLook(av, !!((s[29] | 0) & 32), Survivors.catOf(av.dis ? av.disV : s[32]), Monsters.stalkerOf(s[32]));
         if (av.mon && !((s[29] | 0) & 200)) remoteStep(av, s); else av.pf = undefined;
@@ -6820,8 +6835,18 @@ window.PX_LOAD = (function () {
         }
         if (lm.w > 0) Limp.rag(lm, P, yaw, s[22], K, dtR);                                    // the torso and the head are ragdolls: the chain moves, then it is drawn
         if (lm.w > 0) { av.head.quaternion.slerp(lm.qh, 0.85 * lm.w); av.head.quaternion.multiply(tmpQ.setFromEuler(tmpE.set(lm.lp * lm.w * 0.4, 0, lm.lr * lm.w * 0.4))); av.head.position.lerp(lm.Hd, lm.w); }
-        if (rg) { av.body.position.set(P.x, P.y - 0.08, P.z); av.body.rotation.y = yaw; av.body.rotation.x = -1.5; av.body.rotation.z = (rg & 128) ? 0.5 : 0.2; }   // knocked out or dead: lying face down behind the head
-        else { av.body.position.set(P.x - fx * 0.09, P.y - 0.12 - (av.stk ? Stalker.drop(K) : 0), P.z - fz * 0.09); av.body.rotation.y = yaw; av.body.rotation.x = s[22]; av.body.rotation.z = 0; }
+        if (rg) { av.body.scale.setScalar(K); av.body.position.set(P.x, P.y - 0.08, P.z); av.body.rotation.y = yaw; av.body.rotation.x = -1.5; av.body.rotation.z = (rg & 128) ? 0.5 : 0.2; }   // knocked out or dead: lying face down behind the head
+        else {
+          let drp = 0, sy = 1;
+          if (av.stk) {                                                         // a stalker: its body must fit between its head and the floor (see Stalker.room)
+            if (t - (av.gT === undefined ? -9 : av.gT) > 0.25) { av.gT = t; av.gy = groundUnder(s[0], s[1], s[2]); }
+            const r = Stalker.room(K, s[1] - av.gy);
+            const ds = av.sT === undefined ? 1 : Math.min(1, 12 * Math.max(0, t - av.sT)); av.sT = t;           // (eased over about a tenth of a second, whatever the frame rate)
+            if (av.sy === undefined) { av.sy = r.sy; av.dr = r.drop; } else { av.sy += (r.sy - av.sy) * ds; av.dr += (r.drop - av.dr) * ds; }
+            sy = av.sy; drp = av.dr;
+          }
+          av.body.position.set(P.x - fx * 0.09, P.y - 0.12 - drp, P.z - fz * 0.09); av.body.scale.set(K, K * sy, K); av.body.rotation.y = yaw; av.body.rotation.x = s[22]; av.body.rotation.z = 0;
+        }
         if (lm.w > 0) { av.body.position.lerp(lm.C, lm.w); av.body.quaternion.slerp(lm.qb, lm.w); }
         // being pulled apart by a monster: the arm it grips (or, for the head, the whole body) is drawn at the monster's free paw, so the arm (or neck) stretches
         {
@@ -6991,7 +7016,7 @@ window.PX_LOAD = (function () {
       }
       if (limpE) { aS.copy(shL); aEl.lerp(limpE, limpW); }                                // a limp arm: the elbow is where the physics put it
       aWr.set(0, 0, 1).applyQuaternion(h.mesh.quaternion).multiplyScalar(0.06).add(H);
-      layArm(u, aS, aEl, aWr, K);
+      layArm(u, aS, aEl, aWr, K, h.mesh.quaternion);
     }
 
     /* ---------------- sending your own pose ---------------- */
@@ -11754,10 +11779,12 @@ function makeVote(env) {
     bodyG.visible = true;
     headG.visible = true;
     headG.position.copy(headL); headG.position.y -= 0.04;   // head sits 4 cm lower, which halves the visible neck
-    headG.scale.setScalar(1.25 * Mon.k); bodyG.scale.setScalar(Mon.k);
+    headG.scale.setScalar(1.25 * Mon.k);
+    const sb = (Mon.mon && Monsters.isStalker()) ? Stalker.room(Mon.k, headL.y - groundOffset()) : null;   // a stalker's body has to fit between the head and the floor
+    bodyG.scale.set(Mon.k, Mon.k * (sb ? sb.sy : 1), Mon.k);
     if (Mon.mon) { if (Monsters.isStalker()) animateStalkerHead(stkHeadG, performance.now() / 1000, 7.3); else animateMonHead(monHeadG, performance.now() / 1000, 7.3); }
     headG.quaternion.setFromRotationMatrix(camMat());
-    bodyG.position.set(headL.x, headL.y - 0.12 - ((Mon.mon && Monsters.isStalker()) ? Stalker.drop(Mon.k) : 0), headL.z).addScaledVector(bFwd, -0.09);
+    bodyG.position.set(headL.x, headL.y - 0.12 - (sb ? sb.drop : 0), headL.z).addScaledVector(bFwd, -0.09);
     bodyG.rotation.order = 'YXZ';
     bodyG.rotation.y = bodyYaw;
     // lean with where you look: looking down tips the body back, looking up tips it forward (reversed on request)
@@ -11783,13 +11810,13 @@ function makeVote(env) {
   const aZ = new THREE.Vector3(0, 0, 1);
   const aWr = new THREE.Vector3();
   // an arm: the upper arm and forearm tapering along the two bones, with round shoulder, elbow and wrist
-  function layArm(u, a, e, w, K) {
+  function layArm(u, a, e, w, K, q) {
     const sf = u.sf || 1;
     placeLimb(u.upper, a, e, 0.062 * K * sf);
     placeLimb(u.fore, e, w, 0.05 * K * sf);
     u.shoulder.scale.setScalar(0.066 * K); u.elbow.scale.setScalar(0.05 * K); u.wrist.scale.setScalar(0.04 * K);
     u.shoulder.position.copy(a); u.elbow.position.copy(e); u.wrist.position.copy(w);
-    if (u.stkMode) Stalker.fit(u, a, e, w, K);
+    if (u.stkMode) Stalker.fit(u, a, e, w, K, q);
   }
   function placeLimb(m, a, b, r) {
     aDir.copy(b).sub(a);
@@ -11827,7 +11854,7 @@ function makeVote(env) {
     // The wrist follows the paw's own orientation (not the forearm's), so when you tilt your hand down the
     // wrist stays attached to the back of the paw and the forearm bends to meet it.
     aWr.set(0, 0, 1).applyQuaternion(h.mesh.quaternion).multiplyScalar(0.06).add(H);
-    layArm(u, aS, aEl, aWr, K);
+    layArm(u, aS, aEl, aWr, K, h.mesh.quaternion);
     h.arm.visible = true;
   }
 
