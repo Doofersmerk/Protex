@@ -380,13 +380,13 @@ Now a fox is held when the paw is drawn up to 12 m from him on his own screen, a
 
 The spike on the right arm followed the controller's grip, which on a Quest controller points well above where you point, so held normally it stuck up or sideways. It also went straight through floors and walls (a metre long, a long way under the floor when the arm hangs low).
 
-Now the spike follows the controller's pointing ray, measured on the controller itself every frame, and it stops at the floor and at anything solid in its way (it is drawn shorter there and grows back to full length when the way is clear). On a computer nothing changes except that it no longer goes through the floor.
+Now the spike follows the controller's pointing ray, measured on the controller itself every frame, and (it used to stop at the floor and at walls; since v84 it does not, see below). On a computer nothing changes.
 
 Both of the Stalker's hands are spikes now, the same size (the left one used to be a human hand).
 
 ## The Stalker's spike does not move you (v81, taken back)
 
-For a short while the Stalker's hands and spikes pushed the player out of walls in the headset, like the arms do. With a spike a metre long that moved the player about, made the player vibrate and could push the player out of the map, so it is out again. The spike is still kept out of floors and walls the other way: it is drawn shorter where it would go through one (see v79).
+For a short while the Stalker's hands and spikes pushed the player out of walls in the headset, like the arms do. With a spike a metre long that moved the player about, made the player vibrate and could push the player out of the map, so it is out again. (The spike is no longer shortened at floors and walls either, since v84.)
 
 ## The Stalker pierces and cannot grab (v82)
 
@@ -397,3 +397,11 @@ Its spikes pierce instead. In a headset, hold grip and trigger and thrust a spik
 ## Stuck on the spike (v83)
 
 A fox pierced by a Stalker's spike dies at once as before, but now its body hangs on the spike (about half way along it) and it cannot come back until the Stalker pushes it off: thrust the other spike at the stuck fox (or click with the other paw on a computer) and it falls free, and its 5 seconds begin. The same spike cannot push it off, and the Stalker cannot pierce another fox while one is stuck. A phantom teleport also shakes it off. While a fox is stuck its respawn clock waits.
+
+## Full-length spike, a real impale, and the Quest frame rate (v84)
+
+The Stalker's spikes are always their full length. They no longer shorten at the floor or at walls (and the game no longer tests them against the map every frame).
+
+A pierced fox now has the spike through its chest: its head hangs 0.3 m above the spike and the body drapes below it, instead of being held by the head. Everything else about being stuck is as before (dies at once, stuck until the other spike pushes it off, clock waits, teleporting shakes it off).
+
+Frame rate in the headset: every light costs every pixel it could reach even when it reaches nothing. In the Backrooms, the Factory and the Poolrooms none of the lobby's lights reach anything, so all of them are switched off there. In the lobby the hall's three lights (fire, tree, lamp) are off while the hall is hidden, and on in the hall and in the menu view. All three shader variants are built while the game loads, so switching costs no hitch. A test renders the same frame both ways and checks that not one pixel differs. The headset picture is also drawn at 90% of its size (about a fifth fewer pixels).

@@ -354,6 +354,7 @@ window.PX_LOAD = (function () {
   }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.xr.enabled = true;
+  try { renderer.xr.setFramebufferScaleFactor(0.9); } catch (err) { /* optional performance setting */ }
   try { renderer.xr.setFoveation(1); } catch (err) { /* optional performance setting */ }
 
   /* =====================================================================
@@ -3171,6 +3172,7 @@ window.PX_LOAD = (function () {
     const TWK = [0xff3b30, 0xffd23a, 0x4fc3ff, 0x6bff7a, 0xff7ad8];
     let lastTw = -1;
     HALLV = {
+      lights: [fireLight, treeLight, lampLight],
       buttons: buttons, plinths: plinths, drawSign: drawSign, drawQueue: drawQueue, drawVote: drawVote, drawTimer: drawTimer,
       icons: iconTex, bounds: { x0: -HX, x1: HX, z0: ZN, z1: ZS },
       PL_Z: PL_Z, PL_X: PL_X, root: root, show: true, tv: tv,
@@ -5361,21 +5363,6 @@ window.PX_LOAD = (function () {
     const aimOff = new THREE.Quaternion(), aimTmp = new THREE.Quaternion(), env = { ox: 0, oy: 0, oz: 0, fy: -1e9 };
     function aimFrom(gq, cq) { aimTmp.copy(gq).invert().multiply(cq); if (Math.abs(aimTmp.w) > 0.7) aimOff.copy(aimTmp); }       // (a sane difference only: under about 90 degrees)
     function at(ox, oy, oz, fy) { env.ox = ox; env.oy = oy; env.oz = oz; env.fy = fy; }
-    // how far from o (in the arm's own frame) along d (a unit vector) a spike of length len reaches before it meets the floor or a solid box
-    function reach(o, d, len) {
-      const ox = o.x + env.ox, oy = o.y + env.oy, oz = o.z + env.oz;
-      let L = len;
-      if (d.y < -1e-4) { const t = (env.fy + 0.02 - oy) / d.y; if (t < L) L = Math.max(0.02, t); }
-      for (let i = 0; i < solids.length; i++) {
-        const b = solids[i];
-        let t0 = 0, t1 = L, hit = true;
-        if (Math.abs(d.x) < 1e-6) { if (ox < b.x0 || ox > b.x1) continue; } else { let ta = (b.x0 - ox) / d.x, tb = (b.x1 - ox) / d.x; if (ta > tb) { const q = ta; ta = tb; tb = q; } if (ta > t0) t0 = ta; if (tb < t1) t1 = tb; if (t0 > t1) continue; }
-        if (Math.abs(d.y) < 1e-6) { if (oy < b.y0 || oy > b.y1) continue; } else { let ta = (b.y0 - oy) / d.y, tb = (b.y1 - oy) / d.y; if (ta > tb) { const q = ta; ta = tb; tb = q; } if (ta > t0) t0 = ta; if (tb < t1) t1 = tb; if (t0 > t1) continue; }
-        if (Math.abs(d.z) < 1e-6) { if (oz < b.z0 || oz > b.z1) continue; } else { let ta = (b.z0 - oz) / d.z, tb = (b.z1 - oz) / d.z; if (ta > tb) { const q = ta; ta = tb; tb = q; } if (ta > t0) t0 = ta; if (tb < t1) t1 = tb; if (t0 > t1) continue; }
-        if (t0 > 1e-4 && hit) L = Math.max(0.02, t0 - 0.01);                                     // (a box the spike starts inside of is ignored)
-      }
-      return L;
-    }
     // the joints, the cuff at the wrist and the spike, put where layArm has just put the arm (K: the body size); the spike is as long as the arm
     function fit(u, a, e, w, K, q) {
       const r = 0.05 * K * SF;
@@ -5383,15 +5370,12 @@ window.PX_LOAD = (function () {
       spA.copy(w).sub(e); const fl = spA.length() || 1e-3; spA.multiplyScalar(1 / fl);
       placeLimb(u.cuff, spB.copy(w).addScaledVector(spA, -0.1), spC.copy(w).addScaledVector(spA, 0.012), r * 1.32);
       // the spike points the way the paw does (the controller's forward, -z), so it points forward when the controller is held normally; with no paw given it carries on from the forearm
-      // (now it follows where the controller points, and it stops at the floor and at walls: it is drawn shorter when it would go through one, and grows back to its length quickly)
+      // (it follows where the controller points and is always its full length)
       if (u.spkMesh && u.spkMesh.visible) {
         if (q) spD.set(0, 0, -1).applyQuaternion(aimOff).applyQuaternion(spQ.copy(q).normalize()); else spD.copy(spA);
-        const full = a.distanceTo(e) + fl, cut = reach(w, spD, full), now = performance.now() / 1000;
-        let L = cut;
-        if (u.spL !== undefined && cut > u.spL) L = Math.min(cut, u.spL + Math.max(0, now - (u.spT || now)) * 2.5 * full);
-        u.spL = L; u.spT = now;
+        const full = a.distanceTo(e) + fl;
         (u.spW || (u.spW = new THREE.Vector3())).copy(w); (u.spV || (u.spV = new THREE.Vector3())).copy(spD); u.spF = full;       // (for the spike's hitbox)
-        placeLimb(u.spkMesh, w, spB.copy(w).addScaledVector(spD, L), 0.02 * K);
+        placeLimb(u.spkMesh, w, spB.copy(w).addScaledVector(spD, full), 0.02 * K);
       }
     }
     // the neck: black, narrower under the head and wider at the chest (on = the stalker's, off = back to the fox's)
@@ -5420,7 +5404,7 @@ window.PX_LOAD = (function () {
       return { drop: drop, sy: Math.max(0.25, Math.min(1, (budget - drop) / (BOT * K))) };
     }
     return {
-      SKIN: SKIN, dark: dark, limb: limb, fit: fit, at: at, aimFrom: aimFrom, reach: reach, aim: function () { return aimOff; }, neck: neck, avatar: avatar, fillHead: fillHead, fillBody: fillBody, room: room,
+      SKIN: SKIN, dark: dark, limb: limb, fit: fit, at: at, aimFrom: aimFrom, aim: function () { return aimOff; }, neck: neck, avatar: avatar, fillHead: fillHead, fillBody: fillBody, room: room,
       drop: function (K) { return ND * Math.max(0, Math.min(1, (K - 1) / 0.5)); }                 // how far the body hangs lower than a fox's (it grows with the monster's size)
     };
   })();
@@ -10234,6 +10218,7 @@ window.PX_LOAD = (function () {
     let limpT = 0;                                     // seconds left in which we are a limp thrown body (the others see us go ragdoll)
     let flyT = 0, tHit = null, tHitNo = 0;             // flyT: seconds left in which we are a thrown body that can hit someone; tHit: a hit being told to everyone for 0.8 s: { seq, id, t }
     const spkP = new V3();                             // where on a stalker's spike a pierced fox hangs
+    const IMPALE = 0.3;                           // how far above the spike the head of a pierced fox is (so the spike goes through the chest)
     const THROW_V = 8, THROW_UP = 2.6;                 // m/s along where the monster faces, and a little lift (at 1.0x)
     const HOLD_FAR = 12, HOLD_LOST = 2;                // m: how far the paw may be drawn from you on your screen and still hold you; s: how long the monster keeps a fox that does not come to the paw
     let powStep = 3;                                   // throw power: 0..10 = 0.7x..1.7x (3 = 1.0x). It travels in the throw number: thr = 90 x step + number (1..89)
@@ -10395,7 +10380,7 @@ window.PX_LOAD = (function () {
           else if (hold.kind === 'b') { mh.copy(h.mesh.position).add(rig.position); if (Bots.carry(hold.bot, mh) > 1.7 * Mon.k * rageM()) release(); }   // (the fox cannot be dragged through a wall: pull it too far round a corner and it slips out of the paw)
           else if (hold.kind === 'p') {
             mh.copy(h.mesh.position).add(rig.position);
-            if (hold.spike) { const su = h.arm.userData; if (su.spW) mh.copy(su.spW).addScaledVector(su.spV, 0.55 * su.spF).add(rig.position); }       // (on a spike: half way along it)
+            if (hold.spike) { const su = h.arm.userData; if (su.spW) { mh.copy(su.spW).addScaledVector(su.spV, 0.55 * su.spF).add(rig.position); mh.y += IMPALE - 0.34; } }       // (on a spike: half way along it, the chest on it)
             MP.Avatars.pin(hold.id, mh.x, mh.y, mh.z);
             // a hold that the other screen has not taken up (the player never came to the paw: where he really is, from his own newest pose, stays far from it) is let go after a moment, so nobody is left holding a picture of a player who is running about
             const lp = MP.Avatars.latest(hold.id);
@@ -10427,7 +10412,7 @@ window.PX_LOAD = (function () {
           const hm = holder.av.hs[holder.hand];
           let p = hm && hm.mesh.visible ? hm.mesh.position : holder.av.head.position;
           const su = holder.av.stk && hm && hm.arm ? hm.arm.userData : null;
-          if (su && su.spW) p = spkP.copy(su.spW).addScaledVector(su.spV, 0.55 * su.spF);                         // hanging on a stalker's spike
+          if (su && su.spW) { p = spkP.copy(su.spW).addScaledVector(su.spV, 0.55 * su.spF); p.y += IMPALE; }       // hanging on a stalker's spike: the spike is through the chest, the head above it
           headLocal(headL);
           tmp.set(rig.position.x + headL.x, rig.position.y + headL.y, rig.position.z + headL.z);
           if (tmp.distanceTo(p) < HOLD_FAR) { on = true; Hold.tx = p.x; Hold.ty = p.y; Hold.tz = p.z; Hold.by = holder.id; }   // (a holder that teleported away lets go. Every screen draws the others about a quarter of a second late, so on a running fox's screen the paw can still be a few metres off when the hold begins: he is pulled in from there)
@@ -13158,7 +13143,11 @@ function makeVote(env) {
   window.addEventListener('resize', resize);
   resize();
 
-  try { renderer.compile(scene, camera); renderer.compile(scene, menuCam); } catch (e) { /* shaders then compile on the first frames instead */ }
+  // a light that cannot reach anything still costs every pixel, so the ones that cannot are switched off: 0 = all on, 1 = the hall's three off (the hall is hidden), 2 = all off (in the Backrooms, the Factory or the Poolrooms)
+  const LT = { st: -1, hall: HALLV && HALLV.lights ? HALLV.lights : [], rest: [] };
+  scene.traverse(function (o) { if (o.isPointLight === true && LT.hall.indexOf(o) < 0) LT.rest.push(o); });
+  function lightState(n) { if (n === LT.st) return; LT.st = n; LT.rest.forEach(function (l) { l.visible = n < 2; }); LT.hall.forEach(function (l) { l.visible = n === 0; }); }
+  try { for (let n = 0; n < 3; n++) { lightState(n); renderer.compile(scene, camera); renderer.compile(scene, menuCam); } lightState(1); } catch (e) { /* shaders then compile on the first frames instead */ }
   // upload every texture now, so none of them hitches the frame in which it first comes into view
   try { const seenT = new Set(); scene.traverse(function (o) { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; ms.forEach(function (m) { const t = m && m.map; if (t && t.image && !seenT.has(t)) { seenT.add(t); renderer.initTexture(t); } }); }); } catch (e) { /* they upload when first drawn instead */ }
   if (window.PX_LOAD) window.PX_LOAD.mark('script');
@@ -13177,6 +13166,7 @@ function makeVote(env) {
       scene.fog = playing ? fog : null;
     }
     Facility.update(t, dt);
+    lightState(Backrooms.active() || Factory.active() || Poolrooms.active() ? 2 : (HALLV && HALLV.show ? 0 : 1));
     Backrooms.update(t);
     Factory.update(t);
     Poolrooms.update(t);
