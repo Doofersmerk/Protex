@@ -4022,6 +4022,24 @@ window.PX_LOAD = (function () {
     drawDesk(0);
     plane(deskT, 0.84, 0.5, -11, SY + 1.25, 7.705, Math.PI, 0xd8d8d8);
     plane(plateTex('COMPUTER', null, 512, 128), 1.4, 0.35, -11, SY + 2.6, 8.15, Math.PI);
+    /* ---- the leaderboard (south wall): empty for now; it lists the changeable NAME and, later, the fixed META NAME ---- */
+    {
+      const lbT = c.makeTex(1024, 640, function (x, w, h) {
+        x.setTransform(2, 0, 0, 2, 0, 0); w = 512; h = 320;
+        x.fillStyle = '#04110a'; x.fillRect(0, 0, w, h);
+        x.fillStyle = '#39d46a'; x.fillRect(8, 8, 496, 40);
+        x.fillStyle = '#04110a'; x.font = '700 22px ' + FONT_M; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('LEADERBOARD', 256, 29);
+        x.fillStyle = '#39d46a'; x.font = '700 14px ' + FONT_M; x.textAlign = 'left';
+        x.fillText('#', 18, 68); x.fillText('NAME', 56, 68); x.fillText('META NAME', 232, 68); x.textAlign = 'right'; x.fillText('SCORE', 496, 68);
+        x.fillRect(8, 80, 496, 2);
+        x.font = '400 16px ' + FONT_M;
+        for (let i = 0; i < 8; i++) { const y = 104 + i * 26; x.textAlign = 'left'; x.fillText(String(i + 1), 18, y); x.fillText('--', 56, y); x.fillText('--', 232, y); x.textAlign = 'right'; x.fillText('--', 496, y); }
+        x.fillStyle = 'rgba(0,0,0,0.18)';
+        for (let y = 0; y < h; y += 4) x.fillRect(0, y, w, 1);
+      });
+      colorBox(0x14181a, -6.5, SY + 1.7, 8.22, 2.12, 1.4, 0.06, false);          // bezel
+      plane(lbT, 2.0, 1.25, -6.5, SY + 1.7, 8.17, Math.PI, 0xf0f0f0);
+    }
 
     /* ---- ceiling lights ---- */
     const tubeMats = {
