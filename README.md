@@ -489,3 +489,6 @@ Everybody in a KILL THE NPCS round now sees the same NPCs in the same places.
 
 ## Leaderboard (v100)
 - An empty leaderboard screen on the shop's south wall, with columns for rank, NAME (the changeable name), META NAME (the fixed name, to be filled once Meta accounts exist) and SCORE. It shows no entries yet.
+
+## Levels (v101)
+- Every round you play gives 75 XP, plus 10 XP for each generator you ran. Level 1 needs 100 XP, level 2 needs 115, level 3 needs 130 (15 more each level); extra XP carries over. The end-of-round message shows the XP and a level up. Your level and XP are on the shop leaderboard screen, and are saved with the wallet (both device copies). A round you leave by disconnecting gives nothing.

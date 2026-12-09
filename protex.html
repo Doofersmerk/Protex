@@ -3949,7 +3949,7 @@ window.PX_LOAD = (function () {
       term.mesh = plane(termT, WW, WH, -2.105, by, bz, -Math.PI / 2, 0xf0f0f0);
     }
     /* ---- vending machine (east wall, south of the mirror): sells PEPPERMINTS, paid with NEUROCHIPS or CORE SHARDS ---- */
-    const WAL = { chips: 0, shards: 0, pep: 0 };                         // what the player holds (kept on this device)
+    const WAL = { chips: 0, shards: 0, pep: 0, xp: 0, lvl: 1 };                         // what the player holds (kept on this device)
     let walSeq = 0;                                                              // counts every save, so the newest copy wins when two copies differ
     function walTake(o) { if (!o || !(o.seq >= walSeq)) return false; for (const k in WAL) if (isFinite(o[k]) && o[k] >= 0) WAL[k] = Math.floor(o[k]); walSeq = o.seq; return true; }
     try { walTake(JSON.parse(localStorage.getItem('protex_wallet') || 'null')); } catch (e) { /* no storage */ }
@@ -3957,13 +3957,38 @@ window.PX_LOAD = (function () {
     function idb(fn) { try { const rq = indexedDB.open('protex', 1); rq.onupgradeneeded = function () { rq.result.createObjectStore('kv'); }; rq.onsuccess = function () { try { fn(rq.result); } catch (e) { /* ignore */ } }; } catch (e) { /* no storage */ } }
     function saveWal() {
       walSeq++;
-      const o = { chips: WAL.chips, shards: WAL.shards, pep: WAL.pep, seq: walSeq };
+      const o = { chips: WAL.chips, shards: WAL.shards, pep: WAL.pep, xp: WAL.xp, lvl: WAL.lvl, seq: walSeq };
       try { localStorage.setItem('protex_wallet', JSON.stringify(o)); } catch (e) { /* no storage */ }
       idb(function (db) { db.transaction('kv', 'readwrite').objectStore('kv').put(o, 'wallet'); });
     }
-    idb(function (db) { const g = db.transaction('kv', 'readonly').objectStore('kv').get('wallet'); g.onsuccess = function () { if (walTake(g.result)) { try { localStorage.setItem('protex_wallet', JSON.stringify(g.result)); } catch (e) { /* ignore */ } try { drawVend(0); } catch (e) { /* not drawn yet */ } } }; });
+    idb(function (db) { const g = db.transaction('kv', 'readonly').objectStore('kv').get('wallet'); g.onsuccess = function () { if (walTake(g.result)) { try { localStorage.setItem('protex_wallet', JSON.stringify(g.result)); } catch (e) { /* ignore */ } try { drawVend(0); drawLb(lbT.ctx, 1024, 640); lbT.tex.needsUpdate = true; } catch (e) { /* not drawn yet */ } } }; });
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { /* ignore */ }
     window.addEventListener('pagehide', function () { saveWal(); });
+    /* ---- levels: 100 XP to leave level 1, then 15 more for each level (115, 130, ...); the XP carries over ---- */
+    function xpNeed(l) { return 100 + 15 * (l - 1); }
+    function addXp(n) {
+      WAL.xp += Math.max(0, Math.floor(n)); let up = 0;
+      while (WAL.xp >= xpNeed(WAL.lvl)) { WAL.xp -= xpNeed(WAL.lvl); WAL.lvl++; up++; }
+      saveWal(); try { drawLb(lbT.ctx, 1024, 640); lbT.tex.needsUpdate = true; } catch (e) { /* not drawn yet */ }
+      return up;
+    }
+    let lbT = null;
+    function drawLb(x, w, h) {                                                   // the leaderboard screen (it also shows your level)
+      x.setTransform(2, 0, 0, 2, 0, 0); w = 512; h = 320;
+      x.fillStyle = '#04110a'; x.fillRect(0, 0, w, h);
+      x.fillStyle = '#39d46a'; x.fillRect(8, 8, 496, 40);
+      x.fillStyle = '#04110a'; x.font = '700 22px ' + FONT_M; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('LEADERBOARD', 256, 29);
+      x.fillStyle = '#39d46a'; x.font = '700 14px ' + FONT_M; x.textAlign = 'left';
+      x.fillText('#', 18, 68); x.fillText('NAME', 56, 68); x.fillText('META NAME', 232, 68); x.textAlign = 'right'; x.fillText('SCORE', 496, 68);
+      x.fillRect(8, 80, 496, 2);
+      x.font = '400 16px ' + FONT_M;
+      for (let i = 0; i < 7; i++) { const y = 102 + i * 24; x.textAlign = 'left'; x.fillText(String(i + 1), 18, y); x.fillText('--', 56, y); x.fillText('--', 232, y); x.textAlign = 'right'; x.fillText('--', 496, y); }
+      x.fillRect(8, 276, 496, 2);
+      x.font = '700 16px ' + FONT_M; x.textAlign = 'left'; x.fillText('YOUR LEVEL ' + WAL.lvl, 18, 298);
+      x.textAlign = 'right'; x.fillText(WAL.xp + ' / ' + xpNeed(WAL.lvl) + ' XP', 496, 298);
+      x.fillStyle = 'rgba(0,0,0,0.18)';
+      for (let y = 0; y < h; y += 4) x.fillRect(0, y, w, 1);
+    }
     const PAY = [['NEUROCHIPS', 20, 'chips', 1], ['CORE SHARDS', 1, 'shards', 10]];     // [what pays, price, wallet key, peppermints you get]
     const vendT = c.makeTex(1024, 610, function () {}, { dynamic: true });
     const vend = { regions: [], flash: '', flashAt: 0, msg: '', W: 0.9, H: 0.9 * 305 / 512 };
@@ -4024,19 +4049,7 @@ window.PX_LOAD = (function () {
     plane(plateTex('COMPUTER', null, 512, 128), 1.4, 0.35, -11, SY + 2.6, 8.15, Math.PI);
     /* ---- the leaderboard (south wall): empty for now; it lists the changeable NAME and, later, the fixed META NAME ---- */
     {
-      const lbT = c.makeTex(1024, 640, function (x, w, h) {
-        x.setTransform(2, 0, 0, 2, 0, 0); w = 512; h = 320;
-        x.fillStyle = '#04110a'; x.fillRect(0, 0, w, h);
-        x.fillStyle = '#39d46a'; x.fillRect(8, 8, 496, 40);
-        x.fillStyle = '#04110a'; x.font = '700 22px ' + FONT_M; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('LEADERBOARD', 256, 29);
-        x.fillStyle = '#39d46a'; x.font = '700 14px ' + FONT_M; x.textAlign = 'left';
-        x.fillText('#', 18, 68); x.fillText('NAME', 56, 68); x.fillText('META NAME', 232, 68); x.textAlign = 'right'; x.fillText('SCORE', 496, 68);
-        x.fillRect(8, 80, 496, 2);
-        x.font = '400 16px ' + FONT_M;
-        for (let i = 0; i < 8; i++) { const y = 104 + i * 26; x.textAlign = 'left'; x.fillText(String(i + 1), 18, y); x.fillText('--', 56, y); x.fillText('--', 232, y); x.textAlign = 'right'; x.fillText('--', 496, y); }
-        x.fillStyle = 'rgba(0,0,0,0.18)';
-        for (let y = 0; y < h; y += 4) x.fillRect(0, y, w, 1);
-      });
+      lbT = c.makeTex(1024, 640, drawLb);
       colorBox(0x14181a, -6.5, SY + 1.7, 8.22, 2.12, 1.4, 0.06, false);          // bezel
       plane(lbT, 2.0, 1.25, -6.5, SY + 1.7, 8.17, Math.PI, 0xf0f0f0);
     }
@@ -4063,6 +4076,8 @@ window.PX_LOAD = (function () {
       term: term,
       vend: vend,
       wallet: WAL,
+      addXp: addXp,
+      xpNeed: xpNeed,
       saveWallet: saveWal,
       spawn: { x: -9, y: SY, z: -1 },
       bounds: { x0: FX0, x1: FX1, z0: FZ0, z1: FZ1 },
@@ -12207,7 +12222,7 @@ function makeVote(env) {
     }
     function genStart(map) {
       genClear();
-      G.on = true; G.map = map; G.sp = null; G.mask = 0; G.sent = 0; G.p.fill(0); G.buz = 0;
+      G.on = true; G.map = map; G.sp = null; G.mask = 0; G.sent = 0; G.did = 0; G.p.fill(0); G.buz = 0;
       const sp = Bots.genSpots(map, (Math.random() * 1e9) | 0, GEN_N);
       if (online()) { const a = []; sp.forEach(function (q) { a.push(Math.round(q[0] * 100) / 100, Math.round(q[1] * 100) / 100, q[2]); }); MP.send({ t: 'gensp', p: a }); }
       else genPlace(sp);
@@ -12252,7 +12267,7 @@ function makeVote(env) {
         if (touch) {
           G.p[i] = Math.min(GEN_T, G.p[i] + dt);
           if (G.buz <= 0) { G.buz = 0.18; Elevator.buzz(touch); }
-          if (G.p[i] >= GEN_T) { G.sent |= 1 << i; if (online()) MP.send({ t: 'gen', i: i }); else genOnMask(1 << i); }
+          if (G.p[i] >= GEN_T) { G.sent |= 1 << i; G.did = (G.did | 0) + 1; if (online()) MP.send({ t: 'gen', i: i }); else genOnMask(1 << i); }
         } else if (!genDone(i) && !(G.sent >> i & 1)) G.p[i] = Math.max(0, G.p[i] - dt * 0.4);
         const f = genDone(i) || (G.sent >> i & 1) ? 1 : G.p[i] / GEN_T, w = Math.max(0.001, 0.4 * f);
         o.bar.scale.x = w; o.bar.position.x = -0.2 + w / 2;
@@ -12355,7 +12370,15 @@ function makeVote(env) {
       else if (e.why === 'escaped') msg = (r.mon === me() ? 'THE FOXES RAN ALL 5 GENERATORS AND ESCAPED' : 'ALL 5 GENERATORS ARE RUNNING: THE FOXES ESCAPED, YOU WIN') + (r.mode === 'shape' && r.mon !== me() ? '. THE SHAPESHIFTER WAS ' + String(who(r.mon).name).toUpperCase() : '');
       else if (e.why === 'time') msg = (r.mode === 'mon' || r.mode === 'shape') ? (r.mon === me() ? 'TIME IS UP: THE FOXES DID NOT ESCAPE, YOU WIN' : 'TIME IS UP: YOU DID NOT ESCAPE, THE MONSTER WINS') + (r.mode === 'shape' && r.mon !== me() ? '. THE SHAPESHIFTER WAS ' + String(who(r.mon).name).toUpperCase() : '') : 'TIME IS UP';
       else msg = 'ROUND OVER';
-      toast(msg, 7);
+      let xpMsg = '';
+      if (e.why !== 'lost') {                                                // a round played: 75 XP, and 10 for every generator you ran
+        try {
+          const sh = Facility.built.shop, n = 75 + 10 * (G.did | 0), up = sh && sh.addXp ? sh.addXp(n) : 0;
+          xpMsg = '. +' + n + ' XP' + (up ? ': LEVEL ' + sh.wallet.lvl + '!' : '');
+        } catch (err) { /* XP is optional */ }
+        G.did = 0;
+      }
+      toast(msg + xpMsg, 7);
     }
     function netLost() { if (round) netEnd({ why: 'lost' }); S = null; }
     function npcDone() {
