@@ -483,9 +483,8 @@ Everybody in a KILL THE NPCS round now sees the same NPCs in the same places.
 - Proximity voice chat: every player hears everyone near them, from their direction, fading out with distance (silent past about 24 m). The server only passes the connection offers on (`rtc`). MIC ON/OFF is in the VR settings panel (and the page settings). With the mic off you still hear others.
 - The VR settings panel opens with a click of either thumbstick.
 
-## Vending machine (v99)
-- A vending machine in the shop (east wall, south of the mirror). It sells PEPPERMINTS: 1 for 20 NEUROCHIPS, or 10 for 1 CORE SHARD. Touch a button with your paw to buy.
-- Neurochips, Core Shards and Peppermints are counted on the device and saved twice (localStorage `protex_wallet` and an IndexedDB copy, saved at every purchase and when the page closes; the newest copy wins; the browser is asked to keep the data). Nothing gives them out yet, and Peppermints do nothing yet.
+## ATM (v99)
+- An ATM in the shop (east wall, south of the mirror). Its screen lists how many NEUROCHIPS, CORE SHARDS and PEPPERMINTS you hold. It only shows them; nothing is bought or sold. Nothing gives them out yet. They are saved on the device twice (localStorage `protex_wallet` and an IndexedDB copy, saved when they change and when the page closes; the newest copy wins; the browser is asked to keep the data).
 
 ## Leaderboard (v100)
 - An empty leaderboard screen on the shop's south wall, with columns for rank, NAME (the changeable name), META NAME (the fixed name, to be filled once Meta accounts exist) and SCORE. It shows no entries yet.
