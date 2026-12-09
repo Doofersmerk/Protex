@@ -6922,7 +6922,7 @@ window.PX_LOAD = (function () {
         // being pulled apart by a monster: the arm it grips (or, for the head, the whole body) is drawn at the monster's free paw, so the arm (or neck) stretches
         {
           const pl = av.plL || av.plR;
-          if (pl) { av.plK = pl.k; av.plP.set(pl.x, pl.y, pl.z); if (!av.plOn) { av.plOn = true; (av.plP0 || (av.plP0 = new THREE.Vector3())).copy(av.plP); } } else av.plOn = false;   // (plP0: where the paw first gripped)
+          if (pl) { av.plK = pl.k; av.plP.set(pl.x, pl.y, pl.z); if (!av.plOn) { av.plOn = true; (av.plP0 || (av.plP0 = new THREE.Vector3())).copy(av.plP); (av.plH0 || (av.plH0 = new THREE.Vector3())).copy(av.head.position); } } else av.plOn = false;   // (plP0: where the paw first gripped)
           (av.headRest || (av.headRest = new THREE.Vector3())).copy(av.head.position);                  // (where the head really is, before any pull)
           const dtp = av.plT === undefined ? 0 : Math.min(0.1, Math.max(0, t - av.plT)); av.plT = t;
           const wt = pl ? 1 : 0, w0 = av.plW;
@@ -6930,7 +6930,7 @@ window.PX_LOAD = (function () {
           if (av.plW < 0.004) { av.plW = 0; av.plK = 0; }
           plO.set(0, 0, 0);
           if (av.plK === 3 && av.plP0) {                                  // the head follows the paw only by how far the paw has moved since it gripped (so it does not budge until you pull)
-            plO.copy(av.plP).sub(av.plP0).multiplyScalar(av.plW);
+            plO.copy(av.plP).sub(av.plP0).sub(av.head.position).add(av.plH0).multiplyScalar(av.plW);          // (how far the paw has moved against the body: when the whole fox is carried along by the other paw, the head must not move twice)
             if (plO.length() > 0.7) plO.setLength(0.7);
             av.head.position.add(plO);
           }
@@ -10131,7 +10131,7 @@ window.PX_LOAD = (function () {
       if (b.bleed > 0 && b.dead <= 0) { b.bleed -= dt; if (b.bleed <= 0) { b.bleed = 0; b.dead = 7; b.rag = 0; b.hits = Rag.max; } }   // both arms torn off: it bled out
       if (!b.held && (b.vx || b.vz)) slide(b, dt);
       if (b.dead > 0 || b.rag > 0) {                                     // knocked out (3 s) or dead (5 s, then it comes back somewhere else)
-        if (b.dead > 0) { if (rmode !== 'npc') b.dead -= dt; if (b.dead <= 0) revive(b); }
+        if (b.dead > 0) { if (rmode !== 'npc' && !b.spear) b.dead -= dt; if (b.dead <= 0) revive(b); }
         else { b.rag -= dt; if (b.rag <= 0) { b.rag = 0; b.stun = 0.5; } }
         if (b.fall) { b.vy -= GRAV * gravMul * dt; b.y += b.vy * dt; ceilClamp(b); if (b.y <= EYE) { b.y = EYE; b.vy = 0; b.fall = false; } }
       } else if (b.held) {
@@ -10271,7 +10271,8 @@ window.PX_LOAD = (function () {
         b.vx = dx * 5 * rageM(); b.vz = dz * 5 * rageM(); b.vy = 2.2; b.fall = true; b.y = Math.max(b.y, EYE);
         return true;
       },
-      drop: function (b) { b.held = false; b.fall = true; b.vy = 0; b.vx = 0; b.vz = 0; b.stun = 0; },
+      spear: function (b) { b.spear = true; b.hits = Rag.max; b.dead = 5; b.rag = 0; b.bleed = 0; b.held = true; b.fall = false; b.vx = b.vz = b.vy = 0; },     // a spike through it: dead at once, and it stays on the spike
+      drop: function (b) { b.spear = false; b.held = false; b.fall = true; b.vy = 0; b.vx = 0; b.vz = 0; b.stun = 0; },
       // torn apart (kind 1 = left arm, 2 = right arm, 3 = head): false if it is already gone. Both arms: it bleeds out in 15 s. The head: dead at once (back after 7 s, whole)
       rip: function (b, kind) {
         if (b.dead > 0) return false;
@@ -10394,8 +10395,8 @@ window.PX_LOAD = (function () {
       release: release,
       // a stalker's spike has pierced this fox: it hangs on that spike until the other spike pushes it off
       pierce: function (slot, t) {
-        if (!Mon.mon || hold || Hold.active || !Monsters.isStalker() || !t || t.kind !== 'p') return false;
-        grab(slot, t); hold.spike = true; return true;
+        if (!Mon.mon || hold || Hold.active || !Monsters.isStalker() || !t || (t.kind !== 'p' && t.kind !== 'b')) return false;
+        grab(slot, t); hold.spike = true; if (t.kind === 'b') Bots.spear(t.bot); return true;
       },
       // desktop: the paw has reached the fox it was aimed at
       grabKey: function (key, slot) {
@@ -10460,7 +10461,12 @@ window.PX_LOAD = (function () {
         if (hold) {
           const h = handBySlot(hold.hand);
           if (!Mon.mon || br !== lastBR || !h || Hold.active) release();       // changing back, going to / leaving the Backrooms, or being grabbed yourself lets go
-          else if (hold.spike ? (!Monsters.isStalker() || !MP.Avatars.info(hold.id)) : !byKey(hold.key)) release();      // the fox left, or turned into a monster (a fox stuck on a spike is dead, so it is not in the list: it only has to be there)
+          else if (hold.spike ? (!Monsters.isStalker() || (hold.kind === 'b' ? !hold.bot.spear : !MP.Avatars.info(hold.id))) : !byKey(hold.key)) release();      // the fox left, or turned into a monster (a fox stuck on a spike is dead, so it is not in the list: it only has to be there)
+          else if (hold.kind === 'b' && hold.spike) {
+            const su = h.arm.userData; mh.copy(h.mesh.position).add(rig.position);
+            if (su.spW) { mh.copy(su.spW).addScaledVector(su.spV, 0.55 * su.spF).add(rig.position); mh.y += IMPALE - 0.34; }
+            Bots.carry(hold.bot, mh); hold.bot.av.speared = performance.now() / 1000;
+          }
           else if (hold.kind === 'b') { mh.copy(h.mesh.position).add(rig.position); if (Bots.carry(hold.bot, mh) > 1.7 * Mon.k * rageM()) release(); }   // (the fox cannot be dragged through a wall: pull it too far round a corner and it slips out of the paw)
           else if (hold.kind === 'p') {
             mh.copy(h.mesh.position).add(rig.position);
@@ -10569,7 +10575,7 @@ window.PX_LOAD = (function () {
         const held = Grab.holding();
         if (held && held.hand === hand) return null;                       // the paw that holds someone is busy
         if (held && held.spike) {                                           // a fox is stuck on a spike: the other spike pushes it off
-          const hv = MP.Avatars.info(held.id);
+          const hv = held.kind === 'b' ? (held.bot.spear ? { av: { head: { position: { x: held.bot.x, y: held.bot.y + 0.34, z: held.bot.z } } } } : null) : MP.Avatars.info(held.id);
           if (!hv) return null;
           const hc = hv.av.head.position;
           let t = rs(o, d, hc, 0.5, reach); tmp.copy(hc); tmp.y -= 0.28; const t2 = rs(o, d, tmp, 0.5, reach);
@@ -10577,7 +10583,7 @@ window.PX_LOAD = (function () {
           if (t < 0) return null;
           const hk = held.key, hid = held.id; Grab.release(); Ambience.thud(0.9);
           const hh2 = hObj || hands[hand]; if (hh2) Elevator.buzz(hh2);
-          return { kind: 'p', id: hid, key: hk };
+          return held.kind === 'b' ? { kind: 'b', id: 0, key: hk, bot: held.bot } : { kind: 'p', id: hid, key: hk };
         }
         const l = held ? [] : Grab.punchTargets();
         let best = null, bt = reach;
@@ -10594,7 +10600,7 @@ window.PX_LOAD = (function () {
         }
         if (!best) return null;
         const hl = Math.hypot(d.x, d.z) || 1;
-        if (best.kind === 'b') { if (!Bots.hit(best.bot, d.x / hl, d.z / hl, !!held)) return null; }
+        if (best.kind === 'b') { if (Monsters.isStalker() && !held) { if (!Grab.pierce(hand, best)) return null; } else if (!Bots.hit(best.bot, d.x / hl, d.z / hl, !!held)) return null; }
         else { punNo = punNo % 400 + 1; pun = { seq: punNo, id: best.id, hand: hand, t: 0.7 }; if (Monsters.isStalker()) Grab.pierce(hand, best); }       // (a stalker's spike: the fox is stuck on it)
         Ambience.thud(0.9);
         const hh = hObj || hands[hand]; if (hh) Elevator.buzz(hh);
