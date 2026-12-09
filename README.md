@@ -439,3 +439,4 @@ Everybody in a KILL THE NPCS round now sees the same NPCs in the same places.
 - The server decides when the round is won: when the state it holds has every NPC dead, it ends the round for everyone and credits the player who killed the last one.
 - If the player who walks the NPCs leaves or dies, the server picks the next one, who carries on from the state the server holds.
 - Playing alone (offline) and free roam in the Backrooms work as before.
+- **3 seconds before the lobby.** When the last NPC or the last fox is killed (any mode), everybody stays in the map for 3 seconds, with the win message showing, before they are sent back to the lobby.

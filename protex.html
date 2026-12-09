@@ -12062,13 +12062,17 @@ function makeVote(env) {
       const r = round || gone;
       if (!r) return;
       genStop();
-      if (round) {
+      const finish = function () {
         round = null;
         Bots.setRound(null, '');
         leaveMaps();
         Punch.reset(); setForm(false);
         toHall();
-      }
+      };
+      if (round && (e.why === 'npcs' || e.why === 'monster')) {            // the last NPC or the last fox was killed: 3 s to see it before everybody is sent back to the lobby
+        const rr = round; rr.over = true;
+        setTimeout(function () { if (round === rr) finish(); }, 3000);
+      } else if (round) finish();
       gone = null;
       let msg;
       if (e.why === 'npcs') msg = e.who === me() ? 'YOU CLEARED THE NPCS FIRST: YOU WIN' : who(e.who).name + ' CLEARED THE NPCS FIRST';
