@@ -482,3 +482,7 @@ Everybody in a KILL THE NPCS round now sees the same NPCs in the same places.
 - A pulled-off head held still no longer makes the spine wobble: small hand movements carry the whole spine along and the paw speed is smoothed.
 - Proximity voice chat: every player hears everyone near them, from their direction, fading out with distance (silent past about 24 m). The server only passes the connection offers on (`rtc`). MIC ON/OFF is in the VR settings panel (and the page settings). With the mic off you still hear others.
 - The VR settings panel opens with a click of either thumbstick.
+
+## Vending machine (v99)
+- A vending machine in the shop (east wall, south of the mirror). It sells PEPPERMINTS: 5 CREDITS, 2 NEUROCHIPS or 1 CORE SHARD each. Touch a button with your paw to buy.
+- Credits, Neurochips, Core Shards and Peppermints are counted on the device (`protex_wallet`). Nothing gives them out yet, and Peppermints do nothing yet.
