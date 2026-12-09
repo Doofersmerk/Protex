@@ -5407,7 +5407,7 @@ window.PX_LOAD = (function () {
       const budget = headAbove - 0.12 - GAP;                                   // from the top of the body (0.12 under the head) down to 6 cm above the floor
       if (d0 + BOT * K <= budget) return { drop: d0, sy: 1 };
       const drop = Math.min(d0, DROP_MIN);
-      return { drop: drop, sy: Math.max(0.25, Math.min(1, (budget - drop) / (BOT * K))) };
+      return { drop: drop, sy: Math.max(0.25, Math.min(1, (budget - drop) / (BOT * K))), lean: Math.min(1.35, Math.acos(Math.max(0, Math.min(1, (budget - drop) / (BOT * K))))) };
     }
     return {
       SKIN: SKIN, dark: dark, limb: limb, fit: fit, at: at, aimFrom: aimFrom, aim: function () { return aimOff; }, neck: neck, avatar: avatar, fillHead: fillHead, fillBody: fillBody, room: room,
@@ -6908,15 +6908,16 @@ window.PX_LOAD = (function () {
         if (lm.w > 0) { av.head.quaternion.slerp(lm.qh, 0.85 * lm.w); av.head.quaternion.multiply(tmpQ.setFromEuler(tmpE.set(lm.lp * lm.w * 0.4, 0, lm.lr * lm.w * 0.4))); av.head.position.lerp(lm.Hd, lm.w); }
         if (rg) { av.body.scale.setScalar(K); av.body.position.set(P.x, P.y - 0.08, P.z); av.body.rotation.y = yaw; av.body.rotation.x = -1.5; av.body.rotation.z = (rg & 128) ? 0.5 : 0.2; }   // knocked out or dead: lying face down behind the head
         else {
-          let drp = 0, sy = 1;
+          let drp = 0, sy = 1, lean = 0;
           if (av.stk) {                                                         // a stalker: its body must fit between its head and the floor (see Stalker.room)
             if (t - (av.gT === undefined ? -9 : av.gT) > 0.25) { av.gT = t; av.gy = groundUnder(s[0], s[1], s[2]); av.hs[0].gy = av.hs[1].gy = av.gy; }
             const r = Stalker.room(K, s[1] - av.gy);
             const ds = av.sT === undefined ? 1 : Math.min(1, 12 * Math.max(0, t - av.sT)); av.sT = t;           // (eased over about a tenth of a second, whatever the frame rate)
-            if (av.sy === undefined) { av.sy = r.sy; av.dr = r.drop; } else { av.sy += (r.sy - av.sy) * ds; av.dr += (r.drop - av.dr) * ds; }
-            sy = av.sy; drp = av.dr;
+            const rsy = r.sy < 1 ? 1 : 1, rl = r.sy < 1 ? Math.min(0.7, r.lean) : 0;   // (full size, leaning back at most 40 degrees: what is left of it under the floor is the hips)
+            if (av.sy === undefined) { av.sy = rsy; av.dr = r.drop; av.ln = rl; } else { av.sy += (rsy - av.sy) * ds; av.dr += (r.drop - av.dr) * ds; av.ln += (rl - av.ln) * ds; }
+            sy = av.sy; drp = av.dr; lean = av.ln;
           }
-          av.body.position.set(P.x - fx * 0.09, P.y - 0.12 - drp, P.z - fz * 0.09); av.body.scale.set(K, K * sy, K); av.body.rotation.y = yaw; av.body.rotation.x = s[22]; av.body.rotation.z = 0;
+          av.body.position.set(P.x - fx * 0.09, P.y - 0.12 - drp, P.z - fz * 0.09); av.body.scale.set(K, K * sy, K); av.body.rotation.y = yaw; av.body.rotation.x = s[22] - lean; av.body.rotation.z = 0;
         }
         if (lm.w > 0) { av.body.position.lerp(lm.C, lm.w); av.body.quaternion.slerp(lm.qb, lm.w); }
         // being pulled apart by a monster: the arm it grips (or, for the head, the whole body) is drawn at the monster's free paw, so the arm (or neck) stretches
