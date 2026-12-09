@@ -4012,45 +4012,50 @@ window.PX_LOAD = (function () {
     vend.press = function () {};
     drawVend(0);
     {
-      const vx = -2.5, vz = 3.55, F = vx - 0.45, ya = SY;                          // F: the front face (x); the machine faces west into the room
+      // an ATM like a real lobby one: a silver-grey cabinet 1.85 m tall, a dark screen frame with four buttons down each side, a fascia with a deposit slot, a keypad and a green-edged card reader,
+      // a cash slot with a handle, and a locked door below. It faces west into the room and its back is against the wall.
+      const vz = 3.55, ya = SY, W = 0.62, F0 = -2.6, F1 = -2.67, F2 = -2.72;       // F0: front of the lower cabinet; F1: front of the head; F2: front of the fascia
       const bright = function (col, cx, cy, cz, sx, sy, sz) { const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), new THREE.MeshBasicMaterial({ color: col })); m.position.set(cx, cy, cz); root.add(m); return m; };
-      const face = function (col, t, cy, cz, sy, sz) { return colorBox(col, F - t / 2, ya + cy, cz, t, sy, sz, false); };   // a part on the front, t thick, centred at height cy and across cz
-      colorBox(0x23282b, vx, ya + 1.0, vz, 0.9, 2.0, 1.3, true);                   // the body (the solid part)
-      colorBox(0x14181a, vx - 0.02, ya + 0.07, vz, 0.96, 0.14, 1.36, false);        // plinth
-      colorBox(0x343b3f, F - 0.005, ya + 1.04, vz, 0.01, 1.8, 1.24, false);         // the front panel (its face is at F - 0.01; the plates sit in front of it)
-      colorBox(0x1a1d1f, vx - 0.05, ya + 2.03, vz, 1.0, 0.07, 1.42, false);         // hood
-      colorBox(0x2a3034, vx, ya + 1.93, vz, 0.9, 0.14, 1.28, false);              // the box under the hood (flush with the front, so the sign sits in front of it)
-      bright(0xe2b51d, F - 0.016, ya + 1.855, vz, 0.012, 0.03, 1.12);               // lit amber strip under the sign
-      // the screen: a frame, and four soft keys on each side
-      face(0x0b0d0e, 0.045, 1.5, vz, 0.66, 1.0);
-      for (let k = 0; k < 4; k++) [-0.54, 0.54].forEach(function (dz) { face(0x7a838a, 0.03, 1.29 + k * 0.1, vz + dz, 0.05, 0.1); });
-      // the card reader (left as you face it): a plate, a slot and a green arrow that glows
-      face(0x0b0d0e, 0.04, 1.14, vz - 0.32, 0.14, 0.4); face(0x040506, 0.052, 1.14, vz - 0.32, 0.03, 0.3);
-      bright(0x2aff60, F - 0.056, 1.14 + ya, vz - 0.32, 0.004, 0.012, 0.18);
-      bright(0x2aff60, F - 0.056, 1.2 + ya, vz - 0.25, 0.004, 0.03, 0.012);
-      plane(plateTex('CARD', null, 256, 64), 0.26, 0.065, F - 0.016, ya + 1.28, vz - 0.32, -Math.PI / 2);
-      // the keypad (right): a plate and 3 x 4 keys, with a green and a red button at the bottom
-      face(0x0b0d0e, 0.035, 1.07, vz + 0.27, 0.4, 0.3);
-      for (let r = 0; r < 4; r++) for (let q = 0; q < 3; q++) face(r === 3 ? (q === 0 ? 0xb02a1c : q === 2 ? 0x2aa352 : 0x9aa3a8) : 0x9aa3a8, 0.052, 1.2 - r * 0.085, vz + 0.17 + q * 0.1, 0.06, 0.08);
-      // the cash tray: a recessed slot with a flap and a light over it
-      face(0x0b0d0e, 0.05, 0.66, vz, 0.2, 0.78); face(0x040506, 0.062, 0.64, vz, 0.1, 0.62); face(0x4a5256, 0.07, 0.72, vz, 0.025, 0.66);
-      bright(0xffb020, F - 0.07, ya + 0.78, vz, 0.01, 0.014, 0.5);
-      plane(plateTex('CASH', null, 256, 64), 0.26, 0.065, F - 0.016, ya + 0.84, vz, -Math.PI / 2);
-      // the receipt slot, with a strip of paper hanging out
-      face(0x0b0d0e, 0.04, 0.9, vz + 0.27, 0.05, 0.26); face(0x040506, 0.052, 0.9, vz + 0.27, 0.012, 0.2); face(0xe8e8de, 0.06, 0.84, vz + 0.3, 0.1, 0.07);
-      // status lights, a camera dome, a warning plate and the brand
-      [0x2aff60, 0xffb020, 0xff2a1a].forEach(function (col, i) { bright(col, F - 0.02, ya + 1.9, vz - 0.5 + i * 0.07, 0.02, 0.035, 0.035); });
-      const dome = new THREE.Mesh(new THREE.SphereGeometry(0.055, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0x1a1d1f }));
-      dome.rotation.z = Math.PI / 2; dome.position.set(F - 0.01, ya + 1.9, vz + 0.5); root.add(dome);
-      bright(0xff2a1a, F - 0.06, ya + 1.9, vz + 0.5, 0.01, 0.012, 0.012);
-      plane(plateTex('ONE CARD AT A TIME', null, 512, 64), 0.7, 0.088, F - 0.016, ya + 0.44, vz, -Math.PI / 2);
-      plane(plateTex('PROTEX BANK', 'MEMBER OF THE FACILITY', 512, 128), 0.6, 0.15, F - 0.016, ya + 0.3, vz, -Math.PI / 2);
-      // vent slats on both sides, and a rubber mat and a yellow line on the floor in front
-      for (let i = 0; i < 6; i++) [-0.655, 0.655].forEach(function (dz) { colorBox(0x14181a, vx, ya + 0.9 + i * 0.07, vz + dz, 0.6, 0.03, 0.012, false); });
-      colorBox(0x14181a, F - 0.5, ya + 0.006, vz, 0.8, 0.012, 1.2, false);
-      bright(0xcdaa28, F - 1.0, ya + 0.012, vz, 0.05, 0.006, 1.4);
-      vend.mesh = plane(vendT, vend.W, vend.H, F - 0.05, ya + 1.5, vz, -Math.PI / 2, 0xf0f0f0);
-      plane(plateTex('ATM', null, 512, 128), 0.8, 0.2, F - 0.016, ya + 1.855 + 0.02, vz, -Math.PI / 2);
+      const part = function (FF, col, t, cy, cz, sy, sz) { return colorBox(col, FF - t / 2, ya + cy, cz, t, sy, sz, false); };   // a part on a front face FF, t thick, centred at height cy and across cz
+      const GREY = 0x80868a, GREY2 = 0x969da1, DARK = 0x15191b;
+      const BK = -2.05;                                                                                                       // the back of the machine (the wall is at -2.0)
+      colorBox(GREY, (F0 + BK) / 2, ya + 0.56, vz, BK - F0, 0.88, W, true);                                                   // the lower cabinet
+      colorBox(GREY, (F1 + BK) / 2, ya + 1.425, vz, BK - F1, 0.85, W, true);                                                  // the head
+      colorBox(0x1a1d1f, (F0 + BK) / 2 - 0.005, ya + 0.06, vz, BK - F0 + 0.01, 0.12, W - 0.02, false);                        // plinth
+      colorBox(0x2a2f33, (F1 + BK) / 2 - 0.015, ya + 1.875, vz, BK - F1 + 0.03, 0.06, W + 0.02, false);                       // the dark top cap
+      // the screen: a dark frame, the screen, and four buttons down each side
+      part(F1, DARK, 0.02, 1.5, vz, 0.4, W - 0.06);
+      vend.mesh = plane(vendT, 0.4, 0.4 * 305 / 512, F1 - 0.024, ya + 1.5, vz, -Math.PI / 2, 0xf0f0f0);
+      for (let k = 0; k < 4; k++) [-0.25, 0.25].forEach(function (dz) { part(F1 - 0.02, 0xb8bfc4, 0.012, 1.395 + k * 0.07, vz + dz, 0.035, 0.03); });
+      part(F1, GREY2, 0.012, 1.285, vz, 0.025, W - 0.08);                                                                    // a label strip under the screen
+      // the fascia: a lighter block that sticks out, with the deposit slot (left), the keypad (middle) and the card reader (right, green edge)
+      colorBox(GREY2, (F2 + F1) / 2, ya + 1.14, vz, F1 - F2, 0.26, W - 0.04, false);
+      part(F2, 0x6b7378, 0.012, 1.14, vz - 0.2, 0.1, 0.12); part(F2 - 0.012, DARK, 0.004, 1.14, vz - 0.2, 0.012, 0.09);      // deposit slot
+      part(F2, 0x0b0d0e, 0.022, 1.14, vz, 0.19, 0.19);                                                                       // keypad plate
+      colorBox(0x0b0d0e, F2 - 0.02, ya + 1.25, vz, 0.05, 0.02, 0.2, false);                                                   // its privacy hood
+      for (let r = 0; r < 4; r++) for (let q = 0; q < 3; q++) part(F2 - 0.022, 0x4a5256, 0.012, 1.19 - r * 0.04, vz + (q - 1) * 0.055, 0.03, 0.04);
+      part(F2, 0x6b7378, 0.012, 1.2, vz + 0.2, 0.09, 0.13);                                                                  // card reader plate
+      part(F2 - 0.012, DARK, 0.004, 1.2, vz + 0.2, 0.012, 0.09);
+      [[0.046, 0, 0.008, 0.13], [-0.046, 0, 0.008, 0.13], [0, -0.062, 0.09, 0.008], [0, 0.062, 0.09, 0.008]].forEach(function (e) { bright(0x2aa352, F2 - 0.016, ya + 1.2 + e[0], vz + 0.2 + e[1], 0.006, e[2], e[3]); });   // the green edge
+      bright(0x2aff60, F2 - 0.018, ya + 1.2, vz + 0.2, 0.004, 0.012, 0.05);
+      colorBox(0x4a5256, F2 - 0.005, ya + 1.03, vz + 0.2, 0.012, 0.025, 0.025, false);                                       // the small round button
+      plane(plateTex('CARD', null, 256, 64), 0.12, 0.03, F2 - 0.014, ya + 1.274, vz + 0.2, -Math.PI / 2);
+      // the cash slot: a bezel with a long dark slot and a handle bar
+      part(F0, GREY2, 0.04, 0.82, vz, 0.19, W - 0.04);
+      part(F0 - 0.04, DARK, 0.012, 0.85, vz + 0.04, 0.035, 0.36); part(F0 - 0.04, 0x6b7378, 0.02, 0.85, vz - 0.22, 0.05, 0.1);
+      part(F0 - 0.04, 0x5a6166, 0.025, 0.775, vz + 0.04, 0.02, 0.4);
+      plane(plateTex('CASH', null, 256, 64), 0.12, 0.03, F0 - 0.044, ya + 0.925, vz, -Math.PI / 2);
+      // the locked door: seams all round, and a lock on the right
+      colorBox(0x858b8f, F0 - 0.005, ya + 0.4, vz, 0.01, 0.58, W - 0.04, false);
+      part(F0 - 0.01, 0x3a4045, 0.004, 0.4, vz - 0.285, 0.58, 0.008); part(F0 - 0.01, 0x3a4045, 0.004, 0.4, vz + 0.285, 0.58, 0.008);
+      part(F0 - 0.01, 0x3a4045, 0.004, 0.115, vz, 0.008, W - 0.04); part(F0 - 0.01, 0x3a4045, 0.004, 0.69, vz, 0.008, W - 0.04);
+      { const lk = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.012, 14), new THREE.MeshLambertMaterial({ color: 0x4a5256 })); lk.rotation.z = Math.PI / 2; lk.position.set(F0 - 0.016, ya + 0.42, vz + 0.22); root.add(lk);
+        part(F0 - 0.022, 0x15191b, 0.004, 0.42, vz + 0.22, 0.026, 0.005); }
+      // two small red lights at the top corners, the ATM sign on the cap, a rubber mat and a yellow line on the floor
+      [-0.26, 0.26].forEach(function (dz) { bright(0xd8505a, F1 + 0.0, ya + 1.835, vz + dz, 0.02, 0.012, 0.03); });
+      plane(plateTex('ATM', null, 512, 128), 0.3, 0.075, F1 - 0.03, ya + 1.875, vz, -Math.PI / 2);
+      colorBox(0x14181a, F2 - 0.3, ya + 0.006, vz, 0.6, 0.012, 0.9, false);
+      bright(0xcdaa28, F2 - 0.7, ya + 0.012, vz, 0.05, 0.006, 1.0);
     }
     // the desk monitor keeps the old standby screen
     const deskT = c.makeTex(384, 256, function () {}, { dynamic: true });
