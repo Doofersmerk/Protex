@@ -6504,6 +6504,7 @@ window.PX_LOAD = (function () {
           break;
         case 'left': break;
         case 'vote': case 'round': case 'roundend': case 'gensp': case 'gens': try { Hall.onNet(m); } catch (err) { /* the hall is optional */ } break;
+        case 'nb': case 'na': case 'nown': try { Bots.onNet(m); } catch (err) { /* the NPCs are optional */ } break;
         case 'lift': Elevator.netQ.push(m); if (Elevator.netQ.length > 60) Elevator.netQ.shift(); break;   // the server runs the lift; the game applies this on its next frame
         case 'err':
           if (m.code === 'RESUME_FAILED') leaveLocal('Your session expired.');
@@ -10031,6 +10032,10 @@ window.PX_LOAD = (function () {
     const list = [];
     const st = new Array(33).fill(0);
     const pC = new V3(), cor = new V3();
+    // KILL THE NPCS online: the server owns the NPCs. role 0 = walked on this screen only | 1 = this game walks them and reports them to the server | 2 = they come from the server
+    let role = 0, sendT = 0;
+    const r3 = function (v) { return Math.round((+v || 0) * 1000) / 1000; };
+    function actor() { return (MP.net && MP.net.id) | 0; }
     let AL = Backrooms.alcove;
     function inBay(x, z, m) { return x > AL.x0 - m && x < AL.x1 + m && z > AL.z0 - m && z < AL.z1 + m; }
     let PT = Backrooms.pits, PH = Backrooms.hall;
@@ -10200,7 +10205,7 @@ window.PX_LOAD = (function () {
       for (let i = 0; i < list.length; i++) {
         const o = list[i];
         if (o === b || o.dead > 0 || o.held) continue;
-        if (Math.hypot(o.head.x - b.head.x, o.head.y - b.head.y, o.head.z - b.head.z) < 0.8) { hitBot(o, b.vx / vl, b.vz / vl); killThrown(b); return; }
+        if (Math.hypot(o.head.x - b.head.x, o.head.y - b.head.y, o.head.z - b.head.z) < 0.8) { o.act = b.act; hitBot(o, b.vx / vl, b.vz / vl); killThrown(b); return; }
       }
       tbl.length = 0; MP.Avatars.targets(tbl);
       for (let i = 0; i < tbl.length; i++) {
@@ -10243,13 +10248,83 @@ window.PX_LOAD = (function () {
       st[21] = yaw; st[22] = 0; st[29] = 2 | 4 | (lie === 2 ? 128 : lie ? 64 : (b.thrown > 0 ? 65536 : 0)) | (b.la ? 512 : 0) | (b.ra ? 1024 : 0) | (b.hd ? 2048 : 0) | (b.bleed > 0 ? 4096 : 0); st[30] = 0; st[31] = 0; st[32] = 0;
       MP.Avatars.poseBot(b.av, st, t);
     }
+    // ---- what an action does (run by whoever walks the NPCs)
+    function doCarry(b, p) {
+      b.held = true; b.fall = false; b.vx = 0; b.vz = 0; b.vy = 0;
+      const y = Math.max(0.5, Math.min(2.5, p.y));
+      sweep(b, p.x, p.z, Math.max(y - 0.55, FY));
+      settle(b);
+      b.y = y; b.head.set(b.x, y + 0.34, b.z);
+      return Math.hypot(p.x - b.x, p.z - b.z);
+    }
+    function doHit(b, dx, dz, inHand, rm) {
+      if (b.dead > 0 || (b.held && !inHand)) return false;
+      b.hits = Math.min(Rag.max, b.hits + rm);
+      if (b.hits >= Rag.max) { b.dead = 5; b.rag = 0; } else b.rag = 3;
+      if (b.held && b.dead <= 0) return true;                   // punched in the paw: it goes limp but stays held
+      b.vx = dx * 5 * rm; b.vz = dz * 5 * rm; b.vy = 2.2; b.fall = true; b.y = Math.max(b.y, EYE);
+      return true;
+    }
+    function doSpear(b) { b.spear = true; b.hits = Rag.max; b.dead = 5; b.rag = 0; b.bleed = 0; b.held = true; b.fall = false; b.vx = b.vz = b.vy = 0; }
+    function doDrop(b) { b.spear = false; b.held = false; b.fall = true; b.vy = 0; b.vx = 0; b.vz = 0; b.stun = 0; }
+    function doRip(b, kind) {
+      if (b.dead > 0) return false;
+      if (kind === 3) { if (b.hd) return false; b.hd = true; b.bleed = 0; b.dead = 7; b.rag = 0; b.hits = Rag.max; }
+      else if (kind === 1) { if (b.la) return false; b.la = true; }
+      else if (kind === 2) { if (b.ra) return false; b.ra = true; }
+      else return false;
+      if (b.la && b.ra && !b.hd) b.bleed = 15;
+      return true;
+    }
+    function doFling(b, vx, vy, vz) { b.thrown = 1.5; b.held = false; b.fall = true; b.stun = 0; b.vx = vx; b.vy = vy; b.vz = vz; b.y = Math.max(b.y, EYE + 0.2); }   // (a fox held low still gets an arc)
+    // ---- the NPCs as the server has them: the state arrives about 7 times a second and is eased in; an action asks the game that walks them to do it
+    function send(k, b, o, slow) {
+      const now = performance.now();
+      if (slow) { if (now - (b.cs || 0) < 160) return; b.cs = now; }
+      o.t = 'na'; o.k = k; o.i = b.i; MP.send(o);
+    }
+    function applyFlags(b) {
+      const f = b.sf | 0;
+      b.la = !!(f & 4); b.ra = !!(f & 8); b.hd = !!(f & 16); b.hits = b.sh; b.dead = b.sd; b.bleed = b.sbl;
+      if (b.lock <= 0) { b.rag = b.sr; b.held = !!(f & 1); b.fall = !!(f & 2); b.spear = !!(f & 32); b.thrown = (f & 64) ? 1 : 0; }
+    }
+    function repStep(b, dt) {
+      if (b.lock > 0) b.lock -= dt;
+      applyFlags(b);
+      if (b.mh > 0) b.mh -= dt;
+      else {
+        const k = 1 - Math.exp(-14 * dt);
+        if (Math.hypot(b.sx - b.x, b.sz - b.z) > 6) { b.x = b.sx; b.y = b.sy; b.z = b.sz; }
+        else { b.x += (b.sx - b.x) * k; b.y += (b.sy - b.y) * k; b.z += (b.sz - b.z) * k; }
+      }
+      b.yaw += angDiff(b.syaw, b.yaw) * (1 - Math.exp(-14 * dt));
+      b.phase += dt * (b.ssp || 0) * 3.2; b.struggle += dt;
+      b.head.set(b.x, (b.dead > 0 || b.rag > 0) ? Math.max(0.3, b.y - 0.55) : b.y, b.z);
+    }
+    function setRole(r) {
+      if (r === role) return;
+      role = r; sendT = 0;
+      for (let i = 0; i < list.length; i++) {
+        const b = list[i];
+        if (r === 1) { b.got = true; b.lock = 0; b.mh = 0; b.placed = true; b.sp = 0; b.rh = b.held ? 0.6 : 0; }      // taking over: carry on from the state the others have
+        else if (r === 2) { b.sx = b.x; b.sy = b.y; b.sz = b.z; b.syaw = b.yaw; }
+      }
+    }
+    function sendState() {
+      const a = [];
+      for (let i = 0; i < list.length; i++) {
+        const b = list[i], f = (b.held ? 1 : 0) | (b.fall ? 2 : 0) | (b.la ? 4 : 0) | (b.ra ? 8 : 0) | (b.hd ? 16 : 0) | (b.spear ? 32 : 0) | (b.thrown > 0 ? 64 : 0);
+        a.push([r3(b.x), r3(b.y), r3(b.z), r3(Math.atan2(Math.sin(b.yaw), Math.cos(b.yaw))), r3(b.hits), b.dead > 0 ? r3(b.dead) : 0, b.rag > 0 ? r3(b.rag) : 0, f, r3(b.sp), b.dead > 0 ? (b.act | 0) : 0, r3(b.bleed)]);
+      }
+      MP.send({ t: 'nb', b: a });
+    }
     return {
       list: list,
       // a round starts (mode 'npc': the foxes live on that map and stay dead when killed; 'off': none) or ends (mode '': back to the free roam in the Backrooms)
       setRound: function (map, mode) {
-        rmode = mode || ''; rmap = map || '';
+        rmode = mode || ''; rmap = map || ''; role = 0;
         setMap(rmap || 'br');
-        for (let i = 0; i < list.length; i++) { const b = list[i]; b.placed = false; b.dead = 0; b.rag = 0; b.hits = 0; b.la = b.ra = b.hd = false; b.bleed = 0; b.held = false; b.fall = false; b.thrown = 0; b.vx = 0; b.vy = 0; b.vz = 0; b.stun = 0; b.y = EYE; }
+        for (let i = 0; i < list.length; i++) { const b = list[i]; b.placed = false; b.dead = 0; b.rag = 0; b.hits = 0; b.la = b.ra = b.hd = false; b.bleed = 0; b.held = false; b.fall = false; b.thrown = 0; b.vx = 0; b.vy = 0; b.vz = 0; b.stun = 0; b.y = EYE; b.got = false; b.lock = 0; b.mh = 0; b.rh = 0; b.act = 0; b.sp = 0; }
         if (rmode === 'npc') this.place();
       },
       spot: function (minD, maxD) { return spawnPoint(minD, maxD); },
@@ -10268,13 +10343,16 @@ window.PX_LOAD = (function () {
       update: function (dt, t) {
         const on = botsOn();
         for (let i = 0; i < list.length; i++) {
-          const b = list[i];
-          if (b.av.g.visible !== on) b.av.g.visible = on;
-          if (!on) { if (b.held) { b.held = false; b.fall = true; b.vy = 0; } continue; }
-          stepBot(b, Math.min(dt, 0.05));
+          const b = list[i], vis = on && (role !== 2 || b.got);
+          if (b.av.g.visible !== vis) b.av.g.visible = vis;
+          if (!on) { if (b.held && role !== 2) { b.held = false; b.fall = true; b.vy = 0; } continue; }
+          if (role === 2) { if (b.got) { repStep(b, Math.min(dt, 0.1)); poseBot(b, t); } continue; }
+          if (b.rh > 0) { b.rh -= dt; if (b.rh <= 0 && b.held) doDrop(b); }      // somebody else was holding it and has stopped
+          b.sp = stepBot(b, Math.min(dt, 0.05));
           if (b.thrown > 0) { b.thrown -= dt; if (b.dead > 0 || b.held) b.thrown = 0; else thrownBotHit(b); }
           poseBot(b, t);
         }
+        if (role === 1 && on) { sendT -= dt; if (sendT <= 0) { sendT = 0.14; sendState(); } }
       },
       targets: function (out, forPunch) {
         if (!botsOn()) return;
@@ -10282,35 +10360,76 @@ window.PX_LOAD = (function () {
       },
       // held in a paw at p: the fox follows it, but only as far as the walls let it (it returns how far the paw is from it now)
       carry: function (b, p) {
-        b.held = true; b.fall = false; b.vx = 0; b.vz = 0; b.vy = 0;
-        const y = Math.max(0.5, Math.min(2.5, p.y));
-        sweep(b, p.x, p.z, Math.max(y - 0.55, FY));
-        settle(b);
-        b.y = y; b.head.set(b.x, y + 0.34, b.z);
-        return Math.hypot(p.x - b.x, p.z - b.z);
+        if (role === 2) {                                                              // another game walks the NPCs: it is told where the paw is; here the fox simply hangs from the paw
+          b.held = true; b.fall = false; b.lock = 0.4; b.mh = 0.3;
+          b.x = p.x; b.z = p.z; b.y = Math.max(0.5, Math.min(2.5, p.y)); b.head.set(b.x, b.y + 0.34, b.z);
+          send('carry', b, { x: r3(p.x), y: r3(p.y), z: r3(p.z) }, true);
+          return Math.hypot(p.x - (b.sx === undefined ? b.x : b.sx), p.z - (b.sz === undefined ? b.z : b.sz));
+        }
+        b.act = actor();
+        return doCarry(b, p);
       },
       // punched: knocked back and out for 3 s; the fifth punch kills it (it comes back after 5 s)
       hit: function (b, dx, dz, inHand) {
-        if (b.dead > 0 || (b.held && !inHand)) return false;
-        b.hits = Math.min(Rag.max, b.hits + rageM());
-        if (b.hits >= Rag.max) { b.dead = 5; b.rag = 0; } else b.rag = 3;
-        if (b.held && b.dead <= 0) return true;                   // punched in the paw: it goes limp but stays held
-        b.vx = dx * 5 * rageM(); b.vz = dz * 5 * rageM(); b.vy = 2.2; b.fall = true; b.y = Math.max(b.y, EYE);
-        return true;
+        if (role === 2) {
+          if (b.dead > 0 || (b.held && !inHand)) return false;
+          send('hit', b, { dx: r3(dx), dz: r3(dz), rm: rageM(), h: inHand ? 1 : 0 });
+          return true;
+        }
+        b.act = actor();
+        return doHit(b, dx, dz, inHand, rageM());
       },
-      spear: function (b) { b.spear = true; b.hits = Rag.max; b.dead = 5; b.rag = 0; b.bleed = 0; b.held = true; b.fall = false; b.vx = b.vz = b.vy = 0; },     // a spike through it: dead at once, and it stays on the spike
-      drop: function (b) { b.spear = false; b.held = false; b.fall = true; b.vy = 0; b.vx = 0; b.vz = 0; b.stun = 0; },
+      spear: function (b) {                                                               // a spike through it: dead at once, and it stays on the spike
+        if (role === 2) { b.spear = true; b.held = true; b.fall = false; b.lock = 0.5; send('spear', b, {}); return; }
+        b.act = actor(); doSpear(b);
+      },
+      drop: function (b) {
+        if (role === 2) { b.spear = false; b.held = false; b.fall = true; b.lock = 0.3; b.mh = 0; send('drop', b, {}); return; }
+        doDrop(b);
+      },
       // torn apart (kind 1 = left arm, 2 = right arm, 3 = head): false if it is already gone. Both arms: it bleeds out in 15 s. The head: dead at once (back after 7 s, whole)
       rip: function (b, kind) {
-        if (b.dead > 0) return false;
-        if (kind === 3) { if (b.hd) return false; b.hd = true; b.bleed = 0; b.dead = 7; b.rag = 0; b.hits = Rag.max; }
-        else if (kind === 1) { if (b.la) return false; b.la = true; }
-        else if (kind === 2) { if (b.ra) return false; b.ra = true; }
-        else return false;
-        if (b.la && b.ra && !b.hd) b.bleed = 15;
-        return true;
+        if (role === 2) {
+          if (b.dead > 0 || (kind === 3 && b.hd) || (kind === 1 && b.la) || (kind === 2 && b.ra) || kind < 1 || kind > 3) return false;
+          send('rip', b, { kind: kind });
+          return true;
+        }
+        b.act = actor();
+        return doRip(b, kind);
       },
-      fling: function (b, vx, vy, vz) { b.thrown = 1.5; b.held = false; b.fall = true; b.stun = 0; b.vx = vx; b.vy = vy; b.vz = vz; b.y = Math.max(b.y, EYE + 0.2); }   // (a fox held low still gets an arc)
+      fling: function (b, vx, vy, vz) {
+        if (role === 2) { b.held = false; b.spear = false; b.lock = 0.3; b.mh = 0; send('fling', b, { vx: r3(vx), vy: r3(vy), vz: r3(vz) }); return; }
+        b.act = actor(); doFling(b, vx, vy, vz);
+      },
+      // who walks the NPCs (the server says: an id; 0 = nobody, they stay on this screen)
+      setOwner: function (id) { setRole(rmode === 'npc' && id ? (id === actor() ? 1 : 2) : 0); },
+      role: function () { return role; },
+      // the server's messages about the NPCs
+      onNet: function (m) {
+        if (rmode !== 'npc') return;
+        if (m.t === 'nown') { this.setOwner(m.id | 0); return; }
+        if (m.t === 'nb') {
+          if (role !== 2 || !Array.isArray(m.b)) return;
+          for (let i = 0; i < m.b.length && i < list.length; i++) {
+            const q = m.b[i], b = list[i];
+            if (!Array.isArray(q) || q.length < 11) continue;
+            b.sx = q[0]; b.sy = q[1]; b.sz = q[2]; b.syaw = q[3]; b.sh = q[4]; b.sd = q[5]; b.sr = q[6]; b.sf = q[7]; b.ssp = q[8]; b.sbl = q[10];
+            if (!b.got) { b.got = true; b.x = q[0]; b.y = q[1]; b.z = q[2]; b.yaw = q[3]; b.lock = 0; applyFlags(b); }
+          }
+          return;
+        }
+        if (m.t === 'na' && role === 1) {
+          const b = list[m.i | 0];
+          if (!b) return;
+          b.act = m.f | 0;
+          if (m.k === 'hit') doHit(b, +m.dx || 0, +m.dz || 0, !!m.h, Math.max(1, Math.min(3, +m.rm || 1)));
+          else if (m.k === 'carry') { if (b.dead > 0 && !b.spear && !b.held && b.rh <= 0) { /* (a dead fox can be picked up too) */ } b.rh = 0.5; doCarry(b, { x: +m.x || 0, y: +m.y || 0, z: +m.z || 0 }); }
+          else if (m.k === 'spear') { b.rh = 0.5; doSpear(b); }
+          else if (m.k === 'drop') { b.rh = 0; doDrop(b); }
+          else if (m.k === 'fling') { b.rh = 0; doFling(b, +m.vx || 0, +m.vy || 0, +m.vz || 0); }
+          else if (m.k === 'rip') doRip(b, m.kind | 0);
+        }
+      }
     };
   })();
 
@@ -11910,6 +12029,7 @@ function makeVote(env) {
       npcSent = false;
       enterMap(m.map);
       Bots.setRound(m.map, m.mode === 'kill' ? 'npc' : 'off');
+      if (m.mode === 'kill' && online()) Bots.setOwner(m.own | 0);
       Punch.reset();
       setForm(mine && m.mode !== 'shape');
       shCool = 0; shTgt = 0; shLast = 0;

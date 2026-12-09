@@ -429,3 +429,13 @@ Generators (v88). Same size, same box you cannot walk through, same panel, bar, 
 - **Spike on NPCs.** The stalker's spike now goes through AI foxes like it does through players: dead at once, hanging on the spike (they do not come back while stuck), and the other spike pushes them off. Before, it only knocked them back like a normal punch.
 - **Stalker torso seen by others.** In a headset the head is only 0.68 m above the floor, so the stalker's body was squashed to half height under its big head. It now keeps its full size and leans back a little (at most 40 degrees); what ends up under the floor is the hips.
 - **Scarier stalker face.** Only the painted face changed: hollow slanted black eyes in bruised red sockets, heavy brows, dark veins over the temples, a mouth stretched almost to the ears and full of needle teeth, cracks from its corners, and red drool. The head, hair and animation are the same.
+
+## KILL THE NPCS: the server owns the NPCs (v90)
+
+Everybody in a KILL THE NPCS round now sees the same NPCs in the same places.
+
+- The server names one player in the round whose game walks the NPCs (the maps' walls are in the game, so that is where they can be moved). That game reports them to the server about 7 times a second, and the server hands the state to everybody else, who only show it.
+- Punches, grabs, spears, throws and tears from any other player are sent to the server, which passes them to the player who walks the NPCs; the result comes back to everybody in the next update.
+- The server decides when the round is won: when the state it holds has every NPC dead, it ends the round for everyone and credits the player who killed the last one.
+- If the player who walks the NPCs leaves or dies, the server picks the next one, who carries on from the state the server holds.
+- Playing alone (offline) and free roam in the Backrooms work as before.

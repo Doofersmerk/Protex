@@ -199,7 +199,7 @@ function welcome(p) {
   if (Object.keys(all).length) p.conn.send({ t: 'snap', p: all });
   p.conn.send(liftMsg(p.room.lift, true));
   p.conn.send(p.room.vote.snap());
-  if (p.room.vote.st.round) p.conn.send(roundMsg(p.room));
+  if (p.room.vote.st.round) { p.conn.send(roundMsg(p.room)); if (p.room.vote.st.round.npc) p.conn.send({ t: 'nb', b: p.room.vote.st.round.npc }); }
 }
 
 function removePlayer(p, reason) {
@@ -433,14 +433,24 @@ function makeVote(env) {
 function voteNew(room) {
   const V = makeVote({
     now: Date.now, rand: Math.random, scale: VOTE_SCALE,
-    onRound: function (r) { broadcast(room, roundMsg(room)); },
+    onRound: function (r) { if (r.mode === 'kill') r.own = pickOwner(room, r); broadcast(room, roundMsg(room)); },
     onEnd: function (e) { broadcast(room, { t: 'roundend', why: e.why, who: e.who, map: e.map, mode: e.mode, mon: e.mon }); }
   });
   return V;
 }
+/* KILL THE NPCS: the server owns the NPCs. It names one player in the round whose game walks them (the maps' walls live in the game, so that is where they can be moved),
+   keeps their latest state, hands it to everybody else, decides who may do what to them, and ends the round itself when the last one is dead. If that player leaves or
+   dies, the next one takes over from the state the server holds. */
+const NPC_MAX = 16, NPC_ACTS = { hit: 1, carry: 1, drop: 1, fling: 1, rip: 1, spear: 1 };
+function pickOwner(room, r) {
+  const ok = function (id) { const q = room.players.get(id); return !!(q && q.conn && !(r.out && r.out[id])); };
+  if (r.own && r.ids.indexOf(r.own) >= 0 && ok(r.own)) return r.own;
+  for (let i = 0; i < r.ids.length; i++) if (ok(r.ids[i])) return r.ids[i];
+  return 0;
+}
 function roundMsg(room) {
   const r = room.vote.st.round;
-  return { t: 'round', map: r.map, mode: r.mode, ids: r.ids, mon: r.mon, el: Math.round((Date.now() - r.t0) / VOTE_SCALE) };
+  return { t: 'round', map: r.map, mode: r.mode, ids: r.ids, mon: r.mon, own: r.own || 0, el: Math.round((Date.now() - r.t0) / VOTE_SCALE) };
 }
 function inHall(p) {
   const s = p.state;
@@ -465,6 +475,7 @@ function voteStep(room) {
     const el = now - r.t0;
     const who = r.ids.map(function (i) { return room.players.get(i); }).filter(function (q) { return q && q.conn; });
     const isOut = function (q) { return !!(r.out && r.out[q.id]); };      // died, and was sent back to the lobby 5 s later
+    if (r.mode === 'kill') { const o = pickOwner(room, r); if (o !== r.own) { r.own = o; broadcast(room, { t: 'nown', id: o }); if (r.npc) broadcast(room, { t: 'nb', b: r.npc }); } }
     if (!who.length) V.endRound('empty');
     else if (r.mode === 'kill' && who.every(isOut)) V.endRound('allout');
     else if ((r.mode === 'mon' || r.mode === 'shape') && r.gens === 31) V.endRound('escaped', r.mon);                  // every generator runs: the foxes escape
@@ -654,10 +665,43 @@ function handle(conn, text) {
       broadcast(p.room, { t: 'gens', m: r.gens });
       return;
     }
+    case 'nb': {                                               // the NPCs' state, from the player who runs them: [x, y, z, yaw, hits, dead, knocked out, flags, speed, who killed it, bleed] for each
+      if (!p) return;
+      const V = p.room.vote, r = V.st.round, now = Date.now();
+      if (!r || r.mode !== 'kill' || r.own !== p.id || !Array.isArray(m.b) || m.b.length < 1 || m.b.length > NPC_MAX) return;
+      if (r.npcAt && now - r.npcAt < 40) return;
+      const b = [];
+      for (let i = 0; i < m.b.length; i++) {
+        const q = m.b[i];
+        if (!Array.isArray(q) || q.length !== 11 || !q.every(function (v) { return typeof v === 'number' && isFinite(v); }) || Math.abs(q[0]) > WORLD || Math.abs(q[1]) > WORLD || Math.abs(q[2]) > WORLD) return;
+        b.push(q.map(function (v) { return Math.round(v * 1000) / 1000; }));
+      }
+      const was = r.npc;
+      r.npc = b; r.npcAt = now;
+      for (let i = 0; i < b.length; i++) if (b[i][5] > 0 && !(was && was[i] && was[i][5] > 0)) { const k = b[i][9] | 0; r.lastKid = r.ids.indexOf(k) >= 0 ? k : r.own; }   // who killed the latest one
+      p.room.players.forEach(function (q) { if (q.conn && q.id !== p.id) q.conn.send({ t: 'nb', b: b }); });
+      if (b.every(function (q) { return q[5] > 0; })) {                                   // all of them dead for a moment: the server ends the round
+        if (!r.npcAll) r.npcAll = now;
+        if (now - r.npcAll > 800 * VOTE_SCALE && now - r.t0 > 3000 * VOTE_SCALE) V.endRound('npcs', r.lastKid || p.id);
+      } else r.npcAll = 0;
+      return;
+    }
+    case 'na': {                                               // somebody hits, holds, throws or tears an NPC: it goes to the player who runs them
+      if (!p) return;
+      const r = p.room.vote.st.round;
+      if (!r || r.mode !== 'kill' || !r.own || r.own === p.id || r.ids.indexOf(p.id) < 0 || (r.out && r.out[p.id]) || !NPC_ACTS[m.k] || !num(m.i, NPC_MAX) || m.i < 0) return;
+      const o = p.room.players.get(r.own);
+      if (!o || !o.conn) return;
+      const a = { t: 'na', f: p.id, k: m.k, i: m.i | 0 };
+      ['dx', 'dz', 'rm', 'x', 'y', 'z', 'vx', 'vy', 'vz', 'kind'].forEach(function (f) { if (num(m[f], WORLD)) a[f] = m[f]; });
+      if (m.h) a.h = 1;
+      o.conn.send(a);
+      return;
+    }
     case 'npcdone': {                                          // a player in a KILL THE NPCS round says every NPC on their screen is dead
       if (!p) return;
       const V = p.room.vote, r = V.st.round;
-      if (r && r.mode === 'kill' && r.ids.indexOf(p.id) >= 0 && Date.now() - r.t0 > 3000 * VOTE_SCALE) V.endRound('npcs', p.id);
+      if (r && r.mode === 'kill' && !r.npcAt && r.ids.indexOf(p.id) >= 0 && Date.now() - r.t0 > 3000 * VOTE_SCALE) V.endRound('npcs', p.id);     // (only for a game that does not report the NPCs to the server)
       return;
     }
     case 'st': {                                               // a player's pose
