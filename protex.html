@@ -5824,8 +5824,8 @@ window.PX_LOAD = (function () {
     }
 
     /* ---- pieces: the stumps left on a body, and the arm or head that flies off ---- */
-    const STUMP_L = 0.2;                                                // how much of the upper arm is left on the body (m, times the fox's size)
-    const FAR = 0.44;                                                   // a torn-off arm: how far its far end (the wrist) is down its own axis from the torn end
+    const STUMP_L = 0.04;                                               // how much of the upper arm is left on the body: just the socket, the whole arm comes off at the shoulder (m, times the fox's size)
+    const FAR = 0.6;                                                    // a torn-off arm: how far its far end (the wrist) is down its own axis from the torn end
     const tendonMat = new THREE.MeshLambertMaterial({ color: 0xc8a595, emissive: 0x3a1812 });
     // a few stringy tendons out of a wound at (x, y, z): up = 1 when the wound faces +y (they rise, then flop over), -1 when it faces -y (they hang). Each is a chain of three thin
     // segments that bend on a little more each time, so it curves and droops like wet sinew.
@@ -5906,10 +5906,10 @@ window.PX_LOAD = (function () {
       // what flew off: the rest of the arm (the torn end is the group's origin, the arm hangs down its own -y)
       const g = new THREE.Group();
       const skin = fur.clone(); skin.color.multiplyScalar(FoxLook.PAW_K);
-      const up = new THREE.Mesh(limbGeo, fur); up.scale.set(0.056, 0.16, 0.056); up.position.y = -0.08; up.rotation.x = Math.PI; g.add(up);   // (flipped: thick at the torn end)
-      const lo = new THREE.Mesh(limbGeo, fur); lo.scale.set(0.05, 0.28, 0.05); lo.position.y = -0.3; lo.rotation.x = Math.PI; g.add(lo);
-      const el = ball(0.05, fur); el.position.y = -0.16; g.add(el);
-      const paw = ball(0.058, skin); paw.scale.set(0.058 * 0.85, 0.058 * 1.25, 0.058); paw.position.y = -0.47; g.add(paw);
+      const up = new THREE.Mesh(limbGeo, fur); up.scale.set(0.058, 0.32, 0.058); up.position.y = -0.16; up.rotation.x = Math.PI; g.add(up);   // (flipped: thick at the torn end) the whole upper arm
+      const lo = new THREE.Mesh(limbGeo, fur); lo.scale.set(0.05, 0.28, 0.05); lo.position.y = -0.46; lo.rotation.x = Math.PI; g.add(lo);
+      const el = ball(0.05, fur); el.position.y = -0.32; g.add(el);
+      const paw = ball(0.058, skin); paw.scale.set(0.058 * 0.85, 0.058 * 1.25, 0.058); paw.position.y = -0.63; g.add(paw);
       const cut = ball(0.056, fleshMat); cut.scale.y *= 0.55; g.add(cut);
       const sm = ball(0.05, bloodMat); sm.scale.set(0.055, 0.12, 0.055); sm.position.set(0, -0.06, 0.012); g.add(sm);
       tendons(g, 0, 0.01, 0, 1, 4);
@@ -6196,6 +6196,7 @@ window.PX_LOAD = (function () {
 
     /* ---- the tear itself ---- */
     // kind 1 = left arm, 2 = right arm, 3 = head. p: where it came off, d: the way it goes (unit), q: the head's turn
+    function avFur(av) { return av.cat ? Survivors.furOf('cat') : (av.dc || av.color); }            // the fur the avatar really wears (a cat's is not its fox colour)
     function rip(kind, p, d, colorStr, q, me) {
       const head = kind === 3;
       spray(p, d, head ? 300 : 170, head ? 5.0 : 3.8, head ? 0.8 : 0.7, head ? 3.4 : 1.4);
@@ -6277,14 +6278,14 @@ window.PX_LOAD = (function () {
       tearFx: function (av, kind, t) {
         const bit = 256 << kind;                                          // 512, 1024, 2048
         av.fxd = (av.fxd || 0) | bit; av.fxT = t === undefined ? clock : t;
-        rip(kind, av.tp[kind - 1], av.sd[kind - 1], av.color, kind === 3 ? av.head.quaternion : null, false);
+        rip(kind, av.tp[kind - 1], av.sd[kind - 1], avFur(av), kind === 3 ? av.head.quaternion : null, false);
       },
       // every frame for each other avatar: play the tear when its flags show a new loss, and keep the stumps spurting
       avatar: function (av, fl, dt) {
         const now = fl & 3584;
         if (av.gf === undefined) { av.gf = now; av.fxd = now; av.fxT = clock; av.gt = [0, 0, 0]; av.gacc = [0, 0, 0]; av.bt = 0; }
         const add = now & ~av.gf;
-        if (add) for (let k = 1; k <= 3; k++) { const bit = 256 << k; if ((add & bit) && !(av.fxd & bit)) { av.fxd |= bit; av.fxT = clock; rip(k, av.tp[k - 1], av.sd[k - 1], av.color, k === 3 ? av.head.quaternion : null, false); } }
+        if (add) for (let k = 1; k <= 3; k++) { const bit = 256 << k; if ((add & bit) && !(av.fxd & bit)) { av.fxd |= bit; av.fxT = clock; rip(k, av.tp[k - 1], av.sd[k - 1], avFur(av), k === 3 ? av.head.quaternion : null, false); } }
         av.gf = now;
         av.fxd &= (now | (clock - av.fxT < 3 ? 3584 : 0));
         av.bt = (fl & 4096) ? av.bt + dt : 0;

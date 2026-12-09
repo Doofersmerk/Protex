@@ -440,3 +440,8 @@ Everybody in a KILL THE NPCS round now sees the same NPCs in the same places.
 - If the player who walks the NPCs leaves or dies, the server picks the next one, who carries on from the state the server holds.
 - Playing alone (offline) and free roam in the Backrooms work as before.
 - **3 seconds before the lobby.** When the last NPC or the last fox is killed (any mode), everybody stays in the map for 3 seconds, with the win message showing, before they are sent back to the lobby.
+
+## A whole arm comes off, and a cat's pieces are cat-coloured (v91)
+
+- **A pulled arm comes off whole, at the shoulder.** The arm stretches out from the shoulder, and when it tears the whole arm goes with it (upper arm, elbow, forearm and paw). Only a short socket is left on the body, with the red wound at the shoulder. Before, the upper arm stayed on the body and only the forearm flew off.
+- **A cat's torn-off arm or head is cat fur, not fox.** The torn piece, the blood spray and the chunks used the fox colour of the player; they now use the fur the player is really wearing (a cat's grey-brown, or a dyed fur).
