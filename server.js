@@ -543,6 +543,13 @@ function handle(conn, text) {
     case 'rtt':
       if (p && num(m.ms, 10000)) p.ping = Math.round(m.ms);
       return;
+    case 'rtc': {                                              // voice chat set-up between two players of the same room (offers, answers): passed on as it is, never stored
+      if (!p || !p.room || !Number.isInteger(m.to) || typeof m.d !== 'string' || m.d.length > 7000 || (m.k !== 'o' && m.k !== 'a')) return;
+      const o = p.room.players.get(m.to);
+      if (!o || !o.conn || o.id === p.id) return;
+      o.conn.send({ t: 'rtc', f: p.id, k: m.k, d: m.d });
+      return;
+    }
     case 'fur': {                                              // the fur colour a survivor picked in the shop: three levels 1 to 9 (red, green, blue), or none for the usual one
       if (!p) return;
       let f = null;

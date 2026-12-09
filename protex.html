@@ -280,6 +280,7 @@ window.PX_LOAD = (function () {
     <div class="spanel" id="catGameplay" role="tabpanel" aria-labelledby="tabGameplay" hidden>
       <div class="srow" id="rowSens"><label for="sensRange">Mouse sensitivity</label><output id="sensVal" for="sensRange"></output><input id="sensRange" type="range" min="0" max="100" step="1"></div>
       <div class="srow chk" id="rowVib" hidden><label for="vibBox">Controller vibration</label><input id="vibBox" type="checkbox" checked></div>
+      <div class="srow chk" id="rowMic"><label for="micBox">Voice chat microphone</label><input id="micBox" type="checkbox" checked></div>
     </div>
     <div class="spanel" id="catGraphics" role="tabpanel" aria-labelledby="tabGraphics" hidden>
       <div class="srow" id="rowFov"><label for="fovRange">Field of view</label><output id="fovVal" for="fovRange"></output><input id="fovRange" type="range" min="50" max="110" step="1"></div>
@@ -354,7 +355,7 @@ window.PX_LOAD = (function () {
   }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.xr.enabled = true;
-  try { renderer.xr.setFramebufferScaleFactor(0.75); } catch (err) { /* optional performance setting */ }
+  try { renderer.xr.setFramebufferScaleFactor(0.9); } catch (err) { /* optional performance setting */ }
   try { renderer.xr.setFoveation(1); } catch (err) { /* optional performance setting */ }
 
   /* =====================================================================
@@ -367,8 +368,8 @@ window.PX_LOAD = (function () {
 
   /* ---- the player's settings (saved in this browser; they stay across updates) ---- */
   const Prefs = (function () {
-    const LIM = { fov: [50, 110, 88], sens: [0, 100, 20], sat: [0, 200, 100], con: [50, 150, 100], mus: [50, 300, 100], sfx: [50, 300, 100], vib: [0, 1, 1], blood: [0, 1, 1] };    // [min, max, default]  (mus: music volume %, sfx: sound-effects volume %)
-    const v = { fov: LIM.fov[2], sens: LIM.sens[2], sat: LIM.sat[2], con: LIM.con[2], mus: LIM.mus[2], sfx: LIM.sfx[2], vib: LIM.vib[2], blood: LIM.blood[2] };
+    const LIM = { fov: [50, 110, 88], sens: [0, 100, 20], sat: [0, 200, 100], con: [50, 150, 100], mus: [50, 300, 100], sfx: [50, 300, 100], vib: [0, 1, 1], blood: [0, 1, 1], mic: [0, 1, 1] };    // [min, max, default]  (mus: music volume %, sfx: sound-effects volume %)
+    const v = { fov: LIM.fov[2], sens: LIM.sens[2], sat: LIM.sat[2], con: LIM.con[2], mus: LIM.mus[2], sfx: LIM.sfx[2], vib: LIM.vib[2], blood: LIM.blood[2], mic: LIM.mic[2] };
     try {
       const o = JSON.parse(localStorage.getItem('protex_settings') || '{}') || {};
       for (const k in LIM) if (typeof o[k] === 'number' && isFinite(o[k])) v[k] = Math.max(LIM[k][0], Math.min(LIM[k][1], Math.round(o[k])));
@@ -6018,7 +6019,13 @@ window.PX_LOAD = (function () {
       }
       spAnc.copy(NECKP).applyMatrix4(g.matrixWorld);
       spDir.copy(NECKP).normalize().applyQuaternion(g.quaternion);
-      const damp = Math.exp(-7 * dt), g2 = -5 * dt * dt;
+      const damp = Math.exp(-14 * dt), g2 = -5 * dt * dt;
+      // a head that moves a little (a paw held still always trembles) carries the whole spine with it; a real swing still leaves the spine to lag behind
+      if (U.anc) {
+        spT.copy(spAnc).sub(U.anc); const dl = spT.length(), kk = dl < 0.02 ? 1 : (dl < 0.06 ? 1 - (dl - 0.02) / 0.04 * 0.6 : 0.4);
+        if (dl > 0) for (let i = 1; i <= N; i++) { P[i].addScaledVector(spT, kk); Q[i].addScaledVector(spT, kk); }
+      } else U.anc = new THREE.Vector3();
+      U.anc.copy(spAnc);
       P[0].copy(spAnc); Q[0].copy(spAnc);
       for (let i = 1; i <= N; i++) {                                    // inertia + gravity (the points keep moving the way they were going)
         spT.copy(P[i]); P[i].x += (P[i].x - Q[i].x) * damp; P[i].y += (P[i].y - Q[i].y) * damp + g2; P[i].z += (P[i].z - Q[i].z) * damp; Q[i].copy(spT);
@@ -6177,6 +6184,10 @@ window.PX_LOAD = (function () {
     }
     // a piece hanging from a paw at (px, py, pz): it swings (the paw's speed vx, vz pushes the hanging end back). flip: held by its paw end, so the torn end hangs
     function hold(g, kind, flip, px, py, pz, vx, vz, dt) {
+      // the paw's speed is smoothed and a hand held still (its tremor) swings nothing: only a real movement does
+      const ud = g.userData, sk = 1 - Math.exp(-dt * 8);
+      ud.svx = (ud.svx || 0) + (vx - (ud.svx || 0)) * sk; ud.svz = (ud.svz || 0) + (vz - (ud.svz || 0)) * sk;
+      const sp = Math.hypot(ud.svx, ud.svz), fk = sp > 0.35 ? (sp - 0.35) / sp : 0; vx = ud.svx * fk; vz = ud.svz * fk;
       tn.set(-vx * 0.1, -1, -vz * 0.1).normalize();
       if (kind === 3) tv.set(0, -0.075, 0.085).normalize(); else tv.set(0, flip ? 1 : -1, 0);          // (a head: the spine points down)
       tq.setFromUnitVectors(tv, tn);
@@ -6543,15 +6554,18 @@ window.PX_LOAD = (function () {
         }
         case 'joined':
           net.id = m.id; net.token = m.token; net.code = m.code; net.slot = m.slot; net.color = m.color; net.wantRoom = true; net.tries = 0; net.furSent = undefined;
+          try { Voice.start(); } catch (err) { /* voice is optional */ }
           try { sessionStorage.setItem('protex_token', m.token); } catch (e) { /* ignore */ }
           ui.mode = 'menu'; setMsg('', ''); dirty();
           break;
         case 'room': {
           net.phase = m.phase; net.hostId = m.host; net.max = m.max; net.players = m.players;
           Avatars.sync(m.players);
+          try { Voice.sync(m.players); } catch (err) { /* voice is optional */ }
           dirty();
           break;
         }
+        case 'rtc': try { Voice.onRtc(m); } catch (err) { /* voice is optional */ } break;
         case 'snap':
           for (const id in m.p) if (+id !== net.id) Avatars.push(+id, m.p[id]);
           break;
@@ -7561,6 +7575,108 @@ window.PX_LOAD = (function () {
       };
     })();
 
+    /* ---- VOICE CHAT: everybody in the room hears everybody who is near them ----
+       A voice link (WebRTC) to every other player, set up through the server (it only passes the offers and answers on). Each voice is placed where that player's head is, so it
+       comes from their direction and fades out with distance (silent past about 24 m, and in a different map it is simply too far away). Without a microphone (or when it is
+       off, MIC in the settings) you still hear the others. */
+    const Voice = (function () {
+      const ICE = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }];
+      const peers = new Map(), outQ = [];
+      let ctx = null, mic = null, track = null, asked = false, outAt = 0;
+      function ac() {
+        if (!ctx) { try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { ctx = null; } }
+        if (ctx && ctx.state === 'suspended') { try { ctx.resume().catch(function () {}); } catch (e) { /* ignore */ } }
+        return ctx;
+      }
+      function mute() { if (track) track.enabled = !!Prefs.v.mic; }
+      function start() {                                                  // asks for the microphone (once)
+        ac();
+        if (asked || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+        asked = true;
+        navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false }).then(function (st) {
+          mic = st; track = st.getAudioTracks()[0]; mute();
+          peers.forEach(function (P) { if (track && P.tr) P.tr.sender.replaceTrack(track).catch(function () {}); });
+        }).catch(function () { asked = false; });                         // (no microphone or no permission: listening still works)
+      }
+      function qsend(to, k, desc) { outQ.push({ t: 'rtc', to: to, k: k, d: JSON.stringify({ type: desc.type, sdp: desc.sdp }) }); }
+      function pump(t) { if (outQ.length && t >= outAt) { outAt = t + 0.12; send(outQ.shift()); } }       // (a few messages a second at most: the server has a message budget)
+      function gathered(pc) {
+        return new Promise(function (res) {
+          if (pc.iceGatheringState === 'complete') return res();
+          const done = function () { if (pc.iceGatheringState === 'complete') { pc.removeEventListener('icegatheringstatechange', done); res(); } };
+          pc.addEventListener('icegatheringstatechange', done);
+          setTimeout(res, 2500);
+        });
+      }
+      function drop(id) {
+        const P = peers.get(id); if (!P) return;
+        peers.delete(id);
+        try { P.pc.close(); } catch (e) { /* ignore */ }
+        try { if (P.src) P.src.disconnect(); if (P.pan) P.pan.disconnect(); if (P.gain) P.gain.disconnect(); } catch (e) { /* ignore */ }
+        if (P.el) { try { P.el.srcObject = null; } catch (e) { /* ignore */ } }
+      }
+      function attach(P, stream) {
+        const c = ac(); if (!c || P.src) return;
+        try { P.el = new Audio(); P.el.srcObject = stream; P.el.muted = true; P.el.play().catch(function () {}); } catch (e) { /* ignore */ }   // (Chrome only plays a voice through the audio graph when it is also in a media element)
+        P.src = c.createMediaStreamSource(stream);
+        P.pan = c.createPanner(); P.pan.panningModel = 'HRTF'; P.pan.distanceModel = 'linear'; P.pan.refDistance = 1.5; P.pan.maxDistance = 24; P.pan.rolloffFactor = 1;
+        P.gain = c.createGain(); P.gain.gain.value = 1.4;
+        P.src.connect(P.pan); P.pan.connect(P.gain); P.gain.connect(c.destination);
+      }
+      function make(id, offer) {
+        drop(id);
+        const pc = new RTCPeerConnection({ iceServers: ICE });
+        const P = { id: id, pc: pc, tr: offer ? pc.addTransceiver('audio', { direction: 'sendrecv' }) : null, src: null, pan: null, gain: null, el: null, at: performance.now() };
+        if (track && P.tr) P.tr.sender.replaceTrack(track).catch(function () {});
+        pc.ontrack = function (e) { attach(P, e.streams && e.streams[0] ? e.streams[0] : new MediaStream([e.track])); };
+        pc.onconnectionstatechange = function () { if (pc.connectionState === 'failed' || pc.connectionState === 'closed') { if (peers.get(id) === P) { drop(id); } } };
+        peers.set(id, P);
+        if (offer) pc.createOffer().then(function (o) { return pc.setLocalDescription(o); }).then(function () { return gathered(pc); }).then(function () { if (peers.get(id) === P) qsend(id, 'o', pc.localDescription); }).catch(function () { drop(id); });
+        return P;
+      }
+      function onRtc(m) {
+        let d; try { d = JSON.parse(m.d); } catch (e) { return; }
+        if (!d || typeof d.sdp !== 'string') return;
+        if (m.k === 'o') {
+          const P = make(m.f, false), pc = P.pc;
+          pc.setRemoteDescription(d).then(function () {
+            const t = pc.getTransceivers()[0];                        // (the caller's audio line: answer it both ways and send our voice on it)
+            if (t) { P.tr = t; try { t.direction = 'sendrecv'; } catch (e) { /* ignore */ } if (track) t.sender.replaceTrack(track).catch(function () {}); }
+            return pc.createAnswer(); }).then(function (a) { return pc.setLocalDescription(a); }).then(function () { return gathered(pc); })
+            .then(function () { if (peers.get(m.f) === P) qsend(m.f, 'a', pc.localDescription); }).catch(function () { drop(m.f); });
+        } else if (m.k === 'a') {
+          const P = peers.get(m.f); if (P && P.pc.signalingState === 'have-local-offer') P.pc.setRemoteDescription(d).catch(function () { drop(m.f); });
+        }
+      }
+      function sync(players) {                                            // the players of the room changed: link to the new ones (the lower id calls), drop the ones that left
+        if (typeof RTCPeerConnection === 'undefined') return;
+        const here = {};
+        (players || []).forEach(function (p) { if (p.id !== net.id && p.online) here[p.id] = true; });
+        peers.forEach(function (P, id) { if (!here[id]) drop(id); });
+        for (const k in here) { const id = +k; if (!peers.has(id) && net.id < id) make(id, true); }
+      }
+      function close() { Array.from(peers.keys()).forEach(drop); outQ.length = 0; }
+      const fw = new THREE.Vector3(), ps = new THREE.Vector3();
+      function update(t) {
+        pump(t);
+        if (!ctx || !peers.size) {
+          // a voice link that never came up is tried again after a while (the lower id calls)
+          return;
+        }
+        const L = ctx.listener, e = camera.matrixWorld.elements;
+        fw.set(-e[8], -e[9], -e[10]).normalize();
+        if (L.positionX) { L.positionX.value = e[12]; L.positionY.value = e[13]; L.positionZ.value = e[14]; L.forwardX.value = fw.x; L.forwardY.value = fw.y; L.forwardZ.value = fw.z; L.upX.value = 0; L.upY.value = 1; L.upZ.value = 0; }
+        else { L.setPosition(e[12], e[13], e[14]); L.setOrientation(fw.x, fw.y, fw.z, 0, 1, 0); }
+        peers.forEach(function (P, id) {
+          if (!P.pan) return;
+          const inf = Avatars.info(id); if (!inf || !inf.av) return;
+          inf.av.head.getWorldPosition(ps);
+          if (P.pan.positionX) { P.pan.positionX.value = ps.x; P.pan.positionY.value = ps.y; P.pan.positionZ.value = ps.z; } else P.pan.setPosition(ps.x, ps.y, ps.z);
+        });
+      }
+      return { start: start, unlock: ac, mute: mute, sync: sync, close: close, onRtc: onRtc, update: update, count: function () { return peers.size; }, peers: peers };
+    })();
+
     try { if (serverUrl()) { connect(null, true); if (/^https?:/.test(location.protocol)) fetch('/health', { cache: 'no-store' }).catch(function () {}); } } catch (e) { /* ignore */ }
     // coming back to the page after a refresh: pick the seat up again if the server still holds it
     try {
@@ -7569,7 +7685,7 @@ window.PX_LOAD = (function () {
     } catch (e) { /* ignore */ }
 
     return {
-      net: net, ui: ui, Act: Act, Avatars: Avatars, Console: Console, ShopTerm: ShopTerm, send: send, inRoom: inRoom,
+      net: net, ui: ui, Act: Act, Avatars: Avatars, Voice: Voice, Console: Console, ShopTerm: ShopTerm, send: send, inRoom: inRoom,
       update: function (t, dt, presenting) {
         if (AUTOJOIN && !autoOff && !inRoom() && !net.wantRoom && !net.pending && serverUrl() && performance.now() > autoAt) { autoAt = performance.now() + 5000; Act.quick(); }   // joining the game: straight into the room with the most people in it
         if (net.status === 'offline') warm();
@@ -7586,6 +7702,7 @@ window.PX_LOAD = (function () {
         if (ui.msg && ui.msgKind !== 'err' && performance.now() - ui.msgAt > 6000 && !/ROOM|JOIN|CREAT/.test(ui.msg)) { ui.msg = ''; dirty(); }
         if (presenting) sendPose(t, false);
         Avatars.update(t);
+        try { Voice.update(t); } catch (err) { /* voice is optional */ }
         Console.update(presenting);
         ShopTerm.update(presenting);
         Form.update();
@@ -13457,6 +13574,10 @@ function makeVote(env) {
     const vibBox = $('vibBox');
     vibBox.checked = !!Prefs.v.vib;
     vibBox.addEventListener('change', function () { Prefs.v.vib = vibBox.checked ? 1 : 0; Prefs.save(); });
+    const micBox = $('micBox');                                    // the microphone for voice chat (off: you hear the others but they do not hear you)
+    micBox.checked = !!Prefs.v.mic;
+    function setMic(on) { on = !!on; Prefs.v.mic = on ? 1 : 0; micBox.checked = on; Prefs.save(); try { MP.Voice.mute(); } catch (e) { /* ignore */ } }
+    micBox.addEventListener('change', function () { setMic(micBox.checked); });
     const bloodBox = $('bloodBox');                                // blood on / off (off: limbs still come off, with no blood anywhere)
     bloodBox.checked = !!Prefs.v.blood;
     function setBlood(on) { on = !!on; Prefs.v.blood = on ? 1 : 0; bloodBox.checked = on; Gore.setBlood(on); Prefs.save(); }   // from the page's box or the panel inside the headset
@@ -13494,7 +13615,7 @@ function makeVote(env) {
       e.preventDefault();
       set(!open);
     });
-    return { set: set, isOpen: function () { return open; }, setPref: setPref, setBlood: setBlood, showCat: showCat, cat: function () { return curCat; } };
+    return { set: set, isOpen: function () { return open; }, setPref: setPref, setBlood: setBlood, setMic: setMic, showCat: showCat, cat: function () { return curCat; } };
   })();
 
   /* ---- the settings panel inside the headset ----
@@ -13503,12 +13624,13 @@ function makeVote(env) {
      Poke a slider with a paw and slide it sideways; poke CLOSE (or click the stick again) to put it away. It shows saturation, contrast, the music and SFX volumes and a BLOOD on / off button;
      the field of view is set by the headset, so it is not offered here. It draws with its own tiny shader, so the grading never changes it. */
   const VRMenu = (function () {
-    const W = 0.7, CW = 560, CH = 738, H = W * CH / CW, D = 0.85;
+    const W = 0.7, CW = 560, CH = 806, H = W * CH / CW, D = 0.85;
     const TX0 = 50, TX1 = 510;
     const ROWS = [{ k: 'sat', name: 'SATURATION', ly: 125, ty: 170 }, { k: 'con', name: 'CONTRAST', ly: 235, ty: 280 }, { k: 'mus', name: 'MUSIC', ly: 365, ty: 410 }, { k: 'sfx', name: 'SFX', ly: 475, ty: 520 }];
     const SEC = { y: 330, name: 'SOUNDS' };                       // a thin divider with a label above the two volume sliders
     const BLD = { x0: 40, x1: 520, y0: 566, y1: 626 }, BPILL = { x0: 350, x1: 510, y0: 574, y1: 618 };      // the BLOOD row (all of it is the button) and the ON / OFF pill in it
-    const CLOSE = { x0: 170, x1: 390, y0: 650, y1: 710 };
+    const MIC = { x0: 40, x1: 520, y0: 636, y1: 696 }, MPILL = { x0: 350, x1: 510, y0: 644, y1: 688 };
+    const CLOSE = { x0: 170, x1: 390, y0: 718, y1: 778 };
     const FONT = '"Barlow Condensed", "Arial Narrow", Impact, sans-serif';
     const cv = document.createElement('canvas'); cv.width = CW; cv.height = CH;
     const g = cv.getContext('2d');
@@ -13531,7 +13653,7 @@ function makeVote(env) {
       rr(6, 6, CW - 12, CH - 12, 20); g.fillStyle = 'rgba(11,13,14,0.95)'; g.fill(); g.lineWidth = 4; g.strokeStyle = '#e2b51d'; g.stroke();
       g.textBaseline = 'alphabetic';
       g.fillStyle = '#e2b51d'; g.font = 'bold 46px ' + FONT; g.textAlign = 'left'; g.fillText('SETTINGS', 40, 70);
-      g.fillStyle = '#7d8684'; g.font = '24px ' + FONT; g.textAlign = 'right'; g.fillText('B: CLOSE', CW - 40, 68);
+      g.fillStyle = '#7d8684'; g.font = '24px ' + FONT; g.textAlign = 'right'; g.fillText('STICK: CLOSE', CW - 40, 68);
       g.fillStyle = 'rgba(226,181,29,0.55)'; g.fillRect(40, SEC.y - 28, CW - 80, 2);
       g.fillStyle = '#e2b51d'; g.font = 'bold 26px ' + FONT; g.textAlign = 'left'; g.fillText(SEC.name, 40, SEC.y);
       for (let i = 0; i < ROWS.length; i++) {
@@ -13551,6 +13673,12 @@ function makeVote(env) {
         rr(BPILL.x0, BPILL.y0, BPILL.x1 - BPILL.x0, BPILL.y1 - BPILL.y0, 22);
         if (bon) { g.fillStyle = '#e2b51d'; g.fill(); } else { g.lineWidth = 3; g.strokeStyle = '#7d8684'; g.stroke(); }
         g.fillStyle = bon ? '#0b0d0e' : '#7d8684'; g.font = 'bold 30px ' + FONT; g.textAlign = 'center'; g.fillText(bon ? 'ON' : 'OFF', (BPILL.x0 + BPILL.x1) / 2, BPILL.y0 + 33); }
+      { const mon = !!Prefs.v.mic;
+        if (hover === 'mic') { rr(MIC.x0 - 6, MIC.y0, MIC.x1 - MIC.x0 + 12, MIC.y1 - MIC.y0, 12); g.fillStyle = 'rgba(226,181,29,0.14)'; g.fill(); }
+        g.fillStyle = '#e6eae8'; g.font = '34px ' + FONT; g.textAlign = 'left'; g.fillText('MIC', 40, MIC.y0 + 41);
+        rr(MPILL.x0, MPILL.y0, MPILL.x1 - MPILL.x0, MPILL.y1 - MPILL.y0, 22);
+        if (mon) { g.fillStyle = '#e2b51d'; g.fill(); } else { g.lineWidth = 3; g.strokeStyle = '#7d8684'; g.stroke(); }
+        g.fillStyle = mon ? '#0b0d0e' : '#7d8684'; g.font = 'bold 30px ' + FONT; g.textAlign = 'center'; g.fillText(mon ? 'ON' : 'OFF', (MPILL.x0 + MPILL.x1) / 2, MPILL.y0 + 33); }
       const c = hover === 'close';
       rr(CLOSE.x0, CLOSE.y0, CLOSE.x1 - CLOSE.x0, CLOSE.y1 - CLOSE.y0, 12);
       g.fillStyle = c ? '#e2b51d' : 'rgba(0,0,0,0)'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#e2b51d'; g.stroke();
@@ -13577,6 +13705,7 @@ function makeVote(env) {
     function hit(x, y) {
       for (let i = 0; i < ROWS.length; i++) if (Math.abs(y - my(ROWS[i].ty)) < 0.06 && x > mx(TX0) - 0.05 && x < mx(TX1) + 0.05) return ROWS[i].k;
       if (x > mx(BLD.x0) && x < mx(BLD.x1) && y < my(BLD.y0) && y > my(BLD.y1)) return 'blood';
+      if (x > mx(MIC.x0) && x < mx(MIC.x1) && y < my(MIC.y0) && y > my(MIC.y1)) return 'mic';
       if (x > mx(CLOSE.x0) && x < mx(CLOSE.x1) && y < my(CLOSE.y0) && y > my(CLOSE.y1)) return 'close';
       return '';
     }
@@ -13592,7 +13721,7 @@ function makeVote(env) {
       // clicking the left thumbstick in opens and closes it (B is the headlight now)
       let b = false;
       for (let i = 0; i < hands.length; i++) {
-        const gp = hands[i].side === 'left' && hands[i].src && hands[i].src.gamepad;
+        const gp = hands[i].src && hands[i].src.gamepad;                      // (a click of either thumbstick)
         if (gp && gp.buttons && gp.buttons[3] && gp.buttons[3].pressed) b = true;
       }
       if (b && !wasB) setOpen(!open);
@@ -13621,20 +13750,21 @@ function makeVote(env) {
         const x = dv.x * c - dv.z * sn, y = dv.y, z = dv.x * sn + dv.z * c;
         if (eng[i]) {
           if (z > 0.16 || z < -0.3) eng[i] = null;
-          else { hv = eng[i]; if (eng[i] !== 'close' && eng[i] !== 'blood') drag(eng[i], x); }
+          else { hv = eng[i]; if (eng[i] !== 'close' && eng[i] !== 'blood' && eng[i] !== 'mic') drag(eng[i], x); }
         } else {
           const target = hit(x, y);
           if (target && z < 0.2 && z > -0.3) { if (!hv) hv = target; }
           if (target && z < 0.05 && z > -0.14 && cool <= 0) {
             Elevator.buzz(h);
             if (target === 'close') { setOpen(false); return; }
-            if (target === 'blood') { Settings.setBlood(!Prefs.v.blood); eng[i] = target; hv = target; continue; }      // one flip per poke: the paw has to come back out before it flips again
+            if (target === 'blood') { Settings.setBlood(!Prefs.v.blood); eng[i] = target; hv = target; continue; }
+            if (target === 'mic') { Settings.setMic(!Prefs.v.mic); eng[i] = target; hv = target; continue; }      // one flip per poke: the paw has to come back out before it flips again
             eng[i] = target; hv = target; drag(target, x);
           }
         }
       }
       hover = hv;
-      const sg = Prefs.v.sat + '|' + Prefs.v.con + '|' + Prefs.v.mus + '|' + Prefs.v.sfx + '|' + Prefs.v.blood + '|' + hover;
+      const sg = Prefs.v.sat + '|' + Prefs.v.con + '|' + Prefs.v.mus + '|' + Prefs.v.sfx + '|' + Prefs.v.blood + '|' + Prefs.v.mic + '|' + hover;
       if (sg !== sig) { sig = sg; draw(); }
     }
     return { update: update, draw: draw, isOpen: function () { return open; }, setOpen: setOpen, mesh: mesh, pos: pos, yaw: function () { return yaw; }, size: { W: W, H: H, CW: CW, CH: CH }, canvas: cv };
@@ -13658,7 +13788,9 @@ function makeVote(env) {
       return false;
     }
   }
+  vrBtn.addEventListener('click', function () { try { MP.Voice.unlock(); } catch (err) { /* ignore */ } });
   vrBtn.addEventListener('click', enterVR);
+  document.addEventListener('pointerdown', function () { try { MP.Voice.unlock(); } catch (err) { /* ignore */ } });
   renderer.xr.addEventListener('sessionstart', function () {
     menu.hidden = true;
     VRMenu.setOpen(false);
@@ -13761,6 +13893,7 @@ function makeVote(env) {
       scene.fog = playing ? fog : null;
     }
     Facility.update(t, dt);
+    { const wf = Backrooms.active() ? 70 : 160; if (camera.far !== wf) { camera.far = wf; camera.updateProjectionMatrix(); } }   // (the Backrooms' fog hides everything past 70 m anyway)
     lightState(Backrooms.active() || Factory.active() || Poolrooms.active() ? 2 : (HALLV && HALLV.show ? 0 : 1));
     if (Backrooms.active() !== facOff) {                                   // in the Backrooms the lobby, shaft, shop and hall cannot be seen: leave them out of the frame (about a quarter of its draw calls)
       facOff = Backrooms.active();

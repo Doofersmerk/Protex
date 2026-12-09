@@ -476,3 +476,9 @@ Everybody in a KILL THE NPCS round now sees the same NPCs in the same places.
 ## Lower render resolution (v97)
 
 - The headset picture is now drawn at 0.75 of the headset's default size (it was 0.9). It is a little softer and a good deal cheaper for the graphics chip. To change it, edit `setFramebufferScaleFactor` near the top of the script.
+
+## Render distance, held spine, voice chat, settings (v98)
+- Render resolution is back to 0.9. In the Backrooms the view distance is cut to 70 m (160 m elsewhere).
+- A pulled-off head held still no longer makes the spine wobble: small hand movements carry the whole spine along and the paw speed is smoothed.
+- Proximity voice chat: every player hears everyone near them, from their direction, fading out with distance (silent past about 24 m). The server only passes the connection offers on (`rtc`). MIC ON/OFF is in the VR settings panel (and the page settings). With the mic off you still hear others.
+- The VR settings panel opens with a click of either thumbstick.
