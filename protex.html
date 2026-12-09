@@ -3952,7 +3952,7 @@ window.PX_LOAD = (function () {
     const WAL = { cur: 0, chips: 0, shards: 0, pep: 0 };                         // what the player holds (kept on this device)
     try { const o = JSON.parse(localStorage.getItem('protex_wallet') || '{}'); for (const k in WAL) if (isFinite(o[k]) && o[k] >= 0) WAL[k] = Math.floor(o[k]); } catch (e) { /* no storage */ }
     function saveWal() { try { localStorage.setItem('protex_wallet', JSON.stringify(WAL)); } catch (e) { /* no storage */ } }
-    const PAY = [['CREDITS', 5, 'cur'], ['NEUROCHIPS', 2, 'chips'], ['CORE SHARDS', 1, 'shards']];
+    const PAY = [['CURRENCY', 5, 'cur', 1], ['NEUROCHIPS', 20, 'chips', 1], ['CORE SHARDS', 1, 'shards', 10]];     // [what pays, price, wallet key, peppermints you get]
     const vendT = c.makeTex(1024, 610, function () {}, { dynamic: true });
     const vend = { regions: [], flash: '', flashAt: 0, msg: '', W: 0.9, H: 0.9 * 305 / 512 };
     function drawVend(t) {
@@ -3967,7 +3967,7 @@ window.PX_LOAD = (function () {
         x.fillStyle = hot ? '#d8ffe4' : '#06200f'; x.fillRect(8, y0, 496, 50);
         x.strokeStyle = '#39d46a'; x.lineWidth = 2; x.strokeRect(9, y0 + 1, 494, 48);
         x.fillStyle = hot ? '#04110a' : '#39d46a'; x.font = '700 19px ' + FONT_M; x.textAlign = 'left';
-        x.fillText('BUY 1 FOR ' + pm[1] + ' ' + (pm[1] === 1 ? pm[0].replace(/S$/, '') : pm[0]), 20, y0 + 26);
+        x.fillText('BUY ' + pm[3] + ' FOR ' + pm[1] + ' ' + (pm[1] === 1 ? pm[0].replace(/S$/, '') : pm[0]), 20, y0 + 26);
         x.textAlign = 'right'; x.font = '400 15px ' + FONT_M; x.fillText('HAVE ' + WAL[pm[2]], 494, y0 + 26);
         vend.regions.push({ id: id, x: 8, y: y0, w: 496, h: 50 });
       });
@@ -3980,7 +3980,7 @@ window.PX_LOAD = (function () {
     vend.press = function (id) {
       const pm = PAY[+id[4]];
       if (pm) {
-        if (WAL[pm[2]] >= pm[1]) { WAL[pm[2]] -= pm[1]; WAL.pep++; vend.msg = 'DISPENSED'; saveWal(); } else vend.msg = 'NOT ENOUGH ' + pm[0];
+        if (WAL[pm[2]] >= pm[1]) { WAL[pm[2]] -= pm[1]; WAL.pep += pm[3]; vend.msg = 'DISPENSED'; saveWal(); } else vend.msg = 'NOT ENOUGH ' + pm[0];
       }
       vend.flash = id; vend.flashAt = performance.now();
       drawVend(performance.now() / 1000);

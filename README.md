@@ -484,5 +484,5 @@ Everybody in a KILL THE NPCS round now sees the same NPCs in the same places.
 - The VR settings panel opens with a click of either thumbstick.
 
 ## Vending machine (v99)
-- A vending machine in the shop (east wall, south of the mirror). It sells PEPPERMINTS: 5 CREDITS, 2 NEUROCHIPS or 1 CORE SHARD each. Touch a button with your paw to buy.
-- Credits, Neurochips, Core Shards and Peppermints are counted on the device (`protex_wallet`). Nothing gives them out yet, and Peppermints do nothing yet.
+- A vending machine in the shop (east wall, south of the mirror). It sells PEPPERMINTS: 1 for 5 CURRENCY, 1 for 20 NEUROCHIPS, or 10 for 1 CORE SHARD. Touch a button with your paw to buy.
+- Currency, Neurochips, Core Shards and Peppermints are counted on the device (`protex_wallet`). Nothing gives them out yet, and Peppermints do nothing yet.
