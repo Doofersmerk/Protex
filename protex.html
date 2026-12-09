@@ -3948,11 +3948,11 @@ window.PX_LOAD = (function () {
       colorBox(0x2a2f33, -2.06, by - WH / 2 - 0.1, bz, 0.12, 0.04, WW + 0.3, false);   // a ledge under it
       term.mesh = plane(termT, WW, WH, -2.105, by, bz, -Math.PI / 2, 0xf0f0f0);
     }
-    /* ---- vending machine (east wall, south of the mirror): sells PEPPERMINTS, paid with CREDITS, NEUROCHIPS or CORE SHARDS ---- */
-    const WAL = { cur: 0, chips: 0, shards: 0, pep: 0 };                         // what the player holds (kept on this device)
+    /* ---- vending machine (east wall, south of the mirror): sells PEPPERMINTS, paid with NEUROCHIPS or CORE SHARDS ---- */
+    const WAL = { chips: 0, shards: 0, pep: 0 };                         // what the player holds (kept on this device)
     try { const o = JSON.parse(localStorage.getItem('protex_wallet') || '{}'); for (const k in WAL) if (isFinite(o[k]) && o[k] >= 0) WAL[k] = Math.floor(o[k]); } catch (e) { /* no storage */ }
     function saveWal() { try { localStorage.setItem('protex_wallet', JSON.stringify(WAL)); } catch (e) { /* no storage */ } }
-    const PAY = [['CURRENCY', 5, 'cur', 1], ['NEUROCHIPS', 20, 'chips', 1], ['CORE SHARDS', 1, 'shards', 10]];     // [what pays, price, wallet key, peppermints you get]
+    const PAY = [['NEUROCHIPS', 20, 'chips', 1], ['CORE SHARDS', 1, 'shards', 10]];     // [what pays, price, wallet key, peppermints you get]
     const vendT = c.makeTex(1024, 610, function () {}, { dynamic: true });
     const vend = { regions: [], flash: '', flashAt: 0, msg: '', W: 0.9, H: 0.9 * 305 / 512 };
     function drawVend(t) {
