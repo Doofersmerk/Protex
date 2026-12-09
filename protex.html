@@ -4012,13 +4012,45 @@ window.PX_LOAD = (function () {
     vend.press = function () {};
     drawVend(0);
     {
-      const vx = -2.5, vz = 3.55;
-      colorBox(0x23282b, vx, SY + 1.0, vz, 0.9, 2.0, 1.3, true);                  // the machine
-      colorBox(0x14181a, vx + 0.02, SY + 1.5, vz, 0.9, 0.62, 1.1, false);          // screen bezel (sticks out a little at the front)
-      vend.mesh = plane(vendT, vend.W, vend.H, vx - 0.46, SY + 1.5, vz, -Math.PI / 2, 0xf0f0f0);
-      colorBox(0x06080a, vx - 0.45, SY + 0.62, vz, 0.04, 0.12, 0.5, false);        // card slot
-      colorBox(0x8c7418, vx - 0.45, SY + 1.92, vz, 0.03, 0.06, 1.2, false);        // amber trim
-      plane(plateTex('ATM', null, 512, 128), 1.0, 0.25, vx - 0.46, SY + 1.84, vz, -Math.PI / 2);
+      const vx = -2.5, vz = 3.55, F = vx - 0.45, ya = SY;                          // F: the front face (x); the machine faces west into the room
+      const bright = function (col, cx, cy, cz, sx, sy, sz) { const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), new THREE.MeshBasicMaterial({ color: col })); m.position.set(cx, cy, cz); root.add(m); return m; };
+      const face = function (col, t, cy, cz, sy, sz) { return colorBox(col, F - t / 2, ya + cy, cz, t, sy, sz, false); };   // a part on the front, t thick, centred at height cy and across cz
+      colorBox(0x23282b, vx, ya + 1.0, vz, 0.9, 2.0, 1.3, true);                   // the body (the solid part)
+      colorBox(0x14181a, vx - 0.02, ya + 0.07, vz, 0.96, 0.14, 1.36, false);        // plinth
+      colorBox(0x343b3f, F - 0.005, ya + 1.04, vz, 0.01, 1.8, 1.24, false);         // the front panel (its face is at F - 0.01; the plates sit in front of it)
+      colorBox(0x1a1d1f, vx - 0.05, ya + 2.03, vz, 1.0, 0.07, 1.42, false);         // hood
+      colorBox(0x2a3034, vx, ya + 1.93, vz, 0.9, 0.14, 1.28, false);              // the box under the hood (flush with the front, so the sign sits in front of it)
+      bright(0xe2b51d, F - 0.016, ya + 1.855, vz, 0.012, 0.03, 1.12);               // lit amber strip under the sign
+      // the screen: a frame, and four soft keys on each side
+      face(0x0b0d0e, 0.045, 1.5, vz, 0.66, 1.0);
+      for (let k = 0; k < 4; k++) [-0.54, 0.54].forEach(function (dz) { face(0x7a838a, 0.03, 1.29 + k * 0.1, vz + dz, 0.05, 0.1); });
+      // the card reader (left as you face it): a plate, a slot and a green arrow that glows
+      face(0x0b0d0e, 0.04, 1.14, vz - 0.32, 0.14, 0.4); face(0x040506, 0.052, 1.14, vz - 0.32, 0.03, 0.3);
+      bright(0x2aff60, F - 0.056, 1.14 + ya, vz - 0.32, 0.004, 0.012, 0.18);
+      bright(0x2aff60, F - 0.056, 1.2 + ya, vz - 0.25, 0.004, 0.03, 0.012);
+      plane(plateTex('CARD', null, 256, 64), 0.26, 0.065, F - 0.016, ya + 1.28, vz - 0.32, -Math.PI / 2);
+      // the keypad (right): a plate and 3 x 4 keys, with a green and a red button at the bottom
+      face(0x0b0d0e, 0.035, 1.07, vz + 0.27, 0.4, 0.3);
+      for (let r = 0; r < 4; r++) for (let q = 0; q < 3; q++) face(r === 3 ? (q === 0 ? 0xb02a1c : q === 2 ? 0x2aa352 : 0x9aa3a8) : 0x9aa3a8, 0.052, 1.2 - r * 0.085, vz + 0.17 + q * 0.1, 0.06, 0.08);
+      // the cash tray: a recessed slot with a flap and a light over it
+      face(0x0b0d0e, 0.05, 0.66, vz, 0.2, 0.78); face(0x040506, 0.062, 0.64, vz, 0.1, 0.62); face(0x4a5256, 0.07, 0.72, vz, 0.025, 0.66);
+      bright(0xffb020, F - 0.07, ya + 0.78, vz, 0.01, 0.014, 0.5);
+      plane(plateTex('CASH', null, 256, 64), 0.26, 0.065, F - 0.016, ya + 0.84, vz, -Math.PI / 2);
+      // the receipt slot, with a strip of paper hanging out
+      face(0x0b0d0e, 0.04, 0.9, vz + 0.27, 0.05, 0.26); face(0x040506, 0.052, 0.9, vz + 0.27, 0.012, 0.2); face(0xe8e8de, 0.06, 0.84, vz + 0.3, 0.1, 0.07);
+      // status lights, a camera dome, a warning plate and the brand
+      [0x2aff60, 0xffb020, 0xff2a1a].forEach(function (col, i) { bright(col, F - 0.02, ya + 1.9, vz - 0.5 + i * 0.07, 0.02, 0.035, 0.035); });
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(0.055, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0x1a1d1f }));
+      dome.rotation.z = Math.PI / 2; dome.position.set(F - 0.01, ya + 1.9, vz + 0.5); root.add(dome);
+      bright(0xff2a1a, F - 0.06, ya + 1.9, vz + 0.5, 0.01, 0.012, 0.012);
+      plane(plateTex('ONE CARD AT A TIME', null, 512, 64), 0.7, 0.088, F - 0.016, ya + 0.44, vz, -Math.PI / 2);
+      plane(plateTex('PROTEX BANK', 'MEMBER OF THE FACILITY', 512, 128), 0.6, 0.15, F - 0.016, ya + 0.3, vz, -Math.PI / 2);
+      // vent slats on both sides, and a rubber mat and a yellow line on the floor in front
+      for (let i = 0; i < 6; i++) [-0.655, 0.655].forEach(function (dz) { colorBox(0x14181a, vx, ya + 0.9 + i * 0.07, vz + dz, 0.6, 0.03, 0.012, false); });
+      colorBox(0x14181a, F - 0.5, ya + 0.006, vz, 0.8, 0.012, 1.2, false);
+      bright(0xcdaa28, F - 1.0, ya + 0.012, vz, 0.05, 0.006, 1.4);
+      vend.mesh = plane(vendT, vend.W, vend.H, F - 0.05, ya + 1.5, vz, -Math.PI / 2, 0xf0f0f0);
+      plane(plateTex('ATM', null, 512, 128), 0.8, 0.2, F - 0.016, ya + 1.855 + 0.02, vz, -Math.PI / 2);
     }
     // the desk monitor keeps the old standby screen
     const deskT = c.makeTex(384, 256, function () {}, { dynamic: true });
@@ -4038,8 +4070,8 @@ window.PX_LOAD = (function () {
     /* ---- the leaderboard (east wall, north end): empty for now; it lists the changeable NAME and, later, the fixed META NAME ---- */
     {
       lbT = c.makeTex(1024, 640, drawLb);
-      colorBox(0x14181a, -2.06, SY + 1.5, -5.1, 0.06, 1.4, 2.12, false);          // bezel (east wall, north of the shop sign)
-      plane(lbT, 2.0, 1.25, -2.1, SY + 1.5, -5.1, -Math.PI / 2, 0xf0f0f0);
+      colorBox(0x14181a, -2.06, SY + 1.3, -4.45, 0.06, 1.22, 1.94, false);        // bezel (east wall, north of the shop sign; the wall ends at z -5.5)
+      plane(lbT, 1.8, 1.125, -2.1, SY + 1.3, -4.45, -Math.PI / 2, 0xf0f0f0);
     }
 
     /* ---- ceiling lights ---- */
