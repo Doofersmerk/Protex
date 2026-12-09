@@ -3949,15 +3949,17 @@ window.PX_LOAD = (function () {
       term.mesh = plane(termT, WW, WH, -2.105, by, bz, -Math.PI / 2, 0xf0f0f0);
     }
     /* ---- ATM (east wall, south of the mirror): shows how many NEUROCHIPS, CORE SHARDS and PEPPERMINTS you hold ---- */
-    const WAL = { chips: 0, shards: 0, pep: 0, xp: 0, lvl: 1 };                         // what the player holds (kept on this device)
+    const WAL = { chips: 0, shards: 0, pep: 0, xp: 0, lvl: 1, g: 0 };            // g: 1 once the starting gift has been given                         // what the player holds (kept on this device)
     let walSeq = 0;                                                              // counts every save, so the newest copy wins when two copies differ
-    function walTake(o) { if (!o || !(o.seq >= walSeq)) return false; for (const k in WAL) if (isFinite(o[k]) && o[k] >= 0) WAL[k] = Math.floor(o[k]); walSeq = o.seq; return true; }
+    function walGrant() { if (WAL.g < 1) { WAL.g = 1; WAL.chips += 250; WAL.shards += 3; saveWal(); } }     // everybody starts with 250 Neurochips and 3 Core Shards (once, also for a wallet saved before this)
+    function walTake(o) { if (!o || !(o.seq >= walSeq)) return false; for (const k in WAL) if (isFinite(o[k]) && o[k] >= 0) WAL[k] = Math.floor(o[k]); walSeq = o.seq; walGrant(); return true; }
     try { walTake(JSON.parse(localStorage.getItem('protex_wallet') || 'null')); } catch (e) { /* no storage */ }
+    walGrant();
     // a second copy in IndexedDB (it survives where localStorage is cleared), and a request that the browser keeps this site's data
     function idb(fn) { try { const rq = indexedDB.open('protex', 1); rq.onupgradeneeded = function () { rq.result.createObjectStore('kv'); }; rq.onsuccess = function () { try { fn(rq.result); } catch (e) { /* ignore */ } }; } catch (e) { /* no storage */ } }
     function saveWal() {
       walSeq++;
-      const o = { chips: WAL.chips, shards: WAL.shards, pep: WAL.pep, xp: WAL.xp, lvl: WAL.lvl, seq: walSeq };
+      const o = { chips: WAL.chips, shards: WAL.shards, pep: WAL.pep, xp: WAL.xp, lvl: WAL.lvl, g: WAL.g, seq: walSeq };
       try { localStorage.setItem('protex_wallet', JSON.stringify(o)); } catch (e) { /* no storage */ }
       idb(function (db) { db.transaction('kv', 'readwrite').objectStore('kv').put(o, 'wallet'); });
     }
@@ -3969,7 +3971,8 @@ window.PX_LOAD = (function () {
     function addXp(n) {
       WAL.xp += Math.max(0, Math.floor(n)); let up = 0;
       while (WAL.xp >= xpNeed(WAL.lvl)) { WAL.xp -= xpNeed(WAL.lvl); WAL.lvl++; up++; }
-      saveWal(); try { drawLb(lbT.ctx, 1024, 640); lbT.tex.needsUpdate = true; } catch (e) { /* not drawn yet */ }
+      WAL.shards += up;                                                          // 1 Core Shard for every level
+      saveWal(); try { drawVend(0); } catch (e) { /* not drawn yet */ } try { drawLb(lbT.ctx, 1024, 640); lbT.tex.needsUpdate = true; } catch (e) { /* not drawn yet */ }
       return up;
     }
     let lbT = null;
@@ -12397,7 +12400,7 @@ function makeVote(env) {
       if (e.why !== 'lost') {                                                // a round played: 75 XP, and 10 for every generator you ran
         try {
           const sh = Facility.built.shop, n = 75 + 10 * (G.did | 0), up = sh && sh.addXp ? sh.addXp(n) : 0;
-          xpMsg = '. +' + n + ' XP' + (up ? ': LEVEL ' + sh.wallet.lvl + '!' : '');
+          xpMsg = '. +' + n + ' XP' + (up ? ': LEVEL ' + sh.wallet.lvl + '! +' + up + ' CORE SHARD' + (up > 1 ? 'S' : '') : '');
         } catch (err) { /* XP is optional */ }
         G.did = 0;
       }
