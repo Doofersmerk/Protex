@@ -453,3 +453,8 @@ Everybody in a KILL THE NPCS round now sees the same NPCs in the same places.
 - Everybody sees it: the body, arms, paws and the head are painted in the picked colour on other players' screens, and torn-off arms and heads are that colour too. The server passes the colour along with the player list, so players who join later see it as well.
 - Survivors only: monsters keep their own look.
 - Fixed on the way: a cat's torn-off arm could not be put back by the cat's medkit because the piece and the cat were matched by different colours.
+
+## COLOR category and SKINS (v93)
+
+- The fur colour buttons moved to their own **COLOR** page in the shop inventory (R, G, B, 1 to 9). It sets **one colour for every survivor** (fox and cat), and **USUAL FUR** puts the normal coats back. The SURVIVORS page is the plain list again.
+- **MONSTER SKINS** is now **SKINS**. Opening it shows two buttons, **SURVIVOR** and **MONSTER** (nothing owned yet on either).

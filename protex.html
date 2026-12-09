@@ -404,9 +404,11 @@ window.PX_LOAD = (function () {
       setLevel: function (ch, v) {
         if (ch < 0 || ch > 2 || !(v >= 1 && v <= 9)) return;
         if (!lv[cur]) { const c = new THREE.Color(find(cur).fur); lv[cur] = [c.r, c.g, c.b].map(function (q) { return Math.max(1, Math.min(9, Math.round(q * 8) + 1)); }); }
-        lv[cur][ch] = v | 0; saveFur();
+        lv[cur][ch] = v | 0;
+        for (const k in lv) lv[k] = lv[cur].slice();                                 // one colour for every survivor
+        saveFur();
       },
-      resetFur: function () { if (lv[cur]) { lv[cur] = null; saveFur(); } },
+      resetFur: function () { if (lv.fox || lv.cat) { lv.fox = null; lv.cat = null; saveFur(); } },
       onFur: function (fn) { fsubs.push(fn); },
       owned: function (id) { const it = find(id); return !!it && it.cost === 0; },
       select: function (id) {
@@ -3847,12 +3849,13 @@ window.PX_LOAD = (function () {
     colorBox(0x2b3034, -11, SY + 1.25, 7.75, 0.95, 0.58, 0.07, true);           // monitor housing
     // the big touch screen on the east wall, next to the mirror: two tabs, SHOP and INVENTORY (drawn in a 512 x 305 layout on a canvas twice as big, so it stays sharp)
     const termT = c.makeTex(1024, 610, function () {}, { dynamic: true });
-    const term = { tab: 0, sub: 0, regions: [], flash: '', flashAt: 0, W: 2.5, H: 2.5 * 305 / 512 };
+    const term = { tab: 0, sub: 0, skin: 0, regions: [], flash: '', flashAt: 0, W: 2.5, H: 2.5 * 305 / 512 };
     const SUBS = [
       ['COSMETICS', 'FOR YOUR FOX'],
-      ['MONSTER SKINS', 'FOR YOUR MONSTER'],
+      ['SKINS', 'FOR SURVIVORS AND MONSTERS'],
       ['MONSTERS', 'EXTRA MONSTERS TO PLAY AS'],
-      ['SURVIVORS', 'EXTRA SURVIVORS TO PLAY AS']
+      ['SURVIVORS', 'EXTRA SURVIVORS TO PLAY AS'],
+      ['COLOR', 'FUR COLOR FOR ALL SURVIVORS']
     ];
     function drawTerm(t) {
       const x = termT.ctx, w = 512, h = 305;
@@ -3876,7 +3879,7 @@ window.PX_LOAD = (function () {
         ['PROTEX COMMISSARY', 'ITEM TERMINAL  v1.0', '--------------------------', 'STATUS : STANDBY', 'STOCK  : --', 'CREDITS: --'].forEach(function (l, i) { x.fillText(l, 16, 78 + i * 26); });
         if (Math.floor(t * 1.6) % 2 === 0) x.fillText('PLEASE WAIT_', 16, 78 + 6 * 26);
       } else {
-        for (let i = 0; i < 4; i++) tabBtn(8 + i * 125, 60, 121, 40, SUBS[i][0], term.sub === i, 'sub' + i, 13);
+        for (let i = 0; i < 5; i++) tabBtn(8 + i * 100, 60, 96, 40, SUBS[i][0], term.sub === i, 'sub' + i, 12);
         x.fillStyle = '#39d46a'; x.textAlign = 'left';
         x.font = '700 22px ' + FONT_M; x.fillText(SUBS[term.sub][0], 16, 132);
         x.font = '400 15px ' + FONT_M; x.fillStyle = '#2aa352'; x.fillText(SUBS[term.sub][1], 16, 158);
@@ -3894,23 +3897,31 @@ window.PX_LOAD = (function () {
             tabBtn(8, 204 + i * 48, 496, 42, it.name + '   ' + (it.def ? 'DEFAULT' : 'FREE') + '   ' + (on ? 'SELECTED' : 'SELECT'), on, 'mpick_' + it.id, 15);
           });
         } else if (term.sub === 3) {
+          x.fillText('OWNED : ' + Survivors.list.length, 16, 190);
           Survivors.list.forEach(function (it, i) {
             const on = Survivors.current() === it.id;
-            tabBtn(8 + i * 250, 166, 246, 32, it.name + '   ' + (on ? 'SELECTED' : 'SELECT'), on, 'pick_' + it.id, 14);
+            tabBtn(8, 204 + i * 48, 496, 42, it.name + '   ' + (it.id === 'fox' ? 'DEFAULT' : 'FREE') + '   ' + (on ? 'SELECTED' : 'SELECT'), on, 'pick_' + it.id, 15);
           });
-          const lvl = Survivors.levels();                                          // FUR COLOUR: red, green and blue, 1 to 9 each (for the survivor picked above)
+        } else if (term.sub === 4) {
+          const lvl = Survivors.levels();                                          // COLOR: red, green and blue, 1 to 9 each, for every survivor
           for (let ch = 0; ch < 3; ch++) {
-            const y0 = 206 + ch * 33;
-            x.fillStyle = ['#ff6a52', '#6aff7a', '#6aa8ff'][ch]; x.font = '700 18px ' + FONT_M; x.textAlign = 'left'; x.fillText('RGB'[ch], 14, y0 + 15);
-            for (let k = 1; k <= 9; k++) tabBtn(36 + (k - 1) * 38, y0, 35, 28, '' + k, !!lvl && lvl[ch] === k, 'fr' + ch + '_' + k, 15);
+            const y0 = 176 + ch * 40;
+            x.fillStyle = ['#ff6a52', '#6aff7a', '#6aa8ff'][ch]; x.font = '700 20px ' + FONT_M; x.textAlign = 'left'; x.fillText('RGB'[ch], 14, y0 + 17);
+            for (let k = 1; k <= 9; k++) tabBtn(36 + (k - 1) * 38, y0, 35, 34, '' + k, !!lvl && lvl[ch] === k, 'fr' + ch + '_' + k, 15);
           }
-          x.fillStyle = Survivors.fur(); x.fillRect(392, 206, 112, 62);
-          x.strokeStyle = '#39d46a'; x.lineWidth = 2; x.strokeRect(393, 207, 110, 60);
-          tabBtn(392, 272, 112, 28, 'USUAL FUR', !lvl, 'frdef', 12);
+          x.fillStyle = Survivors.fur(); x.fillRect(392, 176, 112, 78);
+          x.strokeStyle = '#39d46a'; x.lineWidth = 2; x.strokeRect(393, 177, 110, 76);
+          tabBtn(392, 262, 112, 34, 'USUAL FUR', !lvl, 'frdef', 12);
         } else {
-          x.fillText('NOTHING OWNED YET', 16, 205);
-          x.fillText('OWNED : 0', 16, 233);
-          if (Math.floor(t * 1.6) % 2 === 0) x.fillText('_', 16, 261);
+          if (term.sub === 1) {                                                    // SKINS: for a survivor or for a monster
+            tabBtn(8, 172, 246, 34, 'SURVIVOR', term.skin === 0, 'skin0', 15); tabBtn(258, 172, 246, 34, 'MONSTER', term.skin === 1, 'skin1', 15);
+            x.fillStyle = '#39d46a'; x.textAlign = 'left'; x.font = '400 19px ' + FONT_M;
+            x.fillText(term.skin === 0 ? 'SURVIVOR SKINS' : 'MONSTER SKINS', 16, 232);
+          }
+          x.fillStyle = '#39d46a'; x.textAlign = 'left'; x.font = '400 19px ' + FONT_M;
+          x.fillText('NOTHING OWNED YET', 16, term.sub === 1 ? 258 : 205);
+          x.fillText('OWNED : 0', 16, term.sub === 1 ? 284 : 233);
+          if (term.sub !== 1 && Math.floor(t * 1.6) % 2 === 0) x.fillText('_', 16, 261);
         }
       }
       x.fillStyle = 'rgba(0,0,0,0.18)';
@@ -3922,6 +3933,7 @@ window.PX_LOAD = (function () {
       else if (id.indexOf('sub') === 0) term.sub = +id.slice(3) | 0;
       else if (id.indexOf('wear_') === 0) Cosmetics.toggle(id.slice(5));
       else if (id.indexOf('pick_') === 0) Survivors.select(id.slice(5));
+      else if (id === 'skin0' || id === 'skin1') term.skin = +id[4];
       else if (id === 'frdef') Survivors.resetFur();
       else if (/^fr[0-2]_[1-9]$/.test(id)) Survivors.setLevel(+id[2], +id[4]);
       else if (id.indexOf('mpick_') === 0) Monsters.select(id.slice(6));
