@@ -6719,6 +6719,7 @@ window.PX_LOAD = (function () {
           if (!e.pinPos) e.pinPos = { x: x, y: y, z: z };
           e.pinPos.x = x; e.pinPos.y = y; e.pinPos.z = z; e.pin = true;
         },
+        clearBruises: function () { map.forEach(function (e) { e.av.bru = 0; Gore.setBruises(e.av.bruises, 0); }); },   // (a round is over: the bruises go)
         unpin: function (id) { const e = map.get(id); if (e) e.pin = false; },
         // our own monster is pulling this fox's arm (k = 1 left, 2 right) or, for the head, its body (k = 3) toward its free paw at (x, y, z); k = 0 lets go
         setPull: function (av, k, x, y, z, sc) { av.plL = k ? { k: k, x: x, y: y, z: z } : null; av.plS = (k && sc) ? sc : 0.35; },   // (sc: how far the limb is pulled before it tears; 0.35 m from a headset)
@@ -11807,6 +11808,7 @@ function makeVote(env) {
     }
     function toSpot(x, z) { rig.position.set(x, -floorY, z); vel.set(0, 0, 0); hands.forEach(function (h) { h.has = false; setTouch(h, false); }); tpF = true; }
     function toHall() {
+      try { MP.Avatars.clearBruises(); Bots.list.forEach(function (b) { if (b.av && b.av.bruises) { b.av.bru = 0; Gore.setBruises(b.av.bruises, 0); } }); } catch (err) { /* ignore */ }
       const s = online() ? MP.net.slot : 0;
       toSpot(-2.4 + (s % 5) * 1.2 + (Math.random() - 0.5) * 0.3, -12.5 - Math.floor(s / 5) * 0.9);
     }

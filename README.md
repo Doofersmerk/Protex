@@ -462,3 +462,7 @@ Everybody in a KILL THE NPCS round now sees the same NPCs in the same places.
 ## Blood on the screen stays until you wipe it (v94)
 
 - Blood on your screen no longer fades by itself. **In a headset**, move a paw across your face (in front of it, close) to wipe it off. **On a computer**, hold **B**.
+
+## Bruises go when the round ends (v95)
+
+- The bruises on foxes (players and AI foxes) are cleared when a round ends and everybody goes back to the lobby, so the next round starts clean.
