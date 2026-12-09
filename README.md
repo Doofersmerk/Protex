@@ -458,3 +458,7 @@ Everybody in a KILL THE NPCS round now sees the same NPCs in the same places.
 
 - The fur colour buttons moved to their own **COLOR** page in the shop inventory (R, G, B, 1 to 9). It sets **one colour for every survivor** (fox and cat), and **USUAL FUR** puts the normal coats back. The SURVIVORS page is the plain list again.
 - **MONSTER SKINS** is now **SKINS**. Opening it shows two buttons, **SURVIVOR** and **MONSTER** (nothing owned yet on either).
+
+## Blood on the screen stays until you wipe it (v94)
+
+- Blood on your screen no longer fades by itself. **In a headset**, move a paw across your face (in front of it, close) to wipe it off. **On a computer**, hold **B**.
