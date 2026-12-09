@@ -4051,10 +4051,9 @@ window.PX_LOAD = (function () {
       part(F0 - 0.01, 0x3a4045, 0.004, 0.115, vz, 0.008, W - 0.04); part(F0 - 0.01, 0x3a4045, 0.004, 0.69, vz, 0.008, W - 0.04);
       { const lk = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.012, 14), new THREE.MeshLambertMaterial({ color: 0x4a5256 })); lk.rotation.z = Math.PI / 2; lk.position.set(F0 - 0.016, ya + 0.42, vz + 0.22); root.add(lk);
         part(F0 - 0.022, 0x15191b, 0.004, 0.42, vz + 0.22, 0.026, 0.005); }
-      // two small red lights at the top corners, the ATM sign on the cap, a rubber mat and a yellow line on the floor
+      // two small red lights at the top corners, the ATM sign on the cap, a yellow line on the floor
       [-0.26, 0.26].forEach(function (dz) { bright(0xd8505a, F1 + 0.0, ya + 1.835, vz + dz, 0.02, 0.012, 0.03); });
       plane(plateTex('ATM', null, 512, 128), 0.3, 0.075, F1 - 0.03, ya + 1.875, vz, -Math.PI / 2);
-      colorBox(0x14181a, F2 - 0.3, ya + 0.006, vz, 0.6, 0.012, 0.9, false);
       bright(0xcdaa28, F2 - 0.7, ya + 0.012, vz, 0.05, 0.006, 1.0);
     }
     // the desk monitor keeps the old standby screen
