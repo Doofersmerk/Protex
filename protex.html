@@ -3993,26 +3993,41 @@ window.PX_LOAD = (function () {
       for (let y = 0; y < h; y += 4) x.fillRect(0, y, w, 1);
     }
     const vendT = c.makeTex(1024, 610, function () {}, { dynamic: true });
-    const vend = { regions: [], flash: '', flashAt: 0, msg: '', W: 0.9, H: 0.9 * 305 / 512 };          // (the ATM's screen: it only shows what you hold)
+    const vend = { regions: [], flash: '', flashAt: 0, msg: '', W: 0.4, H: 0.4 * 305 / 512 };          // (the ATM's screen: what you hold, and two buttons to buy PEPPERMINTS)
+    const BUY = [['NEUROCHIPS', 20, 'chips', 1], ['CORE SHARD', 1, 'shards', 10]];                       // [what pays, price, wallet key, peppermints you get]
     function drawVend(t) {
       const x = vendT.ctx, w = 512, h = 305;
       x.setTransform(2, 0, 0, 2, 0, 0);
       x.fillStyle = '#04110a'; x.fillRect(0, 0, w, h);
-      x.textBaseline = 'middle';
-      x.fillStyle = '#39d46a'; x.fillRect(8, 8, 496, 42);
-      x.fillStyle = '#04110a'; x.font = '700 22px ' + FONT_M; x.textAlign = 'center'; x.fillText('ATM', 256, 30);
+      vend.regions = []; x.textBaseline = 'middle';
+      x.fillStyle = '#39d46a'; x.fillRect(8, 8, 496, 38);
+      x.fillStyle = '#04110a'; x.font = '700 21px ' + FONT_M; x.textAlign = 'center'; x.fillText(vend.msg || 'ATM', 256, 28);
       [['NEUROCHIPS', WAL.chips], ['CORE SHARDS', WAL.shards], ['PEPPERMINTS', WAL.pep]].forEach(function (r, i) {
-        const y0 = 62 + i * 58;
-        x.fillStyle = '#06200f'; x.fillRect(8, y0, 496, 50);
-        x.strokeStyle = '#39d46a'; x.lineWidth = 2; x.strokeRect(9, y0 + 1, 494, 48);
-        x.fillStyle = '#39d46a'; x.font = '700 19px ' + FONT_M; x.textAlign = 'left'; x.fillText(r[0], 20, y0 + 26);
-        x.textAlign = 'right'; x.fillText(String(r[1]), 494, y0 + 26);
+        const y0 = 54 + i * 34;
+        x.fillStyle = '#06200f'; x.fillRect(8, y0, 496, 30);
+        x.strokeStyle = '#39d46a'; x.lineWidth = 1.5; x.strokeRect(9, y0 + 1, 494, 28);
+        x.fillStyle = '#39d46a'; x.font = '700 16px ' + FONT_M; x.textAlign = 'left'; x.fillText(r[0], 18, y0 + 16);
+        x.textAlign = 'right'; x.fillText(String(r[1]), 494, y0 + 16);
+      });
+      BUY.forEach(function (pm, i) {
+        const y0 = 166 + i * 64, id = 'vbuy' + i, hot = vend.flash === id && performance.now() - vend.flashAt < 220;
+        x.fillStyle = hot ? '#d8ffe4' : '#39d46a'; x.fillRect(8, y0, 496, 56);
+        x.fillStyle = '#04110a'; x.font = '700 21px ' + FONT_M; x.textAlign = 'center';
+        x.fillText('BUY ' + pm[3] + ' PEPPERMINT' + (pm[3] > 1 ? 'S' : '') + ' FOR ' + pm[1] + ' ' + pm[0], 256, y0 + 29);
+        vend.regions.push({ id: id, x: 8, y: y0, w: 496, h: 56 });
       });
       x.fillStyle = 'rgba(0,0,0,0.18)';
       for (let y = 0; y < h; y += 4) x.fillRect(0, y, w, 1);
       vendT.tex.needsUpdate = true;
     }
-    vend.press = function () {};
+    vend.press = function (id) {
+      const pm = BUY[+id[4]];
+      if (pm) {
+        if (WAL[pm[2]] >= pm[1]) { WAL[pm[2]] -= pm[1]; WAL.pep += pm[3]; vend.msg = 'DISPENSED'; saveWal(); } else vend.msg = 'NOT ENOUGH ' + (pm[1] > 1 ? pm[0] : pm[0] + 'S');
+      }
+      vend.flash = id; vend.flashAt = performance.now();
+      drawVend(performance.now() / 1000);
+    };
     drawVend(0);
     {
       // an ATM like a real lobby one: a silver-grey cabinet 1.85 m tall, a dark screen frame with four buttons down each side, a fascia with a deposit slot, a keypad and a green-edged card reader,
@@ -4042,12 +4057,10 @@ window.PX_LOAD = (function () {
       [[0.046, 0, 0.008, 0.13], [-0.046, 0, 0.008, 0.13], [0, -0.062, 0.09, 0.008], [0, 0.062, 0.09, 0.008]].forEach(function (e) { bright(0x2aa352, F2 - 0.016, ya + 1.2 + e[0], vz + 0.2 + e[1], 0.006, e[2], e[3]); });   // the green edge
       bright(0x2aff60, F2 - 0.018, ya + 1.2, vz + 0.2, 0.004, 0.012, 0.05);
       colorBox(0x4a5256, F2 - 0.005, ya + 1.03, vz + 0.2, 0.012, 0.025, 0.025, false);                                       // the small round button
-      plane(plateTex('CARD', null, 256, 64), 0.12, 0.03, F2 - 0.014, ya + 1.274, vz + 0.2, -Math.PI / 2);
       // the cash slot: a bezel with a long dark slot and a handle bar
       part(F0, GREY2, 0.04, 0.82, vz, 0.19, W - 0.04);
       part(F0 - 0.04, DARK, 0.012, 0.85, vz + 0.04, 0.035, 0.36); part(F0 - 0.04, 0x6b7378, 0.02, 0.85, vz - 0.22, 0.05, 0.1);
       part(F0 - 0.04, 0x5a6166, 0.025, 0.775, vz + 0.04, 0.02, 0.4);
-      plane(plateTex('CASH', null, 256, 64), 0.12, 0.03, F0 - 0.044, ya + 0.925, vz, -Math.PI / 2);
       // the locked door: seams all round, and a lock on the right
       colorBox(0x858b8f, F0 - 0.005, ya + 0.4, vz, 0.01, 0.58, W - 0.04, false);
       part(F0 - 0.01, 0x3a4045, 0.004, 0.4, vz - 0.285, 0.58, 0.008); part(F0 - 0.01, 0x3a4045, 0.004, 0.4, vz + 0.285, 0.58, 0.008);

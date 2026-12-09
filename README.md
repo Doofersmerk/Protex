@@ -484,7 +484,7 @@ Everybody in a KILL THE NPCS round now sees the same NPCs in the same places.
 - The VR settings panel opens with a click of either thumbstick.
 
 ## ATM (v99)
-- An ATM in the shop (east wall, south of the mirror). Its screen lists how many NEUROCHIPS, CORE SHARDS and PEPPERMINTS you hold. It only shows them; nothing is bought or sold. Nothing gives them out yet. They are saved on the device twice (localStorage `protex_wallet` and an IndexedDB copy, saved when they change and when the page closes; the newest copy wins; the browser is asked to keep the data).
+- An ATM in the shop (east wall, south of the mirror). Its screen lists how many NEUROCHIPS, CORE SHARDS and PEPPERMINTS you hold. It also sells PEPPERMINTS: touch BUY 1 FOR 20 NEUROCHIPS or BUY 10 FOR 1 CORE SHARD. Nothing gives them out yet. They are saved on the device twice (localStorage `protex_wallet` and an IndexedDB copy, saved when they change and when the page closes; the newest copy wins; the browser is asked to keep the data).
 
 ## Leaderboard (v100)
 - An empty leaderboard screen on the shop's east wall (north end), with columns for rank, NAME (the changeable name), META NAME (the fixed name, to be filled once Meta accounts exist) and SCORE. It shows no entries yet.
