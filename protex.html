@@ -5142,24 +5142,50 @@ window.PX_LOAD = (function () {
       if (KIT) return KIT;
       const faceT = tex(512, 512, function (c, w, h) {
         const P = function (x, y) { return pix(w, h, 0.066, 0.108, x, y); };
-        c.fillStyle = '#e4c3b5'; c.fillRect(0, 0, w, h);
+        c.fillStyle = '#d9c6bd'; c.fillRect(0, 0, w, h);
         const f = P(0, 0.0), g = c.createRadialGradient(f.x, f.y, 6, f.x, f.y, 190);
-        g.addColorStop(0, '#f2dcd0'); g.addColorStop(0.5, '#e2bfb0'); g.addColorStop(1, '#9a6459');
+        g.addColorStop(0, '#eadfd7'); g.addColorStop(0.5, '#cdb4a9'); g.addColorStop(1, '#6e4a45');
         c.fillStyle = g; c.fillRect(0, 0, w, h);
+        const ln = function (pts, col, wd) { c.strokeStyle = col; c.lineWidth = wd; c.lineCap = 'round'; c.beginPath(); pts.forEach(function (q, i) { const p = P(q[0], q[1]); if (i) c.lineTo(p.x, p.y); else c.moveTo(p.x, p.y); }); c.stroke(); };
+        // skin: sunken, grey and dead, with dark veins spreading from the eyes over the temples and the forehead
+        ell(c, P(0, 0.075), 0.05, 0.03, 'rgba(60,40,44,0.16)');
         [-1, 1].forEach(function (s) {
-          ell(c, P(s * 0.039, -0.035), 0.011, 0.034, 'rgba(70,40,38,0.26)');        // hollow cheeks
-          ell(c, P(s * 0.027, 0.058), 0.026, 0.009, 'rgba(70,26,22,0.4)');          // brows
-          ell(c, P(s * 0.027, 0.032), 0.021, 0.03, 'rgba(70,24,20,0.3)');           // a dark ring round each eye
-          ell(c, P(s * 0.027, 0.032), 0.0155, 0.0245, '#030101');                   // the eyes: black holes
-          ell(c, P(s * 0.022, 0.04), 0.003, 0.0045, '#ebe3d8');                     // a pinprick of light in each
+          ell(c, P(s * 0.04, -0.035), 0.017, 0.045, 'rgba(36,18,20,0.5)');          // hollow cheeks, deeper
+          ell(c, P(s * 0.046, -0.01), 0.008, 0.03, 'rgba(20,8,10,0.3)');
+          ln([[s * 0.03, 0.05], [s * 0.04, 0.062], [s * 0.046, 0.075], [s * 0.05, 0.09]], 'rgba(70,24,40,0.55)', 1.4);
+          ln([[s * 0.04, 0.045], [s * 0.054, 0.052], [s * 0.058, 0.066]], 'rgba(70,24,40,0.5)', 1.2);
+          ln([[s * 0.032, 0.02], [s * 0.046, 0.014], [s * 0.056, 0.0]], 'rgba(70,24,40,0.5)', 1.2);
+          ln([[s * 0.02, 0.07], [s * 0.026, 0.085], [s * 0.022, 0.1]], 'rgba(70,24,40,0.45)', 1.1);
+          ell(c, P(s * 0.027, 0.032), 0.03, 0.043, 'rgba(24,8,10,0.5)');            // the sunken, bruised sockets
+          ell(c, P(s * 0.027, 0.032), 0.024, 0.036, 'rgba(120,14,14,0.38)');       // red round the eyes
+          // the eyes: wide black holes, slanted down towards the nose
+          poly(c, [P(s * 0.014, 0.02), P(s * 0.019, 0.046), P(s * 0.031, 0.057), P(s * 0.042, 0.048), P(s * 0.044, 0.028), P(s * 0.036, 0.009), P(s * 0.024, 0.005)], '#020000');
+          ell(c, P(s * 0.025, 0.036), 0.0034, 0.0055, '#f4ece0');                    // a pale pinprick, staring
+          // a heavy brow bent down over each eye
+          poly(c, [P(s * 0.004, 0.068), P(s * 0.03, 0.082), P(s * 0.052, 0.072), P(s * 0.03, 0.07)], 'rgba(30,10,12,0.75)');
         });
-        poly(c, [P(-0.004, 0.046), P(0.004, 0.046), P(0.013, -0.026), P(-0.013, -0.026)], 'rgba(96,38,32,0.62)');   // the long nose
-        poly(c, [P(0, 0.046), P(0.005, 0.046), P(0.016, -0.026), P(0.008, -0.03)], 'rgba(60,22,18,0.35)');
-        ell(c, P(-0.0075, -0.03), 0.0042, 0.0034, '#1a0808'); ell(c, P(0.0075, -0.03), 0.0042, 0.0034, '#1a0808');
-        const up = function (x) { return -0.064 + 0.009 * (x / 0.042) * (x / 0.042); }, lo = function (x) { return -0.084 + 0.027 * (x / 0.042) * (x / 0.042); };
-        const m = []; for (let i = -8; i <= 8; i++) m.push(P(i * 0.0052, up(i * 0.0052))); for (let i = 8; i >= -8; i--) m.push(P(i * 0.0052, lo(i * 0.0052)));
-        poly(c, m, '#050202');                                                      // the mouth: a wide grin of teeth
-        for (let i = -4; i <= 4; i++) { const x = i * 0.0082; box(c, P(x, up(x) - 0.0049), 0.0064, 0.0098, '#eee6d4'); box(c, P(x, lo(x) + 0.0045), 0.0064, 0.0088, '#eee6d4'); }
+        // the long nose, with a flat slit of a nostril each side
+        poly(c, [P(-0.004, 0.046), P(0.004, 0.046), P(0.013, -0.026), P(-0.013, -0.026)], 'rgba(86,34,30,0.6)');
+        poly(c, [P(0, 0.046), P(0.005, 0.046), P(0.016, -0.026), P(0.008, -0.03)], 'rgba(50,18,16,0.4)');
+        ell(c, P(-0.0078, -0.03), 0.0048, 0.0036, '#120505'); ell(c, P(0.0078, -0.03), 0.0048, 0.0036, '#120505');
+        // the mouth: stretched almost to the ears, a wide black hole full of needle teeth, cracks in the skin from its corners
+        const W = 0.056, up = function (x) { return -0.062 + 0.02 * (x / W) * (x / W); }, lo = function (x) { return -0.094 + 0.042 * (x / W) * (x / W); };
+        [-1, 1].forEach(function (s) {
+          ln([[s * W, -0.046], [s * 0.062, -0.034], [s * 0.065, -0.02]], 'rgba(40,6,6,0.85)', 2);
+          ln([[s * W, -0.05], [s * 0.063, -0.062], [s * 0.064, -0.08]], 'rgba(40,6,6,0.85)', 2);
+          ln([[s * 0.052, -0.044], [s * 0.058, -0.03]], 'rgba(40,6,6,0.6)', 1.2);
+          ell(c, P(s * W, -0.049), 0.007, 0.007, 'rgba(110,10,10,0.55)');
+        });
+        const m = []; for (let i = -10; i <= 10; i++) m.push(P(i * W / 10, up(i * W / 10))); for (let i = 10; i >= -10; i--) m.push(P(i * W / 10, lo(i * W / 10)));
+        poly(c, m, '#030000');
+        const tooth = function (x, y0, len, wd, dir) { poly(c, [P(x - wd / 2, y0), P(x + wd / 2, y0), P(x, y0 + dir * len)], '#f0e7d0'); c.strokeStyle = 'rgba(50,25,10,0.7)'; c.lineWidth = 0.8; c.stroke(); };
+        for (let i = -9; i <= 9; i++) {
+          const x = i * 0.0056, big = (Math.abs(i) === 3) ? 1.6 : 1, jag = 0.9 + 0.35 * ((i * 7 + 20) % 3) / 2;
+          tooth(x, up(x) + 0.001, 0.012 * big * jag, 0.0062, -1);
+          const x2 = x + 0.0028; tooth(x2, lo(x2) - 0.001, 0.011 * (Math.abs(i) === 2 ? 1.5 : 1) * jag, 0.0058, 1);
+        }
+        ell(c, P(0, lo(0) + 0.006), 0.016, 0.004, 'rgba(120,10,12,0.55)');          // the tongue, a dark red slit
+        for (let i = 0; i < 4; i++) { const x = (i - 1.5) * 0.016; ln([[x, lo(x) - 0.003], [x + 0.001, lo(x) - 0.012 - (i % 2) * 0.008]], 'rgba(120,10,10,0.7)', 1.6); }   // red drool
         const b = P(0, -0.094), bg = c.createLinearGradient(0, b.y, 0, h);          // the chin runs into black, the same black as the neck
         bg.addColorStop(0, 'rgba(8,5,5,0)'); bg.addColorStop(0.3, 'rgba(8,5,5,0.9)'); bg.addColorStop(1, 'rgba(8,5,5,1)');
         c.fillStyle = bg; c.fillRect(0, b.y, w, h - b.y);
