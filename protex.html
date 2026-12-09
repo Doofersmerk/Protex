@@ -3950,8 +3950,20 @@ window.PX_LOAD = (function () {
     }
     /* ---- vending machine (east wall, south of the mirror): sells PEPPERMINTS, paid with NEUROCHIPS or CORE SHARDS ---- */
     const WAL = { chips: 0, shards: 0, pep: 0 };                         // what the player holds (kept on this device)
-    try { const o = JSON.parse(localStorage.getItem('protex_wallet') || '{}'); for (const k in WAL) if (isFinite(o[k]) && o[k] >= 0) WAL[k] = Math.floor(o[k]); } catch (e) { /* no storage */ }
-    function saveWal() { try { localStorage.setItem('protex_wallet', JSON.stringify(WAL)); } catch (e) { /* no storage */ } }
+    let walSeq = 0;                                                              // counts every save, so the newest copy wins when two copies differ
+    function walTake(o) { if (!o || !(o.seq >= walSeq)) return false; for (const k in WAL) if (isFinite(o[k]) && o[k] >= 0) WAL[k] = Math.floor(o[k]); walSeq = o.seq; return true; }
+    try { walTake(JSON.parse(localStorage.getItem('protex_wallet') || 'null')); } catch (e) { /* no storage */ }
+    // a second copy in IndexedDB (it survives where localStorage is cleared), and a request that the browser keeps this site's data
+    function idb(fn) { try { const rq = indexedDB.open('protex', 1); rq.onupgradeneeded = function () { rq.result.createObjectStore('kv'); }; rq.onsuccess = function () { try { fn(rq.result); } catch (e) { /* ignore */ } }; } catch (e) { /* no storage */ } }
+    function saveWal() {
+      walSeq++;
+      const o = { chips: WAL.chips, shards: WAL.shards, pep: WAL.pep, seq: walSeq };
+      try { localStorage.setItem('protex_wallet', JSON.stringify(o)); } catch (e) { /* no storage */ }
+      idb(function (db) { db.transaction('kv', 'readwrite').objectStore('kv').put(o, 'wallet'); });
+    }
+    idb(function (db) { const g = db.transaction('kv', 'readonly').objectStore('kv').get('wallet'); g.onsuccess = function () { if (walTake(g.result)) { try { localStorage.setItem('protex_wallet', JSON.stringify(g.result)); } catch (e) { /* ignore */ } try { drawVend(0); } catch (e) { /* not drawn yet */ } } }; });
+    try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { /* ignore */ }
+    window.addEventListener('pagehide', function () { saveWal(); });
     const PAY = [['NEUROCHIPS', 20, 'chips', 1], ['CORE SHARDS', 1, 'shards', 10]];     // [what pays, price, wallet key, peppermints you get]
     const vendT = c.makeTex(1024, 610, function () {}, { dynamic: true });
     const vend = { regions: [], flash: '', flashAt: 0, msg: '', W: 0.9, H: 0.9 * 305 / 512 };

@@ -485,4 +485,4 @@ Everybody in a KILL THE NPCS round now sees the same NPCs in the same places.
 
 ## Vending machine (v99)
 - A vending machine in the shop (east wall, south of the mirror). It sells PEPPERMINTS: 1 for 20 NEUROCHIPS, or 10 for 1 CORE SHARD. Touch a button with your paw to buy.
-- Neurochips, Core Shards and Peppermints are counted on the device (`protex_wallet`). Nothing gives them out yet, and Peppermints do nothing yet.
+- Neurochips, Core Shards and Peppermints are counted on the device and saved twice (localStorage `protex_wallet` and an IndexedDB copy, saved at every purchase and when the page closes; the newest copy wins; the browser is asked to keep the data). Nothing gives them out yet, and Peppermints do nothing yet.
