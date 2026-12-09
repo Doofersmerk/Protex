@@ -354,7 +354,7 @@ window.PX_LOAD = (function () {
   }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.xr.enabled = true;
-  try { renderer.xr.setFramebufferScaleFactor(0.9); } catch (err) { /* optional performance setting */ }
+  try { renderer.xr.setFramebufferScaleFactor(0.75); } catch (err) { /* optional performance setting */ }
   try { renderer.xr.setFoveation(1); } catch (err) { /* optional performance setting */ }
 
   /* =====================================================================

@@ -472,3 +472,7 @@ Everybody in a KILL THE NPCS round now sees the same NPCs in the same places.
 - **The lobby, lift shaft, shop and hall are not drawn while you are in the Backrooms.** You cannot see them from there, but their big pieces were still being sent to the graphics chip every frame (about a quarter of the Backrooms' draw calls, and a third of its triangles at the start).
 - **Foxes far away have no fingers drawn.** Past 7 m (back to normal inside 5 m) a fox's paws are drawn without fingers: 12 draw calls less per paw, which matters with the AI foxes in the Backrooms.
 - Measured in a test browser at the Backrooms start: 271 draw calls and 65,000 triangles before, 149 and 43,000 after. I have not measured on a Quest.
+
+## Lower render resolution (v97)
+
+- The headset picture is now drawn at 0.75 of the headset's default size (it was 0.9). It is a little softer and a good deal cheaper for the graphics chip. To change it, edit `setFramebufferScaleFactor` near the top of the script.
