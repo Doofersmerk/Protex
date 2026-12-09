@@ -155,7 +155,7 @@ function roomInfo(room) {
   return {
     t: 'room', code: room.code, phase: room.phase, host: room.hostId, max: MAX_PLAYERS,
     players: Array.from(room.players.values()).map(function (p) {
-      return { id: p.id, name: p.name, ping: p.ping, color: p.color, slot: p.slot, online: !!p.conn };
+      return { id: p.id, name: p.name, ping: p.ping, color: p.color, slot: p.slot, online: !!p.conn, fur: p.fur || null };
     })
   };
 }
@@ -543,6 +543,14 @@ function handle(conn, text) {
     case 'rtt':
       if (p && num(m.ms, 10000)) p.ping = Math.round(m.ms);
       return;
+    case 'fur': {                                              // the fur colour a survivor picked in the shop: three levels 1 to 9 (red, green, blue), or none for the usual one
+      if (!p) return;
+      let f = null;
+      if (Array.isArray(m.c) && m.c.length === 3 && m.c.every(function (v) { return Number.isInteger(v) && v >= 1 && v <= 9; })) f = m.c.slice();
+      if ((p.fur || null) === f || (p.fur && f && p.fur.join() === f.join())) return;
+      p.fur = f; sendRoom(p.room);
+      return;
+    }
     case 'host': {
       if (p) return err(conn, 'ALREADY_IN_ROOM', 'Leave your current room first.');
       const name = cleanName(m.name);

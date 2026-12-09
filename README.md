@@ -445,3 +445,11 @@ Everybody in a KILL THE NPCS round now sees the same NPCs in the same places.
 
 - **A pulled arm comes off whole, at the shoulder.** The arm stretches out from the shoulder, and when it tears the whole arm goes with it (upper arm, elbow, forearm and paw). Only a short socket is left on the body, with the red wound at the shoulder. Before, the upper arm stayed on the body and only the forearm flew off.
 - **A cat's torn-off arm or head is cat fur, not fox.** The torn piece, the blood spray and the chunks used the fox colour of the player; they now use the fur the player is really wearing (a cat's grey-brown, or a dyed fur).
+
+## Fur colour for survivors (v92)
+
+- **INVENTORY, SURVIVORS** now has three rows of buttons, **R**, **G** and **B**, each from 1 to 9 (1 is none of that colour, 9 is all of it), so a fox or a cat can have almost any fur colour. A swatch shows the colour, and **USUAL FUR** goes back to the normal coat.
+- Each survivor keeps its own colour (the fox and the cat are set separately: pick the survivor first, then the colour). It is saved in this browser.
+- Everybody sees it: the body, arms, paws and the head are painted in the picked colour on other players' screens, and torn-off arms and heads are that colour too. The server passes the colour along with the player list, so players who join later see it as well.
+- Survivors only: monsters keep their own look.
+- Fixed on the way: a cat's torn-off arm could not be put back by the cat's medkit because the piece and the cat were matched by different colours.

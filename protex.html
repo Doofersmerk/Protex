@@ -383,14 +383,31 @@ window.PX_LOAD = (function () {
     const LIST = [{ id: 'fox', name: 'FOX', cost: 0, fur: '#d9672a' }, { id: 'cat', name: 'CAT', cost: 0, fur: '#8c7a68' }];
     let cur = 'fox';
     try { if (localStorage.getItem('protex_survivor') === 'cat') cur = 'cat'; } catch (e) { /* storage is optional */ }
-    const subs = [];
+    const subs = [], fsubs = [];
     function find(id) { for (let i = 0; i < LIST.length; i++) if (LIST[i].id === id) return LIST[i]; return null; }
+    // the fur colour a survivor picked in the shop: three levels 1 to 9 (red, green, blue); none = the usual coat
+    const lv = { fox: null, cat: null };
+    function valid(a) { return Array.isArray(a) && a.length === 3 && a.every(function (v) { return Number.isInteger(v) && v >= 1 && v <= 9; }); }
+    function css(a) { return valid(a) ? '#' + a.map(function (v) { return ('0' + Math.round((v - 1) * 255 / 8).toString(16)).slice(-2); }).join('') : ''; }
+    try { const o = JSON.parse(localStorage.getItem('protex_fur') || '{}') || {}; for (const k in lv) if (valid(o[k])) lv[k] = o[k].slice(); } catch (e) { /* storage is optional */ }
+    function saveFur() { try { localStorage.setItem('protex_fur', JSON.stringify(lv)); } catch (e) { /* ignore */ } fsubs.forEach(function (fn) { fn(); }); }
     return {
       list: LIST,
       current: function () { return cur; },
       isCat: function () { return cur === 'cat'; },
-      fur: function () { return find(cur).fur; },
-      furOf: function (id) { return find(id).fur; },
+      fur: function () { return css(lv[cur]) || find(cur).fur; },
+      furOf: function (id) { return find(id).fur; },                       // (the usual coat)
+      cssFor: function (id) { return css(lv[id]) || find(id).fur; },       // (the coat that survivor wears: the picked colour or the usual one)
+      cssOf: css,
+      levels: function () { return lv[cur] ? lv[cur].slice() : null; },
+      levelsKey: function () { return lv[cur] ? lv[cur].join('') : ''; },
+      setLevel: function (ch, v) {
+        if (ch < 0 || ch > 2 || !(v >= 1 && v <= 9)) return;
+        if (!lv[cur]) { const c = new THREE.Color(find(cur).fur); lv[cur] = [c.r, c.g, c.b].map(function (q) { return Math.max(1, Math.min(9, Math.round(q * 8) + 1)); }); }
+        lv[cur][ch] = v | 0; saveFur();
+      },
+      resetFur: function () { if (lv[cur]) { lv[cur] = null; saveFur(); } },
+      onFur: function (fn) { fsubs.push(fn); },
       owned: function (id) { const it = find(id); return !!it && it.cost === 0; },
       select: function (id) {
         if (!this.owned(id) || id === cur) return;
@@ -404,6 +421,9 @@ window.PX_LOAD = (function () {
     };
   })();
   CONFIG.bodyColor = Survivors.fur();
+  // the fur an avatar really wears on this screen: the colour its player picked, else a cat's coat, else its player colour
+  function avatarFur(av) { return av.cf || (av.cat ? Survivors.furOf('cat') : (av.dc || av.color)); }
+  function clearGroup(g) { for (let i = g.children.length - 1; i >= 0; i--) { const c = g.children[i]; g.remove(c); c.traverse(function (o) { if (o.geometry) o.geometry.dispose(); }); } }
 
   /* ---- monsters: the monster (always owned) and the stalker (free). The one you pick is saved in this browser; other players see it through the pose (bit 32 of the small fraction in slot 32). ---- */
   const Monsters = (function () {
@@ -3874,11 +3894,19 @@ window.PX_LOAD = (function () {
             tabBtn(8, 204 + i * 48, 496, 42, it.name + '   ' + (it.def ? 'DEFAULT' : 'FREE') + '   ' + (on ? 'SELECTED' : 'SELECT'), on, 'mpick_' + it.id, 15);
           });
         } else if (term.sub === 3) {
-          x.fillText('OWNED : ' + Survivors.list.length, 16, 190);
           Survivors.list.forEach(function (it, i) {
             const on = Survivors.current() === it.id;
-            tabBtn(8, 204 + i * 48, 496, 42, it.name + '   ' + (it.id === 'fox' ? 'DEFAULT' : 'FREE') + '   ' + (on ? 'SELECTED' : 'SELECT'), on, 'pick_' + it.id, 15);
+            tabBtn(8 + i * 250, 166, 246, 32, it.name + '   ' + (on ? 'SELECTED' : 'SELECT'), on, 'pick_' + it.id, 14);
           });
+          const lvl = Survivors.levels();                                          // FUR COLOUR: red, green and blue, 1 to 9 each (for the survivor picked above)
+          for (let ch = 0; ch < 3; ch++) {
+            const y0 = 206 + ch * 33;
+            x.fillStyle = ['#ff6a52', '#6aff7a', '#6aa8ff'][ch]; x.font = '700 18px ' + FONT_M; x.textAlign = 'left'; x.fillText('RGB'[ch], 14, y0 + 15);
+            for (let k = 1; k <= 9; k++) tabBtn(36 + (k - 1) * 38, y0, 35, 28, '' + k, !!lvl && lvl[ch] === k, 'fr' + ch + '_' + k, 15);
+          }
+          x.fillStyle = Survivors.fur(); x.fillRect(392, 206, 112, 62);
+          x.strokeStyle = '#39d46a'; x.lineWidth = 2; x.strokeRect(393, 207, 110, 60);
+          tabBtn(392, 272, 112, 28, 'USUAL FUR', !lvl, 'frdef', 12);
         } else {
           x.fillText('NOTHING OWNED YET', 16, 205);
           x.fillText('OWNED : 0', 16, 233);
@@ -3894,6 +3922,8 @@ window.PX_LOAD = (function () {
       else if (id.indexOf('sub') === 0) term.sub = +id.slice(3) | 0;
       else if (id.indexOf('wear_') === 0) Cosmetics.toggle(id.slice(5));
       else if (id.indexOf('pick_') === 0) Survivors.select(id.slice(5));
+      else if (id === 'frdef') Survivors.resetFur();
+      else if (/^fr[0-2]_[1-9]$/.test(id)) Survivors.setLevel(+id[2], +id[4]);
       else if (id.indexOf('mpick_') === 0) Monsters.select(id.slice(6));
       term.flash = id; term.flashAt = performance.now();
       drawTerm(performance.now() / 1000);
@@ -5447,8 +5477,8 @@ window.PX_LOAD = (function () {
     g.rotation.x = 0.05 * snap + Math.sin(t * 1.3 + seed) * 0.02;
   }
   const headG = new THREE.Group();
-  const foxHeadG = new THREE.Group(); fillFoxHead(foxHeadG, shirtMat, '#d9672a'); headG.add(foxHeadG);
-  const catHeadG = new THREE.Group(); FoxLook.catHead(catHeadG, Survivors.furOf('cat')); headG.add(catHeadG);
+  const foxHeadG = new THREE.Group(); fillFoxHead(foxHeadG, shirtMat, Survivors.cssFor('fox')); headG.add(foxHeadG);
+  const catHeadG = new THREE.Group(); FoxLook.catHead(catHeadG, Survivors.cssFor('cat')); headG.add(catHeadG);
   foxHeadG.visible = !Survivors.isCat(); catHeadG.visible = Survivors.isCat();
   const monHeadG = new THREE.Group(); fillMonsterHead(monHeadG); monHeadG.visible = false; headG.add(monHeadG);
   const stkHeadG = new THREE.Group(); stkHeadG.visible = false; headG.add(stkHeadG);
@@ -5527,6 +5557,13 @@ window.PX_LOAD = (function () {
     el.innerHTML = h;
   }
   Monsters.on(function () { applyLocalForm(); deskKeysSync(); });
+  Survivors.onFur(function () {                                                                  // a new fur colour in the shop: the coat and both heads are painted again
+    CONFIG.bodyColor = Survivors.fur();
+    clearGroup(foxHeadG); fillFoxHead(foxHeadG, shirtMat, Survivors.cssFor('fox'));
+    clearGroup(catHeadG); FoxLook.catHead(catHeadG, Survivors.cssFor('cat'));
+    foxHeadG.traverse(function (o) { o.layers.set(HEAD_LAYER); }); catHeadG.traverse(function (o) { o.layers.set(HEAD_LAYER); });
+    applyLocalForm();
+  });
   Survivors.on(function () {
     CONFIG.bodyColor = Survivors.fur();
     abilityT = 0; abilityCool = 0;
@@ -6196,7 +6233,7 @@ window.PX_LOAD = (function () {
 
     /* ---- the tear itself ---- */
     // kind 1 = left arm, 2 = right arm, 3 = head. p: where it came off, d: the way it goes (unit), q: the head's turn
-    function avFur(av) { return av.cat ? Survivors.furOf('cat') : (av.dc || av.color); }            // the fur the avatar really wears (a cat's is not its fox colour)
+    function avFur(av) { return avatarFur(av); }                                                  // the fur the avatar really wears (its picked colour, or a cat's coat, not its player colour)
     function rip(kind, p, d, colorStr, q, me) {
       const head = kind === 3;
       spray(p, d, head ? 300 : 170, head ? 5.0 : 3.8, head ? 0.8 : 0.7, head ? 3.4 : 1.4);
@@ -6479,7 +6516,7 @@ window.PX_LOAD = (function () {
           break;
         }
         case 'joined':
-          net.id = m.id; net.token = m.token; net.code = m.code; net.slot = m.slot; net.color = m.color; net.wantRoom = true; net.tries = 0;
+          net.id = m.id; net.token = m.token; net.code = m.code; net.slot = m.slot; net.color = m.color; net.wantRoom = true; net.tries = 0; net.furSent = undefined;
           try { sessionStorage.setItem('protex_token', m.token); } catch (e) { /* ignore */ }
           ui.mode = 'menu'; setMsg('', ''); dirty();
           break;
@@ -6606,7 +6643,7 @@ window.PX_LOAD = (function () {
         fur.emissive.set(info.color).multiplyScalar(0.3);
         const skin = fur.clone(); skin.color.multiplyScalar(FoxLook.PAW_K); skin.emissive.multiplyScalar(FoxLook.PAW_K);
         const head = new THREE.Group(), foxH = new THREE.Group(), monH = new THREE.Group();
-        fillFoxHead(foxH, fur, info.color); head.add(foxH); fillMonsterHead(monH); monH.visible = false; head.add(monH);
+        const foxFill = new THREE.Group(); foxH.add(foxFill); fillFoxHead(foxFill, fur, info.color); head.add(foxH); fillMonsterHead(monH); monH.visible = false; head.add(monH);
         head.scale.setScalar(1.25); g.add(head);
         const body = new THREE.Group(); body.rotation.order = 'YXZ'; g.add(body);
         const fb = FoxLook.torso(body, fur), bib = fb.patch;
@@ -6625,7 +6662,7 @@ window.PX_LOAD = (function () {
         const stains = Gore.stains(); stains.forEach(function (m) { body.add(m); });
         const V = function () { return new THREE.Vector3(); };
         scene.add(g);
-        return { g: g, head: head, foxH: foxH, monH: monH, bib: bib, body: body, tail: tail, neck: neck, hs: hs, tag: tag, tbody: fb.body, fur: fur, name: info.name, color: info.color, mon: false, k: 1, stumps: stumps, stains: stains, bruises: Gore.bruises(body, foxH), bru: 0, sh: [V(), V(), V()], sd: [V(), V(), V()], tp: [V(), V(), V()], cr: [null, null], plL: null, plR: null, plK: 0, plW: 0, plP: V() };
+        return { g: g, head: head, foxH: foxH, foxFill: foxFill, monH: monH, bib: bib, body: body, tail: tail, neck: neck, hs: hs, tag: tag, tbody: fb.body, fur: fur, name: info.name, color: info.color, foxC: info.color, cf: Survivors.cssOf(info.fur), mon: false, k: 1, stumps: stumps, stains: stains, bruises: Gore.bruises(body, foxH), bru: 0, sh: [V(), V(), V()], sd: [V(), V(), V()], tp: [V(), V(), V()], cr: [null, null], plL: null, plR: null, plK: 0, plW: 0, plP: V() };
       }
       function dispose(e) {
         scene.remove(e.av.g);
@@ -6742,22 +6779,22 @@ window.PX_LOAD = (function () {
             if (!vid || c < 7000 || c >= 8000 || performance.now() / 1000 - last.t > 1.5 || e.healSeq === c) return;
             e.healSeq = c;
             const v = map.get(vid); if (!v) return;
-            Gore.regain((c - 7000) % 10, v.av.color, v.av.head.position.x, v.av.head.position.y - 0.3, v.av.head.position.z);
+            Gore.regain((c - 7000) % 10, avatarFur(v.av), v.av.head.position.x, v.av.head.position.y - 0.3, v.av.head.position.z);
           });
           map.forEach(function (e) {                                   // a shapeshifter looks like another player (slot 31 = 9000 + who): that player's fur, name tag, cat look and cane
-            const av = e.av; let id = 0, col = '', name = '', fr = 0;
+            const av = e.av; let id = 0, col = '', name = '', fr = 0, cfv = e.info ? e.info.fur : null;
             if (e.buf.length) { const s = e.buf[e.buf.length - 1].s, c = s[31] | 0; if (c > 9000 && c < 9100 && !((s[29] | 0) & 32)) id = c - 9000; }
             if (id) {
               let pl = null;
               for (let i = 0; i < net.players.length; i++) if (net.players[i].id === id) pl = net.players[i];
               if (!pl) id = 0;
               else {
-                col = pl.color; name = pl.name;
+                col = pl.color; name = pl.name; cfv = pl.fur;
                 if (id === net.id) fr = (CaneBling.code() + Survivors.code()) & 7;
                 else { const te = map.get(id); if (te && te.buf.length) { const v = te.buf[te.buf.length - 1].s[32]; fr = Math.round((v - Math.floor(v)) * 100) & 7; } }
               }
             }
-            av.dis = id; av.disV = fr / 100; av.dc = id ? col : '';
+            av.dis = id; av.disV = fr / 100; av.dc = id ? col : ''; av.cf = Survivors.cssOf(cfv);
             if (id && av.disN !== id) { setTag(av, name, col); av.disN = id; }
             else if (!id && av.disN) { resetTag(av); av.disN = 0; }
           });
@@ -6816,10 +6853,13 @@ window.PX_LOAD = (function () {
       // switch a remote player between the fox look and the monster look
       function setLook(av, mon, cat, stk) {
         cat = !!cat; stk = !!(mon && stk);
-        if (av.mon === mon && av.cat === cat && av.lcol === (av.dc || '') && av.stk === stk) return;
-        av.mon = mon; av.cat = cat; av.lcol = av.dc || ''; av.stk = stk;
-        if (cat && !av.catH) { av.catH = new THREE.Group(); FoxLook.catHead(av.catH, Survivors.furOf('cat')); av.head.add(av.catH); }
-        const fc = cat ? Survivors.furOf('cat') : (av.dc || av.color);
+        const lk = (av.dc || '') + '|' + (av.cf || '');
+        if (av.mon === mon && av.cat === cat && av.lcol === lk && av.stk === stk) return;
+        av.mon = mon; av.cat = cat; av.lcol = lk; av.stk = stk;
+        const fc = avatarFur(av);
+        if (cat && (!av.catH || av.catC !== fc)) { if (av.catH) clearGroup(av.catH); else { av.catH = new THREE.Group(); av.head.add(av.catH); } FoxLook.catHead(av.catH, fc); av.catC = fc; av.catH.visible = !mon && cat; }
+        const fx = av.cf || av.color;
+        if (av.foxC !== fx) { clearGroup(av.foxFill); fillFoxHead(av.foxFill, av.fur, fx); av.foxC = fx; }   // (the bruises on the head stay: they are not part of the fill)
         av.foxH.visible = !mon && !cat; if (av.catH) av.catH.visible = !mon && cat; av.monH.visible = mon; av.tail.visible = !mon;
         if (mon) {
           av.fur.color.setHex(0x0c0c0f); av.fur.emissive.setHex(0x060608);
@@ -7157,6 +7197,8 @@ window.PX_LOAD = (function () {
     }
     function sendPose(t, away) {
       if (!inRoom() || !net.ws || net.ws.readyState !== 1) return;
+      const fk = Survivors.levelsKey();
+      if (net.furSent !== fk) { net.furSent = fk; send({ t: 'fur', c: Survivors.levels() }); }              // (the fur colour picked in the shop: the server tells everybody)
       if (t - sentAt < 1 / SEND_HZ && !away) return;
       const s = sampleState(away);
       let diff = 0;
@@ -11425,7 +11467,7 @@ window.PX_LOAD = (function () {
         let best = null, bd = HEAL_R * HEAL_R;
         for (let i = 0; i < list.length; i++) {
           const e = list[i]; let has, color;
-          if (e.kind === 'p') { const inf = MP.Avatars.info(e.id); if (!inf) continue; has = !!(inf.fl & bit); color = inf.av.color; }
+          if (e.kind === 'p') { const inf = MP.Avatars.info(e.id); if (!inf) continue; has = !!(inf.fl & bit); color = avatarFur(inf.av); }
           else { has = kind === 1 ? !!e.bot.la : !!e.bot.ra; color = e.bot.av.color; }
           if (!has || color !== part.css) continue;
           const d = healP.distanceToSquared(e.head);
