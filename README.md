@@ -466,3 +466,9 @@ Everybody in a KILL THE NPCS round now sees the same NPCs in the same places.
 ## Bruises go when the round ends (v95)
 
 - The bruises on foxes (players and AI foxes) are cleared when a round ends and everybody goes back to the lobby, so the next round starts clean.
+
+## Backrooms performance (v96)
+
+- **The lobby, lift shaft, shop and hall are not drawn while you are in the Backrooms.** You cannot see them from there, but their big pieces were still being sent to the graphics chip every frame (about a quarter of the Backrooms' draw calls, and a third of its triangles at the start).
+- **Foxes far away have no fingers drawn.** Past 7 m (back to normal inside 5 m) a fox's paws are drawn without fingers: 12 draw calls less per paw, which matters with the AI foxes in the Backrooms.
+- Measured in a test browser at the Backrooms start: 271 draw calls and 65,000 triangles before, 149 and 43,000 after. I have not measured on a Quest.

@@ -3998,10 +3998,12 @@ window.PX_LOAD = (function () {
     };
   });
 
+  const FAC_N0 = scene.children.length;
   const LOBBY = Facility.build('lobby');
   Facility.build('shaft');
   Facility.build('shop');
   Facility.build('hall');
+  const FAC_KIDS = scene.children.slice(FAC_N0).filter(function (o) { return !o.isLight; });   // (the lobby, lift shaft, shop and hall: not drawn while you are in the Backrooms)
   Facility.doors.sublevel.locked = false;   // the lift works now
   Facility.doors.sublevel.target = 'shop';
   const SPAWN = new THREE.Vector3(LOBBY.spawn.x, LOBBY.spawn.y, LOBBY.spawn.z);
@@ -7041,6 +7043,7 @@ window.PX_LOAD = (function () {
           stretchTendons(av, 2, nkB, nkA, fN, onN, false); bD.copy(nkA).sub(nkB).normalize(); pullBlood(av, 2, nkB, bD, fN, onN, t); }
         av.sh[2].copy(nkA); av.sd[2].set(0, 1, 0); av.tp[2].copy(nkA);
         av.stumps[2].visible = headOff; if (headOff) { av.stumps[2].position.copy(nkA); av.stumps[2].scale.setScalar(K); }
+        { const ce = camera.matrixWorld.elements, fdx = s[0] - ce[12], fdy = s[1] - ce[13], fdz = s[2] - ce[14], fd2 = fdx * fdx + fdy * fdy + fdz * fdz; av.far = av.far ? fd2 > 25 : fd2 > 49; }   // (farther than 7 m; back to near inside 5 m)
         // arms and paws (slot 0 = left hand, slot 1 = right hand)
         let limpW = 0; const tmpV2 = limpV2, tmpV3 = limpV3;
         for (let i = 0; i < 2; i++) {
@@ -7077,7 +7080,8 @@ window.PX_LOAD = (function () {
             cu.pointer += (0.3 - cu.pointer) * lm.w; cu.pinky += (0.3 - cu.pinky) * lm.w; cu.thumb += (0.25 - cu.thumb) * lm.w;     // the fingers go slack
             limpE = a.e; limpW = lm.w;
           }
-          curlFinger(fg.pointer, cu.pointer); curlFinger(fg.pinky, cu.pinky); curlFinger(fg.thumb, cu.thumb);
+          fg.pointer.visible = fg.pinky.visible = fg.thumb.visible = !av.far;          // (a fox far away has no fingers drawn: 12 draw calls less for each paw)
+          if (!av.far) { curlFinger(fg.pointer, cu.pointer); curlFinger(fg.pinky, cu.pinky); curlFinger(fg.thumb, cu.thumb); }
           const pdA = av.plP0 ? av.plP.distanceTo(av.plP0) : 0, onA = pulled && av.plW > 0.2 && pdA > 0.01, fA = Math.min(1, pdA / (av.plS || 0.35));
           if (onA) { pullSepV.copy(h.mesh.position).sub(av.sh[i]); if (pullSepV.lengthSq() > 1e-6) { pullSepV.normalize().multiplyScalar(0.14 * Math.pow(Math.min(1, pdA / 0.34), 1.3)); pullSepOn = true; } }
           poseArm(h, h.mesh.position, side, av.body.position, rx, rz, fx, fz, K, limpE, limpW, av.sh[i]);
@@ -13742,7 +13746,7 @@ function makeVote(env) {
   // upload every texture now, so none of them hitches the frame in which it first comes into view
   try { const seenT = new Set(); scene.traverse(function (o) { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; ms.forEach(function (m) { const t = m && m.map; if (t && t.image && !seenT.has(t)) { seenT.add(t); renderer.initTexture(t); } }); }); } catch (e) { /* they upload when first drawn instead */ }
   if (window.PX_LOAD) window.PX_LOAD.mark('script');
-  let last = 0, wasPresenting = null;
+  let last = 0, wasPresenting = null, facOff = false;
   // test hook: only with ?debug in the address
   try { if (/[?&]debug\b/.test(location.search)) window.__protex = { setAb: function (a, b) { abilityT = a; abilityCool = b; }, Survivors: Survivors, Monsters: Monsters, Stalker: Stalker, Phantom: Phantom, MedkitBling: MedkitBling, Cosmetics: Cosmetics, CaneBling: CaneBling, Hall: Hall, HALLV: HALLV, HALLDOOR: HALLDOOR, makeVote: makeVote, Limp: Limp, Rage: { t: function () { return rageT; }, cool: function () { return rageCool; }, m: rageM, set: function (a, b) { rageT = a; rageCool = b; } }, renderer: renderer, FoxLook: FoxLook, MP: MP, hands: hands, rig: rig, camera: camera, scene: scene, THREE: THREE, headL: headL, Desk: Desk, DeskMode: DeskMode, Mon: Mon, Elevator: Elevator, Backrooms: Backrooms, overlay: abilityOverlay, Grab: Grab, Bots: Bots, Hold: Hold, Rag: Rag, Punch: Punch, Prefs: Prefs, Grade: Grade, fog: fog, Ambience: Ambience, Steps: Steps, Gore: Gore, Rip: Rip, Carry: Carry, Headlight: Headlight, Lamp: Lamp, synth: { thud: synthThud, thump: synthThump, shriek: synthShriek, gore: synthGore, scream: synthScream }, VRMenu: VRMenu, Settings: Settings, LIFT: LIFT, BR_Y: BR_Y, BR_OX: BR_OX, Factory: Factory, Poolrooms: Poolrooms, FAC_Y: FAC_Y, FAC_OX: FAC_OX, goFAC: function () { const E = Elevator; E.at = 'fac'; E.dest = 'fac'; E.state = 'idle'; E.ox = FAC_OX; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'fac' ? 1 : 0; rig.position.set(LIFT.back + 1.4 + FAC_OX, 0, LIFT.z); vel.set(0, 0, 0); Factory.enter(); }, leaveFAC: function () { const E = Elevator; Factory.leave(); E.at = 'lobby'; E.dest = 'lobby'; E.state = 'idle'; E.ox = 0; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'lobby' ? 1 : 0; rig.position.set(LIFT.back + 1.4, 0, LIFT.z); vel.set(0, 0, 0); }, goBR: function () { const E = Elevator; E.at = 'br'; E.dest = 'br'; E.state = 'idle'; E.ox = BR_OX; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'br' ? 1 : 0; rig.position.set(LIFT.back + 1.4 + BR_OX, 0, LIFT.z); vel.set(0, 0, 0); Backrooms.enter(); }, leaveBR: function () { const E = Elevator; Backrooms.leave(); E.at = 'lobby'; E.dest = 'lobby'; E.state = 'idle'; E.ox = 0; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'lobby' ? 1 : 0; rig.position.set(LIFT.back + 1.4, 0, LIFT.z); vel.set(0, 0, 0); }, solids: solids, ab: function () { return [abilityT, abilityCool]; } }; } catch (e) { /* ignore */ }
   renderer.setAnimationLoop(function (now) {
@@ -13758,6 +13762,10 @@ function makeVote(env) {
     }
     Facility.update(t, dt);
     lightState(Backrooms.active() || Factory.active() || Poolrooms.active() ? 2 : (HALLV && HALLV.show ? 0 : 1));
+    if (Backrooms.active() !== facOff) {                                   // in the Backrooms the lobby, shaft, shop and hall cannot be seen: leave them out of the frame (about a quarter of its draw calls)
+      facOff = Backrooms.active();
+      FAC_KIDS.forEach(function (o) { if (facOff) { o.userData.vOn = o.visible; o.visible = false; } else if (o.userData.vOn !== undefined) { o.visible = o.userData.vOn; } });
+    }
     Backrooms.update(t);
     Factory.update(t);
     Poolrooms.update(t);
