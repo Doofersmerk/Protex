@@ -603,3 +603,10 @@ Everybody in a KILL THE NPCS round now sees the same NPCs in the same places.
 ## The shop tab has the inventory's tabs (v125)
 - On the shop computer, the SHOP tab now has the same five sub-tabs as INVENTORY: COSMETICS, SKINS (with SURVIVOR and MONSTER), MONSTERS, SURVIVORS and COLOR. What you buy in a sub-tab of the shop is used in the matching sub-tab of INVENTORY, the way the cosmetics already worked (COSMETICS in the shop sells the candy cane and the top hat with BUY and TRY ON; WEAR stays in INVENTORY).
 - Nothing is priced in the other four yet (every monster, survivor and fur colour that exists is free and already in INVENTORY, and there are no skins), so those four show NOTHING FOR SALE YET until something is added to them.
+
+## Prices for the monsters, the cat and the cosmetics (v126)
+- Nothing is free any more except **the monster and the fox**, which are always yours. **The stalker costs 15 Core Shards, the wendigo 25 Core Shards, the cat 5 Core Shards and 50 Neurochips**, bought in the SHOP tab (MONSTERS and SURVIVORS sub-tabs) and picked in INVENTORY, which now lists only what you own (DEFAULT for the monster and the fox, BOUGHT for the rest).
+- **The candy cane now costs 150 Neurochips and 20 Peppermints** (it was 200 Neurochips). The top hat stays 150 Neurochips. What a player already bought (cane, hat) stays theirs, and the price check takes everything the price asks for or nothing. Not enough shows which currency is short.
+- What you buy is saved in the wallet with the cane and the hat (both device copies). A stalker, wendigo or cat picked before this change is not yours until bought: you start as the monster and the fox.
+- **A player whose callsign is Tobxz pays nothing**: everything shows FREE and the BUY button takes nothing. (The callsign is read when buying, and it is a name a player types, so anyone can type it.)
+- Fur colour stays free for everybody, as it was.

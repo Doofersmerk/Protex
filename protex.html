@@ -389,7 +389,8 @@ window.PX_LOAD = (function () {
 
   /* ---- survivors: the fox (always owned) and the cat (free). The one you pick is saved in this browser; other players see it through the pose. ---- */
   const Survivors = (function () {
-    const LIST = [{ id: 'fox', name: 'FOX', cost: 0, fur: '#d9672a' }, { id: 'cat', name: 'CAT', cost: 0, fur: '#8c7a68' }];
+    const LIST = [{ id: 'fox', name: 'FOX', cost: 0, fur: '#d9672a' }, { id: 'cat', name: 'CAT', cost: 1, fur: '#8c7a68' }];            // the fox is always yours; the cat is bought in the shop (the wallet says if it is yours)
+    const own = { fox: true, cat: false };
     let cur = 'fox', mim = null;                                            // mim: the look of the player a wendigo is wearing { cat, css } (null = your own)
     try { if (localStorage.getItem('protex_survivor') === 'cat') cur = 'cat'; } catch (e) { /* storage is optional */ }
     const subs = [], fsubs = [];
@@ -419,7 +420,12 @@ window.PX_LOAD = (function () {
       },
       resetFur: function () { if (lv.fox || lv.cat) { lv.fox = null; lv.cat = null; saveFur(); } },
       onFur: function (fn) { fsubs.push(fn); },
-      owned: function (id) { const it = find(id); return !!it && it.cost === 0; },
+      owned: function (id) { return !!own[id]; },
+      setOwned: function (id, v) {                                                   // the wallet says what is bought; a survivor you do not own is not the one you play
+        if (id === 'fox' || !(id in own)) return;
+        own[id] = !!v;
+        if (!own[cur]) { cur = 'fox'; try { localStorage.setItem('protex_survivor', cur); } catch (e) { /* ignore */ } subs.forEach(function (fn) { fn(); }); }
+      },
       select: function (id) {
         if (!this.owned(id) || id === cur) return;
         cur = id;
@@ -440,6 +446,7 @@ window.PX_LOAD = (function () {
   /* ---- monsters: the monster (always owned) and the stalker (free). The one you pick is saved in this browser; other players see it through the pose (bit 32 of the small fraction in slot 32). ---- */
   const Monsters = (function () {
     const LIST = [{ id: 'monster', name: 'THE MONSTER', def: true }, { id: 'stalker', name: 'THE STALKER', def: false }, { id: 'wendigo', name: 'THE WENDIGO', def: false }];
+    const own = { monster: true, stalker: false, wendigo: false };           // the monster is always yours; the stalker and the wendigo are bought in the shop
     let cur = 'monster';
     try { const sv = localStorage.getItem('protex_monster'); if (sv === 'stalker' || sv === 'wendigo') cur = sv; } catch (e) { /* storage is optional */ }
     const subs = [];
@@ -448,8 +455,14 @@ window.PX_LOAD = (function () {
       current: function () { return cur; },
       isStalker: function () { return cur === 'stalker'; },
       isWendigo: function () { return cur === 'wendigo'; },
+      owned: function (id) { return !!own[id]; },
+      setOwned: function (id, v) {
+        if (id === 'monster' || !(id in own)) return;
+        own[id] = !!v;
+        if (!own[cur]) { cur = 'monster'; try { localStorage.setItem('protex_monster', cur); } catch (e) { /* ignore */ } subs.forEach(function (fn) { fn(); }); }
+      },
       select: function (id) {
-        if (id === cur || (id !== 'monster' && id !== 'stalker' && id !== 'wendigo')) return;
+        if (id === cur || !own[id]) return;
         cur = id;
         try { localStorage.setItem('protex_monster', cur); } catch (e) { /* ignore */ }
         subs.forEach(function (fn) { fn(); });
@@ -463,7 +476,7 @@ window.PX_LOAD = (function () {
 
   /* ---- cosmetics: things a fox can wear. The free ones are owned from the start; what is worn is saved in this browser. ---- */
   const Cosmetics = (function () {
-    const LIST = [{ id: 'cane', name: 'CANDY CANE', cost: 200 }, { id: 'hat', name: 'TOP HAT', cost: 150 }];                // cost in Neurochips; 0 would be free
+    const LIST = [{ id: 'cane', name: 'CANDY CANE', cost: 150 }, { id: 'hat', name: 'TOP HAT', cost: 150 }];                // cost in Neurochips; 0 would be free
     let mm = null;                                                                // { cane, hat }: what the player a wendigo is wearing has on (null = your own)
     const worn = {}, bought = {}, tried = {};                                    // tried: on for a look in the mirror only (not owned, not saved, not shown to others)
     let till = null;                                                              // set by the shop: { can(cost), pay(cost, id) } on the wallet
@@ -546,10 +559,10 @@ window.PX_LOAD = (function () {
       anyTry: function () { for (const k in tried) if (tried[k]) return true; return false; },
       clearTry: function () { for (const k in tried) tried[k] = false; },
       toggle: function (id) { if (!this.owned(id)) return; worn[id] = !worn[id]; save(); },
-      afford: function (id) { for (let i = 0; i < LIST.length; i++) if (LIST[i].id === id) return !!till && till.can(LIST[i].cost); return false; },
+      afford: function (id) { for (let i = 0; i < LIST.length; i++) if (LIST[i].id === id) return !!till && till.can(id); return false; },
       buy: function (id) {                                                        // true when bought now (the Neurochips are taken from the wallet)
         if (this.owned(id)) return false;
-        for (let i = 0; i < LIST.length; i++) if (LIST[i].id === id) { if (!till || !till.pay(LIST[i].cost, id)) return false; bought[id] = true; tried[id] = false; worn[id] = true; save(); return true; }
+        for (let i = 0; i < LIST.length; i++) if (LIST[i].id === id) { if (!till || !till.pay(id)) return false; bought[id] = true; tried[id] = false; worn[id] = true; save(); return true; }
         return false;
       },
       setBought: function (id, v) { bought[id] = !!v; },                          // the wallet says what is owned
@@ -4049,6 +4062,23 @@ window.PX_LOAD = (function () {
     colorBox(0x2b3034, -11, SY + 1.25, 7.75, 0.95, 0.58, 0.07, true);           // monitor housing
     // the big touch screen on the west wall, south of the lift: two tabs, SHOP and INVENTORY (drawn in a 512 x 305 layout on a canvas twice as big, so it stays sharp)
     const termT = c.makeTex(1024, 610, function () {}, { dynamic: true });
+    // what each thing in the shop costs (the wallet holds whether you bought it). Tobxz pays nothing.
+    const PRICE = { cane: { chips: 150, pep: 20 }, hat: { chips: 150 }, stalker: { shards: 15 }, wendigo: { shards: 25 }, cat: { shards: 5, chips: 50 } };
+    const CUR = { chips: ['NEUROCHIPS', 'CHIPS'], shards: ['CORE SHARDS', 'SHARDS'], pep: ['PEPPERMINTS', 'PEPPERMINTS'] };
+    function isTobxz() { try { return String(MP.ui.name || '').trim().toLowerCase() === 'tobxz'; } catch (e) { return false; } }
+    function priceOf(id) { return isTobxz() ? {} : (PRICE[id] || {}); }
+    function missing(id) { const p = priceOf(id); for (const k in p) if (!(WAL[k] >= p[k])) return k; return ''; }
+    function canPay(id) { return id in PRICE && !WAL[id] && !missing(id); }
+    function priceText(id) { const p = priceOf(id), a = []; for (const k in p) a.push(p[k] + ' ' + CUR[k][1]); return a.length ? a.join(' + ') : 'FREE'; }
+    function owns(id) { return !!WAL[id]; }
+    function syncOwned() { Cosmetics.setBought('cane', WAL.cane === 1); Cosmetics.setBought('hat', WAL.hat === 1); Monsters.setOwned('stalker', WAL.stalker === 1); Monsters.setOwned('wendigo', WAL.wendigo === 1); Survivors.setOwned('cat', WAL.cat === 1); }
+    function buyItem(id) {
+      if (!canPay(id)) return false;
+      const p = priceOf(id); for (const k in p) WAL[k] -= p[k];
+      WAL[id] = 1; saveWal(); syncOwned();
+      try { drawVend(0); } catch (e) { /* not drawn yet */ }
+      return true;
+    }
     const term = { tab: 0, sub: 0, skin: 0, ssub: 0, sskin: 0, regions: [], flash: '', flashAt: 0, W: 2.5, H: 2.5 * 305 / 512 };
     const SUBS = [
       ['COSMETICS', 'FOR YOUR FOX'],
@@ -4078,17 +4108,26 @@ window.PX_LOAD = (function () {
         for (let i = 0; i < 5; i++) tabBtn(8 + i * 100, 60, 96, 40, SUBS[i][0], term.ssub === i, 'ssub' + i, 12);
         x.fillStyle = '#39d46a'; x.textAlign = 'left';
         x.font = '700 22px ' + FONT_M; x.fillText(SUBS[term.ssub][0], 16, 124);
-        x.font = '400 15px ' + FONT_M; x.fillStyle = '#2aa352'; x.fillText(term.ssub === 0 ? 'BUY HERE, WEAR THEM IN INVENTORY' : 'BUY HERE, USE THEM IN INVENTORY', 16, 148);
+        x.font = '400 15px ' + FONT_M; x.fillStyle = '#2aa352'; x.fillText((term.ssub === 0 ? 'BUY HERE, WEAR THEM IN INVENTORY' : 'BUY HERE, USE THEM IN INVENTORY') + (isTobxz() ? '   (FREE FOR YOU)' : ''), 16, 148);
         x.fillStyle = '#39d46a'; x.font = '400 19px ' + FONT_M;
         if (term.ssub === 0) {
           Cosmetics.list.forEach(function (it, i) {
             const y0 = 164 + i * 46;
             if (Cosmetics.owned(it.id)) { tabBtn(8, y0, 496, 40, it.name + '   OWNED', false, 'none_' + it.id, 15); term.regions.pop(); }
-            else { tabBtn(8, y0, 368, 40, it.name + '  ' + it.cost + ' NEUROCHIPS  BUY', false, 'wear_' + it.id, 14); tabBtn(382, y0, 122, 40, Cosmetics.trying(it.id) ? 'STOP TRY' : 'TRY ON', Cosmetics.trying(it.id), 'try_' + it.id, 14); }
+            else { tabBtn(8, y0, 368, 40, it.name + '  ' + priceText(it.id) + '  BUY', false, 'wear_' + it.id, 13); tabBtn(382, y0, 122, 40, Cosmetics.trying(it.id) ? 'STOP TRY' : 'TRY ON', Cosmetics.trying(it.id), 'try_' + it.id, 14); }
           });
-          if (performance.now() - (term.noFunds || -1e9) < 2500) { x.fillStyle = '#ff6a52'; x.textAlign = 'right'; x.font = '400 19px ' + FONT_M; x.fillText('NOT ENOUGH NEUROCHIPS', 500, 124); x.textAlign = 'left'; }
+          if (performance.now() - (term.noFunds || -1e9) < 2500) { x.fillStyle = '#ff6a52'; x.textAlign = 'right'; x.font = '400 15px ' + FONT_M; x.fillText(term.noMsg || 'NOT ENOUGH', 500, 124); x.textAlign = 'left'; }
           else if (Cosmetics.anyTry()) { x.fillStyle = '#2aa352'; x.textAlign = 'right'; x.font = '400 15px ' + FONT_M; x.fillText('TRYING ON: LOOK IN THE MIRROR', 500, 124); x.textAlign = 'left'; }
-        } else {                                                                   // (nothing is for sale in these yet: everything that exists is free and in the inventory)
+        } else if (term.ssub === 2 || term.ssub === 3) {                           // MONSTERS and SURVIVORS: what is not yours yet (the monster and the fox are always yours)
+          const items = term.ssub === 2 ? Monsters.list.filter(function (it) { return !it.def; }) : Survivors.list.filter(function (it) { return it.id !== 'fox'; });
+          const have = term.ssub === 2 ? Monsters : Survivors;
+          items.forEach(function (it, i) {
+            const y0 = 164 + i * 46;
+            if (have.owned(it.id)) { tabBtn(8, y0, 496, 40, it.name + '   OWNED', false, 'none_' + it.id, 15); term.regions.pop(); }
+            else tabBtn(8, y0, 496, 40, it.name + '  ' + priceText(it.id) + '  BUY', false, 'buy_' + it.id, 14);
+          });
+          if (performance.now() - (term.noFunds || -1e9) < 2500) { x.fillStyle = '#ff6a52'; x.textAlign = 'right'; x.font = '400 15px ' + FONT_M; x.fillText(term.noMsg || 'NOT ENOUGH', 500, 124); x.textAlign = 'left'; }
+        } else {                                                                   // (nothing is for sale in these yet)
           if (term.ssub === 1) {
             tabBtn(8, 172, 246, 34, 'SURVIVOR', term.sskin === 0, 'sskin0', 15); tabBtn(258, 172, 246, 34, 'MONSTER', term.sskin === 1, 'sskin1', 15);
             x.fillStyle = '#39d46a'; x.textAlign = 'left'; x.font = '400 19px ' + FONT_M;
@@ -4113,16 +4152,18 @@ window.PX_LOAD = (function () {
           });
           if (!n) x.fillText('NOTHING OWNED YET, BUY IN SHOP', 16, 220);
         } else if (term.sub === 2) {
-          x.fillText('OWNED : ' + Monsters.list.length, 16, 190);
-          Monsters.list.forEach(function (it, i) {                              // (three rows now, so they are a little tighter)
+          const mine = Monsters.list.filter(function (it) { return Monsters.owned(it.id); });
+          x.fillText('OWNED : ' + mine.length, 16, 190);
+          mine.forEach(function (it, i) {                                       // (three rows at most, so they are a little tighter)
             const on = Monsters.current() === it.id;
-            tabBtn(8, 200 + i * 35, 496, 31, it.name + '   ' + (it.def ? 'DEFAULT' : 'FREE') + '   ' + (on ? 'SELECTED' : 'SELECT'), on, 'mpick_' + it.id, 15);
+            tabBtn(8, 200 + i * 35, 496, 31, it.name + '   ' + (it.def ? 'DEFAULT' : 'BOUGHT') + '   ' + (on ? 'SELECTED' : 'SELECT'), on, 'mpick_' + it.id, 15);
           });
         } else if (term.sub === 3) {
-          x.fillText('OWNED : ' + Survivors.list.length, 16, 190);
-          Survivors.list.forEach(function (it, i) {
+          const mine = Survivors.list.filter(function (it) { return Survivors.owned(it.id); });
+          x.fillText('OWNED : ' + mine.length, 16, 190);
+          mine.forEach(function (it, i) {
             const on = Survivors.current() === it.id;
-            tabBtn(8, 204 + i * 48, 496, 42, it.name + '   ' + (it.id === 'fox' ? 'DEFAULT' : 'FREE') + '   ' + (on ? 'SELECTED' : 'SELECT'), on, 'pick_' + it.id, 15);
+            tabBtn(8, 204 + i * 48, 496, 42, it.name + '   ' + (it.id === 'fox' ? 'DEFAULT' : 'BOUGHT') + '   ' + (on ? 'SELECTED' : 'SELECT'), on, 'pick_' + it.id, 15);
           });
         } else if (term.sub === 4) {
           const lvl = Survivors.levels();                                          // COLOR: red, green and blue, 1 to 9 each, for every survivor
@@ -4155,7 +4196,8 @@ window.PX_LOAD = (function () {
       else if (id.indexOf('sub') === 0) term.sub = +id.slice(3) | 0;
       else if (id.indexOf('ssub') === 0) term.ssub = +id.slice(4) | 0;
       else if (id.indexOf('try_') === 0) Cosmetics.tryToggle(id.slice(4));
-      else if (id.indexOf('wear_') === 0) { const cid = id.slice(5); if (Cosmetics.owned(cid)) Cosmetics.toggle(cid); else if (!Cosmetics.buy(cid)) term.noFunds = performance.now(); }
+      else if (id.indexOf('wear_') === 0) { const cid = id.slice(5); if (Cosmetics.owned(cid)) Cosmetics.toggle(cid); else if (!Cosmetics.buy(cid)) { term.noFunds = performance.now(); term.noMsg = 'NOT ENOUGH ' + (CUR[missing(cid)] || ['MONEY'])[0]; } }
+      else if (id.indexOf('buy_') === 0) { const bid = id.slice(4); if (!buyItem(bid)) { term.noFunds = performance.now(); term.noMsg = 'NOT ENOUGH ' + (CUR[missing(bid)] || ['MONEY'])[0]; } }
       else if (id.indexOf('pick_') === 0) Survivors.select(id.slice(5));
       else if (id === 'skin0' || id === 'skin1') term.skin = +id[4];
       else if (id === 'sskin0' || id === 'sskin1') term.sskin = +id[5];
@@ -4173,18 +4215,18 @@ window.PX_LOAD = (function () {
       term.mesh = plane(termT, WW, WH, -12.895, by, bz, Math.PI / 2, 0xf0f0f0);
     }
     /* ---- ATM (east wall, south of the mirror): shows how many NEUROCHIPS, CORE SHARDS and PEPPERMINTS you hold ---- */
-    const WAL = { chips: 0, shards: 0, pep: 0, xp: 0, lvl: 1, g: 0, cane: 0, hat: 0 };            // g: 1 once the starting gift has been given                         // what the player holds (kept on this device)
+    const WAL = { chips: 0, shards: 0, pep: 0, xp: 0, lvl: 1, g: 0, cane: 0, hat: 0, stalker: 0, wendigo: 0, cat: 0 };            // g: 1 once the starting gift has been given                         // what the player holds (kept on this device)
     let walSeq = 0;                                                              // counts every save, so the newest copy wins when two copies differ
     function walGrant() { if (WAL.g < 1) { WAL.g = 1; WAL.chips += 250; WAL.shards += 3; saveWal(); } }     // everybody starts with 250 Neurochips and 3 Core Shards (once, also for a wallet saved before this)
-    function walTake(o) { if (!o || !(o.seq >= walSeq)) return false; for (const k in WAL) if (isFinite(o[k]) && o[k] >= 0) WAL[k] = Math.floor(o[k]); walSeq = o.seq; Cosmetics.setBought('cane', WAL.cane === 1); Cosmetics.setBought('hat', WAL.hat === 1); walGrant(); return true; }
+    function walTake(o) { if (!o || !(o.seq >= walSeq)) return false; for (const k in WAL) if (isFinite(o[k]) && o[k] >= 0) WAL[k] = Math.floor(o[k]); walSeq = o.seq; syncOwned(); walGrant(); return true; }
     try { walTake(JSON.parse(localStorage.getItem('protex_wallet') || 'null')); } catch (e) { /* no storage */ }
-    walGrant();
-    Cosmetics.setTill({ can: function (n) { return WAL.chips >= n; }, pay: function (n, id) { if (WAL.chips < n || !(id in WAL)) return false; WAL.chips -= n; WAL[id] = 1; saveWal(); try { drawVend(0); } catch (e) { /* not drawn yet */ } return true; } });
+    walGrant(); syncOwned();                                                    // (a monster or survivor picked before it had to be bought is not yours until you buy it)
+    Cosmetics.setTill({ can: function (id) { return canPay(id); }, pay: function (id) { return buyItem(id); } });
     // a second copy in IndexedDB (it survives where localStorage is cleared), and a request that the browser keeps this site's data
     function idb(fn) { try { const rq = indexedDB.open('protex', 1); rq.onupgradeneeded = function () { rq.result.createObjectStore('kv'); }; rq.onsuccess = function () { try { fn(rq.result); } catch (e) { /* ignore */ } }; } catch (e) { /* no storage */ } }
     function saveWal() {
       walSeq++;
-      const o = { chips: WAL.chips, shards: WAL.shards, pep: WAL.pep, xp: WAL.xp, lvl: WAL.lvl, g: WAL.g, cane: WAL.cane, hat: WAL.hat, seq: walSeq };
+      const o = { chips: WAL.chips, shards: WAL.shards, pep: WAL.pep, xp: WAL.xp, lvl: WAL.lvl, g: WAL.g, cane: WAL.cane, hat: WAL.hat, stalker: WAL.stalker, wendigo: WAL.wendigo, cat: WAL.cat, seq: walSeq };
       try { localStorage.setItem('protex_wallet', JSON.stringify(o)); } catch (e) { /* no storage */ }
       idb(function (db) { db.transaction('kv', 'readwrite').objectStore('kv').put(o, 'wallet'); });
     }
