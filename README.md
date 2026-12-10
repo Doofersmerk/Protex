@@ -491,3 +491,7 @@ Everybody in a KILL THE NPCS round now sees the same NPCs in the same places.
 
 ## Levels (v101)
 - Every round you play gives 75 XP, plus 10 XP for each generator you ran. Level 1 needs 100 XP, level 2 needs 115, level 3 needs 130 (15 more each level); extra XP carries over. The end-of-round message shows the XP and a level up. Every level gives 1 Core Shard. Everybody starts with 250 Neurochips, 3 Core Shards and 0 Peppermints (given once, also to a wallet saved before). Your level and XP are on the shop leaderboard screen, and are saved with the wallet (both device copies). A round you leave by disconnecting gives nothing.
+
+## Shop speed and controller buzz (v102)
+- The ATM is built from a few merged meshes instead of about fifty, which cuts the shop's draw cost a lot. The mirror is drawn once for both eyes in the headset (the left eye's picture is shown to both), at a smaller size and a shorter view distance.
+- A paw resting on the ground no longer buzzes the controller over and over: the touch buzz fires at most once every 0.4 s per hand.

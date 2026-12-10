@@ -3754,7 +3754,7 @@ window.PX_LOAD = (function () {
     // A real mirror: the scene is drawn again from a camera placed behind the glass (once per eye), then shown on the glass.
     // It only draws while you are down in the shop and the mirror is in view, so it costs nothing anywhere else.
     {
-      const mrt = new THREE.WebGLRenderTarget(640, 960, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBFormat });
+      const mrt = new THREE.WebGLRenderTarget(448, 672, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBFormat });
       const mirrorMat = new THREE.ShaderMaterial({
         uniforms: { tDiffuse: { value: mrt.texture }, tint: { value: new THREE.Color(0xe4eef0) }, textureMatrix: { value: new THREE.Matrix4() } },
         vertexShader: 'uniform mat4 textureMatrix; varying vec4 vUv; varying vec2 vP;\n' +
@@ -3775,6 +3775,7 @@ window.PX_LOAD = (function () {
       mirror.onBeforeRender = function (rend, scn, camera) {
         cWP.setFromMatrixPosition(camera.matrixWorld);
         if (cWP.y > SY + 4.5 || cWP.y < SY - 1) return;              // not in the shop
+        if (camera.viewport !== undefined && camera.viewport.x > 0) return;   // (in the headset the mirror is drawn once, for the left eye, and both eyes show that picture: half the cost)
         mirror.updateMatrixWorld();
         mWP.setFromMatrixPosition(mirror.matrixWorld);
         mRot.extractRotation(mirror.matrixWorld);
@@ -3788,7 +3789,7 @@ window.PX_LOAD = (function () {
         vcam.position.copy(mView);
         vcam.up.set(0, 1, 0).applyMatrix4(mRot).reflect(mN);
         vcam.lookAt(mTarget);
-        vcam.far = camera.far;
+        vcam.far = Math.min(camera.far, 40);
         vcam.updateMatrixWorld();
         vcam.projectionMatrix.copy(camera.projectionMatrix);
         const tm = mirrorMat.uniforms.textureMatrix.value;
@@ -4033,36 +4034,44 @@ window.PX_LOAD = (function () {
       // an ATM like a real lobby one: a silver-grey cabinet 1.85 m tall, a dark screen frame with four buttons down each side, a fascia with a deposit slot, a keypad and a green-edged card reader,
       // a cash slot with a handle, and a locked door below. It faces west into the room and its back is against the wall.
       const vz = 3.55, ya = SY, W = 0.62, F0 = -2.6, F1 = -2.67, F2 = -2.72;       // F0: front of the lower cabinet; F1: front of the head; F2: front of the fascia
-      const bright = function (col, cx, cy, cz, sx, sy, sz) { const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), new THREE.MeshBasicMaterial({ color: col })); m.position.set(cx, cy, cz); root.add(m); return m; };
-      const part = function (FF, col, t, cy, cz, sy, sz) { return colorBox(col, FF - t / 2, ya + cy, cz, t, sy, sz, false); };   // a part on a front face FF, t thick, centred at height cy and across cz
+      const MG = { l: { p: [], n: [], c: [], i: [] }, b: { p: [], n: [], c: [], i: [] } };       // the boxes of the ATM, gathered into two meshes (lit and self-lit)
+      const addBox = function (g, col, cx, cy, cz, sx, sy, sz) {
+        const bg = new THREE.BoxGeometry(sx, sy, sz), pos = bg.attributes.position.array, nor = bg.attributes.normal.array, idx = bg.index.array, base = g.p.length / 3, cc = new THREE.Color(col);
+        for (let i = 0; i < pos.length; i += 3) { g.p.push(pos[i] + cx, pos[i + 1] + cy, pos[i + 2] + cz); g.n.push(nor[i], nor[i + 1], nor[i + 2]); g.c.push(cc.r, cc.g, cc.b); }
+        for (let i = 0; i < idx.length; i++) g.i.push(idx[i] + base);
+        bg.dispose();
+      };
+      const bright = function (col, cx, cy, cz, sx, sy, sz) { addBox(MG.b, col, cx, cy, cz, sx, sy, sz); };
+      const cb = function (col, cx, cy, cz, sx, sy, sz, solid) { addBox(MG.l, col, cx, cy, cz, sx, sy, sz); if (solid) c.solidBox(cx, cy, cz, sx, sy, sz); };
+      const part = function (FF, col, t, cy, cz, sy, sz) { addBox(MG.l, col, FF - t / 2, ya + cy, cz, t, sy, sz); };   // a part on a front face FF, t thick, centred at height cy and across cz
       const GREY = 0x80868a, GREY2 = 0x969da1, DARK = 0x15191b;
       const BK = -2.05;                                                                                                       // the back of the machine (the wall is at -2.0)
-      colorBox(GREY, (F0 + BK) / 2, ya + 0.56, vz, BK - F0, 0.88, W, true);                                                   // the lower cabinet
-      colorBox(GREY, (F1 + BK) / 2, ya + 1.425, vz, BK - F1, 0.85, W, true);                                                  // the head
-      colorBox(0x1a1d1f, (F0 + BK) / 2 - 0.005, ya + 0.06, vz, BK - F0 + 0.01, 0.12, W - 0.02, false);                        // plinth
-      colorBox(0x2a2f33, (F1 + BK) / 2 - 0.015, ya + 1.875, vz, BK - F1 + 0.03, 0.06, W + 0.02, false);                       // the dark top cap
+      cb(GREY, (F0 + BK) / 2, ya + 0.56, vz, BK - F0, 0.88, W, true);                                                   // the lower cabinet
+      cb(GREY, (F1 + BK) / 2, ya + 1.425, vz, BK - F1, 0.85, W, true);                                                  // the head
+      cb(0x1a1d1f, (F0 + BK) / 2 - 0.005, ya + 0.06, vz, BK - F0 + 0.01, 0.12, W - 0.02, false);                        // plinth
+      cb(0x2a2f33, (F1 + BK) / 2 - 0.015, ya + 1.875, vz, BK - F1 + 0.03, 0.06, W + 0.02, false);                       // the dark top cap
       // the screen: a dark frame, the screen, and four buttons down each side
       part(F1, DARK, 0.02, 1.5, vz, 0.4, W - 0.06);
       vend.mesh = plane(vendT, 0.4, 0.4 * 305 / 512, F1 - 0.024, ya + 1.5, vz, -Math.PI / 2, 0xf0f0f0);
       for (let k = 0; k < 4; k++) [-0.25, 0.25].forEach(function (dz) { part(F1 - 0.02, 0xb8bfc4, 0.012, 1.395 + k * 0.07, vz + dz, 0.035, 0.03); });
       part(F1, GREY2, 0.012, 1.285, vz, 0.025, W - 0.08);                                                                    // a label strip under the screen
       // the fascia: a lighter block that sticks out, with the deposit slot (left), the keypad (middle) and the card reader (right, green edge)
-      colorBox(GREY2, (F2 + F1) / 2, ya + 1.14, vz, F1 - F2, 0.26, W - 0.04, false);
+      cb(GREY2, (F2 + F1) / 2, ya + 1.14, vz, F1 - F2, 0.26, W - 0.04, false);
       part(F2, 0x6b7378, 0.012, 1.14, vz - 0.2, 0.1, 0.12); part(F2 - 0.012, DARK, 0.004, 1.14, vz - 0.2, 0.012, 0.09);      // deposit slot
       part(F2, 0x0b0d0e, 0.022, 1.14, vz, 0.19, 0.19);                                                                       // keypad plate
-      colorBox(0x0b0d0e, F2 - 0.02, ya + 1.25, vz, 0.05, 0.02, 0.2, false);                                                   // its privacy hood
+      cb(0x0b0d0e, F2 - 0.02, ya + 1.25, vz, 0.05, 0.02, 0.2, false);                                                   // its privacy hood
       for (let r = 0; r < 4; r++) for (let q = 0; q < 3; q++) part(F2 - 0.022, 0x4a5256, 0.012, 1.19 - r * 0.04, vz + (q - 1) * 0.055, 0.03, 0.04);
       part(F2, 0x6b7378, 0.012, 1.2, vz + 0.2, 0.09, 0.13);                                                                  // card reader plate
       part(F2 - 0.012, DARK, 0.004, 1.2, vz + 0.2, 0.012, 0.09);
       [[0.046, 0, 0.008, 0.13], [-0.046, 0, 0.008, 0.13], [0, -0.062, 0.09, 0.008], [0, 0.062, 0.09, 0.008]].forEach(function (e) { bright(0x2aa352, F2 - 0.016, ya + 1.2 + e[0], vz + 0.2 + e[1], 0.006, e[2], e[3]); });   // the green edge
       bright(0x2aff60, F2 - 0.018, ya + 1.2, vz + 0.2, 0.004, 0.012, 0.05);
-      colorBox(0x4a5256, F2 - 0.005, ya + 1.03, vz + 0.2, 0.012, 0.025, 0.025, false);                                       // the small round button
+      cb(0x4a5256, F2 - 0.005, ya + 1.03, vz + 0.2, 0.012, 0.025, 0.025, false);                                       // the small round button
       // the cash slot: a bezel with a long dark slot and a handle bar
       part(F0, GREY2, 0.04, 0.82, vz, 0.19, W - 0.04);
       part(F0 - 0.04, DARK, 0.012, 0.85, vz + 0.04, 0.035, 0.36); part(F0 - 0.04, 0x6b7378, 0.02, 0.85, vz - 0.22, 0.05, 0.1);
       part(F0 - 0.04, 0x5a6166, 0.025, 0.775, vz + 0.04, 0.02, 0.4);
       // the locked door: seams all round, and a lock on the right
-      colorBox(0x858b8f, F0 - 0.005, ya + 0.4, vz, 0.01, 0.58, W - 0.04, false);
+      cb(0x858b8f, F0 - 0.005, ya + 0.4, vz, 0.01, 0.58, W - 0.04, false);
       part(F0 - 0.01, 0x3a4045, 0.004, 0.4, vz - 0.285, 0.58, 0.008); part(F0 - 0.01, 0x3a4045, 0.004, 0.4, vz + 0.285, 0.58, 0.008);
       part(F0 - 0.01, 0x3a4045, 0.004, 0.115, vz, 0.008, W - 0.04); part(F0 - 0.01, 0x3a4045, 0.004, 0.69, vz, 0.008, W - 0.04);
       { const lk = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.012, 14), new THREE.MeshLambertMaterial({ color: 0x4a5256 })); lk.rotation.z = Math.PI / 2; lk.position.set(F0 - 0.016, ya + 0.42, vz + 0.22); root.add(lk);
@@ -4070,7 +4079,12 @@ window.PX_LOAD = (function () {
       // two small red lights at the top corners, the ATM sign on the cap
       [-0.26, 0.26].forEach(function (dz) { bright(0xd8505a, F1 + 0.0, ya + 1.835, vz + dz, 0.02, 0.012, 0.03); });
       plane(plateTex('ATM', null, 512, 128), 0.3, 0.075, F1 - 0.03, ya + 1.875, vz, -Math.PI / 2);
-    }
+          [['l', THREE.MeshLambertMaterial], ['b', THREE.MeshBasicMaterial]].forEach(function (k) {
+        const g = MG[k[0]], bg = new THREE.BufferGeometry();
+        bg.setAttribute('position', new THREE.Float32BufferAttribute(g.p, 3)); bg.setAttribute('normal', new THREE.Float32BufferAttribute(g.n, 3)); bg.setAttribute('color', new THREE.Float32BufferAttribute(g.c, 3)); bg.setIndex(g.i);
+        root.add(new THREE.Mesh(bg, new k[1]({ vertexColors: true })));
+      });
+}
     // the desk monitor keeps the old standby screen
     const deskT = c.makeTex(384, 256, function () {}, { dynamic: true });
     function drawDesk(t) {
@@ -5728,6 +5742,8 @@ window.PX_LOAD = (function () {
     if (on) {
       try {
         if (!Prefs.v.vib) return;
+        const nowT = performance.now(); if (nowT - (h.touchBuzz || 0) < 400) return;      // (a paw resting on the ground flickers on and off: that must not buzz the controller over and over)
+        h.touchBuzz = nowT;
         const act = h.src && h.src.gamepad && h.src.gamepad.hapticActuators && h.src.gamepad.hapticActuators[0];
         if (act && act.pulse) act.pulse(0.25, 25);
       } catch (err) { /* haptics are optional */ }
