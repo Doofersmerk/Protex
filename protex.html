@@ -524,6 +524,7 @@ window.PX_LOAD = (function () {
     }
     return {
       list: LIST,
+      price: function (id) { for (let i = 0; i < LIST.length; i++) if (LIST[i].id === id) return LIST[i].cost; return 0; },
       owned: function (id) { for (let i = 0; i < LIST.length; i++) if (LIST[i].id === id) return LIST[i].cost === 0 || !!bought[id]; return false; },
       worn: function (id) { return !!worn[id] && this.owned(id); },
       shown: function (id) { return this.worn(id) || (!!tried[id] && !this.owned(id)); },   // what your own avatar wears on this screen (the worn ones and the ones being tried on)
@@ -3763,7 +3764,7 @@ window.PX_LOAD = (function () {
     plane(plateTex('LIFT', 'L1 LOBBY ▲', 512, 128), 1.8, 0.45, -12.97, SY + 3.35, LIFT.z, Math.PI / 2);
 
     /* ---- the cosmetics: a row of ten display bays along the whole north wall (the top hat, the candy cane, and eight empty ones) ---- */
-    const BAYS = [['TOP HAT', '150 NEUROCHIPS'], ['CANDY CANE', '200 NEUROCHIPS']], NB = 10, BW = 1.05, BX0 = -12.75;   // BW: width of a bay; BX0: the west edge of the row
+    const BAYS = [['TOP HAT', '', 'hat'], ['CANDY CANE', '', 'cane']], NB = 10, BW = 1.05, BX0 = -12.75;   // BW: width of a bay; BX0: the west edge of the row
     const bayX = function (k) { return BX0 + BW * (k + 0.5); };
     const bayPlates = c.makeTex(2688, 100, function (x, w, h) {                                // one strip with a name plate over every bay
       x.fillStyle = '#15181a'; x.fillRect(0, 0, w, h);
@@ -3773,8 +3774,7 @@ window.PX_LOAD = (function () {
         x.strokeStyle = b ? '#c9a31f' : '#4a4a30'; x.lineWidth = 4; x.strokeRect(x0 + 5, 5, pw - 10, h - 10);
         if (!b) continue;
         x.textAlign = 'center'; x.textBaseline = 'middle';
-        x.fillStyle = '#e0b52a'; x.font = '700 ' + Math.floor(h * 0.38) + 'px ' + FONT_D; x.fillText(b[0], x0 + pw / 2, h * 0.37, pw - 24);
-        x.fillStyle = '#9aa39e'; x.font = '600 ' + Math.floor(h * 0.22) + 'px ' + FONT_D; x.fillText(b[1], x0 + pw / 2, h * 0.74, pw - 24);
+        x.fillStyle = '#e0b52a'; x.font = '700 ' + Math.floor(h * 0.5) + 'px ' + FONT_D; x.fillText(b[0], x0 + pw / 2, h * 0.52, pw - 24);
       }
       for (let i = 0; i < 700; i++) { x.fillStyle = 'rgba(0,0,0,' + (r() * 0.35).toFixed(2) + ')'; x.fillRect(r() * w, r() * h, 2 + r() * 3, 2); }
     });
@@ -3801,7 +3801,6 @@ window.PX_LOAD = (function () {
         box(0x2f3336, bx, SY + 0.5, zf + 0.004, 0.5, 0.5, 0.014, false);                       // a sunk panel on the front
         box(0x8c7418, bx, SY + 0.755, zf + 0.008, 0.52, 0.02, 0.012, false); box(0x8c7418, bx, SY + 0.245, zf + 0.008, 0.52, 0.02, 0.012, false);    // amber trim round it
         box(0x8c7418, bx - 0.25, SY + 0.5, zf + 0.008, 0.02, 0.5, 0.012, false); box(0x8c7418, bx + 0.25, SY + 0.5, zf + 0.008, 0.02, 0.5, 0.012, false);
-        box(0xc9a31f, bx, SY + 0.5, zf + 0.012, 0.22, 0.05, 0.008, false);                     // a small brass plaque in the panel
         box(0x4a5054, bx, SY + 0.945, -5.0, 0.76, 0.05, 0.74, false);                          // collar under the cap
         box(0x2c3235, bx, SY + 1.03, -5.0, 0.84, 0.06, 0.84, false);                           // cap
         box(0x15181a, bx, SY + 1.065, -5.0, 0.6, 0.012, 0.6, false);                           // dark pad the item stands on
@@ -3811,6 +3810,38 @@ window.PX_LOAD = (function () {
       root.add(new THREE.Mesh(bg, new THREE.MeshLambertMaterial({ vertexColors: true })));
       plane(bayPlates, XW, XW / 2688 * 100, XC, SY + 2.6, -5.4, 0);
     }
+    const priceT = c.makeTex(2560, 96, function () {}, { dynamic: true });                       // the yellow plaque on each stand shows the price (or OWNED)
+    let priceKey = '';
+    function drawPrices() {
+      const key = BAYS.map(function (b) { return b ? Cosmetics.owned(b[2]) : '-'; }).join('') + (document.fonts ? document.fonts.status : '');
+      if (key === priceKey) return;
+      priceKey = key;
+      const x = priceT.ctx, pw = 256, h = 96;
+      x.clearRect(0, 0, 2560, h); x.textAlign = 'center'; x.textBaseline = 'middle';
+      BAYS.forEach(function (b, k) {
+        if (!b) return;
+        const x0 = k * pw, own = Cosmetics.owned(b[2]);
+        x.fillStyle = '#c9a31f'; x.fillRect(x0 + 2, 2, pw - 4, h - 4);
+        x.strokeStyle = '#7a6410'; x.lineWidth = 4; x.strokeRect(x0 + 5, 5, pw - 10, h - 10);
+        x.fillStyle = '#1a1608';
+        if (own) { x.font = '700 40px ' + FONT_D; x.fillText('OWNED', x0 + pw / 2, h / 2 + 1, pw - 30); }
+        else { x.font = '700 46px ' + FONT_D; x.fillText('' + Cosmetics.price(b[2]), x0 + pw / 2, h * 0.4, pw - 30); x.font = '700 21px ' + FONT_D; x.fillText('NEUROCHIPS', x0 + pw / 2, h * 0.79, pw - 30); }
+      });
+      priceT.tex.needsUpdate = true;
+    }
+    {
+      const P = [], U = [], I = [], zq = -5.0 + 0.34 + 0.016, hw = 0.19, hh = 0.07;                // one quad per stand that has an item, all in one mesh
+      BAYS.forEach(function (b, k) {
+        if (!b) return;
+        const bx = bayX(k), n = P.length / 3, u0 = k / NB, u1 = (k + 1) / NB;
+        P.push(bx - hw, SY + 0.5 - hh, zq, bx + hw, SY + 0.5 - hh, zq, bx + hw, SY + 0.5 + hh, zq, bx - hw, SY + 0.5 + hh, zq);
+        U.push(u0, 0, u1, 0, u1, 1, u0, 1); I.push(n, n + 1, n + 2, n, n + 2, n + 3);
+      });
+      const pg = new THREE.BufferGeometry();
+      pg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); pg.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); pg.setIndex(I);
+      root.add(new THREE.Mesh(pg, new THREE.MeshBasicMaterial({ map: priceT.tex, color: 0xe8e8e8 })));
+    }
+    drawPrices();
     const showHat = Cosmetics.makeHat();                                                          // the top hat on its plinth, turning slowly
     showHat.position.set(bayX(0), SY + 1.1, -5.0); showHat.scale.setScalar(3.4); root.add(showHat);
     const showCane = Cosmetics.makeCane();                                                        // the candy cane on its plinth, turning slowly
@@ -4229,7 +4260,7 @@ window.PX_LOAD = (function () {
         const v = 0.93 + 0.07 * Math.sin(t * 100);
         tubeMats.steady.color.setRGB(0.84 * v, 0.94 * v, 0.86 * v);
         showCane.rotation.y = t * 0.6; showHat.rotation.y = -t * 0.6;
-        if (t - lastTerm > 0.25) { lastTerm = t; drawTerm(t); drawDesk(t); }
+        if (t - lastTerm > 0.25) { lastTerm = t; drawTerm(t); drawDesk(t); drawPrices(); }
       }
     };
   });
