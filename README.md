@@ -634,3 +634,6 @@ Everybody in a KILL THE NPCS round now sees the same NPCs in the same places.
 ## Shop stands moved, suit 175 (v130)
 - The stands in the shop row are now: **TOP HAT, then BLACK SUIT next to it**, and the **CANDY CANE at the far end of the row**, the last stand, next to the leaderboard wall. The stands between are empty.
 - **The black suit costs 175 Neurochips** (it was 150). The price is in the cosmetics list and in `PRICE.suit`.
+
+## EXCLUSIVE under the candy cane (v131)
+- The word **EXCLUSIVE** is written under the candy cane in three places: the **name sign on its stand** in the shop, its row in the **shop terminal** (COSMETICS tab, both while it can be bought and after it is owned), and its row in the **inventory terminal** (COSMETICS). It is a `sub` text on the cosmetic (`Cosmetics.list`) and a second line on the stand sign (`BAYS`).

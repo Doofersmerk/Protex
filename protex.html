@@ -476,7 +476,7 @@ window.PX_LOAD = (function () {
 
   /* ---- cosmetics: things a fox can wear. The free ones are owned from the start; what is worn is saved in this browser. ---- */
   const Cosmetics = (function () {
-    const LIST = [{ id: 'cane', name: 'CANDY CANE', cost: 150 }, { id: 'hat', name: 'TOP HAT', cost: 150 }, { id: 'suit', name: 'BLACK SUIT', cost: 175 }];                // cost in Neurochips; 0 would be free
+    const LIST = [{ id: 'cane', name: 'CANDY CANE', cost: 150, sub: 'EXCLUSIVE' }, { id: 'hat', name: 'TOP HAT', cost: 150 }, { id: 'suit', name: 'BLACK SUIT', cost: 175 }];                // cost in Neurochips; 0 would be free
     let mm = null;                                                                // { cane, hat }: what the player a wendigo is wearing has on (null = your own)
     const worn = {}, bought = {}, tried = {};                                    // tried: on for a look in the mirror only (not owned, not saved, not shown to others)
     let till = null;                                                              // set by the shop: { can(cost), pay(cost, id) } on the wallet
@@ -3863,7 +3863,7 @@ window.PX_LOAD = (function () {
     plane(plateTex('LIFT', 'L1 LOBBY ▲', 512, 128), 1.8, 0.45, -12.97, SY + 3.35, LIFT.z, Math.PI / 2);
 
     /* ---- the cosmetics: a row of ten display bays along the whole north wall (the top hat, the candy cane, and eight empty ones) ---- */
-    const BAYS = [['TOP HAT', '', 'hat'], ['BLACK SUIT', '', 'suit'], null, null, null, null, null, null, null, ['CANDY CANE', '', 'cane']], NB = 10, BW = 1.05, BX0 = -12.75;   // BW: width of a bay; BX0: the west edge of the row
+    const BAYS = [['TOP HAT', '', 'hat'], ['BLACK SUIT', '', 'suit'], null, null, null, null, null, null, null, ['CANDY CANE', 'EXCLUSIVE', 'cane']], NB = 10, BW = 1.05, BX0 = -12.75;   // BW: width of a bay; BX0: the west edge of the row
     const bayX = function (k) { return BX0 + BW * (k + 0.5); };
     const bayPlates = c.makeTex(2688, 100, function (x, w, h) {                                // one strip with a name plate over every bay
       x.fillStyle = '#15181a'; x.fillRect(0, 0, w, h);
@@ -3873,7 +3873,9 @@ window.PX_LOAD = (function () {
         x.strokeStyle = b ? '#c9a31f' : '#4a4a30'; x.lineWidth = 4; x.strokeRect(x0 + 5, 5, pw - 10, h - 10);
         if (!b) continue;
         x.textAlign = 'center'; x.textBaseline = 'middle';
-        x.fillStyle = '#e0b52a'; x.font = '700 ' + Math.floor(h * 0.5) + 'px ' + FONT_D; x.fillText(b[0], x0 + pw / 2, h * 0.52, pw - 24);
+        x.fillStyle = '#e0b52a';
+        if (b[1]) { x.font = '700 ' + Math.floor(h * 0.4) + 'px ' + FONT_D; x.fillText(b[0], x0 + pw / 2, h * 0.36, pw - 24); x.fillStyle = '#f2d36b'; x.font = '700 ' + Math.floor(h * 0.24) + 'px ' + FONT_D; x.fillText(b[1], x0 + pw / 2, h * 0.74, pw - 24); }       // (a line under the name: EXCLUSIVE)
+        else { x.font = '700 ' + Math.floor(h * 0.5) + 'px ' + FONT_D; x.fillText(b[0], x0 + pw / 2, h * 0.52, pw - 24); }
       }
       for (let i = 0; i < 700; i++) { x.fillStyle = 'rgba(0,0,0,' + (r() * 0.35).toFixed(2) + ')'; x.fillRect(r() * w, r() * h, 2 + r() * 3, 2); }
     });
@@ -4101,12 +4103,13 @@ window.PX_LOAD = (function () {
       x.fillStyle = '#04110a'; x.fillRect(0, 0, w, h);
       term.regions = [];
       x.textBaseline = 'middle';
-      const tabBtn = function (x0, y0, bw, bh, label, on, id, size) {
+      const tabBtn = function (x0, y0, bw, bh, label, on, id, size, sub) {        // sub: a small line under the label (EXCLUSIVE)
         const hot = term.flash === id && performance.now() - term.flashAt < 220;
         x.fillStyle = hot ? '#d8ffe4' : (on ? '#39d46a' : '#06200f'); x.fillRect(x0, y0, bw, bh);
         x.strokeStyle = '#39d46a'; x.lineWidth = 2; x.strokeRect(x0 + 1, y0 + 1, bw - 2, bh - 2);
         x.fillStyle = (on || hot) ? '#04110a' : '#39d46a'; x.font = '700 ' + size + 'px ' + FONT_M; x.textAlign = 'center';
-        x.fillText(label, x0 + bw / 2, y0 + bh / 2 + 1);
+        x.fillText(label, x0 + bw / 2, sub ? y0 + bh * 0.37 : y0 + bh / 2 + 1);
+        if (sub) { x.fillStyle = (on || hot) ? '#4a3a00' : '#e0b52a'; x.font = '700 ' + (bh < 34 ? 9 : 11) + 'px ' + FONT_M; x.fillText(sub, x0 + bw / 2, y0 + bh * 0.8); }
         term.regions.push({ id: id, x: x0, y: y0, w: bw, h: bh });
       };
       tabBtn(8, 8, 244, 42, 'SHOP', term.tab === 0, 'tab0', 20);
@@ -4121,8 +4124,8 @@ window.PX_LOAD = (function () {
         if (term.ssub === 0) {
           Cosmetics.list.forEach(function (it, i) {
             const y0 = 164 + i * 46;
-            if (Cosmetics.owned(it.id)) { tabBtn(8, y0, 496, 40, it.name + '   OWNED', false, 'none_' + it.id, 15); term.regions.pop(); }
-            else { tabBtn(8, y0, 368, 40, it.name + '  ' + priceText(it.id) + '  BUY', false, 'wear_' + it.id, 13); tabBtn(382, y0, 122, 40, Cosmetics.trying(it.id) ? 'STOP TRY' : 'TRY ON', Cosmetics.trying(it.id), 'try_' + it.id, 14); }
+            if (Cosmetics.owned(it.id)) { tabBtn(8, y0, 496, 40, it.name + '   OWNED', false, 'none_' + it.id, 15, it.sub); term.regions.pop(); }
+            else { tabBtn(8, y0, 368, 40, it.name + '  ' + priceText(it.id) + '  BUY', false, 'wear_' + it.id, 13, it.sub); tabBtn(382, y0, 122, 40, Cosmetics.trying(it.id) ? 'STOP TRY' : 'TRY ON', Cosmetics.trying(it.id), 'try_' + it.id, 14); }
           });
           if (performance.now() - (term.noFunds || -1e9) < 2500) { x.fillStyle = '#ff6a52'; x.textAlign = 'right'; x.font = '400 15px ' + FONT_M; x.fillText(term.noMsg || 'NOT ENOUGH', 500, 124); x.textAlign = 'left'; }
           else if (Cosmetics.anyTry()) { x.fillStyle = '#2aa352'; x.textAlign = 'right'; x.font = '400 15px ' + FONT_M; x.fillText('TRYING ON: LOOK IN THE MIRROR', 500, 124); x.textAlign = 'left'; }
@@ -4157,7 +4160,7 @@ window.PX_LOAD = (function () {
           Cosmetics.list.forEach(function (it) {
             if (!Cosmetics.owned(it.id)) return;
             const on = Cosmetics.worn(it.id);
-            tabBtn(8, tight ? 202 + n * 34 : 204 + n * 48, 496, tight ? 29 : 42, it.name + '   ' + (on ? 'TAKE OFF' : 'WEAR'), on, 'wear_' + it.id, 15); n++;
+            tabBtn(8, tight ? 202 + n * 34 : 204 + n * 48, 496, tight ? 29 : 42, it.name + '   ' + (on ? 'TAKE OFF' : 'WEAR'), on, 'wear_' + it.id, 15, it.sub); n++;
           });
           if (!n) x.fillText('NOTHING OWNED YET, BUY IN SHOP', 16, 220);
         } else if (term.sub === 2) {
