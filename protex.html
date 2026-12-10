@@ -11879,17 +11879,19 @@ window.PX_LOAD = (function () {
      ===================================================================== */
   const HatBling = (function () {
     let hat = null;
-    const HAT_Y = 0.07, HAT_Z = 0.055, HAT_RX = 0.1;                              // head units (the head group is scaled 1.25 on top of this)
+    const HAT_Y = 0.047, HAT_Z = 0.045, HAT_RX = -0.25, FLAT = 0.75;                       // the head is flattened to this height while the hat is worn, so the hat sits on it instead of in it (only the ears may poke through)                              // head units (the head group is scaled 1.25 on top of this)
     function place(h) { h.position.set(0, HAT_Y, HAT_Z); h.rotation.set(HAT_RX, 0, 0); }
     return {
       code: function () { return hat && Cosmetics.worn('hat') ? 64 : 0; },
       update: function () {
         const want = Cosmetics.shown('hat') && !Mon.mon;
+        const f = want ? FLAT : 1; if (foxHeadG.scale.y !== f) { foxHeadG.scale.y = f; catHeadG.scale.y = f; }
         if (want && !hat) { hat = Cosmetics.makeHat(); place(hat); hat.traverse(function (o) { o.layers.set(HEAD_LAYER); }); headG.add(hat); }
         else if (!want && hat) { headG.remove(hat); hat = null; }
       },
       remote: function (av, v) {                                                   // another player's avatar: v is slot 32
         const on = (Math.round((v - Math.floor(v)) * 100) & 64) !== 0;
+        const f = (on && !av.mon) ? FLAT : 1; if (av.foxH) av.foxH.scale.y = f; if (av.catH) av.catH.scale.y = f;
         if (!on || av.mon || !av.g.visible) { if (av.hat) av.hat.visible = false; return; }
         if (!av.hat) { av.hat = Cosmetics.makeHat(); place(av.hat); av.head.add(av.hat); }
         av.hat.visible = true;
