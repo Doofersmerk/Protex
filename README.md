@@ -516,3 +516,7 @@ Everybody in a KILL THE NPCS round now sees the same NPCs in the same places.
 ## Hat fit and buying in the SHOP tab (v107)
 - The top hat rests on the head, level and set back toward the crown of the skull. While it is worn, the top of the head is cut off flat along the hat's brim (on you in the mirror and on other players), so no fur pokes through the hat. Only the ears poke through. Taking the hat off puts the head back exactly as it was.
 - Cosmetics are now bought (and tried on) in the SHOP tab of the terminal. The INVENTORY tab, under COSMETICS, lists only what you own, with WEAR / TAKE OFF.
+
+## Bandage on a reattached arm (v108)
+- When a cat puts a torn-off arm back on a fox, the arm now has a cream bandage wrapped round the upper arm. Everyone sees it (on you, on other players and on the practice foxes). It stays until the round is over or the arm is torn off again.
+- It travels in the pose flags (bit 17 for the left arm, bit 18 for the right), so the server now accepts flags up to 22 bits in that slot.

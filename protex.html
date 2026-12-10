@@ -5377,6 +5377,16 @@ window.PX_LOAD = (function () {
     return m;
   }
   const limbGeo = new THREE.CylinderGeometry(0.8, 1, 1, 14);   // thick at the start (the shoulder or elbow), 20 % thinner at the far end
+  const bandGeo = new THREE.CylinderGeometry(0.92, 1, 1, 18, 1), bandMat = (function () {      // the bandage a cat wraps round an arm it put back on: cream gauze wound on a slant
+    const cv = document.createElement('canvas'); cv.width = 64; cv.height = 64; const x = cv.getContext('2d');
+    x.fillStyle = '#ece6d2'; x.fillRect(0, 0, 64, 64);
+    x.strokeStyle = '#c9c0a6'; x.lineWidth = 3;
+    for (let k = -64; k < 128; k += 16) { x.beginPath(); x.moveTo(k, 64); x.lineTo(k + 64, 0); x.stroke(); }
+    x.strokeStyle = 'rgba(255,255,255,0.55)'; x.lineWidth = 2;
+    for (let k = -56; k < 128; k += 16) { x.beginPath(); x.moveTo(k, 64); x.lineTo(k + 64, 0); x.stroke(); }
+    const tx = new THREE.CanvasTexture(cv); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.repeat.set(2, 1);
+    const m = new THREE.MeshLambertMaterial({ map: tx, color: 0xffffff }); m.emissive.set(0x4a4636); return m;
+  })();
   function buildArm(mat, shirt) {
     shirt = shirt || shirtMat;
     const grp = new THREE.Group();
@@ -5385,8 +5395,10 @@ window.PX_LOAD = (function () {
       fore: new THREE.Mesh(limbGeo, shirt),
       shoulder: ball(0.05, shirt),
       elbow: ball(0.04, shirt),
-      wrist: ball(0.033, mat)
+      wrist: ball(0.033, mat),
+      band: new THREE.Mesh(bandGeo, bandMat)
     };
+    grp.userData.band.visible = false; grp.add(grp.userData.band);
     grp.add(grp.userData.wrist);
     grp.add(grp.userData.upper); grp.add(grp.userData.fore); grp.add(grp.userData.shoulder); grp.add(grp.userData.elbow);
     grp.visible = false;
@@ -7457,6 +7469,7 @@ window.PX_LOAD = (function () {
           if (!av.far) { curlFinger(fg.pointer, cu.pointer); curlFinger(fg.pinky, cu.pinky); curlFinger(fg.thumb, cu.thumb); }
           const pdA = av.plP0 ? av.plP.distanceTo(av.plP0) : 0, onA = pulled && av.plW > 0.2 && pdA > 0.01, fA = Math.min(1, pdA / (av.plS || 0.35));
           if (onA) { pullSepV.copy(h.mesh.position).sub(av.sh[i]); if (pullSepV.lengthSq() > 1e-6) { pullSepV.normalize().multiplyScalar(0.14 * Math.pow(Math.min(1, pdA / 0.34), 1.3)); pullSepOn = true; } }
+          h.arm.userData.bandOn = !lost && !!(fl & (131072 << i));
           poseArm(h, h.mesh.position, side, av.body.position, rx, rz, fx, fz, K, limpE, limpW, av.sh[i]);
           pullSepOn = false;
           { const E = h.arm.userData.shoulder.position; stretchTendons(av, i, av.sh[i], E, fA, onA, true); bD.copy(h.mesh.position).sub(E).normalize(); pullBlood(av, i, E, bD, fA, onA, t); }
@@ -10774,7 +10787,7 @@ window.PX_LOAD = (function () {
     }
     function revive(b) {
       const q = spawnPoint(b.minD, b.maxD);
-      b.x = q[0]; b.z = q[1]; b.y = EYE; b.hits = 0; b.la = b.ra = b.hd = false; b.bleed = 0; b.dead = 0; b.rag = 0; b.vx = 0; b.vz = 0; b.vy = 0; b.fall = false; b.stun = 0;
+      b.x = q[0]; b.z = q[1]; b.y = EYE; b.hits = 0; b.la = b.ra = b.hd = false; b.bl = b.br = false; b.bleed = 0; b.dead = 0; b.rag = 0; b.vx = 0; b.vz = 0; b.vy = 0; b.fall = false; b.stun = 0;
     }
     function poseBot(b, t) {
       const yaw = b.yaw, fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
@@ -10798,7 +10811,7 @@ window.PX_LOAD = (function () {
         const c0 = i ? 26 : 23;
         st[c0] = 0.2; st[c0 + 1] = b.held ? 0.9 : 0.25; st[c0 + 2] = 0.2;
       }
-      st[21] = yaw; st[22] = 0; st[29] = 2 | 4 | (lie === 2 ? 128 : lie ? 64 : (b.thrown > 0 ? 65536 : 0)) | (b.la ? 512 : 0) | (b.ra ? 1024 : 0) | (b.hd ? 2048 : 0) | (b.bleed > 0 ? 4096 : 0); st[30] = 0; st[31] = 0; st[32] = 0;
+      st[21] = yaw; st[22] = 0; st[29] = 2 | 4 | (lie === 2 ? 128 : lie ? 64 : (b.thrown > 0 ? 65536 : 0)) | (b.la ? 512 : 0) | (b.ra ? 1024 : 0) | (b.hd ? 2048 : 0) | (b.bleed > 0 ? 4096 : 0) | (b.bl && !b.la ? 131072 : 0) | (b.br && !b.ra ? 262144 : 0); st[30] = 0; st[31] = 0; st[32] = 0;
       MP.Avatars.poseBot(b.av, st, t);
     }
     // ---- what an action does (run by whoever walks the NPCs)
@@ -10877,7 +10890,7 @@ window.PX_LOAD = (function () {
       setRound: function (map, mode) {
         rmode = mode || ''; rmap = map || ''; role = 0;
         setMap(rmap || 'br');
-        for (let i = 0; i < list.length; i++) { const b = list[i]; b.placed = false; b.dead = 0; b.rag = 0; b.hits = 0; b.la = b.ra = b.hd = false; b.bleed = 0; b.held = false; b.fall = false; b.thrown = 0; b.vx = 0; b.vy = 0; b.vz = 0; b.stun = 0; b.y = EYE; b.got = false; b.lock = 0; b.mh = 0; b.rh = 0; b.act = 0; b.sp = 0; }
+        for (let i = 0; i < list.length; i++) { const b = list[i]; b.placed = false; b.dead = 0; b.rag = 0; b.hits = 0; b.la = b.ra = b.hd = false; b.bl = b.br = false; b.bleed = 0; b.held = false; b.fall = false; b.thrown = 0; b.vx = 0; b.vy = 0; b.vz = 0; b.stun = 0; b.y = EYE; b.got = false; b.lock = 0; b.mh = 0; b.rh = 0; b.act = 0; b.sp = 0; }
         if (rmode === 'npc') this.place();
       },
       spot: function (minD, maxD) { return spawnPoint(minD, maxD); },
@@ -11406,7 +11419,7 @@ window.PX_LOAD = (function () {
      ===================================================================== */
   const Rip = (function () {
     const BLEED_T = 15, DEAD_T = 7;
-    const st = { la: false, ra: false, hd: false, bleed: 0, one: 0, cause: '' };        // what this fox has lost; bleed: seconds to live (only while both arms are gone); one: a short red edge after a single arm
+    const st = { la: false, ra: false, hd: false, bleed: 0, one: 0, cause: '', bl: false, br: false };        // what this fox has lost; bleed: seconds to live (only while both arms are gone); one: a short red edge after a single arm
     let rip = null, ripNo = 0, cool = 0, pulseT = 0, chk = null;
     const RIP_T = 1.6;                                    // how long the monster keeps telling the fox that a limb came off (s)
     const seen = {};
@@ -11515,7 +11528,8 @@ window.PX_LOAD = (function () {
       bleeding: function () { return st.bleed > 0; },
       cooling: function () { return cool > 0; },                   // a tear has just happened (the next one has to wait a moment)
       left: function () { return st.bleed; },
-      flags: function () { return (st.la ? 512 : 0) | (st.ra ? 1024 : 0) | (st.hd ? 2048 : 0) | (st.bleed > 0 ? 4096 : 0); },
+      flags: function () { return (st.la ? 512 : 0) | (st.ra ? 1024 : 0) | (st.hd ? 2048 : 0) | (st.bleed > 0 ? 4096 : 0) | (st.bl && !st.la ? 131072 : 0) | (st.br && !st.ra ? 262144 : 0); },
+      banded: function (slot) { return slot ? st.br && !st.ra : st.bl && !st.la; },
       // what the monster tells the held fox (slot 31), or 0
       code: function () { return rip ? 1000 + (rip.seq * 4 + rip.kind) * 2 + (rip.hand & 1) : 0; },
       id: function () { return rip ? rip.id : 0; },
@@ -11596,7 +11610,7 @@ window.PX_LOAD = (function () {
       restore: function (kind, from) {
         if (Mon.mon || Rag.state === 2 || (kind !== 1 && kind !== 2)) return false;
         if (from) { headLocal(headL); tv.set(rig.position.x + headL.x, rig.position.y + headL.y, rig.position.z + headL.z); if (tv.distanceTo(from.head.position) > 6) return false; }
-        if (kind === 1) { if (!st.la) return false; st.la = false; } else { if (!st.ra) return false; st.ra = false; }
+        if (kind === 1) { if (!st.la) return false; st.la = false; st.bl = true; } else { if (!st.ra) return false; st.ra = false; st.br = true; }       // (the cat wraps a bandage round the arm it put back)
         st.bleed = 0; st.one = 0;
         Gore.regain(kind, CONFIG.bodyColor, rig.position.x, rig.position.y, rig.position.z);
         hands.forEach(function (h) { Elevator.buzz(h); });
@@ -11684,7 +11698,7 @@ window.PX_LOAD = (function () {
         }
       },
       reset: function () {
-        st.la = st.ra = st.hd = false; st.bleed = 0; st.one = 0; st.cause = '';
+        st.la = st.ra = st.hd = false; st.bl = st.br = false; st.bleed = 0; st.one = 0; st.cause = '';
         endPull(); rip = null; chk = null; cool = 0; sqP = false;
         for (const k in seen) delete seen[k];
         loc[0].age = loc[1].age = 0; loc[0].acc[0] = loc[1].acc[0] = 0;
@@ -12033,7 +12047,7 @@ window.PX_LOAD = (function () {
           if (d < bd) { bd = d; best = e; }
         }
         if (!best) return false;
-        if (best.kind === 'p') Heal.fire(best.id, kind); else { if (kind === 1) best.bot.la = false; else best.bot.ra = false; best.bot.bleed = 0; }
+        if (best.kind === 'p') Heal.fire(best.id, kind); else { if (kind === 1) { best.bot.la = false; best.bot.bl = true; } else { best.bot.ra = false; best.bot.br = true; } best.bot.bleed = 0; }
         Gore.removePart(part); Gore.regain(kind, part.css, best.head.x, best.head.y - 0.3, best.head.z);
         for (let i = 0; i < 2; i++) { const h = Grab.handOf(i); if (h) Elevator.buzz(h); }
         return true;
@@ -12992,12 +13006,17 @@ function makeVote(env) {
   const aZ = new THREE.Vector3(0, 0, 1);
   const aWr = new THREE.Vector3();
   // an arm: the upper arm and forearm tapering along the two bones, with round shoulder, elbow and wrist
+  const bandA = new THREE.Vector3(), bandB = new THREE.Vector3(), bandC = new THREE.Vector3();
   function layArm(u, a, e, w, K, q) {
     const sf = u.sf || 1;
     placeLimb(u.upper, a, e, 0.062 * K * sf);
     placeLimb(u.fore, e, w, 0.05 * K * sf);
     u.shoulder.scale.setScalar(0.066 * K); u.elbow.scale.setScalar(0.05 * K); u.wrist.scale.setScalar(0.04 * K);
     u.shoulder.position.copy(a); u.elbow.position.copy(e); u.wrist.position.copy(w);
+    if (u.band) {                                                                  // the bandage round the upper arm, where it was put back on
+      const on = !!u.bandOn && !u.stkMode; u.band.visible = on;
+      if (on) { bandA.copy(e).sub(a); bandB.copy(a).addScaledVector(bandA, 0.12); bandC.copy(a).addScaledVector(bandA, 0.6); placeLimb(u.band, bandB, bandC, 0.062 * K * sf * 1.16); }
+    }
     if (u.stkMode) Stalker.fit(u, a, e, w, K, q);
   }
   function placeLimb(m, a, b, r) {
@@ -13037,6 +13056,7 @@ function makeVote(env) {
     // wrist stays attached to the back of the paw and the forearm bends to meet it.
     aWr.set(0, 0, 1).applyQuaternion(h.mesh.quaternion).multiplyScalar(0.06).add(H);
     Stalker.at(rig.position.x, rig.position.y, rig.position.z, rig.position.y + groundOffset());
+    u.bandOn = Rip.banded(Grab.slotOf(h));
     layArm(u, aS, aEl, aWr, K, h.mesh.quaternion);
     h.arm.visible = true;
   }
