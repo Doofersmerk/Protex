@@ -630,3 +630,7 @@ Everybody in a KILL THE NPCS round now sees the same NPCs in the same places.
 - Other players see it too: bit 19 (524288) of the pose flags, so the server is unchanged. A monster does not wear it, a wendigo that takes a body wears it, and blood stains on the chest are moved out over the jacket.
 - What you buy is saved in the wallet (`suit`) with the other items. The price was not given, so it is 150 Neurochips like the top hat (one number, `PRICE.suit` and the cost in the cosmetics list). The Tobxz rule (everything free) applies to it.
 - The inventory list is a little tighter when all three cosmetics are owned, so it fits the screen.
+
+## Shop stands moved, suit 175 (v130)
+- The stands in the shop row are now: **TOP HAT, then BLACK SUIT next to it**, and the **CANDY CANE at the far end of the row**, the last stand, next to the leaderboard wall. The stands between are empty.
+- **The black suit costs 175 Neurochips** (it was 150). The price is in the cosmetics list and in `PRICE.suit`.
