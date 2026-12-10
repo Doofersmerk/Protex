@@ -518,5 +518,5 @@ Everybody in a KILL THE NPCS round now sees the same NPCs in the same places.
 - Cosmetics are now bought (and tried on) in the SHOP tab of the terminal. The INVENTORY tab, under COSMETICS, lists only what you own, with WEAR / TAKE OFF.
 
 ## Bandage on a reattached arm (v108)
-- When a cat puts a torn-off arm back on a fox, the arm now has a cream bandage wrapped round the upper arm. Everyone sees it (on you, on other players and on the practice foxes). It stays until the round is over or the arm is torn off again.
+- When a cat puts a torn-off arm back on a fox, the arm now has a cream bandage wrapped round the top of the arm, at the shoulder. Everyone sees it (on you, on other players and on the practice foxes). It stays until the round is over or the arm is torn off again.
 - It travels in the pose flags (bit 17 for the left arm, bit 18 for the right), so the server now accepts flags up to 22 bits in that slot.

@@ -13015,7 +13015,7 @@ function makeVote(env) {
     u.shoulder.position.copy(a); u.elbow.position.copy(e); u.wrist.position.copy(w);
     if (u.band) {                                                                  // the bandage round the upper arm, where it was put back on
       const on = !!u.bandOn && !u.stkMode; u.band.visible = on;
-      if (on) { bandA.copy(e).sub(a); bandB.copy(a).addScaledVector(bandA, 0.12); bandC.copy(a).addScaledVector(bandA, 0.6); placeLimb(u.band, bandB, bandC, 0.062 * K * sf * 1.16); }
+      if (on) { bandA.copy(e).sub(a); bandB.copy(a).addScaledVector(bandA, 0.02); bandC.copy(a).addScaledVector(bandA, 0.36); placeLimb(u.band, bandB, bandC, 0.062 * K * sf * 1.16); }
     }
     if (u.stkMode) Stalker.fit(u, a, e, w, K, q);
   }
