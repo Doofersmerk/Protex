@@ -536,3 +536,8 @@ Everybody in a KILL THE NPCS round now sees the same NPCs in the same places.
 - Body: a starved chest with a sunken breastbone, eight bare ribs, collarbones, shoulder blades and spine knobs, hip bones, a belt of ragged hide with bone charms, and fur over the shoulders and spine.
 - Arms: long, thin and grey, with knobbed joints, a bone spur on each elbow, matted fur tufts, bone rings at the wrists, and longer clawed fingers than the default monster's.
 - Everything is merged into a few meshes per material so it stays light on the headset; the wendigo's head and body are only built the first time someone plays it. Other players see it through bit 64 of the small fraction of pose slot 32 (a monster never sends the hat bit, which uses the same value).
+
+## The Wendigo's stats and its Hunter ability (v112)
+- The wendigo always has 20% longer arms (reach, grab range and punch range, for you and in how others see its arms) and moves 1.2x faster than the default monster.
+- Its ability is **HUNTER** (same key and button as the default monster's rage, same 60 s cooldown): every survivor shows through the walls as a red ring for the first 5 s, and for 15 s it moves 1.6x, throws 3x as hard and punches 4x as hard (a hunting wendigo's punch counts as four hits, so two punches knock a survivor out for good, and it throws them four times as hard).
+- The default monster's rage is unchanged (20 s, 2x speed, throw and punch, and more reach). The bar and the key line show HUNTER for the wendigo.

@@ -333,8 +333,16 @@ window.PX_LOAD = (function () {
   let abilityT = 0, abilityCool = 0, abilityHeld = false, abilityBeat = 0;                                      // seconds of the speed ability left; was Y down last frame
   let rageT = 0, rageCool = 0, rageHeld = false, rageBeat = 0;                                                  // RAGE (monster only): seconds left, seconds of cooldown left
   const RAGE = { dur: 20, cool: 60, mul: 2 };
-  function rageM() { return rageT > 0 ? RAGE.mul : 1; }                                                          // 2 while raging
-  function curSpeed() { return (abilityT > 0 && !Survivors.isCat() ? CHARACTER.ability.speed : CHARACTER.speed) * rageM(); }
+  // THE WENDIGO: 1.2x speed and 20% longer arms all the time; its ability is HUNTER (the same button and timers as the rage): everyone is pinged for 5 s, and for 15 s it runs 1.6x, throws 3x and punches much harder
+  const HUNTER = { dur: 15, cool: 60, spd: 1.6, thr: 3, pun: 4, ping: 5 }, WDG_SPD = 1.2, WDG_ARM = 1.2;
+  function isWdg() { return !!Mon.mon && Monsters.isWendigo(); }
+  function rageDur() { return isWdg() ? HUNTER.dur : RAGE.dur; }
+  function rageM() { return rageT > 0 && !isWdg() ? RAGE.mul : 1; }                                              // 2 while raging (reach, grab range, jump); the wendigo's hunt does not change those
+  function spdM() { return isWdg() ? (rageT > 0 ? HUNTER.spd : WDG_SPD) : rageM(); }                             // how much faster it moves
+  function thrM() { return rageT > 0 ? (isWdg() ? HUNTER.thr : RAGE.mul) : 1; }                                  // how much harder it throws
+  function punM() { return rageT > 0 ? (isWdg() ? HUNTER.pun : RAGE.mul) : 1; }                                  // how much harder it punches
+  function armM() { return isWdg() ? WDG_ARM : 1; }                                                               // arm length
+  function curSpeed() { return (abilityT > 0 && !Survivors.isCat() ? CHARACTER.ability.speed : CHARACTER.speed) * spdM(); }
   const $ = function (id) { return document.getElementById(id); };
 
   const xrNote = $('xrNote');
@@ -6322,6 +6330,7 @@ window.PX_LOAD = (function () {
     let h = deskKeysHtml;
     if (Survivors.isCat()) h = h.replace('Q sprint', 'Q medkit');
     if (Monsters.isStalker()) h = h.replace('monster: RAGE', 'monster: PHANTOM TELEPORT');
+    if (Monsters.isWendigo()) h = h.replace('monster: RAGE', 'monster: HUNTER');
     el.innerHTML = h;
   }
   Monsters.on(function () { applyLocalForm(); deskKeysSync(); });
@@ -7857,6 +7866,7 @@ window.PX_LOAD = (function () {
           const pdA = av.plP0 ? av.plP.distanceTo(av.plP0) : 0, onA = pulled && av.plW > 0.2 && pdA > 0.01, fA = Math.min(1, pdA / (av.plS || 0.35));
           if (onA) { pullSepV.copy(h.mesh.position).sub(av.sh[i]); if (pullSepV.lengthSq() > 1e-6) { pullSepV.normalize().multiplyScalar(0.14 * Math.pow(Math.min(1, pdA / 0.34), 1.3)); pullSepOn = true; } }
           h.arm.userData.bandOn = !lost && !!(fl & (131072 << i));
+          poseArmM = av.wdg ? WDG_ARM : 1;
           poseArm(h, h.mesh.position, side, av.body.position, rx, rz, fx, fz, K, limpE, limpW, av.sh[i]);
           pullSepOn = false;
           { const E = h.arm.userData.shoulder.position; stretchTendons(av, i, av.sh[i], E, fA, onA, true); bD.copy(h.mesh.position).sub(E).normalize(); pullBlood(av, i, E, bD, fA, onA, t); }
@@ -7939,12 +7949,13 @@ window.PX_LOAD = (function () {
       if (n > 0) { bD.copy(d).multiplyScalar(0.5); bD.y -= 0.6; bD.normalize(); Gore.spray(p, bD, n, 0.8 + 0.8 * f, 0.7, 0.4); }
       const C = av.bC || (av.bC = [0, 0, 0]); C[slot] += dt * 6 * f * f; if (C[slot] >= 1) { C[slot] -= 1; Gore.chunks(p, d, 1 + (f > 0.8 ? 1 : 0)); }       // (and bits of flesh come away near the end)
     }
+    let poseArmM = 1;                                                      // (a wendigo's arms are longer)
     function poseArm(h, H, side, bodyPos, rx, rz, fx, fz, K, limpE, limpW, shL) {
       K = K || 1;
       const u = h.arm.userData;
       aS.set(bodyPos.x + rx * side * 0.15 * K, bodyPos.y - 0.1 * K, bodyPos.z + rz * side * 0.15 * K);
       if (pullSepOn) aS.add(pullSepV);                                    // (a pulled arm's shoulder end has come away from the socket)
-      const L = 0.6 * CONFIG.reach * K;
+      const L = 0.6 * CONFIG.reach * K * poseArmM;
       aDir.copy(H).sub(aS);
       let dist = aDir.length(); if (dist < 1e-4) dist = 1e-4;
       aDir.multiplyScalar(1 / dist);
@@ -11326,11 +11337,11 @@ window.PX_LOAD = (function () {
       hit: function (b, dx, dz, inHand) {
         if (role === 2) {
           if (b.dead > 0 || (b.held && !inHand)) return false;
-          send('hit', b, { dx: r3(dx), dz: r3(dz), rm: rageM(), h: inHand ? 1 : 0 });
+          send('hit', b, { dx: r3(dx), dz: r3(dz), rm: punM(), h: inHand ? 1 : 0 });
           return true;
         }
         b.act = actor();
-        return doHit(b, dx, dz, inHand, rageM());
+        return doHit(b, dx, dz, inHand, punM());
       },
       spear: function (b) {                                                               // a spike through it: dead at once, and it stays on the spike
         if (role === 2) { b.spear = true; b.held = true; b.fall = false; b.lock = 0.5; send('spear', b, {}); return; }
@@ -11434,7 +11445,7 @@ window.PX_LOAD = (function () {
       const q = hd.q, x = q[0], y = q[1], z = q[2], w = q[3];
       let fx = -2 * (x * z + w * y), fy = -2 * (y * z - w * x), fz = -(1 - 2 * (x * x + y * y));
       const l = Math.hypot(fx, fy, fz) || 1; fx /= l; fy /= l; fz /= l;
-      const stp = Math.floor((hd.thr | 0) / 45), pw = powOf(stp % 11) * (stp >= 11 ? RAGE.mul : 1);
+      const stp = Math.floor((hd.thr | 0) / 45), pw = powOf(stp % 11) * (stp >= 11 ? (hd.av && hd.av.wdg ? HUNTER.thr : RAGE.mul) : 1);
       const vx = fx * THROW_V * pw, vy = Math.max(fy * THROW_V, 0) * pw + THROW_UP * pw, vz = fz * THROW_V * pw;
       if (Desk.on) DeskMode.launch(vx, vy, vz); else vel.set(vx, vy, vz);
       hands.forEach(function (h) { Elevator.buzz(h); });
@@ -11467,7 +11478,7 @@ window.PX_LOAD = (function () {
       targetId: function () { return hold ? (hold.kind === 'p' ? hold.id : 0) : (thrw ? thrw.id : 0); },
       hand: function () { return hold ? hold.hand : (thrw ? thrw.hand : 0); },
       power: function () { return powOf(powStep); },
-      powerNow: function () { return powOf(powStep) * rageM(); },
+      powerNow: function () { return powOf(powStep) * thrM(); },
       powerStep: function () { return powStep; },
       setPowerStep: function (s) { powStep = Math.max(0, Math.min(10, s | 0)); },
       nudgePower: function (d) { const was = powStep; powStep = Math.max(0, Math.min(10, powStep + d)); return powStep !== was; },
@@ -11481,7 +11492,7 @@ window.PX_LOAD = (function () {
         if (!hold) return false;
         const h = hold, hh = handBySlot(h.hand);
         hold = null;
-        if (h.kind === 'b' && h.bot) Bots.fling(h.bot, d.x * THROW_V * powOf(powStep) * rageM(), (Math.max(d.y * THROW_V, 0) + THROW_UP) * powOf(powStep) * rageM(), d.z * THROW_V * powOf(powStep) * rageM());
+        if (h.kind === 'b' && h.bot) Bots.fling(h.bot, d.x * THROW_V * powOf(powStep) * thrM(), (Math.max(d.y * THROW_V, 0) + THROW_UP) * powOf(powStep) * thrM(), d.z * THROW_V * powOf(powStep) * thrM());
         else if (h.kind === 'p') { throwNo = throwNo % 44 + 1; thrw = { seq: (powStep + (rageT > 0 ? 11 : 0)) * 45 + throwNo, id: h.id, hand: h.hand, t: 0.7 }; MP.Avatars.unpin(h.id); }
         if (hh) Elevator.buzz(hh);
         return true;
@@ -11503,7 +11514,7 @@ window.PX_LOAD = (function () {
         const h = handBySlot(slot), t = byKey(key);
         if (!h || !t) return false;
         mh.copy(h.mesh.position).add(rig.position);
-        if (distTo(t, mh) > 1.3 * Mon.k * rageM()) return false;
+        if (distTo(t, mh) > 1.3 * Mon.k * rageM() * armM()) return false;
         grab(slot, t);
         return true;
       },
@@ -11535,7 +11546,7 @@ window.PX_LOAD = (function () {
           // a squeeze (grip, with or without the trigger: a full fist) grabs when the paw is next to a fox and not mid-thrust, so a punch comes first
           if (sq && !(Mon.mon && Monsters.isStalker()) && !hold && !noGrab[slot] && gripT[slot] > 0.15 && pv[slot].length() < 1.5 && !Hold.active && h.mesh.visible && !Carry.has(slot)) {   // (a paw with a severed limb in it cannot also take a fox)
             mh.copy(h.mesh.position).add(rig.position);
-            const t = nearest(mh, 0.6 * Mon.k * rageM());
+            const t = nearest(mh, 0.6 * Mon.k * rageM() * armM());
             if (t) grab(slot, t);
           }
           if (hold && hold.hand === slot) {
@@ -11566,7 +11577,7 @@ window.PX_LOAD = (function () {
             if (su.spW) { mh.copy(su.spW).addScaledVector(su.spV, 0.55 * su.spF).add(rig.position); mh.y += IMPALE - 0.34; }
             Bots.carry(hold.bot, mh); hold.bot.av.speared = performance.now() / 1000;
           }
-          else if (hold.kind === 'b') { mh.copy(h.mesh.position).add(rig.position); if (Bots.carry(hold.bot, mh) > 1.7 * Mon.k * rageM()) release(); }   // (the fox cannot be dragged through a wall: pull it too far round a corner and it slips out of the paw)
+          else if (hold.kind === 'b') { mh.copy(h.mesh.position).add(rig.position); if (Bots.carry(hold.bot, mh) > 1.7 * Mon.k * rageM() * armM()) release(); }   // (the fox cannot be dragged through a wall: pull it too far round a corner and it slips out of the paw)
           else if (hold.kind === 'p') {
             mh.copy(h.mesh.position).add(rig.position);
             if (hold.spike) { const su = h.arm.userData; if (su.spW) { mh.copy(su.spW).addScaledVector(su.spV, 0.55 * su.spF).add(rig.position); mh.y += IMPALE - 0.34; } }       // (on a spike: half way along it, the chest on it)
@@ -11717,7 +11728,7 @@ window.PX_LOAD = (function () {
           if (sp < PUNCH_V * Math.max(1, Mon.k * 0.8)) continue;                 // it has to be a real thrust
           pd.x = v.x / sp; pd.y = v.y / sp; pd.z = v.z / sp;
           po.x = h.mesh.position.x + rig.position.x; po.y = h.mesh.position.y + rig.position.y; po.z = h.mesh.position.z + rig.position.z;
-          let rch = 0.45 * Mon.k * rageM();
+          let rch = 0.45 * Mon.k * rageM() * armM();
           const sk = h.arm.userData;
           if (Monsters.isStalker() && sk.spW && sk.spkMesh && sk.spkMesh.visible) {          // the stalker pierces: a thrust along the spike, and the whole length of it can hit
             if (pd.x * sk.spV.x + pd.y * sk.spV.y + pd.z * sk.spV.z < 0.5) continue;
@@ -11743,9 +11754,10 @@ window.PX_LOAD = (function () {
         let fx = -2 * (x * z + w * y), fz = -(1 - 2 * (x * x + y * y));
         const hl = Math.hypot(fx, fz) || 1; fx /= hl; fz /= hl;
         Ambience.thud(1);
-        Rag.hits = Math.min(Rag.max, Rag.hits + (hd.rage ? 2 : 1)); Rag.hitT = 0.35;            // (a raging monster's punch counts twice and throws twice as hard)
+        const pm = hd.rage ? (hd.av.wdg ? HUNTER.pun : RAGE.mul) : 1;
+        Rag.hits = Math.min(Rag.max, Rag.hits + pm); Rag.hitT = 0.35;                              // (a raging monster's punch counts twice and throws twice as hard; the hunting wendigo's counts four times and throws four times as hard)
         if (Rag.hits >= Rag.max) { Rag.state = 2; Rag.t = DEAD_T; } else { Rag.state = 1; Rag.t = RAG_T; }
-        if (!Hold.active) launch(fx * KB * (hd.rage ? 2 : 1), KB_UP * (hd.rage ? 1.3 : 1), fz * KB * (hd.rage ? 2 : 1));   // (held in a paw: it goes limp but is not knocked away)
+        if (!Hold.active) launch(fx * KB * pm, KB_UP * (pm > 1 ? 1.3 : 1), fz * KB * pm);   // (held in a paw: it goes limp but is not knocked away)
         hands.forEach(function (h) { Elevator.buzz(h); });
       },
       // we were hit by a body that was thrown (th.av is the thrown fox): knocked away from it like a punch (it counts as one; the fifth kills)
@@ -13452,6 +13464,41 @@ function makeVote(env) {
 
   /* ---- THE STALKER's ability, PHANTOM TELEPORT (the ability button, in place of the rage): a blink forward that stops short of walls, with five red lines left along the way you went; 8 s cooldown.
      Others see it through the pose: the update that carries the jump is flagged "teleported" (bit 4, so the server lets it through) and every screen draws the lines. ---- */
+  // THE WENDIGO'S HUNT: for the first 5 s of the ability every survivor shows through the walls as a red mark (a ring that beats), so there is nowhere to hide
+  const Hunter = (function () {
+    let left = 0; const marks = [], list = [];
+    const tx = (function () {
+      const cv = document.createElement('canvas'); cv.width = cv.height = 128; const c = cv.getContext('2d');
+      c.strokeStyle = '#ff2a1c'; c.lineWidth = 9; c.beginPath(); c.arc(64, 64, 42, 0, 6.2832); c.stroke();
+      c.lineWidth = 7; for (let i = 0; i < 4; i++) { const a = i * 1.5708; c.beginPath(); c.moveTo(64 + Math.cos(a) * 50, 64 + Math.sin(a) * 50); c.lineTo(64 + Math.cos(a) * 62, 64 + Math.sin(a) * 62); c.stroke(); }
+      c.fillStyle = '#ffd0c8'; c.beginPath(); c.arc(64, 64, 9, 0, 6.2832); c.fill();
+      return new THREE.CanvasTexture(cv);
+    })();
+    function mark(i) {
+      if (!marks[i]) { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, transparent: true, depthTest: false, depthWrite: false, sizeAttenuation: false, fog: false })); m.renderOrder = 999; m.frustumCulled = false; m.visible = false; scene.add(m); marks[i] = m; }
+      return marks[i];
+    }
+    return {
+      start: function () { left = HUNTER.ping; },
+      active: function () { return left > 0; },
+      tick: function (dt) {
+        if (left > 0) left = Math.max(0, left - dt);
+        const on = left > 0 && rageT > 0 && isWdg();
+        let n = 0;
+        if (on) {
+          list.length = 0; MP.Avatars.targets(list); Bots.targets(list);
+          const tm = performance.now() / 1000, fade = Math.min(1, left / 1.0);
+          for (let i = 0; i < list.length; i++) {
+            const m = mark(n++), h = list[i].head, ph = (tm * 1.6 + i * 0.37) % 1;
+            m.position.set(h.x, h.y - 0.1, h.z); m.visible = true;
+            m.scale.setScalar(0.11 * (1 + 0.5 * ph)); m.material.opacity = fade * (1 - 0.6 * ph);
+          }
+        }
+        for (let i = n; i < marks.length; i++) marks[i].visible = false;
+      },
+      count: function () { let c = 0; marks.forEach(function (m) { if (m.visible) c++; }); return c; }
+    };
+  })();
   const Phantom = (function () {
     const DIST = 10.5, COOL = 8, STEP = 0.1, MIN = 1.2, LIFE = 1.8;     // metres, seconds of cooldown, the sweep step, the least room for a blink, seconds the red lines hang there
     let cool = 0, tp = false, geo = null;
@@ -13593,7 +13640,7 @@ function makeVote(env) {
     stalkerSync();
     Mon.k += (Mon.target - Mon.k) * Math.min(1, 6 * dt);
     if (Math.abs(Mon.target - Mon.k) < 0.002) Mon.k = Mon.target;
-    reach = CONFIG.reach * Mon.k;
+    reach = CONFIG.reach * Mon.k * armM();
   }
   // Y (sprint ability): starts on a fresh press when it is ready, counts down, then the cooldown; also the heartbeat and the red frame. Shared by both modes.
   function abilityTick(dt, yDown, yHand) {
@@ -13601,7 +13648,8 @@ function makeVote(env) {
     if (stk && (rageT > 0 || rageCool > 0)) { rageT = 0; rageCool = 0; }
     if (rageT > 0) { rageT = Math.max(0, rageT - dt); if (rageT <= 0) rageCool = RAGE.cool; }
     else if (rageCool > 0) rageCool = Math.max(0, rageCool - dt);
-    if (yDown && !rageHeld && Mon.mon && !stk && !Hold.active && !Rag.state && rageT <= 0 && rageCool <= 0) { rageT = RAGE.dur; Elevator.buzz(yHand); Ambience.shriek(1); }
+    Hunter.tick(dt);
+    if (yDown && !rageHeld && Mon.mon && !stk && !Hold.active && !Rag.state && rageT <= 0 && rageCool <= 0) { rageT = rageDur(); Elevator.buzz(yHand); Ambience.shriek(1); if (isWdg()) Hunter.start(); }
     if (yDown && !rageHeld && stk) Phantom.use(yHand);
     rageHeld = yDown;
     if (rageT > 0) { rageBeat -= dt; if (rageBeat <= 0) { rageBeat = 60 / 190; Ambience.beat(Math.min(1, rageT / 2)); } } else rageBeat = 0;
@@ -13885,7 +13933,7 @@ function makeVote(env) {
       const k = Mon.k;
       eyeW.set(rig.position.x, rig.position.y + Desk.eye * k, rig.position.z);
       dir.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
-      const maxT = REACH_AIM * k * rageM();
+      const maxT = REACH_AIM * k * rageM() * armM();
       const tS = rayBoxes(eyeW, dir, maxT + 0.6);
       aim.kind = 'air'; aim.dest = ''; aim.label = ''; aim.part = null;
       let bestT = Infinity;
@@ -14041,13 +14089,13 @@ function makeVote(env) {
       let wx = -sy * fw + cy * sd, wz = -cy * fw - sy * sd;
       const wl = Math.hypot(wx, wz);
       if (wl > 1) { wx /= wl; wz /= wl; }
-      const top = WALK * (abilityT > 0 && !Survivors.isCat() ? SPRINT_MUL : 1) * rageM() * (1 + (k - 1) * 0.4) * Rip.moveMul();   // the sprint ability is a big boost; the monster is a little quicker
+      const top = WALK * (abilityT > 0 && !Survivors.isCat() ? SPRINT_MUL : 1) * spdM() * (1 + (k - 1) * 0.4) * Rip.moveMul();   // the sprint ability is a big boost; the monster is a little quicker
       if (grounded || wl > 0.01) {
         const a = Math.min(1, (grounded ? 12 : 3) * dt);
         wv.x += (wx * top - wv.x) * a; wv.z += (wz * top - wv.z) * a;
       }
       // jump, and climb a ledge: hold Space against something whose top is lower than about 1.9 body heights above where you last stood
-      if (dis && (K.Space || L.Space) && grounded) { vy = JUMP * Math.sqrt(k) * (rageT > 0 ? Math.SQRT2 : 1) * (Rip.canClimb() ? 1 : 0.8); grounded = false; }
+      if (dis && (K.Space || L.Space) && grounded) { vy = JUMP * Math.sqrt(k) * (rageT > 0 ? Math.sqrt(spdM()) : 1) * (Rip.canClimb() ? 1 : 0.8); grounded = false; }
       if (K.Space && wl > 0.1 && Rip.canClimb()) {   // (climbing needs an arm)
         const px = rig.position.x + (wx / wl) * 0.34 * k, pz = rig.position.z + (wz / wl) * 0.34 * k;
         const ref = Math.min(groundY, rig.position.y);
@@ -14174,9 +14222,9 @@ function makeVote(env) {
       let ab, frac;
       if (Mon.mon) {
         if (Monsters.isStalker()) { const pc = Phantom.cool(); if (pc > 0) { ab = 'PHANTOM TELEPORT ' + Math.ceil(pc) + 's'; frac = 1 - pc / Phantom.COOL; } else { ab = 'PHANTOM TELEPORT READY'; frac = 1; } }
-        else if (rageT > 0) { ab = 'RAGE ' + rageT.toFixed(1) + 's'; frac = rageT / RAGE.dur; }
-        else if (rageCool > 0) { ab = 'RAGE RECHARGING ' + Math.ceil(rageCool) + 's'; frac = 1 - rageCool / RAGE.cool; }
-        else { ab = 'RAGE READY'; frac = 1; }
+        else if (rageT > 0) { ab = (isWdg() ? 'HUNTER ' : 'RAGE ') + rageT.toFixed(1) + 's'; frac = rageT / rageDur(); }
+        else if (rageCool > 0) { ab = (isWdg() ? 'HUNTER' : 'RAGE') + ' RECHARGING ' + Math.ceil(rageCool) + 's'; frac = 1 - rageCool / RAGE.cool; }
+        else { ab = isWdg() ? 'HUNTER READY' : 'RAGE READY'; frac = 1; }
       }
       else if (abilityT > 0) { if (Survivors.isCat()) { ab = 'MEDKIT OUT'; frac = 1; } else { ab = 'SPRINT ' + abilityT.toFixed(1) + 's'; frac = abilityT / CHARACTER.ability.duration; } }
       else if (abilityCool > 0) { ab = 'RECHARGING ' + Math.ceil(abilityCool) + 's'; frac = 1 - abilityCool / CHARACTER.ability.cooldown; }
@@ -14718,7 +14766,7 @@ function makeVote(env) {
     (function walk(o) { let lit = false; o.traverse(function (q) { if (q.isLight) lit = true; }); if (!lit) LOBBYSIDE.push(o); else o.children.forEach(walk); })(g);
   });
   // test hook: only with ?debug in the address
-  try { if (/[?&]debug\b/.test(location.search)) window.__protex = { setAb: function (a, b) { abilityT = a; abilityCool = b; }, Survivors: Survivors, Monsters: Monsters, Stalker: Stalker, Phantom: Phantom, MedkitBling: MedkitBling, Cosmetics: Cosmetics, CaneBling: CaneBling, Hall: Hall, HatBling: HatBling, Quests: Quests, Wendigo: Wendigo, wdgHeadG: wdgHeadG, wdgBodyG: wdgBodyG, LOBBYSIDE: LOBBYSIDE, HALLV: HALLV, HALLDOOR: HALLDOOR, makeVote: makeVote, Limp: Limp, Rage: { t: function () { return rageT; }, cool: function () { return rageCool; }, m: rageM, set: function (a, b) { rageT = a; rageCool = b; } }, renderer: renderer, FoxLook: FoxLook, MP: MP, hands: hands, rig: rig, camera: camera, scene: scene, THREE: THREE, headL: headL, Desk: Desk, DeskMode: DeskMode, Mon: Mon, Elevator: Elevator, Backrooms: Backrooms, overlay: abilityOverlay, Grab: Grab, Bots: Bots, Hold: Hold, Rag: Rag, Punch: Punch, Prefs: Prefs, Grade: Grade, fog: fog, Ambience: Ambience, Steps: Steps, Gore: Gore, Rip: Rip, Carry: Carry, Headlight: Headlight, Lamp: Lamp, synth: { thud: synthThud, thump: synthThump, shriek: synthShriek, gore: synthGore, scream: synthScream }, VRMenu: VRMenu, Settings: Settings, LIFT: LIFT, BR_Y: BR_Y, BR_OX: BR_OX, Factory: Factory, Poolrooms: Poolrooms, FAC_Y: FAC_Y, FAC_OX: FAC_OX, goFAC: function () { const E = Elevator; E.at = 'fac'; E.dest = 'fac'; E.state = 'idle'; E.ox = FAC_OX; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'fac' ? 1 : 0; rig.position.set(LIFT.back + 1.4 + FAC_OX, 0, LIFT.z); vel.set(0, 0, 0); Factory.enter(); }, leaveFAC: function () { const E = Elevator; Factory.leave(); E.at = 'lobby'; E.dest = 'lobby'; E.state = 'idle'; E.ox = 0; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'lobby' ? 1 : 0; rig.position.set(LIFT.back + 1.4, 0, LIFT.z); vel.set(0, 0, 0); }, goBR: function () { const E = Elevator; E.at = 'br'; E.dest = 'br'; E.state = 'idle'; E.ox = BR_OX; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'br' ? 1 : 0; rig.position.set(LIFT.back + 1.4 + BR_OX, 0, LIFT.z); vel.set(0, 0, 0); Backrooms.enter(); }, leaveBR: function () { const E = Elevator; Backrooms.leave(); E.at = 'lobby'; E.dest = 'lobby'; E.state = 'idle'; E.ox = 0; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'lobby' ? 1 : 0; rig.position.set(LIFT.back + 1.4, 0, LIFT.z); vel.set(0, 0, 0); }, solids: solids, ab: function () { return [abilityT, abilityCool]; } }; } catch (e) { /* ignore */ }
+  try { if (/[?&]debug\b/.test(location.search)) window.__protex = { setAb: function (a, b) { abilityT = a; abilityCool = b; }, Survivors: Survivors, Monsters: Monsters, Stalker: Stalker, Phantom: Phantom, MedkitBling: MedkitBling, Cosmetics: Cosmetics, CaneBling: CaneBling, Hall: Hall, HatBling: HatBling, Quests: Quests, stats: function () { return { spd: spdM(), thr: thrM(), pun: punM(), arm: armM(), reach: reach, rageT: rageT, rageCool: rageCool, dur: rageDur(), speed: curSpeed() }; }, Hunter: Hunter, Wendigo: Wendigo, wdgHeadG: wdgHeadG, wdgBodyG: wdgBodyG, LOBBYSIDE: LOBBYSIDE, HALLV: HALLV, HALLDOOR: HALLDOOR, makeVote: makeVote, Limp: Limp, Rage: { t: function () { return rageT; }, cool: function () { return rageCool; }, m: rageM, set: function (a, b) { rageT = a; rageCool = b; } }, renderer: renderer, FoxLook: FoxLook, MP: MP, hands: hands, rig: rig, camera: camera, scene: scene, THREE: THREE, headL: headL, Desk: Desk, DeskMode: DeskMode, Mon: Mon, Elevator: Elevator, Backrooms: Backrooms, overlay: abilityOverlay, Grab: Grab, Bots: Bots, Hold: Hold, Rag: Rag, Punch: Punch, Prefs: Prefs, Grade: Grade, fog: fog, Ambience: Ambience, Steps: Steps, Gore: Gore, Rip: Rip, Carry: Carry, Headlight: Headlight, Lamp: Lamp, synth: { thud: synthThud, thump: synthThump, shriek: synthShriek, gore: synthGore, scream: synthScream }, VRMenu: VRMenu, Settings: Settings, LIFT: LIFT, BR_Y: BR_Y, BR_OX: BR_OX, Factory: Factory, Poolrooms: Poolrooms, FAC_Y: FAC_Y, FAC_OX: FAC_OX, goFAC: function () { const E = Elevator; E.at = 'fac'; E.dest = 'fac'; E.state = 'idle'; E.ox = FAC_OX; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'fac' ? 1 : 0; rig.position.set(LIFT.back + 1.4 + FAC_OX, 0, LIFT.z); vel.set(0, 0, 0); Factory.enter(); }, leaveFAC: function () { const E = Elevator; Factory.leave(); E.at = 'lobby'; E.dest = 'lobby'; E.state = 'idle'; E.ox = 0; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'lobby' ? 1 : 0; rig.position.set(LIFT.back + 1.4, 0, LIFT.z); vel.set(0, 0, 0); }, goBR: function () { const E = Elevator; E.at = 'br'; E.dest = 'br'; E.state = 'idle'; E.ox = BR_OX; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'br' ? 1 : 0; rig.position.set(LIFT.back + 1.4 + BR_OX, 0, LIFT.z); vel.set(0, 0, 0); Backrooms.enter(); }, leaveBR: function () { const E = Elevator; Backrooms.leave(); E.at = 'lobby'; E.dest = 'lobby'; E.state = 'idle'; E.ox = 0; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'lobby' ? 1 : 0; rig.position.set(LIFT.back + 1.4, 0, LIFT.z); vel.set(0, 0, 0); }, solids: solids, ab: function () { return [abilityT, abilityCool]; } }; } catch (e) { /* ignore */ }
   renderer.setAnimationLoop(function (now) {
     const dt = last ? Math.min((now - last) / 1000, 1 / 30) : 1 / 60;
     last = now;
