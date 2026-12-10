@@ -1,7 +1,9 @@
 // Integration test: starts the real server and drives it with several real WebSocket clients.
 const { spawn } = require('child_process');
 const PORT = 18080;
-const srv = spawn(process.execPath, ['server.js'], { env: Object.assign({}, process.env, { PORT: String(PORT), MAX_PLAYERS: '3' }), cwd: __dirname });
+const NAMES = require('path').join(require('os').tmpdir(), 'protex_names_test_' + process.pid + '.json');
+try { require('fs').unlinkSync(NAMES); } catch (e) { /* none yet */ }
+const srv = spawn(process.execPath, ['server.js'], { env: Object.assign({}, process.env, { PORT: String(PORT), MAX_PLAYERS: '3', NAMES_FILE: NAMES }), cwd: __dirname });
 let out = ''; srv.stdout.on('data', d => out += d); srv.stderr.on('data', d => out += d);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let pass = 0, fail = 0;
@@ -10,7 +12,8 @@ function client(name) {
   const c = { name, msgs: [], ws: new WebSocket('ws://127.0.0.1:' + PORT), open: null };
   c.open = new Promise(r => c.ws.addEventListener('open', r));
   c.ws.addEventListener('message', e => c.msgs.push(JSON.parse(e.data)));
-  c.send = o => c.ws.send(JSON.stringify(o));
+  c.dev = 'dev' + Buffer.from(name + Math.random()).toString('hex').slice(0, 20).padEnd(20, '0');
+  c.send = o => c.ws.send(JSON.stringify(('host join quick'.indexOf(o.t) >= 0 && o.dev === undefined) ? Object.assign({ dev: c.dev }, o) : o));
   c.last = t => { for (let i = c.msgs.length - 1; i >= 0; i--) if (c.msgs[i].t === t) return c.msgs[i]; return null; };
   c.all = t => c.msgs.filter(m => m.t === t);
   c.clear = () => { c.msgs.length = 0; };
@@ -45,6 +48,32 @@ const st = (x, y, z, extra) => { const a = new Array(33).fill(0); a[0] = x; a[1]
     E.clear(); E.send({ t: 'join', name: 'Alpha', code: code }); await sleep(120);
     ok(E.last('err') && E.last('err').code === 'NAME_TAKEN' && !E.last('joined'), 'joining a room under a name somebody already has is refused');
     E.ws.close(); await sleep(100);
+  }
+
+  {                                                        // names are kept for good: even when the owner is gone, nobody else can take the name
+    const Z = client('ZED'); await Z.open;
+    Z.send({ t: 'host', name: 'Zedname' }); await sleep(150);
+    ok(Z.last('joined'), 'a free name can be taken');
+    Z.send({ t: 'leave' }); await sleep(150);
+    const Y = client('YAK'); await Y.open;
+    Y.send({ t: 'host', name: 'zedname' }); await sleep(120);
+    ok(Y.last('err') && Y.last('err').code === 'NAME_TAKEN' && !Y.last('joined'), 'a name whose owner left is still refused for hosting (another device)');
+    Y.clear(); Y.send({ t: 'join', name: 'ZEDNAME', code: code }); await sleep(120);
+    ok(Y.last('err') && Y.last('err').code === 'NAME_TAKEN' && !Y.last('joined'), 'a name whose owner left is still refused for joining');
+    Y.clear(); Y.send({ t: 'quick', name: 'Zedname' }); await sleep(120);
+    ok(Y.last('err') && Y.last('err').code === 'NAME_TAKEN' && !Y.last('joined'), 'quick join refuses a taken name (no digits added)');
+    Y.clear(); Y.send({ t: 'quick', name: 'Alpha' }); await sleep(120);
+    ok(Y.last('err') && Y.last('err').code === 'NAME_TAKEN' && !Y.last('joined'), 'quick join refuses a name somebody is using right now');
+    Y.clear(); Y.send({ t: 'host', name: 'Yakname', dev: '' }); await sleep(120);
+    ok(Y.last('err') && !Y.last('joined'), 'no device id is refused');
+    Y.clear(); Y.send({ t: 'quick', name: '' }); await sleep(150);
+    ok(Y.last('joined') && /^Fox\d\d$/.test(Y.last('joined').name || ''), 'quick join with no name hands out a free Fox name: ' + (Y.last('joined') && Y.last('joined').name));
+    Y.send({ t: 'leave' }); await sleep(150);
+    Z.clear(); Z.send({ t: 'host', name: 'zedname' }); await sleep(150);
+    ok(Z.last('joined'), 'the owner can use their own name again (capitals do not matter)');
+    Z.send({ t: 'leave' }); await sleep(100);
+    ok(require('fs').readFileSync(NAMES, 'utf8').includes('zedname'), 'the name is saved in the names file');
+    Z.ws.close(); Y.ws.close(); await sleep(100);
   }
 
   B.send({ t: 'join', name: 'BRAVO', code: 'ZZZZ' }); await sleep(100);
@@ -234,6 +263,6 @@ const st = (x, y, z, extra) => { const a = new Array(33).fill(0); a[0] = x; a[1]
 
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
   console.log('server log:', out.slice(-600));
-  srv.kill();
+  srv.kill(); try { require('fs').unlinkSync(NAMES); } catch (e) { /* ok */ }
   process.exit(fail ? 1 : 0);
 })();

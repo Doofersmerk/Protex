@@ -166,6 +166,22 @@ function broadcast(room, obj, exceptId) {
 function sendRoom(room) { broadcast(room, roomInfo(room)); }
 // names are unique across the whole server (not just a room), compared without caring about capitals: there is only ever one Tobxz
 function nameTaken(nm) { const l = String(nm).toLowerCase(); let d = false; rooms.forEach(function (rm) { rm.players.forEach(function (q) { if (q.name.toLowerCase() === l) d = true; }); }); return d; }
+
+// Names are reserved for good: the first device that plays under a name keeps it, even when that player is offline or gone.
+const NAMES_FILE = process.env.NAMES_FILE || path.join(__dirname, 'names.json');
+const claimed = new Map();                                     // lower-case name -> device id of the one who owns it
+try { const o = JSON.parse(fs.readFileSync(NAMES_FILE, 'utf8')); Object.keys(o).forEach(function (k) { if (typeof o[k] === 'string') claimed.set(k, o[k]); }); } catch (e) { /* no names file yet */ }
+function saveNames() { try { const o = {}; claimed.forEach(function (v, k) { o[k] = v; }); fs.writeFileSync(NAMES_FILE, JSON.stringify(o)); } catch (e) { console.log('names file not saved:', e.message); } }
+function cleanDev(raw) { const d = String(raw || ''); return /^[A-Za-z0-9]{16,64}$/.test(d) ? d : ''; }
+// null when the name may be used by this device, otherwise the error text
+function nameBlock(name, dev) {
+  if (!dev) return 'Reload the game, then try again.';
+  const l = name.toLowerCase(), owner = claimed.get(l);
+  if (owner && owner !== dev) return 'That name belongs to somebody else. Pick another.';
+  if (nameTaken(name)) return 'Somebody is already playing with that name. Pick another.';
+  return null;
+}
+function claimName(name, dev) { const l = name.toLowerCase(); if (!claimed.has(l)) { claimed.set(l, dev); saveNames(); } }
 function err(conn, code, msg) { conn.send({ t: 'err', code: code, msg: msg }); }
 
 function freeSlot(room) {
@@ -562,13 +578,15 @@ function handle(conn, text) {
       if (p) return err(conn, 'ALREADY_IN_ROOM', 'Leave your current room first.');
       const name = cleanName(m.name);
       if (!name) return err(conn, 'BAD_NAME', 'Pick a name (letters, numbers, space, - or _).');
-      if (nameTaken(name)) return err(conn, 'NAME_TAKEN', 'Somebody is already playing with that name. Pick another.');
+      const dev = cleanDev(m.dev), blk = nameBlock(name, dev);
+      if (blk) return err(conn, 'NAME_TAKEN', blk);
       if (rooms.size >= MAX_ROOMS) return err(conn, 'SERVER_FULL', 'The server is full. Try again later.');
       const code = makeCode();
       if (!code) return err(conn, 'SERVER_FULL', 'Could not make a room code.');
       const room = { code: code, hostId: 0, phase: 'lobby', players: new Map(), createdAt: Date.now(), lift: liftNew() };
       room.vote = voteNew(room);
       rooms.set(code, room);
+      claimName(name, dev);
       const np = addPlayer(room, conn, name);
       room.hostId = np.id;
       welcome(np);
@@ -576,9 +594,14 @@ function handle(conn, text) {
     }
     case 'quick': {                                            // QUICK JOIN: the room with the most people in it that still has space; a new room when nobody is here
       if (p) return err(conn, 'ALREADY_IN_ROOM', 'Leave your current room first.');
-      let name = cleanName(m.name) || ('Fox' + (10 + Math.floor(Math.random() * 90)));
-      for (let i = 0; nameTaken(name) && i < 50; i++) name = name.slice(0, 10) + (10 + Math.floor(Math.random() * 90));      // (the name is taken somewhere on the server: two digits are added)
-      if (nameTaken(name)) return err(conn, 'NAME_TAKEN', 'Somebody is already playing with that name. Pick another.');
+      const typed = cleanName(m.name), dev = cleanDev(m.dev);
+      let name = typed;
+      if (typed) { const blk = nameBlock(typed, dev); if (blk) return err(conn, 'NAME_TAKEN', blk); claimName(typed, dev); }
+      else {                                                   // no name typed: a free Fox name (not reserved)
+        if (!dev) return err(conn, 'NAME_TAKEN', 'Reload the game, then try again.');
+        for (let i = 0; i < 100; i++) { name = 'Fox' + (10 + Math.floor(Math.random() * 90)); if (!nameTaken(name) && !claimed.has(name.toLowerCase())) break; }
+        if (nameTaken(name) || claimed.has(name.toLowerCase())) return err(conn, 'NAME_TAKEN', 'Could not find a free name. Pick one.');
+      }
       let best = null, bestN = 0;
       rooms.forEach(function (rm) {
         let n = 0; rm.players.forEach(function (q) { if (q.conn) n++; });
@@ -608,7 +631,9 @@ function handle(conn, text) {
       const room = rooms.get(code);
       if (!room) return err(conn, 'ROOM_NOT_FOUND', 'No room with code ' + (code || '????') + '.');
       if (room.players.size >= MAX_PLAYERS) return err(conn, 'ROOM_FULL', 'That room is full.');
-      if (nameTaken(name)) return err(conn, 'NAME_TAKEN', 'Somebody is already playing with that name. Pick another.');
+      const dev = cleanDev(m.dev), blk = nameBlock(name, dev);
+      if (blk) return err(conn, 'NAME_TAKEN', blk);
+      claimName(name, dev);
       const np = addPlayer(room, conn, name);
       welcome(np);
       broadcast(room, { t: 'ev', k: 'join', name: np.name }, np.id);

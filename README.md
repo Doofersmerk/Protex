@@ -615,3 +615,10 @@ Everybody in a KILL THE NPCS round now sees the same NPCs in the same places.
 - A callsign can only be used by one player at a time on the whole server, in any room, with capitals ignored (so there is only one Tobxz). Hosting or joining a room under a name somebody already has is refused with "Somebody is already playing with that name. Pick another." QUICK JOIN does not refuse: it adds two digits to the name (Tobxz becomes Tobxz42).
 - A player who is in a game gets the free prices of Tobxz only if the server gave them the name Tobxz. A seat held for a player who dropped keeps its name until it is given up, so nobody can take it meanwhile. Outside a game (alone) there is no server to check, so the name typed is used. Nothing stops somebody taking the name Tobxz when that player is not online.
 - `server.js` changed (the name check); `test_server.js` has two new checks (66 in all).
+
+## Names are kept for good, and every way in refuses a taken name (v128)
+- **The first device that plays under a callsign keeps it for good.** Nobody else can host, join or quick join with that name, even when its owner is offline or has left; capitals are ignored. The same device can use its own name again. A name already in use right now is refused too, so one name is never in two places.
+- **QUICK JOIN refuses a taken name** (it no longer adds two digits). If no name was ever picked, the server gives a free Fox name that is not reserved.
+- The game keeps a random device id in the browser (`protex_dev`) and sends it with host, join and quick join; the server saves `name -> device id` in `names.json` (path set with `NAMES_FILE`). Clearing the browser data or a new headset makes a new device id, so that player can no longer use their old name. There are no accounts.
+- On a free Render server the disk is wiped on restart or redeploy, so `names.json` goes with it and every name is free again until a persistent disk is added.
+- `server.js` changed (name claims), `protex.html` sends the device id, `test_server.js` has new checks (75 in all). `names.json` is in `.gitignore`.

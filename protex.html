@@ -7278,6 +7278,10 @@ window.PX_LOAD = (function () {
     const SEND_HZ = 15, INTERP_DELAY = 0.12, MAX_TRIES = 12;
 
     /* ---------------- shared UI state (used by the console and by the menu form) ---------------- */
+    function devId() {
+      try { let v = localStorage.getItem('protex_dev'); if (v && /^[A-Za-z0-9]{16,64}$/.test(v)) return v; v = ''; const a = new Uint8Array(12); crypto.getRandomValues(a); a.forEach(function (b) { v += (b < 16 ? '0' : '') + b.toString(16); }); localStorage.setItem('protex_dev', v); return v; }
+      catch (e) { if (!devId.mem) { devId.mem = ''; for (let i = 0; i < 24; i++) devId.mem += Math.floor(Math.random() * 16).toString(16); } return devId.mem; }
+    }
     function loadName() {
       try { const v = localStorage.getItem('protex_name'); if (v) return v; } catch (e) { /* storage is optional */ }
       return 'Fox' + (10 + Math.floor(Math.random() * 90));
@@ -7431,7 +7435,7 @@ window.PX_LOAD = (function () {
         const n = cleanName(ui.name);
         if (!n) { setMsg('TYPE A CALLSIGN FIRST.', 'err'); ui.focus = 'name'; return; }
         ui.name = n; saveName(); setMsg('CREATING ROOM...', '');
-        connect(function () { send({ t: 'host', name: n }); });
+        connect(function () { send({ t: 'host', name: n, dev: devId() }); });
       },
       joinMode: function () { ui.mode = 'join'; ui.focus = 'code'; ui.code = ''; setMsg('', ''); dirty(); },
       back: function () { ui.mode = 'menu'; ui.focus = 'name'; setMsg('', ''); dirty(); },
@@ -7441,11 +7445,12 @@ window.PX_LOAD = (function () {
         if (ui.code.length !== 4) { setMsg('ROOM CODES ARE 4 CHARACTERS.', 'err'); ui.focus = 'code'; return; }
         ui.name = n; saveName(); setMsg('JOINING ' + ui.code + '...', '');
         const code = ui.code;
-        connect(function () { send({ t: 'join', name: n, code: code }); });
+        connect(function () { send({ t: 'join', name: n, code: code, dev: devId() }); });
       },
       quick: function () {
-        const n = cleanName(ui.name) || ('Fox' + (10 + Math.floor(Math.random() * 90)));
-        connect(function () { send({ t: 'quick', name: n }); }, true);
+        let saved = false; try { saved = !!localStorage.getItem('protex_name'); } catch (e) { /* storage is optional */ }
+        const n = saved ? cleanName(ui.name) : '';             // (a name nobody picked is left to the server: it hands out a free Fox name)
+        connect(function () { send({ t: 'quick', name: n, dev: devId() }); }, true);
       },
       leave: function () { autoOff = true; send({ t: 'leave' }); leaveLocal('You left the room.'); },
       start: function () { if (isHost()) send({ t: 'start' }); },
