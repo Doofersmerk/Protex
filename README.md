@@ -529,3 +529,10 @@ Everybody in a KILL THE NPCS round now sees the same NPCs in the same places.
 
 ## Voting hall door top, no more overlap (v110)
 - The big PROTEX lettering above the voting hall door overlapped the VOTING HALL plate and its wreaths. The lettering is now smaller and sits above the plate; the plate and wreaths sit just above the door header, so nothing overlaps.
+
+## The Wendigo, a third monster (v111)
+- New free monster **THE WENDIGO**, picked in the terminal under INVENTORY, MONSTERS (the list is a little tighter so three rows fit). It plays exactly like the default monster (grab, tear, rage); only the look is different. Everyone in the match sees it, and your choice is remembered.
+- Head: a weathered stag skull (cracked, stained bone, deep eye sockets with small flickering embers, long muzzle with two open nose slits, bare cheekbones, hide only on the back of the skull), a hinged lower jaw full of fangs that works and now and then gapes wide, a red mouth with a lolling tongue and swinging drool, torn ears that flick, and big branching antlers growing from rough burrs, with a mane of matted fur down the neck.
+- Body: a starved chest with a sunken breastbone, eight bare ribs, collarbones, shoulder blades and spine knobs, hip bones, a belt of ragged hide with bone charms, and fur over the shoulders and spine.
+- Arms: long, thin and grey, with knobbed joints, a bone spur on each elbow, matted fur tufts, bone rings at the wrists, and longer clawed fingers than the default monster's.
+- Everything is merged into a few meshes per material so it stays light on the headset; the wendigo's head and body are only built the first time someone plays it. Other players see it through bit 64 of the small fraction of pose slot 32 (a monster never sends the hat bit, which uses the same value).

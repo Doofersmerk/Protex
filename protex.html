@@ -430,23 +430,25 @@ window.PX_LOAD = (function () {
 
   /* ---- monsters: the monster (always owned) and the stalker (free). The one you pick is saved in this browser; other players see it through the pose (bit 32 of the small fraction in slot 32). ---- */
   const Monsters = (function () {
-    const LIST = [{ id: 'monster', name: 'THE MONSTER', def: true }, { id: 'stalker', name: 'THE STALKER', def: false }];
+    const LIST = [{ id: 'monster', name: 'THE MONSTER', def: true }, { id: 'stalker', name: 'THE STALKER', def: false }, { id: 'wendigo', name: 'THE WENDIGO', def: false }];
     let cur = 'monster';
-    try { if (localStorage.getItem('protex_monster') === 'stalker') cur = 'stalker'; } catch (e) { /* storage is optional */ }
+    try { const sv = localStorage.getItem('protex_monster'); if (sv === 'stalker' || sv === 'wendigo') cur = sv; } catch (e) { /* storage is optional */ }
     const subs = [];
     return {
       list: LIST,
       current: function () { return cur; },
       isStalker: function () { return cur === 'stalker'; },
+      isWendigo: function () { return cur === 'wendigo'; },
       select: function (id) {
-        if (id === cur || (id !== 'monster' && id !== 'stalker')) return;
+        if (id === cur || (id !== 'monster' && id !== 'stalker' && id !== 'wendigo')) return;
         cur = id;
         try { localStorage.setItem('protex_monster', cur); } catch (e) { /* ignore */ }
         subs.forEach(function (fn) { fn(); });
       },
       on: function (fn) { subs.push(fn); },
-      code: function () { return cur === 'stalker' ? 32 : 0; },
-      stalkerOf: function (v) { return (Math.round((v - Math.floor(v)) * 100) & 32) !== 0; }
+      code: function () { return cur === 'stalker' ? 32 : (cur === 'wendigo' ? 64 : 0); },
+      stalkerOf: function (v) { return (Math.round((v - Math.floor(v)) * 100) & 32) !== 0; },
+      wendigoOf: function (v) { return (Math.round((v - Math.floor(v)) * 100) & 64) !== 0; }
     };
   })();
 
@@ -4118,9 +4120,9 @@ window.PX_LOAD = (function () {
           if (!n) x.fillText('NOTHING OWNED YET, BUY IN SHOP', 16, 220);
         } else if (term.sub === 2) {
           x.fillText('OWNED : ' + Monsters.list.length, 16, 190);
-          Monsters.list.forEach(function (it, i) {
+          Monsters.list.forEach(function (it, i) {                              // (three rows now, so they are a little tighter)
             const on = Monsters.current() === it.id;
-            tabBtn(8, 204 + i * 48, 496, 42, it.name + '   ' + (it.def ? 'DEFAULT' : 'FREE') + '   ' + (on ? 'SELECTED' : 'SELECT'), on, 'mpick_' + it.id, 15);
+            tabBtn(8, 200 + i * 35, 496, 31, it.name + '   ' + (it.def ? 'DEFAULT' : 'FREE') + '   ' + (on ? 'SELECTED' : 'SELECT'), on, 'mpick_' + it.id, 15);
           });
         } else if (term.sub === 3) {
           x.fillText('OWNED : ' + Survivors.list.length, 16, 190);
@@ -5541,10 +5543,10 @@ window.PX_LOAD = (function () {
     }
   }
   // longer, thinner fingers for the monster
-  function setMonFingers(mesh, on) {
+  function setMonFingers(mesh, on, long) {                                          // (long: the wendigo's, longer still)
     const f = mesh.userData.fingers;
     if (!f) return;
-    for (const k in f) f[k].scale.set(on ? 0.78 : 1, on ? 0.78 : 1, on ? 1.9 : 1);
+    for (const k in f) f[k].scale.set(on ? (long ? 0.7 : 0.78) : 1, on ? (long ? 0.7 : 0.78) : 1, on ? (long ? 2.5 : 1.9) : 1);
   }
 
   /* ---- THE STALKER: the look of the second monster (used for your own body and for everybody else's view of it) ----
@@ -5878,6 +5880,362 @@ window.PX_LOAD = (function () {
     g.rotation.z = 0.07 * Math.sin(t * 0.8 + seed) + sg * 0.3 * snap;
     g.rotation.x = 0.05 * snap + Math.sin(t * 1.3 + seed) * 0.02;
   }
+  /* ---- THE WENDIGO: the look of the third monster (your own body, and everybody else's view of it) ----
+     A starved, hunched stag-headed horror: a skull-faced head, skin stretched grey and cracked over bone, with a long snout, a jaw that hangs open on a slavering red mouth full of
+     fangs, deep black sockets with a pale ember in each, ragged deer ears and a great pair of branching antlers; a bare ribcage with every rib and the spine showing, a sunken belly,
+     jutting hip bones, a ragged hide cloth with bone charms, and a shaggy dark mane down the shoulders and spine; long gaunt arms of sinew with knobbly joints, bone spurs at the elbows,
+     matted fur and bone bracers at the wrists, and long black claws. It plays exactly like the other monster: only the look is new. ---- */
+  const Wendigo = (function () {
+    const SKIN = 0x625a50, SF = 0.62;                                              // SF: the arms are thinner than the other monster's
+    let KIT = null;
+    const SPH = new THREE.SphereGeometry(1, 18, 12), CONE = new THREE.ConeGeometry(1, 1, 6, 1), CONE5 = new THREE.ConeGeometry(1, 1, 5, 1);
+    const V = THREE.Vector3, Y = new V(0, 1, 0);
+    function rnd(seed) { let s = (seed >>> 0) || 1; return function () { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }
+    function tex(w, h, draw) { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; draw(cv.getContext('2d'), w, h); const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t; }
+    function lam(o) { return new THREE.MeshLambertMaterial(o); }
+    function lamT(t, e) { return lam({ map: t, emissive: new THREE.Color(e, e, e), emissiveMap: t }); }             // (lit by its own picture, so the dark parts stay dark)
+    function kit() {
+      if (KIT) return KIT;
+      // the skin: grey-brown and leathery, mottled, cracked, with faint veins and pale scars
+      const skinT = tex(512, 512, function (c, w, h) {
+        const r = rnd(41);
+        c.fillStyle = '#6a6157'; c.fillRect(0, 0, w, h);
+        for (let i = 0; i < 1100; i++) { const x = r() * w, y = r() * h, rad = 3 + r() * 24; c.fillStyle = r() < 0.55 ? 'rgba(28,22,18,' + (0.04 + r() * 0.1).toFixed(2) + ')' : 'rgba(158,148,130,' + (0.03 + r() * 0.07).toFixed(2) + ')'; c.beginPath(); c.arc(x, y, rad, 0, 6.2832); c.fill(); }
+        for (let i = 0; i < 90; i++) { let x = r() * w, y = r() * h, a = r() * 6.28; c.strokeStyle = 'rgba(22,16,12,' + (0.35 + r() * 0.3).toFixed(2) + ')'; c.lineWidth = 0.8 + r() * 1.6; c.beginPath(); c.moveTo(x, y); for (let k = 0; k < 9; k++) { a += (r() - 0.5) * 1.3; x += Math.cos(a) * (5 + r() * 11); y += Math.sin(a) * (5 + r() * 11); c.lineTo(x, y); } c.stroke(); }
+        for (let i = 0; i < 34; i++) { let x = r() * w, y = r() * h, a = r() * 6.28; c.strokeStyle = 'rgba(78,62,96,' + (0.25 + r() * 0.2).toFixed(2) + ')'; c.lineWidth = 1 + r() * 1.2; c.beginPath(); c.moveTo(x, y); for (let k = 0; k < 7; k++) { a += (r() - 0.5) * 0.9; x += Math.cos(a) * (7 + r() * 9); y += Math.sin(a) * (7 + r() * 9); c.lineTo(x, y); } c.stroke(); }
+        for (let i = 0; i < 16; i++) { c.fillStyle = 'rgba(206,196,172,' + (0.12 + r() * 0.22).toFixed(2) + ')'; c.beginPath(); c.ellipse(r() * w, r() * h, 6 + r() * 20, 3 + r() * 10, r() * 3, 0, 6.2832); c.fill(); }
+        for (let i = 0; i < 18; i++) { c.fillStyle = 'rgba(70,14,12,' + (0.2 + r() * 0.25).toFixed(2) + ')'; c.beginPath(); c.ellipse(r() * w, r() * h, 3 + r() * 8, 2 + r() * 5, r() * 3, 0, 6.2832); c.fill(); }   // old sores
+      });
+      // the chest: darker, sunken, with the same cracks, shadowed towards the sides, a dark line down the spine side
+      const torsoT = tex(256, 256, function (c, w, h) {
+        const r = rnd(77);
+        c.fillStyle = '#5b534a'; c.fillRect(0, 0, w, h);
+        const g = c.createRadialGradient(w * 0.75, h * 0.35, 8, w * 0.75, h * 0.4, 120); g.addColorStop(0, 'rgba(150,140,122,0.35)'); g.addColorStop(1, 'rgba(10,8,6,0.35)'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+        for (let i = 0; i < 500; i++) { c.fillStyle = r() < 0.6 ? 'rgba(20,15,12,' + (0.05 + r() * 0.1).toFixed(2) + ')' : 'rgba(150,140,124,' + (0.03 + r() * 0.06).toFixed(2) + ')'; c.beginPath(); c.arc(r() * w, r() * h, 2 + r() * 14, 0, 6.2832); c.fill(); }
+        for (let i = 0; i < 40; i++) { let x = r() * w, y = r() * h, a = r() * 6.28; c.strokeStyle = 'rgba(20,14,10,0.5)'; c.lineWidth = 1 + r(); c.beginPath(); c.moveTo(x, y); for (let k = 0; k < 8; k++) { a += (r() - 0.5) * 1.2; x += Math.cos(a) * (5 + r() * 9); y += Math.sin(a) * (5 + r() * 9); c.lineTo(x, y); } c.stroke(); }
+      });
+      // bone and antler: cream, streaked along its length, darker and browner at the base (the bottom of the picture is the base)
+      const boneT = tex(64, 256, function (c, w, h) {
+        const r = rnd(13);
+        const g = c.createLinearGradient(0, h, 0, 0); g.addColorStop(0, '#4f3f2c'); g.addColorStop(0.35, '#8c7656'); g.addColorStop(0.75, '#c9b98f'); g.addColorStop(1, '#e8dcba');
+        c.fillStyle = g; c.fillRect(0, 0, w, h);
+        for (let i = 0; i < 140; i++) { const x = r() * w; c.strokeStyle = r() < 0.6 ? 'rgba(52,38,22,' + (0.1 + r() * 0.3).toFixed(2) + ')' : 'rgba(240,230,200,' + (0.1 + r() * 0.2).toFixed(2) + ')'; c.lineWidth = 0.6 + r() * 1.8; c.beginPath(); c.moveTo(x, r() * h); c.lineTo(x + (r() - 0.5) * 6, r() * h); c.stroke(); }
+        for (let i = 0; i < 40; i++) { c.fillStyle = 'rgba(30,20,10,' + (0.1 + r() * 0.2).toFixed(2) + ')'; c.fillRect(0, r() * h, w, 1 + r() * 2); }
+      });
+      // arms: stringy sinew with matted dark hair, the far end (the top of the picture) darker
+      function armTex(dark) {
+        return tex(32, 128, function (c, w, h) {
+          const r = rnd(dark ? 5 : 9);
+          c.fillStyle = '#5f574d'; c.fillRect(0, 0, w, h);
+          for (let i = 0; i < 90; i++) { const x = r() * w; c.strokeStyle = r() < 0.5 ? 'rgba(22,17,13,' + (0.15 + r() * 0.3).toFixed(2) + ')' : 'rgba(160,150,132,' + (0.08 + r() * 0.16).toFixed(2) + ')'; c.lineWidth = 0.6 + r() * 1.4; c.beginPath(); c.moveTo(x, r() * h); c.lineTo(x + (r() - 0.5) * 4, r() * h); c.stroke(); }
+          for (let i = 0; i < 40; i++) { c.fillStyle = 'rgba(28,22,16,' + (0.2 + r() * 0.35).toFixed(2) + ')'; c.fillRect(r() * w, r() * h, 1.5, 2 + r() * 5); }
+          const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, dark ? 'rgba(14,10,8,0.85)' : 'rgba(14,10,8,0.5)'); g.addColorStop(0.3, 'rgba(14,10,8,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+        });
+      }
+      // the skull: old bleached bone, mottled and stained, fine cracks, a few dark pits
+      const skullT = tex(256, 256, function (c, w, h) {
+        const r = rnd(41);
+        c.fillStyle = '#a69d88'; c.fillRect(0, 0, w, h);
+        for (let i = 0; i < 300; i++) { const x = r() * w, y = r() * h, rr = 6 + r() * 30, g = c.createRadialGradient(x, y, 0, x, y, rr); const dk = r() < 0.55; g.addColorStop(0, dk ? 'rgba(70,58,42,' + (0.14 + r() * 0.2).toFixed(2) + ')' : 'rgba(226,218,196,' + (0.1 + r() * 0.16).toFixed(2) + ')'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(x - rr, y - rr, rr * 2, rr * 2); }
+        for (let i = 0; i < 70; i++) { let x = r() * w, y = r() * h; c.strokeStyle = 'rgba(54,42,30,' + (0.25 + r() * 0.35).toFixed(2) + ')'; c.lineWidth = 0.5 + r() * 0.9; c.beginPath(); c.moveTo(x, y); for (let k = 0; k < 6; k++) { x += (r() - 0.5) * 22; y += (r() - 0.3) * 18; c.lineTo(x, y); } c.stroke(); }
+        for (let i = 0; i < 60; i++) { c.fillStyle = 'rgba(40,30,20,' + (0.25 + r() * 0.35).toFixed(2) + ')'; c.beginPath(); c.arc(r() * w, r() * h, 0.6 + r() * 1.6, 0, 6.2832); c.fill(); }
+      });
+      KIT = {
+        skin: lamT(skinT, 0.3), torso: lamT(torsoT, 0.26), bone: lamT(boneT, 0.3), skull: lamT(skullT, 0.22),
+        up: lamT(armTex(false), 0.26), fo: lamT(armTex(true), 0.26),
+        knob: lam({ color: 0x8a8068, emissive: 0x2a2519 }),
+        fur: lam({ color: 0x2c2620, emissive: 0x0e0b09, side: THREE.DoubleSide }),
+        furLight: lam({ color: 0x4a4137, emissive: 0x16120f, side: THREE.DoubleSide }),
+        hide: lam({ color: 0x3b2f25, emissive: 0x120d09, side: THREE.DoubleSide }),
+        tooth: lam({ color: 0xe0d6b8, emissive: 0x4a4332 }),
+        hole: new THREE.MeshBasicMaterial({ color: 0x030202 }),
+        leather: lam({ color: 0x15110f, emissive: 0x070605 }),
+        gum: lam({ color: 0x8a2a2a, emissive: 0x3a1010 }),
+        mouth: lam({ color: 0x5a0c0c, emissive: 0x3a0707 }),
+        tongue: lam({ color: 0xa83a3a, emissive: 0x4a1414 }),
+        ear: lam({ color: 0x8e7266, emissive: 0x2a1f1a, side: THREE.DoubleSide }),
+        drool: new THREE.MeshBasicMaterial({ color: 0x6a0d0d }),
+        ember: new THREE.MeshBasicMaterial({ color: 0xffb04a }),
+        cord: lam({ color: 0x1b1612, emissive: 0x0a0806 })
+      };
+      KIT.antler = KIT.bone.clone(); KIT.antler.side = THREE.DoubleSide;
+      return KIT;
+    }
+    // ---- little helpers: an ellipsoid, a cone, geometry merged into one mesh ----
+    function E(g, mat, sx, sy, sz, x, y, z, rx, ry, rz) { const m = new THREE.Mesh(SPH, mat); m.scale.set(sx, sy, sz); m.position.set(x, y, z); if (rx || ry || rz) m.rotation.set(rx || 0, ry || 0, rz || 0); g.add(m); return m; }
+    function cn(g, mat, r, len, x, y, z, rx, ry, rz, sides) { const m = new THREE.Mesh(sides === 5 ? CONE5 : CONE, mat); m.scale.set(r, len, r); m.position.y = len / 2; const w = new THREE.Group(); w.position.set(x, y, z); w.rotation.set(rx || 0, ry || 0, rz || 0); w.add(m); g.add(w); return w; }   // (a cone standing on its base at x, y, z, its tip along +y before the rotation)
+    // a batch collects meshes and bakes them into one mesh per material (fewer draw calls)
+    function Batch() { this.isBatch = true; this.m = new Map(); }
+    Batch.prototype.add = function (o) { const self = this; o.updateMatrixWorld(true); o.traverse(function (c) { if (!c.isMesh) return; const g = c.geometry.clone().applyMatrix4(c.matrixWorld), k = c.material; if (!self.m.has(k)) self.m.set(k, []); self.m.get(k).push(g); }); };
+    Batch.prototype.flush = function (target) { this.m.forEach(function (list, mat) { target.add(new THREE.Mesh(merge(list), mat)); }); this.m.clear(); };
+    function merge(list) {
+      let nv = 0, ni = 0; list.forEach(function (g) { nv += g.attributes.position.count; ni += g.index ? g.index.count : g.attributes.position.count; });
+      const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), U = new Float32Array(nv * 2), I = new Uint32Array(ni);
+      let vo = 0, io = 0;
+      list.forEach(function (g) {
+        const p = g.attributes.position, n = g.attributes.normal, u = g.attributes.uv;
+        P.set(p.array, vo * 3); if (n) N.set(n.array, vo * 3); if (u) U.set(u.array, vo * 2);
+        if (g.index) { for (let i = 0; i < g.index.count; i++) I[io + i] = g.index.array[i] + vo; io += g.index.count; } else { for (let i = 0; i < p.count; i++) I[io + i] = vo + i; io += p.count; }
+        vo += p.count;
+      });
+      const out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.BufferAttribute(P, 3)); out.setAttribute('normal', new THREE.BufferAttribute(N, 3)); out.setAttribute('uv', new THREE.BufferAttribute(U, 2)); out.setIndex(new THREE.BufferAttribute(I, 1));
+      return out;
+    }
+    // a tapering, lumpy tube along a list of points (r0 at the first, r1 at the last): antlers, collar bones, ribs
+    function tube(path, r0, r1, sides, seed, lump, lenScale) {
+      const n = path.length, P = [], U = [], I = [], T = new V(), Nn = new V(), B = new V(), pT = new V(), q = new THREE.Quaternion();
+      let acc = 0;
+      for (let i = 0; i < n; i++) {
+        T.copy(path[Math.min(n - 1, i + 1)]).sub(path[Math.max(0, i - 1)]).normalize();
+        if (i === 0) { if (Math.abs(T.y) < 0.9) Nn.crossVectors(T, Y).normalize(); else Nn.set(1, 0, 0).cross(T).normalize(); }
+        else { q.setFromUnitVectors(pT, T); Nn.applyQuaternion(q); }
+        B.crossVectors(T, Nn); pT.copy(T);
+        if (i) acc += path[i].distanceTo(path[i - 1]);
+        const t = i / (n - 1), rad = (r0 + (r1 - r0) * Math.pow(t, 0.8)) * (1 + (lump || 0) * Math.sin(i * 2.1 + seed) * (1 - t * 0.6));
+        for (let j = 0; j <= sides; j++) { const a = j / sides * 6.2832, ca = Math.cos(a), sa = Math.sin(a); P.push(path[i].x + (Nn.x * ca + B.x * sa) * rad, path[i].y + (Nn.y * ca + B.y * sa) * rad, path[i].z + (Nn.z * ca + B.z * sa) * rad); U.push(j / sides, t * (lenScale || 1)); }
+      }
+      for (let i = 0; i < n - 1; i++) for (let j = 0; j < sides; j++) { const a = i * (sides + 1) + j, b = a + sides + 1; I.push(a, b, a + 1, b, b + 1, a + 1); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals();
+      return g;
+    }
+    function sm(list, n) { return new THREE.CatmullRomCurve3(list).getPoints(n); }
+    function curve(pts, n) { return new THREE.CatmullRomCurve3(pts.map(function (p) { return new V(p[0], p[1], p[2]); })).getPoints(n); }
+    // one antler (s = +1 right, -1 left): a main beam sweeping up, out and forward at the tip, with a brow tine, a bez tine, a back tine and a forked crown
+    function antlerGeo(s) {
+      const parts = [];
+      const M = [[0.045, 0.085, 0.05], [0.08, 0.17, 0.075], [0.135, 0.265, 0.06], [0.2, 0.345, 0.0], [0.235, 0.425, -0.085]].map(function (p) { return [p[0] * s, p[1], p[2]]; });
+      const mainC = new THREE.CatmullRomCurve3(M.map(function (p) { return new V(p[0], p[1], p[2]); }));
+      parts.push(tube(mainC.getPoints(34), 0.0155, 0.0042, 8, 1 * s, 0.1, 1));
+      function tine(t, off, r0, r1, seed) {                                           // a branch that leaves the main beam at t, through the offsets (relative to where it leaves)
+        const st = mainC.getPoint(t), pts = [[0, 0, 0]].concat(off).map(function (o) { return new V(st.x + o[0] * s, st.y + o[1], st.z + o[2]); });
+        parts.push(tube(new THREE.CatmullRomCurve3(pts).getPoints(18), r0, r1, 6, seed, 0.12, 1));
+      }
+      tine(0.2, [[0.004, 0.05, -0.05], [0.0, 0.1, -0.1], [-0.01, 0.15, -0.14]], 0.0105, 0.0028, 2);          // the brow tine: forward and up
+      tine(0.42, [[0.03, 0.04, -0.03], [0.065, 0.075, -0.075], [0.09, 0.12, -0.11]], 0.0098, 0.0027, 3);       // the bez tine: out and forward
+      tine(0.62, [[0.03, 0.05, 0.05], [0.06, 0.11, 0.09], [0.07, 0.19, 0.1]], 0.0096, 0.0027, 4);              // the back tine: up and back
+      tine(0.8, [[0.04, 0.03, 0.0], [0.08, 0.06, -0.02], [0.115, 0.115, -0.05]], 0.0085, 0.0026, 5);            // the crown, outer fork
+      tine(0.8, [[-0.02, 0.05, -0.01], [-0.045, 0.11, -0.03], [-0.06, 0.18, -0.05]], 0.0085, 0.0026, 6);        // the crown, inner fork
+      tine(0.95, [[0.025, 0.05, -0.03], [0.045, 0.1, -0.07]], 0.0062, 0.0022, 7);                               // a short spur at the tip
+      return merge(parts);
+    }
+    // a batch of cone-shaped tufts of fur or bone spikes in one mesh: list of [x, y, z, dx, dy, dz, radius, length]
+    function tufts(list, mat) {
+      const gs = [], q = new THREE.Quaternion(), m = new THREE.Matrix4(), d = new V();
+      list.forEach(function (t) {
+        const g = CONE5.clone(); g.translate(0, 0.5, 0); d.set(t[3], t[4], t[5]).normalize(); q.setFromUnitVectors(Y, d);
+        m.compose(new V(t[0], t[1], t[2]), q, new V(t[6], t[7], t[6])); g.applyMatrix4(m); gs.push(g);
+      });
+      return new THREE.Mesh(merge(gs), mat);
+    }
+    // ---- the head: faces -z, about the size of the other monster's ----
+    function fillHead(g) {
+      const K = kit(), r = rnd(2024), S = new Batch(), J = new Batch();
+      const cx = 0, cy = 0.02, cz = 0.055, rx = 0.08, ry = 0.082, rz = 0.092;
+      E(S, K.skin, rx, ry, rz, cx, cy, cz);                                            // the skull
+      E(S, K.skull, 0.074, 0.074, 0.07, 0, 0.026, 0.0, -0.1, 0, 0);                        // the front of the skull is bare bone, the hide holds only on the back of it
+      E(S, K.skull, 0.088, 0.02, 0.045, 0, 0.054, -0.02);                                // a heavy brow of bone
+      E(S, K.skin, 0.05, 0.05, 0.06, 0, -0.02, 0.02);                                  // the cheeks and the back of the jaw
+      E(S, K.skull, 0.04, 0.012, 0.05, 0, 0.083, 0.005, -0.3, 0, 0);                      // bare bone showing through the forehead
+      E(S, K.skull, 0.018, 0.008, 0.03, 0.05, 0.07, 0.07, -0.2, 0, -0.5); E(S, K.skull, 0.016, 0.008, 0.026, -0.052, 0.072, 0.05, -0.2, 0, 0.6);
+      // the snout: long and narrow, a ridge of bare nose bone along the top, a black leathery nose, the nostrils open
+      E(S, K.skull, 0.037, 0.03, 0.125, 0, -0.012, -0.155);
+      E(S, K.skull, 0.027, 0.023, 0.075, 0, -0.01, -0.215);
+      E(S, K.skull, 0.012, 0.01, 0.11, 0, 0.016, -0.15, 0.05, 0, 0);
+      E(S, K.skull, 0.022, 0.02, 0.026, 0, -0.01, -0.272);                                   // the blunt bare tip of the muzzle
+      [-1, 1].forEach(function (s) {
+        E(S, K.hole, 0.0075, 0.019, 0.012, s * 0.0115, -0.006, -0.289, 0, 0, s * 0.32);    // the nose is two long open slits in the bone
+        E(S, K.leather, 0.0045, 0.02, 0.006, s * 0.0215, -0.004, -0.281, 0, 0, s * 0.32);   // a rotted rim of hide
+      });
+      // the eyes: deep black sockets under the brow, a small pale ember in each that flickers
+      g.userData.eyes = [];
+      [-1, 1].forEach(function (s) {
+        E(S, K.hole, 0.034, 0.03, 0.026, s * 0.047, 0.03, -0.036);
+        E(S, K.skull, 0.012, 0.03, 0.012, s * 0.081, 0.03, -0.03, 0, 0, s * 0.1);
+        E(S, K.skin, 0.03, 0.012, 0.022, s * 0.046, 0.056, -0.04, 0.4, 0, -s * 0.25);                 // the lid fold over the socket
+        const em = E(g, K.ember.clone(), 0.0095, 0.0095, 0.006, s * 0.046, 0.03, -0.054); g.userData.eyes.push(em);
+        E(S, K.skin, 0.028, 0.02, 0.04, s * 0.062, -0.018, -0.03);                                   // sunken cheeks
+        E(S, K.hole, 0.014, 0.022, 0.024, s * 0.066, -0.016, -0.026);
+        // the cheekbone: a bare bar of bone from under the eye back to the ear
+        const cheek = tube(sm([new V(s * 0.052, -0.004, -0.055), new V(s * 0.07, 0.002, -0.01), new V(s * 0.078, 0.008, 0.04)], 10), 0.0075, 0.0058, 6, 1, 0.1); S.add(new THREE.Mesh(cheek, K.skull));
+      });
+      // the roof of the mouth, the gums and the upper fangs
+      E(S, K.mouth, 0.03, 0.009, 0.105, 0, -0.05, -0.14);
+      E(S, K.gum, 0.035, 0.008, 0.112, 0, -0.045, -0.146);
+      const up = [];
+      for (let i = 0; i < 10; i++) {
+        const z = -0.05 - i * 0.021, xo = 0.032 - i * 0.0017, len = (i === 4 ? 0.058 : 0.02 + (i % 3) * 0.008 + (i > 7 ? -0.006 : 0)), rr = i === 4 ? 0.0078 : 0.0052 + (i % 2) * 0.0008;
+        [-1, 1].forEach(function (s) { up.push([s * xo, -0.047, z, s * 0.1 + (i === 4 ? s * 0.12 : 0), -1, (i === 4 ? -0.1 : 0.02), rr, len]); });
+      }
+      S.add(tufts(up, K.tooth));
+      // the lower jaw hangs open on a hinge under the skull: the jaw bone, the lower fangs, the tongue, the beard of fur and strings of drool
+      const jaw = new THREE.Group(); jaw.position.set(0, -0.042, 0.03); g.add(jaw); g.userData.jaw = jaw;
+      E(J, K.skull, 0.032, 0.017, 0.125, 0, -0.012, -0.155);
+      E(J, K.skin, 0.04, 0.03, 0.045, 0, -0.01, -0.01);
+      E(J, K.skull, 0.013, 0.006, 0.1, 0.021, -0.03, -0.165, 0, -0.1, 0.3); E(J, K.skull, 0.013, 0.006, 0.1, -0.021, -0.03, -0.165, 0, 0.1, -0.3);
+      E(J, K.skull, 0.013, 0.012, 0.014, 0, -0.026, -0.275);                                         // the chin bone showing at the tip
+      E(J, K.gum, 0.026, 0.006, 0.108, 0, -0.0, -0.15);
+      const lo = [];
+      for (let i = 0; i < 9; i++) {
+        const z = -0.075 - i * 0.02, xo = 0.025 - i * 0.0015, len = (i === 5 ? 0.05 : 0.016 + (i % 3) * 0.007), rr = i === 5 ? 0.0072 : 0.0048;
+        [-1, 1].forEach(function (s) { lo.push([s * xo, -0.003, z, -s * 0.08, 1, (i === 5 ? 0.12 : 0), rr, len]); });
+      }
+      J.add(tufts(lo, K.tooth));
+      E(J, K.tongue, 0.014, 0.008, 0.088, 0, 0.002, -0.12);
+      const tg = E(jaw, K.tongue, 0.011, 0.006, 0.05, 0, -0.012, -0.235, 0.35, 0, 0); g.userData.tongue = tg;   // the tip lolls over the lip
+      g.userData.drool = [];
+      for (let i = 0; i < 6; i++) { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.0012, 0.0018, 1, 4), K.drool); const len = 0.03 + r() * 0.05; m.scale.y = len; const z = -0.1 - i * 0.03; m.position.set((i % 2 ? 1 : -1) * 0.02, -0.003 - len / 2, z); jaw.add(m); g.userData.drool.push({ m: m, len: len, z: z, i: i }); }
+      const beard = []; for (let i = 0; i < 16; i++) { const z = -0.04 - i * 0.015, sx = (i % 2 ? 1 : -1); beard.push([sx * 0.02, -0.03, z, sx * 0.3, -1, 0.15 + r() * 0.2, 0.006 + r() * 0.004, 0.04 + r() * 0.04]); }
+      J.add(tufts(beard, K.fur));
+      // the ears: long, ragged, laid back and out; the inside paler, one torn
+      [-1, 1].forEach(function (s) {
+        const ear = new THREE.Group(); ear.position.set(s * 0.082, 0.07, 0.07); ear.rotation.set(0.0, s * 0.5, -s * 1.0); g.add(ear);
+        E(ear, K.skin, 0.013, 0.07, 0.046, 0, 0.055, 0); E(ear, K.ear, 0.0085, 0.06, 0.038, -s * 0.0035, 0.055, -0.006);
+        E(ear, K.hole, 0.006, 0.016, 0.014, s * 0.002, 0.108, 0.016);                                  // a torn notch near the tip
+        (s > 0 ? g.userData.earR = ear : g.userData.earL = ear);
+      });
+      // the antlers: each grows from a rough burr on the skull
+      [-1, 1].forEach(function (s) {
+        E(S, K.skull, 0.024, 0.02, 0.024, s * 0.046, 0.086, 0.052, 0.3, 0, -s * 0.3);
+        for (let i = 0; i < 7; i++) { const a = i / 7 * 6.2832; E(S, K.skull, 0.006, 0.006, 0.006, s * 0.046 + Math.cos(a) * 0.022, 0.082 + Math.sin(a * 2) * 0.004, 0.052 + Math.sin(a) * 0.022); }
+        S.add(new THREE.Mesh(antlerGeo(s), K.antler));
+      });
+      // fur: matted tufts over the back and sides of the skull and down the neck
+      const fur = [];
+      for (let i = 0; i < 110; i++) {
+        const th = r() * 6.2832, ph = Math.acos(r() * 2 - 1), dx = Math.sin(ph) * Math.cos(th), dy = Math.cos(ph), dz = Math.sin(ph) * Math.sin(th);
+        if (dz < -0.15 || dy < -0.7) continue;
+        fur.push([cx + dx * rx * 0.97, cy + dy * ry * 0.97, cz + dz * rz * 0.97, dx * 0.5, dy * 0.4 - 0.55, dz * 0.5 + 0.6, 0.0045 + r() * 0.005, 0.045 + r() * 0.08]);
+      }
+      for (let i = 0; i < 34; i++) { const a = r() * 6.2832; fur.push([Math.cos(a) * 0.065, -0.05 - r() * 0.03, 0.06 + Math.sin(a) * 0.05 + 0.03, Math.cos(a) * 0.3, -1, 0.5, 0.006 + r() * 0.004, 0.07 + r() * 0.1]); }   // the mane under the skull
+      S.add(tufts(fur, K.fur));
+      S.flush(g); J.flush(jaw);
+    }
+    // the head moves: a slow sway, now and then a twitch, the jaw working and sometimes gaping wide, the embers flickering, the drool swinging, the ears flicking
+    function animate(g, t, seed) {
+      const u = g.userData; if (!u.jaw) return;
+      const ph = (t * 0.19 + seed * 0.31) % 1, fl = Math.floor(t * 0.19 + seed * 0.31), tw = ph < 0.05 ? (1 - ph / 0.05) : 0, sg = (fl % 2) ? 1 : -1;
+      g.rotation.z = 0.05 * Math.sin(t * 0.7 + seed) + sg * 0.22 * tw; g.rotation.x = 0.04 * Math.sin(t * 0.9 + seed * 2) + 0.05 * tw; g.rotation.y = 0.04 * Math.sin(t * 0.5 + seed * 3);
+      const gp = ((t * 0.17 + seed * 0.37) % 1) < 0.1, gw = gp ? Math.sin(((t * 0.17 + seed * 0.37) % 1) / 0.1 * Math.PI) : 0;       // a wide gape now and then
+      u.jaw.rotation.x = -(0.3 + 0.08 * Math.sin(t * 1.6 + seed) + 0.04 * Math.sin(t * 17 + seed) + 0.5 * gw);
+      u.eyes.forEach(function (e, i) { const f = 0.6 + 0.4 * Math.sin(t * (3 + i * 1.7) + seed * (i + 1)); e.material.color.setRGB(1, 0.55 + 0.3 * f, 0.15 + 0.15 * f); e.scale.setScalar(0.0095 * (0.85 + 0.25 * f)); });
+      u.drool.forEach(function (d) { d.m.rotation.z = Math.sin(t * 2 + d.i + seed) * 0.12; });
+      if (u.earL) { u.earL.rotation.x = 0.12 * Math.sin(t * 1.3 + seed) + (ph > 0.5 && ph < 0.53 ? 0.35 : 0); u.earR.rotation.x = 0.1 * Math.sin(t * 1.1 + seed * 2) + (ph > 0.8 && ph < 0.83 ? 0.35 : 0); }
+      if (u.tongue) u.tongue.rotation.x = 0.35 + 0.15 * Math.sin(t * 2.2 + seed);
+    }
+    // ---- the body: the frame of the fox torso (the group sits so that the shoulder joints are at its top; no legs) ----
+    function fillBody(g) {
+      const K = kit(), r = rnd(808), B = new Batch();
+      g.position.set(0, -0.07, 0.03);
+      const YC = -0.115, RX = 0.098, RY = 0.125, RZ = 0.06;
+      E(B, K.torso, RX, RY, RZ, 0, YC, 0);                                                           // the chest, sunken
+      E(B, K.skin, 0.15, 0.028, 0.048, 0, -0.03, 0);                                                // the shoulder line
+      E(B, K.torso, 0.068, 0.062, 0.046, 0, -0.245, 0);                                            // the hollow belly
+      E(B, K.skin, 0.04, 0.045, 0.036, 0, -0.29, 0);                                               // the thin waist
+      // the ribs: eight pairs of bone arcs round the chest, sloping down towards the front
+      const ribs = [];
+      for (let k = 0; k < 8; k++) {
+        const y = -0.035 - k * 0.024, sh = Math.sqrt(Math.max(0.05, 1 - Math.pow((y - YC) / RY, 2))), pts = [];
+        for (let a = -2.0; a <= 2.0; a += 0.25) pts.push(new V(Math.sin(a) * (RX * sh + 0.004), y - 0.012 * Math.cos(a) - 0.004 * k * Math.abs(Math.sin(a)), -Math.cos(a) * (RZ * sh + 0.004) + 0.0));
+        ribs.push(tube(pts, 0.0062, 0.0058, 6, k, 0.05, 1));
+      }
+      B.add(new THREE.Mesh(merge(ribs), K.bone));
+      E(B, K.bone, 0.008, 0.07, 0.008, 0, -0.1, -0.064);                                            // the breastbone
+      [-1, 1].forEach(function (s) {
+        B.add(new THREE.Mesh(tube(sm([new V(0, -0.03, -0.052), new V(s * 0.05, -0.022, -0.046), new V(s * 0.1, -0.026, -0.03), new V(s * 0.146, -0.034, -0.01)], 14), 0.0072, 0.0058, 6, 3, 0.05), K.bone));     // the collar bones
+        E(B, K.bone, 0.036, 0.046, 0.007, s * 0.06, -0.1, 0.056, 0.1, 0, -s * 0.25);                   // the shoulder blades, standing out of the back
+        E(B, K.bone, 0.024, 0.016, 0.034, s * 0.088, -0.285, -0.015, 0.2, 0, s * 0.4);                 // the hip bones
+        cn(B, K.bone, 0.012, 0.045, s * 0.095, -0.275, -0.03, -0.9, 0, -s * 0.7);                      // jutting forward
+        E(B, K.knob, 0.026, 0.024, 0.026, s * 0.15, -0.03, 0.0);                                       // the shoulder knobs
+      });
+      for (let i = 0; i < 10; i++) { const y = -0.04 - i * 0.022, sh = Math.sqrt(Math.max(0.05, 1 - Math.pow((y - YC) / RY, 2))); E(B, K.bone, 0.0105, 0.009, 0.0105, 0, y, RZ * sh + 0.002); }   // the spine, knob by knob
+      // the hide cloth: ragged strips hanging from a cord belt, with bone charms and a dangling bundle
+      const belt = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 20, 1, true), K.hide); belt.scale.set(0.086, 0.026, 0.064); belt.position.set(0, -0.292, 0.002); B.add(belt);
+      for (let i = 0; i < 13; i++) {
+        const a = i / 13 * 6.2832, len = 0.1 + r() * 0.08, w = 0.034 + r() * 0.012;
+        const m = new THREE.Mesh(new THREE.BoxGeometry(w, len, 0.004), K.hide);
+        m.position.set(Math.cos(a) * 0.092, -0.3 - len / 2, Math.sin(a) * 0.07); m.rotation.set(0, Math.atan2(-Math.cos(a), -Math.sin(a)), 0.05 * Math.sin(i * 3)); B.add(m);
+        const tip = cn(B, K.hide, w * 0.55, 0.02 + r() * 0.015, m.position.x, -0.3 - len, m.position.z, Math.PI, m.rotation.y, 0); 
+      }
+      [[0.07, -0.305, -0.072, 0.18, 1], [-0.045, -0.305, -0.078, 0.12, -1], [0.0, -0.305, -0.08, 0.22, 0]].forEach(function (c, i) {                     // bone charms on cords
+        const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.0013, 0.0013, 1, 4), K.cord); cord.scale.y = c[3]; cord.position.set(c[0], c[1] - c[3] / 2, c[2]); B.add(cord);
+        const b = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.008, 0.05, 6), K.tooth); b.position.set(c[0], c[1] - c[3] - 0.02, c[2]); b.rotation.z = 0.3 * c[4]; B.add(b);
+        E(B, K.tooth, 0.011, 0.01, 0.011, c[0], c[1] - c[3] - 0.05, c[2]);
+      });
+      // fur: a thick dark mane over the shoulders and the upper back, a ridge of it down the spine, and a few tufts at the hips and the chest
+      const fur = [];
+      for (let i = 0; i < 90; i++) {
+        const sd = r() < 0.5 ? -1 : 1, x = sd * (0.04 + r() * 0.12), y = -0.02 - r() * 0.09, z = 0.0 + (r() - 0.35) * 0.1;
+        fur.push([x, y, z, sd * 0.35, 0.2 - r() * 0.6, 0.35 + r() * 0.3, 0.008 + r() * 0.01, 0.05 + r() * 0.07]);
+      }
+      for (let i = 0; i < 40; i++) { const y = -0.05 - i * 0.0062; fur.push([(r() - 0.5) * 0.03, y, 0.062 + (r() * 0.01), (r() - 0.5) * 0.4, -0.25, 1, 0.006 + r() * 0.005, 0.04 + r() * 0.04]); }
+      for (let i = 0; i < 14; i++) { const sd = i % 2 ? 1 : -1; fur.push([sd * (0.05 + r() * 0.04), -0.07 - r() * 0.05, -0.058 - r() * 0.01, sd * 0.4, -0.6, -0.5, 0.004 + r() * 0.004, 0.025 + r() * 0.03]); }       // wisps on the chest
+      for (let i = 0; i < 14; i++) { const sd = i % 2 ? 1 : -1; fur.push([sd * (0.08 + r() * 0.02), -0.29 - r() * 0.02, 0.02 + r() * 0.04, sd * 0.8, -0.5, 0.3, 0.006 + r() * 0.004, 0.04 + r() * 0.04]); }
+      B.add(tufts(fur, K.fur));
+      const lt = []; for (let i = 0; i < 30; i++) { const sd = r() < 0.5 ? -1 : 1; lt.push([sd * (0.05 + r() * 0.1), -0.03 - r() * 0.07, 0.01 + (r() - 0.3) * 0.08, sd * 0.4, 0.1, 0.5, 0.004 + r() * 0.005, 0.03 + r() * 0.04]); }
+      B.add(tufts(lt, K.furLight));
+      B.flush(g);
+    }
+    // ---- the arms: long and stringy, knobbly at the joints, a bone spur at each elbow, matted fur and bone bracers ----
+    function makeExtras(arm) {
+      const K = kit(), x = { spur: new THREE.Mesh(CONE, K.bone), tufts: [], rings: [] };
+      arm.add(x.spur);
+      const defs = [[0, 0.22, 0.4, 0.8], [0, 0.4, 2.8, 1.0], [0, 0.55, 5.0, 0.9], [0, 0.72, 1.7, 1.0], [1, 0.12, 0.6, 1.0], [1, 0.3, 3.4, 0.8], [1, 0.5, 5.4, 0.7]];
+      defs.forEach(function (d) { const m = new THREE.Mesh(CONE5, d[3] > 0 ? K.fur : K.furLight); arm.add(m); x.tufts.push({ m: m, seg: d[0], t: d[1], phi: d[2], k: d[3] }); });
+      for (let i = 0; i < 2; i++) { const m = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 10), K.bone); arm.add(m); x.rings.push(m); }
+      return x;
+    }
+    const fA = new V(), fB = new V(), fC = new V(), fD = new V(), fP = new V(), fQ = new V(), fO = new V();
+    function fit(u, a, e, w, K) {
+      const r = 0.062 * K * SF, x = u.wx;
+      u.shoulder.scale.setScalar(0.066 * K * SF * 1.3); u.elbow.scale.setScalar(0.05 * K * SF * 1.55); u.wrist.scale.setScalar(0.04 * K * SF * 1.35);
+      if (!x) return;
+      fA.copy(e).sub(a); fB.copy(w).sub(e);
+      fC.copy(a).add(w).multiplyScalar(0.5); fO.copy(e).sub(fC); if (fO.lengthSq() < 1e-6) fO.set(0, 0, 1); fO.normalize();         // outward: where the elbow bends
+      placeLimb(x.spur, fD.copy(e).addScaledVector(fO, -0.006 * K), fQ.copy(e).addScaledVector(fO, 0.085 * K), r * 0.62);
+      x.tufts.forEach(function (tf) {
+        const s0 = tf.seg ? e : a, d = tf.seg ? fB : fA, L = d.length() || 1e-3;
+        fP.crossVectors(d, Y); if (fP.lengthSq() < 1e-6) fP.set(1, 0, 0); fP.normalize(); fQ.crossVectors(d, fP).normalize();
+        fC.copy(fP).multiplyScalar(Math.cos(tf.phi)).addScaledVector(fQ, Math.sin(tf.phi));
+        fD.copy(s0).addScaledVector(d, tf.t).addScaledVector(fC, r * 0.8);
+        fQ.copy(d).multiplyScalar(0.45 / L).addScaledVector(fC, 0.75); fQ.y -= 0.35; fQ.normalize();
+        fP.copy(fD).addScaledVector(fQ, (0.07 + 0.03 * Math.sin(tf.phi * 3)) * K * tf.k);
+        placeLimb(tf.m, fD, fP, 0.012 * K * tf.k);
+      });
+      fA.copy(w).sub(e).normalize();
+      placeLimb(x.rings[0], fC.copy(w).addScaledVector(fA, -0.075), fD.copy(w).addScaledVector(fA, -0.045), r * 1.45);
+      placeLimb(x.rings[1], fC.copy(w).addScaledVector(fA, -0.035), fD.copy(w).addScaledVector(fA, -0.005), r * 1.3);
+    }
+    function limb(hnd, arm, on) {                                                   // the wendigo's arm and paw on or off
+      const u = arm.userData, m = on ? 1 : 0;
+      if ((u.wdgMode || 0) === m) return;
+      u.wdgMode = m;
+      const K = kit();
+      if (m) {
+        u.wo = [u.upper.material, u.fore.material, u.shoulder.material, u.elbow.material, u.wrist.material];
+        u.upper.material = K.up; u.fore.material = K.fo; u.shoulder.material = u.elbow.material = u.wrist.material = K.knob;
+        u.sf = SF;
+        if (!u.wx) u.wx = makeExtras(arm);
+        u.wx.spur.visible = true; u.wx.tufts.forEach(function (t) { t.m.visible = true; }); u.wx.rings.forEach(function (t) { t.visible = true; });
+      } else {
+        if (u.wo) { u.upper.material = u.wo[0]; u.fore.material = u.wo[1]; u.shoulder.material = u.wo[2]; u.elbow.material = u.wo[3]; u.wrist.material = u.wo[4]; }
+        u.sf = 1;
+        if (u.wx) { u.wx.spur.visible = false; u.wx.tufts.forEach(function (t) { t.m.visible = false; }); u.wx.rings.forEach(function (t) { t.visible = false; }); }
+      }
+    }
+    function neckMat() { return kit().skin; }
+    // another player's avatar: before the stalker look is set (puts the arms back when this player stops being a wendigo), then after it (the head and body)
+    function pre(av, on) { if (!on) av.hs.forEach(function (h) { limb(h.mesh, h.arm, false); }); }
+    function avatar(av, on) {
+      if (on && !av.wdgH) { av.wdgH = new THREE.Group(); fillHead(av.wdgH); av.head.add(av.wdgH); av.wdgB = new THREE.Group(); fillBody(av.wdgB); av.body.add(av.wdgB); }
+      if (av.wdgH) { av.wdgH.visible = on; av.wdgB.visible = on; }
+      if (on) {
+        av.monH.visible = false; av.tbody.visible = false; av.bib.visible = false;
+        av.hs.forEach(function (h) { limb(h.mesh, h.arm, true); h.mat.color.setHex(SKIN); h.mat.emissive.setHex(SKIN).multiplyScalar(0.3); });
+        av.neck.material = neckMat();
+      }
+    }
+    return { SKIN: SKIN, fillHead: fillHead, fillBody: fillBody, animate: animate, limb: limb, fit: fit, pre: pre, avatar: avatar, neckMat: neckMat, kit: kit };
+  })();
   const headG = new THREE.Group();
   const foxHeadG = new THREE.Group(); fillFoxHead(foxHeadG, shirtMat, Survivors.cssFor('fox')); headG.add(foxHeadG);
   const catHeadG = new THREE.Group(); FoxLook.catHead(catHeadG, Survivors.cssFor('cat')); headG.add(catHeadG);
@@ -5886,6 +6244,9 @@ window.PX_LOAD = (function () {
   const stkHeadG = new THREE.Group(); stkHeadG.visible = false; headG.add(stkHeadG);
   const stkBodyG = new THREE.Group(); stkBodyG.visible = false; bodyG.add(stkBodyG);
   let stkBuilt = false;
+  const wdgHeadG = new THREE.Group(); wdgHeadG.visible = false; headG.add(wdgHeadG);
+  const wdgBodyG = new THREE.Group(); wdgBodyG.visible = false; bodyG.add(wdgBodyG);
+  let wdgBuilt = false;
   headG.traverse(function (o) { o.layers.set(HEAD_LAYER); });
   headG.scale.setScalar(1.25);   // head size
   headG.visible = false;
@@ -5927,8 +6288,8 @@ window.PX_LOAD = (function () {
       shirtMat.color.setHex(0x0c0c0f); shirtMat.emissive.setHex(0x060608);
       hands.forEach(function (h) { h.mat.color.setHex(0x09090b); h.mat.emissive.setHex(0x040405); });
       bibMesh.material = monChest; neckM.material = shirtMat;
-      tailG.visible = false; foxHeadG.visible = false; catHeadG.visible = false; monHeadG.visible = !Monsters.isStalker();
-      hands.forEach(function (h) { setMonFingers(h.mesh, true); });
+      tailG.visible = false; foxHeadG.visible = false; catHeadG.visible = false; monHeadG.visible = !Monsters.isStalker() && !Monsters.isWendigo();
+      hands.forEach(function (h) { setMonFingers(h.mesh, true, Monsters.isWendigo()); });
     } else {
       applyBodyColor(CONFIG.bodyColor);
       bibMesh.material = creamMat; neckM.material = creamMat;
@@ -5937,10 +6298,15 @@ window.PX_LOAD = (function () {
     }
     const stk = Mon.mon && Monsters.isStalker();                  // the stalker: a small face in a bundle of hair on a long neck, a bare ribcage, a human left hand and a spike for the right
     if (stk && !stkBuilt) { stkBuilt = true; Stalker.fillHead(stkHeadG); Stalker.fillBody(stkBodyG); stkHeadG.traverse(function (o) { o.layers.set(HEAD_LAYER); }); }
-    stkHeadG.visible = stk; stkBodyG.visible = stk; foxBody.body.visible = !stk; bibMesh.visible = !stk;
+    stkHeadG.visible = stk; stkBodyG.visible = stk;
+    const wdg = Mon.mon && Monsters.isWendigo();                  // the wendigo: a stag skull with antlers, a starved body, long clawed arms
+    if (wdg && !wdgBuilt) { wdgBuilt = true; Wendigo.fillHead(wdgHeadG); Wendigo.fillBody(wdgBodyG); wdgHeadG.traverse(function (o) { o.layers.set(HEAD_LAYER); }); }
+    wdgHeadG.visible = wdg; wdgBodyG.visible = wdg; foxBody.body.visible = !stk && !wdg; bibMesh.visible = !stk && !wdg;
     Stalker.neck(neckM, stk);
     if (stk) hands.forEach(function (h) { h.mat.color.setHex(Stalker.SKIN); h.mat.emissive.setHex(Stalker.SKIN).multiplyScalar(0.3); });
+    if (!wdg) hands.forEach(function (h) { Wendigo.limb(h.mesh, h.arm, false); });         // (the wendigo's arms are put back before the stalker's are set, and set after it)
     stalkerSync();
+    if (wdg) { hands.forEach(function (h) { Wendigo.limb(h.mesh, h.arm, true); h.mat.color.setHex(Wendigo.SKIN); h.mat.emissive.setHex(Wendigo.SKIN).multiplyScalar(0.3); }); neckM.material = Wendigo.neckMat(); }
   }
   // which paw is the human hand and which is the spike (the right one is mirrored: its scale is negative); checked every frame because the controllers say which side they are late
   function stalkerSync() {
@@ -7281,11 +7647,11 @@ window.PX_LOAD = (function () {
         }
       };
       // switch a remote player between the fox look and the monster look
-      function setLook(av, mon, cat, stk) {
-        cat = !!cat; stk = !!(mon && stk);
+      function setLook(av, mon, cat, stk, wdg) {
+        cat = !!cat; stk = !!(mon && stk); wdg = !!(mon && wdg && !stk);
         const lk = (av.dc || '') + '|' + (av.cf || '');
-        if (av.mon === mon && av.cat === cat && av.lcol === lk && av.stk === stk) return;
-        av.mon = mon; av.cat = cat; av.lcol = lk; av.stk = stk;
+        if (av.mon === mon && av.cat === cat && av.lcol === lk && av.stk === stk && av.wdg === wdg) return;
+        av.mon = mon; av.cat = cat; av.lcol = lk; av.stk = stk; av.wdg = wdg;
         const fc = avatarFur(av);
         if (cat && (!av.catH || av.catC !== fc)) { if (av.catH) clearGroup(av.catH); else { av.catH = new THREE.Group(); av.head.add(av.catH); } FoxLook.catHead(av.catH, fc); av.catC = fc; av.catH.visible = !mon && cat; }
         const fx = av.cf || av.color;
@@ -7302,7 +7668,10 @@ window.PX_LOAD = (function () {
           av.bib.material = creamMat; av.neck.material = creamMat;
           av.hs.forEach(function (h) { setMonFingers(h.mesh, false); });
         }
+        Wendigo.pre(av, wdg);
         Stalker.avatar(av, stk);
+        Wendigo.avatar(av, wdg);
+        if (mon) av.hs.forEach(function (h) { setMonFingers(h.mesh, true, wdg); });
       }
       // another player's monster took a step (its pose flag bit 256 flipped): a thump, quieter and duller the further away it is
       function remoteStep(av, s) {
@@ -7355,10 +7724,10 @@ window.PX_LOAD = (function () {
         return g;
       }
       function pose(av, s, t) {
-        setLook(av, !!((s[29] | 0) & 32), Survivors.catOf(av.dis ? av.disV : s[32]), Monsters.stalkerOf(s[32]));
+        setLook(av, !!((s[29] | 0) & 32), Survivors.catOf(av.dis ? av.disV : s[32]), Monsters.stalkerOf(s[32]), Monsters.wendigoOf(s[32]));
         if (av.mon && !((s[29] | 0) & 200)) remoteStep(av, s); else av.pf = undefined;
         av.k += ((av.mon ? MON_SIZE : 1) - av.k) * 0.15;
-        if (av.mon) { if (av.stk) animateStalkerHead(av.stkH, t, av.g.id); else animateMonHead(av.monH, t, av.g.id); }
+        if (av.mon) { if (av.stk) animateStalkerHead(av.stkH, t, av.g.id); else if (av.wdg) Wendigo.animate(av.wdgH, t, av.g.id); else animateMonHead(av.monH, t, av.g.id); }
         // falling over and getting up change the head's height by a metre or more in one update: ease the whole avatar through it (0.6 s) instead of popping
         {
           const lie = ((s[29] | 0) & 192) ? 1 : 0;
@@ -11936,7 +12305,7 @@ window.PX_LOAD = (function () {
     function place(h) { h.position.set(0, HAT_Y, HAT_Z); h.rotation.set(HAT_RX, 0, 0); }
     return {
       cut: cutGroup,
-      code: function () { return hat && Cosmetics.worn('hat') ? 64 : 0; },
+      code: function () { return hat && !Mon.mon && Cosmetics.worn('hat') ? 64 : 0; },                 // (a monster never sends the hat bit: the wendigo uses it)
       update: function () {
         const want = Cosmetics.shown('hat') && !Mon.mon;
         cutGroup(foxHeadG, want); cutGroup(catHeadG, want);
@@ -12998,7 +13367,7 @@ function makeVote(env) {
     headG.scale.setScalar(1.25 * Mon.k);
     const sb = (Mon.mon && Monsters.isStalker()) ? Stalker.room(Mon.k, headL.y - groundOffset()) : null;   // a stalker's body has to fit between the head and the floor
     bodyG.scale.set(Mon.k, Mon.k * (sb ? sb.sy : 1), Mon.k);
-    if (Mon.mon) { if (Monsters.isStalker()) animateStalkerHead(stkHeadG, performance.now() / 1000, 7.3); else animateMonHead(monHeadG, performance.now() / 1000, 7.3); }
+    if (Mon.mon) { if (Monsters.isStalker()) animateStalkerHead(stkHeadG, performance.now() / 1000, 7.3); else if (Monsters.isWendigo()) Wendigo.animate(wdgHeadG, performance.now() / 1000, 7.3); else animateMonHead(monHeadG, performance.now() / 1000, 7.3); }
     headG.quaternion.setFromRotationMatrix(camMat());
     bodyG.position.set(headL.x, headL.y - 0.12 - (sb ? sb.drop : 0), headL.z).addScaledVector(bFwd, -0.09);
     bodyG.rotation.order = 'YXZ';
@@ -13037,7 +13406,7 @@ function makeVote(env) {
       const on = !!u.bandOn && !u.stkMode; u.band.visible = on;
       if (on) { bandA.copy(e).sub(a); bandB.copy(a).addScaledVector(bandA, 0.02); bandC.copy(a).addScaledVector(bandA, 0.36); placeLimb(u.band, bandB, bandC, 0.062 * K * sf * 1.16); }
     }
-    if (u.stkMode) Stalker.fit(u, a, e, w, K, q);
+    if (u.stkMode) Stalker.fit(u, a, e, w, K, q); else if (u.wdgMode) Wendigo.fit(u, a, e, w, K);
   }
   function placeLimb(m, a, b, r) {
     aDir.copy(b).sub(a);
@@ -14349,7 +14718,7 @@ function makeVote(env) {
     (function walk(o) { let lit = false; o.traverse(function (q) { if (q.isLight) lit = true; }); if (!lit) LOBBYSIDE.push(o); else o.children.forEach(walk); })(g);
   });
   // test hook: only with ?debug in the address
-  try { if (/[?&]debug\b/.test(location.search)) window.__protex = { setAb: function (a, b) { abilityT = a; abilityCool = b; }, Survivors: Survivors, Monsters: Monsters, Stalker: Stalker, Phantom: Phantom, MedkitBling: MedkitBling, Cosmetics: Cosmetics, CaneBling: CaneBling, Hall: Hall, HatBling: HatBling, Quests: Quests, LOBBYSIDE: LOBBYSIDE, HALLV: HALLV, HALLDOOR: HALLDOOR, makeVote: makeVote, Limp: Limp, Rage: { t: function () { return rageT; }, cool: function () { return rageCool; }, m: rageM, set: function (a, b) { rageT = a; rageCool = b; } }, renderer: renderer, FoxLook: FoxLook, MP: MP, hands: hands, rig: rig, camera: camera, scene: scene, THREE: THREE, headL: headL, Desk: Desk, DeskMode: DeskMode, Mon: Mon, Elevator: Elevator, Backrooms: Backrooms, overlay: abilityOverlay, Grab: Grab, Bots: Bots, Hold: Hold, Rag: Rag, Punch: Punch, Prefs: Prefs, Grade: Grade, fog: fog, Ambience: Ambience, Steps: Steps, Gore: Gore, Rip: Rip, Carry: Carry, Headlight: Headlight, Lamp: Lamp, synth: { thud: synthThud, thump: synthThump, shriek: synthShriek, gore: synthGore, scream: synthScream }, VRMenu: VRMenu, Settings: Settings, LIFT: LIFT, BR_Y: BR_Y, BR_OX: BR_OX, Factory: Factory, Poolrooms: Poolrooms, FAC_Y: FAC_Y, FAC_OX: FAC_OX, goFAC: function () { const E = Elevator; E.at = 'fac'; E.dest = 'fac'; E.state = 'idle'; E.ox = FAC_OX; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'fac' ? 1 : 0; rig.position.set(LIFT.back + 1.4 + FAC_OX, 0, LIFT.z); vel.set(0, 0, 0); Factory.enter(); }, leaveFAC: function () { const E = Elevator; Factory.leave(); E.at = 'lobby'; E.dest = 'lobby'; E.state = 'idle'; E.ox = 0; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'lobby' ? 1 : 0; rig.position.set(LIFT.back + 1.4, 0, LIFT.z); vel.set(0, 0, 0); }, goBR: function () { const E = Elevator; E.at = 'br'; E.dest = 'br'; E.state = 'idle'; E.ox = BR_OX; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'br' ? 1 : 0; rig.position.set(LIFT.back + 1.4 + BR_OX, 0, LIFT.z); vel.set(0, 0, 0); Backrooms.enter(); }, leaveBR: function () { const E = Elevator; Backrooms.leave(); E.at = 'lobby'; E.dest = 'lobby'; E.state = 'idle'; E.ox = 0; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'lobby' ? 1 : 0; rig.position.set(LIFT.back + 1.4, 0, LIFT.z); vel.set(0, 0, 0); }, solids: solids, ab: function () { return [abilityT, abilityCool]; } }; } catch (e) { /* ignore */ }
+  try { if (/[?&]debug\b/.test(location.search)) window.__protex = { setAb: function (a, b) { abilityT = a; abilityCool = b; }, Survivors: Survivors, Monsters: Monsters, Stalker: Stalker, Phantom: Phantom, MedkitBling: MedkitBling, Cosmetics: Cosmetics, CaneBling: CaneBling, Hall: Hall, HatBling: HatBling, Quests: Quests, Wendigo: Wendigo, wdgHeadG: wdgHeadG, wdgBodyG: wdgBodyG, LOBBYSIDE: LOBBYSIDE, HALLV: HALLV, HALLDOOR: HALLDOOR, makeVote: makeVote, Limp: Limp, Rage: { t: function () { return rageT; }, cool: function () { return rageCool; }, m: rageM, set: function (a, b) { rageT = a; rageCool = b; } }, renderer: renderer, FoxLook: FoxLook, MP: MP, hands: hands, rig: rig, camera: camera, scene: scene, THREE: THREE, headL: headL, Desk: Desk, DeskMode: DeskMode, Mon: Mon, Elevator: Elevator, Backrooms: Backrooms, overlay: abilityOverlay, Grab: Grab, Bots: Bots, Hold: Hold, Rag: Rag, Punch: Punch, Prefs: Prefs, Grade: Grade, fog: fog, Ambience: Ambience, Steps: Steps, Gore: Gore, Rip: Rip, Carry: Carry, Headlight: Headlight, Lamp: Lamp, synth: { thud: synthThud, thump: synthThump, shriek: synthShriek, gore: synthGore, scream: synthScream }, VRMenu: VRMenu, Settings: Settings, LIFT: LIFT, BR_Y: BR_Y, BR_OX: BR_OX, Factory: Factory, Poolrooms: Poolrooms, FAC_Y: FAC_Y, FAC_OX: FAC_OX, goFAC: function () { const E = Elevator; E.at = 'fac'; E.dest = 'fac'; E.state = 'idle'; E.ox = FAC_OX; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'fac' ? 1 : 0; rig.position.set(LIFT.back + 1.4 + FAC_OX, 0, LIFT.z); vel.set(0, 0, 0); Factory.enter(); }, leaveFAC: function () { const E = Elevator; Factory.leave(); E.at = 'lobby'; E.dest = 'lobby'; E.state = 'idle'; E.ox = 0; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'lobby' ? 1 : 0; rig.position.set(LIFT.back + 1.4, 0, LIFT.z); vel.set(0, 0, 0); }, goBR: function () { const E = Elevator; E.at = 'br'; E.dest = 'br'; E.state = 'idle'; E.ox = BR_OX; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'br' ? 1 : 0; rig.position.set(LIFT.back + 1.4 + BR_OX, 0, LIFT.z); vel.set(0, 0, 0); Backrooms.enter(); }, leaveBR: function () { const E = Elevator; Backrooms.leave(); E.at = 'lobby'; E.dest = 'lobby'; E.state = 'idle'; E.ox = 0; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'lobby' ? 1 : 0; rig.position.set(LIFT.back + 1.4, 0, LIFT.z); vel.set(0, 0, 0); }, solids: solids, ab: function () { return [abilityT, abilityCool]; } }; } catch (e) { /* ignore */ }
   renderer.setAnimationLoop(function (now) {
     const dt = last ? Math.min((now - last) / 1000, 1 / 30) : 1 / 60;
     last = now;
