@@ -681,7 +681,8 @@ window.PX_LOAD = (function () {
     '  float hlC = -vHLv.z / max(hlD, 0.001);\n' +
     '  hlB = uHLon * smoothstep(0.82, 0.96, hlC) * (1.0 - smoothstep(3.0, 20.0, hlD));\n' +
     '}\n' +
-    'gl_FragColor.rgb *= hlK + hlB * max(1.0 - hlK, 0.3);\n';
+    'gl_FragColor.rgb *= hlK + hlB * max(1.0 - hlK, 0.3);\n' +
+    'if (uDzOn > 0.5) gl_FragColor.rgb *= 0.85;\n';
   const GRADE_GLSL = 'if (uSat != 1.0 || uCon != 1.0) {\n' +
     '  float gradeL = dot(gl_FragColor.rgb, vec3(0.2126, 0.7152, 0.0722));\n' +
     '  vec3 gradeC = mix(vec3(gradeL), gl_FragColor.rgb, uSat);\n' +
@@ -8600,6 +8601,7 @@ window.PX_LOAD = (function () {
   const PEEKSV = { br: {}, pool: {} };                    // what the fog looked like before a map was shown on the hall's TV
   const Backrooms = (function () {
     const NX = 21, NZ = 28, CS = 4, X0 = 18, Z0 = -55, H = 3.36, T = 0.3;     // (the halls are 3.36 m high, 20% taller than they were) the maze is NX x NZ cells of 4 m; the lift bay stays where it was and the arrival point is still 9.5 / 13.5 cells in
+    let chairCount = 0, chairList = [];
     const own = [];                                             // this map's collision boxes: in the world's list only while someone is inside
     function sol(cx, cy, cz, sx, sy, sz) { const s = solidBox(cx, cy, cz, sx, sy, sz); own.push(s); return s; }
     const root = new THREE.Group();
@@ -8741,6 +8743,96 @@ window.PX_LOAD = (function () {
     const pitWater = waterMat({ tint: 0x9ccacc, sky: 0xe8eeee, alpha: 1, caus: 0.6 });
     const pitFloor = pitWater;                                                                                          // the way down: bright rippling water far below
     qa.build(wallA, root); qb2.build(wallB, root); fq.build(floorMat, root); cq.build(ceilMat, root); pq.build(pitWall, root); pb.build(pitFloor, root);
+
+    // ---- chairs that have been pushed into the walls at an angle: wooden, plastic, folding and office chairs, a corner or a side of each inside the wall, some leaning, some tipped up high
+    {
+      const cr = mkRand(BR_SEED + 211);                         // (its own stream: nothing else moves)
+      const nearHall = function (x0, x1, z0, z1, m) { return x1 > HR.x0 - m && x0 < HR.x1 + m && z1 > HR.z0 - m && z0 < HR.z1 + m; };
+      // a chair's parts are [x, y, z, width, height, depth, colour, turn about y], in its own frame (+z is the front, y = 0 the floor, the seat's middle is at x = z = 0)
+      function chairParts(kind) {
+        const P = [];
+        if (kind === 0) {                                                                                  // wooden dining chair
+          for (let a = -1; a <= 1; a += 2) for (let b = -1; b <= 1; b += 2) P.push([a * 0.19, 0.22, b * 0.19, 0.04, 0.44, 0.04, 0]);
+          P.push([0, 0.46, 0, 0.44, 0.04, 0.44, 0], [-0.19, 0.68, -0.19, 0.04, 0.44, 0.04, 0], [0.19, 0.68, -0.19, 0.04, 0.44, 0.04, 0]);
+          for (let k = 0; k < 3; k++) P.push([0, 0.6 + k * 0.12, -0.19, 0.34, 0.07, 0.025, 0]);
+          P.push([0, 0.9, -0.19, 0.42, 0.06, 0.05, 1], [0, 0.49, 0.02, 0.38, 0.045, 0.38, 3], [-0.19, 0.14, 0, 0.02, 0.025, 0.34, 1], [0.19, 0.14, 0, 0.02, 0.025, 0.34, 1], [0, 0.14, 0.19, 0.34, 0.025, 0.02, 1]);
+        } else if (kind === 1) {                                                                           // plastic school chair on a steel frame
+          P.push([0, 0.45, 0, 0.42, 0.035, 0.4, 3], [0, 0.7, -0.2, 0.4, 0.3, 0.03, 3], [0, 0.47, 0.02, 0.36, 0.02, 0.34, 0]);
+          for (let a = -1; a <= 1; a += 2) P.push([a * 0.19, 0.22, 0.18, 0.025, 0.44, 0.025, 1], [a * 0.19, 0.45, -0.2, 0.025, 0.9, 0.025, 1], [a * 0.19, 0.2, 0, 0.02, 0.02, 0.38, 1]);
+          P.push([0, 0.2, 0.18, 0.38, 0.02, 0.02, 1]);
+        } else if (kind === 2) {                                                                           // folding metal chair
+          P.push([0, 0.45, 0, 0.42, 0.025, 0.4, 1], [0, 0.72, -0.2, 0.4, 0.2, 0.02, 1]);
+          for (let a = -1; a <= 1; a += 2) P.push([a * 0.2, 0.22, 0.19, 0.025, 0.44, 0.025, 1], [a * 0.2, 0.46, -0.2, 0.025, 0.92, 0.025, 1]);
+          P.push([0, 0.25, 0.19, 0.4, 0.02, 0.02, 1], [0, 0.25, -0.19, 0.4, 0.02, 0.02, 1]);
+        } else {                                                                                           // office chair with wheels
+          P.push([0, 0.52, 0, 0.5, 0.08, 0.5, 3], [0, 0.84, -0.24, 0.46, 0.5, 0.07, 3], [0, 0.28, 0, 0.06, 0.4, 0.06, 1], [0, 0.47, 0, 0.3, 0.03, 0.3, 2], [0, 0.6, -0.2, 0.05, 0.2, 0.05, 1]);
+          for (let k = 0; k < 5; k++) { const a = k / 5 * 6.283; P.push([Math.sin(a) * 0.15, 0.07, Math.cos(a) * 0.15, 0.06, 0.04, 0.32, 1, a], [Math.sin(a) * 0.3, 0.035, Math.cos(a) * 0.3, 0.05, 0.07, 0.05, 2]); }
+          for (let a = -1; a <= 1; a += 2) P.push([a * 0.27, 0.68, -0.02, 0.05, 0.03, 0.26, 1], [a * 0.27, 0.6, -0.1, 0.03, 0.12, 0.03, 1]);
+        }
+        return P;
+      }
+      // colours: [main, second, dark, cushion]
+      const PALS = [[0x6b4a2b, 0x4a321c, 0x1c1c1c, 0x7a2e26], [0x9a7440, 0x6e5028, 0x1c1c1c, 0xb9a77a], [0x3d5f86, 0x6e7478, 0x1c1c1c, 0x3d5f86], [0xb86a2a, 0x6e7478, 0x1c1c1c, 0xb86a2a], [0xc9b98a, 0x7d8286, 0x1c1c1c, 0xc9b98a], [0x2a2a2c, 0x55585b, 0x151515, 0x2a2a2c], [0x7a2e26, 0x6e7478, 0x1c1c1c, 0x7a2e26], [0x4a5a3a, 0x6e7478, 0x1c1c1c, 0x4a5a3a]];
+      const FACES = [[1, 0, 0, [0.5, -0.5, -0.5, 0.5, 0.5, -0.5, 0.5, 0.5, 0.5, 0.5, -0.5, 0.5]], [-1, 0, 0, [-0.5, -0.5, 0.5, -0.5, 0.5, 0.5, -0.5, 0.5, -0.5, -0.5, -0.5, -0.5]],
+        [0, 1, 0, [-0.5, 0.5, -0.5, -0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, -0.5]], [0, -1, 0, [-0.5, -0.5, 0.5, -0.5, -0.5, -0.5, 0.5, -0.5, -0.5, 0.5, -0.5, 0.5]],
+        [0, 0, 1, [-0.5, -0.5, 0.5, 0.5, -0.5, 0.5, 0.5, 0.5, 0.5, -0.5, 0.5, 0.5]], [0, 0, -1, [0.5, -0.5, -0.5, -0.5, -0.5, -0.5, -0.5, 0.5, -0.5, 0.5, 0.5, -0.5]]];
+      const cpos = [], ccol = [], placed = [];
+      const Mc = new THREE.Matrix4(), Mp = new THREE.Matrix4(), Mf = new THREE.Matrix4(), Mr = new THREE.Matrix4(), Ms = new THREE.Matrix4(), Mt = new THREE.Matrix4(), Mq = new THREE.Matrix4(), Ml = new THREE.Matrix4();
+      const vv = new V3(), vl = new V3(), nn = new V3(), LD = new V3(0.35, 0.85, 0.4).normalize(), tc = new THREE.Color();
+      function addChair(C, kind, pal, tint) {                                                              // C: where the chair is (its own frame -> the maze)
+        const parts = chairParts(kind), cols = PALS[pal];
+        for (let p = 0; p < parts.length; p++) {
+          const q = parts[p], tone = tint * (0.94 + cr() * 0.12);
+          Mr.makeRotationY(q[7] || 0); Mp.multiplyMatrices(C, Mr);                                         // the part's turn (no scale: it is for the normals)
+          Mt.makeTranslation(q[0], q[1], q[2]); Ms.makeScale(q[3], q[4], q[5]);
+          Ml.multiplyMatrices(Mt, Mr); Ml.multiply(Ms);
+          tc.setHex(cols[q[6]]);
+          for (let f = 0; f < 6; f++) {
+            const fc = FACES[f]; nn.set(fc[0], fc[1], fc[2]).transformDirection(Mp);
+            const sh = (nn.y < -0.3 ? 0.5 : 0.58 + 0.42 * Math.max(0, nn.dot(LD))) * tone;
+            const co = fc[3], vs = [], ao = [];
+            for (let v = 0; v < 4; v++) { vl.set(co[v * 3], co[v * 3 + 1], co[v * 3 + 2]).applyMatrix4(Ml); ao.push(0.72 + 0.28 * Math.min(1, Math.max(0, vl.y / 0.9))); vs.push(vl.clone().applyMatrix4(C)); }
+            [0, 1, 2, 0, 2, 3].forEach(function (i) { cpos.push(vs[i].x, vs[i].y, vs[i].z); ccol.push(tc.r * sh * ao[i] * 0.95, tc.g * sh * ao[i] * 0.93, tc.b * sh * ao[i] * 0.78); });
+          }
+        }
+      }
+      // every box a wall or a pillar is built from, with its four faces: n points into the room
+      const faces = [];
+      pieces.concat(pillars).forEach(function (b) {
+        faces.push({ b: b, nx: 0, nz: -1, fix: b.z0, t0: b.x0, t1: b.x1, ax: true }, { b: b, nx: 0, nz: 1, fix: b.z1, t0: b.x0, t1: b.x1, ax: true },
+          { b: b, nx: -1, nz: 0, fix: b.x0, t0: b.z0, t1: b.z1, ax: false }, { b: b, nx: 1, nz: 0, fix: b.x1, t0: b.z0, t1: b.z1, ax: false });
+      });
+      const okF = faces.filter(function (f) {
+        if (f.t1 - f.t0 < 1.8) return false;
+        const b = f.b;
+        if (nearHall(b.x0, b.x1, b.z0, b.z1, 0.8) || hitsAlc(b.x0, b.x1, b.z0, b.z1, 1.2)) return false;
+        const mxp = f.ax ? (f.t0 + f.t1) / 2 : f.fix + f.nx, mzp = f.ax ? f.fix + f.nz : (f.t0 + f.t1) / 2;
+        return mxp > X0 + 1 && mxp < X0 + WX - 1 && mzp > Z0 + 1 && mzp < Z0 + WZ - 1;                      // (a face of an outer wall that looks out of the maze is left alone)
+      });
+      for (let k = 0; k < 6000 && placed.length < 100; k++) {
+        const f = okF[Math.floor(cr() * okF.length)], u = cr(), mode = u < 0.45 ? 0 : (u < 0.75 ? 1 : 2);   // 0: on the floor, turned; 1: leaning over; 2: tipped up high on the wall
+        const t = f.t0 + 0.6 + cr() * (f.t1 - f.t0 - 1.2), c = mode === 0 ? -0.06 + cr() * 0.24 : (mode === 1 ? -0.02 + cr() * 0.2 : -0.1 + cr() * 0.28);
+        const px = f.ax ? t : f.fix + f.nx * c, pz = f.ax ? f.fix + f.nz * c : t;
+        if (Math.hypot(px - sp.x, pz - sp.z) < 4.5 || hitsAlc(px - 0.7, px + 0.7, pz - 0.7, pz + 0.7, 0.5)) continue;
+        if (placed.some(function (o) { return Math.hypot(o[0] - px, o[1] - pz) < 1.3; })) continue;
+        const kind = Math.floor(cr() * 4), pal = Math.floor(cr() * PALS.length), tint = 0.86 + cr() * 0.2, sg = cr() < 0.5 ? -1 : 1;
+        let yaw = Math.atan2(f.nx, f.nz) + sg * (0.6 + cr() * 0.4), pitch = 0, roll = 0, cy = 0.45;      // always turned 35 to 60 degrees from the wall, so it goes in at a diagonal
+        if (mode === 1) { pitch = sg * (0.35 + cr() * 0.35); roll = -sg * (0.25 + cr() * 0.35); cy = 0.55 + cr() * 0.2; }
+        else if (mode === 2) { pitch = sg * (0.7 + cr() * 0.8); roll = -sg * (0.4 + cr() * 0.7); cy = 0.8 + cr() * 1.4; }
+        Mc.compose(new V3(px, cy, pz), new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, yaw, roll, 'YXZ')), new V3(1, 1, 1)); Mq.makeTranslation(0, -0.45, 0); Mc.multiply(Mq);       // turns about the seat's middle
+        addChair(Mc.clone(), kind, pal, tint);
+        // the solid: the chair's box, a little smaller than it is
+        const ex = kind === 3 ? [0.62, 1.1, 0.62] : [0.46, 0.94, 0.46], cyl = kind === 3 ? 0.56 : 0.47;
+        let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, z0 = 1e9, z1 = -1e9;
+        for (let i = 0; i < 8; i++) { vv.set(((i & 1) - 0.5) * ex[0], cyl + ((i >> 1 & 1) - 0.5) * ex[1], ((i >> 2 & 1) - 0.5) * ex[2]).applyMatrix4(Mc); x0 = Math.min(x0, vv.x); x1 = Math.max(x1, vv.x); y0 = Math.min(y0, vv.y); y1 = Math.max(y1, vv.y); z0 = Math.min(z0, vv.z); z1 = Math.max(z1, vv.z); }
+        const sx = Math.max(0.14, (x1 - x0) * 0.8), sy = Math.max(0.14, (y1 - y0) * 0.8), sz = Math.max(0.14, (z1 - z0) * 0.8);
+        sol((x0 + x1) / 2, Math.max(sy / 2, (y0 + y1) / 2), (z0 + z1) / 2, sx, sy, sz);
+        placed.push([px, pz]);
+      }
+      const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.Float32BufferAttribute(cpos, 3)); cg.setAttribute('color', new THREE.Float32BufferAttribute(ccol, 3));
+      root.add(new THREE.Mesh(cg, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })));
+      chairCount = placed.length; chairList = placed;
+    }
     // a plain black door in the hall's north wall, above the middle of one ledge, as in the photo (only for show: it does not open)
     {
       const dxm = HR.x0 + 2 * PS + PL / 2, dz = HR.z0 + T / 2 + 0.012;
@@ -8836,6 +8928,8 @@ window.PX_LOAD = (function () {
       pits: pits,                                               // the 36 pits: {x0, x1, z0, z1} (their floor is 1.8 m below the halls')
       hall: HR,                                                 // the pitfalls hall's outline
       pitDepth: PD,
+      chairs: function () { return chairCount; },
+      chairSpots: function () { return chairList; },
       pitPaper: pitWall,                                        // the pits' wall material (the Poolrooms' shafts use it too)
       lightAt: lightAt,
       peek: function (on) {                                      // draw the maze for the hall's TV (nobody is in it)
