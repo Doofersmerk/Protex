@@ -557,3 +557,6 @@ Everybody in a KILL THE NPCS round now sees the same NPCs in the same places.
 - The map vote now has two choices, BACKROOMS and POOL ROOMS, on the left and right plinths; the middle plinth stays down (as in the mode vote).
 - The factory itself is gone from the game: its building, the lift stop below the Backrooms (B3) and its call button. The lift shaft ends at the Backrooms stop (B2) again.
 - `server.js` no longer accepts the factory as a map or a lift stop. `test_server.js` and `test_vote.js` are updated to match.
+
+## The Backrooms ceiling is 20% taller (v116)
+- The halls are now 3.36 m high (they were 2.8 m). The walls, the ceiling, its collision and the light panels all follow; the wallpaper is stretched up so it looks as it did.

@@ -8599,7 +8599,7 @@ window.PX_LOAD = (function () {
   }
   const PEEKSV = { br: {}, pool: {} };                    // what the fog looked like before a map was shown on the hall's TV
   const Backrooms = (function () {
-    const NX = 21, NZ = 28, CS = 4, X0 = 18, Z0 = -55, H = 2.8, T = 0.3;     // the maze is NX x NZ cells of 4 m; the lift bay stays where it was and the arrival point is still 9.5 / 13.5 cells in
+    const NX = 21, NZ = 28, CS = 4, X0 = 18, Z0 = -55, H = 3.36, T = 0.3;     // (the halls are 3.36 m high, 20% taller than they were) the maze is NX x NZ cells of 4 m; the lift bay stays where it was and the arrival point is still 9.5 / 13.5 cells in
     const own = [];                                             // this map's collision boxes: in the world's list only while someone is inside
     function sol(cx, cy, cz, sx, sy, sz) { const s = solidBox(cx, cy, cz, sx, sy, sz); own.push(s); return s; }
     const root = new THREE.Group();
@@ -8702,8 +8702,9 @@ window.PX_LOAD = (function () {
 
     // ---- build the surfaces and solids
     function quadFace(b, ax, az, bx, bz) {                      // vertical face; runs along x => faces +-z => material A
-      const q = (az === bz) ? qa : qb2;
-      q.rect(new V3(ax, 0, az), new V3(bx - ax, 0, bz - az), new V3(0, H, 0), 2.4);
+      const q = (az === bz) ? qa : qb2, ln = Math.hypot(bx - ax, bz - az) / 2.4;
+      q.pos.push(ax, 0, az, bx, 0, bz, bx, H, bz, ax, 0, az, bx, H, bz, ax, H, az);                   // (the paper is stretched up the taller wall, so it looks as it did)
+      q.uv.push(0, 0, ln, 0, ln, 2.8 / 2.4, 0, 0, ln, 2.8 / 2.4, 0, 2.8 / 2.4);
     }
     pieces.concat(pillars).forEach(function (b) {
       sol((b.x0 + b.x1) / 2, H / 2, (b.z0 + b.z1) / 2, b.x1 - b.x0, H, b.z1 - b.z0);
