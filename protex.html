@@ -476,7 +476,7 @@ window.PX_LOAD = (function () {
 
   /* ---- cosmetics: things a fox can wear. The free ones are owned from the start; what is worn is saved in this browser. ---- */
   const Cosmetics = (function () {
-    const LIST = [{ id: 'cane', name: 'CANDY CANE', cost: 150 }, { id: 'hat', name: 'TOP HAT', cost: 150 }];                // cost in Neurochips; 0 would be free
+    const LIST = [{ id: 'cane', name: 'CANDY CANE', cost: 150 }, { id: 'hat', name: 'TOP HAT', cost: 150 }, { id: 'suit', name: 'BLACK SUIT', cost: 150 }];                // cost in Neurochips; 0 would be free
     let mm = null;                                                                // { cane, hat }: what the player a wendigo is wearing has on (null = your own)
     const worn = {}, bought = {}, tried = {};                                    // tried: on for a look in the mirror only (not owned, not saved, not shown to others)
     let till = null;                                                              // set by the shop: { can(cost), pay(cost, id) } on the wallet
@@ -568,7 +568,8 @@ window.PX_LOAD = (function () {
       setBought: function (id, v) { bought[id] = !!v; },                          // the wallet says what is owned
       setTill: function (t) { till = t; },
       makeCane: makeCane,
-      makeHat: makeHat
+      makeHat: makeHat,
+      makeSuit: function () { return FoxLook.makeSuit(); }                         // (the suit is cut to the fox body, so it is made there)
     };
   })();
 
@@ -3862,7 +3863,7 @@ window.PX_LOAD = (function () {
     plane(plateTex('LIFT', 'L1 LOBBY ▲', 512, 128), 1.8, 0.45, -12.97, SY + 3.35, LIFT.z, Math.PI / 2);
 
     /* ---- the cosmetics: a row of ten display bays along the whole north wall (the top hat, the candy cane, and eight empty ones) ---- */
-    const BAYS = [['TOP HAT', '', 'hat'], ['CANDY CANE', '', 'cane']], NB = 10, BW = 1.05, BX0 = -12.75;   // BW: width of a bay; BX0: the west edge of the row
+    const BAYS = [['TOP HAT', '', 'hat'], ['CANDY CANE', '', 'cane'], ['BLACK SUIT', '', 'suit']], NB = 10, BW = 1.05, BX0 = -12.75;   // BW: width of a bay; BX0: the west edge of the row
     const bayX = function (k) { return BX0 + BW * (k + 0.5); };
     const bayPlates = c.makeTex(2688, 100, function (x, w, h) {                                // one strip with a name plate over every bay
       x.fillStyle = '#15181a'; x.fillRect(0, 0, w, h);
@@ -3944,6 +3945,13 @@ window.PX_LOAD = (function () {
     showHat.position.set(bayX(0), SY + 1.1, -5.0); showHat.scale.setScalar(3.4); root.add(showHat);
     const showCane = Cosmetics.makeCane();                                                        // the candy cane on its plinth, turning slowly
     showCane.position.set(bayX(1), SY + 1.46, -5.0); root.add(showCane);
+    let showSuit = null;                                                                          // the black suit on its plinth, turning slowly (made on the first frame: the body shape is defined further down)
+    function suitStand(t) {
+      if (!showSuit) { try { const p = new THREE.Group(), m = Cosmetics.makeSuit(); m.position.z = -0.04; p.add(m);
+          [-1, 1].forEach(function (sd) { const u = { upper: { parent: p } }; SuitBling.dress(u, true); SuitBling.fit(u, new THREE.Vector3(sd * 0.15, -0.1, -0.04), new THREE.Vector3(sd * 0.2, -0.27, -0.03), new THREE.Vector3(sd * 0.19, -0.43, -0.06), 1); });
+          p.scale.setScalar(2.4); p.position.set(bayX(2), SY + 1.92, -5.0); root.add(p); showSuit = p; } catch (e) { return; } }
+      showSuit.rotation.y = t * 0.6;
+    }
 
     /* ---- big wall sign on the east wall, above the leaderboard ---- */
     plane(plateTex('PROTEX SHOP', 'B1  //  LEVEL ONE BELOW', 768, 192), 3.2, 0.8, -2.03, SY + 2.5, -0.9, -Math.PI / 2);
@@ -4063,7 +4071,7 @@ window.PX_LOAD = (function () {
     // the big touch screen on the west wall, south of the lift: two tabs, SHOP and INVENTORY (drawn in a 512 x 305 layout on a canvas twice as big, so it stays sharp)
     const termT = c.makeTex(1024, 610, function () {}, { dynamic: true });
     // what each thing in the shop costs (the wallet holds whether you bought it). Tobxz pays nothing.
-    const PRICE = { cane: { chips: 150, pep: 20 }, hat: { chips: 150 }, stalker: { shards: 15 }, wendigo: { shards: 25 }, cat: { shards: 5, chips: 50 } };
+    const PRICE = { cane: { chips: 150, pep: 20 }, hat: { chips: 150 }, suit: { chips: 150 }, stalker: { shards: 15 }, wendigo: { shards: 25 }, cat: { shards: 5, chips: 50 } };
     const CUR = { chips: ['NEUROCHIPS', 'CHIPS'], shards: ['CORE SHARDS', 'SHARDS'], pep: ['PEPPERMINTS', 'PEPPERMINTS'] };
     function isTobxz() { try { return String((MP.net.id && MP.net.code) ? MP.net.name : MP.ui.name).trim().toLowerCase() === 'tobxz'; } catch (e) { return false; } }          // (in a game it is the name the server gave: it is never given twice)
     function priceOf(id) { return isTobxz() ? {} : (PRICE[id] || {}); }
@@ -4071,7 +4079,7 @@ window.PX_LOAD = (function () {
     function canPay(id) { return id in PRICE && !WAL[id] && !missing(id); }
     function priceText(id) { const p = priceOf(id), a = []; for (const k in p) a.push(p[k] + ' ' + CUR[k][1]); return a.length ? a.join(' + ') : 'FREE'; }
     function owns(id) { return !!WAL[id]; }
-    function syncOwned() { Cosmetics.setBought('cane', WAL.cane === 1); Cosmetics.setBought('hat', WAL.hat === 1); Monsters.setOwned('stalker', WAL.stalker === 1); Monsters.setOwned('wendigo', WAL.wendigo === 1); Survivors.setOwned('cat', WAL.cat === 1); }
+    function syncOwned() { Cosmetics.setBought('cane', WAL.cane === 1); Cosmetics.setBought('hat', WAL.hat === 1); Cosmetics.setBought('suit', WAL.suit === 1); Monsters.setOwned('stalker', WAL.stalker === 1); Monsters.setOwned('wendigo', WAL.wendigo === 1); Survivors.setOwned('cat', WAL.cat === 1); }
     function buyItem(id) {
       if (!canPay(id)) return false;
       const p = priceOf(id); for (const k in p) WAL[k] -= p[k];
@@ -4145,10 +4153,11 @@ window.PX_LOAD = (function () {
         if (term.sub === 0) {
           x.fillText('OWNED : ' + Cosmetics.list.filter(function (it) { return Cosmetics.owned(it.id); }).length, 16, 190);
           let n = 0;
+          const tight = Cosmetics.list.filter(function (it) { return Cosmetics.owned(it.id); }).length > 2;                 // (three rows are a little tighter)
           Cosmetics.list.forEach(function (it) {
             if (!Cosmetics.owned(it.id)) return;
             const on = Cosmetics.worn(it.id);
-            tabBtn(8, 204 + n * 48, 496, 42, it.name + '   ' + (on ? 'TAKE OFF' : 'WEAR'), on, 'wear_' + it.id, 15); n++;
+            tabBtn(8, tight ? 202 + n * 34 : 204 + n * 48, 496, tight ? 29 : 42, it.name + '   ' + (on ? 'TAKE OFF' : 'WEAR'), on, 'wear_' + it.id, 15); n++;
           });
           if (!n) x.fillText('NOTHING OWNED YET, BUY IN SHOP', 16, 220);
         } else if (term.sub === 2) {
@@ -4215,7 +4224,7 @@ window.PX_LOAD = (function () {
       term.mesh = plane(termT, WW, WH, -12.895, by, bz, Math.PI / 2, 0xf0f0f0);
     }
     /* ---- ATM (east wall, south of the mirror): shows how many NEUROCHIPS, CORE SHARDS and PEPPERMINTS you hold ---- */
-    const WAL = { chips: 0, shards: 0, pep: 0, xp: 0, lvl: 1, g: 0, cane: 0, hat: 0, stalker: 0, wendigo: 0, cat: 0 };            // g: 1 once the starting gift has been given                         // what the player holds (kept on this device)
+    const WAL = { chips: 0, shards: 0, pep: 0, xp: 0, lvl: 1, g: 0, cane: 0, hat: 0, suit: 0, stalker: 0, wendigo: 0, cat: 0 };            // g: 1 once the starting gift has been given                         // what the player holds (kept on this device)
     let walSeq = 0;                                                              // counts every save, so the newest copy wins when two copies differ
     function walGrant() { if (WAL.g < 1) { WAL.g = 1; WAL.chips += 250; WAL.shards += 3; saveWal(); } }     // everybody starts with 250 Neurochips and 3 Core Shards (once, also for a wallet saved before this)
     function walTake(o) { if (!o || !(o.seq >= walSeq)) return false; for (const k in WAL) if (isFinite(o[k]) && o[k] >= 0) WAL[k] = Math.floor(o[k]); walSeq = o.seq; syncOwned(); walGrant(); return true; }
@@ -4226,7 +4235,7 @@ window.PX_LOAD = (function () {
     function idb(fn) { try { const rq = indexedDB.open('protex', 1); rq.onupgradeneeded = function () { rq.result.createObjectStore('kv'); }; rq.onsuccess = function () { try { fn(rq.result); } catch (e) { /* ignore */ } }; } catch (e) { /* no storage */ } }
     function saveWal() {
       walSeq++;
-      const o = { chips: WAL.chips, shards: WAL.shards, pep: WAL.pep, xp: WAL.xp, lvl: WAL.lvl, g: WAL.g, cane: WAL.cane, hat: WAL.hat, stalker: WAL.stalker, wendigo: WAL.wendigo, cat: WAL.cat, seq: walSeq };
+      const o = { chips: WAL.chips, shards: WAL.shards, pep: WAL.pep, xp: WAL.xp, lvl: WAL.lvl, g: WAL.g, cane: WAL.cane, hat: WAL.hat, suit: WAL.suit, stalker: WAL.stalker, wendigo: WAL.wendigo, cat: WAL.cat, seq: walSeq };
       try { localStorage.setItem('protex_wallet', JSON.stringify(o)); } catch (e) { /* no storage */ }
       idb(function (db) { db.transaction('kv', 'readwrite').objectStore('kv').put(o, 'wallet'); });
     }
@@ -4408,7 +4417,7 @@ window.PX_LOAD = (function () {
         tubeMats.flick.color.setRGB(0.84 * f, 0.94 * f, 0.86 * f);
         const v = 0.93 + 0.07 * Math.sin(t * 100);
         tubeMats.steady.color.setRGB(0.84 * v, 0.94 * v, 0.86 * v);
-        showCane.rotation.y = t * 0.6; showHat.rotation.y = -t * 0.6;
+        showCane.rotation.y = t * 0.6; showHat.rotation.y = -t * 0.6; suitStand(t);
         if (t - lastTerm > 0.25) { lastTerm = t; drawTerm(t); drawDesk(t); drawPrices(); }
       }
     };
@@ -5356,7 +5365,80 @@ window.PX_LOAD = (function () {
       return { body: body, patch: patch };
     }
 
-    return { head: head, catHead: catHead, torso: torso, torsoFront: torsoFront, skullZ: skullZ, white: white, claw: claw, furMap: furMap, whiteMap: whiteMap, PAW_K: PAW_K,
+    /* ---- the black suit: one piece, jacket and tie together, cut to the egg-shaped body and made like the top hat: black felt, a red satin tie with gold pinstripes (the hat band), gold buttons, a gold tie bar and a gold hem line (the hat's buckle and rings) ---- */
+    let suitMt = null, suitTpl = null;
+    function suitMats() {
+      if (suitMt) return suitMt;
+      const cv = document.createElement('canvas'); cv.width = 64; cv.height = 64;
+      const x = cv.getContext('2d');
+      x.fillStyle = '#25252b'; x.fillRect(0, 0, 64, 64);
+      for (let i = 0; i < 420; i++) { const g = 30 + ((i * 53) % 34); x.fillStyle = 'rgba(' + g + ',' + g + ',' + (g + 6) + ',0.55)'; x.fillRect((i * 37) % 64, (i * 91) % 64, 1, 1); }
+      const felt = new THREE.CanvasTexture(cv); felt.wrapS = felt.wrapT = THREE.RepeatWrapping;
+      const feltArm = new THREE.CanvasTexture(cv); feltArm.wrapS = feltArm.wrapT = THREE.RepeatWrapping; feltArm.repeat.set(3, 3);          // (the sleeves are plain cylinders, so the weave is repeated by the texture itself)
+      const tv = document.createElement('canvas'); tv.width = 32; tv.height = 32;
+      const y = tv.getContext('2d');
+      y.fillStyle = '#a31d29'; y.fillRect(0, 0, 32, 32);
+      y.strokeStyle = 'rgba(224,179,65,0.95)'; y.lineWidth = 2.2;
+      for (let k = -32; k <= 32; k += 16) { y.beginPath(); y.moveTo(k, 0); y.lineTo(k + 32, 32); y.stroke(); }
+      const tie = new THREE.CanvasTexture(tv); tie.wrapS = tie.wrapT = THREE.RepeatWrapping;
+      const D = THREE.DoubleSide;
+      suitMt = {
+        felt: new THREE.MeshLambertMaterial({ map: felt, emissive: 0x15151b, side: D }),
+        feltArm: new THREE.MeshLambertMaterial({ map: feltArm, emissive: 0x15151b }),
+        satin: new THREE.MeshLambertMaterial({ color: 0x1b1b21, emissive: 0x0d0d11, side: D }),
+        shirt: new THREE.MeshLambertMaterial({ color: 0xefe9dc, emissive: 0x4a463c, side: D }),
+        tie: new THREE.MeshLambertMaterial({ map: tie, emissive: 0x3a080c, side: D }),
+        red: new THREE.MeshLambertMaterial({ color: 0xa31d29, emissive: 0x3a080c, side: D }),
+        gold: new THREE.MeshLambertMaterial({ color: 0xe0b341, emissive: 0x5a4210 })
+      };
+      return suitMt;
+    }
+    function sgrid(R, C, fn, uvf) {                                // a patch of the body surface: fn(s, w, out) gives the point at s (across) and w (down), both 0 to 1
+      const pos = [], uv = [], idx = [], p = new V3();
+      for (let j = 0; j <= R; j++) for (let i = 0; i <= C; i++) { fn(i / C, j / R, p); pos.push(p.x, p.y, p.z); const q = uvf ? uvf(i / C, j / R) : [i / C, j / R]; uv.push(q[0], q[1]); }
+      for (let j = 0; j < R; j++) for (let i = 0; i < C; i++) { const a = j * (C + 1) + i, b = a + C + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+      g.computeVertexNormals();
+      return g;
+    }
+    function buildSuit() {
+      const M = suitMats(), g = new THREE.Group(), q = new V3(), PI = Math.PI;
+      const put = function (geo, mat) { const m = new THREE.Mesh(geo, mat); g.add(m); return m; };
+      const gap = function (v) { return v >= 0.5 ? 0 : 0.58 * Math.pow(1 - v / 0.5, 0.85); };                       // half the angle of the open front: a V from the collar down to the top button
+      const lapW = function (v) { return 0.17 * Math.pow(Math.max(0, 1 - v / 0.5), 0.6) + 0.02; };
+      const ball = function (mat, sx, sy, sz, t, v, off) { const m = put(new THREE.SphereGeometry(1, 10, 8), mat); m.scale.set(sx, sy, sz); torsoPoint(t, v, off, q); m.position.copy(q); return m; };
+      // the jacket (black felt) with the V open at the front, and a gold line round the hem
+      put(sgrid(26, 44, function (s, w, o) { const v = 0.015 + w * 0.985, gg = gap(v); torsoPoint(PI + gg + s * (2 * PI - 2 * gg), v, 0.0085, o); }, function (s, w) { return [s * 3, w * 2.6]; }), M.felt);
+      put(sgrid(1, 44, function (s, w, o) { torsoPoint(PI + s * 2 * PI, 0.735 + w * 0.013, 0.0094, o); }), M.gold);
+      // the white shirt in the V, the collar round the neck and its two points
+      put(sgrid(10, 10, function (s, w, o) { const v = w * 0.5; torsoPoint(PI + (s * 2 - 1) * (gap(v) + 0.04), v, 0.0055, o); }), M.shirt);
+      put(sgrid(1, 26, function (s, w, o) { torsoPoint(PI + 0.4 + s * (2 * PI - 0.8), w * 0.035, 0.0118, o); }), M.shirt);
+      [-1, 1].forEach(function (sg) {
+        put(sgrid(5, 4, function (s, w, o) { torsoPoint(PI + sg * (0.22 + (s * 2 - 1) * 0.13 * (1 - w)), w * 0.12, 0.0124, o); }), M.shirt);
+        // the lapels: satin, along both edges of the V
+        put(sgrid(18, 4, function (s, w, o) { const v = 0.02 + w * 0.45; torsoPoint(PI + sg * (gap(v) + s * lapW(v)), v, 0.0128, o); }), M.satin);
+      });
+      // the tie: red satin with gold pinstripes, a knot under the collar and a gold bar across it
+      put(sgrid(28, 6, function (s, w, o) {
+        const v = 0.04 + w * 0.37; let hw;
+        if (v < 0.075) hw = 0.017 - (v - 0.04) / 0.035 * 0.005;
+        else if (v < 0.33) { const u = (v - 0.075) / 0.255; hw = 0.012 + 0.014 * u * u * (3 - 2 * u); }
+        else hw = 0.026 * Math.max(0, 1 - (v - 0.33) / 0.08);
+        const r = torsoR(v);
+        torsoPoint(PI + Math.asin(Math.min(0.98, hw * (s * 2 - 1) / r)), v, 0.0106, o);
+      }, function (s, w) { return [s, w * 6]; }), M.tie);
+      ball(M.tie, 0.021, 0.015, 0.013, PI, 0.05, 0.0124);
+      ball(M.gold, 0.0245, 0.0045, 0.0075, PI, 0.2, 0.0126);
+      // two gold buttons, a gold pin on the lapel and a red pocket square
+      ball(M.gold, 0.0075, 0.0075, 0.0045, PI, 0.54, 0.0112); ball(M.gold, 0.0075, 0.0075, 0.0045, PI, 0.65, 0.0112); ball(M.gold, 0.0075, 0.0075, 0.0045, PI, 0.77, 0.0112);
+      ball(M.gold, 0.006, 0.006, 0.004, PI + 0.5, 0.17, 0.0148);
+      put(sgrid(2, 2, function (s, w, o) { torsoPoint(PI - 0.8 + (s * 2 - 1) * 0.1, 0.285 + (w * 2 - 1) * 0.024, 0.0116, o); }), M.red);
+      return g;
+    }
+    function makeSuit() { if (!suitTpl) suitTpl = buildSuit(); return suitTpl.clone(); }
+
+    return { head: head, catHead: catHead, torso: torso, makeSuit: makeSuit, suitMats: suitMats, torsoFront: torsoFront, skullZ: skullZ, white: white, claw: claw, furMap: furMap, whiteMap: whiteMap, PAW_K: PAW_K,
       furMat: function (css) { const c = new THREE.Color(css); return new THREE.MeshLambertMaterial({ color: c, map: furMap.tex, emissive: c.clone().multiplyScalar(0.3) }); } };
   })();
 
@@ -7589,7 +7671,7 @@ window.PX_LOAD = (function () {
           let pl = null; for (let i = 0; i < net.players.length; i++) if (net.players[i].id === id) pl = net.players[i];
           if (!pl) return null;
           const v = e.buf[e.buf.length - 1].s[32], bits = Math.round((v - Math.floor(v)) * 100) & 71;
-          return { id: id, name: pl.name, bits: bits, cat: (bits & 4) !== 0, cane: (bits & 3) !== 0, hat: (bits & 64) !== 0, css: Survivors.cssOf(pl.fur) || ((bits & 4) ? Survivors.furOf('cat') : pl.color) };
+          return { id: id, name: pl.name, bits: bits, cat: (bits & 4) !== 0, cane: (bits & 3) !== 0, hat: (bits & 64) !== 0, suit: ((e.buf[e.buf.length - 1].s[29] | 0) & 524288) !== 0, css: Survivors.cssOf(pl.fur) || ((bits & 4) ? Survivors.furOf('cat') : pl.color) };
         },
         // is a wendigo wearing our body? (its newest pose says so: slot 31 = 9000 + our id, and it is in fox form)
         wearerOf: function (myId) {
@@ -7680,7 +7762,7 @@ window.PX_LOAD = (function () {
           });
           if (Possess.active()) { if (Possess.id()) wornIds.add(Possess.id()); else wornBots.add(Possess.bot()); }
           map.forEach(function (e) {                                   // a wendigo wearing a body looks like another player (slot 31 = 9000 + who): that player's fur, name tag, cat look and cane
-            const av = e.av; let id = 0, col = '', name = '', fr = 0, cfv = e.info ? e.info.fur : null, bi = -1;
+            const av = e.av; let id = 0, col = '', name = '', fr = 0, su = false, cfv = e.info ? e.info.fur : null, bi = -1;
             if (e.buf.length) { const s = e.buf[e.buf.length - 1].s, c = s[31] | 0; if (c > 9000 && c < 9100 && !((s[29] | 0) & 32)) id = c - 9000; else if (c >= 9100 && c < 9200 && !((s[29] | 0) & 32)) bi = c - 9100; }
             if (id) {
               let pl = null;
@@ -7688,13 +7770,13 @@ window.PX_LOAD = (function () {
               if (!pl) id = 0;
               else {
                 col = pl.color; name = pl.name; cfv = pl.fur;
-                if (id === net.id) fr = (CaneBling.code() + Survivors.code() + HatBling.code()) & 71;
-                else { const te = map.get(id); if (te && te.buf.length) { const v = te.buf[te.buf.length - 1].s[32]; fr = Math.round((v - Math.floor(v)) * 100) & 71; } }
+                if (id === net.id) { fr = (CaneBling.code() + Survivors.code() + HatBling.code()) & 71; su = SuitBling.code() !== 0; }
+                else { const te = map.get(id); if (te && te.buf.length) { const v = te.buf[te.buf.length - 1].s[32]; fr = Math.round((v - Math.floor(v)) * 100) & 71; su = ((te.buf[te.buf.length - 1].s[29] | 0) & 524288) !== 0; } }
               }
             }
             if (!id && bi >= 0) { const bl = Bots.look(bi); if (bl) { id = 9100 + bi; col = bl.color; name = bl.name; cfv = null; fr = 0; } }          // (wearing an NPC: its colour and its name)
             const pd = av.dis;
-            av.dis = id; av.disV = fr / 100; av.dc = id ? col : ''; av.cf = Survivors.cssOf(cfv);
+            av.dis = id; av.disV = fr / 100; av.disS = su; av.dc = id ? col : ''; av.cf = Survivors.cssOf(cfv);
             if (e.buf.length) {                                         // a wendigo takes a body (a red spray) and bursts out of it again (a big one)
               const ls = e.buf[e.buf.length - 1].s;
               if (!id && ((ls[29] | 0) & 32) && Monsters.wendigoOf(ls[32])) { av.wasWdg = true; if (pd) Possess.fx(av.head.position, true); }
@@ -7975,6 +8057,7 @@ window.PX_LOAD = (function () {
         carryRemote(av, Math.floor((s[32] | 0) / 1000), t);
         CaneBling.remote(av, av.dis ? av.disV : s[32]);
         HatBling.remote(av, av.dis ? av.disV : s[32]);
+        SuitBling.remote(av, av.dis ? av.disS : (fl & 524288) !== 0);
         MedkitBling.remote(av, av.dis ? 0 : s[32]);
         av.tag.position.set(s[0], s[1] + (headOff ? 0.12 : 0.36) * K, s[2]);
         const nSt = Math.min(5, ((fl & 512) ? 2 : 0) + ((fl & 1024) ? 2 : 0) + (headOff ? 3 : 0) + (av.speared && performance.now() / 1000 - av.speared < 0.5 ? 5 : 0));       // blood on the chest
@@ -8103,7 +8186,7 @@ window.PX_LOAD = (function () {
         flags |= 6;
       }
       for (const q of [10, 17]) if (!s[q + 3] && !s[q] && !s[q + 1] && !s[q + 2]) s[q + 3] = 1;   // a hand that is not tracked still sends a valid rotation
-      s[21] = bodyYaw; s[22] = bodyLean; s[29] = flags | Rip.flags() | Rip.pullFlag() | Grab.thrownFlag();   // (Rip: arms or head torn off, bleeding out; and which limb we are pulling: bits 13-14)
+      s[21] = bodyYaw; s[22] = bodyLean; s[29] = flags | Rip.flags() | Rip.pullFlag() | Grab.thrownFlag() | SuitBling.code();   // (Rip: arms or head torn off, bleeding out; and which limb we are pulling: bits 13-14)
       const gT = Grab.targetId();
       s[30] = Heal.id() || gT || Punch.targetId() || Grab.hitId(); s[31] = Heal.id() ? Heal.code() : (!gT && !Punch.targetId() && Grab.hitId()) ? 5000 + Grab.hitSeq() : ((gT && Rip.code() && Rip.id() === gT) ? Rip.code() : ((gT && Punch.targetId() === gT) ? 20000 : 0) + (gT ? Grab.hand() : Punch.hand()) + 2 * ((gT && Punch.targetId() !== gT) ? 0 : Punch.seq())); s[32] = Grab.throwSeq() + 1000 * Carry.code() + (CaneBling.code() + Survivors.code() + MedkitBling.code() + (Mon.mon ? Monsters.code() : 0) + HatBling.code()) / 100;   // (and the pieces we carry, above 1000) the monster's grab: which player is held, in which paw, and the number of the throw that is happening (0 = none)
       { const dg = Hall.disguiseId(), db = Hall.disguiseBot(); if (dg && !s[30]) { s[30] = dg; s[31] = 9000 + dg; } else if (db && !s[30]) s[31] = 9100 + db - 1; }       // (a wendigo wearing somebody else's body: a player, or an NPC)
@@ -11052,6 +11135,55 @@ window.PX_LOAD = (function () {
   })();
 
   /* =====================================================================
+     THE BLACK SUIT (a cosmetic, worn on the body; the tie is part of it)
+     Jacket and tie are one item. It covers the fox's (or cat's) body, so you see it on yourself when you look down, and other players see it on yours: bit 19 (524288)
+     of the flags in slot 29 of the pose, so the server is unchanged. A monster does not wear it. Blood stains on the chest are moved out over it.
+     ===================================================================== */
+  const SuitBling = (function () {
+    let suit = null, CG = null;
+    const sA = new THREE.Vector3(), sB = new THREE.Vector3(), sC = new THREE.Vector3();
+    function dress(u, on) {                                                        // the sleeves of an arm (u is the arm's userData): made the first time, then shown or hidden
+      if (on && !u.sl && u.upper && u.upper.parent) {
+        const M = FoxLook.suitMats(); if (!CG) CG = new THREE.CylinderGeometry(1, 1, 1, 14);
+        const mk = function (geo, mat) { const m = new THREE.Mesh(geo, mat); m.frustumCulled = false; u.upper.parent.add(m); return m; };
+        u.sl = [mk(limbGeo, M.feltArm), mk(limbGeo, M.feltArm), mk(ballGeo, M.feltArm), mk(ballGeo, M.feltArm), mk(CG, M.gold), mk(CG, M.shirt)];   // upper arm, forearm, shoulder, elbow, gold line, white cuff
+      }
+      u.suitOn = !!on;
+      if (u.sl) for (let i = 0; i < u.sl.length; i++) u.sl[i].visible = !!on;
+    }
+    function at(p, a, b, f) { return p.copy(a).addScaledVector(sC.copy(b).sub(a), f); }
+    function fit(u, a, e, w, K) {                                                  // lay the sleeves over the arm: from the shoulder to the wrist, ending in a white cuff with a gold line
+      const sl = u.sl; if (!sl) return;
+      placeLimb(sl[0], a, e, 0.062 * K * 1.13);
+      placeLimb(sl[1], e, at(sA, e, w, 0.92), 0.05 * K * 1.13);
+      sl[2].position.copy(a); sl[2].scale.setScalar(0.074 * K);
+      sl[3].position.copy(e); sl[3].scale.setScalar(0.057 * K);
+      at(sA, e, w, 0.885); at(sB, e, w, 0.905); placeLimb(sl[4], sA, sB, 0.0462 * K);
+      at(sA, e, w, 0.915); at(sB, e, w, 0.975); placeLimb(sl[5], sA, sB, 0.0432 * K);
+    }
+    function shift(list, on) {
+      for (let i = 0; i < list.length; i++) { const m = list[i]; if (m.userData.z0 === undefined) m.userData.z0 = m.position.z; m.position.z = m.userData.z0 - (on ? 0.012 : 0); }
+    }
+    return {
+      code: function () { return suit && !Mon.mon && Cosmetics.worn('suit') ? 524288 : 0; },
+      update: function () {
+        const want = Cosmetics.shown('suit') && !Mon.mon;
+        if (want && !suit) { suit = Cosmetics.makeSuit(); bodyG.add(suit); }
+        else if (!want && suit) { bodyG.remove(suit); suit = null; }
+        for (let i = 0; i < hands.length; i++) { const u = hands[i].arm.userData; if (!!u.suitOn !== want) dress(u, want); }
+      },
+      dress: dress, fit: fit,
+      remote: function (av, on) {                                                  // another player's avatar: on says whether its flags (or the body it wears) have the suit
+        if (!on || av.mon || !av.g.visible) { if (av.suit && av.suit.visible) { av.suit.visible = false; shift(av.stains, false); for (let i = 0; i < 2; i++) dress(av.hs[i].arm.userData, false); } return; }
+        if (!av.suit) { av.suit = Cosmetics.makeSuit(); av.body.add(av.suit); }
+        if (!av.suit.visible) av.suit.visible = true;
+        for (let i = 0; i < 2; i++) { const u = av.hs[i].arm.userData; if (!u.suitOn) dress(u, true); }
+        shift(av.stains, true);
+      }
+    };
+  })();
+
+  /* =====================================================================
      THE CAT'S MEDKIT (the cat's ability, on the key and button where the fox sprints)
      Press the ability (Q on a computer, Y on the left controller) as the cat and it pulls a medkit out into a free paw (the right paw first). It stays out until the
      button is pressed again, then it is put away (no timer and no cooldown). With a torn-off arm in the other paw, next to the fox that lost it, the button puts the arm back on instead (the arm is used up, the fox has it again and stops bleeding out). Other players see it in
@@ -12118,6 +12250,7 @@ function makeVote(env) {
       const on = !!u.bandOn && !u.stkMode; u.band.visible = on;
       if (on) { bandA.copy(e).sub(a); bandB.copy(a).addScaledVector(bandA, 0.02); bandC.copy(a).addScaledVector(bandA, 0.36); placeLimb(u.band, bandB, bandC, 0.062 * K * sf * 1.16); }
     }
+    if (u.suitOn && !u.stkMode && !u.wdgMode) SuitBling.fit(u, a, e, w, K * sf);
     if (u.stkMode) Stalker.fit(u, a, e, w, K, q); else if (u.wdgMode) Wendigo.fit(u, a, e, w, K);
   }
   function placeLimb(m, a, b, r) {
@@ -12227,7 +12360,7 @@ function makeVote(env) {
     }
     function look(on, lk) {
       Survivors.mimic(on ? { cat: lk.cat, css: lk.css } : null);
-      Cosmetics.mimic(on ? { cane: lk.cane, hat: lk.hat } : null);
+      Cosmetics.mimic(on ? { cane: lk.cane, hat: lk.hat, suit: lk.suit } : null);
     }
     function form(on) { possQuiet = true; try { setForm(on); } finally { possQuiet = false; } }
     function stop(boom) {                                              // the body is let go: a player is free where the wendigo stands (a bursting wendigo blows it apart: its own screen does that), an NPC drops there
@@ -13591,6 +13724,7 @@ function makeVote(env) {
       Carry.update(dt);
       CaneBling.update(dt);
       HatBling.update();
+      SuitBling.update();
       {                                                                                // daily quests: metres walked (a jump of more than 2 m in one frame is a lift ride or a teleport, not walking)
         const qd = Math.hypot(rig.position.x - qLast.x, rig.position.z - qLast.z);
         if (qLast.ok && qd < 2 && !Elevator.carrying) { qAcc += qd; if (qAcc >= 1) { Quests.add('walk', qAcc); qAcc = 0; } }

@@ -622,3 +622,11 @@ Everybody in a KILL THE NPCS round now sees the same NPCs in the same places.
 - The game keeps a random device id in the browser (`protex_dev`) and sends it with host, join and quick join; the server saves `name -> device id` in `names.json` (path set with `NAMES_FILE`). Clearing the browser data or a new headset makes a new device id, so that player can no longer use their old name. There are no accounts.
 - On a free Render server the disk is wiped on restart or redeploy, so `names.json` goes with it and every name is free again until a persistent disk is added.
 - `server.js` changed (name claims), `protex.html` sends the device id, `test_server.js` has new checks (75 in all). `names.json` is in `.gitignore`.
+
+## The black suit (v129)
+- A new cosmetic, **BLACK SUIT**, in the shop (COSMETICS tab, 150 Neurochips) with its own stand in the shop row, shown with the top hat and the candy cane. It is jacket and tie as **one item**: you buy it, try it on in the mirror, and wear or take it off in INVENTORY, COSMETICS like the others.
+- It is made to match the top hat: black felt (the same weave), a **red satin tie with gold pinstripes** (the hat band), a **gold tie bar, gold buttons, a gold lapel pin and a gold line round the waist** (the hat's buckle and rings), satin lapels, a white shirt and collar, and a red pocket square.
+- **It covers the whole torso**, from the collar to the bottom of the body, with the V open at the front for the shirt and the tie. **The sleeves cover the arms up to the wrist** and end in a white cuff with a gold line; the paw stays fur.
+- Other players see it too: bit 19 (524288) of the pose flags, so the server is unchanged. A monster does not wear it, a wendigo that takes a body wears it, and blood stains on the chest are moved out over the jacket.
+- What you buy is saved in the wallet (`suit`) with the other items. The price was not given, so it is 150 Neurochips like the top hat (one number, `PRICE.suit` and the cost in the cosmetics list). The Tobxz rule (everything free) applies to it.
+- The inventory list is a little tighter when all three cosmetics are owned, so it fits the screen.
