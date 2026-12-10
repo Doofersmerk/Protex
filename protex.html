@@ -4065,7 +4065,7 @@ window.PX_LOAD = (function () {
     // what each thing in the shop costs (the wallet holds whether you bought it). Tobxz pays nothing.
     const PRICE = { cane: { chips: 150, pep: 20 }, hat: { chips: 150 }, stalker: { shards: 15 }, wendigo: { shards: 25 }, cat: { shards: 5, chips: 50 } };
     const CUR = { chips: ['NEUROCHIPS', 'CHIPS'], shards: ['CORE SHARDS', 'SHARDS'], pep: ['PEPPERMINTS', 'PEPPERMINTS'] };
-    function isTobxz() { try { return String(MP.ui.name || '').trim().toLowerCase() === 'tobxz'; } catch (e) { return false; } }
+    function isTobxz() { try { return String((MP.net.id && MP.net.code) ? MP.net.name : MP.ui.name).trim().toLowerCase() === 'tobxz'; } catch (e) { return false; } }          // (in a game it is the name the server gave: it is never given twice)
     function priceOf(id) { return isTobxz() ? {} : (PRICE[id] || {}); }
     function missing(id) { const p = priceOf(id); for (const k in p) if (!(WAL[k] >= p[k])) return k; return ''; }
     function canPay(id) { return id in PRICE && !WAL[id] && !missing(id); }
@@ -7377,7 +7377,7 @@ window.PX_LOAD = (function () {
           break;
         }
         case 'joined':
-          net.id = m.id; net.token = m.token; net.code = m.code; net.slot = m.slot; net.color = m.color; net.wantRoom = true; net.tries = 0; net.furSent = undefined;
+          net.id = m.id; net.name = m.name || ''; net.token = m.token; net.code = m.code; net.slot = m.slot; net.color = m.color; net.wantRoom = true; net.tries = 0; net.furSent = undefined;
           try { Voice.start(); } catch (err) { /* voice is optional */ }
           try { sessionStorage.setItem('protex_token', m.token); } catch (e) { /* ignore */ }
           ui.mode = 'menu'; setMsg('', ''); dirty();

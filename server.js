@@ -164,6 +164,8 @@ function broadcast(room, obj, exceptId) {
   room.players.forEach(function (p) { if (p.conn && p.id !== exceptId) p.conn.send(s); });
 }
 function sendRoom(room) { broadcast(room, roomInfo(room)); }
+// names are unique across the whole server (not just a room), compared without caring about capitals: there is only ever one Tobxz
+function nameTaken(nm) { const l = String(nm).toLowerCase(); let d = false; rooms.forEach(function (rm) { rm.players.forEach(function (q) { if (q.name.toLowerCase() === l) d = true; }); }); return d; }
 function err(conn, code, msg) { conn.send({ t: 'err', code: code, msg: msg }); }
 
 function freeSlot(room) {
@@ -560,6 +562,7 @@ function handle(conn, text) {
       if (p) return err(conn, 'ALREADY_IN_ROOM', 'Leave your current room first.');
       const name = cleanName(m.name);
       if (!name) return err(conn, 'BAD_NAME', 'Pick a name (letters, numbers, space, - or _).');
+      if (nameTaken(name)) return err(conn, 'NAME_TAKEN', 'Somebody is already playing with that name. Pick another.');
       if (rooms.size >= MAX_ROOMS) return err(conn, 'SERVER_FULL', 'The server is full. Try again later.');
       const code = makeCode();
       if (!code) return err(conn, 'SERVER_FULL', 'Could not make a room code.');
@@ -574,6 +577,8 @@ function handle(conn, text) {
     case 'quick': {                                            // QUICK JOIN: the room with the most people in it that still has space; a new room when nobody is here
       if (p) return err(conn, 'ALREADY_IN_ROOM', 'Leave your current room first.');
       let name = cleanName(m.name) || ('Fox' + (10 + Math.floor(Math.random() * 90)));
+      for (let i = 0; nameTaken(name) && i < 50; i++) name = name.slice(0, 10) + (10 + Math.floor(Math.random() * 90));      // (the name is taken somewhere on the server: two digits are added)
+      if (nameTaken(name)) return err(conn, 'NAME_TAKEN', 'Somebody is already playing with that name. Pick another.');
       let best = null, bestN = 0;
       rooms.forEach(function (rm) {
         let n = 0; rm.players.forEach(function (q) { if (q.conn) n++; });
@@ -588,10 +593,6 @@ function handle(conn, text) {
         room.vote = voteNew(room);
         rooms.set(code, room);
         fresh = true;
-      } else {                                                 // somebody here already has this name: add two digits
-        const taken = function (nm) { let d = false; room.players.forEach(function (q) { if (q.name.toLowerCase() === nm.toLowerCase()) d = true; }); return d; };
-        for (let i = 0; taken(name) && i < 50; i++) name = name.slice(0, 10) + (10 + Math.floor(Math.random() * 90));
-        if (taken(name)) return err(conn, 'NAME_TAKEN', 'Someone in that room already uses that name.');
       }
       const np = addPlayer(room, conn, name);
       if (fresh) room.hostId = np.id;
@@ -607,10 +608,7 @@ function handle(conn, text) {
       const room = rooms.get(code);
       if (!room) return err(conn, 'ROOM_NOT_FOUND', 'No room with code ' + (code || '????') + '.');
       if (room.players.size >= MAX_PLAYERS) return err(conn, 'ROOM_FULL', 'That room is full.');
-      const lower = name.toLowerCase();
-      let dup = false;
-      room.players.forEach(function (q) { if (q.name.toLowerCase() === lower) dup = true; });
-      if (dup) return err(conn, 'NAME_TAKEN', 'Someone in that room already uses that name.');
+      if (nameTaken(name)) return err(conn, 'NAME_TAKEN', 'Somebody is already playing with that name. Pick another.');
       const np = addPlayer(room, conn, name);
       welcome(np);
       broadcast(room, { t: 'ev', k: 'join', name: np.name }, np.id);

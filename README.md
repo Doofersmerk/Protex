@@ -610,3 +610,8 @@ Everybody in a KILL THE NPCS round now sees the same NPCs in the same places.
 - What you buy is saved in the wallet with the cane and the hat (both device copies). A stalker, wendigo or cat picked before this change is not yours until bought: you start as the monster and the fox.
 - **A player whose callsign is Tobxz pays nothing**: everything shows FREE and the BUY button takes nothing. (The callsign is read when buying, and it is a name a player types, so anyone can type it.)
 - Fur colour stays free for everybody, as it was.
+
+## Names are unique on the whole server (v127)
+- A callsign can only be used by one player at a time on the whole server, in any room, with capitals ignored (so there is only one Tobxz). Hosting or joining a room under a name somebody already has is refused with "Somebody is already playing with that name. Pick another." QUICK JOIN does not refuse: it adds two digits to the name (Tobxz becomes Tobxz42).
+- A player who is in a game gets the free prices of Tobxz only if the server gave them the name Tobxz. A seat held for a player who dropped keeps its name until it is given up, so nobody can take it meanwhile. Outside a game (alone) there is no server to check, so the name typed is used. Nothing stops somebody taking the name Tobxz when that player is not online.
+- `server.js` changed (the name check); `test_server.js` has two new checks (66 in all).

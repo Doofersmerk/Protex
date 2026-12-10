@@ -38,6 +38,14 @@ const st = (x, y, z, extra) => { const a = new Array(33).fill(0); a[0] = x; a[1]
   ok(j && /^[A-HJ-NP-Z2-9]{4}$/.test(j.code), 'host gets a server-made 4 character room code: ' + (j && j.code));
   const code = j.code;
   ok(A.last('room').host === j.id && A.last('room').players.length === 1, 'host is listed as host, 1 player');
+  {                                                        // a name is only ever used once on the whole server (capitals do not matter), in this room or in another
+    const E = client('ECHO'); await E.open;
+    E.send({ t: 'host', name: 'alpha' }); await sleep(120);
+    ok(E.last('err') && E.last('err').code === 'NAME_TAKEN' && !E.last('joined'), 'hosting a room under a name that is taken in another room is refused');
+    E.clear(); E.send({ t: 'join', name: 'Alpha', code: code }); await sleep(120);
+    ok(E.last('err') && E.last('err').code === 'NAME_TAKEN' && !E.last('joined'), 'joining a room under a name somebody already has is refused');
+    E.ws.close(); await sleep(100);
+  }
 
   B.send({ t: 'join', name: 'BRAVO', code: 'ZZZZ' }); await sleep(100);
   ok(B.last('err') && B.last('err').code === 'ROOM_NOT_FOUND', 'wrong code is refused (ROOM_NOT_FOUND)');
