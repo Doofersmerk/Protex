@@ -496,3 +496,6 @@ Everybody in a KILL THE NPCS round now sees the same NPCs in the same places.
 - The ATM is built from a few merged meshes instead of about fifty, which cuts the shop's draw cost a lot. The mirror is drawn once for both eyes in the headset (the left eye's picture is shown to both), at its full size, with a shorter view distance (40 m, which only drops things too far to matter).
 - A paw resting on the ground no longer buzzes the controller over and over: the touch buzz fires at most once every 0.4 s per hand.
 - Inside the shop room the lobby and the hall above it are left out of the frame (and out of the mirror's), because the ceiling hides them; the two lobby lamps still light the shop, and the lift shaft and the room's edges still draw everything, so nothing looks different. The mirror view goes from about 395 to 277 draw calls.
+
+## Candy cane price (v103)
+- The candy cane now costs 200 Neurochips (the plate over its bay says so). Touch it on the SKINS terminal's first tab to buy it once; it is then yours to WEAR or TAKE OFF for free, and buying it wears it. Not enough Neurochips shows a short message and takes nothing. Owning it is saved with the wallet (both device copies). A cane worn from the free days is not worn until bought.

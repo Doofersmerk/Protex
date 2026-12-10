@@ -452,8 +452,9 @@ window.PX_LOAD = (function () {
 
   /* ---- cosmetics: things a fox can wear. The free ones are owned from the start; what is worn is saved in this browser. ---- */
   const Cosmetics = (function () {
-    const LIST = [{ id: 'cane', name: 'CANDY CANE', cost: 0 }];
-    const worn = {};
+    const LIST = [{ id: 'cane', name: 'CANDY CANE', cost: 200 }];                // cost in Neurochips; 0 would be free
+    const worn = {}, bought = {};
+    let till = null;                                                              // set by the shop: { can(cost), pay(cost) } on the wallet
     LIST.forEach(function (it) { worn[it.id] = false; });
     try {
       const o = JSON.parse(localStorage.getItem('protex_cosmetics') || '{}') || {};
@@ -490,9 +491,17 @@ window.PX_LOAD = (function () {
     }
     return {
       list: LIST,
-      owned: function (id) { for (let i = 0; i < LIST.length; i++) if (LIST[i].id === id) return LIST[i].cost === 0; return false; },
-      worn: function (id) { return !!worn[id]; },
+      owned: function (id) { for (let i = 0; i < LIST.length; i++) if (LIST[i].id === id) return LIST[i].cost === 0 || !!bought[id]; return false; },
+      worn: function (id) { return !!worn[id] && this.owned(id); },
       toggle: function (id) { if (!this.owned(id)) return; worn[id] = !worn[id]; save(); },
+      afford: function (id) { for (let i = 0; i < LIST.length; i++) if (LIST[i].id === id) return !!till && till.can(LIST[i].cost); return false; },
+      buy: function (id) {                                                        // true when bought now (the Neurochips are taken from the wallet)
+        if (this.owned(id)) return false;
+        for (let i = 0; i < LIST.length; i++) if (LIST[i].id === id) { if (!till || !till.pay(LIST[i].cost)) return false; bought[id] = true; worn[id] = true; save(); return true; }
+        return false;
+      },
+      setBought: function (id, v) { bought[id] = !!v; },                          // the wallet says what is owned
+      setTill: function (t) { till = t; },
       makeCane: makeCane
     };
   })();
@@ -3549,7 +3558,7 @@ window.PX_LOAD = (function () {
   /* ---------------------------------------------------------------------
      SECTION: SHOP  (B1, one floor below the lobby). Reached by the lift. It has the computer nook,
      two display bays (an empty one for a top hat, and the candy cane), an "items" floor, and a mirror.
-     There is no currency yet; the candy cane is free.
+     The candy cane costs 200 Neurochips.
      --------------------------------------------------------------------- */
   Facility.register('shop', function (c) {
     const SY = SHOP_Y, WH = 3.6, Y1 = SY + WH;
@@ -3716,7 +3725,7 @@ window.PX_LOAD = (function () {
 
     /* ---- two display bays along the north wall: a top hat (not made yet) and the candy cane ---- */
     const coneMat = new THREE.MeshBasicMaterial({ color: 0xf2e8c8, transparent: true, opacity: 0.05, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
-    [[-10.5, 'TOP HAT', null], [-7.5, 'CANDY CANE', 'FREE']].forEach(function (b) {
+    [[-10.5, 'TOP HAT', null], [-7.5, 'CANDY CANE', '200 NEUROCHIPS']].forEach(function (b) {
       const bx = b[0];
       colorBox(0x1c2224, bx, SY + 1.7, -5.46, 2.3, 2.6, 0.08, false);                          // dark backing panel
       colorBox(0x8c7418, bx, SY + 3.0, -5.42, 2.4, 0.08, 0.12, false);                         // amber frame
@@ -3887,11 +3896,12 @@ window.PX_LOAD = (function () {
         x.font = '400 15px ' + FONT_M; x.fillStyle = '#2aa352'; x.fillText(SUBS[term.sub][1], 16, 158);
         x.fillStyle = '#39d46a'; x.font = '400 19px ' + FONT_M;
         if (term.sub === 0) {
-          x.fillText('OWNED : ' + Cosmetics.list.length, 16, 190);
+          x.fillText('OWNED : ' + Cosmetics.list.filter(function (it) { return Cosmetics.owned(it.id); }).length, 16, 190);
           Cosmetics.list.forEach(function (it, i) {
-            const on = Cosmetics.worn(it.id);
-            tabBtn(8, 204 + i * 48, 496, 42, it.name + '   FREE   ' + (on ? 'TAKE OFF' : 'WEAR'), on, 'wear_' + it.id, 15);
+            const on = Cosmetics.worn(it.id), own = Cosmetics.owned(it.id);
+            tabBtn(8, 204 + i * 48, 496, 42, own ? it.name + '   OWNED   ' + (on ? 'TAKE OFF' : 'WEAR') : it.name + '   ' + it.cost + ' NEUROCHIPS   BUY', on, 'wear_' + it.id, 15);
           });
+          if (performance.now() - (term.noFunds || -1e9) < 2500) { x.fillStyle = '#ff6a52'; x.fillText('NOT ENOUGH NEUROCHIPS', 16, 204 + Cosmetics.list.length * 48 + 22); }
         } else if (term.sub === 2) {
           x.fillText('OWNED : ' + Monsters.list.length, 16, 190);
           Monsters.list.forEach(function (it, i) {
@@ -3933,7 +3943,7 @@ window.PX_LOAD = (function () {
     term.press = function (id) {                                                 // a tab was touched
       if (id === 'tab0') term.tab = 0; else if (id === 'tab1') term.tab = 1;
       else if (id.indexOf('sub') === 0) term.sub = +id.slice(3) | 0;
-      else if (id.indexOf('wear_') === 0) Cosmetics.toggle(id.slice(5));
+      else if (id.indexOf('wear_') === 0) { const cid = id.slice(5); if (Cosmetics.owned(cid)) Cosmetics.toggle(cid); else if (!Cosmetics.buy(cid)) term.noFunds = performance.now(); }
       else if (id.indexOf('pick_') === 0) Survivors.select(id.slice(5));
       else if (id === 'skin0' || id === 'skin1') term.skin = +id[4];
       else if (id === 'frdef') Survivors.resetFur();
@@ -3950,17 +3960,18 @@ window.PX_LOAD = (function () {
       term.mesh = plane(termT, WW, WH, -2.105, by, bz, -Math.PI / 2, 0xf0f0f0);
     }
     /* ---- ATM (east wall, south of the mirror): shows how many NEUROCHIPS, CORE SHARDS and PEPPERMINTS you hold ---- */
-    const WAL = { chips: 0, shards: 0, pep: 0, xp: 0, lvl: 1, g: 0 };            // g: 1 once the starting gift has been given                         // what the player holds (kept on this device)
+    const WAL = { chips: 0, shards: 0, pep: 0, xp: 0, lvl: 1, g: 0, cane: 0 };            // g: 1 once the starting gift has been given                         // what the player holds (kept on this device)
     let walSeq = 0;                                                              // counts every save, so the newest copy wins when two copies differ
     function walGrant() { if (WAL.g < 1) { WAL.g = 1; WAL.chips += 250; WAL.shards += 3; saveWal(); } }     // everybody starts with 250 Neurochips and 3 Core Shards (once, also for a wallet saved before this)
-    function walTake(o) { if (!o || !(o.seq >= walSeq)) return false; for (const k in WAL) if (isFinite(o[k]) && o[k] >= 0) WAL[k] = Math.floor(o[k]); walSeq = o.seq; walGrant(); return true; }
+    function walTake(o) { if (!o || !(o.seq >= walSeq)) return false; for (const k in WAL) if (isFinite(o[k]) && o[k] >= 0) WAL[k] = Math.floor(o[k]); walSeq = o.seq; Cosmetics.setBought('cane', WAL.cane === 1); walGrant(); return true; }
     try { walTake(JSON.parse(localStorage.getItem('protex_wallet') || 'null')); } catch (e) { /* no storage */ }
     walGrant();
+    Cosmetics.setTill({ can: function (n) { return WAL.chips >= n; }, pay: function (n) { if (WAL.chips < n) return false; WAL.chips -= n; WAL.cane = 1; saveWal(); try { drawVend(0); } catch (e) { /* not drawn yet */ } return true; } });
     // a second copy in IndexedDB (it survives where localStorage is cleared), and a request that the browser keeps this site's data
     function idb(fn) { try { const rq = indexedDB.open('protex', 1); rq.onupgradeneeded = function () { rq.result.createObjectStore('kv'); }; rq.onsuccess = function () { try { fn(rq.result); } catch (e) { /* ignore */ } }; } catch (e) { /* no storage */ } }
     function saveWal() {
       walSeq++;
-      const o = { chips: WAL.chips, shards: WAL.shards, pep: WAL.pep, xp: WAL.xp, lvl: WAL.lvl, g: WAL.g, seq: walSeq };
+      const o = { chips: WAL.chips, shards: WAL.shards, pep: WAL.pep, xp: WAL.xp, lvl: WAL.lvl, g: WAL.g, cane: WAL.cane, seq: walSeq };
       try { localStorage.setItem('protex_wallet', JSON.stringify(o)); } catch (e) { /* no storage */ }
       idb(function (db) { db.transaction('kv', 'readwrite').objectStore('kv').put(o, 'wallet'); });
     }
