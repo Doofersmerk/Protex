@@ -8703,19 +8703,26 @@ window.PX_LOAD = (function () {
     pieces.push({ x0: BX1 - 0.5, x1: BX1, z0: BZ - 1.62 - 2.1, z1: BZ - 1.43 });
     pieces.push({ x0: BX1 - 0.5, x1: BX1, z0: BZ + 1.43, z1: BZ + 1.62 + 2.1 });
 
-    // ---- the casino goes in the closed room with the fewest walls and pillars through it. What crosses that room is taken out (a wall is cut back to the room's own wall), and the dark zones keep away from it
+    // ---- the casino: a skinny room, 5 m across and 15.7 m long, with a doorway in one short wall. It goes where the fewest walls and pillars have to be taken out for it, 3 m from the other rooms, the pitfalls hall and
+    // the lift bay and 8 m from the arrival point. What crosses it is taken out (a wall is cut back to the casino's own wall), and the dark zones keep away from it.
     let cas = null;
     {
+      const CW = 5, CL = 4 * CS - T;
+      const near = function (x0, x1, z0, z1, r, m) { return x1 + m > r.x0 && x0 - m < r.x1 && z1 + m > r.z0 && z0 - m < r.z1; };
+      const roomRects = ROOMS.map(function (r) { return { x0: X0 + r[0] * CS, x1: X0 + (r[0] + r[2]) * CS, z0: Z0 + r[1] * CS, z1: Z0 + (r[1] + r[3]) * CS }; });
       let best = 1e9;
-      ROOMS.forEach(function (r) {
-        const x0 = X0 + r[0] * CS + T / 2, x1 = X0 + (r[0] + r[2]) * CS - T / 2, z0 = Z0 + r[1] * CS + T / 2, z1 = Z0 + (r[1] + r[3]) * CS - T / 2;     // the inside of the room
-        const hit = function (b) { return b.x1 > x0 + 0.15 && b.x0 < x1 - 0.15 && b.z1 > z0 + 0.15 && b.z0 < z1 - 0.15; };
-        const sc = pieces.filter(hit).length * 10 + pillars.filter(hit).length - (x1 - x0) * (z1 - z0) / 100;
-        if (sc < best) { best = sc; cas = { x0: x0, x1: x1, z0: z0, z1: z1, side: r[4], hit: hit }; }
-      });
+      for (let i = 1; i <= NX - 3; i++) for (let j = 1; j <= NZ - 5; j++) {
+        const x0 = X0 + i * CS + T / 2, x1 = x0 + CW, z0 = Z0 + j * CS + T / 2, z1 = z0 + CL;
+        if (roomRects.some(function (r) { return near(x0 - T, x1 + T, z0 - T, z1 + T, r, 3); }) || near(x0 - T, x1 + T, z0 - T, z1 + T, HR, 3) || near(x0 - T, x1 + T, z0 - T, z1 + T, ALC, 3)) continue;
+        const dsp = Math.hypot(Math.max(x0 - sp.x, 0, sp.x - x1), Math.max(z0 - sp.z, 0, sp.z - z1));
+        if (dsp < 8) continue;
+        const hit = function (b, m) { return b.x1 > x0 - m && b.x0 < x1 + m && b.z1 > z0 - m && b.z0 < z1 + m; };
+        const sc = pieces.filter(function (b) { return hit(b, 0.15); }).length * 10 + pillars.filter(function (b) { return hit(b, 0.6); }).length + dsp * 0.02;
+        if (sc < best) { best = sc; cas = { x0: x0, x1: x1, z0: z0, z1: z1, side: sp.z > (z0 + z1) / 2 ? 's' : 'n', hit: hit }; }
+      }
       const kept = [];
       pieces.forEach(function (b) {
-        if (!cas.hit(b)) { kept.push(b); return; }
+        if (!cas.hit(b, 0.15)) { kept.push(b); return; }
         if (b.x1 - b.x0 >= b.z1 - b.z0) {
           if (b.x0 < cas.x0 - 0.16) kept.push({ x0: b.x0, x1: cas.x0 - 0.15, z0: b.z0, z1: b.z1 });
           if (b.x1 > cas.x1 + 0.16) kept.push({ x0: cas.x1 + 0.15, x1: b.x1, z0: b.z0, z1: b.z1 });
@@ -8725,7 +8732,14 @@ window.PX_LOAD = (function () {
         }
       });
       pieces.length = 0; kept.forEach(function (b) { pieces.push(b); });
-      for (let i = pillars.length - 1; i >= 0; i--) if (cas.hit(pillars[i])) pillars.splice(i, 1);
+      for (let i = pillars.length - 1; i >= 0; i--) if (cas.hit(pillars[i], 0.6)) pillars.splice(i, 1);
+      // its walls: two long ones, and two short ones (the corners belong to these), one with a 3 m doorway in the middle
+      const zc = (cas.z0 + cas.z1) / 2, xm = (cas.x0 + cas.x1) / 2, ex0 = cas.x0 - T, ex1 = cas.x1 + T;
+      piece(cas.x0 - T / 2, zc, cas.z1 - cas.z0, false, false); piece(cas.x1 + T / 2, zc, cas.z1 - cas.z0, false, false);
+      [[cas.z0 - T / 2, cas.side === 'n'], [cas.z1 + T / 2, cas.side === 's']].forEach(function (r) {
+        if (!r[1]) { piece(xm, r[0], ex1 - ex0, true, false); return; }
+        piece((ex0 + xm - 1.5) / 2, r[0], xm - 1.5 - ex0, true, false); piece((xm + 1.5 + ex1) / 2, r[0], ex1 - xm - 1.5, true, false);
+      });
     }
     const inCas = function (x, z, m) { return x > cas.x0 - m && x < cas.x1 + m && z > cas.z0 - m && z < cas.z1 + m; };
 
@@ -8861,38 +8875,35 @@ window.PX_LOAD = (function () {
       root.add(new THREE.Mesh(cg, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })));
       chairCount = placed.length; chairList = placed;
     }
-    // ---- the casino: a bar with a bottle shelf behind it and stools in front, and two card tables, in the room that was cleared for it (everything is a plain box or cylinder, merged into one mesh)
+    // ---- the casino's furniture, as in the picture: a bar along one long wall with a bottle shelf behind it and chrome stools in front, and a long oval card table nearer the door (all plain boxes and cylinders, merged into one mesh)
     {
-      const dd = { s: [0, 1], n: [0, -1], e: [1, 0], w: [-1, 0] }[cas.side], yaw = Math.atan2(dd[0], dd[1]), alongZ = dd[1] !== 0;
-      const depth = alongZ ? cas.z1 - cas.z0 : cas.x1 - cas.x0, wid = alongZ ? cas.x1 - cas.x0 : cas.z1 - cas.z0;
-      const bcx = (cas.x0 + cas.x1) / 2 - dd[0] * depth / 2, bcz = (cas.z0 + cas.z1) / 2 - dd[1] * depth / 2;      // the middle of the back wall, the one across from the doorway
-      const ux = Math.cos(yaw), uz = -Math.sin(yaw);
-      const wx = function (u, w) { return bcx + ux * u + dd[0] * w; }, wz = function (u, w) { return bcz + uz * u + dd[1] * w; };      // (u along the back wall, w out from it) -> the maze
-      const P = { pos: [], col: [], idx: [] };
+      const sgn = cas.side === 's' ? 1 : -1, len = cas.z1 - cas.z0, TB = 10, TT = 3.8;                                   // TB: how far from the doorway the middle of the bar is; TT: the same for the table
+      const bcx = cas.x0, bcz = cas.side === 's' ? cas.z1 - TB : cas.z0 + TB, yaw = Math.PI / 2;                          // the frame: u runs along the wall (towards -z), w runs out from the bar wall (towards +x)
+      const wx = function (u, w) { return bcx + w; }, wz = function (u, w) { return bcz - u; };
+      const P = { pos: [], col: [] };
       const gBox = new THREE.BoxGeometry(1, 1, 1), gCyl = new THREE.CylinderGeometry(1, 1, 1, 16), gBot = new THREE.CylinderGeometry(1, 1, 1, 8), gTor = new THREE.TorusGeometry(1, 0.09, 6, 18);
       const E3 = new THREE.Euler(), QY = new THREE.Quaternion(), SV = new V3(), PV = new V3(), pv = new V3(), pn = new V3(), pc = new THREE.Color(), LDp = new V3(0.35, 0.85, 0.4).normalize();
       function mat(u, w, y, ry, sx, sy, sz, rz) { PV.set(wx(u, w), y, wz(u, w)); E3.set(0, yaw + (ry || 0), rz || 0, 'YXZ'); QY.setFromEuler(E3); SV.set(sx, sy, sz); return new THREE.Matrix4().compose(PV, QY, SV); }
       function add(geo, m, hex) {
-        const p = geo.attributes.position, n = geo.attributes.normal, ix = geo.index, base = P.pos.length / 3; pc.setHex(hex);
-        for (let i = 0; i < p.count; i++) {
-          pv.set(p.getX(i), p.getY(i), p.getZ(i)).applyMatrix4(m); pn.set(n.getX(i), n.getY(i), n.getZ(i)).transformDirection(m);
+        const p = geo.attributes.position, n = geo.attributes.normal, ix = geo.index, cnt = ix ? ix.count : p.count; pc.setHex(hex);
+        for (let i = 0; i < cnt; i++) {
+          const k = ix ? ix.getX(i) : i;
+          pv.set(p.getX(k), p.getY(k), p.getZ(k)).applyMatrix4(m); pn.set(n.getX(k), n.getY(k), n.getZ(k)).transformDirection(m);
           const sh = pn.y < -0.3 ? 0.5 : 0.58 + 0.42 * Math.max(0, pn.dot(LDp));
           P.pos.push(pv.x, pv.y, pv.z); P.col.push(pc.r * sh, pc.g * sh * 0.98, pc.b * sh * 0.9);
         }
-        for (let i = 0; i < ix.count; i++) P.idx.push(base + ix.getX(i));
       }
       const box = function (u, w, y, sx, sy, sz, hex, ry) { add(gBox, mat(u, w, y, ry, sx, sy, sz), hex); };            // y is the box's middle
       const cyl = function (u, w, y, rx, h, rz, hex, ry) { add(gCyl, mat(u, w, y, ry, rx, h, rz), hex); };             // rx and rz are radii
-      const rod = function (u, w, y, r, len, hex) { add(gCyl, mat(u, w, y, 0, r, len, r, Math.PI / 2), hex); };         // a rod lying along the back wall
+      const rod = function (u, w, y, r, ln, hex) { add(gCyl, mat(u, w, y, 0, r, ln, r, Math.PI / 2), hex); };          // a rod lying along the wall
       function solid(u, w, y0, sx, sy, sz, ry) {                                                                       // a collision box standing on y0, turned as the thing is
         const th = yaw + (ry || 0), c = Math.abs(Math.cos(th)), s = Math.abs(Math.sin(th));
         sol(wx(u, w), y0 + sy / 2, wz(u, w), c * sx + s * sz, sy, s * sx + c * sz);
       }
-      const L = Math.min(Math.floor((wid - 4) * 2) / 2, 6.5), nSt = Math.max(4, Math.min(6, Math.floor(L / 1.0)));
-      const CHR = 0xc8ccd0, WOOD = 0xa8682c, DARK = 0x2c1a10;
+      const L = 7, nSt = 6, CHR = 0xc8ccd0, WOOD = 0xa8682c, DARK = 0x2c1a10;
       // the back of the bar: a dark wood wall unit with a low cabinet and three shelves of bottles
       box(0, 0.05, 1.1, L + 0.4, 2.2, 0.08, 0x3e2414);
-      box(0, 0.4, 0.45, L, 0.9, 0.5, 0x3a2214); box(0, 0.4, 0.93, L + 0.04, 0.05, 0.56, 0x7c4c26);
+      box(0, 0.4, 0.45, L, 0.9, 0.5, 0x3a2214); box(0, 0.43, 0.93, L + 0.04, 0.05, 0.56, 0x7c4c26);
       const BC = [0x7a4a14, 0x2a5a30, 0xa8b4a8, 0x5a1e20, 0x3a4a78, 0x8a6a22, 0xb8a050];
       for (let k = 0; k < 3; k++) {
         const sy = 1.28 + k * 0.38; box(0, 0.19, sy, L, 0.035, 0.28, 0x74502c);
@@ -8903,43 +8914,46 @@ window.PX_LOAD = (function () {
       }
       solid(0, 0.3, 0, L + 0.4, 2.2, 0.6);
       // the counter, with a foot rail, and the stools in front of it (both ends are open, so you can walk round to the back)
-      box(0, 1.8, 0.52, L, 1.04, 0.5, DARK); box(0, 1.9, 1.07, L + 0.1, 0.06, 0.74, WOOD); box(0, 2.05, 0.8, L, 0.03, 0.02, 0xb89a48);
-      rod(0, 2.2, 0.22, 0.022, L, CHR); for (let k = 0; k < 3; k++) cyl(-L / 2 + 0.3 + k * (L - 0.6) / 2, 2.2, 0.11, 0.018, 0.22, 0.018, CHR);
-      solid(0, 1.88, 0, L + 0.1, 1.1, 0.82);
+      box(0, 1.65, 0.52, L, 1.04, 0.5, DARK); box(0, 1.7, 1.07, L + 0.1, 0.06, 0.75, WOOD); box(0, 1.905, 0.8, L, 0.03, 0.02, 0xb89a48);
+      rod(0, 2.15, 0.22, 0.022, L, CHR); for (let k = 0; k < 3; k++) cyl(-L / 2 + 0.3 + k * (L - 0.6) / 2, 2.15, 0.11, 0.018, 0.22, 0.018, CHR);
+      solid(0, 1.7, 0, L + 0.1, 1.1, 0.8);
       for (let i = 0; i < nSt; i++) {
-        const u = -L / 2 + 0.5 + i * (L - 1) / (nSt - 1), w = 2.75;
+        const u = -L / 2 + 0.5 + i * (L - 1) / (nSt - 1), w = 2.6;
         cyl(u, w, 0.015, 0.2, 0.03, 0.2, CHR); cyl(u, w, 0.36, 0.025, 0.7, 0.025, CHR);
         add(gTor, mat(u, w, 0.3, 0, 0.16, 0.16, 0.16).multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2)), CHR);
         cyl(u, w, 0.72, 0.18, 0.07, 0.18, 0x1a1a1a); cyl(u, w, 0.69, 0.195, 0.02, 0.195, CHR);
         solid(u, w, 0, 0.4, 0.78, 0.4);
       }
-      // two card tables: a dark oval rim round a green top on a dark pedestal, with chips and cards on it
+      // the card table: a long oval with a thick dark padded rail round a green top, on a dark apron and a big dark block of a base; the top has its betting circles and an oval line, with chips and cards on it
+      const rail = (function () {
+        const sh = new THREE.Shape(); sh.absellipse(0, 0, 1.42, 0.72, 0, Math.PI * 2, false, 0);
+        const hole = new THREE.Path(); hole.absellipse(0, 0, 1.2, 0.5, 0, Math.PI * 2, true, 0); sh.holes.push(hole);
+        return new THREE.ExtrudeGeometry(sh, { depth: 0.06, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 2, curveSegments: 36 });
+      })();
       const feltTex = makeTex(256, 256, function (x, w, h) {
         const r = mkRand(91);
         x.fillStyle = '#2a8a4c'; x.fillRect(0, 0, w, h);
         for (let i = 0; i < 900; i++) { x.fillStyle = 'rgba(' + (r() < 0.5 ? '10,60,30,' : '120,200,140,') + (0.04 + r() * 0.06).toFixed(3) + ')'; x.fillRect(r() * w, r() * h, 1 + r() * 2, 1 + r() * 2); }
-        x.strokeStyle = 'rgba(235,225,170,0.75)'; x.lineWidth = 3; x.beginPath(); x.ellipse(w / 2, h / 2, w * 0.42, h * 0.42, 0, 0, 6.283); x.stroke();
+        x.strokeStyle = 'rgba(235,225,170,0.8)'; x.lineWidth = 3; x.beginPath(); x.ellipse(w / 2, h / 2, w * 0.43, h * 0.4, 0, 0, 6.283); x.stroke();
         x.strokeStyle = 'rgba(245,240,215,0.8)'; x.lineWidth = 2.5;
         for (let k = 0; k < 6; k++) { const a = 0.55 + k * 0.4; x.beginPath(); x.arc(w / 2 + Math.cos(a) * w * 0.3, h / 2 + Math.sin(a) * h * 0.3, 15, 0, 6.283); x.stroke(); }
-        x.strokeStyle = 'rgba(235,225,170,0.6)'; x.lineWidth = 2; x.beginPath(); x.arc(w / 2, h / 2, w * 0.24, 3.5, 5.9); x.stroke();
       });
-      const feltM = new THREE.MeshBasicMaterial({ map: feltTex.tex, color: 0xe8e8e0 }), circ = new THREE.CircleGeometry(1, 40), tops = [];
-      function table(u, w, ry, k) {                                                                                     // k: how wide it is (its height is always the same)
-        const tp = function (lx, lz) { return [u + lx * Math.cos(ry) + lz * Math.sin(ry), w - lx * Math.sin(ry) + lz * Math.cos(ry)]; };    // a point on the table, in its own frame
-        box(u, w, 0.385, 1.1 * k, 0.77, 0.45 * k, 0x3a2216, ry); cyl(u, w, 0.82, 1.25 * k, 0.1, 0.72 * k, 0x24140c, ry);
-        tops.push(mat(u, w, 0.877, ry, 1.12 * k, 1, 0.6 * k).multiply(new THREE.Matrix4().makeRotationX(-Math.PI / 2)));
-        const CH = [0xb02a22, 0x2a4a9a, 0x1c1c1c, 0xe8e4d0, 0x2a8a4a, 0xb02a22];
-        for (let c = 0; c < 6; c++) {                                                                                     // a stack of chips on each betting circle
-          const a = 0.55 + c * 0.4, p = tp(Math.cos(a) * 0.67 * k, Math.sin(a) * 0.36 * k);
-          for (let h = 0; h < 2 + (c % 3); h++) add(gCyl, mat(p[0], p[1], 0.884 + h * 0.0125, 0, 0.022, 0.012, 0.022), CH[c]);
-        }
-        for (let c = 0; c < 5; c++) { const p = tp((c - 2) * 0.16 * k, -0.2 * k + (c % 2) * 0.03); add(gBox, mat(p[0], p[1], 0.8785, ry + (c - 2) * 0.18, 0.066, 0.003, 0.092), 0xe8e4d4); }
-        solid(u, w, 0, 2.5 * k, 0.87, 1.44 * k, ry);
+      const feltM = new THREE.MeshBasicMaterial({ map: feltTex.tex, color: 0xe8e8e0 }), circ = new THREE.CircleGeometry(1, 40);
+      const tu = sgn * (TT - TB), tw = (cas.x1 - cas.x0) / 2, RX = new THREE.Matrix4().makeRotationX(-Math.PI / 2);
+      const tp = function (lx, lz) { return [tu + lx, tw + lz]; };                                                         // a point on the table, in its own frame (the long way runs along the room)
+      box(tu, tw, 0.37, 1.0, 0.74, 0.5, 0x2a1810); box(tu, tw, 0.03, 1.5, 0.06, 0.85, 0x1a100a);
+      cyl(tu, tw, 0.73, 1.38, 0.14, 0.68, 0x1c110a); cyl(tu, tw, 0.795, 1.22, 0.02, 0.52, 0x1c110a);
+      add(rail, mat(tu, tw, 0.79, 0, 1, 1, 1).multiply(RX), 0x2a1a12);
+      const felt = new THREE.Mesh(circ, feltM); mat(tu, tw, 0.812, 0, 1.2, 1, 0.5).multiply(RX).decompose(felt.position, felt.quaternion, felt.scale);
+      const CH = [0xb02a22, 0x2a4a9a, 0x1c1c1c, 0xe8e4d0, 0x2a8a4a, 0xb02a22];
+      for (let c = 0; c < 6; c++) {                                                                                       // a stack of chips on each betting circle
+        const a = 0.55 + c * 0.4, p = tp(Math.cos(a) * 0.72, Math.sin(a) * 0.3);
+        for (let h = 0; h < 2 + (c % 3); h++) add(gCyl, mat(p[0], p[1], 0.824 + h * 0.0125, 0, 0.022, 0.012, 0.022), CH[c]);
       }
-      table(-wid * 0.2, depth * 0.62, 0, 1); table(wid * 0.27, depth * 0.5, 0.5, 0.85);
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P.pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(P.col, 3)); g.setIndex(P.idx);
-      root.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })));
-      tops.forEach(function (m) { const t = new THREE.Mesh(circ, feltM); m.decompose(t.position, t.quaternion, t.scale); root.add(t); });
+      for (let c = 0; c < 5; c++) { const p = tp((c - 2) * 0.16, -0.14 + (c % 2) * 0.03); add(gBox, mat(p[0], p[1], 0.8155, (c - 2) * 0.18, 0.066, 0.003, 0.092), 0xe8e4d4); }
+      solid(tu, tw, 0, 2.9, 0.9, 1.5);
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P.pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(P.col, 3));
+      root.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }))); root.add(felt);
     }
     // a plain black door in the hall's north wall, above the middle of one ledge, as in the photo (only for show: it does not open)
     {
