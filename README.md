@@ -548,3 +548,7 @@ Everybody in a KILL THE NPCS round now sees the same NPCs in the same places.
 - While it wears a body it is a fox: no form change, no grabbing. Press the ability again and it **bursts out** (blood on the lens and a spray) and is the wendigo again. Players watching see the same burst.
 - Holding a fox is the only time the ability is not HUNTER. Bots (the AI foxes) cannot be taken.
 - `test_vote.js`: the removed mode's checks are replaced by one that a vote for it starts no round.
+
+## The Hunter ping shows whole bodies (v114)
+- During the 5 second ping, every survivor is drawn as a solid red figure that shows through walls, so you can see their arms and which way they face.
+- A small ring still floats above each head. When the ping ends their normal look comes back.

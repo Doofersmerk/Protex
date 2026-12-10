@@ -7509,7 +7509,7 @@ window.PX_LOAD = (function () {
             if (!b.length || !av.g.visible || av.mon || (e.info && e.info.online === false) || now - b[b.length - 1].t > 3) return;
             const fl = b[b.length - 1].s[29] | 0;
             if (fl & 128) return;
-            out.push({ kind: 'p', id: id, key: 'p' + id, head: av.head.position });
+            out.push({ kind: 'p', id: id, key: 'p' + id, head: av.head.position, av: av });
           });
         },
         // what a player looks like (its colour, its cat look, a cane and a hat): a wendigo that eats a body wears all of it
@@ -13466,6 +13466,16 @@ function makeVote(env) {
       c.fillStyle = '#ffd0c8'; c.beginPath(); c.arc(64, 64, 9, 0, 6.2832); c.fill();
       return new THREE.CanvasTexture(cv);
     })();
+    // the whole survivor shows through the walls as a red figure (its arms, body and the way it faces), drawn over everything for as long as the ping lasts
+    const RED = new THREE.MeshLambertMaterial({ color: 0xff2a1c, emissive: 0xa01208, depthTest: false, depthWrite: false, fog: false });
+    let painted = [];
+    function paint(g, on) {
+      g.traverse(function (o) {
+        if (!o.isMesh) return;
+        if (on) { if (o.material !== RED) { if (!o.userData.hpM) { o.userData.hpM = o.material; o.userData.hpO = o.renderOrder; } o.material = RED; o.renderOrder = 998; } }
+        else if (o.userData.hpM) { o.material = o.userData.hpM; o.renderOrder = o.userData.hpO; o.userData.hpM = null; }
+      });
+    }
     function mark(i) {
       if (!marks[i]) { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, transparent: true, depthTest: false, depthWrite: false, sizeAttenuation: false, fog: false })); m.renderOrder = 999; m.frustumCulled = false; m.visible = false; scene.add(m); marks[i] = m; }
       return marks[i];
@@ -13476,18 +13486,23 @@ function makeVote(env) {
       tick: function (dt) {
         if (left > 0) left = Math.max(0, left - dt);
         const on = left > 0 && rageT > 0 && isWdg();
-        let n = 0;
+        let n = 0; const gs = [];
         if (on) {
           list.length = 0; MP.Avatars.targets(list); Bots.targets(list);
           const tm = performance.now() / 1000, fade = Math.min(1, left / 1.0);
           for (let i = 0; i < list.length; i++) {
             const m = mark(n++), h = list[i].head, ph = (tm * 1.6 + i * 0.37) % 1;
-            m.position.set(h.x, h.y - 0.1, h.z); m.visible = true;
-            m.scale.setScalar(0.11 * (1 + 0.5 * ph)); m.material.opacity = fade * (1 - 0.6 * ph);
+            m.position.set(h.x, h.y + 0.32, h.z); m.visible = true;
+            m.scale.setScalar(0.07 * (1 + 0.5 * ph)); m.material.opacity = fade * (1 - 0.6 * ph);
+            const tg = list[i], g = tg.av ? tg.av.g : (tg.bot && tg.bot.av ? tg.bot.av.g : null);
+            if (g) { gs.push(g); paint(g, true); }
           }
         }
+        for (let i = 0; i < painted.length; i++) if (gs.indexOf(painted[i]) < 0) paint(painted[i], false);                  // (a fox that is gone, or the ping is over: its own look comes back)
+        painted = gs;
         for (let i = n; i < marks.length; i++) marks[i].visible = false;
       },
+      painted: function () { return painted.length; },
       count: function () { let c = 0; marks.forEach(function (m) { if (m.visible) c++; }); return c; }
     };
   })();
