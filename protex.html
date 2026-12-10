@@ -11879,7 +11879,7 @@ window.PX_LOAD = (function () {
      ===================================================================== */
   const HatBling = (function () {
     let hat = null;
-    const HAT_Y = 0.06, HAT_Z = 0.045, HAT_RX = -0.25;                              // head units (the head group is scaled 1.25 on top of this)
+    const HAT_Y = 0.055, HAT_Z = 0.075, HAT_RX = -0.04;                              // head units (the head group is scaled 1.25 on top of this)
     const _m = new THREE.Matrix4(), _i = new THREE.Matrix4(), _g = new THREE.Matrix4(), _v = new THREE.Vector3();
     function cutGroup(g, on) {                                                      // the hat cuts the top of the head off along its brim, so no fur pokes through it (the ears are not cut and still poke through); taking the hat off puts the head back
       let ginv = null;

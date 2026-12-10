@@ -514,5 +514,5 @@ Everybody in a KILL THE NPCS round now sees the same NPCs in the same places.
 - The same three quests for everybody on a given day; the day changes at midnight on the device. A finished quest pays its Neurochips straight into the wallet (and shows a message; at the end of a round the message is added to the round-over text). Walking counts how far your body moves with the swing (a lift ride or a teleport is not counted). Progress is kept in this browser.
 
 ## Hat fit and buying in the SHOP tab (v107)
-- The top hat rests on the head, tipped slightly forward to follow the curve of the skull. While it is worn, the top of the head is cut off flat along the hat's brim (on you in the mirror and on other players), so no fur pokes through the hat. Only the ears poke through. Taking the hat off puts the head back exactly as it was.
+- The top hat rests on the head, level and set back toward the crown of the skull. While it is worn, the top of the head is cut off flat along the hat's brim (on you in the mirror and on other players), so no fur pokes through the hat. Only the ears poke through. Taking the hat off puts the head back exactly as it was.
 - Cosmetics are now bought (and tried on) in the SHOP tab of the terminal. The INVENTORY tab, under COSMETICS, lists only what you own, with WEAR / TAKE OFF.
