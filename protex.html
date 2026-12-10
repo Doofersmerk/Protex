@@ -4545,11 +4545,30 @@ window.PX_LOAD = (function () {
       musBus = ac.createGain(); musBus.gain.value = 0.35 * vol.mus / 100; musBus.connect(pre);
     }
     function sfxDest() { return sfxBus || ac.destination; }
+    // A budget for the synthesised sounds: a burst of action (a body blowing up, three tears at once, a monster's shriek) can ask for a dozen heavy sounds in the same instant. That is
+    // far more than the headset's audio thread keeps up with, and when it falls behind the sound turns to static and cuts out. Each heavy sound has a cost and lasts a while; one that would
+    // go over the budget is simply not played, and the same sound twice within 60 ms is one sound.
+    const BUDGET = 10, voices = [];
+    function admit(kind, cost, dur) {
+      const now = ac.currentTime; let used = 0, last = -1;
+      for (let i = voices.length - 1; i >= 0; i--) { if (voices[i].end <= now) { voices.splice(i, 1); continue; } used += voices[i].cost; if (voices[i].kind === kind && voices[i].t > last) last = voices[i].t; }
+      if (last >= 0 && now - last < 0.06) return false;
+      if (used + cost > BUDGET) return false;
+      voices.push({ kind: kind, cost: cost, t: now, end: now + dur });
+      return true;
+    }
+    let wdT = 0;
+    function watchdog() {                                                        // the audio cut out (the browser stopped the context): bring it back at once, not whenever something else wakes it
+      if (!running || !ac) return;
+      if (ac.state !== 'running' && ac.state !== 'closed') { try { const r = ac.resume(); if (r && r.catch) r.catch(function () {}); } catch (err) { /* ignore */ } }
+      wdT = setTimeout(watchdog, 1000);
+    }
     // faint lobby music: a slow, slightly warped lift-music loop played through a muffled speaker
     let mBus = null, mTimer = 0, mNext = 0, mStep = 0, mLevel = 0, bzG = null, bzLevel = 0, rzOut = null, rzLevel = 0;
     const CHORDS = [[57, 60, 64, 67], [50, 53, 57, 60], [55, 59, 62, 65], [48, 52, 55, 59]];   // Am7 Dm7 G7 Cmaj7
     const MEL = [76, 74, 72, 74, 69, 72, 74, 77, 79, 77, 74, 71, 72, 76, 79, 76];
     function mnote(f, t, dur, vol, type) {
+      if (!(mLevel > 0)) return;                                    // (the music is faded out: nothing is made for it)
       const o = ac.createOscillator(), g = ac.createGain();
       o.type = type; o.frequency.value = f; o.detune.value = (Math.random() - 0.5) * 14;
       g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
@@ -4596,6 +4615,7 @@ window.PX_LOAD = (function () {
         } catch (err) { ac = null; sfxBus = musBus = null; return; }
         if (running) return;
         running = true;
+        clearTimeout(wdT); wdT = setTimeout(watchdog, 1000);
         try {
           master = ac.createGain(); master.gain.value = 0.35; master.connect(sfxBus);
           [50, 100.4, 151].forEach(function (fq, i) {
@@ -4625,7 +4645,7 @@ window.PX_LOAD = (function () {
       },
       // a low growl when you become the monster (deep, falling) or return to the fox (short, rising)
       growl: function (mon) {
-        if (!ac || !running || ac.state !== 'running') return;
+        if (!ac || !running || ac.state !== 'running' || !admit('growl', 1, mon ? 1.2 : 0.4)) return;
         try {
           const t = ac.currentTime, d = mon ? 1.1 : 0.35;
           const g = ac.createGain(), lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(mon ? 600 : 900, t); lp.frequency.exponentialRampToValueAtTime(140, t + d);
@@ -4640,26 +4660,26 @@ window.PX_LOAD = (function () {
       },
       // a punch landing on flesh (vol 0..1)
       thud: function (vol) {
-        if (!ac || !running || ac.state !== 'running') return;
+        if (!ac || !running || ac.state !== 'running' || !admit('thud', 1, 0.5)) return;
         try { synthThud(ac, sfxDest(), ac.currentTime, vol === undefined ? 1 : vol); } catch (err) { /* audio is optional */ }
       },
       // the transformation into the monster: a shriek (the old growl is still used for the return to a fox and for a grab)
       shriek: function (vol) {
-        if (!ac || !running || ac.state !== 'running') return;
+        if (!ac || !running || ac.state !== 'running' || !admit('shriek', 3, 3)) return;
         try { synthShriek(ac, sfxDest(), ac.currentTime, vol === undefined ? 1 : vol); } catch (err) { /* audio is optional */ }
       },
       // one heavy footstep of a monster (vol 0..1, pan -1..1)
       thump: function (vol, pan) {
-        if (!ac || !running || ac.state !== 'running') return;
+        if (!ac || !running || ac.state !== 'running' || !admit('thump', 1, 0.6)) return;
         try { synthThump(ac, sfxDest(), ac.currentTime, vol === undefined ? 1 : vol, pan || 0); } catch (err) { /* audio is optional */ }
       },
       // a fox torn apart: the rip and the slap of flesh (head = the heavy one), and its scream (long for an arm, cut short for a head)
       gore: function (vol, pan, head) {
-        if (!ac || !running || ac.state !== 'running') return;
+        if (!ac || !running || ac.state !== 'running' || !admit(head ? 'goreH' : 'goreA', head ? 3 : 2, head ? 2.5 : 1.2)) return;
         try { synthGore(ac, sfxDest(), ac.currentTime, vol === undefined ? 1 : vol, pan || 0, !!head); } catch (err) { /* audio is optional */ }
       },
       scream: function (vol, pan, long) {
-        if (!ac || !running || ac.state !== 'running') return;
+        if (!ac || !running || ac.state !== 'running' || !admit('scream', 2, long ? 1.3 : 0.6)) return;
         try { synthScream(ac, sfxDest(), ac.currentTime + 0.05, vol === undefined ? 1 : vol, pan || 0, !!long); } catch (err) { /* audio is optional */ }
       },
       // slow, wet breathing while you are the monster (only you hear it)
@@ -4679,17 +4699,20 @@ window.PX_LOAD = (function () {
           } catch (err) { rzOut = null; return; }
         }
         rzLevel += (target - rzLevel) * 0.05;
+        if (!target && rzLevel < 0.001) rzLevel = 0;
         try { rzOut.gain.value = 0.16 * rzLevel; } catch (err) { /* ignore */ }
       },
       buzz: function (target) {
         if (!ac || !running || !bzG) return;
         bzLevel += (target - bzLevel) * 0.03;
+        if (!target && bzLevel < 0.001) bzLevel = 0;
         try { bzG.gain.value = 0.045 * bzLevel; } catch (err) { /* ignore */ }
       },
       // 1 in the lobby, 0 down in the shop; eased so it never jumps
       music: function (target) {
         if (!ac || !running || !mBus) return;
         mLevel += (target - mLevel) * 0.03;
+        if (!target && mLevel < 0.001) mLevel = 0;
         try { mBus.gain.value = 0.32 * mLevel; } catch (err) { /* ignore */ }
       },
       // a short key-click for the multiplayer keyboard
@@ -4733,7 +4756,7 @@ window.PX_LOAD = (function () {
       volumes: function () { return { mus: vol.mus, sfx: vol.sfx, bus: !!sfxBus, state: ac ? ac.state : 'none', g: { mus: musBus ? musBus.gain.value : null, sfx: sfxBus ? sfxBus.gain.value : null } }; },
       stop: function () {
         running = false; rzOut = null; rzLevel = 0;
-        clearTimeout(timer); clearTimeout(mTimer);
+        clearTimeout(timer); clearTimeout(mTimer); clearTimeout(wdT);
         nodes.forEach(function (n) { try { n.stop(); } catch (err) { /* already stopped */ } });
         nodes = [];
         try { if (ac) ac.suspend(); } catch (err) { /* ignore */ }
@@ -8441,8 +8464,10 @@ window.PX_LOAD = (function () {
       }
       function close() { Array.from(peers.keys()).forEach(drop); outQ.length = 0; }
       const fw = new THREE.Vector3(), ps = new THREE.Vector3();
+      let wakeAt = 0;
       function update(t) {
         pump(t);
+        if (ctx && peers.size && ctx.state !== 'running' && ctx.state !== 'closed' && t >= wakeAt) { wakeAt = t + 1; try { const r = ctx.resume(); if (r && r.catch) r.catch(function () {}); } catch (e) { /* ignore */ } }      // (the voices cut out: bring them back at once)
         if (!ctx || !peers.size) {
           // a voice link that never came up is tried again after a while (the lower id calls)
           return;
