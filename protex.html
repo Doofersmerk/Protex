@@ -549,9 +549,9 @@ window.PX_LOAD = (function () {
   /* ---- daily quests: three every day (easy, medium, hard; the harder, the more Neurochips). They hang above the voting hall door. The day changes at midnight on this device; what you did today is kept in this browser. ---- */
   const Quests = (function () {
     const TIERS = [
-      { name: 'EASY', col: '#6bd36b', walk: [500, 5], rounds: [1, 5], gens: [1, 5] },
-      { name: 'MEDIUM', col: '#e8b83a', walk: [1000, 10], rounds: [3, 12], gens: [3, 12] },
-      { name: 'HARD', col: '#e8574a', walk: [3000, 25], rounds: [6, 28], gens: [8, 30] }
+      { name: 'EASY', col: '#6bd36b', walk: [500, 15], rounds: [1, 15], gens: [1, 15] },
+      { name: 'MEDIUM', col: '#e8b83a', walk: [1000, 20], rounds: [3, 22], gens: [3, 22] },
+      { name: 'HARD', col: '#e8574a', walk: [3000, 35], rounds: [6, 38], gens: [8, 40] }
     ];
     const KINDS = ['walk', 'rounds', 'gens'];
     function dayKey() { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
@@ -1837,7 +1837,7 @@ window.PX_LOAD = (function () {
         {                                                                                  // the daily quests, on the east wall over the unused commissary door
           const qT = c.makeTex(2240, 280, function () {}, { dynamic: true });
           Quests.board = { t: qT, key: '', mn: -1 };
-          const bx = F.p.x + F.n.x * 0.07, bz = F.p.z + F.n.z * 0.07, ry = Math.atan2(F.n.x, F.n.z), by = 4.1;
+          const bx = F.p.x + F.n.x * 0.07, bz = F.p.z + F.n.z * 0.07, ry = Math.atan2(F.n.x, F.n.z), by = 4.6;
           const bm = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 0.9), new THREE.MeshBasicMaterial({ map: qT.tex, color: 0xe8e8e8 }));
           bm.position.set(bx, by, bz); bm.rotation.y = ry; root.add(bm);
           const back = new THREE.Mesh(new THREE.BoxGeometry(7.32, 1.02, 0.06), new THREE.MeshLambertMaterial({ color: 0x1c2022 }));
