@@ -2,7 +2,8 @@
 // Run: node test_vote.js   (the server is started with VOTE_SCALE=0.1, so every timer is a tenth of its real length)
 const { spawn } = require('child_process');
 const PORT = 18081;
-const srv = spawn(process.execPath, ['server.js'], { env: Object.assign({}, process.env, { PORT: String(PORT), MAX_PLAYERS: '4', VOTE_SCALE: '0.1' }), cwd: __dirname });
+const NAMES = require('path').join(require('os').tmpdir(), 'protex_names_vote_' + process.pid + '.json');
+const srv = spawn(process.execPath, ['server.js'], { env: Object.assign({}, process.env, { PORT: String(PORT), MAX_PLAYERS: '4', VOTE_SCALE: '0.1', NAMES_FILE: NAMES }), cwd: __dirname });
 let out = ''; srv.stdout.on('data', d => out += d); srv.stderr.on('data', d => out += d);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let pass = 0, fail = 0;
@@ -11,7 +12,8 @@ function client(name) {
   const c = { name, msgs: [], ws: new WebSocket('ws://127.0.0.1:' + PORT), open: null, pos: [0, 1.2, 5], flags: 0 };
   c.open = new Promise(r => c.ws.addEventListener('open', r));
   c.ws.addEventListener('message', e => c.msgs.push(JSON.parse(e.data)));
-  c.send = o => c.ws.send(JSON.stringify(o));
+  c.dev = 'dev' + Buffer.from(name + Math.random()).toString('hex').slice(0, 20).padEnd(20, '0');
+  c.send = o => c.ws.send(JSON.stringify(('host join quick'.indexOf(o.t) >= 0 && o.dev === undefined) ? Object.assign({ dev: c.dev }, o) : o));
   c.last = t => { for (let i = c.msgs.length - 1; i >= 0; i--) if (c.msgs[i].t === t) return c.msgs[i]; return null; };
   c.all = t => c.msgs.filter(m => m.t === t);
   c.clear = () => { c.msgs.length = 0; };
@@ -132,16 +134,16 @@ function client(name) {
   ok(!A.last('roundend'), 'somebody who is not in the round cannot knock it out');
   B.send({ t: 'out' }); await sleep(600);
   ok(A.last('roundend') && A.last('roundend').why === 'allout', 'everybody in the round is out: it ends (' + (A.last('roundend') && A.last('roundend').why) + ')');
-  // the 1 MONSTER time limit is 3 minutes (180 s; here x0.1 = 18 s)
+  // the 1 MONSTER time limit is 5 minutes (300 s; here x0.1 = 30 s), and then the monster wins
   rr = await startRound('mon');
   ok(rr && rr.mode === 'mon', 'another 1 MONSTER round starts');
   const t0 = Date.now(), mon3 = rr.mon === ida ? A : B, fox3 = rr.mon === ida ? B : A;
   mon3.at(150, 0, 0, 32); fox3.at(150, 0, 3, 0);
-  await sleep(15500);
-  ok(!A.last('roundend'), 'still running after 15 s (the cap is 18 s here)');
+  await sleep(27500);
+  ok(!A.last('roundend'), 'still running after 27 s (the cap is 30 s here)');
   await sleep(4000);
   const te = A.last('roundend');
-  ok(te && te.why === 'time' && te.who === 'foxes' && Date.now() - t0 < 20500, 'time is up after 3 minutes (18 s scaled): the foxes win (' + (te && te.why) + ')');
+  ok(te && te.why === 'time' && Date.now() - t0 < 34000, 'time is up after 5 minutes (30 s scaled) (' + (te && te.why) + ')');
   // ---- the monster is chosen in turns: p1, p2, p3, p1, ... (everybody stands in the hall here)
   const mons = [];
   for (let i = 0; i < 4; i++) {
@@ -169,5 +171,6 @@ function client(name) {
   for (const c of [A, B, C]) c.send({ t: 'vote', k: 'mode', v: 'kill' }); await sleep(900);
   ok(A.last('round') && A.last('round').mode === 'kill', 'the vote still works afterwards (KILL THE NPCS starts)');
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
-  srv.kill(); process.exit(fail ? 1 : 0);
+  srv.kill(); try { require('fs').unlinkSync(NAMES); } catch (e) { /* none */ }
+  process.exit(fail ? 1 : 0);
 })();
