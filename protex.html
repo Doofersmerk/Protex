@@ -1819,15 +1819,15 @@ window.PX_LOAD = (function () {
           const cols = [0xff3b30, 0xffd23a, 0x4fc3ff, 0x6bff7a, 0xff7ad8];
           for (let i = 0; i <= 22; i++) { const u = i / 22; xg.add(-2.15 + u * 4.3, 4.18 - Math.sin(u * Math.PI) * 0.07, F.p.z + 0.35, 0.09, 0.09, 0.09, { c: cols[i % 5] }); }
           xg.build(root);
-          [-1.85, 1.85].forEach(function (wx) {
-            const w = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.09, 8, 18), new THREE.MeshLambertMaterial({ color: 0x1f6a3a })); w.position.set(wx, 4.95, F.p.z + 0.1); root.add(w);
-            const bow = new THREE.Mesh(new THREE.SphereGeometry(0.5, 8, 6), new THREE.MeshLambertMaterial({ color: 0xc8202c })); bow.scale.set(0.2, 0.14, 0.1); bow.position.set(wx, 4.64, F.p.z + 0.15); root.add(bow);
+          [-1.7, 1.7].forEach(function (wx) {
+            const w = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.06, 8, 18), new THREE.MeshLambertMaterial({ color: 0x1f6a3a })); w.position.set(wx, 4.76, F.p.z + 0.14); root.add(w);
+            const bow = new THREE.Mesh(new THREE.SphereGeometry(0.5, 8, 6), new THREE.MeshLambertMaterial({ color: 0xc8202c })); bow.scale.set(0.2, 0.14, 0.1); bow.position.set(wx, 4.56, F.p.z + 0.19); root.add(bow);
           });
         }
         put(bProps, F, 0, s.h + 0.1, 0.13, s.w + 0.8, 0.3, 0.26, 0x252a2d, false);
         hazardStrip(F, -half - 0.45, -half, 0, s.h + 0.4); hazardStrip(F, half, half + 0.45, 0, s.h + 0.4);
         hazardStrip(F, -half - 0.45, half + 0.45, s.h + 0.25, s.h + 0.65);
-        wallSign(F, 0, 4.95, 0.05, 2.6, 0.65, c.makeTex(512, 128, function (x, w, h) {
+        wallSign(F, 0, 4.76, 0.05, 2.4, 0.6, c.makeTex(512, 128, function (x, w, h) {
           x.fillStyle = '#143528'; x.fillRect(0, 0, w, h);
           x.strokeStyle = '#c9a24a'; x.lineWidth = 6; x.strokeRect(5, 5, w - 10, h - 10);
           x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#f2e6c0'; x.font = '700 ' + Math.floor(h * 0.48) + 'px ' + FONT_D; x.fillText('VOTING HALL', w / 2, h * 0.38, w - 40);
@@ -2215,22 +2215,22 @@ window.PX_LOAD = (function () {
     bPuddle.add(7.2, 0.008, 0.8, 1.1, 0.01, 0.9);
 
     /* ---- wall signage ---- */
-    const wordmark = c.makeTex(1024, 220, function (x, w, h) {
+    const wordmark = c.makeTex(2048, 220, function (x, w, h) {
       x.clearRect(0, 0, w, h);
       x.textAlign = 'center'; x.textBaseline = 'middle';
       x.fillStyle = '#d4cfbd';
       x.font = '700 ' + Math.floor(h * 0.78) + 'px ' + FONT_D;
       x.fillText('P R O T E X', w / 2, h * 0.42, w - 40);
       x.globalCompositeOperation = 'destination-out';
-      [0.17, 0.33, 0.5, 0.67, 0.83].forEach(function (f) { x.fillRect(w * f, 0, 6, h * 0.8); });
+      [0.17, 0.33, 0.5, 0.67, 0.83].forEach(function (f) { x.fillRect(w * (0.5 + (f - 0.5) * 0.6), 0, 6, h * 0.8); });
       const r = c.mkRand(99);
-      for (let i = 0; i < 260; i++) { x.fillStyle = 'rgba(0,0,0,' + (0.2 + r() * 0.6).toFixed(2) + ')'; x.fillRect(r() * w, r() * h * 0.8, 2 + r() * 8, 2 + r() * 3); }
+      for (let i = 0; i < 260; i++) { x.fillStyle = 'rgba(0,0,0,' + (0.2 + r() * 0.6).toFixed(2) + ')'; x.fillRect(w * (0.2 + r() * 0.6), r() * h * 0.8, 2 + r() * 8, 2 + r() * 3); }
       x.globalCompositeOperation = 'source-over';
       x.fillStyle = '#a9a595'; x.font = '600 ' + Math.floor(h * 0.17) + 'px ' + FONT_D;
       x.fillText('INDUSTRIAL RESEARCH  &  CONTAINMENT', w / 2, h * 0.86, w - 60);
     });
-    // sized to fit between the plate over the door (top y 4.05) and the cable tray (bottom y 5.88), so no part of it pokes into the ceiling or the plate
-    wallSign(frameOf('N', 0), 0, 4.975, 0.035, 8.25, 1.77, wordmark, 0xffffff);
+    // above the VOTING HALL plate (top y 5.06) and under the cable tray (bottom y 5.88), so it touches neither the plate, the wreaths nor the ceiling
+    wallSign(frameOf('N', 0), 0, 5.48, 0.035, 7.45, 0.8, wordmark, 0xffffff);
 
     function posterTex(bg, title, lines, big) {
       return c.makeTex(256, 340, function (x, w, h) {

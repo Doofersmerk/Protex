@@ -526,3 +526,6 @@ Everybody in a KILL THE NPCS round now sees the same NPCs in the same places.
 - The reward depends on the difficulty: easy 15, medium 20 to 22, hard 35 to 40 Neurochips.
 - Every day at 5 PM Central time (Chicago, winter and summer time included) a random easy, a random medium and a random hard quest are picked: three different kinds out of the six, the same for every player. The banner counts down to the next 5 PM. On the two days a year the clocks change the countdown can be an hour off.
 - Using the ability counts at most once every 8 s, and a vote at most once every 15 s, so tapping a button over and over does not farm them. Progress from before this change is cleared once.
+
+## Voting hall door top, no more overlap (v110)
+- The big PROTEX lettering above the voting hall door overlapped the VOTING HALL plate and its wreaths. The lettering is now smaller and sits above the plate; the plate and wreaths sit just above the door header, so nothing overlaps.
