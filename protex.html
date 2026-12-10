@@ -4073,9 +4073,16 @@ window.PX_LOAD = (function () {
       tabBtn(260, 8, 244, 42, 'INVENTORY', term.tab === 1, 'tab1', 20);
       x.fillStyle = '#39d46a'; x.textAlign = 'left';
       if (term.tab === 0) {
-        x.font = '400 19px ' + FONT_M;
-        ['PROTEX COMMISSARY', 'ITEM TERMINAL  v1.0', '--------------------------', 'STATUS : STANDBY', 'STOCK  : --', 'CREDITS: --'].forEach(function (l, i) { x.fillText(l, 16, 78 + i * 26); });
-        if (Math.floor(t * 1.6) % 2 === 0) x.fillText('PLEASE WAIT_', 16, 78 + 6 * 26);
+        x.font = '700 22px ' + FONT_M; x.fillText('COSMETICS', 16, 84);
+        x.font = '400 15px ' + FONT_M; x.fillStyle = '#2aa352'; x.fillText('BUY HERE, WEAR THEM IN INVENTORY', 16, 108);
+        x.fillStyle = '#39d46a'; x.font = '400 19px ' + FONT_M;
+        Cosmetics.list.forEach(function (it, i) {
+          const y0 = 124 + i * 48;
+          if (Cosmetics.owned(it.id)) { tabBtn(8, y0, 496, 42, it.name + '   OWNED', false, 'none_' + it.id, 15); term.regions.pop(); }
+          else { tabBtn(8, y0, 368, 42, it.name + '  ' + it.cost + ' NEUROCHIPS  BUY', false, 'wear_' + it.id, 14); tabBtn(382, y0, 122, 42, Cosmetics.trying(it.id) ? 'STOP TRY' : 'TRY ON', Cosmetics.trying(it.id), 'try_' + it.id, 14); }
+        });
+        if (performance.now() - (term.noFunds || -1e9) < 2500) { x.fillStyle = '#ff6a52'; x.textAlign = 'right'; x.font = '400 19px ' + FONT_M; x.fillText('NOT ENOUGH NEUROCHIPS', 500, 84); x.textAlign = 'left'; }
+        else if (Cosmetics.anyTry()) { x.fillStyle = '#2aa352'; x.textAlign = 'right'; x.font = '400 15px ' + FONT_M; x.fillText('TRYING ON: LOOK IN THE MIRROR', 500, 84); x.textAlign = 'left'; }
       } else {
         for (let i = 0; i < 5; i++) tabBtn(8 + i * 100, 60, 96, 40, SUBS[i][0], term.sub === i, 'sub' + i, 12);
         x.fillStyle = '#39d46a'; x.textAlign = 'left';
@@ -4084,13 +4091,13 @@ window.PX_LOAD = (function () {
         x.fillStyle = '#39d46a'; x.font = '400 19px ' + FONT_M;
         if (term.sub === 0) {
           x.fillText('OWNED : ' + Cosmetics.list.filter(function (it) { return Cosmetics.owned(it.id); }).length, 16, 190);
-          Cosmetics.list.forEach(function (it, i) {
-            const on = Cosmetics.worn(it.id), own = Cosmetics.owned(it.id);
-            if (own) tabBtn(8, 204 + i * 48, 496, 42, it.name + '   OWNED   ' + (on ? 'TAKE OFF' : 'WEAR'), on, 'wear_' + it.id, 15);
-            else { tabBtn(8, 204 + i * 48, 368, 42, it.name + '  ' + it.cost + ' NEUROCHIPS  BUY', false, 'wear_' + it.id, 14); tabBtn(382, 204 + i * 48, 122, 42, Cosmetics.trying(it.id) ? 'STOP TRY' : 'TRY ON', Cosmetics.trying(it.id), 'try_' + it.id, 14); }
+          let n = 0;
+          Cosmetics.list.forEach(function (it) {
+            if (!Cosmetics.owned(it.id)) return;
+            const on = Cosmetics.worn(it.id);
+            tabBtn(8, 204 + n * 48, 496, 42, it.name + '   ' + (on ? 'TAKE OFF' : 'WEAR'), on, 'wear_' + it.id, 15); n++;
           });
-          if (performance.now() - (term.noFunds || -1e9) < 2500) { x.fillStyle = '#ff6a52'; x.textAlign = 'right'; x.fillText('NOT ENOUGH NEUROCHIPS', 500, 190); x.textAlign = 'left'; }
-          else if (Cosmetics.anyTry()) { x.fillStyle = '#2aa352'; x.textAlign = 'right'; x.font = '400 15px ' + FONT_M; x.fillText('TRYING ON: LOOK IN THE MIRROR', 500, 190); x.textAlign = 'left'; x.font = '400 19px ' + FONT_M; }
+          if (!n) x.fillText('NOTHING OWNED YET, BUY IN SHOP', 16, 220);
         } else if (term.sub === 2) {
           x.fillText('OWNED : ' + Monsters.list.length, 16, 190);
           Monsters.list.forEach(function (it, i) {
@@ -11872,7 +11879,7 @@ window.PX_LOAD = (function () {
      ===================================================================== */
   const HatBling = (function () {
     let hat = null;
-    const HAT_Y = 0.078, HAT_Z = 0.01, HAT_RX = 0.12;                              // head units (the head group is scaled 1.25 on top of this)
+    const HAT_Y = 0.07, HAT_Z = 0.055, HAT_RX = 0.1;                              // head units (the head group is scaled 1.25 on top of this)
     function place(h) { h.position.set(0, HAT_Y, HAT_Z); h.rotation.set(HAT_RX, 0, 0); }
     return {
       code: function () { return hat && Cosmetics.worn('hat') ? 64 : 0; },

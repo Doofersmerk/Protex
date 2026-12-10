@@ -512,3 +512,7 @@ Everybody in a KILL THE NPCS round now sees the same NPCs in the same places.
 ## Daily quests (v106)
 - A banner hangs on the east wall of the lobby, in place of the old commissary sign, with three daily quests: an easy, a medium and a hard one, each a different kind. The kinds are metres walked, rounds played and generators run. The harder the quest, the more Neurochips it pays: easy 15, medium 20 to 22, hard 35 to 40 (for example walk 1000 m pays 20, walk 3000 m pays 35). Progress and the reward show on the banner, with the time until new quests.
 - The same three quests for everybody on a given day; the day changes at midnight on the device. A finished quest pays its Neurochips straight into the wallet (and shows a message; at the end of a round the message is added to the round-over text). Walking counts how far your body moves with the swing (a lift ride or a teleport is not counted). Progress is kept in this browser.
+
+## Hat fit and buying in the SHOP tab (v107)
+- The top hat sits further back on the head so it rests on the skull instead of floating in front of it.
+- Cosmetics are now bought (and tried on) in the SHOP tab of the terminal. The INVENTORY tab, under COSMETICS, lists only what you own, with WEAR / TAKE OFF.
