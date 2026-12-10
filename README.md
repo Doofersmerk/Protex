@@ -599,3 +599,7 @@ Everybody in a KILL THE NPCS round now sees the same NPCs in the same places.
 
 ## 35% more blood (v124)
 - All blood is 35% more: about a third more droplets in every spray (a droplet has a twin one time in three), a third more flesh chunks, blood stains that cover 35% more floor and wall, and pools that spread 35% wider in area. The room for droplets, stains and chunks was raised by the same amount so the extra blood does not push older blood out sooner.
+
+## The shop tab has the inventory's tabs (v125)
+- On the shop computer, the SHOP tab now has the same five sub-tabs as INVENTORY: COSMETICS, SKINS (with SURVIVOR and MONSTER), MONSTERS, SURVIVORS and COLOR. What you buy in a sub-tab of the shop is used in the matching sub-tab of INVENTORY, the way the cosmetics already worked (COSMETICS in the shop sells the candy cane and the top hat with BUY and TRY ON; WEAR stays in INVENTORY).
+- Nothing is priced in the other four yet (every monster, survivor and fur colour that exists is free and already in INVENTORY, and there are no skins), so those four show NOTHING FOR SALE YET until something is added to them.
