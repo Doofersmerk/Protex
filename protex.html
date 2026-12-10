@@ -9202,13 +9202,14 @@ window.PX_LOAD = (function () {
      The pitfall hall's 36 pits come out of the great hall's ceiling: it has the same 6 x 6 holes in the same places, each one the bottom of a shaft that goes on up for 3.5 m to a ceiling of rippling water.
      Fall through the bottom of a pit (see Backrooms) and you are dropped into the shaft of the hole above the same spot of the big pool, still falling, and out of the ceiling.
      The way back is the EXIT door in the middle of the far wall of the north room: it puts you outside the south doorway of the pitfall hall. (Climbing up a shaft past its water takes you back up into the pit.)
-     64 m x 64 m, far east of the Backrooms. Everything is built once at load; it is only drawn, and its collision boxes only in the world's list, while someone is inside. The water is only for show: you wade through it.
+     108.8 m x 108.8 m (a 64 m plan drawn 1.7 times bigger; the heights, the walls, the water and the holes are the same size), far east of the Backrooms. Everything is built once at load; it is only drawn, and its collision boxes only in the world's list, while someone is inside. The water is only for show: you wade through it.
      ===================================================================== */
   const Poolrooms = (function () {
-    const PX0 = 214, PZ0 = -32, SZ = 64, HH = 6.4, HS = 4.2, T = 0.3, PDP = 1.1, WL = -0.3, RIM = 0.3;   // origin, size, heights of the great hall and the other rooms, wall thickness, pool depth, water level, pool edging
+    const PX0 = 214, PZ0 = -32, SU = 64, S = 1.7, SZ = SU * S, HH = 6.4, HS = 4.2, T = 0.3, PDP = 1.1, WL = -0.3, RIM = 0.3;   // origin; the plan is laid out on a 64 x 64 grid (u, v) and drawn S = 1.7 times bigger (SZ m); heights of the great hall and the other rooms, wall thickness, pool depth, water level, pool edging
+    const RIMU = RIM / S;                                                                                  // (the edging is in plan units where it is used with the pools)
     const SH = 3.5, ARR = HH + 1.5;                                                                        // how far the shafts go up above the great hall's ceiling; the height your feet are at when you arrive in one
     const LOOK = { fog: 0x0a0a0a, dens: 0.032, wet: 0x1b2626, wetDens: 0.17 };
-    const X = function (u) { return PX0 + u; }, Z = function (v) { return PZ0 + v; };
+    const X = function (u) { return PX0 + u * S; }, Z = function (v) { return PZ0 + v * S; };
     const V3 = THREE.Vector3;
     const own = [];
     function box(x0, x1, y0, y1, z0, z1) { const s = addSolid(x0, y0, z0, x1, y1, z1); own.push(s); return s; }
@@ -9225,7 +9226,7 @@ window.PX_LOAD = (function () {
         if (sh.fragmentShader.indexOf('vHLw') < 0 || sh.fragmentShader.indexOf('#include <fog_fragment>') < 0) return;
         sh.uniforms.uLm = lmU.uLm;
         sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'uniform sampler2D uLm;\nvoid main() {').replace('#include <fog_fragment>',
-          'vec3 lmC = texture2D(uLm, vec2((vHLw.x - ' + PX0.toFixed(1) + ') * 0.015625, 1.0 - (vHLw.z - ' + PZ0.toFixed(1) + ') * 0.015625)).rgb;\n' +
+          'vec3 lmC = texture2D(uLm, vec2((vHLw.x - ' + PX0.toFixed(1) + ') * ' + (1 / SZ).toFixed(9) + ', 1.0 - (vHLw.z - ' + PZ0.toFixed(1) + ') * ' + (1 / SZ).toFixed(9) + ')).rgb;\n' +
           'float bmD = length(vHLv); float bmC = -vHLv.z / max(bmD, 0.001);\n' +
           'lmC = max(lmC, vec3(uHLon * smoothstep(0.82, 0.96, bmC) * (1.0 - smoothstep(3.0, 20.0, bmD)) * 0.95));\n' +
           'gl_FragColor.rgb *= lmC;\n#include <fog_fragment>');
@@ -9295,7 +9296,7 @@ window.PX_LOAD = (function () {
     [[0, 18, HS, [[7, 11]]], [18, 46, HH, [[29, 35]]], [46, 64, HS, [[53, 57]]]].forEach(function (s) {
       [18, 46].forEach(function (line) { wall(false, line, s[0], s[1], s[3], s[2]); wall(true, line, s[0], s[1], s[3], s[2]); });
     });
-    wall(false, 0, 0, SZ, [], HS); wall(false, SZ, 0, SZ, [], HS); wall(true, 0, 0, SZ, [], HS); wall(true, SZ, 0, SZ, [], HS);
+    wall(false, 0, 0, SU, [], HS); wall(false, SU, 0, SU, [], HS); wall(true, 0, 0, SU, [], HS); wall(true, SU, 0, SU, [], HS);
     // the great hall is taller than the rooms round it: over each of its four doorways the wall goes on up to the hall's ceiling (the gap used to show the empty dark above the next room)
     function lintel(alongU, fix, a0, a1, y0, y1) {
       const o = 0.012; let x0, x1, z0, z1;
@@ -9355,11 +9356,11 @@ window.PX_LOAD = (function () {
         if (inPool(r, cx, cz, 0)) continue;
         box(X(ux[i]), X(ux[i + 1]), -PDP - 0.2, 0, Z(uz[j]), Z(uz[j + 1]));
       }
-      const vx = uniq(xs.concat(r.pools.reduce(function (a, p) { return a.concat([p[0] - RIM, p[1] + RIM]); }, []))), vz = uniq(zs.concat(r.pools.reduce(function (a, p) { return a.concat([p[2] - RIM, p[3] + RIM]); }, [])));
+      const vx = uniq(xs.concat(r.pools.reduce(function (a, p) { return a.concat([p[0] - RIMU, p[1] + RIMU]); }, []))), vz = uniq(zs.concat(r.pools.reduce(function (a, p) { return a.concat([p[2] - RIMU, p[3] + RIMU]); }, [])));
       for (let i = 0; i + 1 < vx.length; i++) for (let j = 0; j + 1 < vz.length; j++) {                // the deck you see: big beige tiles, with a 0.3 m edging of light tiles round every pool
         const cx = (vx[i] + vx[i + 1]) / 2, cz = (vz[j] + vz[j + 1]) / 2;
         if (inPool(r, cx, cz, 0)) continue;
-        flat(inPool(r, cx, cz, RIM) ? qe : qd, X(vx[i]), X(vx[i + 1]), Z(vz[j]), Z(vz[j + 1]), 0);
+        flat(inPool(r, cx, cz, RIMU) ? qe : qd, X(vx[i]), X(vx[i + 1]), Z(vz[j]), Z(vz[j + 1]), 0);
       }
       r.pools.forEach(function (p) {                                                                 // a pool: tiled floor and sides, a dark band just under the water, lane lines, and the water's surface
         flat(qp, X(p[0]), X(p[1]), Z(p[2]), Z(p[3]), -PDP);
@@ -9385,7 +9386,7 @@ window.PX_LOAD = (function () {
       if (!r.hall) {
         ceilQ(qc, X(r.x0), X(r.x1), Z(r.z0), Z(r.z1), r.h);
         box(X(r.x0), X(r.x1), r.h, r.h + 1, Z(r.z0), Z(r.z1));
-        for (let u = r.x0 + 3; u < r.x1 - 1.5; u += 6) for (let v = r.z0 + 3; v < r.z1 - 1.5; v += 6) lamp(X(u), Z(v), r.h, 1.5, 4.4);
+        for (let lx = X(r.x0) + 3; lx < X(r.x1) - 1.5; lx += 6) for (let lz = Z(r.z0) + 3; lz < Z(r.z1) - 1.5; lz += 6) lamp(lx, lz, r.h, 1.5, 4.4);          // (a lamp every 6 m, however big the room)
       }
     });
     {                                                                                                    // the great hall's lamps: where the ceiling is solid (the crossings of the ledges between the holes, and the 2 m rim round them)
@@ -9393,10 +9394,10 @@ window.PX_LOAD = (function () {
       for (let k = 1; k < exs.length - 2; k += 4) lx.push((exs[k - 1] + exs[k]) / 2);
       for (let k = 1; k < ezs.length - 2; k += 4) lz.push((ezs[k - 1] + ezs[k]) / 2);
       lx.forEach(function (x) { lz.forEach(function (z) { lamp(x, z, HH, 0.8, 5.6); }); });
-      [[19, 27], [19, 37], [45, 27], [45, 37], [27, 19], [37, 19], [27, 45], [37, 45]].forEach(function (p) { lamp(X(p[0]), Z(p[1]), HH, 0.9, 5.6); });
+      for (let lx = GR.x0 + 1.7; lx < GR.x1 - 1; lx += 6.5) for (let lz = GR.z0 + 1.7; lz < GR.z1 - 1; lz += 6.5) { if (lx > HA.x0 - 1 && lx < HA.x1 + 1 && lz > HA.z0 - 1 && lz < HA.z1 + 1) continue; lamp(lx, lz, HH, 0.9, 5.6); }          // (and round the rim of solid ceiling outside the holes)
       holes.forEach(function (h) { lampList.push({ x: (h.x0 + h.x1) / 2, z: (h.z0 + h.z1) / 2, r: 3.6, c: '235,242,242', a: 0.12 }); });   // the holes' water glows
     }
-    box(X(-1), X(SZ + 1), -PDP - 1.2, -PDP, Z(-1), Z(SZ + 1));                                       // the pools' floor (one slab under everything)
+    box(X(-1), X(SU + 1), -PDP - 1.2, -PDP, Z(-1), Z(SU + 1));                                       // the pools' floor (one slab under everything)
     function pillar(u, v, s, y0, h) {
       const a = X(u) - s / 2, b = X(u) + s / 2, c = Z(v) - s / 2, d = Z(v) + s / 2, o = 0.012;
       box(a, b, y0, h, c, d);
@@ -9408,7 +9409,7 @@ window.PX_LOAD = (function () {
 
     // ---- the exit: a small plain door (0.72 m x 1.55 m, pale grey like the walls, no light on it, no big sign, no glow on the floor) in the far corner of the north-west corner room,
     // in its north wall 2.4 m from the west wall. Only a tiny dim EXIT plate over it says what it is. Walk up to it (within 0.9 m) and you are out.
-    const EXU = 2.4, EX = { x0: X(EXU - 0.55), x1: X(EXU + 0.55), z0: Z(0), z1: Z(0.9) };
+    const EXU = 2.4 / S, EX = { x0: X(EXU) - 0.55, x1: X(EXU) + 0.55, z0: Z(0), z1: Z(0) + 0.9 };            // (2.4 m from the west wall, whatever the size)
     {
       const dz = Z(0) + T / 2 + 0.03;
       const frame = new THREE.Mesh(new THREE.PlaneGeometry(0.86, 1.65), lit(new THREE.MeshBasicMaterial({ color: 0xb7b7b3 }))); frame.position.set(X(EXU), 0.825, dz); root.add(frame);
@@ -9420,12 +9421,12 @@ window.PX_LOAD = (function () {
       const sp = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.07), lit(new THREE.MeshBasicMaterial({ map: sign.tex }))); sp.position.set(X(EXU), 1.74, dz + 0.012); root.add(sp);
     }
     // ---- the light map itself
-    const LMS = SZ * 4;
+    const LMS = Math.round(SZ * 4), LMK = LMS / SZ;
     const lmTex = makeTex(LMS, LMS, function (x, w, h) {
       x.globalCompositeOperation = 'source-over'; x.fillStyle = 'rgb(42,42,42)'; x.fillRect(0, 0, w, h);
       x.globalCompositeOperation = 'lighter';
       lampList.forEach(function (l) {
-        const cx = (l.x - PX0) * 4, cy = (l.z - PZ0) * 4, rr = l.r * 4, g = x.createRadialGradient(cx, cy, 0, cx, cy, rr);
+        const cx = (l.x - PX0) * LMK, cy = (l.z - PZ0) * LMK, rr = l.r * LMK, g = x.createRadialGradient(cx, cy, 0, cx, cy, rr);
         g.addColorStop(0, 'rgba(' + l.c + ',' + l.a + ')'); g.addColorStop(0.45, 'rgba(' + l.c + ',' + (l.a * 0.45).toFixed(3) + ')'); g.addColorStop(1, 'rgba(' + l.c + ',0)');
         x.fillStyle = g; x.fillRect(cx - rr, cy - rr, rr * 2, rr * 2);
       });
