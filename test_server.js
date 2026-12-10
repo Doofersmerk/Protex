@@ -213,27 +213,11 @@ const st = (x, y, z, extra) => { const a = new Array(33).fill(0); a[0] = x; a[1]
   const mv3 = await waitFor(LA, m => m.t === 'lift' && m.st === 'moving', 3000);
   ok(mv3 && mv3.at === 'br' && mv3.from === -16 && mv3.to === 0 && Math.abs(mv3.dur - 10.56) < 0.05, 'calling it back from the Backrooms: B2 to the lobby is 16 m, ' + (mv3 && mv3.dur) + ' s');
   await waitFor(LA, m => m.t === 'lift' && m.st === 'idle', 16000);
-  // the factory stop (B3): y=-24, set down in the factory bay 127.1 m east
-  LA.send({ t: 'st', s: st(-14.4, 1.5, -1, { 29: 16 }) }); await sleep(100);
-  LA.clear(); LA.send({ t: 'lift', dest: 'fac' });
-  const mv4 = await waitFor(LA, m => m.t === 'lift' && m.st === 'moving', 3000);
-  ok(mv4 && mv4.at === 'lobby' && mv4.from === 0 && mv4.to === -24 && Math.abs(mv4.dur - 14.03) < 0.1, 'the lobby to the factory is 24 m, three floors: ' + (mv4 && mv4.dur) + ' s');
-  const op4 = await waitFor(LA, m => m.t === 'lift' && m.st === 'opening', 18000);
-  ok(op4 && op4.at === 'fac', 'it arrives at the factory stop');
-  const id4 = await waitFor(LA, m => m.t === 'lift' && m.st === 'idle', 3000);
-  ok(id4 && id4.at === 'fac' && id4.p === 1, 'and sits there idle with its doors open');
-  LA.send({ t: 'st', s: st(52, 1.5, -1, { 29: 16 }) }); await sleep(100);        // standing in the Backrooms' bay: its call button brings the cab up from the factory
-  LA.clear(); LA.send({ t: 'lift', dest: 'br' });
-  const mv5 = await waitFor(LA, m => m.t === 'lift' && m.st === 'moving', 3000);
-  ok(mv5 && mv5.at === 'fac' && mv5.from === -24 && mv5.to === -16 && Math.abs(mv5.dur - 6.5) < 0.01, 'the Backrooms call button fetches the cab from the factory: B3 to B2, 8 m, 6.5 s');
-  await waitFor(LA, m => m.t === 'lift' && m.st === 'idle', 9000);
-  LA.send({ t: 'st', s: st(112.2, 1.5, -1, { 29: 16 }) }); await sleep(100);       // standing in the factory's bay (only its own call button is near)
-  LA.clear(); LA.send({ t: 'lift', dest: 'fac' });
-  const mv6 = await waitFor(LA, m => m.t === 'lift' && m.st === 'moving', 3000);
-  ok(mv6 && mv6.at === 'br' && mv6.from === -16 && mv6.to === -24, 'a press from the factory bay works: B2 down to B3 (' + (mv6 && mv6.from) + ' to ' + (mv6 && mv6.to) + ')');
-  await waitFor(LA, m => m.t === 'lift' && m.st === 'idle', 9000);
+  // there is no stop below the Backrooms any more: a request for one changes nothing
   LA.send({ t: 'st', s: st(-14.4, 1.5, -1, { 29: 16 }) }); await sleep(100);
   LA.clear(); LA.send({ t: 'lift', dest: 'fac' }); await sleep(250);
+  ok(LA.all('lift').length === 0, 'a request for a stop that no longer exists changes nothing');
+  LA.clear(); LA.send({ t: 'lift', dest: 'lobby' }); await sleep(250);
   ok(LA.all('lift').length === 0, 'a press for the stop it is already at, with the doors open, changes nothing');
   // a pressed button for the stop it is already at while the doors are shut reopens them (not testable from outside: doors are open at idle), so only check the room keeps running after everyone leaves
   LA.send({ t: 'leave' }); LB.send({ t: 'leave' }); LC.send({ t: 'leave' }); await sleep(300);

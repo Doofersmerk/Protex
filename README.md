@@ -552,3 +552,8 @@ Everybody in a KILL THE NPCS round now sees the same NPCs in the same places.
 ## The Hunter ping shows whole bodies (v114)
 - During the 5 second ping, every survivor is drawn as a solid red figure that shows through walls, so you can see their arms and which way they face.
 - A small ring still floats above each head. When the ping ends their normal look comes back.
+
+## The factory map is removed (v115)
+- The map vote now has two choices, BACKROOMS and POOL ROOMS, on the left and right plinths; the middle plinth stays down (as in the mode vote).
+- The factory itself is gone from the game: its building, the lift stop below the Backrooms (B3) and its call button. The lift shaft ends at the Backrooms stop (B2) again.
+- `server.js` no longer accepts the factory as a map or a lift stop. `test_server.js` and `test_vote.js` are updated to match.

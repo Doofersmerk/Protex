@@ -43,13 +43,13 @@ function client(name) {
   A.send({ t: 'vote', k: 'mode', v: 'kill' }); await sleep(300);
   ok(!A.last('vote').v[ida] || !A.last('vote').v[ida][1], 'mode votes are refused during the map vote');
   ok(A.last('vote').rem === 0, 'no timer until somebody votes');
-  A.send({ t: 'vote', k: 'map', v: 'fac' }); await sleep(300);
+  A.send({ t: 'vote', k: 'map', v: 'pool' }); await sleep(300);
   let v = A.last('vote');
   ok(v.rem > 0 && v.rem <= 12000, 'first vote starts the 12 s timer (' + v.rem + ' ms)');
-  B.send({ t: 'vote', k: 'map', v: 'pool' }); await sleep(100);
-  B.send({ t: 'vote', k: 'map', v: 'fac' }); await sleep(300);
+  B.send({ t: 'vote', k: 'map', v: 'br' }); await sleep(100);
+  B.send({ t: 'vote', k: 'map', v: 'pool' }); await sleep(300);
   v = B.last('vote');
-  ok(v.v[ida][0] === 'fac' && v.v[idb][0] === 'fac', 'both votes are counted');
+  ok(v.v[ida][0] === 'pool' && v.v[idb][0] === 'pool', 'both votes are counted');
   // C walks out again: leaving removes the vote
   C.send({ t: 'vote', k: 'map', v: 'br' }); await sleep(300);
   ok(C.last('vote').v[idc][0] === 'br', 'third player votes');
@@ -57,7 +57,7 @@ function client(name) {
   ok(A.last('vote').v[idc] && A.last('vote').v[idc][0] === 'br', 'a player who walks out of the hall keeps their vote (everybody in the game votes, in the hall or not)');
   await sleep(2000);
   v = A.last('vote');
-  ok(v.ph === 'mode' && v.mapWin === 'fac', 'after the timer the most-voted map wins (' + v.ph + ' ' + v.mapWin + ')');
+  ok(v.ph === 'mode' && v.mapWin === 'pool', 'after the timer the most-voted map wins (' + v.ph + ' ' + v.mapWin + ')');
   // modes
   A.send({ t: 'vote', k: 'mode', v: 'mon' }); await sleep(300);
   v = A.last('vote');
@@ -67,7 +67,7 @@ function client(name) {
   ok(v.ph === 'round' && v.modeWin === 'mon', 'mode picked by the timer: 1 MONSTER, and the round starts at once, no countdown (' + v.ph + ' ' + v.modeWin + ')');
   await sleep(1000);
   const r = A.last('round');
-  ok(r && r.map === 'fac' && r.mode === 'mon' && r.ids.length === 2 && (r.mon === ida || r.mon === idb), 'round starts with the map, the mode and one monster chosen among the queue');
+  ok(r && r.map === 'pool' && r.mode === 'mon' && r.ids.length === 2 && (r.mon === ida || r.mon === idb), 'round starts with the map, the mode and one monster chosen among the queue');
   ok(B.last('round') && !C.last('round') === false, 'everybody gets the round message');
   // the round: foxes all dead -> monster wins
   const mon = r.mon === ida ? A : B, fox = r.mon === ida ? B : A;
