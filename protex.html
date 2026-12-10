@@ -324,7 +324,7 @@ window.PX_LOAD = (function () {
   const OFFICIAL = /[?&]official\b/.test(location.search);       // the official game: VR only, no keyboard and no computer mode
   if (OFFICIAL) document.documentElement.classList.add('official');
   // Restrained: a monster is holding you. While active you cannot move, sprint or change form; your head is pulled to (tx, ty, tz), the holder's paw. (See Grab.)
-  const Hold = { active: false, stk: false, by: 0, tx: 0, ty: 0, tz: 0 };       // (stk: the holder is a stalker and this is its spike)
+  const Hold = { active: false, stk: false, poss: false, by: 0, tx: 0, ty: 0, tz: 0 };       // (stk: the holder is a stalker and this is its spike)
   // Punched by a monster: state 1 = knocked out (ragdoll) for 3 s, 2 = dead (5 punches) until the respawn. While it is not 0 you cannot move, sprint, jump or change form. (See Punch.)
   const Rag = { state: 0, t: 0, hits: 0, f: 0, hitT: 0, cool: 0, max: 5 };
   const GRAV = 9.8;
@@ -7442,6 +7442,7 @@ window.PX_LOAD = (function () {
         scene.add(g);
         return { g: g, head: head, foxH: foxH, foxFill: foxFill, monH: monH, bib: bib, body: body, tail: tail, neck: neck, hs: hs, tag: tag, tbody: fb.body, fur: fur, name: info.name, color: info.color, foxC: info.color, cf: Survivors.cssOf(info.fur), mon: false, k: 1, stumps: stumps, stains: stains, bruises: Gore.bruises(body, foxH), bru: 0, sh: [V(), V(), V()], sd: [V(), V(), V()], tp: [V(), V(), V()], cr: [null, null], plL: null, plR: null, plK: 0, plW: 0, plP: V() };
       }
+      const wornIds = new Set(), wornBots = new Set();                // bodies a wendigo is wearing right now (players by id, NPCs by number): they are not drawn, the wendigo is them
       function dispose(e) {
         scene.remove(e.av.g);
         e.av.g.traverse(function (o) { if (o.material && o.material.map) o.material.map.dispose(); });
@@ -7499,6 +7500,17 @@ window.PX_LOAD = (function () {
           const v = e.buf[e.buf.length - 1].s[32], bits = Math.round((v - Math.floor(v)) * 100) & 71;
           return { id: id, name: pl.name, bits: bits, cat: (bits & 4) !== 0, cane: (bits & 3) !== 0, hat: (bits & 64) !== 0, css: Survivors.cssOf(pl.fur) || ((bits & 4) ? Survivors.furOf('cat') : pl.color) };
         },
+        // is a wendigo wearing our body? (its newest pose says so: slot 31 = 9000 + our id, and it is in fox form)
+        wearerOf: function (myId) {
+          const now = performance.now() / 1000; let res = null;
+          map.forEach(function (e, id) {
+            if (res || !e.buf.length) return;
+            const last = e.buf[e.buf.length - 1], s = last.s;
+            if ((s[31] | 0) === 9000 + myId && !((s[29] | 0) & 32) && now - last.t < 2.5) res = { id: id, av: e.av };
+          });
+          return res;
+        },
+        isWornBot: function (i) { return wornBots.has(i); },
         // is a monster holding the player with this id? (its newest pose says so: slot 30 = who, slot 31 = which paw)
         holderOf: function (myId) {
           const now = performance.now() / 1000;
@@ -7568,9 +7580,17 @@ window.PX_LOAD = (function () {
             const v = map.get(vid); if (!v) return;
             Gore.regain((c - 7000) % 10, avatarFur(v.av), v.av.head.position.x, v.av.head.position.y - 0.3, v.av.head.position.z);
           });
+          wornIds.clear(); wornBots.clear();
+          map.forEach(function (e) {                                   // who is being worn (the wendigo is in fox form and says so in slot 31: 9000 + a player, 9100 + an NPC)
+            if (!e.buf.length) return;
+            const last = e.buf[e.buf.length - 1], s = last.s, c = s[31] | 0;
+            if (((s[29] | 0) & 32) || performance.now() / 1000 - last.t > 2.5) return;
+            if (c > 9000 && c < 9100) wornIds.add(c - 9000); else if (c >= 9100 && c < 9200) wornBots.add(c - 9100);
+          });
+          if (Possess.active()) { if (Possess.id()) wornIds.add(Possess.id()); else wornBots.add(Possess.bot()); }
           map.forEach(function (e) {                                   // a wendigo wearing a body looks like another player (slot 31 = 9000 + who): that player's fur, name tag, cat look and cane
-            const av = e.av; let id = 0, col = '', name = '', fr = 0, cfv = e.info ? e.info.fur : null;
-            if (e.buf.length) { const s = e.buf[e.buf.length - 1].s, c = s[31] | 0; if (c > 9000 && c < 9100 && !((s[29] | 0) & 32)) id = c - 9000; }
+            const av = e.av; let id = 0, col = '', name = '', fr = 0, cfv = e.info ? e.info.fur : null, bi = -1;
+            if (e.buf.length) { const s = e.buf[e.buf.length - 1].s, c = s[31] | 0; if (c > 9000 && c < 9100 && !((s[29] | 0) & 32)) id = c - 9000; else if (c >= 9100 && c < 9200 && !((s[29] | 0) & 32)) bi = c - 9100; }
             if (id) {
               let pl = null;
               for (let i = 0; i < net.players.length; i++) if (net.players[i].id === id) pl = net.players[i];
@@ -7581,6 +7601,7 @@ window.PX_LOAD = (function () {
                 else { const te = map.get(id); if (te && te.buf.length) { const v = te.buf[te.buf.length - 1].s[32]; fr = Math.round((v - Math.floor(v)) * 100) & 71; } }
               }
             }
+            if (!id && bi >= 0) { const bl = Bots.look(bi); if (bl) { id = 9100 + bi; col = bl.color; name = bl.name; cfv = null; fr = 0; } }          // (wearing an NPC: its colour and its name)
             const pd = av.dis;
             av.dis = id; av.disV = fr / 100; av.dc = id ? col : ''; av.cf = Survivors.cssOf(cfv);
             if (e.buf.length) {                                         // a wendigo takes a body (a red spray) and bursts out of it again (a big one)
@@ -7599,7 +7620,7 @@ window.PX_LOAD = (function () {
             if (!v || !fh || !fh.mesh.visible) return;
             v.av.plR = { k: pk, x: fh.mesh.position.x, y: fh.mesh.position.y, z: fh.mesh.position.z };
           });
-          map.forEach(function (e) {
+          map.forEach(function (e, wid) {
             const b = e.buf;
             if (!b.length) return;
             if (e.bt === undefined) e.bt = b[b.length - 1].t;
@@ -7637,7 +7658,7 @@ window.PX_LOAD = (function () {
             const flags = sc[29] | 0;
             sm[29] = flags; sm[32] = sc[32];
             const av = e.av;
-            av.g.visible = !(flags & 8);                         // bit 3: that player left VR
+            av.g.visible = !(flags & 8) && !wornIds.has(wid);    // bit 3: that player left VR; a body a wendigo is wearing is not drawn
             if (!av.g.visible) return;
             pose(av, sm, t);
           });
@@ -7994,7 +8015,7 @@ window.PX_LOAD = (function () {
       s[21] = bodyYaw; s[22] = bodyLean; s[29] = flags | Rip.flags() | Rip.pullFlag() | Grab.thrownFlag();   // (Rip: arms or head torn off, bleeding out; and which limb we are pulling: bits 13-14)
       const gT = Grab.targetId();
       s[30] = Heal.id() || gT || Punch.targetId() || Grab.hitId(); s[31] = Heal.id() ? Heal.code() : (!gT && !Punch.targetId() && Grab.hitId()) ? 5000 + Grab.hitSeq() : ((gT && Rip.code() && Rip.id() === gT) ? Rip.code() : ((gT && Punch.targetId() === gT) ? 20000 : 0) + (gT ? Grab.hand() : Punch.hand()) + 2 * ((gT && Punch.targetId() !== gT) ? 0 : Punch.seq())); s[32] = Grab.throwSeq() + 1000 * Carry.code() + (CaneBling.code() + Survivors.code() + MedkitBling.code() + (Mon.mon ? Monsters.code() : 0) + HatBling.code()) / 100;   // (and the pieces we carry, above 1000) the monster's grab: which player is held, in which paw, and the number of the throw that is happening (0 = none)
-      { const dg = Hall.disguiseId(); if (dg && !s[30]) { s[30] = dg; s[31] = 9000 + dg; } }       // (a wendigo wearing somebody else's body)
+      { const dg = Hall.disguiseId(), db = Hall.disguiseBot(); if (dg && !s[30]) { s[30] = dg; s[31] = 9000 + dg; } else if (db && !s[30]) s[31] = 9100 + db - 1; }       // (a wendigo wearing somebody else's body: a player, or an NPC)
       return s;
     }
     function sendPose(t, away) {
@@ -9880,7 +9901,7 @@ window.PX_LOAD = (function () {
       update: function (dt, t) {
         const on = botsOn();
         for (let i = 0; i < list.length; i++) {
-          const b = list[i], vis = on && (role !== 2 || b.got);
+          const b = list[i], vis = on && (role !== 2 || b.got) && !MP.Avatars.isWornBot(i);
           if (b.av.g.visible !== vis) b.av.g.visible = vis;
           if (!on) { if (b.held && role !== 2) { b.held = false; b.fall = true; b.vy = 0; } continue; }
           if (role === 2) { if (b.got) { repStep(b, Math.min(dt, 0.1)); poseBot(b, t); } continue; }
@@ -9891,9 +9912,10 @@ window.PX_LOAD = (function () {
         }
         if (role === 1 && on) { sendT -= dt; if (sendT <= 0) { sendT = 0.14; sendState(); } }
       },
+      look: function (i) { const b = list[i]; return b ? { name: b.av.name, color: b.av.color } : null; },          // what an NPC looks like (a wendigo can wear it)
       targets: function (out, forPunch) {
         if (!botsOn()) return;
-        for (let i = 0; i < list.length; i++) if (list[i].dead <= 0) out.push({ kind: 'b', id: 0, key: 'b' + i, bot: list[i], head: list[i].head });   // (a knocked-out fox can be punched and grabbed; a dead one is neither)
+        for (let i = 0; i < list.length; i++) if (list[i].dead <= 0 && !MP.Avatars.isWornBot(i)) out.push({ kind: 'b', id: 0, key: 'b' + i, bot: list[i], head: list[i].head });   // (a knocked-out fox can be punched and grabbed; a dead one is neither)
       },
       // held in a paw at p: the fox follows it, but only as far as the walls let it (it returns how far the paw is from it now)
       carry: function (b, p) {
@@ -9980,6 +10002,7 @@ window.PX_LOAD = (function () {
   const Grab = (function () {
     const V3 = THREE.Vector3;
     let hold = null;                                   // { kind: 'p' player | 'b' bot, id, key, bot, hand }
+    let possBy = null, possT = 0;                      // a wendigo wearing our body: its avatar, and when its pose last said so
     let thrw = null, throwNo = 0;                      // a throw in progress, told to everyone for 0.7 s: { seq, id, hand, t }
     const thrSeen = {}, punSeen = {}, hitSeen = {}, healSeen = {};    // the last throw / punch / thrown-body hit number seen from each player
     let limpT = 0;                                     // seconds left in which we are a limp thrown body (the others see us go ragdoll)
@@ -10047,6 +10070,7 @@ window.PX_LOAD = (function () {
     const api = {
       holding: function () { return hold; },
       releaseHeld: function () { release(); },
+      take: function () { const h = hold; hold = null; if (h && h.kind === 'p') MP.Avatars.unpin(h.id); return h; },           // (let go of the hold without dropping an NPC: a wendigo puts it on)
       heldTarget: function () { return hold ? byKey(hold.key) : null; },
       targetId: function () { return hold ? (hold.kind === 'p' ? hold.id : 0) : (thrw ? thrw.id : 0); },
       hand: function () { return hold ? hold.hand : (thrw ? thrw.hand : 0); },
@@ -10189,6 +10213,14 @@ window.PX_LOAD = (function () {
           headLocal(headL);
           tmp.set(rig.position.x + headL.x, rig.position.y + headL.y, rig.position.z + headL.z);
           if (tmp.distanceTo(p) < HOLD_FAR) { on = true; Hold.tx = p.x; Hold.ty = p.y; Hold.tz = p.z; Hold.by = holder.id; }   // (a holder that teleported away lets go. Every screen draws the others about a quarter of a second late, so on a running fox's screen the paw can still be a few metres off when the hold begins: he is pulled in from there)
+        }
+        {                                                                                   // a wendigo has put on our body: we cannot move and we see out of its eyes (a pose or two of silence does not end it)
+          const nowP = performance.now() / 1000;
+          const wr = (!Mon.mon && MP.net && MP.net.id && Rag.state !== 2) ? MP.Avatars.wearerOf(MP.net.id) : null;
+          if (wr) { possBy = wr; possT = nowP; } else if (possBy && (nowP - possT > 1 || Mon.mon || Rag.state === 2)) possBy = null;
+          if (!holder && possBy) { const hp = possBy.av.head.position; on = true; Hold.tx = hp.x; Hold.ty = hp.y; Hold.tz = hp.z; Hold.by = possBy.id; }
+          if (on && !Hold.poss && !holder && possBy) Hall.say('A MONSTER WEARS YOUR BODY. YOU SEE THROUGH ITS EYES AND CANNOT MOVE', 4);
+          Hold.poss = !!(on && !holder && possBy);
         }
         Hold.stk = !!(on && holder && holder.av.stk);
         if (Hold.stk && !stkPrev && Rag.state === 2) Gore.screen(0.5);                      // (it goes through us: blood on the lens)
@@ -11877,6 +11909,7 @@ function makeVote(env) {
       },
       formed: function (on) { },
       disguiseId: function () { return Possess.active() ? Possess.id() : 0; },
+      disguiseBot: function () { return Possess.active() && Possess.id() === 0 ? Possess.bot() + 1 : 0; },
       takeFlag: function () { const f = tpF; tpF = false; return f; },
       onDeath: function () {
         if (!round) return 0;
@@ -12072,7 +12105,8 @@ function makeVote(env) {
   // THE WENDIGO EATS A BODY: holding a fox, the ability makes the wendigo look exactly like it (its colour, cat or fox, cane, hat and name tag, for everyone);
   // the fox is let go. Pressing the ability again bursts out of the skin in a spray of blood and it is the wendigo again.
   const Possess = (function () {
-    let st = null;
+    let st = null, cool = 0;
+    const COOL = 30;                                                  // seconds before a wendigo can become somebody again (counted from when it bursts out)
     const _p = new THREE.Vector3(), _d = new THREE.Vector3(0, 1, 0);
     function fx(p, big) {
       Gore.spray(p, _d, big ? 140 : 50, big ? 5.5 : 3, 1.3, 0.9);
@@ -12084,33 +12118,55 @@ function makeVote(env) {
       Cosmetics.mimic(on ? { cane: lk.cane, hat: lk.hat } : null);
     }
     function form(on) { possQuiet = true; try { setForm(on); } finally { possQuiet = false; } }
-    return {
+    function stop() {                                                  // the body is let go: a player is free where the wendigo stands, an NPC drops there
+      if (st.bot) Bots.drop(st.bot);
+      st = null; look(false); cool = COOL;
+    }
+    const self = {
+      COOL: COOL,
       active: function () { return !!st; },
       id: function () { return st ? st.id : 0; },
+      bot: function () { return st && st.bot ? st.bot.i : -1; },
       name: function () { return st ? st.name : ''; },
-      canStart: function () { const h = Grab.holding(); return !st && !!h && h.kind === 'p' && Mon.mon && isWdg() && !!MP.Avatars.lookOf(h.id); },
+      cool: function () { return cool; },
+      reset: function () { cool = 0; },
+      canStart: function () { const h = Grab.holding(); return !st && !!h && Mon.mon && isWdg() && ((h.kind === 'p' && !!MP.Avatars.lookOf(h.id)) || (h.kind === 'b' && !!h.bot && !!Bots.look(h.bot.i))); },
       fx: fx,
       start: function (hand) {
-        const h = Grab.holding(); if (st || !h || h.kind !== 'p') return false;
-        const lk = MP.Avatars.lookOf(h.id); if (!lk) return false;
-        st = { id: lk.id, name: lk.name, lk: lk };
-        Grab.release();
-        look(true, lk);
+        const h = Grab.holding(); if (st || !h) return false;
+        if (cool > 0) { if (hand) Elevator.buzz(hand); Hall.say('YOU CAN BECOME SOMEONE AGAIN IN ' + Math.ceil(cool) + ' S', 2); return false; }
+        if (h.kind === 'p') {
+          const lk = MP.Avatars.lookOf(h.id); if (!lk) return false;
+          st = { id: lk.id, name: lk.name, lk: lk, bot: null };
+          Grab.release();                                              // (that player now cannot move and sees out of our eyes: their own screen does that when our pose says we wear them)
+        } else if (h.kind === 'b' && h.bot) {
+          const bl = Bots.look(h.bot.i); if (!bl) return false;
+          st = { id: 0, name: bl.name, lk: { cat: false, css: bl.color, cane: false, hat: false }, bot: h.bot };
+          Grab.take();                                                 // (the NPC stays held, inside us, until we burst out of it)
+        } else return false;
+        look(true, st.lk);
         form(false);
         camera.getWorldPosition(_p); _p.y -= 0.3; fx(_p, false); Gore.screen(0.35);
         Ambience.growl(false); if (hand) Elevator.buzz(hand);
-        Hall.say('YOU LOOK LIKE ' + String(lk.name).toUpperCase() + '. Q AGAIN TO BURST OUT', 3);
+        Hall.say('YOU ARE ' + String(st.name).toUpperCase() + '. Q AGAIN TO BURST OUT', 3);
         return true;
       },
       burst: function (hand) {
         if (!st) return;
-        st = null; look(false);
+        stop();
         form(true);
         camera.getWorldPosition(_p); _p.y -= 0.3; fx(_p, true); Gore.screen(0.8);
         Ambience.shriek(1); if (hand) Elevator.buzz(hand);
       },
-      end: function () { if (!st) return; st = null; look(false); }                 // (the round ended, or the form was changed from outside: just look like yourself again)
+      end: function () { if (!st) return; stop(); },                  // (the round ended, or the form was changed from outside: just look like yourself again)
+      update: function (dt) {                                         // every frame: the cooldown counts down; an NPC we wear is kept inside us; a player who left frees us from nothing
+        if (cool > 0) cool = Math.max(0, cool - dt);
+        if (!st) return;
+        if (st.bot) { camera.getWorldPosition(_p); Bots.carry(st.bot, _p); }
+        else if (!MP.Avatars.lookOf(st.id)) self.burst(null);
+      }
     };
+    return self;
   })();
   const Phantom = (function () {
     const DIST = 10.5, COOL = 8, STEP = 0.1, MIN = 1.2, LIFE = 1.8;     // metres, seconds of cooldown, the sweep step, the least room for a blink, seconds the red lines hang there
@@ -12851,11 +12907,11 @@ function makeVote(env) {
       { const ps = Mon.mon ? Grab.powerStep() : -1;
         if (ps !== lastPow) { lastPow = ps; powEl.hidden = ps < 0; if (ps >= 0) { powTxt.textContent = Grab.power().toFixed(1) + 'x'; powBar.style.width = (ps * 10) + '%'; powKnob.style.left = (ps * 10) + '%'; } } }
       abBar.style.width = Math.round(frac * 100) + '%';
-      let tag = (Rag.state === 2 ? 'YOU DIED' : (Rag.state === 1 ? 'KNOCKED OUT ' + Rag.hits + '/' + Rag.max : (Hold.active ? 'RESTRAINED' : (Mon.mon ? 'MONSTER' : '')))) + ((Mon.mon || Hold.active || Rag.state) && (Backrooms.active() || Poolrooms.active()) ? ' · ' : '') + (Backrooms.active() ? 'THE BACKROOMS' : (Poolrooms.active() ? 'THE POOLROOMS' : '')) + (lockFailed && !locked ? ' · HOLD RIGHT MOUSE BUTTON TO LOOK' : '');
+      let tag = (Rag.state === 2 ? 'YOU DIED' : (Rag.state === 1 ? 'KNOCKED OUT ' + Rag.hits + '/' + Rag.max : (Hold.active ? (Hold.poss ? 'POSSESSED' : 'RESTRAINED') : (Mon.mon ? 'MONSTER' : '')))) + ((Mon.mon || Hold.active || Rag.state) && (Backrooms.active() || Poolrooms.active()) ? ' · ' : '') + (Backrooms.active() ? 'THE BACKROOMS' : (Poolrooms.active() ? 'THE POOLROOMS' : '')) + (lockFailed && !locked ? ' · HOLD RIGHT MOUSE BUTTON TO LOOK' : '');
       { const rt = Rip.tag(); if (rt) tag = rt + (tag ? ' \u00B7 ' + tag : ''); }
       if (tag !== lastTag) { lastTag = tag; tagEl.textContent = tag; }
       computeAim();
-      const tip = (Hold.active || Rag.state) ? '' : (Grab.holding() ? 'R: PUNCH  \u00B7  C: THROW  \u00B7  G: DROP  \u00B7  Z: TEAR OFF LEFT ARM  \u00B7  X: RIGHT ARM  \u00B7  V: HEAD' + (rageT > 0 ? '  \u00B7  T: TEAR OFF EVERYTHING' : '') + (Possess.canStart() ? '  \u00B7  Q: BECOME THEM' : '') : (Carry.any() ? 'C: THROW  \u00B7  G: DROP' : (aim.kind === 'part' ? 'G: ' + aim.label : ((aim.kind === 'lift' || aim.kind === 'kiosk') ? 'CLICK: ' + aim.label : ''))));
+      const tip = (Hold.active || Rag.state) ? '' : (Grab.holding() ? 'R: PUNCH  \u00B7  C: THROW  \u00B7  G: DROP  \u00B7  Z: TEAR OFF LEFT ARM  \u00B7  X: RIGHT ARM  \u00B7  V: HEAD' + (rageT > 0 ? '  \u00B7  T: TEAR OFF EVERYTHING' : '') + (Possess.canStart() ? (Possess.cool() > 0 ? '  \u00B7  Q: BECOME THEM IN ' + Math.ceil(Possess.cool()) + 'S' : '  \u00B7  Q: BECOME THEM') : '') : (Carry.any() ? 'C: THROW  \u00B7  G: DROP' : (aim.kind === 'part' ? 'G: ' + aim.label : ((aim.kind === 'lift' || aim.kind === 'kiosk') ? 'CLICK: ' + aim.label : ''))));
       if (tip !== lastTip) { lastTip = tip; tipEl.textContent = tip; crossEl.className = tip ? 'hot' : ''; }
     }
 
@@ -12946,7 +13002,7 @@ function makeVote(env) {
         hud.hidden = false;
         floorY = 0; calib = 30;
         Backrooms.reset(); Poolrooms.reset(); Headlight.reset();
-        Mon.mon = false; Mon.k = 1; Mon.target = 1; formHeld = false; rageT = 0; rageCool = 0; Phantom.reset(); Possess.end(); applyLocalForm();
+        Mon.mon = false; Mon.k = 1; Mon.target = 1; formHeld = false; rageT = 0; rageCool = 0; Phantom.reset(); Possess.end(); Possess.reset(); applyLocalForm();
         hands[0].side = 'left'; hands[1].side = 'right';
         applyBodyColor(CONFIG.bodyColor);
         yaw = 0; pitch = 0; vy = 0; wv.set(0, 0, 0); ext.set(0, 0, 0); gArm = false; grounded = false; phase = 0; stepIdx = -1; moveAmt = 0; groundY = rig.position.y;
@@ -13296,7 +13352,7 @@ function makeVote(env) {
     calib = 0;
     Backrooms.reset(); Poolrooms.reset(); Headlight.reset();
     Grab.reset();
-    Mon.mon = false; Mon.k = 1; Mon.target = 1; formHeld = false; rageT = 0; rageCool = 0; Phantom.reset(); Possess.end(); applyLocalForm();
+    Mon.mon = false; Mon.k = 1; Mon.target = 1; formHeld = false; rageT = 0; rageCool = 0; Phantom.reset(); Possess.end(); Possess.reset(); applyLocalForm();
     Turn.start();
     applyBodyColor(CONFIG.bodyColor);
     restart();
@@ -13407,7 +13463,7 @@ function makeVote(env) {
     Poolrooms.update(t);
     Bots.update(dt, t);
     Gore.update(dt, t);
-    Phantom.update(dt);
+    Phantom.update(dt); Possess.update(dt);
     let cam = camera;
     if (playing) {
       Grab.update(dt);
