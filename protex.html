@@ -1815,20 +1815,6 @@ window.PX_LOAD = (function () {
           x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#f2e6c0'; x.font = '700 ' + Math.floor(h * 0.48) + 'px ' + FONT_D; x.fillText('VOTING HALL', w / 2, h * 0.38, w - 40);
           x.fillStyle = '#e8a0a0'; x.font = '600 ' + Math.floor(h * 0.23) + 'px ' + FONT_D; x.fillText('HOLIDAY LOUNGE  \u00B7  VOTE & QUEUE', w / 2, h * 0.76, w - 40);
         }), 0xe8e8e8);
-        {                                                                                  // the daily quests, hung above the sign
-          const qT = c.makeTex(2240, 280, function () {}, { dynamic: true });
-          Quests.board = { t: qT, key: '', mn: -1 };
-          const bx = F.p.x + F.n.x * 0.6, bz = F.p.z + F.n.z * 0.6, ry = Math.atan2(F.n.x, F.n.z), by = 5.45;   // it hangs 0.6 m out from the wall so the big PROTEX lettering behind does not cover it
-          const bm = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 0.9), new THREE.MeshBasicMaterial({ map: qT.tex, color: 0xe8e8e8 }));
-          bm.position.set(bx, by, bz); bm.rotation.y = ry; root.add(bm);
-          const back = new THREE.Mesh(new THREE.BoxGeometry(7.32, 1.02, 0.06), new THREE.MeshLambertMaterial({ color: 0x1c2022 }));
-          back.position.set(bx - F.n.x * 0.035, by, bz - F.n.z * 0.035); back.rotation.y = ry; root.add(back);
-          [-3.1, 3.1].forEach(function (dx) {                                                // two rods up to the ceiling
-            const rod = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.5, 0.05), new THREE.MeshLambertMaterial({ color: 0x2c3236 }));
-            rod.position.set(bx + dx * Math.cos(ry), 5.75, bz - dx * Math.sin(ry)); root.add(rod);
-          });
-          Quests.tick();
-        }
       } else if (s.kind === 'single') {
         put(bProps, F, 0, s.h / 2, 0.1, s.w, s.h, 0.2, 0x2e3438, true);
         put(bBlack, F, 0, 1.75, 0.21, 0.5, 0.7, 0.03, undefined, false);
@@ -1849,6 +1835,16 @@ window.PX_LOAD = (function () {
         put(bProps, F, 0, s.h + 0.2, 0.18, s.w + 0.6, 0.4, 0.36, 0x2a2f32, false);
         hazardStrip(F, -half - 0.5, -half - 0.16, 0, s.h + 0.4); hazardStrip(F, half + 0.16, half + 0.5, 0, s.h + 0.4);
         wallSign(F, 0, s.h + 0.85, 0.04, 3.2, 0.8, plateTex(s.name, s.sub));
+        {                                                                                  // the daily quests, on the east wall over the unused commissary door
+          const qT = c.makeTex(2240, 280, function () {}, { dynamic: true });
+          Quests.board = { t: qT, key: '', mn: -1 };
+          const bx = F.p.x + F.n.x * 0.07, bz = F.p.z + F.n.z * 0.07, ry = Math.atan2(F.n.x, F.n.z), by = 5.2;
+          const bm = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 0.9), new THREE.MeshBasicMaterial({ map: qT.tex, color: 0xe8e8e8 }));
+          bm.position.set(bx, by, bz); bm.rotation.y = ry; root.add(bm);
+          const back = new THREE.Mesh(new THREE.BoxGeometry(7.32, 1.02, 0.06), new THREE.MeshLambertMaterial({ color: 0x1c2022 }));
+          back.position.set(F.p.x + F.n.x * 0.03, by, F.p.z + F.n.z * 0.03); back.rotation.y = ry; root.add(back);
+          Quests.tick();
+        }
       } else if (s.kind === 'elevator') {
         // The two door panels live at the back of a 1 m recess (x = -13.9) and slide into the wall; see Elevator.addLevel.
         Elevator.addLevel('lobby', 0, root);
