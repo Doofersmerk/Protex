@@ -9202,10 +9202,10 @@ window.PX_LOAD = (function () {
      The pitfall hall's 36 pits come out of the great hall's ceiling: it has the same 6 x 6 holes in the same places, each one the bottom of a shaft that goes on up for 3.5 m to a ceiling of rippling water.
      Fall through the bottom of a pit (see Backrooms) and you are dropped into the shaft of the hole above the same spot of the big pool, still falling, and out of the ceiling.
      The way back is the EXIT door in the middle of the far wall of the north room: it puts you outside the south doorway of the pitfall hall. (Climbing up a shaft past its water takes you back up into the pit.)
-     108.8 m x 108.8 m (a 64 m plan drawn 1.7 times bigger; the heights, the walls, the water and the holes are the same size), far east of the Backrooms. Everything is built once at load; it is only drawn, and its collision boxes only in the world's list, while someone is inside. The water is only for show: you wade through it.
+     139.4 m x 139.4 m (an 82 m plan drawn 1.7 times bigger; the heights, the walls, the water and the holes are the same size), far east of the Backrooms. Everything is built once at load; it is only drawn, and its collision boxes only in the world's list, while someone is inside. The water is only for show: you wade through it.
      ===================================================================== */
   const Poolrooms = (function () {
-    const PX0 = 214, PZ0 = -32, SU = 64, S = 1.7, SZ = SU * S, HH = 6.4, HS = 4.2, T = 0.3, PDP = 1.1, WL = -0.3, RIM = 0.3;   // origin; the plan is laid out on a 64 x 64 grid (u, v) and drawn S = 1.7 times bigger (SZ m); heights of the great hall and the other rooms, wall thickness, pool depth, water level, pool edging
+    const PX0 = 214, PZ0 = -32, SU = 82, S = 1.7, SZ = SU * S, HH = 6.4, HS = 4.2, T = 0.3, PDP = 1.1, WL = -0.3, RIM = 0.3;   // origin; the plan is laid out on an 82 x 82 grid (u, v) and drawn S = 1.7 times bigger (SZ m); heights of the great hall and the other rooms, wall thickness, pool depth, water level, pool edging
     const RIMU = RIM / S;                                                                                  // (the edging is in plan units where it is used with the pools)
     const SH = 3.5, ARR = HH + 1.5;                                                                        // how far the shafts go up above the great hall's ceiling; the height your feet are at when you arrive in one
     const LOOK = { fog: 0x0a0a0a, dens: 0.032, wet: 0x1b2626, wetDens: 0.17 };
@@ -9292,9 +9292,9 @@ window.PX_LOAD = (function () {
       }
     }
     function wall(alongU, fix, a0, a1, gaps, h) { let p = a0; gaps.forEach(function (g) { if (g[0] > p) piece(alongU, fix, p, g[0], h); p = g[1]; }); if (a1 > p) piece(alongU, fix, p, a1, h); }
-    // nine rooms in three rows: the great hall in the middle, four rooms along its sides, four corner rooms; every neighbouring pair is joined by a doorway (6 m into the hall, 4 m elsewhere)
-    [[0, 18, HS, [[7, 11]]], [18, 46, HH, [[29, 35]]], [46, 64, HS, [[53, 57]]]].forEach(function (s) {
-      [18, 46].forEach(function (line) { wall(false, line, s[0], s[1], s[3], s[2]); wall(true, line, s[0], s[1], s[3], s[2]); });
+    // sixteen rooms in four rows: the great hall, four rooms along its sides and four corner rooms (the first nine), then a fourth column and a fourth row (seven more); every neighbouring pair is joined by a doorway (6 m into the hall, 4 m elsewhere)
+    [[0, 18, HS, [[7, 11]]], [18, 46, HH, [[29, 35]]], [46, 64, HS, [[53, 57]]], [64, 82, HS, [[71, 75]]]].forEach(function (s) {
+      [18, 46, 64].forEach(function (line) { const h = line === 64 ? HS : s[2]; wall(false, line, s[0], s[1], s[3], h); wall(true, line, s[0], s[1], s[3], h); });
     });
     wall(false, 0, 0, SU, [], HS); wall(false, SU, 0, SU, [], HS); wall(true, 0, 0, SU, [], HS); wall(true, SU, 0, SU, [], HS);
     // the great hall is taller than the rooms round it: over each of its four doorways the wall goes on up to the hall's ceiling (the gap used to show the empty dark above the next room)
@@ -9341,7 +9341,15 @@ window.PX_LOAD = (function () {
       { x0: 0, x1: 18, z0: 0, z1: 18, h: HS, pools: [[4, 14, 4, 14]] },
       { x0: 46, x1: 64, z0: 0, z1: 18, h: HS, pools: [[50, 60, 4, 14]] },
       { x0: 0, x1: 18, z0: 46, z1: 64, h: HS, pools: [[4, 14, 50, 60]] },
-      { x0: 46, x1: 64, z0: 46, z1: 64, h: HS, pools: [[50, 60, 50, 60]] }
+      { x0: 46, x1: 64, z0: 46, z1: 64, h: HS, pools: [[50, 60, 50, 60]] },
+      // the seven new rooms: the fourth column (east) and the fourth row (south)
+      { x0: 64, x1: 82, z0: 0, z1: 18, h: HS, pools: [[68, 78, 4, 14]] },
+      { x0: 64, x1: 82, z0: 18, z1: 46, h: HS, pools: [[67, 71, 21, 43], [75, 79, 21, 43]] },
+      { x0: 64, x1: 82, z0: 46, z1: 64, h: HS, pools: [[68, 78, 50, 60]] },
+      { x0: 0, x1: 18, z0: 64, z1: 82, h: HS, pools: [[3, 15, 67, 79]] },
+      { x0: 18, x1: 46, z0: 64, z1: 82, h: HS, pools: [[21, 43, 67, 79]] },                       // a pool with four pillars standing in it
+      { x0: 46, x1: 64, z0: 64, z1: 82, h: HS, pools: [[50, 60, 68, 78]] },
+      { x0: 64, x1: 82, z0: 64, z1: 82, h: HS, pools: [[68, 78, 68, 78]] }
     ];
     const poolList = [], lampFr = new Batch(unitBox, new THREE.MeshBasicMaterial({ color: 0xdcdcdc })), lampPn = new Batch(unitBox, new THREE.MeshBasicMaterial({ color: 0xffffff }));
     const lampList = [];                                                                                   // where the light comes from: {x, z, r (m), c (rgb), a}
@@ -9405,7 +9413,7 @@ window.PX_LOAD = (function () {
       vface(qk, a, c - o, b, c - o, 0.9, 1.2); vface(qk, a, d + o, b, d + o, 0.9, 1.2); vface(qk, a - o, c, a - o, d, 0.9, 1.2); vface(qk, b + o, c, b + o, d, 0.9, 1.2);
     }
     [[19.5, 19.5], [44.5, 19.5], [19.5, 44.5], [44.5, 44.5]].forEach(function (p) { pillar(p[0], p[1], 1.0, 0, HH); });                    // in the great hall's corners
-    [[26, 52], [38, 52], [26, 58], [38, 58]].forEach(function (p) { pillar(p[0], p[1], 0.9, -PDP, HS); });                                // standing in the south room's pool
+    [[26, 52], [38, 52], [26, 58], [38, 58], [26, 70], [38, 70], [26, 76], [38, 76]].forEach(function (p) { pillar(p[0], p[1], 0.9, -PDP, HS); });                                // standing in the two south rooms' pools
 
     // ---- the exit: a small plain door (0.72 m x 1.55 m, pale grey like the walls, no light on it, no big sign, no glow on the floor) in the far corner of the north-west corner room,
     // in its north wall 2.4 m from the west wall. Only a tiny dim EXIT plate over it says what it is. Walk up to it (within 0.9 m) and you are out.
