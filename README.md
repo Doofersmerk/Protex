@@ -585,3 +585,8 @@ Everybody in a KILL THE NPCS round now sees the same NPCs in the same places.
 - Your own head follows the wendigo's head in a headset; it does not turn your view, so you look wherever you are facing, from where the wendigo is.
 - **NPCs can be worn too.** Holding an NPC fox and pressing the ability makes the wendigo look like it (its colour and its name) and the NPC is hidden, frozen inside the wendigo, until the wendigo bursts out and the NPC drops there. Other players see the wendigo as that NPC.
 - Slot 31 of the pose says whom the wendigo wears: 9000 + a player's id, or 9100 + an NPC's number. The server is unchanged.
+
+## The body explodes when the wendigo bursts out (v122)
+- When the wendigo bursts out of a body (the ability pressed again), the body **explodes**: both arms and the head fly off at the wendigo's head, with the blood spray and the sound of a tear, and the fox is dead (the head kills it, the same as a torn-off head). Every player sees the limbs fly, because the torn-limb flags in the pose play it on their screen too.
+- Worn NPCs explode the same way: both arms and the head come off, and the NPC is down for 7 s and then back whole, as after any torn-off head.
+- Ending the possession any other way (the round ends, the wearer leaves) does not blow anything up.

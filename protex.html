@@ -10217,7 +10217,12 @@ window.PX_LOAD = (function () {
         {                                                                                   // a wendigo has put on our body: we cannot move and we see out of its eyes (a pose or two of silence does not end it)
           const nowP = performance.now() / 1000;
           const wr = (!Mon.mon && MP.net && MP.net.id && Rag.state !== 2) ? MP.Avatars.wearerOf(MP.net.id) : null;
-          if (wr) { possBy = wr; possT = nowP; } else if (possBy && (nowP - possT > 1 || Mon.mon || Rag.state === 2)) possBy = null;
+          if (wr) { possBy = wr; possT = nowP; }
+          else if (possBy) {
+            const pi = MP.Avatars.info(possBy.id);
+            if (!Mon.mon && Rag.state !== 2 && pi && (pi.fl & 32)) { possBy = null; Rip.explodeMe(); }      // it burst out of us (its pose says it is the monster again): we go with it
+            else if (nowP - possT > 1 || Mon.mon || Rag.state === 2) possBy = null;
+          }
           if (!holder && possBy) { const hp = possBy.av.head.position; on = true; Hold.tx = hp.x; Hold.ty = hp.y; Hold.tz = hp.z; Hold.by = possBy.id; }
           if (on && !Hold.poss && !holder && possBy) Hall.say('A MONSTER WEARS YOUR BODY. YOU SEE THROUGH ITS EYES AND CANNOT MOVE', 4);
           Hold.poss = !!(on && !holder && possBy);
@@ -10609,6 +10614,20 @@ window.PX_LOAD = (function () {
         }
         if (!did) return;
         hands.forEach(function (h) { Elevator.buzz(h); setTimeout(function () { Elevator.buzz(h); }, 120); });
+      },
+      // a wendigo bursts out of the body it was wearing, and that body is us: both arms and the head fly off at once (the head kills us)
+      explodeMe: function () {
+        if (Mon.mon || Rag.state === 2) return false;
+        let did = false;
+        for (let k = 1; k <= 3; k++) {
+          if (!apply(k)) continue;
+          did = true; myStump(k, tv, tdir);
+          Gore.rip(k, tv, tdir, CONFIG.bodyColor, k === 3 ? camera.quaternion : null, true);
+        }
+        if (!did) return false;
+        Gore.screen(0.7);
+        hands.forEach(function (h) { Elevator.buzz(h); setTimeout(function () { Elevator.buzz(h); }, 120); });
+        return true;
       },
       // a cat puts one of our arms back on (kind 1 left, 2 right; from = the cat's avatar): the arm is there again and we are no longer bleeding out
       restore: function (kind, from) {
@@ -12118,9 +12137,12 @@ function makeVote(env) {
       Cosmetics.mimic(on ? { cane: lk.cane, hat: lk.hat } : null);
     }
     function form(on) { possQuiet = true; try { setForm(on); } finally { possQuiet = false; } }
-    function stop() {                                                  // the body is let go: a player is free where the wendigo stands, an NPC drops there
-      if (st.bot) Bots.drop(st.bot);
+    function stop(boom) {                                              // the body is let go: a player is free where the wendigo stands (a bursting wendigo blows it apart: its own screen does that), an NPC drops there
+      const bot = st.bot;
       st = null; look(false); cool = COOL;
+      if (!bot) return;
+      if (boom) for (let kd = 1; kd <= 3; kd++) if (Bots.rip(bot, kd) && bot.av && bot.av.sh) Gore.tearFx(bot.av, kd);          // (both arms and the head fly off)
+      Bots.drop(bot);
     }
     const self = {
       COOL: COOL,
@@ -12153,7 +12175,7 @@ function makeVote(env) {
       },
       burst: function (hand) {
         if (!st) return;
-        stop();
+        stop(true);
         form(true);
         camera.getWorldPosition(_p); _p.y -= 0.3; fx(_p, true); Gore.screen(0.8);
         Ambience.shriek(1); if (hand) Elevator.buzz(hand);
