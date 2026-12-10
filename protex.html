@@ -6470,7 +6470,8 @@ window.PX_LOAD = (function () {
     const wpC = new THREE.Vector3(), wpD = new THREE.Vector3(), wpH = new THREE.Vector3(), wpV = new THREE.Vector3(), wpP = [new THREE.Vector3(), new THREE.Vector3()], wpHas = [false, false];
 
     /* ---- droplets: one Points object, a ring of slots ---- */
-    const MAXD = 1100;
+    const BLOOD = 1.35, BLOOD_L = Math.sqrt(1.35);                        // 35% more blood everywhere: more droplets and chunks, and stains and pools that cover 35% more floor
+    const MAXD = Math.round(1100 * BLOOD);
     const dPos = new Float32Array(MAXD * 3), dVel = new Float32Array(MAXD * 3), dLife = new Float32Array(MAXD), dSz = new Float32Array(MAXD);
     for (let i = 0; i < MAXD; i++) dPos[i * 3 + 1] = -9999;
     const dGeo = new THREE.BufferGeometry();
@@ -6487,6 +6488,11 @@ window.PX_LOAD = (function () {
       dPos[o] = x; dPos[o + 1] = y; dPos[o + 2] = z; dVel[o] = vx; dVel[o + 1] = vy; dVel[o + 2] = vz; dLife[i] = life; dSz[i] = sz || 1;
       if (i + 1 > dHigh) dHigh = i + 1;
       drops.visible = true;
+      if (R() < BLOOD - 1) {                                       // (about one in three droplets has a twin)
+        const j = dNext; dNext = (dNext + 1) % MAXD; const q = j * 3, k = 0.85 + 0.3 * R();
+        dPos[q] = x; dPos[q + 1] = y; dPos[q + 2] = z; dVel[q] = vx * k; dVel[q + 1] = vy * k; dVel[q + 2] = vz * k; dLife[j] = life * (0.9 + 0.2 * R()); dSz[j] = sz || 1;
+        if (j + 1 > dHigh) dHigh = j + 1;
+      }
     }
     // a spray from p in direction d (unit): n droplets, base speed spd, scatter, extra upward kick
     function spray(p, d, n, spd, scatter, up) {
@@ -6529,7 +6535,7 @@ window.PX_LOAD = (function () {
     }
 
     /* ---- splats: four rings of decals ---- */
-    const SPL_CAP = 170, SPL_N = 4;
+    const SPL_CAP = Math.round(170 * 1.35), SPL_N = 4;
     const splGeo = new THREE.PlaneGeometry(1, 1);
     const splM = splTex.map(function (t) {
       const im = new THREE.InstancedMesh(splGeo, new THREE.MeshLambertMaterial({ map: t.tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, emissive: 0x2a0305 }), SPL_CAP);
@@ -6549,7 +6555,7 @@ window.PX_LOAD = (function () {
       tq.setFromUnitVectors(ZAX, tn); tq2.setFromAxisAngle(tn, R() * 6.2832); tq2.multiply(tq);
       tdum.position.set(x + nx * 0.01, y + ny * 0.01, z + nz * 0.01);
       tdum.quaternion.copy(tq2);
-      const s = size * (0.75 + 0.5 * R());
+      const s = size * BLOOD_L * (0.75 + 0.5 * R());
       tdum.scale.set(s, s * (0.7 + 0.6 * R()), 1);
       tdum.updateMatrix();
       im.setMatrixAt(i, tdum.matrix);
@@ -6560,7 +6566,7 @@ window.PX_LOAD = (function () {
     }
 
     /* ---- chunks of flesh and bone ---- */
-    const CH_CAP = 150;
+    const CH_CAP = 200;
     const chM = new THREE.InstancedMesh(ballGeo, new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x1a0507 }), CH_CAP);
     chM.frustumCulled = false; chM.count = 0; chM.visible = false;
     for (let i = 0; i < CH_CAP; i++) { tcol.setRGB(1, 1, 1); chM.setColorAt(i, tcol); }
@@ -6572,6 +6578,7 @@ window.PX_LOAD = (function () {
     const CH_COL = [0x8b1a22, 0x5e0d12, 0xb64a52, 0x6c1218, 0x9a2a32, 0xa5323a];
     function chunks(p, d, n) {
       if (!bloodOn) return;
+      n = Math.floor(n * BLOOD + R());
       for (let k = 0; k < n; k++) {
         const c = ch[chNext], i = chNext; chNext = (chNext + 1) % CH_CAP; if (i + 1 > chHigh) chHigh = i + 1;
         const s = 1 + 2.6 * R();
@@ -6627,7 +6634,7 @@ window.PX_LOAD = (function () {
       if (!bloodOn) return;
       const f = floorBelow(x, y, z); if (f === null) return;
       const p = pools[poolNext]; poolNext = (poolNext + 1) % POOLS;
-      p.on = true; p.t0 = clock; p.r1 = r1; p.m.position.set(x, f + 0.012, z); p.m.rotation.y = R() * 6.28; p.m.scale.set(0.05, 1, 0.05); p.m.visible = true;
+      p.on = true; p.t0 = clock; p.r1 = r1 * BLOOD_L; p.m.position.set(x, f + 0.012, z); p.m.rotation.y = R() * 6.28; p.m.scale.set(0.05, 1, 0.05); p.m.visible = true;
     }
     function poolStep() {
       for (let i = 0; i < POOLS; i++) {
