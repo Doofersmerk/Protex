@@ -520,3 +520,9 @@ Everybody in a KILL THE NPCS round now sees the same NPCs in the same places.
 ## Bandage on a reattached arm (v108)
 - When a cat puts a torn-off arm back on a fox, the arm now has a cream bandage wrapped round the top of the arm, at the shoulder. Everyone sees it (on you, on other players and on the practice foxes). It stays until the round is over or the arm is torn off again.
 - It travels in the pose flags (bit 17 for the left arm, bit 18 for the right), so the server now accepts flags up to 22 bits in that slot.
+
+## Six kinds of daily quest, new ones at 5 PM Central (v109)
+- There are now six kinds of quest, each with an easy, a medium and a hard goal: walk (metres), play rounds, run generators, use your ability, time spent in rounds, and cast votes.
+- The reward depends on the difficulty: easy 15, medium 20 to 22, hard 35 to 40 Neurochips.
+- Every day at 5 PM Central time (Chicago, winter and summer time included) a random easy, a random medium and a random hard quest are picked: three different kinds out of the six, the same for every player. The banner counts down to the next 5 PM. On the two days a year the clocks change the countdown can be an hour off.
+- Using the ability counts at most once every 8 s, and a vote at most once every 15 s, so tapping a button over and over does not farm them. Progress from before this change is cleared once.

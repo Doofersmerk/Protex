@@ -546,26 +546,43 @@ window.PX_LOAD = (function () {
     };
   })();
 
-  /* ---- daily quests: three every day (easy, medium, hard; the harder, the more Neurochips). They hang above the voting hall door. The day changes at midnight on this device; what you did today is kept in this browser. ---- */
+  /* ---- daily quests: three at a time (easy, medium, hard; the harder, the more Neurochips). They hang on the east wall of the lobby. There are six kinds of quest, each with an easy, a medium and a hard goal; every day at 5 PM Central time a new random easy one, medium one and hard one are picked (a different kind for each, the same for every player). What you did is kept in this browser. ---- */
   const Quests = (function () {
     const TIERS = [
-      { name: 'EASY', col: '#6bd36b', walk: [500, 15], rounds: [1, 15], gens: [1, 15] },
-      { name: 'MEDIUM', col: '#e8b83a', walk: [1000, 20], rounds: [3, 22], gens: [3, 22] },
-      { name: 'HARD', col: '#e8574a', walk: [3000, 35], rounds: [6, 38], gens: [8, 40] }
+      { name: 'EASY', col: '#6bd36b', walk: [500, 15], rounds: [1, 15], gens: [1, 15], ability: [3, 15], time: [300, 15], votes: [2, 15] },
+      { name: 'MEDIUM', col: '#e8b83a', walk: [1000, 20], rounds: [3, 22], gens: [3, 22], ability: [8, 22], time: [900, 22], votes: [4, 22] },
+      { name: 'HARD', col: '#e8574a', walk: [3000, 35], rounds: [6, 38], gens: [8, 40], ability: [20, 38], time: [2400, 38], votes: [8, 38] }
     ];
-    const KINDS = ['walk', 'rounds', 'gens'];
-    function dayKey() { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
-    function kindsFor(day) {                                                       // the same three quests for everybody on a given day: each kind once, at a tier that depends on the date
-      let h = 2166136261; for (let i = 0; i < day.length; i++) { h ^= day.charCodeAt(i); h = Math.imul(h, 16777619); }
-      h = (h >>> 0) % 6; const P = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]][h];
-      return P.map(function (k) { return KINDS[k]; });
+    const KINDS = ['walk', 'rounds', 'gens', 'ability', 'time', 'votes'];
+    const TZ = 'America/Chicago', SWITCH_H = 17;                                    // the quests change at 5 PM Central time
+    let dtf = null; try { dtf = new Intl.DateTimeFormat('en-US', { timeZone: TZ, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' }); } catch (e) { dtf = null; }
+    function central(ms) {                                                         // the date and time in Chicago (or, if this browser cannot say, six hours behind UTC)
+      const d = new Date(ms), o = { y: 0, m: 0, d: 0, h: 0, mi: 0, s: 0 };
+      if (dtf) { try { dtf.formatToParts(d).forEach(function (q) { const v = +q.value; if (q.type === 'year') o.y = v; else if (q.type === 'month') o.m = v; else if (q.type === 'day') o.d = v; else if (q.type === 'hour') o.h = v % 24; else if (q.type === 'minute') o.mi = v; else if (q.type === 'second') o.s = v; }); if (o.y) return o; } catch (e) { /* fall back */ } }
+      const u = new Date(ms - 6 * 3600000); o.y = u.getUTCFullYear(); o.m = u.getUTCMonth() + 1; o.d = u.getUTCDate(); o.h = u.getUTCHours(); o.mi = u.getUTCMinutes(); o.s = u.getUTCSeconds(); return o;
     }
-    function fresh(d) { return { d: d, p: { walk: 0, rounds: 0, gens: 0 }, done: [0, 0, 0] }; }
+    function dayKey(ms) {                                                          // named after the Chicago date of the last 5 PM
+      const c = central(ms === undefined ? Date.now() : ms), t = new Date(Date.UTC(c.y, c.m - 1, c.d - (c.h < SWITCH_H ? 1 : 0)));
+      return t.getUTCFullYear() + '-' + (t.getUTCMonth() + 1) + '-' + t.getUTCDate();
+    }
+    function kindsFor(day) {                                                       // a random easy, medium and hard kind for the day (three different kinds out of the six), the same for everybody
+      let h = 2166136261; for (let i = 0; i < day.length; i++) { h ^= day.charCodeAt(i); h = Math.imul(h, 16777619); }
+      let r = (h >>> 0) || 1; const rnd = function () { r ^= r << 13; r >>>= 0; r ^= r >>> 17; r ^= r << 5; r >>>= 0; return r / 4294967296; };
+      for (let i = 0; i < 4; i++) rnd();
+      const pool = KINDS.slice(), out = [];
+      for (let i = 0; i < 3; i++) out.push(pool.splice(Math.floor(rnd() * pool.length), 1)[0]);
+      return out;
+    }
+    function zero() { const p = {}; KINDS.forEach(function (k) { p[k] = 0; }); return p; }
+    function fresh(d) { return { d: d, p: zero(), done: [0, 0, 0] }; }
     let st = fresh(dayKey()), dirty = false, saveAt = 0, ver = 0, msgs = [];
-    try { const o = JSON.parse(localStorage.getItem('protex_quests') || 'null'); if (o && o.d === st.d && o.p && o.done) { st = o; } } catch (e) { /* storage is optional */ }
+    try { const o = JSON.parse(localStorage.getItem('protex_quests') || 'null'); if (o && o.d === st.d && o.p && o.done) { st = o; KINDS.forEach(function (k) { if (typeof st.p[k] !== 'number') st.p[k] = 0; }); } } catch (e) { /* storage is optional */ }
     function save() { dirty = false; saveAt = performance.now(); try { localStorage.setItem('protex_quests', JSON.stringify(st)); } catch (e) { /* ignore */ } }
     function roll() { const d = dayKey(); if (st.d !== d) { st = fresh(d); ver++; save(); } }
-    function text(k, goal) { return k === 'walk' ? 'WALK ' + goal + ' M' : k === 'rounds' ? 'PLAY ' + goal + (goal === 1 ? ' ROUND' : ' ROUNDS') : 'RUN ' + goal + (goal === 1 ? ' GENERATOR' : ' GENERATORS'); }
+    function text(k, goal) {
+      return k === 'walk' ? 'WALK ' + goal + ' M' : k === 'rounds' ? 'PLAY ' + goal + (goal === 1 ? ' ROUND' : ' ROUNDS') : k === 'gens' ? 'RUN ' + goal + (goal === 1 ? ' GENERATOR' : ' GENERATORS')
+        : k === 'ability' ? 'USE ABILITY ' + goal + 'X' : k === 'time' ? goal / 60 + ' MIN IN ROUNDS' : 'CAST ' + goal + (goal === 1 ? ' VOTE' : ' VOTES');
+    }
     function list() {
       roll(); const ks = kindsFor(st.d);
       return TIERS.map(function (t, i) { const k = ks[i]; return { tier: t, kind: k, goal: t[k][0], reward: t[k][1], prog: Math.min(t[k][0], Math.floor(st.p[k])), done: !!st.done[i], text: text(k, t[k][0]) }; });
@@ -588,7 +605,8 @@ window.PX_LOAD = (function () {
         if (dirty && performance.now() - saveAt > 3000) save();
       },
       flush: function () { const m = msgs.length ? '. ' + msgs.join('. ') : ''; msgs = []; return m; },
-      untilNew: function () { const n = new Date(), m = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1); return Math.max(0, m - n); },
+      untilNew: function () { const c = central(Date.now()), sec = (c.h < SWITCH_H ? SWITCH_H - c.h : 24 + SWITCH_H - c.h) * 3600 - c.mi * 60 - c.s; return Math.max(0, sec * 1000); },     // (to the next 5 PM in Chicago; an hour out on the two days the clocks change)
+      dayKey: dayKey, kindsFor: kindsFor, kinds: KINDS, tiers: TIERS,
       draw: function (x) {                                                          // the banner over the hall door (a 1120 x 140 layout, drawn at twice the size)
         const w = 1120, h = 140, FD2 = typeof FONT_D === 'string' ? FONT_D : 'sans-serif';
         x.setTransform(2, 0, 0, 2, 0, 0); x.fillStyle = '#15181a'; x.fillRect(0, 0, w, h);
@@ -604,7 +622,7 @@ window.PX_LOAD = (function () {
           x.fillStyle = '#f2e6c0'; x.font = '700 28px ' + FD2; x.fillText(q.text, x0 + 14, 76, cw - 120);
           x.fillStyle = '#2a2f32'; x.fillRect(x0 + 14, 98, cw - 130, 12);
           x.fillStyle = q.done ? '#6bd36b' : q.tier.col; x.fillRect(x0 + 14, 98, (cw - 130) * (q.prog / q.goal), 12);
-          x.fillStyle = '#9aa39e'; x.font = '600 15px ' + FD2; x.fillText(q.done ? 'DONE' : q.prog + ' / ' + q.goal + (q.kind === 'walk' ? ' M' : ''), x0 + 14, 123);
+          x.fillStyle = '#9aa39e'; x.font = '600 15px ' + FD2; x.fillText(q.done ? 'DONE' : (q.kind === 'time' ? Math.floor(q.prog / 60) + ' / ' + q.goal / 60 + ' MIN' : q.prog + ' / ' + q.goal + (q.kind === 'walk' ? ' M' : '')), x0 + 14, 123);
           x.textAlign = 'right'; x.fillStyle = '#e0b52a'; x.font = '700 34px ' + FD2; x.fillText('+' + q.reward, x0 + cw - 16, 80);
           x.fillStyle = '#9aa39e'; x.font = '600 13px ' + FD2; x.fillText('NEUROCHIPS', x0 + cw - 16, 102);
         });
@@ -12326,7 +12344,9 @@ function makeVote(env) {
       offE = makeVote({ now: Date.now, rand: Math.random, scale: 1, onRound: function (r) { netRound({ map: r.map, mode: r.mode, ids: r.ids, mon: r.mon }); }, onEnd: function (e) { netEnd(e); } });
       return offE;
     }
+    let qVoteAt = -1e9;
     function castVote(kind, val) {
+      if (performance.now() - qVoteAt > 15000) { qVoteAt = performance.now(); Quests.add('votes', 1); }
       if (online()) MP.send({ t: 'vote', k: kind, v: val });
       else { const E = ensureOff(); E.setQueue(ins ? [1] : [], [1]); E.vote(1, kind, val); const s = E.changed(); if (s) setSnap(s); }
     }
@@ -13225,7 +13245,7 @@ function makeVote(env) {
     if (abilityT > 1e8 && (!Survivors.isCat() || Mon.mon || Hold.active || Rag.state)) abilityT = 0;     // the cat's medkit has no timer; it is put away if you change character, transform, are grabbed or are knocked out
     let kitOff = false;
     if (yDown && !abilityHeld && Survivors.isCat() && !Mon.mon && abilityT > 0) { if (MedkitBling.heal()) { kitOff = true; Elevator.buzz(yHand); } else { abilityT = 0; kitOff = true; Elevator.buzz(yHand); } }       // pressing the button again puts the medkit away
-    if (yDown && !abilityHeld && !kitOff && !Mon.mon && !Hold.active && !Rag.state && abilityT <= 0 && abilityCool <= 0) { abilityT = Survivors.isCat() ? 1e9 : CHARACTER.ability.duration; Elevator.buzz(yHand); }
+    if (yDown && !abilityHeld && !kitOff && !Mon.mon && !Hold.active && !Rag.state && abilityT <= 0 && abilityCool <= 0) { abilityT = Survivors.isCat() ? 1e9 : CHARACTER.ability.duration; Elevator.buzz(yHand); { const nw = performance.now(); if (nw - (stepVR.qAb || -1e9) > 8000) { stepVR.qAb = nw; Quests.add('ability', 1); } } }
     abilityHeld = yDown;
     if (abilityT > 0 && !Survivors.isCat()) {                       // fast heartbeat (164 beats a minute) while the ability is on; fades out over the last 2 s
       abilityBeat -= dt;
@@ -14321,7 +14341,7 @@ function makeVote(env) {
   // upload every texture now, so none of them hitches the frame in which it first comes into view
   try { const seenT = new Set(); scene.traverse(function (o) { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; ms.forEach(function (m) { const t = m && m.map; if (t && t.image && !seenT.has(t)) { seenT.add(t); renderer.initTexture(t); } }); }); } catch (e) { /* they upload when first drawn instead */ }
   if (window.PX_LOAD) window.PX_LOAD.mark('script');
-  let last = 0, wasPresenting = null, facOff = false, qLast = { x: 0, z: 0, ok: false }, qAcc = 0, qTick = 0;
+  let last = 0, wasPresenting = null, facOff = false, qLast = { x: 0, z: 0, ok: false }, qAcc = 0, qTick = 0, qSec = 0;
   // the parts of the lobby and the hall that the shop room leaves out of its frame (and out of the mirror's): everything above the shop except the two lobby lamps, which keep lighting it
   const LOBBYSIDE = [], lobbyWas = [];
   FAC_KIDS.forEach(function (g) {
@@ -14370,6 +14390,7 @@ function makeVote(env) {
         const qd = Math.hypot(rig.position.x - qLast.x, rig.position.z - qLast.z);
         if (qLast.ok && qd < 2 && !Elevator.carrying) { qAcc += qd; if (qAcc >= 1) { Quests.add('walk', qAcc); qAcc = 0; } }
         qLast.x = rig.position.x; qLast.z = rig.position.z; qLast.ok = true;
+        if (Hall.inRound() && dt > 0 && dt < 1) { qSec += dt; if (qSec >= 1) { Quests.add('time', Math.floor(qSec)); qSec -= Math.floor(qSec); } }
         if (t - qTick > 0.5) { qTick = t; Quests.tick(); }
       }
       if (Cosmetics.anyTry() && camera.matrixWorld.elements[13] > SHOP_Y + 6) Cosmetics.clearTry();   // a try-on ends when you leave the shop
