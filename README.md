@@ -257,11 +257,11 @@ The big door under the PROTEX sign in the lobby **opens by itself** (two leaves 
 - **Monster form is locked** from the moment you walk in (you are turned back into a fox) and **comes back when you walk out** (F / X / the VR gesture say so in a toast while inside).
 - **Queue:** everybody standing in the hall is in the queue, in the order they walked in. The QUEUE board shows the order, who has voted and your own place; the hall status board shows the phase.
 - **Step 1, vote for a map:** BACKROOMS, POOL ROOMS or FACTORY. Each has a plinth with a snow-globe and a big VOTE button (touch it with a hand in VR; click it on a computer). Press the same button again to take your vote back. **The first vote starts a 12 s timer (unless everybody already agrees)** (the round timer ornament above the room counts down); when it ends the map with the most votes wins (a tie is drawn at random).
-- **Step 2, vote for a mode:** **KILL THE NPCS**, **1 MONSTER** or **SHAPESHIFTER** (1 MONSTER and SHAPESHIFTER need at least **2 players in the hall**; they are greyed out otherwise). The first mode vote starts its own **8 s** timer. If nobody votes for 40 s, KILL THE NPCS is used. **The round starts the instant the mode vote ends** (there is no countdown any more).
+- **Step 2, vote for a mode:** **KILL THE NPCS** or **1 MONSTER** (1 MONSTER needs at least **2 players in the hall**; it is greyed out otherwise). The first mode vote starts its own **8 s** timer. If nobody votes for 40 s, KILL THE NPCS is used. **The round starts the instant the mode vote ends** (there is no countdown any more).
 - Anybody who walks out takes their vote with them; an empty hall starts over. People who walk in after the round has started wait for the next round.
 - **KILL THE NPCS:** everybody in the round is a monster on the chosen map, hunting the 8 AI foxes (on your own screen). First to kill them all ends the round (6 min limit).
 - **1 MONSTER:** the server picks one of the players to be the monster; the others stay foxes. Dead foxes stay dead; the monster wins when all foxes are dead, the foxes win after 4 min. No AI foxes.
-- **SHAPESHIFTER (v74):** like 1 MONSTER, but the monster starts disguised as one of the foxes (see "SHAPESHIFTER, the third mode (v74)" below).
+- **SHAPESHIFTER (v74):** removed in v113 (the wendigo is the shapeshifter now, see below).
 - The lift is off for the people in a round. When the round ends everybody is returned to the hall as a fox.
 - **Online** the server runs the vote (`makeVote` in `server.js`, the same engine the page uses on its own when you play alone). Messages: client -> server `{t:'vote',k:'map'|'mode',v}` and `{t:'npcdone'}`; server -> client `vote` (snapshot: `ph, rem, q, v, mapWin, modeWin, can, round`), `round {map,mode,ids,mon,el}` and `roundend {why,who,map,mode,mon}`. **After updating you must redeploy the server** (`server.js` changed); alone/offline the page runs the same vote locally.
 - Tests: `node test_vote.js` (server only, 50 checks).
@@ -341,7 +341,7 @@ Monsters, objectives and doors are not synced between players yet (the elevator 
 - **Not the head:** a torn-off head cannot be put back (that would bring dead foxes back), only arms.
 - **How it travels:** the cat's pose carries the fox's number and the arm in slots 30 and 31 (31 = 7000 + 10 x the number of the heal + 1 for the left arm or 2 for the right), no new server is needed. The fox that gets its arm back clears it itself; everyone else drops the piece the cat held.
 
-## SHAPESHIFTER, the third mode (v74)
+## SHAPESHIFTER, the third mode (v74, removed in v113)
 - **Voting:** the voting hall's mode vote now has three plinths: KILL THE NPCS, 1 MONSTER and **SHAPESHIFTER** (the middle one, with a half fox, half monster face). Like 1 MONSTER it needs at least **2 players in the hall** (it is greyed out otherwise and a lone vote for it becomes KILL THE NPCS).
 - **The round:** the server picks one player to be the shapeshifter, in turns like 1 MONSTER, and the rest are foxes. There are no AI foxes. The round lasts **3 minutes**; **the foxes win if any fox is still alive** when the time is up, and the shapeshifter wins if everybody is dead first.
 - **The disguise:** the shapeshifter starts the round **as a fox that looks like another player**: that player's fur colour, name tag, the cat look (if they play the cat) and their candy cane. On every other screen it is a normal fox with somebody else's name above it. Each time it turns back into a fox it picks somebody new to look like (not the same one twice in a row when there is a choice). Nothing on a screen gives it away: the hall's TV says LIVE CAM instead of naming the monster, the board does not mark it, and the end message is the first time anyone is told who it was.
@@ -408,7 +408,7 @@ Frame rate in the headset: every light costs every pixel it could reach even whe
 
 ## Five generators, to escape (v85)
 
-In the two one-monster modes (1 MONSTER and the SHAPESHIFTER), on every map, five generators stand around the map. The foxes escape by running all five: put a paw on a generator and keep it there for 7 seconds (the controller buzzes while you do; take the paw off and the bar drains slowly). A pillar of light on top shows how far along it is (red and short, amber and taller while it runs, green when it runs) and is seen from every side. When all five run, the foxes escape and win at once; everybody goes back to the lobby. The monster cannot run them, and neither can a fox that is down, dead or held.
+In the 1 MONSTER mode, on every map, five generators stand around the map. The foxes escape by running all five: put a paw on a generator and keep it there for 7 seconds (the controller buzzes while you do; take the paw off and the bar drains slowly). A pillar of light on top shows how far along it is (red and short, amber and taller while it runs, green when it runs) and is seen from every side. When all five run, the foxes escape and win at once; everybody goes back to the lobby. The monster cannot run them, and neither can a fox that is down, dead or held.
 
 The clock for these two modes is 5 minutes (it was 3) and when it runs out the foxes did not escape, so the monster wins (it used to be the foxes). KILL THE NPCS has no generators.
 
@@ -541,3 +541,10 @@ Everybody in a KILL THE NPCS round now sees the same NPCs in the same places.
 - The wendigo always has 20% longer arms (reach, grab range and punch range, for you and in how others see its arms) and moves 1.2x faster than the default monster.
 - Its ability is **HUNTER** (same key and button as the default monster's rage, same 60 s cooldown): every survivor shows through the walls as a red ring for the first 5 s, and for 15 s it moves 1.6x, throws 3x as hard and punches 4x as hard (a hunting wendigo's punch counts as four hits, so two punches knock a survivor out for good, and it throws them four times as hard).
 - The default monster's rage is unchanged (20 s, 2x speed, throw and punch, and more reach). The bar and the key line show HUNTER for the wendigo.
+
+## The wendigo is the shapeshifter (v113)
+- The **SHAPESHIFTER mode is gone** from the game and the server: the mode vote has two choices (KILL THE NPCS and 1 MONSTER) and the middle plinth stays down in it.
+- **THE WENDIGO becomes the shapeshifter.** Holding a fox, press the ability (**Q**, or **Y** on the left controller): the fox is let go and the wendigo **looks exactly like it**, for you and for everyone: its fur colour, fox or cat look, candy cane, top hat and name tag (the same trick the old mode used, so other players see it live: if the fox changes its cane or hat, so does the copy).
+- While it wears a body it is a fox: no form change, no grabbing. Press the ability again and it **bursts out** (blood on the lens and a spray) and is the wendigo again. Players watching see the same burst.
+- Holding a fox is the only time the ability is not HUNTER. Bots (the AI foxes) cannot be taken.
+- `test_vote.js`: the removed mode's checks are replaced by one that a vote for it starts no round.

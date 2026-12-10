@@ -158,34 +158,16 @@ function client(name) {
   }
   const ord = [ida, idb, idc].sort((a, b) => a - b);
   ok(mons.length === 4 && mons.every((m, i) => m === ord[(ord.indexOf(mons[0]) + i) % 3]) && new Set(mons.slice(0, 3)).size === 3, 'the monster goes round in turns: ' + mons.join(', ') + ' (players ' + ord.join(', ') + ')');
-  // ---- the SHAPESHIFTER mode (the middle plinth): needs two players, a monster chosen like in 1 MONSTER, 3 minutes, the foxes win if any is alive
+  // ---- there is no SHAPESHIFTER mode any more: voting for it does nothing (the wendigo is the shapeshifter now)
+  A.send({ t: 'out' }); B.send({ t: 'out' }); C.send({ t: 'out' }); await sleep(1500); A.clear();
   A.at(0, 1.2, -15, 0); B.at(1, 1.2, -16, 0); C.at(2, 1.2, 5, 0); await sleep(500);
   for (const c of [A, B, C]) c.send({ t: 'vote', k: 'map', v: 'br' }); await sleep(250);
-  for (const c of [A, B, C]) c.send({ t: 'vote', k: 'mode', v: 'shape' }); await sleep(450);
-  const sh = A.last('round'); A.clear();
-  ok(sh && sh.mode === 'shape' && sh.ids.length === 2 && (sh.mon === ida || sh.mon === idb), 'a SHAPESHIFTER round starts with two players in the hall and one of them is the shapeshifter');
-  const shM = sh.mon === ida ? A : B, shF = sh.mon === ida ? B : A;
-  shM.at(150, 0, 0, 0); shF.at(150, 0, 3, 0); await sleep(6200);
-  ok(!A.last('roundend'), 'the fox is alive: the round goes on');
-  shF.send({ t: 'out' }); await sleep(600);
-  ok(A.last('roundend') && A.last('roundend').why === 'monster' && A.last('roundend').who === sh.mon && A.last('roundend').mode === 'shape', 'every fox is dead: the shapeshifter wins');
-  A.at(0, 1.2, -15, 0); B.at(1, 1.2, 5, 0); C.at(2, 1.2, 5, 0); await sleep(500);
-  for (const c of [A, B, C]) c.send({ t: 'vote', k: 'map', v: 'br' }); await sleep(250);
-  for (const c of [A, B, C]) c.send({ t: 'vote', k: 'mode', v: 'shape' }); await sleep(450);
-  const sh1 = A.last('round'); A.clear();
-  ok(!sh1 || sh1.mode === 'kill', 'one player alone in the hall: the SHAPESHIFTER vote is refused (it becomes KILL THE NPCS)');
-  A.send({ t: 'out' }); B.send({ t: 'out' }); C.send({ t: 'out' }); await sleep(900); A.clear();
-  A.at(0, 1.2, -15, 0); B.at(1, 1.2, -16, 0); C.at(2, 1.2, 5, 0); await sleep(500);
-  for (const c of [A, B, C]) c.send({ t: 'vote', k: 'map', v: 'br' }); await sleep(250);
-  for (const c of [A, B, C]) c.send({ t: 'vote', k: 'mode', v: 'shape' }); await sleep(450);
-  const sh2 = A.last('round'); A.clear();
-  ok(sh2 && sh2.mode === 'shape', 'another SHAPESHIFTER round starts');
-  const t1 = Date.now();
-  A.at(150, 0, 0, 0); B.at(150, 0, 3, 0); await sleep(15500);
-  ok(!A.last('roundend'), 'still running after 15 s (the cap is 18 s here)');
-  await sleep(4000);
-  const se = A.last('roundend');
-  ok(se && se.why === 'time' && se.who === 'foxes' && se.mode === 'shape' && Date.now() - t1 < 20500, 'time is up after 3 minutes (18 s scaled): the foxes win (' + (se && se.why) + ')');
+  A.clear();
+  for (const c of [A, B, C]) c.send({ t: 'vote', k: 'mode', v: 'shape' }); await sleep(900);
+  const sh = A.last('round');
+  ok(!sh || sh.mode !== 'shape', 'a vote for the removed SHAPESHIFTER mode does not start a round');
+  for (const c of [A, B, C]) c.send({ t: 'vote', k: 'mode', v: 'kill' }); await sleep(900);
+  ok(A.last('round') && A.last('round').mode === 'kill', 'the vote still works afterwards (KILL THE NPCS starts)');
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
   srv.kill(); process.exit(fail ? 1 : 0);
 })();

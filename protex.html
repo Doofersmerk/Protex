@@ -390,7 +390,7 @@ window.PX_LOAD = (function () {
   /* ---- survivors: the fox (always owned) and the cat (free). The one you pick is saved in this browser; other players see it through the pose. ---- */
   const Survivors = (function () {
     const LIST = [{ id: 'fox', name: 'FOX', cost: 0, fur: '#d9672a' }, { id: 'cat', name: 'CAT', cost: 0, fur: '#8c7a68' }];
-    let cur = 'fox';
+    let cur = 'fox', mim = null;                                            // mim: the look of the player a wendigo is wearing { cat, css } (null = your own)
     try { if (localStorage.getItem('protex_survivor') === 'cat') cur = 'cat'; } catch (e) { /* storage is optional */ }
     const subs = [], fsubs = [];
     function find(id) { for (let i = 0; i < LIST.length; i++) if (LIST[i].id === id) return LIST[i]; return null; }
@@ -403,10 +403,10 @@ window.PX_LOAD = (function () {
     return {
       list: LIST,
       current: function () { return cur; },
-      isCat: function () { return cur === 'cat'; },
-      fur: function () { return css(lv[cur]) || find(cur).fur; },
+      isCat: function () { return mim ? mim.cat : cur === 'cat'; },
+      fur: function () { return mim ? mim.css : (css(lv[cur]) || find(cur).fur); },
       furOf: function (id) { return find(id).fur; },                       // (the usual coat)
-      cssFor: function (id) { return css(lv[id]) || find(id).fur; },       // (the coat that survivor wears: the picked colour or the usual one)
+      cssFor: function (id) { return mim ? mim.css : (css(lv[id]) || find(id).fur); },       // (the coat that survivor wears: the picked colour or the usual one)
       cssOf: css,
       levels: function () { return lv[cur] ? lv[cur].slice() : null; },
       levelsKey: function () { return lv[cur] ? lv[cur].join('') : ''; },
@@ -427,7 +427,8 @@ window.PX_LOAD = (function () {
         subs.forEach(function (fn) { fn(); });
       },
       on: function (fn) { subs.push(fn); },
-      code: function () { return cur === 'cat' ? 4 : 0; },                 // bit 4 of the small fraction in slot 32 of the pose
+      mimic: function (m) { mim = m || null; fsubs.forEach(function (fn) { fn(); }); },     // look like somebody else on this screen (the wendigo in a fox's skin); null puts your own back
+      code: function () { return (mim ? mim.cat : cur === 'cat') ? 4 : 0; },                 // bit 4 of the small fraction in slot 32 of the pose
       catOf: function (v) { return (Math.round((v - Math.floor(v)) * 100) & 4) !== 0; }
     };
   })();
@@ -463,6 +464,7 @@ window.PX_LOAD = (function () {
   /* ---- cosmetics: things a fox can wear. The free ones are owned from the start; what is worn is saved in this browser. ---- */
   const Cosmetics = (function () {
     const LIST = [{ id: 'cane', name: 'CANDY CANE', cost: 200 }, { id: 'hat', name: 'TOP HAT', cost: 150 }];                // cost in Neurochips; 0 would be free
+    let mm = null;                                                                // { cane, hat }: what the player a wendigo is wearing has on (null = your own)
     const worn = {}, bought = {}, tried = {};                                    // tried: on for a look in the mirror only (not owned, not saved, not shown to others)
     let till = null;                                                              // set by the shop: { can(cost), pay(cost, id) } on the wallet
     LIST.forEach(function (it) { worn[it.id] = false; });
@@ -536,7 +538,8 @@ window.PX_LOAD = (function () {
       list: LIST,
       price: function (id) { for (let i = 0; i < LIST.length; i++) if (LIST[i].id === id) return LIST[i].cost; return 0; },
       owned: function (id) { for (let i = 0; i < LIST.length; i++) if (LIST[i].id === id) return LIST[i].cost === 0 || !!bought[id]; return false; },
-      worn: function (id) { return !!worn[id] && this.owned(id); },
+      worn: function (id) { return mm ? !!mm[id] : (!!worn[id] && this.owned(id)); },
+      mimic: function (m) { mm = m || null; },
       shown: function (id) { return this.worn(id) || (!!tried[id] && !this.owned(id)); },   // what your own avatar wears on this screen (the worn ones and the ones being tried on)
       trying: function (id) { return !!tried[id] && !this.owned(id); },
       tryToggle: function (id) { if (!this.owned(id)) tried[id] = !tried[id]; },
@@ -3035,14 +3038,6 @@ window.PX_LOAD = (function () {
         x.fillStyle = '#e8761a'; x.beginPath(); x.moveTo(w * 0.28, h * 0.25); x.lineTo(w * 0.42, h * 0.4); x.lineTo(w * 0.58, h * 0.4); x.lineTo(w * 0.72, h * 0.25); x.lineTo(w * 0.72, h * 0.62); x.lineTo(w * 0.5, h * 0.82); x.lineTo(w * 0.28, h * 0.62); x.closePath(); x.fill();
         x.fillStyle = '#101010'; x.beginPath(); x.arc(w * 0.4, h * 0.52, 6, 0, PI * 2); x.arc(w * 0.6, h * 0.52, 6, 0, PI * 2); x.fill(); x.beginPath(); x.arc(w * 0.5, h * 0.7, 6, 0, PI * 2); x.fill();
         x.strokeStyle = '#ff3b30'; x.lineWidth = 5; x.beginPath(); x.arc(w / 2, h / 2, 50, 0, PI * 2); x.stroke(); x.beginPath(); x.moveTo(w / 2, h * 0.1); x.lineTo(w / 2, h * 0.9); x.moveTo(w * 0.1, h / 2); x.lineTo(w * 0.9, h / 2); x.stroke();
-      } else if (key === 'shape') {                                  // Shapeshifter: half a fox face, half a monster's
-        g.addColorStop(0, '#1c1030'); g.addColorStop(1, '#0a0614'); x.fillStyle = g; x.fillRect(0, 0, w, h);
-        x.fillStyle = '#e8761a'; x.beginPath(); x.moveTo(w * 0.26, h * 0.18); x.lineTo(w * 0.4, h * 0.38); x.lineTo(w * 0.5, h * 0.38); x.lineTo(w * 0.5, h * 0.86); x.lineTo(w * 0.3, h * 0.66); x.closePath(); x.fill();
-        x.fillStyle = '#26202e'; x.beginPath(); x.moveTo(w * 0.74, h * 0.18); x.lineTo(w * 0.6, h * 0.38); x.lineTo(w * 0.5, h * 0.38); x.lineTo(w * 0.5, h * 0.86); x.lineTo(w * 0.7, h * 0.66); x.closePath(); x.fill();
-        x.fillStyle = '#101010'; x.beginPath(); x.arc(w * 0.4, h * 0.5, 6, 0, PI * 2); x.fill();
-        x.fillStyle = '#c8202c'; x.beginPath(); x.arc(w * 0.6, h * 0.5, 11, 0, PI * 2); x.fill(); x.fillStyle = '#101010'; x.beginPath(); x.ellipse(w * 0.6, h * 0.5, 3, 10, 0, 0, PI * 2); x.fill();
-        x.strokeStyle = '#e8e0d0'; x.lineWidth = 3; x.beginPath(); x.moveTo(w * 0.5, h * 0.3); x.lineTo(w * 0.5, h * 0.9); x.stroke();
-        x.fillStyle = '#e8e0d0'; x.beginPath(); x.moveTo(w * 0.4, h * 0.74); x.lineTo(w * 0.5, h * 0.8); x.lineTo(w * 0.6, h * 0.74); x.lineTo(w * 0.6, h * 0.78); x.lineTo(w * 0.5, h * 0.86); x.lineTo(w * 0.4, h * 0.78); x.closePath(); x.fill();
       } else {                                                       // 1 Monster: a red eye in the dark
         g.addColorStop(0, '#1a0a14'); g.addColorStop(1, '#08030a'); x.fillStyle = g; x.fillRect(0, 0, w, h);
         x.fillStyle = '#e8e0d0'; x.beginPath(); x.ellipse(w / 2, h / 2, 60, 34, 0, 0, PI * 2); x.fill();
@@ -3051,7 +3046,7 @@ window.PX_LOAD = (function () {
         x.strokeStyle = '#e8e0d0'; x.lineWidth = 4; for (let k = -2; k <= 2; k++) { x.beginPath(); x.moveTo(w / 2 + k * 20, h * 0.15); x.lineTo(w / 2 + k * 26, h * 0.04); x.stroke(); }
       }
     }
-    ['br', 'pool', 'fac', 'kill', 'mon', 'shape'].forEach(function (k) { iconTex[k] = c.makeTex(160, 160, function (x, w, h) { drawIcon(k, x, w, h); }); });
+    ['br', 'pool', 'fac', 'kill', 'mon'].forEach(function (k) { iconTex[k] = c.makeTex(160, 160, function (x, w, h) { drawIcon(k, x, w, h); }); });
     const plinths = [], buttons = [];
     PL_Z.forEach(function (pz, i) {
       const px = PL_X;
@@ -6330,7 +6325,7 @@ window.PX_LOAD = (function () {
     let h = deskKeysHtml;
     if (Survivors.isCat()) h = h.replace('Q sprint', 'Q medkit');
     if (Monsters.isStalker()) h = h.replace('monster: RAGE', 'monster: PHANTOM TELEPORT');
-    if (Monsters.isWendigo()) h = h.replace('monster: RAGE', 'monster: HUNTER');
+    if (Monsters.isWendigo()) h = h.replace('monster: RAGE', 'monster: HUNTER, or while holding a fox: BECOME THEM and again to burst out');
     el.innerHTML = h;
   }
   Monsters.on(function () { applyLocalForm(); deskKeysSync(); });
@@ -7430,7 +7425,7 @@ window.PX_LOAD = (function () {
         sp.scale.set(0.5, 0.125, 1);
         return sp;
       }
-      // a shapeshifter's name tag shows the name of whoever it looks like (and goes back to its own when it is the monster again)
+      // a wendigo wearing a body shows the name of whoever it looks like (and goes back to its own when it bursts out)
       function setTag(av, name, col) {
         const t = nameTag(name, col);
         if (!av.tagMap0) av.tagMap0 = av.tag.material.map; else if (av.tag.material.map !== av.tagMap0) av.tag.material.map.dispose();
@@ -7517,6 +7512,14 @@ window.PX_LOAD = (function () {
             out.push({ kind: 'p', id: id, key: 'p' + id, head: av.head.position });
           });
         },
+        // what a player looks like (its colour, its cat look, a cane and a hat): a wendigo that eats a body wears all of it
+        lookOf: function (id) {
+          const e = map.get(id); if (!e || !e.buf.length) return null;
+          let pl = null; for (let i = 0; i < net.players.length; i++) if (net.players[i].id === id) pl = net.players[i];
+          if (!pl) return null;
+          const v = e.buf[e.buf.length - 1].s[32], bits = Math.round((v - Math.floor(v)) * 100) & 71;
+          return { id: id, name: pl.name, bits: bits, cat: (bits & 4) !== 0, cane: (bits & 3) !== 0, hat: (bits & 64) !== 0, css: Survivors.cssOf(pl.fur) || ((bits & 4) ? Survivors.furOf('cat') : pl.color) };
+        },
         // is a monster holding the player with this id? (its newest pose says so: slot 30 = who, slot 31 = which paw)
         holderOf: function (myId) {
           const now = performance.now() / 1000;
@@ -7586,7 +7589,7 @@ window.PX_LOAD = (function () {
             const v = map.get(vid); if (!v) return;
             Gore.regain((c - 7000) % 10, avatarFur(v.av), v.av.head.position.x, v.av.head.position.y - 0.3, v.av.head.position.z);
           });
-          map.forEach(function (e) {                                   // a shapeshifter looks like another player (slot 31 = 9000 + who): that player's fur, name tag, cat look and cane
+          map.forEach(function (e) {                                   // a wendigo wearing a body looks like another player (slot 31 = 9000 + who): that player's fur, name tag, cat look and cane
             const av = e.av; let id = 0, col = '', name = '', fr = 0, cfv = e.info ? e.info.fur : null;
             if (e.buf.length) { const s = e.buf[e.buf.length - 1].s, c = s[31] | 0; if (c > 9000 && c < 9100 && !((s[29] | 0) & 32)) id = c - 9000; }
             if (id) {
@@ -7599,7 +7602,13 @@ window.PX_LOAD = (function () {
                 else { const te = map.get(id); if (te && te.buf.length) { const v = te.buf[te.buf.length - 1].s[32]; fr = Math.round((v - Math.floor(v)) * 100) & 71; } }
               }
             }
+            const pd = av.dis;
             av.dis = id; av.disV = fr / 100; av.dc = id ? col : ''; av.cf = Survivors.cssOf(cfv);
+            if (e.buf.length) {                                         // a wendigo takes a body (a red spray) and bursts out of it again (a big one)
+              const ls = e.buf[e.buf.length - 1].s;
+              if (!id && ((ls[29] | 0) & 32) && Monsters.wendigoOf(ls[32])) { av.wasWdg = true; if (pd) Possess.fx(av.head.position, true); }
+              else if (id && !pd && av.wasWdg) Possess.fx(av.head.position, false);
+            }
             if (id && av.disN !== id) { setTag(av, name, col); av.disN = id; }
             else if (!id && av.disN) { resetTag(av); av.disN = 0; }
           });
@@ -8005,8 +8014,8 @@ window.PX_LOAD = (function () {
       for (const q of [10, 17]) if (!s[q + 3] && !s[q] && !s[q + 1] && !s[q + 2]) s[q + 3] = 1;   // a hand that is not tracked still sends a valid rotation
       s[21] = bodyYaw; s[22] = bodyLean; s[29] = flags | Rip.flags() | Rip.pullFlag() | Grab.thrownFlag();   // (Rip: arms or head torn off, bleeding out; and which limb we are pulling: bits 13-14)
       const gT = Grab.targetId();
-      s[30] = Heal.id() || gT || Punch.targetId() || Grab.hitId(); s[31] = Heal.id() ? Heal.code() : (!gT && !Punch.targetId() && Grab.hitId()) ? 5000 + Grab.hitSeq() : ((gT && Rip.code() && Rip.id() === gT) ? Rip.code() : ((gT && Punch.targetId() === gT) ? 20000 : 0) + (gT ? Grab.hand() : Punch.hand()) + 2 * ((gT && Punch.targetId() !== gT) ? 0 : Punch.seq())); s[32] = Grab.throwSeq() + 1000 * Carry.code() + (CaneBling.code() + Survivors.code() + MedkitBling.code() + Monsters.code() + HatBling.code()) / 100;   // (and the pieces we carry, above 1000) the monster's grab: which player is held, in which paw, and the number of the throw that is happening (0 = none)
-      { const dg = Hall.disguiseId(); if (dg && !s[30]) { s[30] = dg; s[31] = 9000 + dg; } }       // (a shapeshifter looking like somebody else)
+      s[30] = Heal.id() || gT || Punch.targetId() || Grab.hitId(); s[31] = Heal.id() ? Heal.code() : (!gT && !Punch.targetId() && Grab.hitId()) ? 5000 + Grab.hitSeq() : ((gT && Rip.code() && Rip.id() === gT) ? Rip.code() : ((gT && Punch.targetId() === gT) ? 20000 : 0) + (gT ? Grab.hand() : Punch.hand()) + 2 * ((gT && Punch.targetId() !== gT) ? 0 : Punch.seq())); s[32] = Grab.throwSeq() + 1000 * Carry.code() + (CaneBling.code() + Survivors.code() + MedkitBling.code() + (Mon.mon ? Monsters.code() : 0) + HatBling.code()) / 100;   // (and the pieces we carry, above 1000) the monster's grab: which player is held, in which paw, and the number of the throw that is happening (0 = none)
+      { const dg = Hall.disguiseId(); if (dg && !s[30]) { s[30] = dg; s[31] = 9000 + dg; } }       // (a wendigo wearing somebody else's body)
       return s;
     }
     function sendPose(t, away) {
@@ -12517,7 +12526,7 @@ window.PX_LOAD = (function () {
 function makeVote(env) {
   const S = env.scale || 1;
   const T_MAP = 12000 * S, T_MODE = 8000 * S, T_IDLE = 40000 * S, T_READY = 0;     // 12 s to vote for a map, 8 s for a mode, then the round starts at once
-  const MAPS = ['br', 'pool', 'fac'], MODES = ['kill', 'mon', 'shape'];
+  const MAPS = ['br', 'pool', 'fac'], MODES = ['kill', 'mon'];
   const st = { ph: 'map', t0: 0, dur: 0, votes: {}, q: [], all: [], mapWin: null, modeWin: null, readyAt: 0, idleAt: 0, round: null, seq: 0, lastMon: 0 };
   let lastSig = '';
   function reset() { st.ph = 'map'; st.t0 = 0; st.dur = 0; st.votes = {}; st.mapWin = null; st.modeWin = null; st.readyAt = 0; st.idleAt = 0; st.round = null; }
@@ -12553,14 +12562,14 @@ function makeVote(env) {
     if (!ids.length && st.ph !== 'ready') { reset(); return; }                      // an empty hall starts over
     const k = kindOf();
     if (k && st.t0 && !voted(k)) { st.t0 = 0; st.dur = 0; st.idleAt = env.now(); }  // the last vote left: the timer waits for the next one
-    if (st.ph === 'mode' && st.modeWin === null && ids.length < 2) { for (const id in st.votes) if (st.votes[id].mode === 'mon' || st.votes[id].mode === 'shape') delete st.votes[id].mode; }
+    if (st.ph === 'mode' && st.modeWin === null && ids.length < 2) { for (const id in st.votes) if (st.votes[id].mode === 'mon') delete st.votes[id].mode; }
   }
   function vote(id, kind, val) {
     if (st.ph === 'round' || st.ph === 'ready') return false;
     if (kind !== kindOf()) return false;
     if (st.all.indexOf(id) < 0) return false;                                          // anybody in the game may vote, in the hall or not
     if ((kind === 'map' ? MAPS : MODES).indexOf(val) < 0) return false;
-    if (kind === 'mode' && (val === 'mon' || val === 'shape') && st.q.length < 2) return false;           // 1 MONSTER and the SHAPESHIFTER need two
+    if (kind === 'mode' && val === 'mon' && st.q.length < 2) return false;           // 1 MONSTER needs two
     const v = st.votes[id] || (st.votes[id] = {});
     if (v[kind] === val) delete v[kind]; else v[kind] = val;                          // pressing the same button again takes the vote back
     if (!st.t0 && voted(kind)) { st.t0 = env.now(); st.dur = kind === 'map' ? T_MAP : T_MODE; }   // SOMEBODY voted: 12 s (map) / 8 s (mode)
@@ -12579,7 +12588,7 @@ function makeVote(env) {
           for (const id in st.votes) delete st.votes[id].mode;
         } else {
           let w = pick('mode');
-          if ((w === 'mon' || w === 'shape') && st.q.length < 2) w = 'kill';
+          if ((w === 'mon') && st.q.length < 2) w = 'kill';
           st.modeWin = w; st.ph = 'ready'; st.readyAt = now + T_READY; st.t0 = 0;
         }
       } else if (!st.t0 && st.ph === 'mode' && st.q.length && now - st.idleAt >= T_IDLE) {   // nobody picks a mode: the simple one
@@ -12590,9 +12599,9 @@ function makeVote(env) {
       let ids = st.q.slice();
       let mode = st.modeWin;
       if (!ids.length) { reset(); return; }
-      if ((mode === 'mon' || mode === 'shape') && ids.length < 2) mode = 'kill';
+      if ((mode === 'mon') && ids.length < 2) mode = 'kill';
       let mon = 0;
-      if (mode === 'mon' || mode === 'shape') {                                    // the monster (or the shapeshifter) is chosen in turns: p1, p2, p3, then p1 again (the next player after the last monster; the lowest if there is none)
+      if (mode === 'mon') {                                    // the monster is chosen in turns: p1, p2, p3, then p1 again (the next player after the last monster; the lowest if there is none)
         const order = ids.slice().sort(function (a, b) { return a - b; });
         mon = order.find(function (id) { return id > st.lastMon; }) || order[0];
         st.lastMon = mon;
@@ -12645,7 +12654,7 @@ function makeVote(env) {
   const Hall = (function () {
     const V3 = THREE.Vector3;
     const BOX = { x0: -7.1, x1: 7.1, z0: -23.1, z1: -10.25 };
-    const MAPN = { br: 'BACKROOMS', pool: 'POOL ROOMS', fac: 'FACTORY' }, MODEN = { kill: 'KILL THE NPCS', mon: '1 MONSTER', shape: 'SHAPESHIFTER' };
+    const MAPN = { br: 'BACKROOMS', pool: 'POOL ROOMS', fac: 'FACTORY' }, MODEN = { kill: 'KILL THE NPCS', mon: '1 MONSTER' };
     const MAPK = ['br', 'pool', 'fac'];
     const hl = new V3(), hp = new V3(), wp = new V3();
     const OFFLINE_CAP = { kill: 360000 };
@@ -12655,7 +12664,6 @@ function makeVote(env) {
     let ins = false, wasIn = false, tpF = false, wasOn = false, cool = 0, remoteAt = 0, remoteNear = false;
     const door = { p: 0, hold: 0, tgt: 0 };
     const toastQ = { text: '', t: 0 };
-    let shCool = 0, shTgt = 0, shLast = 0;                           // the shapeshifter: seconds until the shape may change again, who it looks like, who it looked like before
     let hudSig = '', hudAt = 0, viewSig = '', viewAt = 0, npcSent = false, gone = null;   // gone: the round you were knocked out of (still running for the others)
 
     function online() { return !!(MP.net.code && MP.net.id > 0); }
@@ -12734,7 +12742,7 @@ function makeVote(env) {
     function slotVote(slot) {                                          // what the button of this plinth votes for right now
       if (!S) return null;
       if (S.ph === 'map') return ['map', MAPK[slot]];
-      if (S.ph === 'mode') { if (slot === 0) return ['mode', 'kill']; if (slot === 2) return ['mode', S.can ? 'mon' : null]; if (slot === 1) return ['mode', S.can ? 'shape' : null]; }
+      if (S.ph === 'mode') { if (slot === 0) return ['mode', 'kill']; if (slot === 2) return ['mode', S.can ? 'mon' : null]; }
       return null;
     }
 
@@ -12776,7 +12784,7 @@ function makeVote(env) {
         const inf = tid && tid !== me() ? MP.Avatars.info(tid) : null;
         if (inf && inf.av && inf.av.head) {
           tv.pos.copy(inf.av.head.position); tv.quat.copy(inf.av.head.quaternion); tv.map = r.map; on = true;
-          label = r.mode === 'shape' ? 'LIVE CAM' : (r.mode === 'mon' ? 'MONSTER CAM: ' : 'LIVE: ') + who(tid).name;
+          label = (r.mode === 'mon' ? 'MONSTER CAM: ' : 'LIVE: ') + who(tid).name;
         } else label = 'WAITING FOR THE ' + (r.mode === 'mon' ? 'MONSTER' : 'PLAYERS');
       }
       tv.on = on; tv.label = label;
@@ -12786,7 +12794,7 @@ function makeVote(env) {
       toSpot(q[0], q[1]);
     }
 
-    /* ---- the generators (1 MONSTER and the SHAPESHIFTER): five on the map; the foxes run them to escape ---- */
+    /* ---- the generators (1 MONSTER): five on the map; the foxes run them to escape ---- */
     const GEN_T = 7, GEN_N = 5;                                        // seconds a paw must stay on one, and how many there are
     const G = { on: false, map: '', sp: null, mask: 0, sent: 0, p: [0, 0, 0, 0, 0], sol: [], buz: 0, tt: 0 };
     const gens = [];
@@ -13050,21 +13058,10 @@ function makeVote(env) {
       Bots.setRound(m.map, m.mode === 'kill' ? 'npc' : 'off');
       if (m.mode === 'kill' && online()) Bots.setOwner(m.own | 0);
       Punch.reset();
-      setForm(mine && m.mode !== 'shape');
-      shCool = 0; shTgt = 0; shLast = 0;
-      if (mine && m.mode === 'shape') shapePick();
+      setForm(mine);
       mapSpot(!(m.mode === 'mon' && m.mon === me()));
-      if (m.mode === 'mon' || m.mode === 'shape') genStart(m.map);
-      toast(m.mode === 'kill' ? 'KILL THE NPCS: HUNT DOWN EVERY AI FOX' : m.mode === 'shape' ? (mine ? 'YOU ARE THE SHAPESHIFTER' + (shTgt ? ': YOU LOOK LIKE ' + String(who(shTgt).name).toUpperCase() : '') + '. X / F SHOWS THE MONSTER' : 'ONE OF YOU IS THE SHAPESHIFTER: HOLD A PAW ON ALL 5 GENERATORS TO ESCAPE') : (mine ? 'YOU ARE THE MONSTER: CATCH EVERY FOX' : 'YOU ARE A FOX: HOLD A PAW ON ALL 5 GENERATORS TO ESCAPE'), 6);
-    }
-    // the shapeshifter looks like somebody else in the round (not the same one twice in a row when there is a choice)
-    function shapePick() {
-      const c = [];
-      round.ids.forEach(function (id) { if (id === me()) return; const i = MP.Avatars.info(id); if (!i || !(i.fl & 128)) c.push(id); });
-      if (!c.length) { shTgt = 0; return; }
-      let pool = c.filter(function (id) { return id !== shLast; });
-      if (!pool.length) pool = c;
-      shTgt = pool[Math.floor(Math.random() * pool.length)]; shLast = shTgt;
+      if (m.mode === 'mon') genStart(m.map);
+      toast(m.mode === 'kill' ? 'KILL THE NPCS: HUNT DOWN EVERY AI FOX' : (mine ? 'YOU ARE THE MONSTER: CATCH EVERY FOX' : 'YOU ARE A FOX: HOLD A PAW ON ALL 5 GENERATORS TO ESCAPE'), 6);
     }
     // you died in the round: 5 s later you are back in the lobby and the round carries on without you
     function leaveRound() {
@@ -13095,10 +13092,10 @@ function makeVote(env) {
       gone = null;
       let msg;
       if (e.why === 'npcs') msg = e.who === me() ? 'YOU CLEARED THE NPCS FIRST: YOU WIN' : who(e.who).name + ' CLEARED THE NPCS FIRST';
-      else if (e.why === 'monster') msg = r.mon === me() ? 'EVERY FOX IS DEAD: YOU WIN' : (r.mode === 'shape' ? String(who(r.mon).name).toUpperCase() + ' WAS THE SHAPESHIFTER: EVERYONE IS DEAD' : 'THE MONSTER GOT EVERYONE: MONSTER WINS');
+      else if (e.why === 'monster') msg = r.mon === me() ? 'EVERY FOX IS DEAD: YOU WIN' : 'THE MONSTER GOT EVERYONE: MONSTER WINS';
       else if (e.why === 'allout') msg = 'EVERYONE WAS KNOCKED OUT: ROUND OVER';
-      else if (e.why === 'escaped') msg = (r.mon === me() ? 'THE FOXES RAN ALL 5 GENERATORS AND ESCAPED' : 'ALL 5 GENERATORS ARE RUNNING: THE FOXES ESCAPED, YOU WIN') + (r.mode === 'shape' && r.mon !== me() ? '. THE SHAPESHIFTER WAS ' + String(who(r.mon).name).toUpperCase() : '');
-      else if (e.why === 'time') msg = (r.mode === 'mon' || r.mode === 'shape') ? (r.mon === me() ? 'TIME IS UP: THE FOXES DID NOT ESCAPE, YOU WIN' : 'TIME IS UP: YOU DID NOT ESCAPE, THE MONSTER WINS') + (r.mode === 'shape' && r.mon !== me() ? '. THE SHAPESHIFTER WAS ' + String(who(r.mon).name).toUpperCase() : '') : 'TIME IS UP';
+      else if (e.why === 'escaped') msg = (r.mon === me() ? 'THE FOXES RAN ALL 5 GENERATORS AND ESCAPED' : 'ALL 5 GENERATORS ARE RUNNING: THE FOXES ESCAPED, YOU WIN');
+      else if (e.why === 'time') msg = (r.mode === 'mon') ? (r.mon === me() ? 'TIME IS UP: THE FOXES DID NOT ESCAPE, YOU WIN' : 'TIME IS UP: YOU DID NOT ESCAPE, THE MONSTER WINS') : 'TIME IS UP';
       else msg = 'ROUND OVER';
       let xpMsg = '';
       if (e.why !== 'lost') {                                                // a round played: 75 XP, and 10 for every generator you ran
@@ -13138,7 +13135,7 @@ function makeVote(env) {
       m.qfoot = pos >= 0 ? 'YOUR POSITION: #' + (pos + 1) + ' OF ' + q.length : (ins ? '' : 'STEP INSIDE TO JOIN THE QUEUE');
       if (ph === 'round') m.qsub = 'ROUND IN PROGRESS';
       if (ph === 'map' || ph === 'mode') {
-        const kind = ph, keys = kind === 'map' ? MAPK : ['kill', 'mon', 'shape'];
+        const kind = ph, keys = kind === 'map' ? MAPK : ['kill', 'mon'];
         m.title = kind === 'map' ? 'VOTE THE MAP' : 'VOTE THE MODE';
         m.sub = kind === 'map' ? 'PRESS A BUTTON TO VOTE' : 'MAP: ' + MAPN[S.mapWin];
         m.clock = rem > 0 ? fmt(rem) : '--'; m.urgent = rem > 0 && rem < 6000;
@@ -13147,12 +13144,13 @@ function makeVote(env) {
         const mx = Math.max(1, q.length);
         let best = 0; tl.forEach(function (o) { best = Math.max(best, o.t.n); });
         tl.forEach(function (o) { m.lines.push({ name: (kind === 'map' ? MAPN : MODEN)[o.k], n: o.t.n, frac: o.t.n / mx, win: best > 0 && o.t.n === best }); });
-        if (kind === 'mode' && !S.can) { m.foot = '1 MONSTER AND THE SHAPESHIFTER NEED 2 PLAYERS IN THE HALL'; m.footWarn = true; }
+        if (kind === 'mode' && !S.can) { m.foot = '1 MONSTER NEEDS 2 PLAYERS IN THE HALL'; m.footWarn = true; }
         else m.foot = 'MOST VOTES WINS (A TIE IS DRAWN AT RANDOM)';
         m.tLabel = rem > 0 ? (kind === 'map' ? 'MAP VOTE' : 'MODE VOTE') : 'VOTE'; m.tClock = rem > 0 ? fmt(rem) : '--';
+        if (kind === 'mode') m.slots[1] = { vis: 0 };
         keys.forEach(function (k, i) {
-          const slot = kind === 'map' ? i : (i === 0 ? 0 : i === 1 ? 2 : 1), t = tallyOf(kind, k), mine = myVote(kind === 'map' ? 0 : 1) === k;
-          const dead = kind === 'mode' && (k === 'mon' || k === 'shape') && !S.can;
+          const slot = kind === 'map' ? i : (i === 0 ? 0 : 2), t = tallyOf(kind, k), mine = myVote(kind === 'map' ? 0 : 1) === k;
+          const dead = kind === 'mode' && k === 'mon' && !S.can;
           m.slots[slot] = { vis: 1, key: k, title: (kind === 'map' ? MAPN : MODEN)[k], big: t.n, sub: dead ? 'NEEDS 2 PLAYERS' : (mine ? 'YOUR VOTE' : 'PRESS TO VOTE'), warn: dead, hot: mine, chips: t.chips, on: !dead };
         });
       } else if (ph === 'ready') {
@@ -13165,8 +13163,8 @@ function makeVote(env) {
         const r = S && S.round;
         m.title = 'ROUND IN PROGRESS'; m.sub = r ? MAPN[r.map] + '  ·  ' + MODEN[r.mode] : '';
         m.clock = r ? fmt(Math.max(0, (r.el || 0) + (performance.now() - Sat))).replace(/^(\d+)$/, '0:$1') : '--';
-        m.clock = r ? (function () { let s = Math.floor(((r.el || 0) + (performance.now() - Sat)) / 1000); if (r.mode === 'mon' || r.mode === 'shape') s = Math.max(0, 180 - s); return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); })() : '--';
-        m.clockSub = r && (r.mode === 'mon' || r.mode === 'shape') ? 'LEFT' : 'ELAPSED'; m.foot = 'WAIT HERE FOR THE NEXT ROUND'; m.tLabel = 'IN PLAY'; m.tClock = m.clock;
+        m.clock = r ? (function () { let s = Math.floor(((r.el || 0) + (performance.now() - Sat)) / 1000); if (r.mode === 'mon') s = Math.max(0, 180 - s); return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); })() : '--';
+        m.clockSub = r && (r.mode === 'mon') ? 'LEFT' : 'ELAPSED'; m.foot = 'WAIT HERE FOR THE NEXT ROUND'; m.tLabel = 'IN PLAY'; m.tClock = m.clock;
         if (r) m.lines = r.ids.slice(0, 5).map(function (id) { return { name: who(id).name + (r.mode === 'mon' && r.mon === id ? '  (MONSTER)' : ''), n: '', frac: 0, win: r.mode === 'mon' && r.mon === id }; });
         m.slots[0] = { vis: 0 }; m.slots[2] = { vis: 0 };
         m.slots[1] = { vis: 1, key: r ? r.map : 'br', title: 'IN PROGRESS', big: r ? r.ids.length : 0, sub: r ? MODEN[r.mode] : '', chips: [], on: false };
@@ -13227,14 +13225,12 @@ function makeVote(env) {
     })();
     function hudStep(t, dt) {
       let l1 = '', l2 = '';
-      if (shCool > 0) shCool = Math.max(0, shCool - dt);
       if (toastQ.t > 0) { toastQ.t -= dt; l1 = toastQ.text; }
       else if (round) {
-        const el = Math.floor((performance.now() - round.t0) / 1000), shown = (round.mode === 'mon' || round.mode === 'shape') ? Math.max(0, 300 - el) : el, mm = Math.floor(shown / 60) + ':' + ('0' + (shown % 60)).slice(-2) + ((round.mode === 'mon' || round.mode === 'shape') ? ' LEFT' : '');
+        const el = Math.floor((performance.now() - round.t0) / 1000), shown = (round.mode === 'mon') ? Math.max(0, 300 - el) : el, mm = Math.floor(shown / 60) + ':' + ('0' + (shown % 60)).slice(-2) + ((round.mode === 'mon') ? ' LEFT' : '');
         if (round.mode === 'kill') l1 = 'KILL THE NPCS: ' + (Bots.list.length - Bots.deadCount()) + ' LEFT', l2 = mm;
-        else if (round.isMon && round.mode === 'shape') { let n = 0; round.ids.forEach(function (id) { if (id === round.mon) return; const inf = MP.Avatars.info(id); if (inf && !(inf.fl & 128)) n++; }); l1 = Mon.mon ? 'SHAPESHIFTER: ' + n + ' FOX' + (n === 1 ? '' : 'ES') + ' LEFT' : 'LOOKING LIKE ' + (shTgt ? String(who(shTgt).name).toUpperCase() : 'A FOX') + ': ' + n + ' LEFT', l2 = mm + '  \u00B7  GENERATORS ' + genCount() + ' OF ' + GEN_N + (shCool > 0 ? '  \u00B7  SHAPE IN ' + Math.ceil(shCool) : ''); }
         else if (round.isMon) { let n = 0; round.ids.forEach(function (id) { if (id === round.mon) return; const inf = MP.Avatars.info(id); if (inf && !(inf.fl & 128)) n++; }); l1 = 'YOU ARE THE MONSTER: ' + n + ' FOX' + (n === 1 ? '' : 'ES') + ' LEFT', l2 = mm + '  \u00B7  GENERATORS ' + genCount() + ' OF ' + GEN_N; }
-        else l1 = round.out ? 'YOU ARE OUT: WAIT FOR THE ROUND TO END' : 'GENERATORS: ' + genCount() + ' OF ' + GEN_N + (round.mode === 'shape' ? ' (ONE OF YOU IS THE SHAPESHIFTER)' : ''), l2 = mm;
+        else l1 = round.out ? 'YOU ARE OUT: WAIT FOR THE ROUND TO END' : 'GENERATORS: ' + genCount() + ' OF ' + GEN_N, l2 = mm;
       } else if (ins && S) {
         const pos = S.q.indexOf(me());
         if (pos >= 0) { l1 = 'QUEUE: #' + (pos + 1) + ' OF ' + S.q.length; l2 = S.ph === 'map' ? 'VOTE FOR A MAP' : S.ph === 'mode' ? 'VOTE FOR A MODE' : S.ph === 'ready' ? 'ROUND STARTING' : 'ROUND IN PROGRESS: WAIT FOR THE NEXT ONE'; }
@@ -13282,7 +13278,7 @@ function makeVote(env) {
               cool = 0.6; HALLV.plinths[B[k].slot].press = 1; Elevator.buzz(h);
               try { Ambience.thud(0.35); } catch (e) { /* audio is optional */ }
               if (v && v[1]) castVote(v[0], v[1]);
-              else if (v) toast((B[k].slot === 1 ? 'THE SHAPESHIFTER' : '1 MONSTER') + ' NEEDS 2 PLAYERS IN THE HALL', 2.5);
+              else if (v) toast('1 MONSTER NEEDS 2 PLAYERS IN THE HALL', 2.5);
               break;
             }
           }
@@ -13290,7 +13286,7 @@ function makeVote(env) {
       }
       // a round in play: have the NPCs all been killed?
       if (round && round.mode === 'kill' && Bots.list.length && Bots.deadCount() >= Bots.list.length) { round.allDeadT = (round.allDeadT || 0) + dt; if (round.allDeadT > 0.8) npcDone(); } else if (round) round.allDeadT = 0;
-      if (round && round.out === false && (round.mode === 'mon' || round.mode === 'shape') && !round.isMon && Rag.state === 2) round.out = true;
+      if (round && round.out === false && (round.mode === 'mon') && !round.isMon && Rag.state === 2) round.out = true;
       if (HALLV) HALLV.show = !playing || ins || door.p > 0.001;
       tvStep();
       genStep(dt, t);
@@ -13311,17 +13307,13 @@ function makeVote(env) {
       inside: function () { return ins; },
       inRound: function () { return !!round; },
       rescue: function () { if (!round) return; mapSpot(!(round && round.mode === 'mon' && round.mon === me())); },   // back to the start of the round's map (a pit fall or the exit door must not change the map)
-      lockForm: function () { if (round && round.mode === 'shape' && round.isMon) return shCool > 0; return ins || !!round; },
+      lockForm: function () { return ins || !!round; },
+      say: function (text, secs) { toast(text, secs); },
       denyForm: function () {
-        if (round && round.mode === 'shape' && round.isMon) { if (toastQ.t <= 0 || toastQ.text.indexOf('SHAPE') < 0) toast('YOUR SHAPE IS NOT READY: ' + Math.ceil(shCool) + ' S', 1.2); return; }
         if (toastQ.t <= 0 || toastQ.text.indexOf('TRANSFORM') < 0) toast(round ? 'YOUR FORM IS DECIDED BY THE ROUND' : 'TRANSFORMING IS DISABLED IN THE HALL', 2);
       },
-      formed: function (on) {                                  // the shapeshifter changed shape: the next change is 4 s away; going back to a fox picks somebody new to look like
-        if (!round || round.mode !== 'shape' || !round.isMon) return;
-        shCool = 4;
-        if (on) toast('YOU ARE THE MONSTER', 2); else { shapePick(); toast('YOU LOOK LIKE ' + (shTgt ? String(who(shTgt).name).toUpperCase() : 'A FOX'), 2.5); }
-      },
-      disguiseId: function () { return (round && round.mode === 'shape' && round.isMon && !Mon.mon) ? shTgt : 0; },
+      formed: function (on) { },
+      disguiseId: function () { return Possess.active() ? Possess.id() : 0; },
       takeFlag: function () { const f = tpF; tpF = false; return f; },
       onDeath: function () {
         if (!round) return 0;
@@ -13330,7 +13322,7 @@ function makeVote(env) {
       },
       dying: function () { if (!round) return false; toast('YOU DIED: BACK IN THE LOBBY IN 5 SECONDS', 5); return true; },
       buttons: function () { return HALLV ? HALLV.buttons : []; },
-      label: function (slot) { const v = slotVote(slot); return v ? (v[1] ? 'VOTE: ' + (v[0] === 'map' ? MAPN : MODEN)[v[1]] : (slot === 1 ? 'SHAPESHIFTER' : '1 MONSTER') + ' NEEDS 2 PLAYERS') : 'NO VOTE RIGHT NOW'; },
+      label: function (slot) { const v = slotVote(slot); return v ? (v[1] ? 'VOTE: ' + (v[0] === 'map' ? MAPN : MODEN)[v[1]] : '1 MONSTER NEEDS 2 PLAYERS') : 'NO VOTE RIGHT NOW'; },
       state: function () { return S; },
       round: function () { return round; },
       local: function () { return offE; },
@@ -13499,6 +13491,49 @@ function makeVote(env) {
       count: function () { let c = 0; marks.forEach(function (m) { if (m.visible) c++; }); return c; }
     };
   })();
+  // THE WENDIGO EATS A BODY: holding a fox, the ability makes the wendigo look exactly like it (its colour, cat or fox, cane, hat and name tag, for everyone);
+  // the fox is let go. Pressing the ability again bursts out of the skin in a spray of blood and it is the wendigo again.
+  const Possess = (function () {
+    let st = null;
+    const _p = new THREE.Vector3(), _d = new THREE.Vector3(0, 1, 0);
+    function fx(p, big) {
+      Gore.spray(p, _d, big ? 140 : 50, big ? 5.5 : 3, 1.3, 0.9);
+      Gore.chunks(p, _d, big ? 9 : 3);
+      if (big) { const f = Gore.floorBelow(p.x, p.y, p.z); if (f !== null && f !== undefined) Gore.pool(p.x, f, p.z, 0.9); }
+    }
+    function look(on, lk) {
+      Survivors.mimic(on ? { cat: lk.cat, css: lk.css } : null);
+      Cosmetics.mimic(on ? { cane: lk.cane, hat: lk.hat } : null);
+    }
+    function form(on) { possQuiet = true; try { setForm(on); } finally { possQuiet = false; } }
+    return {
+      active: function () { return !!st; },
+      id: function () { return st ? st.id : 0; },
+      name: function () { return st ? st.name : ''; },
+      canStart: function () { const h = Grab.holding(); return !st && !!h && h.kind === 'p' && Mon.mon && isWdg() && !!MP.Avatars.lookOf(h.id); },
+      fx: fx,
+      start: function (hand) {
+        const h = Grab.holding(); if (st || !h || h.kind !== 'p') return false;
+        const lk = MP.Avatars.lookOf(h.id); if (!lk) return false;
+        st = { id: lk.id, name: lk.name, lk: lk };
+        Grab.release();
+        look(true, lk);
+        form(false);
+        camera.getWorldPosition(_p); _p.y -= 0.3; fx(_p, false); Gore.screen(0.35);
+        Ambience.growl(false); if (hand) Elevator.buzz(hand);
+        Hall.say('YOU LOOK LIKE ' + String(lk.name).toUpperCase() + '. Q AGAIN TO BURST OUT', 3);
+        return true;
+      },
+      burst: function (hand) {
+        if (!st) return;
+        st = null; look(false);
+        form(true);
+        camera.getWorldPosition(_p); _p.y -= 0.3; fx(_p, true); Gore.screen(0.8);
+        Ambience.shriek(1); if (hand) Elevator.buzz(hand);
+      },
+      end: function () { if (!st) return; st = null; look(false); }                 // (the round ended, or the form was changed from outside: just look like yourself again)
+    };
+  })();
   const Phantom = (function () {
     const DIST = 10.5, COOL = 8, STEP = 0.1, MIN = 1.2, LIFE = 1.8;     // metres, seconds of cooldown, the sweep step, the least room for a blink, seconds the red lines hang there
     let cool = 0, tp = false, geo = null;
@@ -13621,7 +13656,9 @@ function makeVote(env) {
   })();
   // X (monster form): the toggle on a fresh press, then the size easing to 1.5x (and back) with reach following it. Shared by the headset and computer modes.
   // switch form directly (the voting hall and the rounds decide your form)
+  let possQuiet = false;
   function setForm(on) {
+    if (!possQuiet && Possess.active()) Possess.end();
     if (Mon.mon === on) return;
     Mon.mon = on; Mon.target = on ? MON_SIZE : 1;
     if (!on && rageT > 0) { rageT = 0; rageCool = RAGE.cool; }
@@ -13630,7 +13667,7 @@ function makeVote(env) {
   }
   function monTick(dt, xDown, xHand) {
     if (xDown && !formHeld && Hall.lockForm()) Hall.denyForm();
-    if (xDown && !formHeld && !Hall.lockForm() && !Hold.active && !Rag.state && !Rip.hurt()) {   // (a fox with a limb torn off cannot change form)
+    if (xDown && !formHeld && !Hall.lockForm() && !Hold.active && !Rag.state && !Rip.hurt() && !Possess.active()) {   // (a fox with a limb torn off cannot change form)
       Mon.mon = !Mon.mon; Mon.target = Mon.mon ? MON_SIZE : 1;
       if (!Mon.mon && rageT > 0) { rageT = 0; rageCool = RAGE.cool; }          // changing back ends the rage (its cooldown starts)
       if (Mon.mon && abilityT > 0) { abilityT = 0; abilityCool = Survivors.isCat() ? 0 : CHARACTER.ability.cooldown; }   // the sprint switches off when you transform (it is back when you change back)
@@ -13649,7 +13686,10 @@ function makeVote(env) {
     if (rageT > 0) { rageT = Math.max(0, rageT - dt); if (rageT <= 0) rageCool = RAGE.cool; }
     else if (rageCool > 0) rageCool = Math.max(0, rageCool - dt);
     Hunter.tick(dt);
-    if (yDown && !rageHeld && Mon.mon && !stk && !Hold.active && !Rag.state && rageT <= 0 && rageCool <= 0) { rageT = rageDur(); Elevator.buzz(yHand); Ambience.shriek(1); if (isWdg()) Hunter.start(); }
+    const psx = Possess.active();                                                                  // a wendigo wearing a body: the button bursts out of it
+    if (yDown && !rageHeld && psx) Possess.burst(yHand);
+    else if (yDown && !rageHeld && Mon.mon && isWdg() && !Hold.active && !Rag.state && Possess.canStart()) Possess.start(yHand);       // holding a fox: the button becomes it
+    else if (yDown && !rageHeld && Mon.mon && !stk && !Hold.active && !Rag.state && rageT <= 0 && rageCool <= 0) { rageT = rageDur(); Elevator.buzz(yHand); Ambience.shriek(1); if (isWdg()) Hunter.start(); }
     if (yDown && !rageHeld && stk) Phantom.use(yHand);
     rageHeld = yDown;
     if (rageT > 0) { rageBeat -= dt; if (rageBeat <= 0) { rageBeat = 60 / 190; Ambience.beat(Math.min(1, rageT / 2)); } } else rageBeat = 0;
@@ -13661,8 +13701,8 @@ function makeVote(env) {
     }
     if (abilityT > 1e8 && (!Survivors.isCat() || Mon.mon || Hold.active || Rag.state)) abilityT = 0;     // the cat's medkit has no timer; it is put away if you change character, transform, are grabbed or are knocked out
     let kitOff = false;
-    if (yDown && !abilityHeld && Survivors.isCat() && !Mon.mon && abilityT > 0) { if (MedkitBling.heal()) { kitOff = true; Elevator.buzz(yHand); } else { abilityT = 0; kitOff = true; Elevator.buzz(yHand); } }       // pressing the button again puts the medkit away
-    if (yDown && !abilityHeld && !kitOff && !Mon.mon && !Hold.active && !Rag.state && abilityT <= 0 && abilityCool <= 0) { abilityT = Survivors.isCat() ? 1e9 : CHARACTER.ability.duration; Elevator.buzz(yHand); { const nw = performance.now(); if (nw - (stepVR.qAb || -1e9) > 8000) { stepVR.qAb = nw; Quests.add('ability', 1); } } }
+    if (yDown && !abilityHeld && !psx && Survivors.isCat() && !Mon.mon && abilityT > 0) { if (MedkitBling.heal()) { kitOff = true; Elevator.buzz(yHand); } else { abilityT = 0; kitOff = true; Elevator.buzz(yHand); } }       // pressing the button again puts the medkit away
+    if (yDown && !abilityHeld && !kitOff && !psx && !Mon.mon && !Hold.active && !Rag.state && abilityT <= 0 && abilityCool <= 0) { abilityT = Survivors.isCat() ? 1e9 : CHARACTER.ability.duration; Elevator.buzz(yHand); { const nw = performance.now(); if (nw - (stepVR.qAb || -1e9) > 8000) { stepVR.qAb = nw; Quests.add('ability', 1); } } }
     abilityHeld = yDown;
     if (abilityT > 0 && !Survivors.isCat()) {                       // fast heartbeat (164 beats a minute) while the ability is on; fades out over the last 2 s
       abilityBeat -= dt;
@@ -14220,7 +14260,8 @@ function makeVote(env) {
     /* ---- the on-screen display ---- */
     function hudUpdate() {
       let ab, frac;
-      if (Mon.mon) {
+      if (Possess.active()) { ab = 'BURST OUT OF ' + Possess.name().toUpperCase(); frac = 1; }
+      else if (Mon.mon) {
         if (Monsters.isStalker()) { const pc = Phantom.cool(); if (pc > 0) { ab = 'PHANTOM TELEPORT ' + Math.ceil(pc) + 's'; frac = 1 - pc / Phantom.COOL; } else { ab = 'PHANTOM TELEPORT READY'; frac = 1; } }
         else if (rageT > 0) { ab = (isWdg() ? 'HUNTER ' : 'RAGE ') + rageT.toFixed(1) + 's'; frac = rageT / rageDur(); }
         else if (rageCool > 0) { ab = (isWdg() ? 'HUNTER' : 'RAGE') + ' RECHARGING ' + Math.ceil(rageCool) + 's'; frac = 1 - rageCool / RAGE.cool; }
@@ -14237,7 +14278,7 @@ function makeVote(env) {
       { const rt = Rip.tag(); if (rt) tag = rt + (tag ? ' \u00B7 ' + tag : ''); }
       if (tag !== lastTag) { lastTag = tag; tagEl.textContent = tag; }
       computeAim();
-      const tip = (Hold.active || Rag.state) ? '' : (Grab.holding() ? 'R: PUNCH  \u00B7  C: THROW  \u00B7  G: DROP  \u00B7  Z: TEAR OFF LEFT ARM  \u00B7  X: RIGHT ARM  \u00B7  V: HEAD' + (rageT > 0 ? '  \u00B7  T: TEAR OFF EVERYTHING' : '') : (Carry.any() ? 'C: THROW  \u00B7  G: DROP' : (aim.kind === 'part' ? 'G: ' + aim.label : ((aim.kind === 'lift' || aim.kind === 'kiosk') ? 'CLICK: ' + aim.label : ''))));
+      const tip = (Hold.active || Rag.state) ? '' : (Grab.holding() ? 'R: PUNCH  \u00B7  C: THROW  \u00B7  G: DROP  \u00B7  Z: TEAR OFF LEFT ARM  \u00B7  X: RIGHT ARM  \u00B7  V: HEAD' + (rageT > 0 ? '  \u00B7  T: TEAR OFF EVERYTHING' : '') + (Possess.canStart() ? '  \u00B7  Q: BECOME THEM' : '') : (Carry.any() ? 'C: THROW  \u00B7  G: DROP' : (aim.kind === 'part' ? 'G: ' + aim.label : ((aim.kind === 'lift' || aim.kind === 'kiosk') ? 'CLICK: ' + aim.label : ''))));
       if (tip !== lastTip) { lastTip = tip; tipEl.textContent = tip; crossEl.className = tip ? 'hot' : ''; }
     }
 
@@ -14328,7 +14369,7 @@ function makeVote(env) {
         hud.hidden = false;
         floorY = 0; calib = 30;
         Backrooms.reset(); Factory.reset(); Poolrooms.reset(); Headlight.reset();
-        Mon.mon = false; Mon.k = 1; Mon.target = 1; formHeld = false; rageT = 0; rageCool = 0; Phantom.reset(); applyLocalForm();
+        Mon.mon = false; Mon.k = 1; Mon.target = 1; formHeld = false; rageT = 0; rageCool = 0; Phantom.reset(); Possess.end(); applyLocalForm();
         hands[0].side = 'left'; hands[1].side = 'right';
         applyBodyColor(CONFIG.bodyColor);
         yaw = 0; pitch = 0; vy = 0; wv.set(0, 0, 0); ext.set(0, 0, 0); gArm = false; grounded = false; phase = 0; stepIdx = -1; moveAmt = 0; groundY = rig.position.y;
@@ -14678,7 +14719,7 @@ function makeVote(env) {
     calib = 0;
     Backrooms.reset(); Factory.reset(); Poolrooms.reset(); Headlight.reset();
     Grab.reset();
-    Mon.mon = false; Mon.k = 1; Mon.target = 1; formHeld = false; rageT = 0; rageCool = 0; Phantom.reset(); applyLocalForm();
+    Mon.mon = false; Mon.k = 1; Mon.target = 1; formHeld = false; rageT = 0; rageCool = 0; Phantom.reset(); Possess.end(); applyLocalForm();
     Turn.start();
     applyBodyColor(CONFIG.bodyColor);
     restart();
@@ -14766,7 +14807,7 @@ function makeVote(env) {
     (function walk(o) { let lit = false; o.traverse(function (q) { if (q.isLight) lit = true; }); if (!lit) LOBBYSIDE.push(o); else o.children.forEach(walk); })(g);
   });
   // test hook: only with ?debug in the address
-  try { if (/[?&]debug\b/.test(location.search)) window.__protex = { setAb: function (a, b) { abilityT = a; abilityCool = b; }, Survivors: Survivors, Monsters: Monsters, Stalker: Stalker, Phantom: Phantom, MedkitBling: MedkitBling, Cosmetics: Cosmetics, CaneBling: CaneBling, Hall: Hall, HatBling: HatBling, Quests: Quests, stats: function () { return { spd: spdM(), thr: thrM(), pun: punM(), arm: armM(), reach: reach, rageT: rageT, rageCool: rageCool, dur: rageDur(), speed: curSpeed() }; }, Hunter: Hunter, Wendigo: Wendigo, wdgHeadG: wdgHeadG, wdgBodyG: wdgBodyG, LOBBYSIDE: LOBBYSIDE, HALLV: HALLV, HALLDOOR: HALLDOOR, makeVote: makeVote, Limp: Limp, Rage: { t: function () { return rageT; }, cool: function () { return rageCool; }, m: rageM, set: function (a, b) { rageT = a; rageCool = b; } }, renderer: renderer, FoxLook: FoxLook, MP: MP, hands: hands, rig: rig, camera: camera, scene: scene, THREE: THREE, headL: headL, Desk: Desk, DeskMode: DeskMode, Mon: Mon, Elevator: Elevator, Backrooms: Backrooms, overlay: abilityOverlay, Grab: Grab, Bots: Bots, Hold: Hold, Rag: Rag, Punch: Punch, Prefs: Prefs, Grade: Grade, fog: fog, Ambience: Ambience, Steps: Steps, Gore: Gore, Rip: Rip, Carry: Carry, Headlight: Headlight, Lamp: Lamp, synth: { thud: synthThud, thump: synthThump, shriek: synthShriek, gore: synthGore, scream: synthScream }, VRMenu: VRMenu, Settings: Settings, LIFT: LIFT, BR_Y: BR_Y, BR_OX: BR_OX, Factory: Factory, Poolrooms: Poolrooms, FAC_Y: FAC_Y, FAC_OX: FAC_OX, goFAC: function () { const E = Elevator; E.at = 'fac'; E.dest = 'fac'; E.state = 'idle'; E.ox = FAC_OX; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'fac' ? 1 : 0; rig.position.set(LIFT.back + 1.4 + FAC_OX, 0, LIFT.z); vel.set(0, 0, 0); Factory.enter(); }, leaveFAC: function () { const E = Elevator; Factory.leave(); E.at = 'lobby'; E.dest = 'lobby'; E.state = 'idle'; E.ox = 0; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'lobby' ? 1 : 0; rig.position.set(LIFT.back + 1.4, 0, LIFT.z); vel.set(0, 0, 0); }, goBR: function () { const E = Elevator; E.at = 'br'; E.dest = 'br'; E.state = 'idle'; E.ox = BR_OX; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'br' ? 1 : 0; rig.position.set(LIFT.back + 1.4 + BR_OX, 0, LIFT.z); vel.set(0, 0, 0); Backrooms.enter(); }, leaveBR: function () { const E = Elevator; Backrooms.leave(); E.at = 'lobby'; E.dest = 'lobby'; E.state = 'idle'; E.ox = 0; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'lobby' ? 1 : 0; rig.position.set(LIFT.back + 1.4, 0, LIFT.z); vel.set(0, 0, 0); }, solids: solids, ab: function () { return [abilityT, abilityCool]; } }; } catch (e) { /* ignore */ }
+  try { if (/[?&]debug\b/.test(location.search)) window.__protex = { setAb: function (a, b) { abilityT = a; abilityCool = b; }, Survivors: Survivors, Monsters: Monsters, Stalker: Stalker, Phantom: Phantom, MedkitBling: MedkitBling, Cosmetics: Cosmetics, CaneBling: CaneBling, Hall: Hall, HatBling: HatBling, Quests: Quests, Possess: Possess, stats: function () { return { spd: spdM(), thr: thrM(), pun: punM(), arm: armM(), reach: reach, rageT: rageT, rageCool: rageCool, dur: rageDur(), speed: curSpeed() }; }, Hunter: Hunter, Wendigo: Wendigo, wdgHeadG: wdgHeadG, wdgBodyG: wdgBodyG, LOBBYSIDE: LOBBYSIDE, HALLV: HALLV, HALLDOOR: HALLDOOR, makeVote: makeVote, Limp: Limp, Rage: { t: function () { return rageT; }, cool: function () { return rageCool; }, m: rageM, set: function (a, b) { rageT = a; rageCool = b; } }, renderer: renderer, FoxLook: FoxLook, MP: MP, hands: hands, rig: rig, camera: camera, scene: scene, THREE: THREE, headL: headL, Desk: Desk, DeskMode: DeskMode, Mon: Mon, Elevator: Elevator, Backrooms: Backrooms, overlay: abilityOverlay, Grab: Grab, Bots: Bots, Hold: Hold, Rag: Rag, Punch: Punch, Prefs: Prefs, Grade: Grade, fog: fog, Ambience: Ambience, Steps: Steps, Gore: Gore, Rip: Rip, Carry: Carry, Headlight: Headlight, Lamp: Lamp, synth: { thud: synthThud, thump: synthThump, shriek: synthShriek, gore: synthGore, scream: synthScream }, VRMenu: VRMenu, Settings: Settings, LIFT: LIFT, BR_Y: BR_Y, BR_OX: BR_OX, Factory: Factory, Poolrooms: Poolrooms, FAC_Y: FAC_Y, FAC_OX: FAC_OX, goFAC: function () { const E = Elevator; E.at = 'fac'; E.dest = 'fac'; E.state = 'idle'; E.ox = FAC_OX; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'fac' ? 1 : 0; rig.position.set(LIFT.back + 1.4 + FAC_OX, 0, LIFT.z); vel.set(0, 0, 0); Factory.enter(); }, leaveFAC: function () { const E = Elevator; Factory.leave(); E.at = 'lobby'; E.dest = 'lobby'; E.state = 'idle'; E.ox = 0; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'lobby' ? 1 : 0; rig.position.set(LIFT.back + 1.4, 0, LIFT.z); vel.set(0, 0, 0); }, goBR: function () { const E = Elevator; E.at = 'br'; E.dest = 'br'; E.state = 'idle'; E.ox = BR_OX; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'br' ? 1 : 0; rig.position.set(LIFT.back + 1.4 + BR_OX, 0, LIFT.z); vel.set(0, 0, 0); Backrooms.enter(); }, leaveBR: function () { const E = Elevator; Backrooms.leave(); E.at = 'lobby'; E.dest = 'lobby'; E.state = 'idle'; E.ox = 0; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'lobby' ? 1 : 0; rig.position.set(LIFT.back + 1.4, 0, LIFT.z); vel.set(0, 0, 0); }, solids: solids, ab: function () { return [abilityT, abilityCool]; } }; } catch (e) { /* ignore */ }
   renderer.setAnimationLoop(function (now) {
     const dt = last ? Math.min((now - last) / 1000, 1 / 30) : 1 / 60;
     last = now;
