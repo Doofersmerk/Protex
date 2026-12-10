@@ -452,9 +452,9 @@ window.PX_LOAD = (function () {
 
   /* ---- cosmetics: things a fox can wear. The free ones are owned from the start; what is worn is saved in this browser. ---- */
   const Cosmetics = (function () {
-    const LIST = [{ id: 'cane', name: 'CANDY CANE', cost: 200 }];                // cost in Neurochips; 0 would be free
+    const LIST = [{ id: 'cane', name: 'CANDY CANE', cost: 200 }, { id: 'hat', name: 'TOP HAT', cost: 150 }];                // cost in Neurochips; 0 would be free
     const worn = {}, bought = {};
-    let till = null;                                                              // set by the shop: { can(cost), pay(cost) } on the wallet
+    let till = null;                                                              // set by the shop: { can(cost), pay(cost, id) } on the wallet
     LIST.forEach(function (it) { worn[it.id] = false; });
     try {
       const o = JSON.parse(localStorage.getItem('protex_cosmetics') || '{}') || {};
@@ -489,6 +489,39 @@ window.PX_LOAD = (function () {
       const b = new THREE.Mesh(capGeo, caneMat); b.position.set(0.24, 0.40, 0); g.add(b);
       return g;
     }
+
+    // the top hat: black felt with a rolled brim, a red satin band with gold pinstripes and a gold buckle. Its origin is the middle of the underside of the brim; the front is -z like the fox's face.
+    let hatG = null;
+    function hatParts() {
+      if (hatG) return;
+      const cv = document.createElement('canvas'); cv.width = 64; cv.height = 64;
+      const x = cv.getContext('2d');
+      x.fillStyle = '#25252b'; x.fillRect(0, 0, 64, 64);
+      for (let i = 0; i < 420; i++) { const g = 30 + ((i * 53) % 34); x.fillStyle = 'rgba(' + g + ',' + g + ',' + (g + 6) + ',0.55)'; x.fillRect((i * 37) % 64, (i * 91) % 64, 1, 1); }
+      const tex = new THREE.CanvasTexture(cv); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(4, 2);
+      const P = [[0, 0.118], [0.034, 0.118], [0.0425, 0.1155], [0.0452, 0.109], [0.0432, 0.013], [0.0465, 0.0065], [0.07, 0.0035], [0.087, 0.0075], [0.0925, 0.0135], [0.0945, 0.0085], [0.0915, 0.0005], [0.07, -0.0015], [0.0445, -0.0015]];
+      hatG = {
+        feltG: new THREE.LatheGeometry(P.map(function (p) { return new THREE.Vector2(p[0], p[1]); }), 30),
+        felt: new THREE.MeshLambertMaterial({ map: tex, emissive: 0x15151b, side: THREE.DoubleSide }),
+        bandG: new THREE.CylinderGeometry(0.0443, 0.0441, 0.027, 30, 1, true),
+        band: new THREE.MeshLambertMaterial({ color: 0xa31d29, emissive: 0x3a080c, side: THREE.DoubleSide }),
+        gold: new THREE.MeshLambertMaterial({ color: 0xe0b341, emissive: 0x5a4210 }),
+        ring: new THREE.TorusGeometry(0.0443, 0.0013, 6, 30),
+        frame: new THREE.BoxGeometry(0.02, 0.022, 0.0035),
+        slot: new THREE.BoxGeometry(0.012, 0.014, 0.0045),
+        dark: new THREE.MeshLambertMaterial({ color: 0x1a0b0d, emissive: 0x120708 })
+      };
+    }
+    function makeHat() {
+      hatParts();
+      const g = new THREE.Group();
+      g.add(new THREE.Mesh(hatG.feltG, hatG.felt));
+      const b = new THREE.Mesh(hatG.bandG, hatG.band); b.position.y = 0.027; g.add(b);
+      [0.0135, 0.0405].forEach(function (y) { const r = new THREE.Mesh(hatG.ring, hatG.gold); r.rotation.x = Math.PI / 2; r.position.y = y; g.add(r); });
+      const f = new THREE.Mesh(hatG.frame, hatG.gold); f.position.set(0, 0.027, -0.0447); g.add(f);
+      const k = new THREE.Mesh(hatG.slot, hatG.dark); k.position.set(0, 0.027, -0.0452); g.add(k);
+      return g;
+    }
     return {
       list: LIST,
       owned: function (id) { for (let i = 0; i < LIST.length; i++) if (LIST[i].id === id) return LIST[i].cost === 0 || !!bought[id]; return false; },
@@ -497,12 +530,13 @@ window.PX_LOAD = (function () {
       afford: function (id) { for (let i = 0; i < LIST.length; i++) if (LIST[i].id === id) return !!till && till.can(LIST[i].cost); return false; },
       buy: function (id) {                                                        // true when bought now (the Neurochips are taken from the wallet)
         if (this.owned(id)) return false;
-        for (let i = 0; i < LIST.length; i++) if (LIST[i].id === id) { if (!till || !till.pay(LIST[i].cost)) return false; bought[id] = true; worn[id] = true; save(); return true; }
+        for (let i = 0; i < LIST.length; i++) if (LIST[i].id === id) { if (!till || !till.pay(LIST[i].cost, id)) return false; bought[id] = true; worn[id] = true; save(); return true; }
         return false;
       },
       setBought: function (id, v) { bought[id] = !!v; },                          // the wallet says what is owned
       setTill: function (t) { till = t; },
-      makeCane: makeCane
+      makeCane: makeCane,
+      makeHat: makeHat
     };
   })();
 
@@ -3723,9 +3757,9 @@ window.PX_LOAD = (function () {
     colorBox(0x2a2f32, -12.94, SY + 1.2, -3.05, 0.08, 0.36, 0.2, true);    // call button plate (the lamp is made by Elevator.addLevel)
     plane(plateTex('LIFT', 'L1 LOBBY ▲', 512, 128), 1.8, 0.45, -12.97, SY + 3.35, LIFT.z, Math.PI / 2);
 
-    /* ---- two display bays along the north wall: a top hat (not made yet) and the candy cane ---- */
+    /* ---- two display bays along the north wall: a top hat and the candy cane ---- */
     const coneMat = new THREE.MeshBasicMaterial({ color: 0xf2e8c8, transparent: true, opacity: 0.05, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
-    [[-10.5, 'TOP HAT', null], [-7.5, 'CANDY CANE', '200 NEUROCHIPS']].forEach(function (b) {
+    [[-10.5, 'TOP HAT', '150 NEUROCHIPS'], [-7.5, 'CANDY CANE', '200 NEUROCHIPS']].forEach(function (b) {
       const bx = b[0];
       colorBox(0x1c2224, bx, SY + 1.7, -5.46, 2.3, 2.6, 0.08, false);                          // dark backing panel
       colorBox(0x8c7418, bx, SY + 3.0, -5.42, 2.4, 0.08, 0.12, false);                         // amber frame
@@ -3742,6 +3776,8 @@ window.PX_LOAD = (function () {
 
     const showCane = Cosmetics.makeCane();                                                        // the candy cane on its plinth, turning slowly
     showCane.position.set(-7.5, SY + 1.46, -4.9); showCane.scale.setScalar(1.1); root.add(showCane);
+    const showHat = Cosmetics.makeHat();                                                          // the top hat on its plinth, turning slowly
+    showHat.position.set(-10.5, SY + 1.1, -4.9); showHat.scale.setScalar(4); root.add(showHat);
 
     /* ---- big wall sign above the lift side of the east wall ---- */
     plane(plateTex('PROTEX SHOP', 'B1  //  LEVEL ONE BELOW', 768, 192), 3.2, 0.8, -2.03, SY + 2.5, -2.4, -Math.PI / 2);
@@ -3901,7 +3937,7 @@ window.PX_LOAD = (function () {
             const on = Cosmetics.worn(it.id), own = Cosmetics.owned(it.id);
             tabBtn(8, 204 + i * 48, 496, 42, own ? it.name + '   OWNED   ' + (on ? 'TAKE OFF' : 'WEAR') : it.name + '   ' + it.cost + ' NEUROCHIPS   BUY', on, 'wear_' + it.id, 15);
           });
-          if (performance.now() - (term.noFunds || -1e9) < 2500) { x.fillStyle = '#ff6a52'; x.fillText('NOT ENOUGH NEUROCHIPS', 16, 204 + Cosmetics.list.length * 48 + 22); }
+          if (performance.now() - (term.noFunds || -1e9) < 2500) { x.fillStyle = '#ff6a52'; x.textAlign = 'right'; x.fillText('NOT ENOUGH NEUROCHIPS', 500, 190); x.textAlign = 'left'; }
         } else if (term.sub === 2) {
           x.fillText('OWNED : ' + Monsters.list.length, 16, 190);
           Monsters.list.forEach(function (it, i) {
@@ -3960,18 +3996,18 @@ window.PX_LOAD = (function () {
       term.mesh = plane(termT, WW, WH, -2.105, by, bz, -Math.PI / 2, 0xf0f0f0);
     }
     /* ---- ATM (east wall, south of the mirror): shows how many NEUROCHIPS, CORE SHARDS and PEPPERMINTS you hold ---- */
-    const WAL = { chips: 0, shards: 0, pep: 0, xp: 0, lvl: 1, g: 0, cane: 0 };            // g: 1 once the starting gift has been given                         // what the player holds (kept on this device)
+    const WAL = { chips: 0, shards: 0, pep: 0, xp: 0, lvl: 1, g: 0, cane: 0, hat: 0 };            // g: 1 once the starting gift has been given                         // what the player holds (kept on this device)
     let walSeq = 0;                                                              // counts every save, so the newest copy wins when two copies differ
     function walGrant() { if (WAL.g < 1) { WAL.g = 1; WAL.chips += 250; WAL.shards += 3; saveWal(); } }     // everybody starts with 250 Neurochips and 3 Core Shards (once, also for a wallet saved before this)
-    function walTake(o) { if (!o || !(o.seq >= walSeq)) return false; for (const k in WAL) if (isFinite(o[k]) && o[k] >= 0) WAL[k] = Math.floor(o[k]); walSeq = o.seq; Cosmetics.setBought('cane', WAL.cane === 1); walGrant(); return true; }
+    function walTake(o) { if (!o || !(o.seq >= walSeq)) return false; for (const k in WAL) if (isFinite(o[k]) && o[k] >= 0) WAL[k] = Math.floor(o[k]); walSeq = o.seq; Cosmetics.setBought('cane', WAL.cane === 1); Cosmetics.setBought('hat', WAL.hat === 1); walGrant(); return true; }
     try { walTake(JSON.parse(localStorage.getItem('protex_wallet') || 'null')); } catch (e) { /* no storage */ }
     walGrant();
-    Cosmetics.setTill({ can: function (n) { return WAL.chips >= n; }, pay: function (n) { if (WAL.chips < n) return false; WAL.chips -= n; WAL.cane = 1; saveWal(); try { drawVend(0); } catch (e) { /* not drawn yet */ } return true; } });
+    Cosmetics.setTill({ can: function (n) { return WAL.chips >= n; }, pay: function (n, id) { if (WAL.chips < n || !(id in WAL)) return false; WAL.chips -= n; WAL[id] = 1; saveWal(); try { drawVend(0); } catch (e) { /* not drawn yet */ } return true; } });
     // a second copy in IndexedDB (it survives where localStorage is cleared), and a request that the browser keeps this site's data
     function idb(fn) { try { const rq = indexedDB.open('protex', 1); rq.onupgradeneeded = function () { rq.result.createObjectStore('kv'); }; rq.onsuccess = function () { try { fn(rq.result); } catch (e) { /* ignore */ } }; } catch (e) { /* no storage */ } }
     function saveWal() {
       walSeq++;
-      const o = { chips: WAL.chips, shards: WAL.shards, pep: WAL.pep, xp: WAL.xp, lvl: WAL.lvl, g: WAL.g, cane: WAL.cane, seq: walSeq };
+      const o = { chips: WAL.chips, shards: WAL.shards, pep: WAL.pep, xp: WAL.xp, lvl: WAL.lvl, g: WAL.g, cane: WAL.cane, hat: WAL.hat, seq: walSeq };
       try { localStorage.setItem('protex_wallet', JSON.stringify(o)); } catch (e) { /* no storage */ }
       idb(function (db) { db.transaction('kv', 'readwrite').objectStore('kv').put(o, 'wallet'); });
     }
@@ -4152,7 +4188,7 @@ window.PX_LOAD = (function () {
         tubeMats.flick.color.setRGB(0.84 * f, 0.94 * f, 0.86 * f);
         const v = 0.93 + 0.07 * Math.sin(t * 100);
         tubeMats.steady.color.setRGB(0.84 * v, 0.94 * v, 0.86 * v);
-        showCane.rotation.y = t * 0.6;
+        showCane.rotation.y = t * 0.6; showHat.rotation.y = -t * 0.6;
         if (t - lastTerm > 0.25) { lastTerm = t; drawTerm(t); drawDesk(t); }
       }
     };
@@ -6992,8 +7028,8 @@ window.PX_LOAD = (function () {
               if (!pl) id = 0;
               else {
                 col = pl.color; name = pl.name; cfv = pl.fur;
-                if (id === net.id) fr = (CaneBling.code() + Survivors.code()) & 7;
-                else { const te = map.get(id); if (te && te.buf.length) { const v = te.buf[te.buf.length - 1].s[32]; fr = Math.round((v - Math.floor(v)) * 100) & 7; } }
+                if (id === net.id) fr = (CaneBling.code() + Survivors.code() + HatBling.code()) & 71;
+                else { const te = map.get(id); if (te && te.buf.length) { const v = te.buf[te.buf.length - 1].s[32]; fr = Math.round((v - Math.floor(v)) * 100) & 71; } }
               }
             }
             av.dis = id; av.disV = fr / 100; av.dc = id ? col : ''; av.cf = Survivors.cssOf(cfv);
@@ -7266,6 +7302,7 @@ window.PX_LOAD = (function () {
         av.lmT = t;
         carryRemote(av, Math.floor((s[32] | 0) / 1000), t);
         CaneBling.remote(av, av.dis ? av.disV : s[32]);
+        HatBling.remote(av, av.dis ? av.disV : s[32]);
         MedkitBling.remote(av, av.dis ? 0 : s[32]);
         av.tag.position.set(s[0], s[1] + (headOff ? 0.12 : 0.36) * K, s[2]);
         const nSt = Math.min(5, ((fl & 512) ? 2 : 0) + ((fl & 1024) ? 2 : 0) + (headOff ? 3 : 0) + (av.speared && performance.now() / 1000 - av.speared < 0.5 ? 5 : 0));       // blood on the chest
@@ -7395,7 +7432,7 @@ window.PX_LOAD = (function () {
       for (const q of [10, 17]) if (!s[q + 3] && !s[q] && !s[q + 1] && !s[q + 2]) s[q + 3] = 1;   // a hand that is not tracked still sends a valid rotation
       s[21] = bodyYaw; s[22] = bodyLean; s[29] = flags | Rip.flags() | Rip.pullFlag() | Grab.thrownFlag();   // (Rip: arms or head torn off, bleeding out; and which limb we are pulling: bits 13-14)
       const gT = Grab.targetId();
-      s[30] = Heal.id() || gT || Punch.targetId() || Grab.hitId(); s[31] = Heal.id() ? Heal.code() : (!gT && !Punch.targetId() && Grab.hitId()) ? 5000 + Grab.hitSeq() : ((gT && Rip.code() && Rip.id() === gT) ? Rip.code() : ((gT && Punch.targetId() === gT) ? 20000 : 0) + (gT ? Grab.hand() : Punch.hand()) + 2 * ((gT && Punch.targetId() !== gT) ? 0 : Punch.seq())); s[32] = Grab.throwSeq() + 1000 * Carry.code() + (CaneBling.code() + Survivors.code() + MedkitBling.code() + Monsters.code()) / 100;   // (and the pieces we carry, above 1000) the monster's grab: which player is held, in which paw, and the number of the throw that is happening (0 = none)
+      s[30] = Heal.id() || gT || Punch.targetId() || Grab.hitId(); s[31] = Heal.id() ? Heal.code() : (!gT && !Punch.targetId() && Grab.hitId()) ? 5000 + Grab.hitSeq() : ((gT && Rip.code() && Rip.id() === gT) ? Rip.code() : ((gT && Punch.targetId() === gT) ? 20000 : 0) + (gT ? Grab.hand() : Punch.hand()) + 2 * ((gT && Punch.targetId() !== gT) ? 0 : Punch.seq())); s[32] = Grab.throwSeq() + 1000 * Carry.code() + (CaneBling.code() + Survivors.code() + MedkitBling.code() + Monsters.code() + HatBling.code()) / 100;   // (and the pieces we carry, above 1000) the monster's grab: which player is held, in which paw, and the number of the throw that is happening (0 = none)
       { const dg = Hall.disguiseId(); if (dg && !s[30]) { s[30] = dg; s[31] = 9000 + dg; } }       // (a shapeshifter looking like somebody else)
       return s;
     }
@@ -11674,6 +11711,31 @@ window.PX_LOAD = (function () {
   })();
 
   /* =====================================================================
+     THE TOP HAT (a cosmetic, worn on the head)
+     It sits on top of the fox's (or cat's) head. You cannot see it on yourself except in the shop mirror (it is on layer 5 like your head); other players see it
+     on yours: bit 64 of the small fraction in slot 32 of the pose (0.64), so the server is unchanged.
+     ===================================================================== */
+  const HatBling = (function () {
+    let hat = null;
+    const HAT_Y = 0.078, HAT_Z = 0.01, HAT_RX = 0.12;                              // head units (the head group is scaled 1.25 on top of this)
+    function place(h) { h.position.set(0, HAT_Y, HAT_Z); h.rotation.set(HAT_RX, 0, 0); }
+    return {
+      code: function () { return hat ? 64 : 0; },
+      update: function () {
+        const want = Cosmetics.worn('hat') && !Mon.mon;
+        if (want && !hat) { hat = Cosmetics.makeHat(); place(hat); hat.traverse(function (o) { o.layers.set(HEAD_LAYER); }); headG.add(hat); }
+        else if (!want && hat) { headG.remove(hat); hat = null; }
+      },
+      remote: function (av, v) {                                                   // another player's avatar: v is slot 32
+        const on = (Math.round((v - Math.floor(v)) * 100) & 64) !== 0;
+        if (!on || av.mon || !av.g.visible) { if (av.hat) av.hat.visible = false; return; }
+        if (!av.hat) { av.hat = Cosmetics.makeHat(); place(av.hat); av.head.add(av.hat); }
+        av.hat.visible = true;
+      }
+    };
+  })();
+
+  /* =====================================================================
      THE CAT'S MEDKIT (the cat's ability, on the key and button where the fox sprints)
      Press the ability (Q on a computer, Y on the left controller) as the cat and it pulls a medkit out into a free paw (the right paw first). It stays out until the
      button is pressed again, then it is put away (no timer and no cooldown). With a torn-off arm in the other paw, next to the fox that lost it, the button puts the arm back on instead (the arm is used up, the fox has it again and stops bleeding out). Other players see it in
@@ -14095,6 +14157,7 @@ function makeVote(env) {
       Grab.apply(dt);
       Carry.update(dt);
       CaneBling.update(dt);
+      HatBling.update();
       MedkitBling.update(dt); Heal.update(dt);
       const B = LOBBY.bounds;
       if (!Backrooms.active() && !Factory.active() && !Poolrooms.active() && !Elevator.carrying && (rig.position.y + floorY < -12 || Math.abs(rig.position.x) > B.x1 + 8 || rig.position.z > B.z1 + 8 || rig.position.z < -(B.z1 + 20))) respawn();

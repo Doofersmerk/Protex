@@ -499,3 +499,6 @@ Everybody in a KILL THE NPCS round now sees the same NPCs in the same places.
 
 ## Candy cane price (v103)
 - The candy cane now costs 200 Neurochips (the plate over its bay says so). Touch it on the SKINS terminal's first tab to buy it once; it is then yours to WEAR or TAKE OFF for free, and buying it wears it. Not enough Neurochips shows a short message and takes nothing. Owning it is saved with the wallet (both device copies). A cane worn from the free days is not worn until bought.
+
+## Top hat (v104)
+- A new cosmetic on the terminal's COSMETICS tab: the TOP HAT, 150 Neurochips, bought once like the candy cane (the cane and the hat can be worn together). It is a black felt hat with a rolled brim, a red satin band with gold pinstripes and a gold buckle, and it sits on a fox's or a cat's head. You can see it on yourself in the shop mirror; other players see it on your head (it rides in the pose, bit 64 of the small fraction in slot 32, so the server is unchanged). A monster does not wear it, and a shapeshifter that copies you wears yours. The shop bay with the TOP HAT plate now shows it turning on its plinth. Owning it is saved with the wallet.
