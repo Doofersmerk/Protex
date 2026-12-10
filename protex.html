@@ -3791,24 +3791,24 @@ window.PX_LOAD = (function () {
       box(0x1c2224, XC, SY + 1.7, -5.46, XW, 2.6, 0.08, false);                                // dark backing panel
       box(0x8c7418, XC, SY + 3.0, -5.42, XW + 0.05, 0.08, 0.12, false);                        // amber frame along the top, and a post between the bays
       for (let k = 0; k <= NB; k++) box(0x8c7418, BX0 + BW * k, SY + 1.7, -5.42, 0.06, 2.6, 0.12, false);
-      const CG = { p: [], n: [], i: [] };                                                      // the spotlight cones, gathered too
       for (let k = 0; k < NB; k++) {
-        const bx = bayX(k);
-        box(0x6b6f6a, bx, SY + 0.5, -5.0, 0.72, 1.0, 0.7, true);                               // plinth
-        box(0x2c3235, bx, SY + 1.03, -5.0, 0.84, 0.06, 0.84, true);                            // cap
-        box(0x1c2022, bx, Y1 - 0.06, -5.0, 0.3, 0.12, 0.3, false);                             // spotlight housing
-        const cg = new THREE.CylinderGeometry(0.12, 0.46, 2.55, 16, 1, true); cg.translate(bx, Y1 - 0.12 - 1.275, -5.0);
-        const cp = cg.attributes.position.array, cn = cg.attributes.normal.array, ci = cg.index.array, cb0 = CG.p.length / 3;
-        for (let q = 0; q < cp.length; q++) { CG.p.push(cp[q]); CG.n.push(cn[q]); }
-        for (let q = 0; q < ci.length; q++) CG.i.push(ci[q] + cb0);
-        cg.dispose();
+        const bx = bayX(k), zf = -5.0 + 0.34;                                                  // zf: the front face of a stand
+        c.solidBox(bx, SY + 0.5, -5.0, 0.72, 1.0, 0.7); c.solidBox(bx, SY + 1.03, -5.0, 0.84, 0.06, 0.84);
+        box(0x2c3235, bx, SY + 0.04, -5.0, 0.82, 0.08, 0.8, false);                            // foot
+        box(0x4a5054, bx, SY + 0.105, -5.0, 0.76, 0.05, 0.74, false);                          // step above the foot
+        box(0x6b6f6a, bx, SY + 0.52, -5.0, 0.68, 0.8, 0.68, false);                            // body
+        for (const dx of [-1, 1]) for (const dz of [-1, 1]) box(0x2c3235, bx + dx * 0.335, SY + 0.52, -5.0 + dz * 0.335, 0.05, 0.82, 0.05, false);   // corner posts
+        box(0x2f3336, bx, SY + 0.5, zf + 0.004, 0.5, 0.5, 0.014, false);                       // a sunk panel on the front
+        box(0x8c7418, bx, SY + 0.755, zf + 0.008, 0.52, 0.02, 0.012, false); box(0x8c7418, bx, SY + 0.245, zf + 0.008, 0.52, 0.02, 0.012, false);    // amber trim round it
+        box(0x8c7418, bx - 0.25, SY + 0.5, zf + 0.008, 0.02, 0.5, 0.012, false); box(0x8c7418, bx + 0.25, SY + 0.5, zf + 0.008, 0.02, 0.5, 0.012, false);
+        box(0xc9a31f, bx, SY + 0.5, zf + 0.012, 0.22, 0.05, 0.008, false);                     // a small brass plaque in the panel
+        box(0x4a5054, bx, SY + 0.945, -5.0, 0.76, 0.05, 0.74, false);                          // collar under the cap
+        box(0x2c3235, bx, SY + 1.03, -5.0, 0.84, 0.06, 0.84, false);                           // cap
+        box(0x15181a, bx, SY + 1.065, -5.0, 0.6, 0.012, 0.6, false);                           // dark pad the item stands on
       }
       const bg = new THREE.BufferGeometry();
       bg.setAttribute('position', new THREE.Float32BufferAttribute(G.p, 3)); bg.setAttribute('normal', new THREE.Float32BufferAttribute(G.n, 3)); bg.setAttribute('color', new THREE.Float32BufferAttribute(G.c, 3)); bg.setIndex(G.i);
       root.add(new THREE.Mesh(bg, new THREE.MeshLambertMaterial({ vertexColors: true })));
-      const cgm = new THREE.BufferGeometry();
-      cgm.setAttribute('position', new THREE.Float32BufferAttribute(CG.p, 3)); cgm.setAttribute('normal', new THREE.Float32BufferAttribute(CG.n, 3)); cgm.setIndex(CG.i);
-      root.add(new THREE.Mesh(cgm, new THREE.MeshBasicMaterial({ color: 0xf2e8c8, transparent: true, opacity: 0.05, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })));
       plane(bayPlates, XW, XW / 2688 * 100, XC, SY + 2.6, -5.4, 0);
     }
     const showHat = Cosmetics.makeHat();                                                          // the top hat on its plinth, turning slowly
