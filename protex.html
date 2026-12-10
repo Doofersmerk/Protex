@@ -3762,30 +3762,62 @@ window.PX_LOAD = (function () {
     colorBox(0x2a2f32, -12.94, SY + 1.2, -3.05, 0.08, 0.36, 0.2, true);    // call button plate (the lamp is made by Elevator.addLevel)
     plane(plateTex('LIFT', 'L1 LOBBY ▲', 512, 128), 1.8, 0.45, -12.97, SY + 3.35, LIFT.z, Math.PI / 2);
 
-    /* ---- two display bays along the north wall: a top hat and the candy cane ---- */
-    const coneMat = new THREE.MeshBasicMaterial({ color: 0xf2e8c8, transparent: true, opacity: 0.05, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
-    [[-10.5, 'TOP HAT', '150 NEUROCHIPS'], [-7.5, 'CANDY CANE', '200 NEUROCHIPS']].forEach(function (b) {
-      const bx = b[0];
-      colorBox(0x1c2224, bx, SY + 1.7, -5.46, 2.3, 2.6, 0.08, false);                          // dark backing panel
-      colorBox(0x8c7418, bx, SY + 3.0, -5.42, 2.4, 0.08, 0.12, false);                         // amber frame
-      colorBox(0x8c7418, bx - 1.16, SY + 1.7, -5.42, 0.08, 2.6, 0.12, false);
-      colorBox(0x8c7418, bx + 1.16, SY + 1.7, -5.42, 0.08, 2.6, 0.12, false);
-      colorBox(0x6b6f6a, bx, SY + 0.5, -4.9, 0.9, 1.0, 0.9, true);                             // empty plinth
-      colorBox(0x2c3235, bx, SY + 1.03, -4.9, 1.0, 0.06, 1.0, true);                           // cap
-      plane(plateTex(b[1], b[2], 512, 128), 1.4, 0.35, bx, SY + 2.6, -5.4, 0);
-      colorBox(0x1c2022, bx, Y1 - 0.06, -4.9, 0.34, 0.12, 0.34, false);                        // spotlight housing
-      const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.62, 2.55, 16, 1, true), coneMat);
-      cone.position.set(bx, Y1 - 0.12 - 1.275, -4.9);
-      root.add(cone);
+    /* ---- the cosmetics: a row of ten display bays along the whole north wall (the top hat, the candy cane, and eight empty ones) ---- */
+    const BAYS = [['TOP HAT', '150 NEUROCHIPS'], ['CANDY CANE', '200 NEUROCHIPS']], NB = 10, BW = 1.05, BX0 = -12.75;   // BW: width of a bay; BX0: the west edge of the row
+    const bayX = function (k) { return BX0 + BW * (k + 0.5); };
+    const bayPlates = c.makeTex(2688, 100, function (x, w, h) {                                // one strip with a name plate over every bay
+      x.fillStyle = '#15181a'; x.fillRect(0, 0, w, h);
+      const pw = w / NB, r = c.mkRand(4411);
+      for (let k = 0; k < NB; k++) {
+        const b = BAYS[k], x0 = k * pw;
+        x.strokeStyle = b ? '#c9a31f' : '#4a4a30'; x.lineWidth = 4; x.strokeRect(x0 + 5, 5, pw - 10, h - 10);
+        if (!b) continue;
+        x.textAlign = 'center'; x.textBaseline = 'middle';
+        x.fillStyle = '#e0b52a'; x.font = '700 ' + Math.floor(h * 0.38) + 'px ' + FONT_D; x.fillText(b[0], x0 + pw / 2, h * 0.37, pw - 24);
+        x.fillStyle = '#9aa39e'; x.font = '600 ' + Math.floor(h * 0.22) + 'px ' + FONT_D; x.fillText(b[1], x0 + pw / 2, h * 0.74, pw - 24);
+      }
+      for (let i = 0; i < 700; i++) { x.fillStyle = 'rgba(0,0,0,' + (r() * 0.35).toFixed(2) + ')'; x.fillRect(r() * w, r() * h, 2 + r() * 3, 2); }
     });
-
-    const showCane = Cosmetics.makeCane();                                                        // the candy cane on its plinth, turning slowly
-    showCane.position.set(-7.5, SY + 1.46, -4.9); showCane.scale.setScalar(1.1); root.add(showCane);
+    {
+      const G = { p: [], n: [], c: [], i: [] };                                                // the boxes of the row, gathered into one mesh
+      const box = function (col, cx, cy, cz, sx, sy, sz, solid) {
+        const bg = new THREE.BoxGeometry(sx, sy, sz), pos = bg.attributes.position.array, nor = bg.attributes.normal.array, idx = bg.index.array, base = G.p.length / 3, cc = new THREE.Color(col);
+        for (let q = 0; q < pos.length; q += 3) { G.p.push(pos[q] + cx, pos[q + 1] + cy, pos[q + 2] + cz); G.n.push(nor[q], nor[q + 1], nor[q + 2]); G.c.push(cc.r, cc.g, cc.b); }
+        for (let q = 0; q < idx.length; q++) G.i.push(idx[q] + base);
+        bg.dispose();
+        if (solid) c.solidBox(cx, cy, cz, sx, sy, sz);
+      };
+      const XW = BW * NB, XC = BX0 + XW / 2;
+      box(0x1c2224, XC, SY + 1.7, -5.46, XW, 2.6, 0.08, false);                                // dark backing panel
+      box(0x8c7418, XC, SY + 3.0, -5.42, XW + 0.05, 0.08, 0.12, false);                        // amber frame along the top, and a post between the bays
+      for (let k = 0; k <= NB; k++) box(0x8c7418, BX0 + BW * k, SY + 1.7, -5.42, 0.06, 2.6, 0.12, false);
+      const CG = { p: [], n: [], i: [] };                                                      // the spotlight cones, gathered too
+      for (let k = 0; k < NB; k++) {
+        const bx = bayX(k);
+        box(0x6b6f6a, bx, SY + 0.5, -5.0, 0.72, 1.0, 0.7, true);                               // plinth
+        box(0x2c3235, bx, SY + 1.03, -5.0, 0.84, 0.06, 0.84, true);                            // cap
+        box(0x1c2022, bx, Y1 - 0.06, -5.0, 0.3, 0.12, 0.3, false);                             // spotlight housing
+        const cg = new THREE.CylinderGeometry(0.12, 0.46, 2.55, 16, 1, true); cg.translate(bx, Y1 - 0.12 - 1.275, -5.0);
+        const cp = cg.attributes.position.array, cn = cg.attributes.normal.array, ci = cg.index.array, cb0 = CG.p.length / 3;
+        for (let q = 0; q < cp.length; q++) { CG.p.push(cp[q]); CG.n.push(cn[q]); }
+        for (let q = 0; q < ci.length; q++) CG.i.push(ci[q] + cb0);
+        cg.dispose();
+      }
+      const bg = new THREE.BufferGeometry();
+      bg.setAttribute('position', new THREE.Float32BufferAttribute(G.p, 3)); bg.setAttribute('normal', new THREE.Float32BufferAttribute(G.n, 3)); bg.setAttribute('color', new THREE.Float32BufferAttribute(G.c, 3)); bg.setIndex(G.i);
+      root.add(new THREE.Mesh(bg, new THREE.MeshLambertMaterial({ vertexColors: true })));
+      const cgm = new THREE.BufferGeometry();
+      cgm.setAttribute('position', new THREE.Float32BufferAttribute(CG.p, 3)); cgm.setAttribute('normal', new THREE.Float32BufferAttribute(CG.n, 3)); cgm.setIndex(CG.i);
+      root.add(new THREE.Mesh(cgm, new THREE.MeshBasicMaterial({ color: 0xf2e8c8, transparent: true, opacity: 0.05, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })));
+      plane(bayPlates, XW, XW / 2688 * 100, XC, SY + 2.6, -5.4, 0);
+    }
     const showHat = Cosmetics.makeHat();                                                          // the top hat on its plinth, turning slowly
-    showHat.position.set(-10.5, SY + 1.1, -4.9); showHat.scale.setScalar(4); root.add(showHat);
+    showHat.position.set(bayX(0), SY + 1.1, -5.0); showHat.scale.setScalar(3.4); root.add(showHat);
+    const showCane = Cosmetics.makeCane();                                                        // the candy cane on its plinth, turning slowly
+    showCane.position.set(bayX(1), SY + 1.46, -5.0); root.add(showCane);
 
-    /* ---- big wall sign above the lift side of the east wall ---- */
-    plane(plateTex('PROTEX SHOP', 'B1  //  LEVEL ONE BELOW', 768, 192), 3.2, 0.8, -2.03, SY + 2.5, -2.4, -Math.PI / 2);
+    /* ---- big wall sign on the east wall, above the leaderboard ---- */
+    plane(plateTex('PROTEX SHOP', 'B1  //  LEVEL ONE BELOW', 768, 192), 3.2, 0.8, -2.03, SY + 2.5, -0.9, -Math.PI / 2);
 
     /* ---- mirror on the east wall (a framed glass panel; it reflects) ---- */
     const mirrorTex = c.makeTex(128, 256, function (x, w, h) {
@@ -3899,7 +3931,7 @@ window.PX_LOAD = (function () {
     colorBox(0x23282b, -11, SY + 0.815, 7.78, 0.4, 0.03, 0.25, false);          // stand base
     colorBox(0x2a2f33, -11, SY + 0.9, 7.82, 0.12, 0.22, 0.08, false);           // neck
     colorBox(0x2b3034, -11, SY + 1.25, 7.75, 0.95, 0.58, 0.07, true);           // monitor housing
-    // the big touch screen on the east wall, next to the mirror: two tabs, SHOP and INVENTORY (drawn in a 512 x 305 layout on a canvas twice as big, so it stays sharp)
+    // the big touch screen on the west wall, south of the lift: two tabs, SHOP and INVENTORY (drawn in a 512 x 305 layout on a canvas twice as big, so it stays sharp)
     const termT = c.makeTex(1024, 610, function () {}, { dynamic: true });
     const term = { tab: 0, sub: 0, skin: 0, regions: [], flash: '', flashAt: 0, W: 2.5, H: 2.5 * 305 / 512 };
     const SUBS = [
@@ -3998,10 +4030,10 @@ window.PX_LOAD = (function () {
     };
     drawTerm(0);
     {
-      const bz = -0.9, by = SY + 1.25, WW = term.W, WH = term.H;                      // east wall, just north of the mirror (the 'PROTEX SHOP' sign is above it)
-      colorBox(0x14181a, -2.06, by, bz, 0.08, WH + 0.16, WW + 0.16, false);          // bezel
-      colorBox(0x2a2f33, -2.06, by - WH / 2 - 0.1, bz, 0.12, 0.04, WW + 0.3, false);   // a ledge under it
-      term.mesh = plane(termT, WW, WH, -2.105, by, bz, -Math.PI / 2, 0xf0f0f0);
+      const bz = 2.5, by = SY + 1.25, WW = term.W, WH = term.H;                       // west wall, south of the lift
+      colorBox(0x14181a, -12.94, by, bz, 0.08, WH + 0.16, WW + 0.16, false);         // bezel
+      colorBox(0x2a2f33, -12.94, by - WH / 2 - 0.1, bz, 0.12, 0.04, WW + 0.3, false);   // a ledge under it
+      term.mesh = plane(termT, WW, WH, -12.895, by, bz, Math.PI / 2, 0xf0f0f0);
     }
     /* ---- ATM (east wall, south of the mirror): shows how many NEUROCHIPS, CORE SHARDS and PEPPERMINTS you hold ---- */
     const WAL = { chips: 0, shards: 0, pep: 0, xp: 0, lvl: 1, g: 0, cane: 0, hat: 0 };            // g: 1 once the starting gift has been given                         // what the player holds (kept on this device)
@@ -4155,11 +4187,11 @@ window.PX_LOAD = (function () {
     drawDesk(0);
     plane(deskT, 0.84, 0.5, -11, SY + 1.25, 7.705, Math.PI, 0xd8d8d8);
     plane(plateTex('COMPUTER', null, 512, 128), 1.4, 0.35, -11, SY + 2.6, 8.15, Math.PI);
-    /* ---- the leaderboard (east wall, north end): empty for now; it lists the changeable NAME and, later, the fixed META NAME ---- */
+    /* ---- the leaderboard (east wall, across from the lift): empty for now; it lists the changeable NAME and, later, the fixed META NAME ---- */
     {
       lbT = c.makeTex(1024, 640, drawLb);
-      colorBox(0x14181a, -2.06, SY + 1.3, -4.45, 0.06, 1.22, 1.94, false);        // bezel (east wall, north of the shop sign; the wall ends at z -5.5)
-      plane(lbT, 1.8, 1.125, -2.1, SY + 1.3, -4.45, -Math.PI / 2, 0xf0f0f0);
+      colorBox(0x14181a, -2.06, SY + 1.3, -0.9, 0.06, 1.22, 1.94, false);         // bezel (east wall, across from the lift, north of the mirror)
+      plane(lbT, 1.8, 1.125, -2.1, SY + 1.3, -0.9, -Math.PI / 2, 0xf0f0f0);
     }
 
     /* ---- ceiling lights ---- */
