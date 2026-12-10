@@ -8809,7 +8809,8 @@ window.PX_LOAD = (function () {
         const mxp = f.ax ? (f.t0 + f.t1) / 2 : f.fix + f.nx, mzp = f.ax ? f.fix + f.nz : (f.t0 + f.t1) / 2;
         return mxp > X0 + 1 && mxp < X0 + WX - 1 && mzp > Z0 + 1 && mzp < Z0 + WZ - 1;                      // (a face of an outer wall that looks out of the maze is left alone)
       });
-      for (let k = 0; k < 6000 && placed.length < 100; k++) {
+      const want = 5 + Math.floor(cr() * 4);                                                              // 5 to 8 chairs in the whole maze
+      for (let k = 0; k < 6000 && placed.length < want; k++) {
         const f = okF[Math.floor(cr() * okF.length)], u = cr(), mode = u < 0.45 ? 0 : (u < 0.75 ? 1 : 2);   // 0: on the floor, turned; 1: leaning over; 2: tipped up high on the wall
         const t = f.t0 + 0.6 + cr() * (f.t1 - f.t0 - 1.2), c = mode === 0 ? -0.06 + cr() * 0.24 : (mode === 1 ? -0.02 + cr() * 0.2 : -0.1 + cr() * 0.28);
         const px = f.ax ? t : f.fix + f.nx * c, pz = f.ax ? f.fix + f.nz * c : t;

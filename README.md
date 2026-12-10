@@ -562,5 +562,5 @@ Everybody in a KILL THE NPCS round now sees the same NPCs in the same places.
 - The halls are now 3.36 m high (they were 2.8 m). The walls, the ceiling, its collision and the light panels all follow; the wallpaper is stretched up so it looks as it did.
 
 ## Chairs in the Backrooms walls, and a darker Backrooms (v117)
-- 100 chairs (wooden, school, folding and office ones, in different colours) are pushed into the Backrooms' walls and pillars **at a diagonal**: each is turned 35 to 60 degrees from the wall, so a corner or a side is inside it. About half stand on the floor, some lean over, and some are tipped up high on the wall. They are solid (your paws can hold on to them) and are one extra draw call.
+- 5 to 8 chairs (wooden, school, folding and office ones, in different colours) are pushed into the Backrooms' walls and pillars **at a diagonal**: each is turned 35 to 60 degrees from the wall, so a corner or a side is inside it. About half stand on the floor, some lean over, and some are tipped up high on the wall. They are solid (your paws can hold on to them) and are one extra draw call. (The first version had 100; the number was cut to 5 to 8.)
 - The Backrooms are 15% darker: everything drawn there (halls, lights, players) is multiplied by 0.85.
