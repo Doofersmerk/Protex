@@ -11879,19 +11879,41 @@ window.PX_LOAD = (function () {
      ===================================================================== */
   const HatBling = (function () {
     let hat = null;
-    const HAT_Y = 0.047, HAT_Z = 0.045, HAT_RX = -0.25, FLAT = 0.75;                       // the head is flattened to this height while the hat is worn, so the hat sits on it instead of in it (only the ears may poke through)                              // head units (the head group is scaled 1.25 on top of this)
+    const HAT_Y = 0.06, HAT_Z = 0.045, HAT_RX = -0.25;                              // head units (the head group is scaled 1.25 on top of this)
+    const _m = new THREE.Matrix4(), _i = new THREE.Matrix4(), _g = new THREE.Matrix4(), _v = new THREE.Vector3();
+    function cutGroup(g, on) {                                                      // the hat cuts the top of the head off along its brim, so no fur pokes through it (the ears are not cut and still poke through); taking the hat off puts the head back
+      let ginv = null;
+      g.traverse(function (o) {
+        if (!o.isMesh || !o.geometry || !o.geometry.attributes.position || o.material.side === THREE.DoubleSide) return;
+        const geo = o.geometry, d = geo.userData, pos = geo.attributes.position;
+        if (!!d.cut === on) return;
+        if (on) {
+          if (!d.orig) d.orig = pos.array.slice();
+          if (!ginv) { g.updateMatrixWorld(true); ginv = _g.copy(g.matrixWorld).invert(); }
+          _m.multiplyMatrices(ginv, o.matrixWorld); _i.copy(_m).invert();
+          const a = pos.array, src = d.orig, t = Math.tan(HAT_RX);
+          for (let k = 0; k < src.length; k += 3) {
+            _v.set(src[k], src[k + 1], src[k + 2]).applyMatrix4(_m);
+            const py = HAT_Y - 0.001 - t * (_v.z - HAT_Z);
+            if (_v.y > py) { _v.y = py; _v.applyMatrix4(_i); a[k] = _v.x; a[k + 1] = _v.y; a[k + 2] = _v.z; } else { a[k] = src[k]; a[k + 1] = src[k + 1]; a[k + 2] = src[k + 2]; }
+          }
+        } else if (d.orig) pos.array.set(d.orig);
+        pos.needsUpdate = true; d.cut = on;
+      });
+    }
     function place(h) { h.position.set(0, HAT_Y, HAT_Z); h.rotation.set(HAT_RX, 0, 0); }
     return {
+      cut: cutGroup,
       code: function () { return hat && Cosmetics.worn('hat') ? 64 : 0; },
       update: function () {
         const want = Cosmetics.shown('hat') && !Mon.mon;
-        const f = want ? FLAT : 1; if (foxHeadG.scale.y !== f) { foxHeadG.scale.y = f; catHeadG.scale.y = f; }
+        cutGroup(foxHeadG, want); cutGroup(catHeadG, want);
         if (want && !hat) { hat = Cosmetics.makeHat(); place(hat); hat.traverse(function (o) { o.layers.set(HEAD_LAYER); }); headG.add(hat); }
         else if (!want && hat) { headG.remove(hat); hat = null; }
       },
       remote: function (av, v) {                                                   // another player's avatar: v is slot 32
         const on = (Math.round((v - Math.floor(v)) * 100) & 64) !== 0;
-        const f = (on && !av.mon) ? FLAT : 1; if (av.foxH) av.foxH.scale.y = f; if (av.catH) av.catH.scale.y = f;
+        const cutOn = on && !av.mon; if (av.foxH) cutGroup(av.foxH, cutOn); if (av.catH) cutGroup(av.catH, cutOn);
         if (!on || av.mon || !av.g.visible) { if (av.hat) av.hat.visible = false; return; }
         if (!av.hat) { av.hat = Cosmetics.makeHat(); place(av.hat); av.head.add(av.hat); }
         av.hat.visible = true;
@@ -14287,7 +14309,7 @@ function makeVote(env) {
     (function walk(o) { let lit = false; o.traverse(function (q) { if (q.isLight) lit = true; }); if (!lit) LOBBYSIDE.push(o); else o.children.forEach(walk); })(g);
   });
   // test hook: only with ?debug in the address
-  try { if (/[?&]debug\b/.test(location.search)) window.__protex = { setAb: function (a, b) { abilityT = a; abilityCool = b; }, Survivors: Survivors, Monsters: Monsters, Stalker: Stalker, Phantom: Phantom, MedkitBling: MedkitBling, Cosmetics: Cosmetics, CaneBling: CaneBling, Hall: Hall, Quests: Quests, LOBBYSIDE: LOBBYSIDE, HALLV: HALLV, HALLDOOR: HALLDOOR, makeVote: makeVote, Limp: Limp, Rage: { t: function () { return rageT; }, cool: function () { return rageCool; }, m: rageM, set: function (a, b) { rageT = a; rageCool = b; } }, renderer: renderer, FoxLook: FoxLook, MP: MP, hands: hands, rig: rig, camera: camera, scene: scene, THREE: THREE, headL: headL, Desk: Desk, DeskMode: DeskMode, Mon: Mon, Elevator: Elevator, Backrooms: Backrooms, overlay: abilityOverlay, Grab: Grab, Bots: Bots, Hold: Hold, Rag: Rag, Punch: Punch, Prefs: Prefs, Grade: Grade, fog: fog, Ambience: Ambience, Steps: Steps, Gore: Gore, Rip: Rip, Carry: Carry, Headlight: Headlight, Lamp: Lamp, synth: { thud: synthThud, thump: synthThump, shriek: synthShriek, gore: synthGore, scream: synthScream }, VRMenu: VRMenu, Settings: Settings, LIFT: LIFT, BR_Y: BR_Y, BR_OX: BR_OX, Factory: Factory, Poolrooms: Poolrooms, FAC_Y: FAC_Y, FAC_OX: FAC_OX, goFAC: function () { const E = Elevator; E.at = 'fac'; E.dest = 'fac'; E.state = 'idle'; E.ox = FAC_OX; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'fac' ? 1 : 0; rig.position.set(LIFT.back + 1.4 + FAC_OX, 0, LIFT.z); vel.set(0, 0, 0); Factory.enter(); }, leaveFAC: function () { const E = Elevator; Factory.leave(); E.at = 'lobby'; E.dest = 'lobby'; E.state = 'idle'; E.ox = 0; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'lobby' ? 1 : 0; rig.position.set(LIFT.back + 1.4, 0, LIFT.z); vel.set(0, 0, 0); }, goBR: function () { const E = Elevator; E.at = 'br'; E.dest = 'br'; E.state = 'idle'; E.ox = BR_OX; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'br' ? 1 : 0; rig.position.set(LIFT.back + 1.4 + BR_OX, 0, LIFT.z); vel.set(0, 0, 0); Backrooms.enter(); }, leaveBR: function () { const E = Elevator; Backrooms.leave(); E.at = 'lobby'; E.dest = 'lobby'; E.state = 'idle'; E.ox = 0; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'lobby' ? 1 : 0; rig.position.set(LIFT.back + 1.4, 0, LIFT.z); vel.set(0, 0, 0); }, solids: solids, ab: function () { return [abilityT, abilityCool]; } }; } catch (e) { /* ignore */ }
+  try { if (/[?&]debug\b/.test(location.search)) window.__protex = { setAb: function (a, b) { abilityT = a; abilityCool = b; }, Survivors: Survivors, Monsters: Monsters, Stalker: Stalker, Phantom: Phantom, MedkitBling: MedkitBling, Cosmetics: Cosmetics, CaneBling: CaneBling, Hall: Hall, HatBling: HatBling, Quests: Quests, LOBBYSIDE: LOBBYSIDE, HALLV: HALLV, HALLDOOR: HALLDOOR, makeVote: makeVote, Limp: Limp, Rage: { t: function () { return rageT; }, cool: function () { return rageCool; }, m: rageM, set: function (a, b) { rageT = a; rageCool = b; } }, renderer: renderer, FoxLook: FoxLook, MP: MP, hands: hands, rig: rig, camera: camera, scene: scene, THREE: THREE, headL: headL, Desk: Desk, DeskMode: DeskMode, Mon: Mon, Elevator: Elevator, Backrooms: Backrooms, overlay: abilityOverlay, Grab: Grab, Bots: Bots, Hold: Hold, Rag: Rag, Punch: Punch, Prefs: Prefs, Grade: Grade, fog: fog, Ambience: Ambience, Steps: Steps, Gore: Gore, Rip: Rip, Carry: Carry, Headlight: Headlight, Lamp: Lamp, synth: { thud: synthThud, thump: synthThump, shriek: synthShriek, gore: synthGore, scream: synthScream }, VRMenu: VRMenu, Settings: Settings, LIFT: LIFT, BR_Y: BR_Y, BR_OX: BR_OX, Factory: Factory, Poolrooms: Poolrooms, FAC_Y: FAC_Y, FAC_OX: FAC_OX, goFAC: function () { const E = Elevator; E.at = 'fac'; E.dest = 'fac'; E.state = 'idle'; E.ox = FAC_OX; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'fac' ? 1 : 0; rig.position.set(LIFT.back + 1.4 + FAC_OX, 0, LIFT.z); vel.set(0, 0, 0); Factory.enter(); }, leaveFAC: function () { const E = Elevator; Factory.leave(); E.at = 'lobby'; E.dest = 'lobby'; E.state = 'idle'; E.ox = 0; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'lobby' ? 1 : 0; rig.position.set(LIFT.back + 1.4, 0, LIFT.z); vel.set(0, 0, 0); }, goBR: function () { const E = Elevator; E.at = 'br'; E.dest = 'br'; E.state = 'idle'; E.ox = BR_OX; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'br' ? 1 : 0; rig.position.set(LIFT.back + 1.4 + BR_OX, 0, LIFT.z); vel.set(0, 0, 0); Backrooms.enter(); }, leaveBR: function () { const E = Elevator; Backrooms.leave(); E.at = 'lobby'; E.dest = 'lobby'; E.state = 'idle'; E.ox = 0; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'lobby' ? 1 : 0; rig.position.set(LIFT.back + 1.4, 0, LIFT.z); vel.set(0, 0, 0); }, solids: solids, ab: function () { return [abilityT, abilityCool]; } }; } catch (e) { /* ignore */ }
   renderer.setAnimationLoop(function (now) {
     const dt = last ? Math.min((now - last) / 1000, 1 / 30) : 1 / 60;
     last = now;
