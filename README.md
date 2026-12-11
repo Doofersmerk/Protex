@@ -786,3 +786,11 @@ Everybody in a KILL THE NPCS round now sees the same NPCs in the same places.
 - If the permission step is slow or never answers, the app now goes into VR after 4 seconds anyway.
 - The normal browser flow keeps the permission screen as before.
 - Tested in a browser (permission checks, 17 pass, including the app case). Not tested on a Quest.
+
+## Shy Guy red flash, stronger gravity, Wendigo arms 5% (v158)
+- **Red flash when the Shy Guy's ability becomes ready** (someone, or an NPC, is looking at its face): the Shy Guy's screen flashes red for 0.6 seconds. It flashes again each time the ability becomes ready again.
+- **No red effect while the Shy Guy's ability is on.** The red edge of the screen that other monsters get during their ability is gone for the Shy Guy. Other monsters are unchanged.
+- **Stronger gravity during the Shy Guy's ability:** 2.5x (was 1.7x).
+- **The Wendigo's arms are 5% longer** than normal (was 20%). Reach, grab range, punch range and how other players see its arms all follow this number. Its speed (1.2x) is unchanged.
+- Field of view 70 during the ability is not included: in a headset the field of view is set by the headset and the game cannot change it.
+- Tested in a browser (flash length, no red while on, the numbers, Wendigo and normal rage unchanged). Not tested on a Quest.
