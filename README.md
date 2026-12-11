@@ -935,3 +935,9 @@ The leaderboard on the east wall of the shop (across from the lift) used to be a
 - Changing back to a fox, being grabbed or being knocked out during the windup cancels it: the ability is not used and no cooldown starts.
 - Blocked players are still silent for you (a blocked player is not drawn and their scream is not played).
 - Tested in a browser with two players (new test: the windup starts instead of the ability, cancelling by changing back, frozen even while holding W, the other player gets the flag and hears it start quiet, only get louder and end loud, the ability then starts for its 60 s, no page errors: 19 passed). The older Shy Guy tests were updated to wait out the windup and pass (27, 5, 11). `pw_shysh` (an arm-size check unrelated to this) fails on and off on this slow test machine, also on the previous version. The sound itself is synthesised and was not listened to; not tested on a Quest.
+
+## Sprint no longer makes you bounce (v183)
+- The Sprint boost (the fox's speed ability, 1.8 against the usual 1.2) multiplied **everything** a paw push gave you, including the up-and-down part. Each paw landing on the ground therefore launched you about 1.5 times higher than usual, which is the bounce.
+- While Sprint is on, the **up-and-down part of each push is now kept at the normal strength**; only the forward and sideways part gets the boost. Running is as fast as before, but the hops are no bigger than when you are not sprinting (a jump pushed off the ground with both arms is the same height with or without Sprint).
+- Nothing else changed (the cat's medkit, the monsters' abilities and normal movement are untouched).
+- Tested only in a browser simulation of paw strokes, which showed the sprint hops about twice as high as normal before the change and no higher than normal in most runs after it; the simulation is rough, so how it feels is not confirmed. Not tested on a Quest.
