@@ -951,3 +951,8 @@ The leaderboard on the east wall of the shop (across from the lift) used to be a
 - The torso was a smooth sheet that narrowed to a point, which read as a ghost. It is now a short **skeletal trunk**: hunched shoulders, a deeper ribcage with **six rib ridges** (dark gaps) across the front, a narrow waist, then **a bony pelvis with hip points** and a blunt end. The long curled point is gone. The spine knobs run down the back as before.
 - Still half the length it was before v184. Only how it looks changed; no hitboxes or speeds.
 - Checked with renders from the front, side and three-quarter views; the Shy Guy jaw and paw tests pass. Not tested on a Quest.
+
+## Shy Guy runs instead of bouncing (v186)
+- While the Shy Guy's ability is on (2.3x speed), the **up-and-down part of each paw push is kept at the strength it has without the boost** (0.3 of the usual monster's); only the forward and sideways part gets the speed. The boost now turns into running, not hopping. (The v183 change kept the fox's Sprint at the normal strength; that was not enough for the Shy Guy, whose normal strength is much lower than the usual 1.2.)
+- Climbing and jumping while it runs are as strong as when it walks.
+- Tested in a browser by simulating paw strokes with the ability on: the hop dropped from about 3 to 4 m to about 0.1 to 0.8 m while it still covered 6 to 7 m in 2 seconds (about the same ground as before). The simulation is rough, so how it feels is not confirmed. Not tested on a Quest.

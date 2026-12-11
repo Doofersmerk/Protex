@@ -13888,7 +13888,8 @@ function makeVote(env) {
       if (Elevator.carrying) disp.y = 0;   // riding the lift: the cab carries you up and down, you only walk around inside it
       disp.multiplyScalar(curSpeed() / n);   // the fox moves 20% further per push than the base speed (80% while the ability is on)
       if (disp.length() > 0.5 * curSpeed()) disp.setLength(0.5 * curSpeed());
-      if (abilityT > 0 && !Survivors.isCat()) disp.y *= CHARACTER.speed / CHARACTER.ability.speed;   // the sprint boost is for running: the up-and-down part of each push stays at the normal strength, so the body does not hop
+      if (rageT > 0 && isShy()) disp.y *= SHY.base / SHY.spd;                                              // a speed boost is for running: the up-and-down part of each push stays at the strength it has without the boost, so the body does not hop
+      else if (abilityT > 0 && !Survivors.isCat()) disp.y *= CHARACTER.speed / CHARACTER.ability.speed;   // (the sprint the same way)
       rig.position.add(disp);
       velEst.copy(disp).multiplyScalar(1 / dt);
       const maxSp = 9 * curSpeed();
