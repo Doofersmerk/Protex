@@ -921,3 +921,8 @@ The leaderboard on the east wall of the shop (across from the lift) used to be a
 - **LAST LOGIN** is when you were last in the game before this visit, in words (FIRST LOGIN, JUST NOW, 12 MINUTES AGO, 3 HOURS AGO, 2 DAYS AGO, 3 MONTHS AGO). **TIME PLAYED** adds up all the time the game has been open and visible; **THIS SESSION** counts from when you opened it.
 - Both are kept on the device in `protex_played` (saved every 15 seconds and when the game is closed or hidden), so they carry over between visits but not between devices.
 - Tested in a browser with a seeded save (3 hours ago, 75 minutes played): the screen read 3 HOURS AGO and 1 H 15 M, the total kept counting, no page errors. Not tested on a Quest.
+
+## Shy Guy: 70% slower, 3.5x gravity (v181)
+- The Shy Guy's normal speed is now **70% slower** than the usual monster (it moves at 0.30 of its speed, was 0.15 = 85% slower). Its ability speed (2.3x) is unchanged.
+- While its ability is on, the gravity is now **3.5x** (was 2.5x).
+- Tested in a browser with the Shy Guy test (26 of 27 passed; the one miss was an old check that expected the ability to be 14x the slow speed, which is now about 7.7x; the check was updated). Not tested on a Quest.

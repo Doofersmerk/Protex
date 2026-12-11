@@ -366,8 +366,8 @@ window.PX_LOAD = (function () {
   const RAGE = { dur: 10, cool: 45, mul: 1.5 };
   // THE WENDIGO: 1.2x speed and 5% longer arms all the time; its ability is HUNTER (the same button and timers as the rage): everyone is pinged for 5 s, and for 15 s it runs 1.6x, throws 3x and punches much harder
   const HUNTER = { dur: 15, cool: 60, spd: 1.6, thr: 3, pun: 4, ping: 5 }, WDG_SPD = 1.2, WDG_ARM = 1.05;
-  // THE SHY GUY: 15% longer arms and 85% slower than the normal monster, and it cannot punch until its ability is on. VIOLENT VISUAL can only start while someone is looking at its face (see ShySeen). It lasts 60 s (10 s cooldown): 2.3x the normal monster's speed, 70% more gravity, and the usual rage bonus doubled (1.5x becomes 2x: reach, grab range, throws, punches)
-  const SHY = { dur: 60, cool: 10, spd: 2.3, base: 0.15, arm: 1.15, mul: 2, grav: 2.5 };
+  // THE SHY GUY: 15% longer arms and 70% slower than the normal monster, and it cannot punch until its ability is on. VIOLENT VISUAL can only start while someone is looking at its face (see ShySeen). It lasts 60 s (10 s cooldown): 2.3x the normal monster's speed, 70% more gravity, and the usual rage bonus doubled (1.5x becomes 2x: reach, grab range, throws, punches)
+  const SHY = { dur: 60, cool: 10, spd: 2.3, base: 0.30, arm: 1.15, mul: 2, grav: 3.5 };
   function isWdg() { return !!Mon.mon && Monsters.isWendigo(); }
   function isShy() { return !!Mon.mon && Monsters.isShy(); }
   function rageCoolT() { return Monsters.isWendigo() ? HUNTER.cool : (Monsters.isShy() ? SHY.cool : RAGE.cool); }   // (the wendigo keeps its own 60 s)
