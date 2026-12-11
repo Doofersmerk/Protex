@@ -13016,7 +13016,7 @@ function makeVote(env) {
     const sf = u.sf || 1;
     placeLimb(u.upper, a, e, 0.062 * K * sf);
     placeLimb(u.fore, e, w, 0.05 * K * sf);
-    u.shoulder.scale.setScalar(0.066 * K); u.elbow.scale.setScalar(0.05 * K); u.wrist.scale.setScalar(0.04 * K);
+    u.shoulder.scale.setScalar(0.066 * K * (u.shyOn ? 0.6 : 1)); u.elbow.scale.setScalar(0.05 * K); u.wrist.scale.setScalar(0.04 * K);
     u.shoulder.position.copy(a); u.elbow.position.copy(e); u.wrist.position.copy(w);
     if (u.band) {                                                                  // the bandage round the upper arm, where it was put back on
       const on = !!u.bandOn && !u.stkMode; u.band.visible = on;

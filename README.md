@@ -813,3 +813,7 @@ Everybody in a KILL THE NPCS round now sees the same NPCs in the same places.
 - The Shy Guy's eyes are now completely white (they used to glow orange). They still swell while its ability is on.
 - The big black lines on its chest (the ribs) are gone.
 - Tested in a browser (Shy Guy checks and pictures). Not tested on a Quest.
+
+## The Shy Guy: smaller shoulder balls (v162)
+- The ball at each of the Shy Guy's shoulders is 40% smaller (0.6 of its old size). It only applies while you are the Shy Guy, and others see it the same way. Other forms and the normal monster are unchanged.
+- Tested in a browser (size ratio 0.6, back to normal after switching, Shy Guy checks 27 pass). Not tested on a Quest.
