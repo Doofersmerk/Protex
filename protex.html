@@ -4473,18 +4473,23 @@ window.PX_LOAD = (function () {
     };
     drawVend(0);
     {
-      // an ATM like a real lobby one: a silver-grey cabinet 1.85 m tall, a dark screen frame with four buttons down each side, a fascia with a deposit slot, a keypad and a green-edged card reader,
+      // an ATM like a real lobby one: a silver-grey cabinet (1.3 m tall, cut down from 1.9 m), a dark screen frame with four buttons down each side, a fascia with a deposit slot, a keypad and a green-edged card reader,
       // a cash slot with a handle, and a locked door below. It faces west into the room and its back is against the wall.
       const vz = 3.55, ya = SY, W = 0.62, F0 = -2.6, F1 = -2.67, F2 = -2.72;       // F0: front of the lower cabinet; F1: front of the head; F2: front of the fascia
       const MG = { l: { p: [], n: [], c: [], i: [] }, b: { p: [], n: [], c: [], i: [] } };       // the boxes of the ATM, gathered into two meshes (lit and self-lit)
-      const addBox = function (g, col, cx, cy, cz, sx, sy, sz) {
+      // the machine is short: the head (screen, fascia, cap) keeps its size and sits 0.6 m lower, and the lower cabinet (cash slot and door) is squeezed to fit under it
+      const CUT = 0.6, KL = (0.88 - CUT) / 0.88;
+      const TY = function (r) { return r >= 1 ? r - CUT : (r <= 0.12 ? r : 0.12 + (r - 0.12) * KL); };                       // a height above the floor of the old tall machine -> the same place on the short one
+      const tb = function (cy, sy) { const lo = ya + TY(cy - sy / 2 - ya), hi = ya + TY(cy + sy / 2 - ya); return [(lo + hi) / 2, hi - lo]; };
+      const addBox = function (g, col, cx, cy0, cz, sx, sy0, sz) {
+        const t = tb(cy0, sy0), cy = t[0], sy = t[1];
         const bg = new THREE.BoxGeometry(sx, sy, sz), pos = bg.attributes.position.array, nor = bg.attributes.normal.array, idx = bg.index.array, base = g.p.length / 3, cc = new THREE.Color(col);
         for (let i = 0; i < pos.length; i += 3) { g.p.push(pos[i] + cx, pos[i + 1] + cy, pos[i + 2] + cz); g.n.push(nor[i], nor[i + 1], nor[i + 2]); g.c.push(cc.r, cc.g, cc.b); }
         for (let i = 0; i < idx.length; i++) g.i.push(idx[i] + base);
         bg.dispose();
       };
       const bright = function (col, cx, cy, cz, sx, sy, sz) { addBox(MG.b, col, cx, cy, cz, sx, sy, sz); };
-      const cb = function (col, cx, cy, cz, sx, sy, sz, solid) { addBox(MG.l, col, cx, cy, cz, sx, sy, sz); if (solid) c.solidBox(cx, cy, cz, sx, sy, sz); };
+      const cb = function (col, cx, cy, cz, sx, sy, sz, solid) { addBox(MG.l, col, cx, cy, cz, sx, sy, sz); if (solid) { const t = tb(cy, sy); c.solidBox(cx, t[0], cz, sx, t[1], sz); } };
       const part = function (FF, col, t, cy, cz, sy, sz) { addBox(MG.l, col, FF - t / 2, ya + cy, cz, t, sy, sz); };   // a part on a front face FF, t thick, centred at height cy and across cz
       const GREY = 0x80868a, GREY2 = 0x969da1, DARK = 0x15191b;
       const BK = -2.05;                                                                                                       // the back of the machine (the wall is at -2.0)
@@ -4494,7 +4499,7 @@ window.PX_LOAD = (function () {
       cb(0x2a2f33, (F1 + BK) / 2 - 0.015, ya + 1.875, vz, BK - F1 + 0.03, 0.06, W + 0.02, false);                       // the dark top cap
       // the screen: a dark frame, the screen, and four buttons down each side
       part(F1, DARK, 0.02, 1.5, vz, 0.4, W - 0.06);
-      vend.mesh = plane(vendT, 0.4, 0.4 * 305 / 512, F1 - 0.024, ya + 1.5, vz, -Math.PI / 2, 0xf0f0f0);
+      vend.mesh = plane(vendT, 0.4, 0.4 * 305 / 512, F1 - 0.024, ya + TY(1.5), vz, -Math.PI / 2, 0xf0f0f0);
       for (let k = 0; k < 4; k++) [-0.25, 0.25].forEach(function (dz) { part(F1 - 0.02, 0xb8bfc4, 0.012, 1.395 + k * 0.07, vz + dz, 0.035, 0.03); });
       part(F1, GREY2, 0.012, 1.285, vz, 0.025, W - 0.08);                                                                    // a label strip under the screen
       // the fascia: a lighter block that sticks out, with the deposit slot (left), the keypad (middle) and the card reader (right, green edge)
@@ -4516,11 +4521,11 @@ window.PX_LOAD = (function () {
       cb(0x858b8f, F0 - 0.005, ya + 0.4, vz, 0.01, 0.58, W - 0.04, false);
       part(F0 - 0.01, 0x3a4045, 0.004, 0.4, vz - 0.285, 0.58, 0.008); part(F0 - 0.01, 0x3a4045, 0.004, 0.4, vz + 0.285, 0.58, 0.008);
       part(F0 - 0.01, 0x3a4045, 0.004, 0.115, vz, 0.008, W - 0.04); part(F0 - 0.01, 0x3a4045, 0.004, 0.69, vz, 0.008, W - 0.04);
-      { const lk = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.012, 14), new THREE.MeshLambertMaterial({ color: 0x4a5256 })); lk.rotation.z = Math.PI / 2; lk.position.set(F0 - 0.016, ya + 0.42, vz + 0.22); root.add(lk);
+      { const lk = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.012, 14), new THREE.MeshLambertMaterial({ color: 0x4a5256 })); lk.rotation.z = Math.PI / 2; lk.position.set(F0 - 0.016, ya + TY(0.42), vz + 0.22); root.add(lk);
         part(F0 - 0.022, 0x15191b, 0.004, 0.42, vz + 0.22, 0.026, 0.005); }
       // two small red lights at the top corners, the ATM sign on the cap
       [-0.26, 0.26].forEach(function (dz) { bright(0xd8505a, F1 + 0.0, ya + 1.835, vz + dz, 0.02, 0.012, 0.03); });
-      plane(plateTex('ATM', null, 512, 128), 0.3, 0.075, F1 - 0.03, ya + 1.875, vz, -Math.PI / 2);
+      plane(plateTex('ATM', null, 512, 128), 0.3, 0.075, F1 - 0.03, ya + TY(1.875), vz, -Math.PI / 2);
           [['l', THREE.MeshLambertMaterial], ['b', THREE.MeshBasicMaterial]].forEach(function (k) {
         const g = MG[k[0]], bg = new THREE.BufferGeometry();
         bg.setAttribute('position', new THREE.Float32BufferAttribute(g.p, 3)); bg.setAttribute('normal', new THREE.Float32BufferAttribute(g.n, 3)); bg.setAttribute('color', new THREE.Float32BufferAttribute(g.c, 3)); bg.setIndex(g.i);
