@@ -163,6 +163,12 @@ body.showform .mp { display: block; }
 .ssec { margin: 26px 0 0; padding-top: 14px; border-top: 1px solid var(--line); font-family: var(--font-display); font-size: 0.95rem; font-weight: 600; letter-spacing: 0.24em; text-transform: uppercase; color: var(--hazard); }
 .ssec + .srow { margin-top: 8px; }
 .srow.chk { grid-template-columns: 1fr auto; align-items: center; }
+.srow.perm { grid-template-columns: 1fr auto auto; align-items: center; }
+.srow.perm button { padding: 6px 14px; font-family: var(--font-display); font-size: 1rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--fg); background: transparent; border: 1px solid var(--line); border-radius: 4px; cursor: pointer; }
+.srow.perm button:hover, .srow.perm button:focus-visible { border-color: var(--hazard); color: var(--hazard); }
+.srow.perm button:disabled { opacity: 0.5; cursor: default; }
+.phelp { margin-top: 4px; font-size: 0.85rem; color: #ff8a70; }
+.pnote { margin-top: 16px; font-size: 0.85rem; opacity: 0.7; }
 .srow.chk input[type=checkbox] { width: 1.4rem; height: 1.4rem; margin: 0; accent-color: var(--hazard); cursor: pointer; }
 .srow label { font-family: var(--font-display); font-size: 1.15rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--fg); }
 .srow output { font-family: var(--font-display); font-size: 1.15rem; letter-spacing: 0.08em; color: var(--hazard); min-width: 3.6em; text-align: right; }
@@ -176,8 +182,8 @@ body.showform .mp { display: block; }
 #settings h2 { margin: 12px 0 0; font-family: var(--font-display); font-size: 2rem; letter-spacing: 0.2em; text-transform: uppercase; color: var(--hazard); }
 #settings #setBody { margin-top: 0; padding-bottom: 8px; min-height: 9rem; }
 #settings .actions { justify-content: flex-end; }
-#setTabs { display: flex; gap: 4px; margin-top: 14px; }
-#setTabs button { flex: 1 1 0; min-width: 0; padding: 10px 2px 9px; background: transparent; border: 1px solid var(--line); border-bottom: 3px solid var(--line); border-radius: 4px 4px 0 0; color: var(--dim); font-family: var(--font-display); font-size: 0.95rem; letter-spacing: 0.12em; text-transform: uppercase; cursor: pointer; }
+#setTabs { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 14px; }
+#setTabs button { flex: 1 1 auto; min-width: 0; padding: 10px 8px 9px; background: transparent; border: 1px solid var(--line); border-bottom: 3px solid var(--line); border-radius: 4px 4px 0 0; color: var(--dim); font-family: var(--font-display); font-size: 0.95rem; letter-spacing: 0.12em; text-transform: uppercase; cursor: pointer; }
 #setTabs button:hover, #setTabs button:focus-visible { color: var(--fg); border-color: var(--hazard); }
 #setTabs button[aria-selected="true"] { color: var(--hazard); border-color: var(--line); border-bottom-color: var(--hazard); background: rgba(255, 255, 255, 0.04); }
 .spanel[hidden] { display: none; }
@@ -288,6 +294,7 @@ window.PX_LOAD = (function () {
     <button type="button" role="tab" id="tabGameplay" data-cat="Gameplay" aria-controls="catGameplay" aria-selected="false" tabindex="-1">Gameplay</button>
     <button type="button" role="tab" id="tabGraphics" data-cat="Graphics" aria-controls="catGraphics" aria-selected="false" tabindex="-1">Graphics</button>
     <button type="button" role="tab" id="tabGore" data-cat="Gore" aria-controls="catGore" aria-selected="false" tabindex="-1">Gore</button>
+    <button type="button" role="tab" id="tabPermissions" data-cat="Permissions" aria-controls="catPermissions" aria-selected="false" tabindex="-1">Permissions</button>
   </div>
   <div id="setBody">
     <div class="spanel" id="catAudio" role="tabpanel" aria-labelledby="tabAudio">
@@ -306,6 +313,13 @@ window.PX_LOAD = (function () {
     </div>
     <div class="spanel" id="catGore" role="tabpanel" aria-labelledby="tabGore" hidden>
       <div class="srow chk"><label for="bloodBox">Blood</label><input id="bloodBox" type="checkbox" checked></div>
+    </div>
+    <div class="spanel" id="catPermissions" role="tabpanel" aria-labelledby="tabPermissions" hidden>
+      <div class="srow perm"><label>Microphone</label><output id="pmicVal"></output><button type="button" id="pmicBtn">Allow</button></div>
+      <div class="phelp" id="pmicHelp"></div>
+      <div class="srow perm"><label>Storage</label><output id="pstoVal"></output><button type="button" id="pstoBtn">Allow</button></div>
+      <div class="phelp" id="pstoHelp"></div>
+      <div class="pnote">The microphone is for voice chat. Storage keeps your Neurochips, level and settings.</div>
     </div>
   </div><div class="actions"><button id="setClose" class="primary">Close</button></div></div>
 </div>
@@ -13999,6 +14013,18 @@ function makeVote(env) {
     bloodBox.checked = !!Prefs.v.blood;
     function setBlood(on) { on = !!on; Prefs.v.blood = on ? 1 : 0; bloodBox.checked = on; Gore.setBlood(on); Prefs.save(); }   // from the page's box or the panel inside the headset
     bloodBox.addEventListener('change', function () { setBlood(bloodBox.checked); });
+    const PL = { ask: 'NOT ASKED', busy: 'ASKING...', ok: 'ALLOWED', no: 'BLOCKED' }, PC = { ask: '', busy: '#e0b52a', ok: '#39d46a', no: '#ff5a3c' };
+    function showPerm() {                                          // the Permissions tab: what the browser says now, and a button to ask again
+      let S; try { S = Perm.status(); } catch (e) { return; }
+      [['mic', 'pmic'], ['sto', 'psto']].forEach(function (r) {
+        const v = $(r[1] + 'Val'), b = $(r[1] + 'Btn'), k = S[r[0]];
+        v.textContent = PL[k]; v.style.color = PC[k];
+        $(r[1] + 'Help').textContent = k === 'no' ? S.help[r[0]] : '';
+        b.disabled = k === 'busy'; b.textContent = k === 'ok' ? 'Check again' : (k === 'no' ? 'Try again' : 'Allow');
+      });
+    }
+    $('pmicBtn').addEventListener('click', function () { Perm.ask('mic'); });
+    $('pstoBtn').addEventListener('click', function () { Perm.ask('sto'); });
     if (IS_QUEST) { $('rowFov').hidden = true; $('rowSens').hidden = true; $('rowVib').hidden = false; }   // the headset sets its own view and has no mouse; only a headset has controllers to vibrate
     btn.addEventListener('click', function () { set(!open); });
     $('setClose').addEventListener('click', function () { set(false); });
@@ -14008,6 +14034,7 @@ function makeVote(env) {
     function showCat(name, focus) {
       if (!tabs.some(function (t) { return t.dataset.cat === name; })) return;
       curCat = name;
+      if (name === 'Permissions') { showPerm(); try { Perm.refresh(); } catch (e) { /* not ready */ } }
       tabs.forEach(function (t) {
         const on = t.dataset.cat === name;
         t.setAttribute('aria-selected', on ? 'true' : 'false'); t.tabIndex = on ? 0 : -1;
@@ -14032,7 +14059,7 @@ function makeVote(env) {
       e.preventDefault();
       set(!open);
     });
-    return { set: set, isOpen: function () { return open; }, setPref: setPref, setBlood: setBlood, setMic: setMic, showCat: showCat, cat: function () { return curCat; } };
+    return { set: set, isOpen: function () { return open; }, setPref: setPref, setBlood: setBlood, setMic: setMic, showCat: showCat, perm: showPerm, cat: function () { return curCat; } };
   })();
 
   /* ---- the settings panel inside the headset ----
@@ -14047,7 +14074,9 @@ function makeVote(env) {
     const SEC = { y: 330, name: 'SOUNDS' };                       // a thin divider with a label above the two volume sliders
     const BLD = { x0: 40, x1: 520, y0: 566, y1: 626 }, BPILL = { x0: 350, x1: 510, y0: 574, y1: 618 };      // the BLOOD row (all of it is the button) and the ON / OFF pill in it
     const MIC = { x0: 40, x1: 520, y0: 636, y1: 696 }, MPILL = { x0: 350, x1: 510, y0: 644, y1: 688 };
-    const CLOSE = { x0: 170, x1: 390, y0: 718, y1: 778 };
+    const CLOSE = { x0: 300, x1: 520, y0: 718, y1: 778 }, PERMB = { x0: 40, x1: 260, y0: 718, y1: 778 };            // (on the permissions page the left button is BACK)
+    const PMIC = { x0: 40, x1: 520, y0: 120, y1: 262 }, PSTO = { x0: 40, x1: 520, y0: 282, y1: 424 };
+    let page = 0;                                                  // 0: the settings, 1: the permissions page
     const FONT = '"Barlow Condensed", "Arial Narrow", Impact, sans-serif';
     const cv = document.createElement('canvas'); cv.width = CW; cv.height = CH;
     const g = cv.getContext('2d');
@@ -14065,7 +14094,43 @@ function makeVote(env) {
     let yaw = 0, wantYaw = 0, open = false, following = false, lastFx = 0, lastFz = -1, hover = '', sig = '', cool = 0, wasB = false;
     const eng = [null, null];
     function rr(x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+    function wrap(text, x, y, maxW, lh) {
+      const words = String(text).split(' '); let line = '';
+      for (let i = 0; i < words.length; i++) {
+        const t = line ? line + ' ' + words[i] : words[i];
+        if (g.measureText(t).width > maxW && line) { g.fillText(line, x, y); y += lh; line = words[i]; } else line = t;
+      }
+      if (line) g.fillText(line, x, y);
+      return y;
+    }
+    function draw2() {                                             // the permissions page: what the game may use, poke a line to ask again
+      g.clearRect(0, 0, CW, CH);
+      rr(6, 6, CW - 12, CH - 12, 20); g.fillStyle = 'rgba(11,13,14,0.95)'; g.fill(); g.lineWidth = 4; g.strokeStyle = '#e2b51d'; g.stroke();
+      g.textBaseline = 'alphabetic';
+      g.fillStyle = '#e2b51d'; g.font = 'bold 40px ' + FONT; g.textAlign = 'left'; g.fillText('PERMISSIONS', 40, 70);
+      g.fillStyle = '#7d8684'; g.font = '24px ' + FONT; g.textAlign = 'right'; g.fillText('STICK: CLOSE', CW - 40, 68);
+      g.fillStyle = 'rgba(226,181,29,0.55)'; g.fillRect(40, 92, CW - 80, 2);
+      const S = Perm.status(), PL = { ask: 'NOT ASKED', busy: 'ASKING...', ok: 'ALLOWED', no: 'BLOCKED' }, PC = { ask: '#e6eae8', busy: '#e2b51d', ok: '#39d46a', no: '#ff5a3c' };
+      let bad = '';
+      [[PMIC, 'MICROPHONE', 'Voice chat with the others.', 'mic', 'pmic'], [PSTO, 'STORAGE', 'Saves your Neurochips and level.', 'sto', 'psto']].forEach(function (r) {
+        const b = r[0], k = S[r[3]], on = hover === r[4];
+        rr(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0, 14); g.fillStyle = on ? 'rgba(226,181,29,0.16)' : 'rgba(255,255,255,0.05)'; g.fill(); g.lineWidth = 2; g.strokeStyle = on ? '#e2b51d' : '#363c3e'; g.stroke();
+        g.fillStyle = '#e6eae8'; g.font = '36px ' + FONT; g.textAlign = 'left'; g.fillText(r[1], b.x0 + 20, b.y0 + 50);
+        g.fillStyle = PC[k]; g.font = 'bold 34px ' + FONT; g.textAlign = 'right'; g.fillText(PL[k], b.x1 - 20, b.y0 + 50);
+        g.fillStyle = '#7d8684'; g.font = '24px ' + FONT; g.textAlign = 'left'; g.fillText(r[2], b.x0 + 20, b.y0 + 88);
+        g.fillStyle = '#e2b51d'; g.font = 'bold 24px ' + FONT; g.fillText(k === 'ok' ? 'POKE TO CHECK AGAIN' : 'POKE TO ALLOW', b.x0 + 20, b.y0 + 122);
+        if (k === 'no' && !bad) bad = S.help[r[3]];
+      });
+      if (bad) { g.fillStyle = '#ff8a70'; g.font = '28px ' + FONT; g.textAlign = 'left'; wrap(bad, 40, 470, CW - 80, 36); }
+      [[PERMB, 'back', 'BACK'], [CLOSE, 'close', 'CLOSE']].forEach(function (r) {
+        const b = r[0], on = hover === r[1];
+        rr(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0, 12); g.fillStyle = on ? '#e2b51d' : 'rgba(0,0,0,0)'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#e2b51d'; g.stroke();
+        g.fillStyle = on ? '#0b0d0e' : '#e2b51d'; g.font = 'bold 36px ' + FONT; g.textAlign = 'center'; g.fillText(r[2], (b.x0 + b.x1) / 2, b.y0 + 42);
+      });
+      tex.needsUpdate = true;
+    }
     function draw() {
+      if (page === 1) { draw2(); return; }
       g.clearRect(0, 0, CW, CH);
       rr(6, 6, CW - 12, CH - 12, 20); g.fillStyle = 'rgba(11,13,14,0.95)'; g.fill(); g.lineWidth = 4; g.strokeStyle = '#e2b51d'; g.stroke();
       g.textBaseline = 'alphabetic';
@@ -14100,12 +14165,16 @@ function makeVote(env) {
       rr(CLOSE.x0, CLOSE.y0, CLOSE.x1 - CLOSE.x0, CLOSE.y1 - CLOSE.y0, 12);
       g.fillStyle = c ? '#e2b51d' : 'rgba(0,0,0,0)'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#e2b51d'; g.stroke();
       g.fillStyle = c ? '#0b0d0e' : '#e2b51d'; g.font = 'bold 36px ' + FONT; g.textAlign = 'center'; g.fillText('CLOSE', (CLOSE.x0 + CLOSE.x1) / 2, CLOSE.y0 + 42);
+      const pb = hover === 'perms';
+      rr(PERMB.x0, PERMB.y0, PERMB.x1 - PERMB.x0, PERMB.y1 - PERMB.y0, 12);
+      g.fillStyle = pb ? '#e2b51d' : 'rgba(0,0,0,0)'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#e2b51d'; g.stroke();
+      g.fillStyle = pb ? '#0b0d0e' : '#e2b51d'; g.font = 'bold 27px ' + FONT; g.textAlign = 'center'; g.fillText('PERMISSIONS', (PERMB.x0 + PERMB.x1) / 2, PERMB.y0 + 41);
       tex.needsUpdate = true;
     }
     function setOpen(on) {
       on = !!on;
       if (on === open) return;
-      open = on; following = false; eng[0] = eng[1] = null; hover = ''; cool = 0.4; sig = '';
+      open = on; following = false; eng[0] = eng[1] = null; hover = ''; cool = 0.4; sig = ''; page = 0;
       if (on) { aim(); pos.copy(want); yaw = wantYaw; }
       else mesh.visible = false;
     }
@@ -14120,6 +14189,14 @@ function makeVote(env) {
     }
     function angD(a, b) { return Math.atan2(Math.sin(a - b), Math.cos(a - b)); }
     function hit(x, y) {
+      if (page === 1) {
+        if (x > mx(PMIC.x0) && x < mx(PMIC.x1) && y < my(PMIC.y0) && y > my(PMIC.y1)) return 'pmic';
+        if (x > mx(PSTO.x0) && x < mx(PSTO.x1) && y < my(PSTO.y0) && y > my(PSTO.y1)) return 'psto';
+        if (x > mx(PERMB.x0) && x < mx(PERMB.x1) && y < my(PERMB.y0) && y > my(PERMB.y1)) return 'back';
+        if (x > mx(CLOSE.x0) && x < mx(CLOSE.x1) && y < my(CLOSE.y0) && y > my(CLOSE.y1)) return 'close';
+        return '';
+      }
+      if (x > mx(PERMB.x0) && x < mx(PERMB.x1) && y < my(PERMB.y0) && y > my(PERMB.y1)) return 'perms';
       for (let i = 0; i < ROWS.length; i++) if (Math.abs(y - my(ROWS[i].ty)) < 0.06 && x > mx(TX0) - 0.05 && x < mx(TX1) + 0.05) return ROWS[i].k;
       if (x > mx(BLD.x0) && x < mx(BLD.x1) && y < my(BLD.y0) && y > my(BLD.y1)) return 'blood';
       if (x > mx(MIC.x0) && x < mx(MIC.x1) && y < my(MIC.y0) && y > my(MIC.y1)) return 'mic';
@@ -14167,7 +14244,7 @@ function makeVote(env) {
         const x = dv.x * c - dv.z * sn, y = dv.y, z = dv.x * sn + dv.z * c;
         if (eng[i]) {
           if (z > 0.16 || z < -0.3) eng[i] = null;
-          else { hv = eng[i]; if (eng[i] !== 'close' && eng[i] !== 'blood' && eng[i] !== 'mic') drag(eng[i], x); }
+          else { hv = eng[i]; if (['close', 'blood', 'mic', 'perms', 'back', 'pmic', 'psto'].indexOf(eng[i]) < 0) drag(eng[i], x); }
         } else {
           const target = hit(x, y);
           if (target && z < 0.2 && z > -0.3) { if (!hv) hv = target; }
@@ -14175,16 +14252,19 @@ function makeVote(env) {
             Elevator.buzz(h);
             if (target === 'close') { setOpen(false); return; }
             if (target === 'blood') { Settings.setBlood(!Prefs.v.blood); eng[i] = target; hv = target; continue; }
+            if (target === 'perms') { page = 1; sig = ''; try { Perm.refresh(); } catch (e) { /* ignore */ } eng[i] = target; hv = target; continue; }
+            if (target === 'back') { page = 0; sig = ''; eng[i] = target; hv = target; continue; }
+            if (target === 'pmic' || target === 'psto') { try { Perm.ask(target === 'pmic' ? 'mic' : 'sto'); } catch (e) { /* ignore */ } eng[i] = target; hv = target; continue; }
             if (target === 'mic') { Settings.setMic(!Prefs.v.mic); eng[i] = target; hv = target; continue; }      // one flip per poke: the paw has to come back out before it flips again
             eng[i] = target; hv = target; drag(target, x);
           }
         }
       }
       hover = hv;
-      const sg = Prefs.v.sat + '|' + Prefs.v.con + '|' + Prefs.v.mus + '|' + Prefs.v.sfx + '|' + Prefs.v.blood + '|' + Prefs.v.mic + '|' + hover;
+      const sg = Prefs.v.sat + '|' + Prefs.v.con + '|' + Prefs.v.mus + '|' + Prefs.v.sfx + '|' + Prefs.v.blood + '|' + Prefs.v.mic + '|' + hover + '|' + page + (page ? Perm.sig() : '');
       if (sg !== sig) { sig = sg; draw(); }
     }
-    return { update: update, draw: draw, isOpen: function () { return open; }, setOpen: setOpen, mesh: mesh, pos: pos, yaw: function () { return yaw; }, size: { W: W, H: H, CW: CW, CH: CH }, canvas: cv };
+    return { update: update, draw: draw, page: function (n) { if (n !== undefined) { page = n ? 1 : 0; sig = ''; draw(); } return page; }, at: function (px, py) { return hit(mx(px), my(py)); }, isOpen: function () { return open; }, setOpen: setOpen, mesh: mesh, pos: pos, yaw: function () { return yaw; }, size: { W: W, H: H, CW: CW, CH: CH }, canvas: cv };
   })();
   $('deskResume').addEventListener('click', function () { DeskMode.resume(); });
   $('deskQuit').addEventListener('click', function () { DeskMode.stop(); });
@@ -14259,7 +14339,8 @@ function makeVote(env) {
      ===================================================================== */
   const Perm = (function () {
     const st = { mic: 'ask', sto: 'ask' }, help = { mic: '', sto: '' };         // st: 'ask' (not asked yet), 'busy', 'ok' or 'no'
-    const FLAG = 'protex_perm_ok', LBL = { ask: 'WAITING', busy: 'ASKING...', ok: 'ALLOWED', no: 'BLOCKED' };
+    const FLAG = 'protex_perm_ok', LBL = { ask: 'WAITING', busy: 'ASKING...', ok: 'ALLOWED', no: 'BLOCKED' }, subs = [];
+    const HM = 'In the Quest settings, open the permissions of this app and turn the microphone on, then try again.', HS = 'In the browser settings, allow this site to keep its data (cookies and site data), then try again.';
     const skip = /[?&]debug\b/.test(location.search) && !/[?&]gate\b/.test(location.search);       // (the test address skips it, unless it is asked for with &gate)
     let el = null, go = null, stV = {}, stH = {}, done = false, began = false, resolve = null;
     const ready = new Promise(function (r) { resolve = r; });
@@ -14274,21 +14355,34 @@ function makeVote(env) {
     }
     function askMic() {
       const md = navigator.mediaDevices;
-      if (!md || !md.getUserMedia) { st.mic = 'no'; help.mic = 'THIS BROWSER CANNOT USE A MICROPHONE.'; return Promise.resolve(); }
-      st.mic = 'busy'; render();
+      if (!md || !md.getUserMedia) { st.mic = 'no'; help.mic = 'This browser cannot use a microphone.'; return Promise.resolve(); }
+      st.mic = 'busy'; emit();
       return md.getUserMedia({ audio: true, video: false }).then(function (s) { try { s.getTracks().forEach(function (t) { t.stop(); }); } catch (e) { /* ignore */ } st.mic = 'ok'; }, function (e) {
         st.mic = 'no';
-        help.mic = (e && e.name === 'NotFoundError') ? 'NO MICROPHONE FOUND.' : 'BLOCKED. In the Quest settings, open the permissions of this app and turn the microphone on, then press TRY AGAIN.';
+        help.mic = (e && e.name === 'NotFoundError') ? 'No microphone was found.' : HM;
       });
     }
     function askSto() {
-      if (!lsOk()) { st.sto = 'no'; help.sto = 'BLOCKED. In the browser settings, allow this site to keep data (cookies and site data), then press TRY AGAIN.'; return Promise.resolve(); }
-      st.sto = 'busy'; render();
+      if (!lsOk()) { st.sto = 'no'; help.sto = HS; return Promise.resolve(); }
+      st.sto = 'busy'; emit();
       const S = navigator.storage;
       let p = Promise.resolve(false);
       try { if (S && S.persist) p = Promise.resolve(S.persisted ? S.persisted() : false).then(function (was) { return was || S.persist(); }); } catch (e) { p = Promise.resolve(false); }
       return p.catch(function () { return false; }).then(function () { st.sto = 'ok'; });          // (asking to keep it for good is only a request: the saved data works either way)
     }
+    function emit() { render(); subs.forEach(function (f) { try { f(); } catch (e) { /* ignore */ } }); }
+    function refresh() {                                                          // what the browser says right now (for the settings pages)
+      return new Promise(function (res) {
+        const fin = function () { if (st.sto !== 'busy') { st.sto = lsOk() ? 'ok' : 'no'; if (st.sto === 'no') help.sto = HS; } emit(); res(); };
+        try {
+          navigator.permissions.query({ name: 'microphone' }).then(function (q) {
+            if (st.mic !== 'busy') { st.mic = q.state === 'granted' ? 'ok' : (q.state === 'denied' ? 'no' : 'ask'); if (st.mic === 'no') help.mic = HM; }
+            fin();
+          }, fin);
+        } catch (e) { fin(); }
+      });
+    }
+    function ask(k) { if (st[k] === 'busy') return Promise.resolve(); if (st[k] === 'ok') return refresh(); return (k === 'mic' ? askMic() : askSto()).then(emit); }
     function render() {
       if (!el) return;
       ['mic', 'sto'].forEach(function (k) { stV[k].textContent = LBL[st[k]]; stV[k].className = 'pgv ' + st[k]; stH[k].textContent = st[k] === 'no' ? help[k] : ''; });
@@ -14302,7 +14396,7 @@ function makeVote(env) {
     function click() {
       if (st.mic === 'ok' && st.sto === 'ok') return finish();
       help.mic = help.sto = '';
-      (st.mic === 'ok' ? Promise.resolve() : askMic()).then(function () { return st.sto === 'ok' ? null : askSto(); }).then(render);
+      (st.mic === 'ok' ? Promise.resolve() : askMic()).then(function () { return st.sto === 'ok' ? null : askSto(); }).then(emit);
     }
     function make() {
       el = document.createElement('div'); el.id = 'permGate'; el.hidden = true;
@@ -14328,8 +14422,15 @@ function makeVote(env) {
       });
     }
     if (window.PX_LOADED) start(); else document.addEventListener('px-loaded', start, { once: true });
-    return { ready: ready, state: function () { return { mic: st.mic, sto: st.sto, done: done, shown: !!el && !el.hidden }; } };
+    return {
+      ready: ready, refresh: refresh, ask: ask, on: function (f) { subs.push(f); },
+      status: function () { return { mic: st.mic, sto: st.sto, help: { mic: help.mic, sto: help.sto } }; },
+      sig: function () { return st.mic + st.sto; },
+      state: function () { return { mic: st.mic, sto: st.sto, done: done, shown: !!el && !el.hidden }; }
+    };
   })();
+
+  Perm.on(function () { Settings.perm(); });
 
   if (OFFICIAL) {
     const goBtn = document.createElement('button');

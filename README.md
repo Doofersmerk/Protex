@@ -752,3 +752,9 @@ Everybody in a KILL THE NPCS round now sees the same NPCs in the same places.
 - It only takes effect in a **new APK**: run "Build Quest APK" again (use the `test` branch, raise the version number by 1) and install or upload that build. The game page itself did not change.
 - Meta reviews the microphone permission for store releases (voice chat is a permitted use). Storage has no switch of its own: the game saves inside its own web storage, which needs no Android permission.
 - Not checked on a headset: whether the switch shows up and whether the browser then lets the game use the microphone.
+
+## A Permissions page inside the game's own settings (v153)
+- The page's settings (the menu button) have a new **Permissions** tab, and the settings panel inside the headset (left thumbstick click) has a **PERMISSIONS** button next to CLOSE that opens a permissions page (BACK returns to the settings).
+- Both show **MICROPHONE** and **STORAGE** as ALLOWED, BLOCKED, ASKING... or NOT ASKED, as the browser says right now, with a button (the page) or a poke (the headset) to ask again or check again. When something is blocked, the line below says how to turn it back on.
+- This is the game's own view of the permissions. The switches in the Quest's settings for the app come from the app build (v152). The settings tab strip now wraps onto a second line when five tabs do not fit.
+- Tested in a browser with stand-ins for the permissions (blocked, asked again, allowed, taken away; the headset page's buttons hit on both pages). Not tested on a headset.
