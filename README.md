@@ -858,3 +858,7 @@ I scanned the whole map for faces that sit on the same plane (they flicker), and
 - The Shy Guy's hands are plain hands now: the dark paw pad and the claws on the fingertips are gone, the palm is slimmer, and the fingers are thinner (and still long). Other players see the same.
 - Every other form keeps its paws and claws, and the Shy Guy's hands go back to normal paws when you switch monsters.
 - Tested in a browser (pad and claws hidden for the Shy Guy, back for the normal monster, pictures of the hand, Shy Guy checks 27 pass). Not tested on a Quest.
+
+## Shy Guy: smaller wrist (v170)
+- The ball at the Shy Guy's wrist is 20% smaller (0.8 of its old size). Only while you are the Shy Guy; others see it the same. Other forms are unchanged.
+- Tested in a browser (size ratio 0.8, back to normal after switching). Not tested on a Quest.
