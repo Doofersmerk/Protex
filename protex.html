@@ -8637,7 +8637,7 @@ window.PX_LOAD = (function () {
         av.mon = mon; av.cat = cat; av.lcol = lk; av.stk = stk; av.wdg = wdg; av.shy = shy; av.sk = sk;
         const fc = avatarFur(av);
         if (cat && (!av.catH || av.catC !== fc)) { if (av.catH) clearGroup(av.catH); else { av.catH = new THREE.Group(); av.head.add(av.catH); } FoxLook.catHead(av.catH, fc); av.catC = fc; av.catH.visible = !mon && cat; }
-        const fx = av.cf || av.color;
+        const fx = av.cf || av.dc || av.color;      // (a wendigo wearing somebody: the head in that person's colour, like the body)
         if (av.foxC !== fx) { clearGroup(av.foxFill); fillFoxHead(av.foxFill, av.fur, fx); av.foxC = fx; }   // (the bruises on the head stay: they are not part of the fill)
         av.foxH.visible = !mon && !cat; if (av.catH) av.catH.visible = !mon && cat; av.monH.visible = mon; av.tail.visible = !mon;
         if (mon) {
