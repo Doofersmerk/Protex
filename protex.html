@@ -5781,103 +5781,166 @@ window.PX_LOAD = (function () {
   const HEAD_LAYER = 5;
   // the fox head, built into group g with fur material 'fur' (used for your own hidden head and for other players' visible ones)
   function fillFoxHead(g, fur, css) { return FoxLook.head(g, fur, css); }
-  // the monster's head: a black skull, a pale flat face with huge ringed eyes and a wide toothy grin (pixelated, drawn small on purpose)
-  function drawMonFace(x, w, h, gape) {
-    const r = mkRand(gape ? 9101 : 9100);
-    x.clearRect(0, 0, w, h);
-    // sickly grey skin, darker at the edges, with hollow cheeks
-    x.fillStyle = '#b4b3ac'; x.beginPath(); x.ellipse(48, 55, 46, 51, 0, 0, 6.2832); x.fill();
-    const g = x.createRadialGradient(48, 50, 12, 48, 54, 54); g.addColorStop(0, 'rgba(255,255,255,0.12)'); g.addColorStop(1, 'rgba(30,26,30,0.5)');
-    x.fillStyle = g; x.beginPath(); x.ellipse(48, 55, 46, 51, 0, 0, 6.2832); x.fill();
-    x.fillStyle = 'rgba(40,30,44,0.3)'; x.beginPath(); x.ellipse(16, 78, 9, 14, 0.3, 0, 6.2832); x.fill(); x.beginPath(); x.ellipse(80, 78, 9, 14, -0.3, 0, 6.2832); x.fill();
-    for (let i = 0; i < 9; i++) { x.strokeStyle = 'rgba(40,36,40,0.45)'; x.lineWidth = 1; x.beginPath(); const sx = 14 + r() * 68, sy = 10 + r() * 80; x.moveTo(sx, sy); x.lineTo(sx + (r() - 0.5) * 14, sy + 4 + r() * 8); x.stroke(); }   // cracks
-    x.fillStyle = 'rgba(120,40,44,0.55)'; x.beginPath(); x.ellipse(70, 22, 3, 2, 0.5, 0, 6.2832); x.fill(); x.beginPath(); x.ellipse(24, 92, 2.5, 2, 0, 0, 6.2832); x.fill();   // sores
-    // two different eyes: the left is bigger and lower, both sunk in dark sockets and rimmed with blood
-    [[30, 40, 15, 1], [68, 37, 11.5, -1]].forEach(function (e) {
-      const cx = e[0], cy = e[1], er = e[2], sd = e[3];
-      x.fillStyle = 'rgba(14,8,18,0.9)'; x.beginPath(); x.ellipse(cx, cy + 1, er + 6, er + 5, 0, 0, 6.2832); x.fill();
-      x.fillStyle = '#e8e5d6'; x.beginPath(); x.arc(cx, cy, er, 0, 6.2832); x.fill();
-      x.strokeStyle = 'rgba(150,28,30,0.75)'; x.lineWidth = 1;
-      for (let i = 0; i < 16; i++) { const a = r() * 6.2832, r0 = er * (0.35 + r() * 0.3); x.beginPath(); x.moveTo(cx + Math.cos(a) * er, cy + Math.sin(a) * er); x.lineTo(cx + Math.cos(a + (r() - 0.5) * 0.6) * r0, cy + Math.sin(a + (r() - 0.5) * 0.6) * r0); x.stroke(); }
-      x.strokeStyle = 'rgba(110,14,20,0.9)'; x.lineWidth = 2; x.beginPath(); x.arc(cx, cy, er, 0, 6.2832); x.stroke();
-      x.strokeStyle = 'rgba(120,18,22,0.7)'; x.lineWidth = 2; x.beginPath(); x.moveTo(cx - sd * 3, cy + er); x.lineTo(cx - sd * 5, cy + er + 18 + r() * 8); x.stroke();   // a tear of blood
-      x.fillStyle = '#0c0a0e'; x.beginPath(); x.moveTo(cx - er - 6, cy - er + (sd > 0 ? -4 : 4)); x.lineTo(cx + er + 4, cy - er - (sd > 0 ? 6 : -2)); x.lineTo(cx + er + 4, cy - er + 1 - (sd > 0 ? 6 : -2)); x.lineTo(cx - er - 6, cy - er + 7 + (sd > 0 ? -4 : 4)); x.fill();   // brow
-    });
-    x.fillStyle = '#26181e'; x.fillRect(43, 58, 3, 3); x.fillRect(51, 58, 3, 3);                                         // nostrils
-    const Q = function (c, t) { return 2 * (1 - t) * t * c + 54 * ((1 - t) * (1 - t) + t * t); };
-    const cu = gape ? 58 : 64, cl = gape ? 150 : 118, X0 = 3, XW = 90, N = 28;
-    // the mouth: a black cavity that runs nearly ear to ear
-    x.fillStyle = '#050406'; x.beginPath(); x.moveTo(X0, 54);
-    for (let i = 0; i <= N; i++) { const t = i / N; x.lineTo(X0 + XW * t, Q(cl, t)); }
-    for (let i = N; i >= 0; i--) { const t = i / N; x.lineTo(X0 + XW * t, Q(cu, t) - 1); }
-    x.fill();
-    if (gape) { x.fillStyle = '#4a1218'; x.beginPath(); x.ellipse(48, 92, 20, 7, 0, 0, 6.2832); x.fill(); }             // tongue
-    x.strokeStyle = '#6a1a22'; x.lineWidth = 2; x.beginPath(); for (let i = 0; i <= N; i++) { const t = i / N, px = X0 + XW * t, py = Q(cu, t) + 1; if (i) x.lineTo(px, py); else x.moveTo(px, py); } x.stroke();   // gums
-    x.beginPath(); for (let i = 0; i <= N; i++) { const t = i / N, px = X0 + XW * t, py = Q(cl, t) - 1; if (i) x.lineTo(px, py); else x.moveTo(px, py); } x.stroke();
-    // irregular needle teeth, some broken or missing, in two rows
-    for (let row = 0; row < 2; row++) {
-      let t = 0.03;
-      while (t < 0.97) {
-        const wd = (3 + r() * 3) / XW, cc = row ? cl : cu, ty = Q(cc, t) + (row ? -1 : 1), px = X0 + XW * t;
-        if (r() > 0.14) {
-          const len = (row ? 6 : 8) * (gape ? 1.6 : 1) * (0.5 + r() * 0.9), dir = row ? -1 : 1, bw = wd * XW;
-          x.fillStyle = r() < 0.3 ? '#c9bd8a' : '#e6e0c4';
-          x.beginPath(); x.moveTo(px - bw / 2, ty); x.lineTo(px + bw / 2, ty); x.lineTo(px + (r() - 0.5) * 2, ty + dir * len); x.closePath(); x.fill();
-          x.strokeStyle = 'rgba(30,20,20,0.7)'; x.lineWidth = 0.7; x.stroke();
+  /* ---- THE DEFAULT MONSTER: a gaunt black thing with a long skull, two swept-back horns, sunk eyes that burn red, a jaw that hangs open on rows of needle teeth, a crest of spines down the
+     back of the head, and a chest that is a cage of bare ribs. Everything here is only how it looks (the same head is used for your own hidden head and for the one other players see). ---- */
+  const MonLook = (function () {
+    const V = THREE.Vector3, SPH = new THREE.SphereGeometry(1, 16, 12);
+    let KIT = null;
+    function tex(w, h, draw, rep) { const e = makeTex(w, h, draw); e.tex.wrapS = e.tex.wrapT = THREE.RepeatWrapping; if (rep) e.tex.repeat.set(rep[0], rep[1]); return e.tex; }
+    function kit() {
+      if (KIT) return KIT;
+      // charred leather: dark, mottled, cracked, with a few old sores
+      const skinT = tex(128, 128, function (c, w, h) {
+        const r = mkRand(7301);
+        c.fillStyle = '#2a2224'; c.fillRect(0, 0, w, h);
+        for (let i = 0; i < 160; i++) { c.fillStyle = r() < 0.5 ? 'rgba(8,5,6,' + (0.1 + r() * 0.2).toFixed(2) + ')' : 'rgba(92,76,72,' + (0.04 + r() * 0.08).toFixed(2) + ')'; c.beginPath(); c.arc(r() * w, r() * h, 3 + r() * 11, 0, 6.2832); c.fill(); }
+        for (let i = 0; i < 34; i++) { let x = r() * w, y = r() * h, a = r() * 6.28; c.strokeStyle = 'rgba(6,3,4,0.75)'; c.lineWidth = 0.8 + r(); c.beginPath(); c.moveTo(x, y); for (let k = 0; k < 6; k++) { a += (r() - 0.5) * 1.3; x += Math.cos(a) * (3 + r() * 6); y += Math.sin(a) * (3 + r() * 6); c.lineTo(x, y); } c.stroke(); }
+        for (let i = 0; i < 7; i++) { c.fillStyle = 'rgba(120,16,18,' + (0.3 + r() * 0.3).toFixed(2) + ')'; c.beginPath(); c.ellipse(r() * w, r() * h, 2 + r() * 4, 1.5 + r() * 3, r() * 3, 0, 6.2832); c.fill(); }
+      });
+      // the rib cage: one tile is 0.3 m of chest (the chest patch maps one tile to 0.3 m); the breastbone runs down the edge of the tile, which is the middle of the chest
+      const ribT = tex(256, 256, function (c, w, h) {
+        const r = mkRand(7302);
+        c.fillStyle = '#1d1213'; c.fillRect(0, 0, w, h);
+        for (let i = 0; i < 90; i++) { c.fillStyle = 'rgba(' + (r() < 0.5 ? '70,12,14' : '8,4,5') + ',' + (0.12 + r() * 0.25).toFixed(2) + ')'; c.beginPath(); c.arc(r() * w, r() * h, 4 + r() * 16, 0, 6.2832); c.fill(); }
+        const bone = function (x0, y0, x1, y1, thick) {
+          const mx = (x0 + x1) / 2, my = Math.max(y0, y1) + 14;
+          c.lineCap = 'round';
+          c.strokeStyle = '#0a0506'; c.lineWidth = thick + 7; c.beginPath(); c.moveTo(x0, y0); c.quadraticCurveTo(mx, my + 5, x1, y1 + 8); c.stroke();      // the shadow under a rib
+          c.strokeStyle = '#9d9078'; c.lineWidth = thick; c.beginPath(); c.moveTo(x0, y0); c.quadraticCurveTo(mx, my, x1, y1); c.stroke();
+          c.strokeStyle = '#e0d6bb'; c.lineWidth = thick * 0.4; c.beginPath(); c.moveTo(x0, y0 - thick * 0.2); c.quadraticCurveTo(mx, my - thick * 0.2, x1, y1 - thick * 0.2); c.stroke();
+        };
+        for (let k = 0; k < 4; k++) {
+          const y = 28 + k * 64 + (r() - 0.5) * 4, drop = 26 + r() * 8;
+          bone(9, y, 104 + r() * 6, y + drop, 15);                  // from the breastbone out to the right of the chest
+          bone(247, y, 152 - r() * 6, y + drop, 15);                 // and the same on the other side (the tile is mirrored about its middle)
         }
-        t += wd + 0.008 + r() * 0.012;
+        c.fillStyle = '#8f8368'; c.fillRect(0, 0, 11, h); c.fillRect(w - 11, 0, 11, h);                // the breastbone
+        c.fillStyle = '#3a3128'; c.fillRect(9, 0, 3, h); c.fillRect(w - 12, 0, 3, h);
+        c.fillStyle = '#c9bfa4'; c.fillRect(1, 0, 3, h); c.fillRect(w - 4, 0, 3, h);
+        for (let i = 0; i < 9; i++) { c.fillStyle = 'rgba(130,14,16,' + (0.45 + r() * 0.3).toFixed(2) + ')'; c.beginPath(); c.ellipse(r() * w, r() * h, 3 + r() * 7, 2 + r() * 5, r() * 3, 0, 6.2832); c.fill(); }   // wet wounds
+      });
+      KIT = {
+        skin: new THREE.MeshLambertMaterial({ map: skinT, color: 0xffffff, emissive: 0x1a1214, emissiveMap: skinT }),
+        dark: new THREE.MeshLambertMaterial({ color: 0x0c0809, emissive: 0x050303 }),
+        bone: new THREE.MeshLambertMaterial({ color: 0xcdc3a8, emissive: 0x4a4434 }),
+        horn: new THREE.MeshLambertMaterial({ color: 0x4a3f38, emissive: 0x1c1612 }),
+        tooth: new THREE.MeshLambertMaterial({ color: 0xece3c8, emissive: 0x5a5440 }),
+        gum: new THREE.MeshLambertMaterial({ color: 0x5a0d12, emissive: 0x2a0508 }),
+        void: new THREE.MeshBasicMaterial({ color: 0x020102 }),
+        eye: new THREE.MeshBasicMaterial({ color: 0xff2b14 }),
+        eyeHot: new THREE.MeshBasicMaterial({ color: 0xffd9a0 }),
+        chest: new THREE.MeshLambertMaterial({ map: ribT, color: 0xffffff, emissive: 0x6a6358, emissiveMap: ribT })
+      };
+      return KIT;
+    }
+    // many cones in one mesh: list of [x, y, z, radius, length, dirx, diry, dirz]
+    function spikes(list, mat, sides) {
+      const base = new THREE.ConeGeometry(1, 1, sides || 5, 1).toNonIndexed(), pa = base.attributes.position, na = base.attributes.normal, n = pa.count;
+      const pos = new Float32Array(n * list.length * 3), nor = new Float32Array(n * list.length * 3);
+      const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new V(0, 1, 0), d = new V(), p = new V(), nm = new THREE.Matrix3();
+      list.forEach(function (s, k) {
+        d.set(s[5], s[6], s[7]).normalize(); q.setFromUnitVectors(up, d);
+        m.compose(new V(s[0] + d.x * s[4] * 0.5, s[1] + d.y * s[4] * 0.5, s[2] + d.z * s[4] * 0.5), q, new V(s[3], s[4], s[3]));
+        nm.getNormalMatrix(m);
+        for (let i = 0; i < n; i++) {
+          p.set(pa.getX(i), pa.getY(i), pa.getZ(i)).applyMatrix4(m); pos.set([p.x, p.y, p.z], (k * n + i) * 3);
+          p.set(na.getX(i), na.getY(i), na.getZ(i)).applyMatrix3(nm).normalize(); nor.set([p.x, p.y, p.z], (k * n + i) * 3);
+        }
+      });
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+      return new THREE.Mesh(g, mat);
+    }
+    // a curved horn: a tube along the points that narrows to a point
+    function horn(pts, r0, r1, mat) {
+      const cv = new THREE.CatmullRomCurve3(pts.map(function (p) { return new V(p[0], p[1], p[2]); })), N = 14, S = 7, fr = cv.computeFrenetFrames(N, false), P = cv.getPoints(N);
+      const pos = [], idx = [], nor = [];
+      for (let i = 0; i <= N; i++) {
+        const r = r0 + (r1 - r0) * Math.pow(i / N, 0.8);
+        for (let j = 0; j <= S; j++) {
+          const a = j / S * Math.PI * 2, nx = Math.cos(a), ny = Math.sin(a);
+          const dx = fr.normals[i].x * nx + fr.binormals[i].x * ny, dy = fr.normals[i].y * nx + fr.binormals[i].y * ny, dz = fr.normals[i].z * nx + fr.binormals[i].z * ny;
+          pos.push(P[i].x + dx * r, P[i].y + dy * r, P[i].z + dz * r); nor.push(dx, dy, dz);
+        }
       }
+      for (let i = 0; i < N; i++) for (let j = 0; j < S; j++) { const a = i * (S + 1) + j, b = a + S + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx);
+      return new THREE.Mesh(g, mat);
     }
-    x.strokeStyle = 'rgba(60,40,44,0.8)'; x.lineWidth = 1.3;                                                               // cuts running up from the corners of the smile
-    [[X0, 54, -1], [X0 + XW, 54, 1]].forEach(function (c) { for (let k = 0; k < 3; k++) { x.beginPath(); x.moveTo(c[0], c[1] - 1 - k * 2); x.lineTo(c[0] - c[2] * -2 - c[2] * 1, c[1] - 9 - k * 3); x.stroke(); } });
-  }
-  const monFace = makeTex(96, 108, function (x, w, h) { drawMonFace(x, w, h, false); });
-  const monFaceGape = makeTex(96, 108, function (x, w, h) { drawMonFace(x, w, h, true); });
-  monFace.tex.magFilter = THREE.NearestFilter; monFaceGape.tex.magFilter = THREE.NearestFilter;
-  function fillMonsterHead(g) {
-    const blk = new THREE.MeshLambertMaterial({ color: 0x0c0c0f, emissive: 0x060608 });
-    const pale = new THREE.MeshLambertMaterial({ color: 0xaeada7, emissive: 0x2a2a28 });
-    function hp(mat, sx, sy, sz, x, y, z) { const m = ball(1, mat); m.scale.set(sx, sy, sz); m.position.set(x, y, z); g.add(m); return m; }
-    hp(blk, 0.1, 0.098, 0.108, 0, 0.012, 0.062);                // skull
-    hp(blk, 0.098, 0.03, 0.05, 0, 0.052, -0.03);                // heavy brow ridge
-    hp(blk, 0.05, 0.05, 0.045, 0, 0.1, 0.05);                   // crest on top of the head
-    hp(blk, 0.03, 0.036, 0.022, -0.1, 0.0, 0.07);               // ears
-    hp(blk, 0.03, 0.036, 0.022, 0.1, 0.0, 0.07);
-    hp(pale, 0.078, 0.09, 0.036, 0, -0.012, -0.052);            // the face's body, so the painted face has some depth
-    hp(blk, 0.075, 0.05, 0.07, 0, -0.1, 0.03);                  // black chin and jaw line
-    const fm = new THREE.MeshBasicMaterial({ map: monFace.tex, transparent: true, alphaTest: 0.5, color: 0xe4e4e0 });
-    const face = new THREE.Mesh(new THREE.PlaneGeometry(0.17, 0.191), fm);
-    face.rotation.y = Math.PI; face.position.set(0, -0.012, -0.0905);
-    g.add(face);
-    // the pupils are separate tiny dots that dart about on their own, in different directions
-    const pm = new THREE.MeshBasicMaterial({ color: 0x030304 });
-    const px2 = function (px, py) { return [(px / 96 - 0.5) * 0.17, (0.5 - py / 108) * 0.191]; };
-    const pupils = [[30, 40, 15], [68, 37, 11.5]].map(function (e) {
-      const m = new THREE.Mesh(new THREE.CircleGeometry(0.0046, 10), pm);
-      const c = px2(e[0], e[1]); m.position.set(c[0], c[1], 0.0015); face.add(m);
-      return { m: m, cx: c[0], cy: c[1], rr: e[2] * 0.17 / 96 * 0.55 };
-    });
-    g.userData.mon = { fm: fm, pupils: pupils, gape: false };
-  }
-  // creeping animation for a monster head: constant small tremor, sudden head snaps, darting pupils, and now and then the grin stretches wide open
-  function animateMonHead(g, t, seed) {
-    const u = g.userData.mon;
-    if (!u) return;
-    const ph = (t * 0.37 + seed * 0.173) % 1, fl = Math.floor(t * 0.37 + seed * 0.173);
-    const snap = ph < 0.05 ? (1 - ph / 0.05) : 0, sg = (fl % 2) ? 1 : -1;
-    g.rotation.z = 0.05 * sg + sg * 0.3 * snap + Math.sin(t * 29 + seed) * 0.012;
-    g.rotation.x = Math.sin(t * 23 + seed * 2) * 0.01 + 0.06 * snap;
-    g.rotation.y = Math.sin(t * 31 + seed * 3) * 0.012;
-    const gp = ((t * 0.23 + seed * 0.311) % 1) < 0.07;
-    if (gp !== u.gape) { u.gape = gp; u.fm.map = gp ? monFaceGape.tex : monFace.tex; }
-    for (let i = 0; i < 2; i++) {
-      const p = u.pupils[i], k = Math.floor(t * (5 + i * 3.3) + seed * (i + 1) * 1.7);
-      const a = Math.sin(k * 12.9898 + i * 78.233) * 43758.5453; const fa = a - Math.floor(a);
-      const b = Math.sin(k * 39.346 + i * 11.135) * 24634.6345; const fb = b - Math.floor(b);
-      const ang = fa * 6.2832, rad = fb * p.rr * (i ? 1.2 : 1);
-      p.m.position.x = p.cx + Math.cos(ang) * rad; p.m.position.y = p.cy + Math.sin(ang) * rad;
+    function ell(g, mat, sx, sy, sz, x, y, z, rx, ry, rz) { const m = new THREE.Mesh(SPH, mat); m.scale.set(sx, sy, sz); m.position.set(x, y, z); if (rx || ry || rz) m.rotation.set(rx || 0, ry || 0, rz || 0); g.add(m); return m; }
+    // a row of teeth round a half-oval jaw: dir -1 hangs down from the upper jaw, +1 stands up from the lower one
+    function teeth(rx, rz, zc, y, dir, base, seed, fangs) {
+      const r = mkRand(seed), list = [];
+      for (let a = -104; a <= 104; a += 11) {
+        const t = a * Math.PI / 180, x = rx * Math.sin(t), z = zc - rz * Math.cos(t);
+        const fang = fangs && Math.abs(Math.abs(a) - 33) < 6, miss = r() < 0.1 && !fang;
+        if (miss) continue;
+        const len = base * (fang ? 2.4 : 0.7 + r() * 0.8), lean = (r() - 0.5) * 0.35;
+        list.push([x, y, z, base * (fang ? 0.2 : 0.17), len, lean - x * 2.2, dir, lean * 0.6 + (z - zc) * 1.2]);
+      }
+      return list;
     }
-  }
+    function fillHead(g) {
+      const K = kit();
+      // the skull: long, low-browed, with a snout
+      ell(g, K.skin, 0.086, 0.09, 0.112, 0, 0.022, 0.05);                                       // braincase
+      ell(g, K.skin, 0.062, 0.042, 0.095, 0, -0.022, -0.066);                                   // snout
+      ell(g, K.dark, 0.012, 0.007, 0.006, -0.018, -0.02, -0.158); ell(g, K.dark, 0.012, 0.007, 0.006, 0.018, -0.02, -0.158);   // nostril slits
+      [-1, 1].forEach(function (s) {
+        ell(g, K.skin, 0.05, 0.022, 0.05, s * 0.043, 0.05, -0.04, 0.2, 0, s * -0.42);            // a heavy brow bent down over each eye
+        ell(g, K.void, 0.027, 0.024, 0.022, s * 0.04, 0.03, -0.07);                             // the socket
+        ell(g, K.eye, 0.014, 0.014, 0.014, s * 0.04, 0.03, -0.0875);                          // the eye, burning
+        ell(g, K.eyeHot, 0.0036, 0.0036, 0.004, s * 0.04, 0.03, -0.0985);                       // its hot centre
+        ell(g, K.void, 0.0022, 0.0135, 0.003, s * 0.04, 0.03, -0.1);                         // a slit pupil
+        ell(g, K.skin, 0.014, 0.05, 0.042, s * 0.078, -0.012, -0.012, 0, 0, s * 0.4);            // the cheekbone
+        g.add(spikes([[s * 0.088, -0.02, 0.012, 0.011, 0.07, s * 0.8, -0.05, 0.6], [s * 0.084, -0.045, 0.0, 0.009, 0.05, s * 0.8, -0.5, 0.35]], K.bone, 5));   // spines at the jaw hinge
+      });
+      // horns: from the temples up and sweeping back
+      [-1, 1].forEach(function (s) {
+        g.add(horn([[s * 0.05, 0.07, 0.01], [s * 0.085, 0.13, 0.0], [s * 0.1, 0.19, 0.05], [s * 0.082, 0.228, 0.13], [s * 0.052, 0.24, 0.2]], 0.02, 0.0018, K.horn));
+        g.add(horn([[s * 0.078, 0.045, 0.045], [s * 0.125, 0.07, 0.05], [s * 0.15, 0.1, 0.1], [s * 0.145, 0.115, 0.17]], 0.012, 0.0015, K.horn));
+      });
+      // a crest of spines down the back of the head and the neck
+      const crest = []; for (let i = 0; i < 6; i++) crest.push([0, 0.1 - i * 0.026, 0.07 + i * 0.03, 0.012 - i * 0.001, 0.07 - i * 0.006, 0, 0.55 - i * 0.05, 0.85]);
+      g.add(spikes(crest, K.horn, 5));
+      const ring = []; for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2 + 0.3; ring.push([Math.sin(a) * 0.07, -0.06, 0.09 + Math.cos(a) * 0.05, 0.009, 0.06, Math.sin(a) * 0.9, -0.35, 0.5 + Math.cos(a) * 0.4]); }
+      g.add(spikes(ring, K.horn, 5));
+      // the upper jaw: gum, a row of needles and two fangs
+      ell(g, K.gum, 0.056, 0.012, 0.082, 0, -0.054, -0.072);
+      const up = spikes(teeth(0.055, 0.082, -0.07, -0.056, -1, 0.0105, 7311, true), K.tooth, 5); g.add(up);
+      ell(g, K.void, 0.05, 0.028, 0.07, 0, -0.064, -0.062);                                     // the dark inside of the mouth
+      // the lower jaw hangs on a hinge under the back of the skull and swings open
+      const jaw = new THREE.Group(); jaw.position.set(0, -0.052, 0.012); g.add(jaw);
+      ell(jaw, K.skin, 0.048, 0.016, 0.088, 0, -0.012, -0.08);                                   // jawbone
+      ell(jaw, K.skin, 0.028, 0.02, 0.03, 0, -0.026, -0.158, 0.4, 0, 0);                         // chin, jutting
+      ell(jaw, K.gum, 0.045, 0.01, 0.07, 0, -0.004, -0.076);
+      ell(jaw, K.gum, 0.022, 0.011, 0.05, 0, 0.002, -0.07);                                      // the tongue
+      jaw.add(spikes(teeth(0.045, 0.076, -0.08, -0.002, 1, 0.0095, 7312, true), K.tooth, 5));
+      const drool = []; for (let i = 0; i < 4; i++) drool.push([(i - 1.5) * 0.02, -0.006, -0.12 + (i % 2) * 0.03, 0.0016, 0.03 + (i % 3) * 0.018, 0, -1, 0.04]);
+      jaw.add(spikes(drool, K.tooth, 4));
+      g.userData.mon = { jaw: jaw, eyes: [], mode: 'hollow' };
+      g.traverse(function (o) { if (o.material === K.eye) g.userData.mon.eyes.push(o); });
+    }
+    // the creeping movement: a small constant tremor, sudden head snaps, the eyes flaring, the jaw working, and now and then the mouth stretches wide
+    function animate(g, t, seed) {
+      const u = g.userData.mon;
+      if (!u) return;
+      const ph = (t * 0.37 + seed * 0.173) % 1, fl = Math.floor(t * 0.37 + seed * 0.173);
+      const snap = ph < 0.05 ? (1 - ph / 0.05) : 0, sg = (fl % 2) ? 1 : -1;
+      g.rotation.z = 0.05 * sg + sg * 0.3 * snap + Math.sin(t * 29 + seed) * 0.012;
+      g.rotation.x = Math.sin(t * 23 + seed * 2) * 0.01 + 0.06 * snap;
+      g.rotation.y = Math.sin(t * 31 + seed * 3) * 0.012;
+      const gq = ((t * 0.23 + seed * 0.311) % 1), wide = gq < 0.09 ? Math.sin(gq / 0.09 * Math.PI) : 0;
+      const chat = Math.max(0, Math.sin(t * 2.3 + seed)) * Math.abs(Math.sin(t * 11 + seed * 1.7)) * 0.1;
+      u.jaw.rotation.x = -(0.27 + chat + wide * 0.75) + Math.sin(t * 37 + seed) * 0.012 * (1 + wide * 3);
+      const fk = 0.85 + 0.15 * Math.sin(t * 13 + seed * 5) * Math.sin(t * 5.3 + seed) + (snap > 0 ? 0.3 : 0);
+      for (let i = 0; i < u.eyes.length; i++) u.eyes[i].scale.setScalar(0.014 * fk);
+    }
+    return { fillHead: fillHead, animate: animate, chest: function () { return kit().chest; } };
+  })();
+  function fillMonsterHead(g) { MonLook.fillHead(g); }
+  function animateMonHead(g, t, seed) { MonLook.animate(g, t, seed); }
   // longer, thinner fingers for the monster
   function setMonFingers(mesh, on, long) {                                          // (long: the wendigo's, longer still)
     const f = mesh.userData.fingers;
@@ -6887,7 +6950,7 @@ window.PX_LOAD = (function () {
   applyBodyColor(CONFIG.bodyColor);
 
   // the monster's grey chest patch, and the switch between the fox look and the monster look (own body, arms, paws and the head others see)
-  const monChest = new THREE.MeshLambertMaterial({ color: 0x8d8c88, emissive: 0x242422 });
+  const monChest = MonLook.chest();
   function applyLocalForm() {
     if (Mon.mon) {
       shirtMat.color.setHex(0x0c0c0f); shirtMat.emissive.setHex(0x060608);

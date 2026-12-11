@@ -708,3 +708,8 @@ Everybody in a KILL THE NPCS round now sees the same NPCs in the same places.
 - A raging punch now counts **1.5 punches** and throws 1.5x as far (it counted two). The knocked-out tag can show a half, such as KNOCKED OUT 1.5/5.
 - The wendigo's HUNTER is unchanged (15 s, 60 s cooldown); it used to share the rage's cooldown number and now keeps its own 60 s. The stalker is unchanged.
 - "Rework the monster entirely" was read as these numbers only; its look and its other abilities are untouched.
+
+## A new look for the default monster (v146)
+- The default monster is redrawn to be scary. **Head:** a long black skull with a snout, a heavy brow, two big horns sweeping back (and two small ones), a crest of spines down the back of the head and spines at the jaw hinge, deep sockets with red burning eyes and slit pupils that flare now and then, and a real lower jaw hanging open on rows of needle teeth with two fangs, a dark red tongue and drool. The jaw chatters, trembles, and now and then stretches wide open; the head still twitches and snaps as before. **Chest:** the grey patch is now a cage of bare ribs with a breastbone and wet wounds on dark flesh. Arms and paws are as they were (black, long fingers, claws).
+- It is only a look: size, hitboxes, abilities and network data are unchanged, and everybody sees the new head (yours is hidden from you as before, as is the fox's). The old painted pale face and its code are gone. The wendigo and the stalker are untouched.
+- Checked in renders from the front, side and with the jaw wide open. Not seen on a headset.
