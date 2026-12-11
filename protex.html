@@ -12723,7 +12723,7 @@ function makeVote(env) {
       if (round) return;
       gone = null;
       const mine = m.mode === 'kill' || m.mon === me();
-      round = { map: m.map, mode: m.mode, ids: m.ids.slice(), mon: m.mon, t0: performance.now() - Math.max(0, Math.min(290000, +m.el || 0)), isMon: mine, out: false, over: false };
+      round = { map: m.map, mode: m.mode, ids: m.ids.slice(), mon: m.mon, t0: performance.now() - Math.max(0, Math.min(590000, +m.el || 0)), isMon: mine, out: false, over: false };
       npcSent = false;
       enterMap(m.map);
       Bots.setRound(m.map, m.mode === 'kill' ? 'npc' : 'off');
@@ -12834,7 +12834,7 @@ function makeVote(env) {
         const r = S && S.round;
         m.title = 'ROUND IN PROGRESS'; m.sub = r ? MAPN[r.map] + '  ·  ' + MODEN[r.mode] : '';
         m.clock = r ? fmt(Math.max(0, (r.el || 0) + (performance.now() - Sat))).replace(/^(\d+)$/, '0:$1') : '--';
-        m.clock = r ? (function () { let s = Math.floor(((r.el || 0) + (performance.now() - Sat)) / 1000); if (r.mode === 'mon') s = Math.max(0, 180 - s); return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); })() : '--';
+        m.clock = r ? (function () { let s = Math.floor(((r.el || 0) + (performance.now() - Sat)) / 1000); if (r.mode === 'mon') s = Math.max(0, 600 - 60 * (r.g | 0) - s); return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); })() : '--';
         m.clockSub = r && (r.mode === 'mon') ? 'LEFT' : 'ELAPSED'; m.foot = 'WAIT HERE FOR THE NEXT ROUND'; m.tLabel = 'IN PLAY'; m.tClock = m.clock;
         if (r) m.lines = r.ids.slice(0, 5).map(function (id) { return { name: who(id).name + (r.mode === 'mon' && r.mon === id ? '  (MONSTER)' : ''), n: '', frac: 0, win: r.mode === 'mon' && r.mon === id }; });
         m.slots[0] = { vis: 0 }; m.slots[2] = { vis: 0 };
@@ -12898,10 +12898,11 @@ function makeVote(env) {
       let l1 = '', l2 = '';
       if (toastQ.t > 0) { toastQ.t -= dt; l1 = toastQ.text; }
       else if (round) {
-        const el = Math.floor((performance.now() - round.t0) / 1000), shown = (round.mode === 'mon') ? Math.max(0, 300 - el) : el, mm = Math.floor(shown / 60) + ':' + ('0' + (shown % 60)).slice(-2) + ((round.mode === 'mon') ? ' LEFT' : '');
+        const el = Math.floor((performance.now() - round.t0) / 1000), isM = round.mode === 'mon', rem = Math.max(0, 600 - 60 * genCount() - el), shown = isM ? rem : el, mm = Math.floor(shown / 60) + ':' + ('0' + (shown % 60)).slice(-2) + (isM ? ' LEFT' : '');
+        const flash = !isM || ((60 - rem % 60) % 60) < 5;      // 1 MONSTER: 10 minutes minus 1 for every generator; the clock only shows for 5 s each minute
         if (round.mode === 'kill') l1 = 'KILL THE NPCS: ' + (Bots.list.length - Bots.deadCount()) + ' LEFT', l2 = mm;
-        else if (round.isMon) { let n = 0; round.ids.forEach(function (id) { if (id === round.mon) return; const inf = MP.Avatars.info(id); if (inf && !(inf.fl & 128)) n++; }); l1 = 'YOU ARE THE MONSTER: ' + n + ' FOX' + (n === 1 ? '' : 'ES') + ' LEFT', l2 = mm + '  \u00B7  GENERATORS ' + genCount() + ' OF ' + GEN_N; }
-        else l1 = round.out ? 'YOU ARE OUT: WAIT FOR THE ROUND TO END' : 'GENERATORS: ' + genCount() + ' OF ' + GEN_N, l2 = mm;
+        else if (round.isMon) { let n = 0; round.ids.forEach(function (id) { if (id === round.mon) return; const inf = MP.Avatars.info(id); if (inf && !(inf.fl & 128)) n++; }); l1 = 'YOU ARE THE MONSTER: ' + n + ' FOX' + (n === 1 ? '' : 'ES') + ' LEFT', l2 = (flash ? mm + '  \u00B7  ' : '') + 'GENERATORS ' + genCount() + ' OF ' + GEN_N; }
+        else l1 = round.out ? 'YOU ARE OUT: WAIT FOR THE ROUND TO END' : 'GENERATORS: ' + genCount() + ' OF ' + GEN_N, l2 = flash ? mm : '';
       } else if (ins && S) {
         const pos = S.q.indexOf(me());
         if (pos >= 0) { l1 = 'QUEUE: #' + (pos + 1) + ' OF ' + S.q.length; l2 = S.ph === 'map' ? 'VOTE FOR A MAP' : S.ph === 'mode' ? 'VOTE FOR A MODE' : S.ph === 'ready' ? 'ROUND STARTING' : 'ROUND IN PROGRESS: WAIT FOR THE NEXT ONE'; }

@@ -41,7 +41,7 @@ const IDLE_MS = 45000;           // a socket silent for this long is closed
 const MAX_FRAME = 8192;          // biggest message we accept, in bytes
 const MAX_SPEED = 40;            // metres per second a head may move before the server clamps it
 const MAX_REACH = 2.2;           // metres a hand may be from the head
-const WORLD = 300;               // everything must be within +-WORLD metres
+const WORLD = 400;               // everything must be within +-WORLD metres (the Poolrooms reach x = 353)
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // no I, O, 0 or 1: easy to read out loud
 const COLORS = ['#d9672a', '#3f8fd9', '#58b85c', '#c25bd0', '#e0b52a', '#d94a4a', '#38b8b0', '#9a9aa6'];
 
@@ -332,7 +332,9 @@ setInterval(function () {
 /* ------------------------------------------------------------------ the voting hall (north of the lobby): the queue, the votes and the rounds */
 const VOTE_SCALE = Math.max(0.02, Math.min(1, +process.env.VOTE_SCALE || 1));   // (tests shorten every timer with this)
 const HALL = { x0: -7.1, x1: 7.1, z0: -23.1, z1: -10.25, y0: -2, y1: 8 };     // a head inside this box is in the hall (and in the queue)
-const ROUND_CAP = { kill: 360000, mon: 300000 };           // round time limits in ms: KILL THE NPCS 6 minutes, 1 MONSTER 5 minutes (and then the monster wins: the foxes had to run the 5 generators)
+const ROUND_CAP = { kill: 360000, mon: 600000 };           // round time limits in ms: KILL THE NPCS 6 minutes, 1 MONSTER 10 minutes minus 1 minute for every generator that runs (and then the monster wins: the foxes had to run the 5 generators)
+function genCountOf(mask) { let n = 0; for (let i = 0; i < 5; i++) if (mask & (1 << i)) n++; return n; }
+function roundCap(r) { return ROUND_CAP[r.mode] - (r.mode === 'mon' ? 60000 * genCountOf(r.gens | 0) : 0); }
 /* ---- VOTE ENGINE (the same code runs in the server for a room and in the page when you play alone) ----
    Players standing in the voting hall form a queue (in the order they walked in). The map vote waits for the first vote; that
    starts a 12 s timer (or, when everybody in the hall picks the same map, it moves on at once); the most-voted map wins (a tie is drawn at random). Then the two game modes are offered (KILL THE NPCS and
@@ -443,7 +445,7 @@ function makeVote(env) {
     else if (st.t0) rem = Math.max(0, st.dur - (now - st.t0));
     return {
       t: 'vote', ph: st.ph, rem: Math.round(rem / S), q: st.q.slice(), v: v, mapWin: st.mapWin, modeWin: st.modeWin,
-      can: st.q.length >= 2, round: st.round ? { map: st.round.map, mode: st.round.mode, ids: st.round.ids, mon: st.round.mon, el: Math.round((now - st.round.t0) / S) } : null
+      can: st.q.length >= 2, round: st.round ? { map: st.round.map, mode: st.round.mode, ids: st.round.ids, mon: st.round.mon, g: genCountOf(st.round.gens | 0), el: Math.round((now - st.round.t0) / S) } : null
     };
   }
   // true when a message is worth sending: something changed, or a running timer crossed into a new whole second
@@ -506,7 +508,7 @@ function voteStep(room) {
     if (!who.length) V.endRound('empty');
     else if (r.mode === 'kill' && who.every(isOut)) V.endRound('allout');
     else if ((r.mode === 'mon') && r.gens === 31) V.endRound('escaped', r.mon);                  // every generator runs: the foxes escape
-    else if (el > ROUND_CAP[r.mode] * VOTE_SCALE) V.endRound('time', (r.mode === 'mon') ? r.mon : 0);
+    else if (el > roundCap(r) * VOTE_SCALE) V.endRound('time', (r.mode === 'mon') ? r.mon : 0);
     else if (r.mode === 'mon') {
       const mon = room.players.get(r.mon);
       const foxes = who.filter(function (q) { return q.id !== r.mon; });

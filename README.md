@@ -875,3 +875,10 @@ The sealed main entrance door (south wall of the lobby, behind where you spawn) 
 ## Exit door: planks removed (v172)
 - The two crossed planks over the sealed entrance door (south wall of the lobby) are gone. The horizontal bar with the nails and the padlock is still there.
 - Only looks changed. Tested in a browser (picture of the door, no errors). Not tested on a Quest.
+
+## 1 MONSTER: 10 minutes, minus 1 per generator; the clock flashes (v173)
+- The 1 MONSTER round now lasts **10 minutes** (it was 5). Every generator the foxes get running takes **1 minute** off what is left, so with 3 running the round is over after 7 minutes in all. (With all 5 running the foxes have escaped anyway.) When time runs out the monster wins, as before.
+- The server keeps the clock, so everyone gets the same limit. The lobby board's clock for a round in progress uses the same count.
+- The clock in the top banner no longer stays on screen in 1 MONSTER. It shows for 5 seconds at the start of every minute of the countdown (10:00, 9:00, 8:00, and so on), and the rest of the time the banner only shows the generators (and, for the monster, the foxes left). KILL THE NPCS is unchanged: its clock still shows all the time.
+- **Fix found while testing:** the server refused any position past 300 m, and the Pool map reaches x = 353. On the Pool map that meant the generator spots were refused (so generators could not be run in an online round) and players far on the east side were not sent to others. The limit is now 400 m.
+- Tested with the server running at a fifth of the normal time: with 3 generators running the round ended at the shortened time on both maps (Backrooms and Pool), the server reports the generator count, and the clock shows for 5 s of each minute. Not tested on a Quest.
