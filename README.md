@@ -823,3 +823,8 @@ Everybody in a KILL THE NPCS round now sees the same NPCs in the same places.
 - **Animations:** the jaw springs open and overshoots a little before it settles. While open it shudders fast, slowly gapes wider and narrower, and the head is thrown back a bit. When the ability ends the jaw closes again and the small mouth is back.
 - Other players see the same jaw movement on your Shy Guy.
 - Tested in a browser (jaw overshoot, open to the neck, keeps moving, closes, plus the Shy Guy checks, 27 pass). Not tested on a Quest.
+
+## The Shy Guy's teeth are yellow and inside the mouth (v164)
+- The teeth are now **yellow**.
+- They used to sit loose: the old teeth were fixed to the face and to the jaw, so when the jaw swung open they stayed behind or floated under the mouth. Now there is one ring of uneven teeth set right on the edge of the mouth, all pointing in. The ring follows the mouth as it opens and closes, and the teeth get longer and thicker when the jaw is open.
+- Tested in a browser (Shy Guy checks 27 pass, jaw checks 6 pass, pictures of the calm and open mouth). Not tested on a Quest.
