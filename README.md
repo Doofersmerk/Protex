@@ -729,3 +729,10 @@ Everybody in a KILL THE NPCS round now sees the same NPCs in the same places.
 - A big green **PAY NOW** button with the link written under it is also put on the page itself. If the jump is ever blocked, it is there when VR ends; tap it to go to the payment page. It goes away on its own once the payment is collected or the order is closed, and has a CLOSE button.
 - The order is still saved on the device, so when you come back to the game the Neurochips are collected as before (the payment page has its BACK TO THE GAME link).
 - Tested in a browser with a stand-in for VR (the page goes after VR ends, goes anyway if VR never reports the end, and still goes if VR throws errors). Not tested on a headset.
+
+## The ATM no longer ends VR (v150)
+- v149 ended VR from code and sent the page to the payment page. On the headset, ending VR from code minimizes the browser (and leaving the page from VR can crash it), so the player landed in the Quest home with nothing in front of them. A new page cannot be opened from a poke at the ATM either, because the browser needs a real tap for that.
+- So the game now **stays in VR and never leaves the page by itself**. After you pick a pack, the ATM says: *press the Meta button, open Browser, then tap the green PAY NOW button*, and shows the link, the price and the Neurochips for anyone who would rather pay on a phone.
+- The page itself holds the big green **PAY NOW** button (with the link written under it). It is there when you open the Browser from the Meta menu, and it goes away once the payment is collected or the order is closed.
+- Nothing else changed: the order is saved on the device and the Neurochips arrive in the game after paying, as before.
+- Tested in a browser with a stand-in for VR (VR is never ended, the page never leaves, nothing is opened, PAY NOW is on the page). Not tested on a headset.

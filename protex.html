@@ -4402,9 +4402,9 @@ window.PX_LOAD = (function () {
     setTimeout(function () { payList('protex_pay').forEach(payCheck); }, 2500);                                  // (an order left open: collected as soon as the game is back, for example after paying in the browser)
     document.addEventListener('visibilitychange', function () { if (!document.hidden) payList('protex_pay').forEach(payCheck); });
     setInterval(function () { const l = payList('protex_pay'); if (!l.length || (!vend.pay && (payCheck.t = (payCheck.t || 0) + 1) % 5)) return; l.forEach(payCheck); }, 4000);      // (every 4 s while paying, every 20 s for an order left open)
-    // Open the payment page. The headset's browser can open a new page quietly behind the game (and gives no hint of it), so no new page is used: VR is ended and THIS page goes to the payment page.
-    // A big PAY NOW button is also put on the page itself, so if the jump is ever blocked the player can still tap it once out of VR.
-    // The order is saved on the device, so when the player comes back to the game the chips are collected (see the check above).
+    // The payment page. VR is NOT ended and the page is NOT left from here: on the headset, ending VR from code minimizes the browser (and leaving the page can crash it), so the player
+    // went to the Quest home and saw nothing. Also a new page cannot be opened from a poke at the ATM (no tap for the browser to count). So the ATM tells the player to press the Meta button
+    // and open the Browser, where this page shows a big PAY NOW button (the link written under it). The order is saved on the device, so the chips are collected when the payment is done.
     const payGo = (function () {
       let el = null, a = null, t = null;
       function make() {
@@ -4421,20 +4421,7 @@ window.PX_LOAD = (function () {
         hide: function () { if (el) el.hidden = true; }
       };
     })();
-    function payOpen(url) {
-      vend.msg = 'TAKING YOU TO THE PAYMENT PAGE...';                                // (said on the ATM first, so VR does not end without a word)
-      payGo.show(url);
-      let sent = false;
-      const go = function () { if (sent) return; sent = true; location.href = url; };
-      let xs = null;
-      try { xs = renderer.xr.getSession(); } catch (e) { xs = null; }
-      if (!xs) { setTimeout(go, 300); return; }                                   // (not in VR: go straight there)
-      setTimeout(function () {                                                      // (a moment later VR is ended, and the page goes once VR has really ended)
-        try { xs.addEventListener('end', function () { setTimeout(go, 200); }); } catch (e) { /* no events */ }
-        try { const r = xs.end(); if (r && r.catch) r.catch(function () { /* the timer below still goes */ }); } catch (e) { setTimeout(go, 300); }
-      }, 1500);
-      setTimeout(go, 4000);                                                         // (if VR is slow to end, go anyway)
-    }
+    function payOpen(url) { payGo.show(url); }
     function payStart(i) {
       if (vend.busy || vend.pay) return;
       vend.busy = true; vend.msg = 'CONTACTING PAYMENTS...';
@@ -4477,10 +4464,12 @@ window.PX_LOAD = (function () {
       } else if (vend.pay) {
         x.fillStyle = '#06200f'; x.fillRect(8, 68, 496, 138);
         x.strokeStyle = '#39d46a'; x.lineWidth = 1.5; x.strokeRect(9, 69, 494, 136);
-        x.fillStyle = '#39d46a'; x.textAlign = 'center'; x.font = '700 16px ' + FONT_M; x.fillText('IF THE PAGE DID NOT OPEN, GO TO', 256, 88);
-        x.fillStyle = '#e0b52a'; x.font = '700 ' + (vend.pay.link.length > 32 ? 18 : 22) + 'px ' + FONT_M; x.fillText(vend.pay.link, 256, 122);
-        x.fillStyle = '#39d46a'; x.font = '700 16px ' + FONT_M; x.fillText('AND PAY $' + vend.pay.price, 256, 156);
-        x.fillText('YOU GET ' + vend.pay.chips + ' NEUROCHIPS', 256, 182);
+        x.fillStyle = '#39d46a'; x.textAlign = 'center'; x.font = '700 15px ' + FONT_M; x.fillText('TO PAY ON THIS HEADSET:', 256, 82);
+        x.fillStyle = '#d8ffe4'; x.font = '700 17px ' + FONT_M;
+        x.fillText('PRESS THE META BUTTON, OPEN BROWSER,', 256, 104); x.fillText('THEN TAP THE GREEN PAY NOW BUTTON', 256, 126);
+        x.fillStyle = '#39d46a'; x.font = '700 14px ' + FONT_M; x.fillText('OR ON A PHONE GO TO', 256, 150);
+        x.fillStyle = '#e0b52a'; x.font = '700 ' + (vend.pay.link.length > 32 ? 16 : 19) + 'px ' + FONT_M; x.fillText(vend.pay.link, 256, 172);
+        x.fillStyle = '#39d46a'; x.font = '700 15px ' + FONT_M; x.fillText('$' + vend.pay.price + ' = ' + vend.pay.chips + ' NEUROCHIPS', 256, 194);
         const hot = vend.flash === 'vpayback' && performance.now() - vend.flashAt < 220;
         x.fillStyle = hot ? '#d8ffe4' : '#39d46a'; x.fillRect(8, 216, 496, 60);
         x.fillStyle = '#04110a'; x.font = '700 21px ' + FONT_M; x.fillText('BACK (KEEPS THE ORDER OPEN)', 256, 247);
