@@ -476,7 +476,7 @@ window.PX_LOAD = (function () {
 
   /* ---- cosmetics: things a fox can wear. The free ones are owned from the start; what is worn is saved in this browser. ---- */
   const Cosmetics = (function () {
-    const LIST = [{ id: 'cane', name: 'CANDY CANE', cost: 150, pep: 20, sub: 'EXCLUSIVE' }, { id: 'hat', name: 'TOP HAT', cost: 150 }, { id: 'suit', name: 'BLACK SUIT', cost: 175 }, { id: 'santa', name: 'SANTA HAT', cost: 100, pep: 30 }];
+    const LIST = [{ id: 'cane', name: 'CANDY CANE', cost: 150, pep: 20, sub: 'EXCLUSIVE' }, { id: 'hat', name: 'TOP HAT', cost: 150 }, { id: 'suit', name: 'BLACK SUIT', cost: 175 }, { id: 'santa', name: 'SANTA HAT', cost: 100, pep: 30, sub: 'EXCLUSIVE' }];
     const EXCL = { hat: 'santa', santa: 'hat' };                                  // two hats cannot be worn together: putting one on takes the other off                // cost in Neurochips; 0 would be free
     let mm = null;                                                                // { cane, hat }: what the player a wendigo is wearing has on (null = your own)
     const worn = {}, bought = {}, tried = {};                                    // tried: on for a look in the mirror only (not owned, not saved, not shown to others)
@@ -3908,7 +3908,7 @@ window.PX_LOAD = (function () {
     plane(plateTex('LIFT', 'L1 LOBBY ▲', 512, 128), 1.8, 0.45, -12.97, SY + 3.35, LIFT.z, Math.PI / 2);
 
     /* ---- the cosmetics: a row of ten display bays along the whole north wall (the top hat, the candy cane, and eight empty ones) ---- */
-    const BAYS = [['TOP HAT', '', 'hat'], ['BLACK SUIT', '', 'suit'], null, null, null, null, null, null, ['SANTA HAT', '', 'santa'], ['CANDY CANE', 'EXCLUSIVE', 'cane']], NB = 10, BW = 1.05, BX0 = -12.75;   // BW: width of a bay; BX0: the west edge of the row
+    const BAYS = [['TOP HAT', '', 'hat'], ['BLACK SUIT', '', 'suit'], null, null, null, null, null, null, ['SANTA HAT', 'EXCLUSIVE', 'santa'], ['CANDY CANE', 'EXCLUSIVE', 'cane']], NB = 10, BW = 1.05, BX0 = -12.75;   // BW: width of a bay; BX0: the west edge of the row
     const bayX = function (k) { return BX0 + BW * (k + 0.5); };
     const bayPlates = c.makeTex(2688, 100, function (x, w, h) {                                // one strip with a name plate over every bay
       x.fillStyle = '#15181a'; x.fillRect(0, 0, w, h);

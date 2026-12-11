@@ -649,3 +649,6 @@ Everybody in a KILL THE NPCS round now sees the same NPCs in the same places.
 ## Santa hat: bigger, stand next to the candy cane (v133)
 - The Santa hat is 30% bigger (a little wider than the top hat's brim) on the head and on its stand.
 - Its stand is now **next to the candy cane** at the far end of the row (second to last stand). The suit stays next to the top hat.
+
+## EXCLUSIVE on the Santa hat too (v134)
+- The Santa hat now says **EXCLUSIVE** like the candy cane, in the same three places: its stand sign, its row in the shop terminal and its row in the inventory terminal.
