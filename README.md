@@ -838,3 +838,8 @@ Everybody in a KILL THE NPCS round now sees the same NPCs in the same places.
 - With the ability off, the Shy Guy's mouth is shut again and **no teeth show**. This replaces v165, where the mouth hung open and the teeth were shown all the time.
 - When the ability starts and the jaw snaps open, the yellow teeth appear around the mouth. When the ability ends, the jaw closes and the teeth go.
 - Tested in a browser (jaw checks 7 pass, including no teeth when calm and teeth when open; Shy Guy checks 27 pass). Not tested on a Quest.
+
+## The Shy Guy: fewer, smaller, whiter teeth (v167)
+- The teeth that show while the ability is on: 12 instead of 20, about a third smaller, and a paler, whiter yellow.
+- Nothing else changed (still no teeth until the ability starts).
+- Tested in a browser (jaw checks 7 pass, Shy Guy checks 27 pass). Not tested on a Quest.
