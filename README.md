@@ -896,3 +896,9 @@ The leaderboard on the east wall of the shop (across from the lift) used to be a
 - Mutes and blocks are saved on your device by the player's name (a name belongs to one device), so they still apply when that player turns up in another room.
 - The META NAME column is still a placeholder (`--`); the SCORE column became STATUS (YOU, MUTED, BLOCKED, REPORTED).
 - Tested in a browser with two players (list, select, mute, unmute, block hides the avatar and removes it from grab targets, unblock, two-touch report written to `reports.json`, buttons off after a report, where the buttons sit on the wall, picture of the board; the ATM and lift checks still pass). Voice muting was not tested with a real voice call. Not tested on a Quest.
+
+## Daily quests also pay XP (v176)
+- Finishing a daily quest now gives XP as well as the Neurochips: **easy 65 XP, medium 100 XP, hard 150 XP**. The XP counts like any other (levels, and the Core Shard you get for each level). If it takes you up a level, the message says LEVEL UP.
+- The quest banner on the lobby's east wall shows the XP under the Neurochips for each quest (for example `+15 NEUROCHIPS`, `+65 XP`). The Neurochip rewards are unchanged.
+- A quest still pays once a day; doing more of it afterwards pays nothing.
+- Tested in a browser (all three tiers pay the right XP and Neurochips, level-ups give their Core Shard, a finished quest pays nothing twice, picture of the banner; the old quest checks still pass). Not tested on a Quest.

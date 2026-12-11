@@ -681,12 +681,12 @@ window.PX_LOAD = (function () {
     };
   })();
 
-  /* ---- daily quests: three at a time (easy, medium, hard; the harder, the more Neurochips). They hang on the east wall of the lobby. There are six kinds of quest, each with an easy, a medium and a hard goal; every day at 5 PM Central time a new random easy one, medium one and hard one are picked (a different kind for each, the same for every player). What you did is kept in this browser. ---- */
+  /* ---- daily quests: three at a time (easy, medium, hard; the harder, the more Neurochips and XP: easy 65, medium 100, hard 150 XP). They hang on the east wall of the lobby. There are six kinds of quest, each with an easy, a medium and a hard goal; every day at 5 PM Central time a new random easy one, medium one and hard one are picked (a different kind for each, the same for every player). What you did is kept in this browser. ---- */
   const Quests = (function () {
     const TIERS = [
-      { name: 'EASY', col: '#6bd36b', walk: [500, 15], rounds: [1, 15], gens: [1, 15], ability: [3, 15], time: [300, 15], votes: [2, 15] },
-      { name: 'MEDIUM', col: '#e8b83a', walk: [1000, 20], rounds: [3, 22], gens: [3, 22], ability: [8, 22], time: [900, 22], votes: [4, 22] },
-      { name: 'HARD', col: '#e8574a', walk: [3000, 35], rounds: [6, 38], gens: [8, 40], ability: [20, 38], time: [2400, 38], votes: [8, 38] }
+      { name: 'EASY', col: '#6bd36b', xp: 65, walk: [500, 15], rounds: [1, 15], gens: [1, 15], ability: [3, 15], time: [300, 15], votes: [2, 15] },
+      { name: 'MEDIUM', col: '#e8b83a', xp: 100, walk: [1000, 20], rounds: [3, 22], gens: [3, 22], ability: [8, 22], time: [900, 22], votes: [4, 22] },
+      { name: 'HARD', col: '#e8574a', xp: 150, walk: [3000, 35], rounds: [6, 38], gens: [8, 40], ability: [20, 38], time: [2400, 38], votes: [8, 38] }
     ];
     const KINDS = ['walk', 'rounds', 'gens', 'ability', 'time', 'votes'];
     const TZ = 'America/Chicago', SWITCH_H = 17;                                    // the quests change at 5 PM Central time
@@ -720,7 +720,7 @@ window.PX_LOAD = (function () {
     }
     function list() {
       roll(); const ks = kindsFor(st.d);
-      return TIERS.map(function (t, i) { const k = ks[i]; return { tier: t, kind: k, goal: t[k][0], reward: t[k][1], prog: Math.min(t[k][0], Math.floor(st.p[k])), done: !!st.done[i], text: text(k, t[k][0]) }; });
+      return TIERS.map(function (t, i) { const k = ks[i]; return { tier: t, kind: k, goal: t[k][0], reward: t[k][1], xp: t.xp, prog: Math.min(t[k][0], Math.floor(st.p[k])), done: !!st.done[i], text: text(k, t[k][0]) }; });
     }
     window.addEventListener('pagehide', function () { if (dirty) save(); });
     const api = {
@@ -733,8 +733,9 @@ window.PX_LOAD = (function () {
         list().forEach(function (q, i) {
           if (q.kind !== kind || st.done[i] || st.p[kind] < q.goal) return;
           st.done[i] = 1; save();
-          try { const sh = Facility.built.shop; if (sh && sh.addChips) sh.addChips(q.reward); } catch (e) { /* the wallet is optional */ }
-          const m = 'QUEST DONE: ' + q.text + '. +' + q.reward + ' NEUROCHIPS';
+          let up = 0;
+          try { const sh = Facility.built.shop; if (sh && sh.addChips) sh.addChips(q.reward); if (sh && sh.addXp) up = sh.addXp(q.xp); } catch (e) { /* the wallet is optional */ }
+          const m = 'QUEST DONE: ' + q.text + '. +' + q.reward + ' NEUROCHIPS AND +' + q.xp + ' XP' + (up > 0 ? '. LEVEL UP!' : '');
           if (defer) msgs.push(m); else if (api.onDone) api.onDone(m);
         });
         if (dirty && performance.now() - saveAt > 3000) save();
@@ -760,6 +761,7 @@ window.PX_LOAD = (function () {
           x.fillStyle = '#9aa39e'; x.font = '600 15px ' + FD2; x.fillText(q.done ? 'DONE' : (q.kind === 'time' ? Math.floor(q.prog / 60) + ' / ' + q.goal / 60 + ' MIN' : q.prog + ' / ' + q.goal + (q.kind === 'walk' ? ' M' : '')), x0 + 14, 123);
           x.textAlign = 'right'; x.fillStyle = '#e0b52a'; x.font = '700 34px ' + FD2; x.fillText('+' + q.reward, x0 + cw - 16, 80);
           x.fillStyle = '#9aa39e'; x.font = '600 13px ' + FD2; x.fillText('NEUROCHIPS', x0 + cw - 16, 102);
+          x.fillStyle = '#8fc4ff'; x.font = '700 17px ' + FD2; x.fillText('+' + q.xp + ' XP', x0 + cw - 16, 123);
         });
       },
       board: null, boardVer: -1, boardMin: -1,
