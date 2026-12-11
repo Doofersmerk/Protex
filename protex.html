@@ -4367,6 +4367,42 @@ window.PX_LOAD = (function () {
     const vend = { regions: [], flash: '', flashAt: 0, msg: '', tab: 0, W: 0.4, H: 0.4 * 305 / 512 };          // (the ATM's screen: two tabs, EXCHANGE (what you hold, and two buttons to buy PEPPERMINTS) and BUY (Neurochips for real money))
     const BUY = [['CORE SHARD', 1, 'shards', 5], ['NEUROCHIPS', 50, 'chips', 10]];                       // [what pays, price, wallet key, peppermints you get]
     const PACKS = [['140', '2.99', ''], ['350', '5.99', ''], ['710', '9.99', ''], ['1350', '14.99', 'BEST OFFER!']];      // [Neurochips, price in dollars, a tag]
+    // Real money: the server (Stripe) makes an order with a short code; the player pays on a phone at <site>/pay/CODE; the game then asks the server and adds the chips ONCE.
+    // The chips come only from the server's answer "paid" (it hears that from Stripe, signed). The server also answers "off" until a Stripe key is set, so nothing is given for free.
+    vend.pay = null; vend.busy = false;                                          // vend.pay: the order being paid now { code, link, chips, price }
+    function payDev() {                                                          // (the same device id the multiplayer uses; made and kept here if the game has not made it yet)
+      try { const v = localStorage.getItem('protex_dev'); if (v && /^[A-Za-z0-9]{16,64}$/.test(v)) return v; } catch (e) { /* no storage */ }
+      const v = payDev.mem || (payDev.mem = Array.from({ length: 24 }, function () { return Math.floor(Math.random() * 16).toString(16); }).join(''));
+      try { localStorage.setItem('protex_dev', v); } catch (e) { /* no storage */ }
+      return v;
+    }
+    function payList(k) { try { const a = JSON.parse(localStorage.getItem(k) || '[]'); return Array.isArray(a) ? a.filter(function (c) { return /^[A-Z0-9]{6}$/.test(c); }) : []; } catch (e) { return []; } }
+    function payStore(k, a) { try { localStorage.setItem(k, JSON.stringify(a.slice(-40))); } catch (e) { /* no storage */ } }
+    function payForget(code) { payStore('protex_pay', payList('protex_pay').filter(function (c) { return c !== code; })); if (vend.pay && vend.pay.code === code) vend.pay = null; }
+    function payCheck(code) {
+      const q = '?code=' + code + '&dev=' + payDev();
+      return fetch('/pay/status' + q, { cache: 'no-store' }).then(function (r) { if (r.status === 404) { payForget(code); return null; } return r.ok ? r.json() : null; }).then(function (j) {
+        if (!j) return;
+        if (j.status === 'paid') {
+          const got = payList('protex_paid');
+          if (got.indexOf(code) < 0) { WAL.chips += (j.chips | 0); saveWal(); got.push(code); payStore('protex_paid', got); vend.msg = 'PAID! +' + (j.chips | 0) + ' NEUROCHIPS'; }
+          payForget(code);
+          fetch('/pay/ack' + q, { cache: 'no-store' }).catch(function () { /* the next check will ask again and see it was already given */ });
+          drawVend(0);
+        } else if (j.status === 'done') { payForget(code); drawVend(0); }
+      }).catch(function () { /* offline: ask again later */ });
+    }
+    setInterval(function () { const l = payList('protex_pay'); if (!l.length || (!vend.pay && (payCheck.t = (payCheck.t || 0) + 1) % 5)) return; l.forEach(payCheck); }, 4000);      // (every 4 s while paying, every 20 s for an order left open)
+    function payStart(i) {
+      if (vend.busy || vend.pay) return;
+      vend.busy = true; vend.msg = 'CONTACTING PAYMENTS...';
+      fetch('/pay/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ dev: payDev(), pack: i }) }).then(function (r) { return r.json().then(function (j) { return { s: r.status, j: j }; }); }).then(function (o) {
+        vend.busy = false;
+        if (o.s === 200 && o.j && o.j.code) { vend.pay = { code: o.j.code, link: o.j.link, chips: o.j.chips, price: PACKS[i][1] }; const l = payList('protex_pay'); l.push(o.j.code); payStore('protex_pay', l); vend.msg = 'WAITING FOR PAYMENT...'; }
+        else vend.msg = o.s === 503 ? 'PAYMENTS NOT SET UP YET' : (o.s === 429 ? 'TOO MANY TRIES, WAIT A BIT' : 'PAYMENT FAILED, TRY AGAIN');
+        drawVend(0);
+      }).catch(function () { vend.busy = false; vend.msg = 'NO CONNECTION'; drawVend(0); });
+    }
     function drawVend(t) {
       const x = vendT.ctx, w = 512, h = 305;
       x.setTransform(2, 0, 0, 2, 0, 0);
@@ -4396,6 +4432,17 @@ window.PX_LOAD = (function () {
           x.fillText('BUY ' + pm[3] + ' PEPPERMINT' + (pm[3] > 1 ? 'S' : '') + ' FOR ' + pm[1] + ' ' + pm[0], 256, y0 + 31);
           vend.regions.push({ id: id, x: 8, y: y0, w: 496, h: 60 });
         });
+      } else if (vend.pay) {
+        x.fillStyle = '#06200f'; x.fillRect(8, 68, 496, 138);
+        x.strokeStyle = '#39d46a'; x.lineWidth = 1.5; x.strokeRect(9, 69, 494, 136);
+        x.fillStyle = '#39d46a'; x.textAlign = 'center'; x.font = '700 16px ' + FONT_M; x.fillText('ON YOUR PHONE OPEN', 256, 88);
+        x.fillStyle = '#e0b52a'; x.font = '700 ' + (vend.pay.link.length > 32 ? 18 : 22) + 'px ' + FONT_M; x.fillText(vend.pay.link, 256, 122);
+        x.fillStyle = '#39d46a'; x.font = '700 16px ' + FONT_M; x.fillText('AND PAY $' + vend.pay.price, 256, 156);
+        x.fillText('YOU GET ' + vend.pay.chips + ' NEUROCHIPS', 256, 182);
+        const hot = vend.flash === 'vpayback' && performance.now() - vend.flashAt < 220;
+        x.fillStyle = hot ? '#d8ffe4' : '#39d46a'; x.fillRect(8, 216, 496, 60);
+        x.fillStyle = '#04110a'; x.font = '700 21px ' + FONT_M; x.fillText('BACK (KEEPS THE ORDER OPEN)', 256, 247);
+        vend.regions.push({ id: 'vpayback', x: 8, y: 216, w: 496, h: 60 });
       } else {
         PACKS.forEach(function (pk, i) {
           const y0 = 68 + i * 55, id = 'vpack' + i, hot = vend.flash === id && performance.now() - vend.flashAt < 220, tag = pk[2];
@@ -4413,7 +4460,8 @@ window.PX_LOAD = (function () {
     }
     vend.press = function (id) {
       if (id === 'vtab0' || id === 'vtab1') { vend.tab = +id[4]; vend.msg = ''; }
-      else if (id.indexOf('vpack') === 0) vend.msg = 'PAYMENTS NOT SET UP YET';         // (no Neurochips are given until a real payment has gone through)
+      else if (id === 'vpayback') { vend.pay = null; vend.msg = ''; }
+      else if (id.indexOf('vpack') === 0) payStart(+id[5]);                             // (no Neurochips are given until the server says a real payment has gone through)
       else {
         const pm = BUY[+id[4]];
         if (pm) {

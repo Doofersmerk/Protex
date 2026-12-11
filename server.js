@@ -17,6 +17,10 @@
  *                    (default: any origin, since the server holds no private data)
  *   GAME_FILE        path of the game page                    (default ./protex.html next to this file)
  *   TICK_HZ          how often player state is broadcast      (default 15)
+ *   Real-money Neurochip packs (all off unless STRIPE_SECRET_KEY is set; these ARE secrets: set them in the host's environment, never in a file):
+ *   STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET  from the Stripe dashboard (the webhook points at <PUBLIC_URL>/pay/hook, event checkout.session.completed)
+ *   PUBLIC_URL       the site's own address, e.g. https://protex-test.onrender.com
+ *   ORDERS_FILE      where paid orders are kept                (default ./orders.json)
  */
 const http = require('http');
 const crypto = require('crypto');
@@ -790,8 +794,126 @@ const STATIC = {
   '/privacy': ['privacy.html', 'text/html; charset=utf-8'],
   '/.well-known/assetlinks.json': ['assetlinks.json', 'application/json', 'no-cache']
 };
+// ---- Real-money Neurochip packs (Stripe Checkout). Off unless STRIPE_SECRET_KEY is set. ----
+// Flow: the ATM asks /pay/start (with the device id) -> the server makes an order and a Stripe Checkout session -> the player opens /pay/CODE on a phone and pays ->
+// Stripe calls /pay/hook (signed) -> the order becomes paid -> the game polls /pay/status, adds the chips once and tells /pay/ack.
+// Nothing here ever trusts the game: chips are only given for an order that Stripe's signed message said was paid, for the right amount.
+const STRIPE_KEY = process.env.STRIPE_SECRET_KEY || '';
+const STRIPE_HOOK = process.env.STRIPE_WEBHOOK_SECRET || '';
+const STRIPE_API = (process.env.STRIPE_API || 'https://api.stripe.com').replace(/\/+$/, '');
+const PUBLIC_URL = (process.env.PUBLIC_URL || '').replace(/\/+$/, '');
+const ORDERS_FILE = process.env.ORDERS_FILE || path.join(__dirname, 'orders.json');
+const PACKS = [{ chips: 140, cents: 299 }, { chips: 350, cents: 599 }, { chips: 710, cents: 999 }, { chips: 1350, cents: 1499 }];   // must match the ATM screen in protex.html
+const orders = new Map();                                       // code -> { code, dev, pack, chips, cents, status: 'new'|'open'|'paid'|'done', sid, url, at, paidAt }
+try { const o = JSON.parse(fs.readFileSync(ORDERS_FILE, 'utf8')); Object.keys(o).forEach(function (k) { orders.set(k, o[k]); }); } catch (e) { /* no orders yet */ }
+let ordersTimer = null;
+function saveOrders(now) {
+  if (ordersTimer && !now) return;
+  if (ordersTimer) clearTimeout(ordersTimer);
+  const go = function () {
+    ordersTimer = null;
+    const now = Date.now();
+    orders.forEach(function (o, k) { if (o.status === 'done' ? now - o.at > 30 * 864e5 : (o.status !== 'paid' && now - o.at > 2 * 864e5)) orders.delete(k); });
+    try { const o = {}; orders.forEach(function (v, k) { o[k] = v; }); fs.writeFileSync(ORDERS_FILE, JSON.stringify(o)); } catch (e) { console.log('orders file not saved:', e.message); }
+  };
+  if (now) go(); else ordersTimer = setTimeout(go, 300);      // (a payment is written at once, the rest a moment later)
+}
+function newOrderCode() { const A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; for (;;) { let c = ''; const b = crypto.randomBytes(6); for (let i = 0; i < 6; i++) c += A[b[i] % A.length]; if (!orders.has(c)) return c; } }
+const payHits = new Map();                                      // ip -> [times]: at most 20 new payments an hour from one address
+function payLimited(ip) { const now = Date.now(), a = (payHits.get(ip) || []).filter(function (t) { return now - t < 36e5; }); if (a.length >= 20) { payHits.set(ip, a); return true; } a.push(now); payHits.set(ip, a); return false; }
+function readBody(req, max, cb) {
+  const parts = []; let n = 0, dead = false;
+  req.on('data', function (d) { if (dead) return; n += d.length; if (n > max) { dead = true; cb(null); req.destroy(); } else parts.push(d); });
+  req.on('end', function () { if (!dead) cb(Buffer.concat(parts)); });
+  req.on('error', function () { if (!dead) { dead = true; cb(null); } });
+}
+function sendJson(res, status, o) { res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(o)); }
+function stripeCall(pathname, form, cb) {
+  let u;
+  try { u = new URL(STRIPE_API + pathname); } catch (e) { return cb(e); }
+  const body = Object.keys(form).map(function (k) { return encodeURIComponent(k) + '=' + encodeURIComponent(form[k]); }).join('&');
+  const lib = u.protocol === 'http:' ? http : require('https');
+  const r = lib.request({ hostname: u.hostname, port: u.port || undefined, path: u.pathname, method: 'POST', timeout: 15000,
+    headers: { 'Authorization': 'Bearer ' + STRIPE_KEY, 'Content-Type': 'application/x-www-form-urlencoded', 'Content-Length': Buffer.byteLength(body) } }, function (rs) {
+    const parts = []; rs.on('data', function (d) { parts.push(d); });
+    rs.on('end', function () { let j = null; try { j = JSON.parse(Buffer.concat(parts).toString('utf8')); } catch (e) { /* not json */ } cb(rs.statusCode >= 200 && rs.statusCode < 300 && j ? null : new Error('stripe ' + rs.statusCode), j); });
+  });
+  r.on('timeout', function () { r.destroy(new Error('stripe timeout')); });
+  r.on('error', function (e) { cb(e); });
+  r.end(body);
+}
+// Stripe signs the raw body: header "t=<time>,v1=<hex>" where v1 = HMAC-SHA256(secret, t + "." + body)
+function hookOk(raw, header) {
+  if (!STRIPE_HOOK || !header) return false;
+  let t = '', sigs = [];
+  String(header).split(',').forEach(function (p) { const i = p.indexOf('='); if (i > 0) { const k = p.slice(0, i).trim(), v = p.slice(i + 1).trim(); if (k === 't') t = v; else if (k === 'v1') sigs.push(v); } });
+  if (!t || !sigs.length || Math.abs(Date.now() / 1000 - +t) > 300) return false;
+  const want = crypto.createHmac('sha256', STRIPE_HOOK).update(t + '.').update(raw).digest();
+  return sigs.some(function (s) { const b = /^[0-9a-f]{64}$/i.test(s) ? Buffer.from(s, 'hex') : null; return b && crypto.timingSafeEqual(b, want); });
+}
+function payRoute(req, res, url) {
+  const q = new URL(req.url, 'http://x').searchParams;
+  if (url === '/pay/start' && req.method === 'POST') {
+    if (!STRIPE_KEY || !PUBLIC_URL) return sendJson(res, 503, { error: 'off' }), true;
+    const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+    readBody(req, 1024, function (buf) {
+      let b = null; try { b = JSON.parse(buf ? buf.toString('utf8') : ''); } catch (e) { /* bad json */ }
+      const dev = cleanDev(b && b.dev), pk = PACKS[b && b.pack | 0];
+      if (!dev || !pk || !(b.pack >= 0)) return sendJson(res, 400, { error: 'bad' });
+      if (payLimited(ip)) return sendJson(res, 429, { error: 'slow' });
+      const code = newOrderCode(), o = { code: code, dev: dev, pack: b.pack | 0, chips: pk.chips, cents: pk.cents, status: 'new', sid: '', url: '', at: Date.now(), paidAt: 0 };
+      orders.set(code, o);
+      stripeCall('/v1/checkout/sessions', {
+        'mode': 'payment', 'client_reference_id': code, 'metadata[order]': code,
+        'success_url': PUBLIC_URL + '/pay/done', 'cancel_url': PUBLIC_URL + '/pay/done?cancel=1',
+        'line_items[0][quantity]': '1', 'line_items[0][price_data][currency]': 'usd', 'line_items[0][price_data][unit_amount]': String(pk.cents),
+        'line_items[0][price_data][product_data][name]': pk.chips + ' NEUROCHIPS (PROTEX)'
+      }, function (e, j) {
+        if (e || !j || !j.url || !j.id) { orders.delete(code); console.log('checkout not made:', e && e.message); return sendJson(res, 502, { error: 'stripe' }); }
+        o.sid = String(j.id); o.url = String(j.url); o.status = 'open'; saveOrders();
+        sendJson(res, 200, { code: code, link: PUBLIC_URL.replace(/^https?:\/\//, '') + '/pay/' + code, chips: pk.chips });
+      });
+    });
+    return true;
+  }
+  if (url === '/pay/hook' && req.method === 'POST') {
+    readBody(req, 65536, function (raw) {
+      if (!raw || !hookOk(raw, req.headers['stripe-signature'])) return sendJson(res, 400, { error: 'signature' });
+      let ev = null; try { ev = JSON.parse(raw.toString('utf8')); } catch (e) { /* ignore */ }
+      const s = ev && ev.data && ev.data.object;
+      if (ev && s && (ev.type === 'checkout.session.completed' || ev.type === 'checkout.session.async_payment_succeeded') && s.payment_status === 'paid') {
+        const o = orders.get(String(s.client_reference_id || (s.metadata && s.metadata.order) || ''));
+        if (o && o.sid === s.id && s.amount_total === o.cents && String(s.currency).toLowerCase() === 'usd' && o.status === 'open') { o.status = 'paid'; o.paidAt = Date.now(); saveOrders(true); }
+      }
+      sendJson(res, 200, { ok: true });
+    });
+    return true;
+  }
+  if (url === '/pay/status' || url === '/pay/ack') {
+    const o = orders.get(String(q.get('code') || '').toUpperCase());
+    if (!o || o.dev !== cleanDev(q.get('dev'))) return sendJson(res, 404, { error: 'none' }), true;
+    if (url === '/pay/ack') { if (o.status === 'paid') { o.status = 'done'; saveOrders(); } return sendJson(res, 200, { ok: true }), true; }
+    return sendJson(res, 200, { status: o.status, chips: o.chips }), true;
+  }
+  const m = /^\/pay\/([A-Za-z0-9]{6})$/.exec(url);
+  if (m && req.method === 'GET') {
+    const o = orders.get(m[1].toUpperCase());
+    if (o && o.status === 'open' && o.url) { res.writeHead(302, { 'Location': o.url, 'Cache-Control': 'no-store' }); res.end(); return true; }
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.end('<!doctype html><title>PROTEX</title><body style="font:20px sans-serif;background:#111;color:#eee;padding:2em"><p>' + (o && (o.status === 'paid' || o.status === 'done') ? 'This order is already paid. Put your headset on: the chips arrive in the game.' : 'This payment code is not open any more. Start again at the ATM.') + '</p>');
+    return true;
+  }
+  if (url === '/pay/done') {
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.end('<!doctype html><title>PROTEX</title><body style="font:20px sans-serif;background:#111;color:#eee;padding:2em"><p>' + (q.get('cancel') ? 'Payment cancelled. Nothing was charged.' : 'Thank you! Put your headset back on: your Neurochips arrive in the game in a few seconds.') + '</p>');
+    return true;
+  }
+  return false;
+}
+
 const server = http.createServer(function (req, res) {
   const url = (req.url || '/').split('?')[0];
+  if (url.indexOf('/pay/') === 0 && payRoute(req, res, url)) return;
   if (url === '/health') {
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
     let players = 0;
