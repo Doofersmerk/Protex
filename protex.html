@@ -4146,7 +4146,7 @@ window.PX_LOAD = (function () {
     // the big touch screen on the west wall, south of the lift: two tabs, SHOP and INVENTORY (drawn in a 512 x 305 layout on a canvas twice as big, so it stays sharp)
     const termT = c.makeTex(1024, 610, function () {}, { dynamic: true });
     // what each thing in the shop costs (the wallet holds whether you bought it). Tobxz pays nothing.
-    const PRICE = { cane: { chips: 150, pep: 20 }, hat: { chips: 150 }, suit: { chips: 175 }, santa: { chips: 100, pep: 30 }, stalker: { shards: 15 }, wendigo: { shards: 25 }, krampus: { shards: 10 }, cat: { shards: 5, chips: 50 } };
+    const PRICE = { cane: { chips: 150, pep: 20 }, hat: { chips: 150 }, suit: { chips: 175 }, santa: { chips: 100, pep: 30 }, stalker: { shards: 15 }, wendigo: { shards: 25 }, krampus: { pep: 200 }, cat: { shards: 5, chips: 50 } };
     const CUR = { chips: ['NEUROCHIPS', 'CHIPS'], shards: ['CORE SHARDS', 'SHARDS'], pep: ['PEPPERMINTS', 'PEPPERMINTS'] };
     function isTobxz() { try { return String((MP.net.id && MP.net.code) ? MP.net.name : MP.ui.name).trim().toLowerCase() === 'tobxz'; } catch (e) { return false; } }          // (in a game it is the name the server gave: it is never given twice)
     function priceOf(id) { return isTobxz() ? {} : (PRICE[id] || {}); }
@@ -4365,7 +4365,7 @@ window.PX_LOAD = (function () {
     }
     const vendT = c.makeTex(1024, 610, function () {}, { dynamic: true });
     const vend = { regions: [], flash: '', flashAt: 0, msg: '', W: 0.4, H: 0.4 * 305 / 512 };          // (the ATM's screen: what you hold, and two buttons to buy PEPPERMINTS)
-    const BUY = [['NEUROCHIPS', 20, 'chips', 1], ['CORE SHARD', 1, 'shards', 10]];                       // [what pays, price, wallet key, peppermints you get]
+    const BUY = [['CORE SHARD', 1, 'shards', 5], ['NEUROCHIPS', 50, 'chips', 10]];                       // [what pays, price, wallet key, peppermints you get]
     function drawVend(t) {
       const x = vendT.ctx, w = 512, h = 305;
       x.setTransform(2, 0, 0, 2, 0, 0);

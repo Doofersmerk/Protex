@@ -659,3 +659,7 @@ Everybody in a KILL THE NPCS round now sees the same NPCs in the same places.
 - **Chunkier**: the body is wider and deeper, the arms thicker, the head and neck bigger than the usual stalker's. The body still fits between the head and the floor.
 - **No fingers**: the Krampus's paws show nothing. (Another player's stalker had its toes drawn every frame even though the paw is hidden; for the Krampus they stay hidden.)
 - Everything is made once and shared by all the stalkers on the screen. Nothing about how the stalker plays changed (the spike's reach and hitbox are the same).
+
+## Krampus costs 200 Peppermints, new ATM rates (v136)
+- **The Krampus skin now costs 200 Peppermints** (it was 10 Core Shards): `PRICE.krampus = { pep: 200 }`. The shop row reads "KRAMPUS  FOR THE STALKER  200 PEPPERMINTS  BUY", and a missing amount says NOT ENOUGH PEPPERMINTS.
+- **The ATM sells Peppermints at new rates:** **5 Peppermints for 1 Core Shard** and **10 Peppermints for 50 Neurochips** (it was 1 for 20 Neurochips and 10 for 1 Core Shard). The two buttons are the `BUY` list next to the ATM screen code. So 200 Peppermints is 40 Core Shards or 1000 Neurochips (or a mix), and the candy cane (20 Peppermints) and the Santa hat (30) are priced in the same Peppermints.
