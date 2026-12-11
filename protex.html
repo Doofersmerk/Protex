@@ -5043,6 +5043,7 @@ window.PX_LOAD = (function () {
       return true;
     }
     let wdT = 0;
+    const shyV = {};                                                              // the Shy Guy's windup screams that are sounding now (one voice per screamer, its loudness set every frame)
     function watchdog() {                                                        // the audio cut out (the browser stopped the context): bring it back at once, not whenever something else wakes it
       if (!running || !ac) return;
       if (ac.state !== 'running' && ac.state !== 'closed') { try { const r = ac.resume(); if (r && r.catch) r.catch(function () {}); } catch (err) { /* ignore */ } }
@@ -5166,6 +5167,52 @@ window.PX_LOAD = (function () {
         if (!ac || !running || ac.state !== 'running' || !admit(head ? 'goreH' : 'goreA', head ? 3 : 2, head ? 2.5 : 1.2)) return;
         try { synthGore(ac, sfxDest(), ac.currentTime, vol === undefined ? 1 : vol, pan || 0, !!head); } catch (err) { /* audio is optional */ }
       },
+      // the Shy Guy's windup scream: one looping retro voice per screamer (key). level 0..1 is how loud it is for you, pan -1..1, prog 0..1 how far the windup has got (the pitch climbs and the sound opens up).
+      // It is made of two stepped, crunchy tones that jump about like an old game's scream; call it every frame while it sounds, shyTick() ends the ones that stopped being called.
+      shyScream: function (key, level, pan, prog) {
+        if (!ac || !running || ac.state !== 'running') return;
+        let v = shyV[key];
+        if (!v) {
+          let n = 0; for (const k in shyV) n++;
+          if (n >= 2) return;
+          try {
+            const pn = ac.createStereoPanner ? ac.createStereoPanner() : null;
+            if (pn) pn.connect(sfxLimiter(ac, sfxDest()));
+            const out = sfxOut(ac, pn || sfxDest(), 1, !!pn);
+            const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1200; lp.Q.value = 2.5; lp.connect(out);
+            const g = ac.createGain(); g.gain.value = 0; g.connect(lp);
+            const sh = ac.createWaveShaper(), cv = new Float32Array(257);
+            for (let i = 0; i < 257; i++) cv[i] = Math.round((i / 128 - 1) * 3.5) / 3.5;       // 8 levels: the crunch of an old sound chip
+            sh.curve = cv; sh.connect(g);
+            const o1 = ac.createOscillator(), o2 = ac.createOscillator(), m2 = ac.createGain();
+            o1.type = 'square'; o2.type = 'sawtooth'; m2.gain.value = 0.55;
+            o1.connect(sh); o2.connect(m2); m2.connect(sh);
+            o1.start(); o2.start();
+            v = shyV[key] = { o1: o1, o2: o2, g: g, lp: lp, pn: pn, last: 0, step: -1, f: 600 };
+          } catch (err) { return; }
+        }
+        const now = ac.currentTime, ms = performance.now();
+        v.last = ms;
+        const st = Math.floor(ms / 65);                                                         // about 15 pitch jumps a second
+        if (st !== v.step) { v.step = st; v.f = (380 + 1250 * Math.pow(prog, 1.15)) * Math.pow(2, Math.floor(Math.random() * 8) / 12); }
+        try {
+          v.o1.frequency.setValueAtTime(v.f, now);
+          v.o2.frequency.setValueAtTime(v.f * 2.03, now);
+          v.lp.frequency.setTargetAtTime(900 + 4200 * prog, now, 0.05);
+          v.g.gain.setTargetAtTime(Math.max(0, Math.min(1, level)) * 0.75, now, 0.04);
+          if (v.pn) v.pn.pan.value = Math.max(-1, Math.min(1, pan || 0));
+        } catch (err) { /* audio is optional */ }
+      },
+      shyTick: function () {                                                                    // ends the scream voices that nobody has called for a moment
+        if (!ac) return;
+        const ms = performance.now();
+        for (const k in shyV) {
+          const v = shyV[k];
+          if (ms - v.last < 160) continue;
+          try { v.g.gain.setTargetAtTime(0, ac.currentTime, 0.02); v.o1.stop(ac.currentTime + 0.15); v.o2.stop(ac.currentTime + 0.15); } catch (err) { /* ignore */ }
+          delete shyV[k];
+        }
+      },
       scream: function (vol, pan, long) {
         if (!ac || !running || ac.state !== 'running' || !admit('scream', 2, long ? 1.3 : 0.6)) return;
         try { synthScream(ac, sfxDest(), ac.currentTime + 0.05, vol === undefined ? 1 : vol, pan || 0, !!long); } catch (err) { /* audio is optional */ }
@@ -5244,6 +5291,7 @@ window.PX_LOAD = (function () {
       volumes: function () { return { mus: vol.mus, sfx: vol.sfx, bus: !!sfxBus, state: ac ? ac.state : 'none', g: { mus: musBus ? musBus.gain.value : null, sfx: sfxBus ? sfxBus.gain.value : null } }; },
       stop: function () {
         running = false; rzOut = null; rzLevel = 0;
+        for (const k in shyV) { try { shyV[k].o1.stop(); shyV[k].o2.stop(); } catch (err) { /* ignore */ } delete shyV[k]; }
         clearTimeout(timer); clearTimeout(mTimer); clearTimeout(wdT);
         nodes.forEach(function (n) { try { n.stop(); } catch (err) { /* already stopped */ } });
         nodes = [];
@@ -8838,6 +8886,20 @@ window.PX_LOAD = (function () {
         try { const e = camera.matrixWorld.elements, l = Math.hypot(dx, dz) || 1; pan = (dx * e[0] + dz * e[2]) / l * 0.8; if (!isFinite(pan)) pan = 0; } catch (err) { pan = 0; }
         Ambience.thump(vol, pan);
       }
+      // another player's shy guy is screaming its windup (pose flag bit 23): the scream grows with the seconds it has been going, and carries further and further
+      function shyRemote(av, s) {
+        const now = performance.now();
+        if (!av.shyT0) av.shyT0 = now;
+        const prog = Math.min(1, (now - av.shyT0) / (ShyWind.DUR * 1000));
+        const px = rig.position.x + headL.x, py = rig.position.y + headL.y, pz = rig.position.z + headL.z;
+        const dx = s[0] - px, dz = s[2] - pz, dist = Math.hypot(dx, dz, (s[1] - py) * 0.5);
+        const reach = 7 + 100 * Math.pow(prog, 1.5);                                      // heard from 7 m at first, from about 107 m at the end
+        const vol = (0.06 + 0.94 * prog * prog) * Math.pow(Math.max(0, 1 - dist / reach), 1.5);
+        if (vol < 0.004) return;
+        let pan = 0;
+        try { const e = camera.matrixWorld.elements, l = Math.hypot(dx, dz) || 1; pan = (dx * e[0] + dz * e[2]) / l * 0.8; if (!isFinite(pan)) pan = 0; } catch (err) { pan = 0; }
+        Ambience.shyScream('r' + av.g.id, vol, pan, prog);
+      }
       // the severed pieces another player holds (slot 32 divided by 1000: 3 bits for the left paw and 3 for the right; the low 2 bits are the piece, 1 left arm, 2 right arm, 3 head, and the 3rd bit means it hangs by its paw end):
       // one is hung from that paw; when it lets go the piece falls (or flies on) from where it was
       function carryRemote(av, pc, t) {
@@ -8876,6 +8938,7 @@ window.PX_LOAD = (function () {
         av.png = !!((s[29] | 0) & 4194304);                                                    // (bit 22: this survivor stood still for 20 s and is pinged for 5 s: monsters see it through the walls)
         setLook(av, !!((s[29] | 0) & 32), Survivors.catOf(av.dis ? av.disV : s[32]), Monsters.stalkerOf(s[32]), Monsters.wendigoOf(s[32]), Monsters.skinOf(s[29] | 0), Monsters.shyOf(s[32]));
         if (av.mon && !((s[29] | 0) & 200)) remoteStep(av, s); else av.pf = undefined;
+        if (av.mon && av.shy && ((s[29] | 0) & 8388608)) shyRemote(av, s); else av.shyT0 = 0;
         av.k += ((av.mon ? MON_SIZE : 1) - av.k) * 0.15;
         if (av.mon) { if (av.stk) animateStalkerHead(av.stkH, t, av.g.id); else if (av.wdg) Wendigo.animate(av.wdgH, t, av.g.id); else if (av.shy) ShyLook.animate(av.shyH, t, av.g.id, !!((s[29] | 0) & 32768)); else animateMonHead(av.monH, t, av.g.id); }
         // falling over and getting up change the head's height by a metre or more in one update: ease the whole avatar through it (0.6 s) instead of popping
@@ -9130,7 +9193,7 @@ window.PX_LOAD = (function () {
       s[0] = rp.x + headL.x; s[1] = rp.y + headL.y; s[2] = rp.z + headL.z;
       if (Rag.state && !Hold.active) s[1] = rp.y + groundOffset() + 0.3;   // knocked out: lying on the ground (in a headset the virtual ground is floorY above the rig's origin); held in a monster's paw: hanging from it
       s[3] = myQ.x; s[4] = myQ.y; s[5] = myQ.z; s[6] = myQ.w;
-      let flags = (abilityT > 0 && !Survivors.isCat() ? 1 : 0) | (away ? 8 : 0) | ((Backrooms.takeFlag() | Poolrooms.takeFlag() | Hall.takeFlag() | Phantom.takeFlag()) ? 16 : 0) | (Mon.mon ? 32 : 0) | (rageT > 0 ? 32768 : 0) | (Steps.parity() ? 256 : 0) | (Rag.state === 1 ? 64 : 0) | (Rag.state === 2 ? 128 : 0);   // bit 6/7: knocked out / dead.  bit 4: just teleported (the server lets this one jump); bit 5: you are the monster
+      let flags = (abilityT > 0 && !Survivors.isCat() ? 1 : 0) | (away ? 8 : 0) | ((Backrooms.takeFlag() | Poolrooms.takeFlag() | Hall.takeFlag() | Phantom.takeFlag()) ? 16 : 0) | (Mon.mon ? 32 : 0) | (rageT > 0 ? 32768 : 0) | (Steps.parity() ? 256 : 0) | ShyWind.code() | (Rag.state === 1 ? 64 : 0) | (Rag.state === 2 ? 128 : 0);   // bit 6/7: knocked out / dead.  bit 4: just teleported (the server lets this one jump); bit 5: you are the monster
       for (let i = 0; i < hands.length; i++) {
         const h = hands[i];
         const left = h.side === 'left' || (!h.side && h.i === 0);
@@ -13435,6 +13498,30 @@ function makeVote(env) {
       }
     };
   })();
+  // THE SHY GUY'S WINDUP: pressing its ability starts 5 seconds of screaming before VIOLENT VISUAL begins. It cannot move while it screams. The scream is a retro shriek that starts almost
+  // inaudible and climbs to something half the map can hear, so the survivors have time to run. Others learn it from bit 23 (8388608) of the pose flags. Anything that stops it being a
+  // shy guy (changing back, being grabbed, knocked out) cancels the windup without using the ability.
+  const ShyWind = (function () {
+    const DUR = 5; let t = 0, on = false;
+    return {
+      DUR: DUR,
+      active: function () { return on; },
+      prog: function () { return on ? Math.min(1, t / DUR) : 0; },
+      left: function () { return on ? Math.max(0, DUR - t) : 0; },
+      code: function () { return on ? 8388608 : 0; },
+      start: function () { on = true; t = 0; },
+      cancel: function () { on = false; t = 0; },
+      tick: function (dt) {                                                      // true on the frame the windup is over (the ability starts then)
+        if (!on) return false;
+        if (!(Mon.mon && Monsters.isShy()) || Hold.active || Rag.state) { on = false; t = 0; return false; }
+        t += dt;
+        const p = Math.min(1, t / DUR);
+        Ambience.shyScream('me', 0.04 + 0.96 * p * p, 0, p);                     // (you hear your own scream from nearly nothing to full)
+        if (t >= DUR) { on = false; t = 0; return true; }
+        return false;
+      }
+    };
+  })();
   // THE WENDIGO EATS A BODY: holding a fox, the ability makes the wendigo look exactly like it (its colour, cat or fox, cane, hat and name tag, for everyone);
   // the fox is let go. Pressing the ability again bursts out of the skin in a spray of blood and it is the wendigo again.
   const Possess = (function () {
@@ -13658,10 +13745,12 @@ function makeVote(env) {
     Hunter.tick(dt);
     StillPing.tick(dt);
     ShySeen.tick(dt);
+    if (ShyWind.tick(dt)) { rageT = rageDur(); Elevator.buzz(yHand); }                                 // (the windup is over: VIOLENT VISUAL begins)
+    Ambience.shyTick();
     const psx = Possess.active();                                                                  // a wendigo wearing a body: the button bursts out of it
     if (yDown && !rageHeld && psx) Possess.burst(yHand);
     else if (yDown && !rageHeld && Mon.mon && isWdg() && !Hold.active && !Rag.state && Possess.canStart()) Possess.start(yHand);       // holding a fox: the button becomes it
-    else if (yDown && !rageHeld && Mon.mon && !stk && !Hold.active && !Rag.state && rageT <= 0 && rageCool <= 0 && (!isShy() || ShySeen.ok())) { rageT = rageDur(); Elevator.buzz(yHand); Ambience.shriek(1); if (isWdg()) Hunter.start(); }
+    else if (yDown && !rageHeld && Mon.mon && !stk && !Hold.active && !Rag.state && rageT <= 0 && rageCool <= 0 && (!isShy() || (!ShyWind.active() && ShySeen.ok()))) { if (isShy()) ShyWind.start(); else { rageT = rageDur(); Ambience.shriek(1); } Elevator.buzz(yHand); if (isWdg()) Hunter.start(); }
     else if (yDown && !rageHeld && isShy() && !Hold.active && !Rag.state && rageT <= 0 && rageCool <= 0) Elevator.buzz(yHand);                  // (nobody is looking at its face: nothing happens)
     if (yDown && !rageHeld && stk) Phantom.use(yHand);
     rageHeld = yDown;
@@ -13786,7 +13875,7 @@ function makeVote(env) {
         setTouch(h, false); h.air = (h.air || 0) + dt;
       }
     }
-    if (Hold.active || Rag.state) n = 0;   // restrained or knocked out: no pushing off things
+    if (Hold.active || Rag.state || ShyWind.active()) n = 0;   // restrained, knocked out or screaming its windup: no pushing off things
     if (n > 0) {
       if (Elevator.carrying) disp.y = 0;   // riding the lift: the cab carries you up and down, you only walk around inside it
       disp.multiplyScalar(curSpeed() / n);   // the fox moves 20% further per push than the base speed (80% while the ability is on)
@@ -13803,6 +13892,7 @@ function makeVote(env) {
       if (Elevator.carrying) vel.y = 0; else vel.y -= GRAV * gravMul * gravM() * dt;
       const drag = Math.exp(-0.12 * dt);
       vel.x *= drag; vel.z *= drag;
+      if (ShyWind.active()) { vel.x = 0; vel.z = 0; }                           // (the shy guy stands still while it screams; gravity still pulls)
       if (vrGrounded) {
         const fr = Math.exp(-3 * 1.05 * (abilityT > 0 && !Survivors.isCat() ? 1.15 : 1) * dt);   // ground friction: 5% stickier than before, and 15% more on top while the speed ability is on (was 7 originally, which felt too sticky)
         vel.x *= fr; vel.z *= fr;
@@ -14096,7 +14186,8 @@ function makeVote(env) {
     function move(dt) {
       if (Hold.active) { wv.set(0, 0, 0); ext.set(0, 0, 0); vy = 0; grounded = false; return; }   // restrained: Grab pulls you to the holder's paw
       const k = Mon.k;
-      const dis = Rag.state ? 0 : 1;                          // knocked out: no walking or jumping
+      const dis = (Rag.state || ShyWind.active()) ? 0 : 1;      // knocked out, or the shy guy screaming its windup: no walking or jumping
+      if (ShyWind.active()) { wv.x = 0; wv.z = 0; ext.x = 0; ext.z = 0; }
       const fw = ((K.KeyW ? 1 : 0) - (K.KeyS ? 1 : 0)) * dis, sd = ((K.KeyD ? 1 : 0) - (K.KeyA ? 1 : 0)) * dis;
       const sy = Math.sin(yaw), cy = Math.cos(yaw);
       let wx = -sy * fw + cy * sd, wz = -cy * fw - sy * sd;
@@ -14236,6 +14327,7 @@ function makeVote(env) {
       if (Possess.active()) { ab = 'BURST OUT OF ' + Possess.name().toUpperCase(); frac = 1; }
       else if (Mon.mon) {
         if (Monsters.isStalker()) { const pc = Phantom.cool(); if (pc > 0) { ab = 'PHANTOM TELEPORT ' + Math.ceil(pc) + 's'; frac = 1 - pc / Phantom.COOL; } else { ab = 'PHANTOM TELEPORT READY'; frac = 1; } }
+        else if (ShyWind.active()) { ab = 'SCREAMING ' + ShyWind.left().toFixed(1) + 's'; frac = ShyWind.prog(); }
         else if (rageT > 0) { ab = (isWdg() ? 'HUNTER ' : (isShy() ? 'VIOLENT VISUAL ' : 'RAGE ')) + rageT.toFixed(1) + 's'; frac = rageT / rageDur(); }
         else if (rageCool > 0) { ab = (isWdg() ? 'HUNTER' : (isShy() ? 'VIOLENT VISUAL' : 'RAGE')) + ' RECHARGING ' + Math.ceil(rageCool) + 's'; frac = 1 - rageCool / rageCoolT(); }
         else { ab = isWdg() ? 'HUNTER READY' : (isShy() ? (ShySeen.seen() ? 'VIOLENT VISUAL READY' : 'WAITING FOR A WITNESS') : 'RAGE READY'); frac = isShy() && !ShySeen.seen() ? 0 : 1; }
@@ -14953,7 +15045,7 @@ function makeVote(env) {
     (function walk(o) { let lit = false; o.traverse(function (q) { if (q.isLight) lit = true; }); if (!lit) LOBBYSIDE.push(o); else o.children.forEach(walk); })(g);
   });
   // test hook: only with ?debug in the address
-  try { if (/[?&]debug\b/.test(location.search)) window.__protex = { Perm: Perm, setAb: function (a, b) { abilityT = a; abilityCool = b; }, Survivors: Survivors, Monsters: Monsters, Stalker: Stalker, Phantom: Phantom, MedkitBling: MedkitBling, StillPing: StillPing, Hunter: Hunter, Cosmetics: Cosmetics, CaneBling: CaneBling, Hall: Hall, HatBling: HatBling, Quests: Quests, Possess: Possess, stats: function () { return { flash: shyFlash, glow: abilityGlow, spd: spdM(), thr: thrM(), pun: punM(), arm: armM(), reach: reach, rageT: rageT, rageCool: rageCool, dur: rageDur(), speed: curSpeed(), grav: gravM(), rm: rageM(), cool: rageCoolT() }; }, ShySeen: ShySeen, ShyLook: ShyLook, shyHeadG: shyHeadG, shyBodyG: shyBodyG, abilityTick: abilityTick, Hunter: Hunter, Wendigo: Wendigo, wdgHeadG: wdgHeadG, wdgBodyG: wdgBodyG, LOBBYSIDE: LOBBYSIDE, HALLV: HALLV, HALLDOOR: HALLDOOR, makeVote: makeVote, Limp: Limp, Rage: { t: function () { return rageT; }, cool: function () { return rageCool; }, m: rageM, set: function (a, b) { rageT = a; rageCool = b; } }, renderer: renderer, FoxLook: FoxLook, MP: MP, hands: hands, rig: rig, camera: camera, scene: scene, THREE: THREE, headL: headL, Desk: Desk, DeskMode: DeskMode, Mon: Mon, Elevator: Elevator, Backrooms: Backrooms, overlay: abilityOverlay, Grab: Grab, Bots: Bots, Hold: Hold, Rag: Rag, Punch: Punch, Prefs: Prefs, Grade: Grade, fog: fog, Ambience: Ambience, Steps: Steps, Gore: Gore, Rip: Rip, Carry: Carry, Headlight: Headlight, Lamp: Lamp, synth: { thud: synthThud, thump: synthThump, shriek: synthShriek, gore: synthGore, scream: synthScream }, VRMenu: VRMenu, Settings: Settings, LIFT: LIFT, BR_Y: BR_Y, BR_OX: BR_OX, Poolrooms: Poolrooms, goBR: function () { const E = Elevator; E.at = 'br'; E.dest = 'br'; E.state = 'idle'; E.ox = BR_OX; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'br' ? 1 : 0; rig.position.set(LIFT.back + 1.4 + BR_OX, 0, LIFT.z); vel.set(0, 0, 0); Backrooms.enter(); }, leaveBR: function () { const E = Elevator; Backrooms.leave(); E.at = 'lobby'; E.dest = 'lobby'; E.state = 'idle'; E.ox = 0; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'lobby' ? 1 : 0; rig.position.set(LIFT.back + 1.4, 0, LIFT.z); vel.set(0, 0, 0); }, solids: solids, ab: function () { return [abilityT, abilityCool]; } }; } catch (e) { /* ignore */ }
+  try { if (/[?&]debug\b/.test(location.search)) window.__protex = { Perm: Perm, setAb: function (a, b) { abilityT = a; abilityCool = b; }, Survivors: Survivors, Monsters: Monsters, Stalker: Stalker, Phantom: Phantom, MedkitBling: MedkitBling, StillPing: StillPing, Hunter: Hunter, Cosmetics: Cosmetics, CaneBling: CaneBling, Hall: Hall, HatBling: HatBling, Quests: Quests, Possess: Possess, stats: function () { return { flash: shyFlash, glow: abilityGlow, spd: spdM(), thr: thrM(), pun: punM(), arm: armM(), reach: reach, rageT: rageT, rageCool: rageCool, dur: rageDur(), speed: curSpeed(), grav: gravM(), rm: rageM(), cool: rageCoolT() }; }, ShySeen: ShySeen, ShyWind: ShyWind, Ambience: Ambience, ShyLook: ShyLook, shyHeadG: shyHeadG, shyBodyG: shyBodyG, abilityTick: abilityTick, Hunter: Hunter, Wendigo: Wendigo, wdgHeadG: wdgHeadG, wdgBodyG: wdgBodyG, LOBBYSIDE: LOBBYSIDE, HALLV: HALLV, HALLDOOR: HALLDOOR, makeVote: makeVote, Limp: Limp, Rage: { t: function () { return rageT; }, cool: function () { return rageCool; }, m: rageM, set: function (a, b) { rageT = a; rageCool = b; } }, renderer: renderer, FoxLook: FoxLook, MP: MP, hands: hands, rig: rig, camera: camera, scene: scene, THREE: THREE, headL: headL, Desk: Desk, DeskMode: DeskMode, Mon: Mon, Elevator: Elevator, Backrooms: Backrooms, overlay: abilityOverlay, Grab: Grab, Bots: Bots, Hold: Hold, Rag: Rag, Punch: Punch, Prefs: Prefs, Grade: Grade, fog: fog, Ambience: Ambience, Steps: Steps, Gore: Gore, Rip: Rip, Carry: Carry, Headlight: Headlight, Lamp: Lamp, synth: { thud: synthThud, thump: synthThump, shriek: synthShriek, gore: synthGore, scream: synthScream }, VRMenu: VRMenu, Settings: Settings, LIFT: LIFT, BR_Y: BR_Y, BR_OX: BR_OX, Poolrooms: Poolrooms, goBR: function () { const E = Elevator; E.at = 'br'; E.dest = 'br'; E.state = 'idle'; E.ox = BR_OX; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'br' ? 1 : 0; rig.position.set(LIFT.back + 1.4 + BR_OX, 0, LIFT.z); vel.set(0, 0, 0); Backrooms.enter(); }, leaveBR: function () { const E = Elevator; Backrooms.leave(); E.at = 'lobby'; E.dest = 'lobby'; E.state = 'idle'; E.ox = 0; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'lobby' ? 1 : 0; rig.position.set(LIFT.back + 1.4, 0, LIFT.z); vel.set(0, 0, 0); }, solids: solids, ab: function () { return [abilityT, abilityCool]; } }; } catch (e) { /* ignore */ }
   renderer.setAnimationLoop(function (now) {
     const dt = last ? Math.min((now - last) / 1000, 1 / 30) : 1 / 60;
     last = now;

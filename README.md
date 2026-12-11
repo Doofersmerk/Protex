@@ -926,3 +926,12 @@ The leaderboard on the east wall of the shop (across from the lift) used to be a
 - The Shy Guy's normal speed is now **70% slower** than the usual monster (it moves at 0.30 of its speed, was 0.15 = 85% slower). Its ability speed (2.3x) is unchanged.
 - While its ability is on, the gravity is now **3.5x** (was 2.5x).
 - Tested in a browser with the Shy Guy test (26 of 27 passed; the one miss was an old check that expected the ability to be 14x the slow speed, which is now about 7.7x; the check was updated). Not tested on a Quest.
+
+## Shy Guy: 5 second windup with a rising scream (v182)
+- Pressing the Shy Guy's ability (it still needs a survivor looking at its face at the moment you press) no longer starts VIOLENT VISUAL at once. It starts a **5 second windup**, and the 60 seconds of the ability begin when the windup ends.
+- **While it winds up the Shy Guy cannot move** (no pushing off things, no walking; gravity still pulls) and the screen reads `SCREAMING 3.2s`.
+- **The scream is a retro, 8-bit style shriek** (two crunchy tones that jump in pitch). At 0 s it is barely audible; it climbs in loudness, pitch and brightness until, at 5 s, it is as loud as the game allows. For the Shy Guy it goes from almost nothing to full. For everyone else it also **carries further as it grows**: about 7 m at the start, about 107 m at the end (roughly half of the big maps), quieter the further away you are, panned to where it comes from.
+- Other players learn about it from a new pose flag, bit 23 (8388608); each player's game plays the scream from how long the flag has been on. The server now accepts flags up to 24 bits (it used to refuse bit 23, which would have dropped the player's updates).
+- Changing back to a fox, being grabbed or being knocked out during the windup cancels it: the ability is not used and no cooldown starts.
+- Blocked players are still silent for you (a blocked player is not drawn and their scream is not played).
+- Tested in a browser with two players (new test: the windup starts instead of the ability, cancelling by changing back, frozen even while holding W, the other player gets the flag and hears it start quiet, only get louder and end loud, the ability then starts for its 60 s, no page errors: 19 passed). The older Shy Guy tests were updated to wait out the windup and pass (27, 5, 11). `pw_shysh` (an arm-size check unrelated to this) fails on and off on this slow test machine, also on the previous version. The sound itself is synthesised and was not listened to; not tested on a Quest.
