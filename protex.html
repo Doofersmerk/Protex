@@ -584,7 +584,7 @@ window.PX_LOAD = (function () {
     }
     function makeSanta() {
       santaParts();
-      const g = new THREE.Group();
+      const g = new THREE.Group(); g.scale.setScalar(1.3);                                   // (a little bigger than the top hat's brim, like a real one)
       g.add(new THREE.Mesh(santaG.coneG, santaG.red)); g.add(new THREE.Mesh(santaG.tailG, santaG.red));
       const t = new THREE.Mesh(santaG.trimG, santaG.fur); t.rotation.x = Math.PI / 2; t.scale.set(1, 1, 0.9); t.position.y = 0.008; g.add(t);
       const p = new THREE.Mesh(santaG.pomG, santaG.fur); p.position.copy(santaG.tip); g.add(p);
@@ -3908,7 +3908,7 @@ window.PX_LOAD = (function () {
     plane(plateTex('LIFT', 'L1 LOBBY ▲', 512, 128), 1.8, 0.45, -12.97, SY + 3.35, LIFT.z, Math.PI / 2);
 
     /* ---- the cosmetics: a row of ten display bays along the whole north wall (the top hat, the candy cane, and eight empty ones) ---- */
-    const BAYS = [['TOP HAT', '', 'hat'], ['BLACK SUIT', '', 'suit'], ['SANTA HAT', '', 'santa'], null, null, null, null, null, null, ['CANDY CANE', 'EXCLUSIVE', 'cane']], NB = 10, BW = 1.05, BX0 = -12.75;   // BW: width of a bay; BX0: the west edge of the row
+    const BAYS = [['TOP HAT', '', 'hat'], ['BLACK SUIT', '', 'suit'], null, null, null, null, null, null, ['SANTA HAT', '', 'santa'], ['CANDY CANE', 'EXCLUSIVE', 'cane']], NB = 10, BW = 1.05, BX0 = -12.75;   // BW: width of a bay; BX0: the west edge of the row
     const bayX = function (k) { return BX0 + BW * (k + 0.5); };
     const bayPlates = c.makeTex(2688, 100, function (x, w, h) {                                // one strip with a name plate over every bay
       x.fillStyle = '#15181a'; x.fillRect(0, 0, w, h);
@@ -3994,7 +3994,7 @@ window.PX_LOAD = (function () {
     const showCane = Cosmetics.makeCane();                                                        // the candy cane on its plinth, turning slowly
     showCane.position.set(bayX(9), SY + 1.46, -5.0); root.add(showCane);
     const showSanta = Cosmetics.makeSanta();                                                      // the Santa hat on its plinth, turning slowly
-    showSanta.position.set(bayX(2), SY + 1.1, -5.0); showSanta.scale.setScalar(2.6); root.add(showSanta);
+    showSanta.position.set(bayX(8), SY + 1.1, -5.0); showSanta.scale.setScalar(2.7); root.add(showSanta);
     let showSuit = null;                                                                          // the black suit on its plinth, turning slowly (made on the first frame: the body shape is defined further down)
     function suitStand(t) {
       if (!showSuit) { try { const p = new THREE.Group(), m = Cosmetics.makeSuit(); m.position.z = -0.04; p.add(m);

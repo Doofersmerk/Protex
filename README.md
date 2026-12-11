@@ -645,3 +645,7 @@ Everybody in a KILL THE NPCS round now sees the same NPCs in the same places.
 - Other players see it: bit 20 (1048576) of the pose flags, so the server is unchanged; a wendigo that takes a body wears it too.
 - The price plates on the stands now show the Peppermints too (the candy cane plate said only 150 Neurochips; it now says 150 CHIPS + 20 PEPPERMINTS).
 - With four cosmetics the shop rows are a little tighter, and the inventory shows more than three in two columns, so everything fits the screen.
+
+## Santa hat: bigger, stand next to the candy cane (v133)
+- The Santa hat is 30% bigger (a little wider than the top hat's brim) on the head and on its stand.
+- Its stand is now **next to the candy cane** at the far end of the row (second to last stand). The suit stays next to the top hat.
