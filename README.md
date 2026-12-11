@@ -862,3 +862,12 @@ I scanned the whole map for faces that sit on the same plane (they flicker), and
 ## Shy Guy: smaller wrist (v170)
 - The ball at the Shy Guy's wrist is 20% smaller (0.8 of its old size). Only while you are the Shy Guy; others see it the same. Other forms are unchanged.
 - Tested in a browser (size ratio 0.8, back to normal after switching). Not tested on a Quest.
+
+## Exit door behind the spawn, more detail (v171)
+The sealed main entrance door (south wall of the lobby, behind where you spawn) has more on it now. Only looks changed; it is still solid and sealed.
+- Each leaf has a framed wired-glass panel: a steel frame with rivets and a wire mesh over the glass.
+- A panic bar across each leaf, latch plates by the middle, and a top rail.
+- Rust runs, scratches and chipped paint on both leaves.
+- A threshold plate with grip slots on the floor, and a "MAIN ENTRANCE" plate on the header.
+- A small card reader (with a red light and keypad) and its cable on the wall beside the door.
+- Tested in a browser (pictures from far and close, no errors, scan for buried or same-plane parts). Not tested on a Quest.
