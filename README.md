@@ -801,3 +801,10 @@ Everybody in a KILL THE NPCS round now sees the same NPCs in the same places.
 - It keeps its glowing orange cracks (fewer than before), glowing eyes, embers and its ability glow. The crack count was lowered so the gray shows.
 - The ribs, sockets, mouth and lumps are dark gray instead of black.
 - Tested in a browser (the Shy Guy checks, 27 pass, and pictures of the calm and the ability look). Not tested on a Quest.
+
+## The Shy Guy: no lava, fewer wrinkles (v160)
+- The lava is gone: no glowing cracks on the skin, no embers, and no glow in the mouth (the mouth is dark now).
+- The skin is plain light gray. The wrinkles now cover only two small patches and are fainter.
+- The eyes still glow orange, flare while the ability is on, and the head still shakes. The skin gets a little paler during the ability.
+- Nothing else changed (stats, ability, shop).
+- Tested in a browser (Shy Guy checks and pictures of the calm and ability look). Not tested on a Quest.
