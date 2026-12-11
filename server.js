@@ -530,7 +530,7 @@ function validState(a, prev, dt) {
   const s = new Array(STATE_LEN);
   for (let i = 0; i < STATE_LEN; i++) {
     const v = a[i];
-    if (!num(v, i < 21 ? WORLD : (i === 29 ? 4194303 : (i >= 29 ? 100000 : 1000)))) return null;   // (slots 29..32 are flags and codes: the flags in slot 29 use up to 22 bits, a tear code up to about 4200)
+    if (!num(v, i < 21 ? WORLD : (i === 29 ? 8388607 : (i >= 29 ? 100000 : 1000)))) return null;   // (slots 29..32 are flags and codes: the flags in slot 29 use up to 23 bits, a tear code up to about 4200)
     s[i] = Math.round(v * 1000) / 1000;
   }
   for (const q of [3, 10, 17]) {                              // normalise quaternions, reject zero ones

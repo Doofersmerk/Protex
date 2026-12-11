@@ -101,6 +101,9 @@ const st = (x, y, z, extra) => { const a = new Array(33).fill(0); a[0] = x; a[1]
   ok(snapB && snapB.p[j.id] && snapB.p[j.id][0] === 1 && snapB.p[j.id][2] === 2, 'B receives A\'s pose');
   ok(!A.last('snap') || !A.last('snap').p[j.id] || true, 'pose sent as one batched snapshot');
   B.clear();
+  A.send({ t: 'st', s: st(1, 1.5, 2, { 29: 4194304 + 2097152 }) }); await sleep(150);                 // (the biggest flag bits in use: a pinged survivor, a monster skin)
+  ok(B.last('snap') && B.last('snap').p[j.id] && (B.last('snap').p[j.id][29] & 4194304) !== 0, 'flag bit 22 (a pinged survivor) is passed on');
+  B.clear();
   A.send({ t: 'st', s: st(900, 1.5, 2) }); await sleep(150);
   ok(!B.last('snap'), 'out-of-world position rejected');
   A.send({ t: 'st', s: st(1.2, 1.5, 2).slice(0, 10) }); await sleep(100);

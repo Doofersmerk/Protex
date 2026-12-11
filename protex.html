@@ -4651,10 +4651,15 @@ window.PX_LOAD = (function () {
     sfxEnv(g, t, peak, a, d); o.connect(g); g.connect(out); o.start(t); o.stop(t + a + d + 0.05);
   }
   // (noise through a narrow filter is much quieter than its gain suggests, so the gains below are scaled up for the bandwidth; a limiter catches the rare peak)
-  function sfxOut(ac, dest, gain) {
+  let sfxLim = null, sfxLimTo = null;                                                   // (one limiter for all the synthesised sounds: each sound used to make its own, a heavy node to make dozens of times in a burst)
+  function sfxLimiter(ac, dest) {
+    if (!ac.createDynamicsCompressor) return dest;
+    if (!sfxLim || sfxLimTo !== dest) { const c = ac.createDynamicsCompressor(); c.threshold.value = -8; c.knee.value = 6; c.ratio.value = 12; c.attack.value = 0.002; c.release.value = 0.08; c.connect(dest); sfxLim = c; sfxLimTo = dest; }
+    return sfxLim;
+  }
+  function sfxOut(ac, dest, gain, panned) {                                              // (panned: dest is a stereo panner that already feeds the limiter)
     const out = ac.createGain(); out.gain.value = gain;
-    if (ac.createDynamicsCompressor) { const c = ac.createDynamicsCompressor(); c.threshold.value = -8; c.knee.value = 6; c.ratio.value = 12; c.attack.value = 0.002; c.release.value = 0.08; out.connect(c); c.connect(dest); }
-    else out.connect(dest);
+    out.connect(panned ? dest : sfxLimiter(ac, dest));
     return out;
   }
   // a fist landing on a body: a deep thump, a meaty mid-range knock, a short skin slap and a little wet squelch
@@ -4670,8 +4675,8 @@ window.PX_LOAD = (function () {
   // All of it is tonal or tiny: a long burst of noise would sound like rustling grass.
   function synthThump(ac, dest, t, vol, pan) {
     let end = dest;
-    if (pan && ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); p.connect(dest); end = p; }
-    const out = sfxOut(ac, end, 1.35);
+    if (pan && ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); p.connect(sfxLimiter(ac, dest)); end = p; }
+    const out = sfxOut(ac, end, 1.35, end !== dest);
     const r = Math.random(), j = 0.94 + 0.12 * r;
     // the hall: a dark echo that dies away
     const bus = ac.createGain(); bus.connect(out);
@@ -4734,8 +4739,8 @@ window.PX_LOAD = (function () {
   // flesh being torn: a wet ripping crackle (swept, chopped noise), a bone crack, the slap of the part landing, a squelch and, for a head, a deep boom, a long splash and spatter on the floor
   function synthGore(ac, dest, t, vol, pan, head) {
     let end = dest;
-    if (pan && ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); p.connect(dest); end = p; }
-    const out = sfxOut(ac, end, 1.2);
+    if (pan && ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); p.connect(sfxLimiter(ac, dest)); end = p; }
+    const out = sfxOut(ac, end, 1.2, end !== dest);
     const dur = head ? 0.9 : 0.55;
     for (let i = 0; i < 5; i++) sfxNoiseBurst(ac, out, t + i * dur / 6 + Math.random() * 0.01, 'bandpass', 1500 - i * 170, 520 - i * 50, 1.6, 3.2 * vol, 0.004, dur / 6.5);   // the rip
     sfxNoiseBurst(ac, out, t, 'lowpass', 900, 220, 0.8, 3.0 * vol, 0.03, dur);                                                 // the wet tear beneath it
@@ -4755,8 +4760,8 @@ window.PX_LOAD = (function () {
   // a fox screaming: a harsh rising voice through a clipper and two vocal resonances, with a fast vibrato; a long one for a lost arm, a short one cut off for a lost head
   function synthScream(ac, dest, t, vol, pan, long) {
     let end = dest;
-    if (pan && ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); p.connect(dest); end = p; }
-    const out = sfxOut(ac, end, 0.7), dur = long ? 1.2 : 0.5;
+    if (pan && ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); p.connect(sfxLimiter(ac, dest)); end = p; }
+    const out = sfxOut(ac, end, 0.7, end !== dest), dur = long ? 1.2 : 0.5;
     const clip = ac.createWaveShaper(), curve = new Float32Array(1024);
     for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; curve[i] = Math.tanh(2.6 * x); }
     clip.curve = curve;
@@ -8370,6 +8375,7 @@ window.PX_LOAD = (function () {
         return g;
       }
       function pose(av, s, t) {
+        av.png = !!((s[29] | 0) & 4194304);                                                    // (bit 22: this survivor stood still for 20 s and is pinged for 5 s: monsters see it through the walls)
         setLook(av, !!((s[29] | 0) & 32), Survivors.catOf(av.dis ? av.disV : s[32]), Monsters.stalkerOf(s[32]), Monsters.wendigoOf(s[32]), Monsters.skinOf(s[29] | 0));
         if (av.mon && !((s[29] | 0) & 200)) remoteStep(av, s); else av.pf = undefined;
         av.k += ((av.mon ? MON_SIZE : 1) - av.k) * 0.15;
@@ -8643,7 +8649,7 @@ window.PX_LOAD = (function () {
         flags |= 6;
       }
       for (const q of [10, 17]) if (!s[q + 3] && !s[q] && !s[q + 1] && !s[q + 2]) s[q + 3] = 1;   // a hand that is not tracked still sends a valid rotation
-      s[21] = bodyYaw; s[22] = bodyLean; s[29] = flags | Rip.flags() | Rip.pullFlag() | Grab.thrownFlag() | SuitBling.code() | SantaBling.code() | Monsters.skinCode();   // (Rip: arms or head torn off, bleeding out; and which limb we are pulling: bits 13-14)
+      s[21] = bodyYaw; s[22] = bodyLean; s[29] = flags | Rip.flags() | Rip.pullFlag() | Grab.thrownFlag() | SuitBling.code() | SantaBling.code() | Monsters.skinCode() | StillPing.code();   // (Rip: arms or head torn off, bleeding out; and which limb we are pulling: bits 13-14)
       const gT = Grab.targetId();
       s[30] = Heal.id() || gT || Punch.targetId() || Grab.hitId(); s[31] = Heal.id() ? Heal.code() : (!gT && !Punch.targetId() && Grab.hitId()) ? 5000 + Grab.hitSeq() : ((gT && Rip.code() && Rip.id() === gT) ? Rip.code() : ((gT && Punch.targetId() === gT) ? 20000 : 0) + (gT ? Grab.hand() : Punch.hand()) + 2 * ((gT && Punch.targetId() !== gT) ? 0 : Punch.seq())); s[32] = Grab.throwSeq() + 1000 * Carry.code() + (CaneBling.code() + Survivors.code() + MedkitBling.code() + (Mon.mon ? Monsters.code() : 0) + HatBling.code()) / 100;   // (and the pieces we carry, above 1000) the monster's grab: which player is held, in which paw, and the number of the throw that is happening (0 = none)
       { const dg = Hall.disguiseId(), db = Hall.disguiseBot(); if (dg && !s[30]) { s[30] = dg; s[31] = 9000 + dg; } else if (db && !s[30]) s[31] = 9100 + db - 1; }       // (a wendigo wearing somebody else's body: a player, or an NPC)
@@ -9034,7 +9040,7 @@ window.PX_LOAD = (function () {
         const c = ac(); if (!c || P.src) return;
         try { P.el = new Audio(); P.el.srcObject = stream; P.el.muted = true; P.el.play().catch(function () {}); } catch (e) { /* ignore */ }   // (Chrome only plays a voice through the audio graph when it is also in a media element)
         P.src = c.createMediaStreamSource(stream);
-        P.pan = c.createPanner(); P.pan.panningModel = 'HRTF'; P.pan.distanceModel = 'linear'; P.pan.refDistance = 1.5; P.pan.maxDistance = 24; P.pan.rolloffFactor = 1;
+        P.pan = c.createPanner(); P.pan.panningModel = 'equalpower'; P.pan.distanceModel = 'linear'; P.pan.refDistance = 1.5; P.pan.maxDistance = 24; P.pan.rolloffFactor = 1;
         P.gain = c.createGain(); P.gain.gain.value = 1.4;
         P.src.connect(P.pan); P.pan.connect(P.gain); P.gain.connect(c.destination);
       }
@@ -10110,6 +10116,7 @@ window.PX_LOAD = (function () {
 
     // ---- getting here and leaving
     const spawn = new V3(X(32), 0, Z(32));
+    const safe = new V3(); let haveSafe = false;                                  // the last place inside the map (see update)
     let inP = false, tp = false, under = false;
     const SV = { fog: 0, bg: 0, dens: 0 };
     function arrive() {
@@ -10121,7 +10128,7 @@ window.PX_LOAD = (function () {
     function enterNow() {
       if (inP) return;
       SV.fog = fog.color.getHex(); SV.bg = scene.background.getHex(); SV.dens = fog.density;
-      look(LOOK.fog, LOOK.dens); listIn(); root.visible = true; inP = true; under = false;
+      look(LOOK.fog, LOOK.dens); listIn(); root.visible = true; inP = true; under = false; haveSafe = false;
       arrive();
     }
     function restoreLook() { fog.color.setHex(SV.fog); scene.background.setHex(SV.bg); fog.density = SV.dens; }
@@ -10184,6 +10191,15 @@ window.PX_LOAD = (function () {
         }
         if (!inP) return;
         for (let i = 0; i < lights.length; i++) lights[i].uniforms.uT.value = t;
+        {                                                        // a net under the walls: a hard punch (or a long frame) can carry you through a thin wall, and outside the building there is nothing to stand on. Out of the map or far under the floor: back to the last place that was inside.
+          const px = rig.position.x, pz = rig.position.z, py = rig.position.y + floorY;
+          const inside = px > PX0 + 0.3 && px < PX0 + SZ - 0.3 && pz > PZ0 + 0.3 && pz < PZ0 + SZ - 0.3 && py > -(PDP + 1.5);
+          if (inside || Elevator.carrying) { if (inside && py < ARR + 1) { safe.set(px, rig.position.y, pz); haveSafe = true; } }
+          else if (haveSafe) {
+            rig.position.copy(safe); vel.set(0, 0, 0);
+            hands.forEach(function (h) { h.has = false; });
+          } else if (Hall.inRound()) { Hall.rescue(); return; }
+        }
         headLocal(headL);
         const hx = rig.position.x + headL.x, hy = rig.position.y + headL.y, hz = rig.position.z + headL.z;
         let wet = false;
@@ -12808,10 +12824,11 @@ function makeVote(env) {
         if (left > 0) left = Math.max(0, left - dt);
         const on = left > 0 && rageT > 0 && isWdg();
         let n = 0; const gs = [];
-        if (on) {
-          list.length = 0; MP.Avatars.targets(list); Bots.targets(list);
-          const tm = performance.now() / 1000, fade = Math.min(1, left / 1.0);
+        if (on || Mon.mon) {                                            // (a hunting wendigo sees everybody; any monster sees the survivors that were pinged for standing still)
+          list.length = 0; MP.Avatars.targets(list); if (on) Bots.targets(list);
+          const tm = performance.now() / 1000, fade = on ? Math.min(1, left / 1.0) : 1;
           for (let i = 0; i < list.length; i++) {
+            if (!on && !(list[i].av && list[i].av.png)) continue;
             const m = mark(n++), h = list[i].head, ph = (tm * 1.6 + i * 0.37) % 1;
             m.position.set(h.x, h.y + 0.32, h.z); m.visible = true;
             m.scale.setScalar(0.07 * (1 + 0.5 * ph)); m.material.opacity = fade * (1 - 0.6 * ph);
@@ -12825,6 +12842,27 @@ function makeVote(env) {
       },
       painted: function () { return painted.length; },
       count: function () { let c = 0; marks.forEach(function (m) { if (m.visible) c++; }); return c; }
+    };
+  })();
+  // STANDING STILL GETS YOU PINGED: a survivor in a round who has not moved (about half a metre) for 20 s is pinged for 5 s: monsters see it through the walls, as in the wendigo's hunt.
+  // Others learn it from bit 22 (4194304) of the pose flags. Standing still counts again from zero when the ping is over; moving at any time starts the 20 s again.
+  const StillPing = (function () {
+    const STILL = 20, PING = 5, MOVE = 0.5;
+    let still = 0, ping = 0, ax = 0, ay = 0, az = 0, have = false;
+    return {
+      STILL: STILL, PING: PING, force: false,
+      active: function () { return ping > 0; },
+      timer: function () { return still; },
+      code: function () { return ping > 0 ? 4194304 : 0; },
+      tick: function (dt) {
+        if (ping > 0) ping = Math.max(0, ping - dt);
+        const live = (this.force || Hall.inRound()) && !Mon.mon && !Rag.state;                                  // a survivor in a round who is up (not knocked out or dead)
+        if (!live) { still = 0; ping = 0; have = false; return; }
+        const p = rig.position;
+        if (!have || Math.abs(p.x - ax) > MOVE || Math.abs(p.z - az) > MOVE || Math.abs(p.y - ay) > MOVE) { ax = p.x; ay = p.y; az = p.z; have = true; if (still > 0) still = 0; return; }
+        if (dt > 0 && dt < 1) still += dt;
+        if (still >= STILL) { still = -PING; ping = PING; }                                                      // (the next ping needs 20 s of standing still after this one is over)
+      }
     };
   })();
   // THE WENDIGO EATS A BODY: holding a fox, the ability makes the wendigo look exactly like it (its colour, cat or fox, cane, hat and name tag, for everyone);
@@ -13048,6 +13086,7 @@ function makeVote(env) {
     if (rageT > 0) { rageT = Math.max(0, rageT - dt); if (rageT <= 0) rageCool = RAGE.cool; }
     else if (rageCool > 0) rageCool = Math.max(0, rageCool - dt);
     Hunter.tick(dt);
+    StillPing.tick(dt);
     const psx = Possess.active();                                                                  // a wendigo wearing a body: the button bursts out of it
     if (yDown && !rageHeld && psx) Possess.burst(yHand);
     else if (yDown && !rageHeld && Mon.mon && isWdg() && !Hold.active && !Rag.state && Possess.canStart()) Possess.start(yHand);       // holding a fox: the button becomes it
@@ -14168,7 +14207,7 @@ function makeVote(env) {
     (function walk(o) { let lit = false; o.traverse(function (q) { if (q.isLight) lit = true; }); if (!lit) LOBBYSIDE.push(o); else o.children.forEach(walk); })(g);
   });
   // test hook: only with ?debug in the address
-  try { if (/[?&]debug\b/.test(location.search)) window.__protex = { setAb: function (a, b) { abilityT = a; abilityCool = b; }, Survivors: Survivors, Monsters: Monsters, Stalker: Stalker, Phantom: Phantom, MedkitBling: MedkitBling, Cosmetics: Cosmetics, CaneBling: CaneBling, Hall: Hall, HatBling: HatBling, Quests: Quests, Possess: Possess, stats: function () { return { spd: spdM(), thr: thrM(), pun: punM(), arm: armM(), reach: reach, rageT: rageT, rageCool: rageCool, dur: rageDur(), speed: curSpeed() }; }, Hunter: Hunter, Wendigo: Wendigo, wdgHeadG: wdgHeadG, wdgBodyG: wdgBodyG, LOBBYSIDE: LOBBYSIDE, HALLV: HALLV, HALLDOOR: HALLDOOR, makeVote: makeVote, Limp: Limp, Rage: { t: function () { return rageT; }, cool: function () { return rageCool; }, m: rageM, set: function (a, b) { rageT = a; rageCool = b; } }, renderer: renderer, FoxLook: FoxLook, MP: MP, hands: hands, rig: rig, camera: camera, scene: scene, THREE: THREE, headL: headL, Desk: Desk, DeskMode: DeskMode, Mon: Mon, Elevator: Elevator, Backrooms: Backrooms, overlay: abilityOverlay, Grab: Grab, Bots: Bots, Hold: Hold, Rag: Rag, Punch: Punch, Prefs: Prefs, Grade: Grade, fog: fog, Ambience: Ambience, Steps: Steps, Gore: Gore, Rip: Rip, Carry: Carry, Headlight: Headlight, Lamp: Lamp, synth: { thud: synthThud, thump: synthThump, shriek: synthShriek, gore: synthGore, scream: synthScream }, VRMenu: VRMenu, Settings: Settings, LIFT: LIFT, BR_Y: BR_Y, BR_OX: BR_OX, Poolrooms: Poolrooms, goBR: function () { const E = Elevator; E.at = 'br'; E.dest = 'br'; E.state = 'idle'; E.ox = BR_OX; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'br' ? 1 : 0; rig.position.set(LIFT.back + 1.4 + BR_OX, 0, LIFT.z); vel.set(0, 0, 0); Backrooms.enter(); }, leaveBR: function () { const E = Elevator; Backrooms.leave(); E.at = 'lobby'; E.dest = 'lobby'; E.state = 'idle'; E.ox = 0; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'lobby' ? 1 : 0; rig.position.set(LIFT.back + 1.4, 0, LIFT.z); vel.set(0, 0, 0); }, solids: solids, ab: function () { return [abilityT, abilityCool]; } }; } catch (e) { /* ignore */ }
+  try { if (/[?&]debug\b/.test(location.search)) window.__protex = { setAb: function (a, b) { abilityT = a; abilityCool = b; }, Survivors: Survivors, Monsters: Monsters, Stalker: Stalker, Phantom: Phantom, MedkitBling: MedkitBling, StillPing: StillPing, Hunter: Hunter, Cosmetics: Cosmetics, CaneBling: CaneBling, Hall: Hall, HatBling: HatBling, Quests: Quests, Possess: Possess, stats: function () { return { spd: spdM(), thr: thrM(), pun: punM(), arm: armM(), reach: reach, rageT: rageT, rageCool: rageCool, dur: rageDur(), speed: curSpeed() }; }, Hunter: Hunter, Wendigo: Wendigo, wdgHeadG: wdgHeadG, wdgBodyG: wdgBodyG, LOBBYSIDE: LOBBYSIDE, HALLV: HALLV, HALLDOOR: HALLDOOR, makeVote: makeVote, Limp: Limp, Rage: { t: function () { return rageT; }, cool: function () { return rageCool; }, m: rageM, set: function (a, b) { rageT = a; rageCool = b; } }, renderer: renderer, FoxLook: FoxLook, MP: MP, hands: hands, rig: rig, camera: camera, scene: scene, THREE: THREE, headL: headL, Desk: Desk, DeskMode: DeskMode, Mon: Mon, Elevator: Elevator, Backrooms: Backrooms, overlay: abilityOverlay, Grab: Grab, Bots: Bots, Hold: Hold, Rag: Rag, Punch: Punch, Prefs: Prefs, Grade: Grade, fog: fog, Ambience: Ambience, Steps: Steps, Gore: Gore, Rip: Rip, Carry: Carry, Headlight: Headlight, Lamp: Lamp, synth: { thud: synthThud, thump: synthThump, shriek: synthShriek, gore: synthGore, scream: synthScream }, VRMenu: VRMenu, Settings: Settings, LIFT: LIFT, BR_Y: BR_Y, BR_OX: BR_OX, Poolrooms: Poolrooms, goBR: function () { const E = Elevator; E.at = 'br'; E.dest = 'br'; E.state = 'idle'; E.ox = BR_OX; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'br' ? 1 : 0; rig.position.set(LIFT.back + 1.4 + BR_OX, 0, LIFT.z); vel.set(0, 0, 0); Backrooms.enter(); }, leaveBR: function () { const E = Elevator; Backrooms.leave(); E.at = 'lobby'; E.dest = 'lobby'; E.state = 'idle'; E.ox = 0; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'lobby' ? 1 : 0; rig.position.set(LIFT.back + 1.4, 0, LIFT.z); vel.set(0, 0, 0); }, solids: solids, ab: function () { return [abilityT, abilityCool]; } }; } catch (e) { /* ignore */ }
   renderer.setAnimationLoop(function (now) {
     const dt = last ? Math.min((now - last) / 1000, 1 / 30) : 1 / 60;
     last = now;
