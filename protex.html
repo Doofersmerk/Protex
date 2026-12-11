@@ -137,6 +137,12 @@ body.showform .mp { display: block; }
 #goVR { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 90; padding: 0.9em 2.2em; font: 700 1.6rem/1 var(--font-display, sans-serif); letter-spacing: 0.25em; text-transform: uppercase; color: #0a0c0d; background: #f2c200; border: 0; border-radius: 6px; cursor: pointer; box-shadow: 0 0 0 4px rgba(0,0,0,0.5), 0 8px 30px rgba(0,0,0,0.6); }
 #goVR[hidden] { display: none; }
 #deskKeys { position: absolute; left: 0; right: 0; bottom: max(12px, env(safe-area-inset-bottom, 0px)); text-align: center; color: var(--dim); font-size: 0.8rem; text-shadow: 0 1px 3px #000; padding: 0 12px; }
+#payGo { position: fixed; inset: 0; z-index: 95; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.2em; padding: 16px; box-sizing: border-box; text-align: center; background: rgba(5, 7, 7, 0.88); font-family: var(--font-display, sans-serif); text-transform: uppercase; letter-spacing: 0.14em; color: #eee; }
+#payGo[hidden] { display: none; }
+#payGo .pgh { font-size: 1.1rem; opacity: 0.8; }
+#payGo .pgb { display: block; padding: 0.9em 2.2em; font: 700 2rem/1 var(--font-display, sans-serif); letter-spacing: 0.25em; text-decoration: none; color: #0a0c0d; background: #39d46a; border-radius: 6px; box-shadow: 0 0 0 4px rgba(0,0,0,0.5), 0 8px 30px rgba(0,0,0,0.6); }
+#payGo .pgt { font-size: 1rem; color: #e0b52a; text-transform: none; letter-spacing: 0.04em; word-break: break-all; }
+#payGo .pgc { padding: 0.6em 1.6em; font: 700 1rem/1 var(--font-display, sans-serif); letter-spacing: 0.2em; color: #eee; background: transparent; border: 1px solid #888; border-radius: 6px; cursor: pointer; }
 #deskPause { position: fixed; inset: 0; z-index: 6; display: grid; place-items: center; background: rgba(5, 7, 7, 0.72); }
 #deskPause .pbox { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 8px 28px 22px; text-align: center; }
 #deskPause h2 { margin: 12px 0 0; font-family: var(--font-display); font-size: 2.4rem; letter-spacing: 0.2em; text-transform: uppercase; color: var(--hazard); }
@@ -4379,7 +4385,7 @@ window.PX_LOAD = (function () {
     }
     function payList(k) { try { const a = JSON.parse(localStorage.getItem(k) || '[]'); return Array.isArray(a) ? a.filter(function (c) { return /^[A-Z0-9]{6}$/.test(c); }) : []; } catch (e) { return []; } }
     function payStore(k, a) { try { localStorage.setItem(k, JSON.stringify(a.slice(-40))); } catch (e) { /* no storage */ } }
-    function payForget(code) { payStore('protex_pay', payList('protex_pay').filter(function (c) { return c !== code; })); if (vend.pay && vend.pay.code === code) vend.pay = null; }
+    function payForget(code) { payStore('protex_pay', payList('protex_pay').filter(function (c) { return c !== code; })); if (vend.pay && vend.pay.code === code) { vend.pay = null; payGo.hide(); } }
     function payCheck(code) {
       const q = '?code=' + code + '&dev=' + payDev();
       return fetch('/pay/status' + q, { cache: 'no-store' }).then(function (r) { if (r.status === 404) { payForget(code); return null; } return r.ok ? r.json() : null; }).then(function (j) {
@@ -4396,15 +4402,38 @@ window.PX_LOAD = (function () {
     setTimeout(function () { payList('protex_pay').forEach(payCheck); }, 2500);                                  // (an order left open: collected as soon as the game is back, for example after paying in the browser)
     document.addEventListener('visibilitychange', function () { if (!document.hidden) payList('protex_pay').forEach(payCheck); });
     setInterval(function () { const l = payList('protex_pay'); if (!l.length || (!vend.pay && (payCheck.t = (payCheck.t || 0) + 1) % 5)) return; l.forEach(payCheck); }, 4000);      // (every 4 s while paying, every 20 s for an order left open)
-    // Open the payment page. A new page is tried first; when the headset's browser does not give one (it blocks pages opened from inside VR), VR is ended and THIS page goes there instead:
-    // the order is saved on the device, so when the player comes back to the game the chips are collected (see the check at the bottom).
+    // Open the payment page. The headset's browser can open a new page quietly behind the game (and gives no hint of it), so no new page is used: VR is ended and THIS page goes to the payment page.
+    // A big PAY NOW button is also put on the page itself, so if the jump is ever blocked the player can still tap it once out of VR.
+    // The order is saved on the device, so when the player comes back to the game the chips are collected (see the check above).
+    const payGo = (function () {
+      let el = null, a = null, t = null;
+      function make() {
+        el = document.createElement('div'); el.id = 'payGo'; el.hidden = true;
+        const h = document.createElement('div'); h.className = 'pgh'; h.textContent = 'PAYMENT PAGE';
+        a = document.createElement('a'); a.className = 'pgb'; a.target = '_self'; a.rel = 'noopener'; a.textContent = 'PAY NOW';
+        t = document.createElement('div'); t.className = 'pgt';
+        const c = document.createElement('button'); c.type = 'button'; c.className = 'pgc'; c.textContent = 'CLOSE';
+        c.addEventListener('click', function () { el.hidden = true; });
+        el.appendChild(h); el.appendChild(a); el.appendChild(t); el.appendChild(c); document.body.appendChild(el);
+      }
+      return {
+        show: function (url) { if (!el) make(); a.href = url; t.textContent = url.replace(/^https?:\/\//, ''); el.hidden = false; },
+        hide: function () { if (el) el.hidden = true; }
+      };
+    })();
     function payOpen(url) {
-      let w = null;
-      try { w = window.open(url, '_blank'); } catch (e) { w = null; }
-      if (w) return;
-      vend.msg = 'OPENING PAYMENT PAGE...';
-      try { const xs = renderer.xr.getSession(); if (xs) xs.end(); } catch (e) { /* not in VR */ }
-      setTimeout(function () { location.href = url; }, 700);
+      vend.msg = 'TAKING YOU TO THE PAYMENT PAGE...';                                // (said on the ATM first, so VR does not end without a word)
+      payGo.show(url);
+      let sent = false;
+      const go = function () { if (sent) return; sent = true; location.href = url; };
+      let xs = null;
+      try { xs = renderer.xr.getSession(); } catch (e) { xs = null; }
+      if (!xs) { setTimeout(go, 300); return; }                                   // (not in VR: go straight there)
+      setTimeout(function () {                                                      // (a moment later VR is ended, and the page goes once VR has really ended)
+        try { xs.addEventListener('end', function () { setTimeout(go, 200); }); } catch (e) { /* no events */ }
+        try { const r = xs.end(); if (r && r.catch) r.catch(function () { /* the timer below still goes */ }); } catch (e) { setTimeout(go, 300); }
+      }, 1500);
+      setTimeout(go, 4000);                                                         // (if VR is slow to end, go anyway)
     }
     function payStart(i) {
       if (vend.busy || vend.pay) return;
@@ -4473,7 +4502,7 @@ window.PX_LOAD = (function () {
     }
     vend.press = function (id) {
       if (id === 'vtab0' || id === 'vtab1') { vend.tab = +id[4]; vend.msg = ''; }
-      else if (id === 'vpayback') { vend.pay = null; vend.msg = ''; }
+      else if (id === 'vpayback') { vend.pay = null; vend.msg = ''; payGo.hide(); }
       else if (id.indexOf('vpack') === 0) payStart(+id[5]);                             // (no Neurochips are given until the server says a real payment has gone through)
       else {
         const pm = BUY[+id[4]];

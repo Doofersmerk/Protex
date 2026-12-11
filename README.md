@@ -722,3 +722,10 @@ Everybody in a KILL THE NPCS round now sees the same NPCs in the same places.
 ## The default monster's body in the colour of its face (v148)
 - The ribcage and the scales are gone (they replace what v147 added). The monster's **body, neck, arms and paws are one skin, the same charred dark leather as its face**, made of the face's own material so the colours match exactly. The pale chest patch is gone. The skin was made a plain dark charcoal (it was a little reddish and read as purple).
 - Only for the default monster, yours and the one others see. The fox, the stalker and the wendigo get their own look back exactly as before (tested through each form and back).
+
+## The ATM takes you to the payment page (v149)
+- Buying Neurochips opened the payment page in a new browser page, which the headset can open quietly behind the game, so nothing showed and VR was just ended. The new page is no longer used.
+- Now the ATM says **TAKING YOU TO THE PAYMENT PAGE...** for a moment, then ends VR, and as soon as VR has really ended **this page goes to the payment page** (if VR is slow to end it goes anyway after a few seconds; outside VR it goes straight away).
+- A big green **PAY NOW** button with the link written under it is also put on the page itself. If the jump is ever blocked, it is there when VR ends; tap it to go to the payment page. It goes away on its own once the payment is collected or the order is closed, and has a CLOSE button.
+- The order is still saved on the device, so when you come back to the game the Neurochips are collected as before (the payment page has its BACK TO THE GAME link).
+- Tested in a browser with a stand-in for VR (the page goes after VR ends, goes anyway if VR never reports the end, and still goes if VR throws errors). Not tested on a headset.
