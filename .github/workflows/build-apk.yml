@@ -129,6 +129,28 @@ jobs:
             sed -i -E 's/minSdkVersion[ =]+[0-9]+/minSdkVersion 23/' "$f"
           done
           grep -n "targetSdk\|minSdk" app/build.gradle || true
+      - name: Declare the microphone (so it shows in the Quest's settings for the app)
+        working-directory: twa
+        run: |
+          M=$(find . -name AndroidManifest.xml -path '*src/main*' | head -1)
+          echo "manifest: $M"
+          [ -n "$M" ] || { echo "::error::AndroidManifest.xml not found"; exit 1; }
+          python3 - "$M" <<'PY'
+          import re, sys
+          p = sys.argv[1]
+          s = open(p, encoding='utf-8').read()
+          add = ''
+          if 'android.permission.RECORD_AUDIO' not in s:
+              add += '    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n'
+          if 'android.hardware.microphone' not in s:
+              add += '    <uses-feature android:name="android.hardware.microphone" android:required="false" />\n'
+          if add:
+              s, n = re.subn(r'[ \t]*<application\b', lambda m: add + m.group(0), s, count=1)
+              if n != 1:
+                  sys.exit('no <application> tag found in ' + p)
+              open(p, 'w', encoding='utf-8').write(s)
+          PY
+          grep -n "uses-permission\|uses-feature" "$M"
       - name: Build and sign
         working-directory: twa
         env:

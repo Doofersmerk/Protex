@@ -745,3 +745,10 @@ Everybody in a KILL THE NPCS round now sees the same NPCs in the same places.
 - Storage is counted as allowed when the game can really save (the browser's "keep this data for good" request is also made, but its answer does not block the game, since the browser decides that one by itself).
 - The test address (`?debug`) skips the screen, unless `&gate` is added.
 - Tested in a browser with stand-ins for the permissions: already allowed (no screen), first visit (ALLOW then CONTINUE), microphone blocked then allowed, storage blocked then allowed, test address skipping. Not tested on a headset.
+
+## The Quest app now declares the microphone (v152)
+- The Quest app (built by `.github/workflows/build-apk.yml`) listed no permissions at all, so the Quest's own settings for the app (hold the game in the library, then Settings) had no **Microphone** switch to turn on, and the voice chat could not be allowed there.
+- The build now has a step, "Declare the microphone", that adds the microphone permission (`RECORD_AUDIO`, plus a "microphone not required" feature line so the app can still be installed without one) to the generated Android manifest before the app is built and signed. It checks first, so running it twice adds nothing twice.
+- It only takes effect in a **new APK**: run "Build Quest APK" again (use the `test` branch, raise the version number by 1) and install or upload that build. The game page itself did not change.
+- Meta reviews the microphone permission for store releases (voice chat is a permitted use). Storage has no switch of its own: the game saves inside its own web storage, which needs no Android permission.
+- Not checked on a headset: whether the switch shows up and whether the browser then lets the game use the microphone.
