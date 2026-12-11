@@ -4364,37 +4364,61 @@ window.PX_LOAD = (function () {
       for (let y = 0; y < h; y += 4) x.fillRect(0, y, w, 1);
     }
     const vendT = c.makeTex(1024, 610, function () {}, { dynamic: true });
-    const vend = { regions: [], flash: '', flashAt: 0, msg: '', W: 0.4, H: 0.4 * 305 / 512 };          // (the ATM's screen: what you hold, and two buttons to buy PEPPERMINTS)
+    const vend = { regions: [], flash: '', flashAt: 0, msg: '', tab: 0, W: 0.4, H: 0.4 * 305 / 512 };          // (the ATM's screen: two tabs, EXCHANGE (what you hold, and two buttons to buy PEPPERMINTS) and BUY (Neurochips for real money))
     const BUY = [['CORE SHARD', 1, 'shards', 5], ['NEUROCHIPS', 50, 'chips', 10]];                       // [what pays, price, wallet key, peppermints you get]
+    const PACKS = [['140', '2.99', ''], ['350', '5.99', ''], ['710', '9.99', ''], ['1350', '14.99', 'BEST OFFER!']];      // [Neurochips, price in dollars, a tag]
     function drawVend(t) {
       const x = vendT.ctx, w = 512, h = 305;
       x.setTransform(2, 0, 0, 2, 0, 0);
       x.fillStyle = '#04110a'; x.fillRect(0, 0, w, h);
       vend.regions = []; x.textBaseline = 'middle';
-      x.fillStyle = '#39d46a'; x.fillRect(8, 8, 496, 38);
-      x.fillStyle = '#04110a'; x.font = '700 21px ' + FONT_M; x.textAlign = 'center'; x.fillText(vend.msg || 'ATM', 256, 28);
-      [['NEUROCHIPS', WAL.chips], ['CORE SHARDS', WAL.shards], ['PEPPERMINTS', WAL.pep]].forEach(function (r, i) {
-        const y0 = 54 + i * 34;
-        x.fillStyle = '#06200f'; x.fillRect(8, y0, 496, 30);
-        x.strokeStyle = '#39d46a'; x.lineWidth = 1.5; x.strokeRect(9, y0 + 1, 494, 28);
-        x.fillStyle = '#39d46a'; x.font = '700 16px ' + FONT_M; x.textAlign = 'left'; x.fillText(r[0], 18, y0 + 16);
-        x.textAlign = 'right'; x.fillText(String(r[1]), 494, y0 + 16);
+      [['EXCHANGE', 'vtab0'], ['BUY NEUROCHIPS', 'vtab1']].forEach(function (tb, i) {
+        const x0 = 8 + i * 250, on = vend.tab === i, hot = vend.flash === tb[1] && performance.now() - vend.flashAt < 220;
+        x.fillStyle = hot ? '#d8ffe4' : (on ? '#39d46a' : '#06200f'); x.fillRect(x0, 6, 246, 28);
+        x.strokeStyle = '#39d46a'; x.lineWidth = 2; x.strokeRect(x0 + 1, 7, 244, 26);
+        x.fillStyle = (on || hot) ? '#04110a' : '#39d46a'; x.font = '700 15px ' + FONT_M; x.textAlign = 'center'; x.fillText(tb[0], x0 + 123, 21);
+        vend.regions.push({ id: tb[1], x: x0, y: 6, w: 246, h: 28 });
       });
-      BUY.forEach(function (pm, i) {
-        const y0 = 166 + i * 64, id = 'vbuy' + i, hot = vend.flash === id && performance.now() - vend.flashAt < 220;
-        x.fillStyle = hot ? '#d8ffe4' : '#39d46a'; x.fillRect(8, y0, 496, 56);
-        x.fillStyle = '#04110a'; x.font = '700 21px ' + FONT_M; x.textAlign = 'center';
-        x.fillText('BUY ' + pm[3] + ' PEPPERMINT' + (pm[3] > 1 ? 'S' : '') + ' FOR ' + pm[1] + ' ' + pm[0], 256, y0 + 29);
-        vend.regions.push({ id: id, x: 8, y: y0, w: 496, h: 56 });
-      });
+      x.fillStyle = '#39d46a'; x.fillRect(8, 38, 496, 24);
+      x.fillStyle = '#04110a'; x.font = '700 16px ' + FONT_M; x.textAlign = 'center'; x.fillText(vend.msg || (vend.tab ? 'PAY WITH REAL MONEY' : 'ATM'), 256, 51);
+      if (!vend.tab) {
+        [['NEUROCHIPS', WAL.chips], ['CORE SHARDS', WAL.shards], ['PEPPERMINTS', WAL.pep]].forEach(function (r, i) {
+          const y0 = 68 + i * 30;
+          x.fillStyle = '#06200f'; x.fillRect(8, y0, 496, 26);
+          x.strokeStyle = '#39d46a'; x.lineWidth = 1.5; x.strokeRect(9, y0 + 1, 494, 24);
+          x.fillStyle = '#39d46a'; x.font = '700 15px ' + FONT_M; x.textAlign = 'left'; x.fillText(r[0], 18, y0 + 14);
+          x.textAlign = 'right'; x.fillText(String(r[1]), 494, y0 + 14);
+        });
+        BUY.forEach(function (pm, i) {
+          const y0 = 162 + i * 66, id = 'vbuy' + i, hot = vend.flash === id && performance.now() - vend.flashAt < 220;
+          x.fillStyle = hot ? '#d8ffe4' : '#39d46a'; x.fillRect(8, y0, 496, 60);
+          x.fillStyle = '#04110a'; x.font = '700 21px ' + FONT_M; x.textAlign = 'center';
+          x.fillText('BUY ' + pm[3] + ' PEPPERMINT' + (pm[3] > 1 ? 'S' : '') + ' FOR ' + pm[1] + ' ' + pm[0], 256, y0 + 31);
+          vend.regions.push({ id: id, x: 8, y: y0, w: 496, h: 60 });
+        });
+      } else {
+        PACKS.forEach(function (pk, i) {
+          const y0 = 68 + i * 55, id = 'vpack' + i, hot = vend.flash === id && performance.now() - vend.flashAt < 220, tag = pk[2];
+          x.fillStyle = hot ? '#d8ffe4' : (tag ? '#e0b52a' : '#39d46a'); x.fillRect(8, y0, 496, 50);
+          x.fillStyle = '#04110a'; x.font = '700 21px ' + FONT_M; x.textBaseline = 'middle';
+          x.textAlign = 'left'; x.fillText(pk[0] + ' NEUROCHIPS', 20, tag ? y0 + 17 : y0 + 26);
+          x.textAlign = 'right'; x.fillText('$' + pk[1], 492, tag ? y0 + 17 : y0 + 26);
+          if (tag) { x.textAlign = 'left'; x.fillStyle = '#5a1200'; x.font = '700 15px ' + FONT_M; x.fillText(tag, 20, y0 + 38); }
+          vend.regions.push({ id: id, x: 8, y: y0, w: 496, h: 50 });
+        });
+      }
       x.fillStyle = 'rgba(0,0,0,0.18)';
       for (let y = 0; y < h; y += 4) x.fillRect(0, y, w, 1);
       vendT.tex.needsUpdate = true;
     }
     vend.press = function (id) {
-      const pm = BUY[+id[4]];
-      if (pm) {
-        if (WAL[pm[2]] >= pm[1]) { WAL[pm[2]] -= pm[1]; WAL.pep += pm[3]; vend.msg = 'DISPENSED'; saveWal(); } else vend.msg = 'NOT ENOUGH ' + (pm[1] > 1 ? pm[0] : pm[0] + 'S');
+      if (id === 'vtab0' || id === 'vtab1') { vend.tab = +id[4]; vend.msg = ''; }
+      else if (id.indexOf('vpack') === 0) vend.msg = 'PAYMENTS NOT SET UP YET';         // (no Neurochips are given until a real payment has gone through)
+      else {
+        const pm = BUY[+id[4]];
+        if (pm) {
+          if (WAL[pm[2]] >= pm[1]) { WAL[pm[2]] -= pm[1]; WAL.pep += pm[3]; vend.msg = 'DISPENSED'; saveWal(); } else vend.msg = 'NOT ENOUGH ' + (pm[1] > 1 ? pm[0] : pm[0] + 'S');
+        }
       }
       vend.flash = id; vend.flashAt = performance.now();
       drawVend(performance.now() / 1000);

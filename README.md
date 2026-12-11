@@ -663,3 +663,8 @@ Everybody in a KILL THE NPCS round now sees the same NPCs in the same places.
 ## Krampus costs 200 Peppermints, new ATM rates (v136)
 - **The Krampus skin now costs 200 Peppermints** (it was 10 Core Shards): `PRICE.krampus = { pep: 200 }`. The shop row reads "KRAMPUS  FOR THE STALKER  200 PEPPERMINTS  BUY", and a missing amount says NOT ENOUGH PEPPERMINTS.
 - **The ATM sells Peppermints at new rates:** **5 Peppermints for 1 Core Shard** and **10 Peppermints for 50 Neurochips** (it was 1 for 20 Neurochips and 10 for 1 Core Shard). The two buttons are the `BUY` list next to the ATM screen code. So 200 Peppermints is 40 Core Shards or 1000 Neurochips (or a mix), and the candy cane (20 Peppermints) and the Santa hat (30) are priced in the same Peppermints.
+
+## ATM: BUY NEUROCHIPS tab (v137)
+- The ATM screen now has two tabs at the top: **EXCHANGE** (the wallet and the two Peppermint buttons, as before) and **BUY NEUROCHIPS** ("PAY WITH REAL MONEY").
+- The BUY tab lists four packs (`PACKS`, next to the ATM screen code): **140 Neurochips for $2.99**, **350 for $5.99**, **710 for $9.99** and **1350 for $14.99**, the last one in gold with **BEST OFFER!** under it.
+- **Real payments are not connected yet.** Pressing a pack gives nothing and the screen says **PAYMENTS NOT SET UP YET**; no Neurochips are added and nothing is charged. The packs are the buttons `vpack0` to `vpack3` in `vend.press`, which is where a verified purchase would credit the chips once a payment provider exists.
