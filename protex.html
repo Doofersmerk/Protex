@@ -2446,7 +2446,7 @@ window.PX_LOAD = (function () {
     bCeil.add(0, 5.94, -9.6, 26, 0.12, 0.5, { c: 0x1c2022 }); cs(0, 5.94, -9.6, 26, 0.12, 0.5);
     [-8, 8].forEach(function (x) { bCeil.add(x, 5.95, 3, 1.4, 0.1, 1.4, { c: 0x111314 }); c.solidBox(x, 5.95, 3, 1.4, 0.1, 1.4); });   // vent grilles in the slab
     // pipes hang from the ceiling on rods every few metres
-    const PIPES_X = [[-9.3, 5.0, 0.28, 0x6b3f26], [-9.3, 4.7, 0.18, 0x4a5055], [9.3, 5.0, 0.24, 0x4a5055]];   // along x: [z, y, diameter, colour]
+    const PIPES_X = [[-9.3, 4.7, 0.18, 0x4a5055], [9.3, 5.0, 0.24, 0x4a5055]];   // along x: [z, y, diameter, colour]
     const PIPES_Z = [[-12.1, 5.35, 0.34, 0x6b3f26], [12.1, 4.7, 0.2, 0x4a5055]];                               // along z: [x, y, diameter, colour]
     PIPES_X.forEach(function (p) {
       bPipes.add(0, p[1], p[0], p[2], 26, p[2], { c: p[3], r: [0, 0, Math.PI / 2] });

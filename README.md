@@ -902,3 +902,7 @@ The leaderboard on the east wall of the shop (across from the lift) used to be a
 - The quest banner on the lobby's east wall shows the XP under the Neurochips for each quest (for example `+15 NEUROCHIPS`, `+65 XP`). The Neurochip rewards are unchanged.
 - A quest still pays once a day; doing more of it afterwards pays nothing.
 - Tested in a browser (all three tiers pay the right XP and Neurochips, level-ups give their Core Shard, a finished quest pays nothing twice, picture of the banner; the old quest checks still pass). Not tested on a Quest.
+
+## Pipe taken off the PROTEX sign (v177)
+- The thick orange pipe that ran across the lobby's north wall, in front of the PROTEX sign and the VOTING HALL plate, is gone (its hanger rods and its hitbox went with it). The thinner grey pipe under the sign is still there.
+- Checked with renders from the spawn and from the middle of the lobby: the sign reads clearly. Not tested on a Quest.
