@@ -817,3 +817,9 @@ Everybody in a KILL THE NPCS round now sees the same NPCs in the same places.
 ## The Shy Guy: smaller shoulder balls (v162)
 - The ball at each of the Shy Guy's shoulders is 40% smaller (0.6 of its old size). It only applies while you are the Shy Guy, and others see it the same way. Other forms and the normal monster are unchanged.
 - Tested in a browser (size ratio 0.6, back to normal after switching, Shy Guy checks 27 pass). Not tested on a Quest.
+
+## The Shy Guy's jaw opens down to its neck (v163)
+- When the Shy Guy's ability starts, its **jaw snaps open all the way down to the neck**. The lower jaw is its own part now, hinged under the ears. It gets longer as it opens, and the mouth turns into a long dark throat with the lower teeth hanging at the bottom.
+- **Animations:** the jaw springs open and overshoots a little before it settles. While open it shudders fast, slowly gapes wider and narrower, and the head is thrown back a bit. When the ability ends the jaw closes again and the small mouth is back.
+- Other players see the same jaw movement on your Shy Guy.
+- Tested in a browser (jaw overshoot, open to the neck, keeps moving, closes, plus the Shy Guy checks, 27 pass). Not tested on a Quest.
