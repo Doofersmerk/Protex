@@ -946,3 +946,8 @@ The leaderboard on the east wall of the shop (across from the lift) used to be a
 - Shop prices: **the wendigo now costs 30 Core Shards** (was 25). **The Shy Guy costs 25 Core Shards** (it already did). The stalker is still 15.
 - The **Shy Guy's torso is half as long**: the tapering body that hangs from its shoulders (the hump, the ridge of knobs down its back and the long point where legs would be) is half the length it was; the width, the shoulders, the head and the arms are unchanged. The shoulder blades moved up with it. This is only how it looks; nothing about hitboxes or speed changed.
 - Checked with renders of another player's Shy Guy from the side and a three-quarter view (no page errors). Not tested on a Quest.
+
+## Shy Guy torso no longer looks like a ghost (v185)
+- The torso was a smooth sheet that narrowed to a point, which read as a ghost. It is now a short **skeletal trunk**: hunched shoulders, a deeper ribcage with **six rib ridges** (dark gaps) across the front, a narrow waist, then **a bony pelvis with hip points** and a blunt end. The long curled point is gone. The spine knobs run down the back as before.
+- Still half the length it was before v184. Only how it looks changed; no hitboxes or speeds.
+- Checked with renders from the front, side and three-quarter views; the Shy Guy jaw and paw tests pass. Not tested on a Quest.
