@@ -768,3 +768,10 @@ Everybody in a KILL THE NPCS round now sees the same NPCs in the same places.
 - Other players treat its punches and throws as 2x as well. The wendigo, the stalker and the usual monster are unchanged.
 - Also fixed: a saved choice of the wendigo (or the shy guy) was dropped on the next start, because the wallet was read one monster at a time and the choice was cleared while the later ones were still being read.
 - Tested in a browser with a second player: the shop and inventory (buying, selecting, still selected after a reload), the numbers above, no ability with nobody looking, the looking check (in front, off to the side, behind, too far, a wall in between), no punch until the ability is on, the other player seeing the look and the open mask, and the other monsters unchanged. Not tested on a headset.
+
+## The Shy Guy's new look: a charred lava monster (v155)
+- The robed, masked look of v154 is gone. The Shy Guy is now a **charred, lava-covered monster**: a tall, skinny, hunched body of blackened burnt crust with glowing orange and red cracks running through it like molten lava, no legs and no clothes (the body tapers into one long smooth point instead), long thin arms with long claw-like fingers, a small bald head with deep sunken eyes that glow orange, and a dark cracked mouth with a glowing slit in it. Small embers lift off its body.
+- While its ability is on, the lava runs hotter and brighter, the eyes and the mouth flare, the embers come off faster and the head shakes. Each player's Shy Guy glows by its own ability, and other players see all of it.
+- Nothing about how it plays changed: the same stats, the same Violent Visual ability, the same shop line.
+- The arm length is still the 15% you asked for (the arms look thin and long, but their reach is set by the number, not by the model).
+- Tested in a browser with a second player (the same checks as before, plus the new look appearing and disappearing correctly when switching monsters, and the glow following the ability). Not tested on a headset.

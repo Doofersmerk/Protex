@@ -6951,123 +6951,163 @@ window.PX_LOAD = (function () {
     }
     return { SKIN: SKIN, fillHead: fillHead, fillBody: fillBody, animate: animate, limb: limb, fit: fit, pre: pre, avatar: avatar, neckMat: neckMat, kit: kit };
   })();
-  /* ---- THE SHY GUY: a tall stooped figure in a dusty grey-brown shroud with a pointed cowl, and a cracked porcelain mask for a face: two tiny black eye holes, tear streaks, a long thin stitched mouth.
-     When it is enraged (its ability is on) the mask splits down the middle and it glows ember-red from inside. Only how it looks; the same head and body are used for your own hidden one and for the one other players see. ---- */
+  /* ---- THE SHY GUY: a charred, lava-cracked horror: a tall, skinny, hunched body of blackened burnt crust with glowing orange cracks all over it, no legs (the body tapers into one long smooth point),
+     long thin arms with claws, a small bald head with sunken glowing eyes and a dark cracked mouth, and embers drifting off it. While its ability is on the lava runs hotter and brighter.
+     Only how it looks; each player's shy guy has its own materials (so each glows by its own ability), used for your own hidden head and body and for the one other players see. ---- */
   const ShyLook = (function () {
-    const SPH = new THREE.SphereGeometry(1, 16, 12), CONE = new THREE.ConeGeometry(1, 1, 18, 1), BOX = new THREE.BoxGeometry(1, 1, 1);
-    const MZ = -0.07, MX = 0.03, RX = 0.052, RY = 0.088, RZ = 0.034;                          // the two halves of the mask: centre depth, how far each is from the middle, and its size
-    let KIT = null;
+    const SPH = new THREE.SphereGeometry(1, 16, 12), CONE = new THREE.ConeGeometry(1, 1, 6, 1), BOX = new THREE.BoxGeometry(1, 1, 1);
+    const V = THREE.Vector3;
+    // the spine of the body (from behind the head, over the hump of the back, down to a long curled point) and how wide it is (half-width) at each point
+    const SPINE = [[0, 0.05, 0.06], [0, 0.0, 0.078], [0, -0.07, 0.062], [0, -0.16, 0.03], [0, -0.27, 0.0], [0, -0.4, -0.01], [0, -0.54, 0.0], [0, -0.68, 0.028], [0, -0.8, 0.07]];
+    const WID = [0.03, 0.058, 0.07, 0.066, 0.045, 0.033, 0.024, 0.014, 0.003];
+    let TX = null, CURVE = null;
     function tex(w, h, draw) { const e = makeTex(w, h, draw); e.tex.wrapS = e.tex.wrapT = THREE.RepeatWrapping; return e.tex; }
-    function kit() {
-      if (KIT) return KIT;
-      const clothT = tex(128, 128, function (c, w, h) {                                      // old coarse cloth: a weave, stains and a few mends
-        const r = mkRand(4410);
-        c.fillStyle = '#6d6556'; c.fillRect(0, 0, w, h);
-        for (let i = 0; i < h; i += 4) { c.fillStyle = 'rgba(30,26,20,0.16)'; c.fillRect(0, i, w, 1); }
-        for (let i = 0; i < w; i += 4) { c.fillStyle = 'rgba(30,26,20,0.12)'; c.fillRect(i, 0, 1, h); }
-        for (let i = 0; i < 90; i++) { c.fillStyle = r() < 0.5 ? 'rgba(20,16,12,' + (0.06 + r() * 0.12).toFixed(2) + ')' : 'rgba(150,140,118,' + (0.04 + r() * 0.07).toFixed(2) + ')'; c.beginPath(); c.arc(r() * w, r() * h, 3 + r() * 12, 0, 6.2832); c.fill(); }
-        for (let i = 0; i < 5; i++) { c.fillStyle = 'rgba(70,40,30,' + (0.1 + r() * 0.12).toFixed(2) + ')'; c.fillRect(r() * w, r() * h, 6 + r() * 14, 5 + r() * 9); }
+    function curve() { return CURVE || (CURVE = new THREE.CatmullRomCurve3(SPINE.map(function (p) { return new V(p[0], p[1], p[2]); }))); }
+    function widthAt(u) { const f = Math.min(WID.length - 1.0001, Math.max(0, u * (WID.length - 1))), i = Math.floor(f); return WID[i] + (WID[i + 1] - WID[i]) * (f - i); }
+    // the burnt crust, and the same cracks again as a glow map (the glow map is what is lit orange, so the cracks glow and the crust does not)
+    function textures() {
+      if (TX) return TX;
+      const r0 = mkRand(5521), cracks = [];
+      for (let i = 0; i < 38; i++) {
+        let x = r0() * 256, y = r0() * 256, a = r0() * 6.283; const pts = [[x, y]], n = 5 + Math.floor(r0() * 7);
+        for (let k = 0; k < n; k++) { a += (r0() - 0.5) * 1.6; const l = 8 + r0() * 24; x += Math.cos(a) * l; y += Math.sin(a) * l; pts.push([x, y]); if (r0() < 0.2) cracks.push({ pts: [[x, y], [x + Math.cos(a + 1.2) * 18, y + Math.sin(a + 1.2) * 18]], w: 1 }); }
+        cracks.push({ pts: pts, w: 1.4 + r0() * 2.4 });
+      }
+      function strokeAll(c, style, mul, blur) {
+        c.strokeStyle = style; c.lineCap = 'round'; c.lineJoin = 'round'; c.shadowBlur = blur || 0; c.shadowColor = style;
+        cracks.forEach(function (k) { c.lineWidth = k.w * mul; c.beginPath(); c.moveTo(k.pts[0][0], k.pts[0][1]); for (let i = 1; i < k.pts.length; i++) c.lineTo(k.pts[i][0], k.pts[i][1]); c.stroke(); });
+        c.shadowBlur = 0;
+      }
+      const crust = tex(256, 256, function (c, w, h) {
+        const r = mkRand(5522);
+        c.fillStyle = '#1b1513'; c.fillRect(0, 0, w, h);
+        for (let i = 0; i < 160; i++) { c.fillStyle = r() < 0.5 ? 'rgba(6,4,3,' + (0.12 + r() * 0.25).toFixed(2) + ')' : 'rgba(92,84,78,' + (0.03 + r() * 0.07).toFixed(2) + ')'; c.beginPath(); c.arc(r() * w, r() * h, 4 + r() * 18, 0, 6.2832); c.fill(); }
+        for (let i = 0; i < 90; i++) { let x = r() * w, y = r() * h; c.fillStyle = 'rgba(0,0,0,' + (0.15 + r() * 0.2).toFixed(2) + ')'; c.beginPath(); c.moveTo(x, y); for (let k = 0; k < 5; k++) c.lineTo(x + (r() - 0.5) * 30, y + (r() - 0.5) * 30); c.fill(); }   // flaking plates of burnt skin
+        strokeAll(c, 'rgba(110,26,4,0.9)', 3.4, 0); strokeAll(c, '#ff7a1e', 1.3, 0); strokeAll(c, '#ffd27a', 0.45, 0);                                                                // the cracks: a dark red edge, orange lava, a hot core
       });
-      const maskT = tex(128, 128, function (c, w, h) {                                       // glazed ivory with a fine net of cracks
-        const r = mkRand(4411);
-        c.fillStyle = '#d8d0bd'; c.fillRect(0, 0, w, h);
-        for (let i = 0; i < 70; i++) { c.fillStyle = 'rgba(120,104,80,' + (0.03 + r() * 0.06).toFixed(2) + ')'; c.beginPath(); c.arc(r() * w, r() * h, 3 + r() * 10, 0, 6.2832); c.fill(); }
-        for (let i = 0; i < 26; i++) { let x = r() * w, y = r() * h, a = r() * 6.28; c.strokeStyle = 'rgba(60,46,34,0.55)'; c.lineWidth = 0.6 + r() * 0.6; c.beginPath(); c.moveTo(x, y); for (let k = 0; k < 5; k++) { a += (r() - 0.5) * 1.4; x += Math.cos(a) * (3 + r() * 7); y += Math.sin(a) * (3 + r() * 7); c.lineTo(x, y); } c.stroke(); }
-      });
-      KIT = {
-        cloth: new THREE.MeshLambertMaterial({ map: clothT, color: 0xffffff, emissive: 0x1d1a14, emissiveMap: clothT, side: THREE.DoubleSide }),
-        clothD: new THREE.MeshLambertMaterial({ map: clothT, color: 0x8c8474, emissive: 0x100e0a, emissiveMap: clothT, side: THREE.DoubleSide }),
-        mask: new THREE.MeshLambertMaterial({ map: maskT, color: 0xffffff, emissive: 0x4a463c, emissiveMap: maskT }),
-        skin: new THREE.MeshLambertMaterial({ color: 0xb9ad98, emissive: 0x2a2620 }),
-        void: new THREE.MeshBasicMaterial({ color: 0x030202 }),
-        stain: new THREE.MeshBasicMaterial({ color: 0x2c2118 }),
-        ember: new THREE.MeshBasicMaterial({ color: 0xff3a14, fog: false })
+      const glow = tex(256, 256, function (c, w, h) { c.fillStyle = '#000'; c.fillRect(0, 0, w, h); strokeAll(c, '#ffffff', 1.6, 7); });
+      const dot = (function () { const cv = document.createElement('canvas'); cv.width = cv.height = 32; const c = cv.getContext('2d'), g = c.createRadialGradient(16, 16, 0, 16, 16, 16); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.35, 'rgba(255,255,255,0.7)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 32, 32); return new THREE.CanvasTexture(cv); })();
+      return (TX = { crust: crust, glow: glow, dot: dot });
+    }
+    // one set of materials for one shy guy (its glow follows its own ability)
+    function makeSet() {
+      const T = textures();
+      return {
+        skin: new THREE.MeshLambertMaterial({ map: T.crust, color: 0xffffff, emissive: 0xff5a14, emissiveMap: T.glow }),
+        rock: new THREE.MeshLambertMaterial({ color: 0x171110, emissive: 0x060302 }),
+        eye: new THREE.MeshBasicMaterial({ color: 0xff8a1c, fog: false }),
+        hot: new THREE.MeshBasicMaterial({ color: 0xc83c0a, fog: false }),
+        pts: new THREE.PointsMaterial({ size: 0.065, map: T.dot, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }),
+        ember: null, body: null, r: 0
       };
-      return KIT;
     }
     function put(g, mat, geo, sx, sy, sz, x, y, z, rx, ry, rz) { const m = new THREE.Mesh(geo, mat); m.scale.set(sx, sy, sz); m.position.set(x, y, z); if (rx || ry || rz) m.rotation.set(rx || 0, ry || 0, rz || 0); g.add(m); return m; }
-    // the depth of the front of the mask at (x, y): the half it is on decides
-    function surf(x, y) { const cx = x < 0 ? -MX : MX, q = 1 - Math.pow((x - cx) / RX, 2) - Math.pow(y / RY, 2); return MZ - RZ * Math.sqrt(Math.max(0.02, q)); }
-    function fillHead(g) {
-      const K = kit();
-      put(g, K.cloth, SPH, 0.108, 0.125, 0.125, 0, 0.03, 0.07);                                // the cowl round the back and sides of the head
-      put(g, K.cloth, CONE, 0.088, 0.26, 0.088, 0, 0.21, 0.1, -0.4, 0, 0);                    // its long point, leaning forward
-      const inner = put(g, new THREE.MeshBasicMaterial({ color: 0x030202 }), SPH, 0.08, 0.1, 0.05, 0, 0, -0.03);     // the dark inside of the cowl, behind the mask (it glows red when enraged)
-      const ring = put(g, K.cloth, new THREE.TorusGeometry(1, 0.17, 8, 28), 0.075, 0.102, 0.07, 0, 0, -0.056);   // the rim of the cowl round the face
-      const halves = [], eyes = [], sc = [];
+    // the head: small, bald, a heavy brow over deep sunken sockets with a glowing eye in each, hollow cheeks, a wide dark cracked mouth with a glowing slit in it
+    function fillHead(g, S) {
+      put(g, S.skin, SPH, 0.062, 0.08, 0.085, 0, 0.012, 0.045);                              // the bare skull
+      put(g, S.skin, SPH, 0.042, 0.036, 0.05, 0, -0.05, 0.012);                              // the narrow jaw
+      put(g, S.skin, SPH, 0.017, 0.022, 0.022, 0, -0.082, -0.012);                           // the chin
+      put(g, S.skin, SPH, 0.009, 0.022, 0.014, 0, -0.004, -0.04, -0.15, 0, 0);               // the ridge of the nose, and two dark slits under it
       [-1, 1].forEach(function (s) {
-        const h = new THREE.Group(); h.position.set(s * MX, 0, MZ); g.add(h); halves.push(h);
-        put(h, K.mask, SPH, RX, RY, RZ, 0, 0, 0);                                              // the plate
-        const ex = s * 0.027, ey = 0.022, ez = surf(ex, ey) - MZ;
-        put(h, K.void, SPH, 0.0105, 0.017, 0.01, ex - s * MX, ey, ez);                          // a tiny black eye hole
-        eyes.push(put(h, K.ember, SPH, 0.005, 0.009, 0.004, ex - s * MX, ey, ez - 0.0105));    // (what burns inside it when it is enraged)
-        put(h, K.stain, SPH, 0.0028, 0.034, 0.0035, ex - s * MX + s * 0.002, ey - 0.046, surf(ex, ey - 0.046) - MZ + 0.0005);       // a tear streak
-        const cr = [[s * 0.012, 0.062, 0.035, 0.7 * s], [s * 0.04, -0.02, 0.05, -0.5 * s], [s * 0.03, -0.065, 0.03, 0.2 * s]];
-        cr.forEach(function (k) { put(h, K.stain, BOX, 0.0022, k[2], 0.003, k[0] - s * MX, k[1], surf(k[0], k[1]) - MZ + 0.0008, 0, 0, k[3]); });   // the cracks in the glaze
-        for (let i = 0; i < 4; i++) {                                                          // the stitched mouth: this half of it, and the cross stitches over it
-          const mx = s * (0.004 + i * 0.0075), my = -0.058;
-          put(h, K.void, BOX, 0.0075, 0.0034, 0.005, mx - s * MX + s * 0.0035, my, surf(mx, my) - MZ + 0.001);
-          put(h, K.stain, BOX, 0.0026, 0.017, 0.004, mx - s * MX, my, surf(mx, my) - MZ + 0.0015, 0, 0, 0.25 * (i % 2 ? 1 : -1));
-        }
-        put(h, K.mask, SPH, 0.0075, 0.02, 0.012, s * 0.004 - s * MX, -0.012, surf(s * 0.004, -0.012) - MZ);       // half of the thin ridge of a nose
+        put(g, S.rock, SPH, 0.0165, 0.0135, 0.012, s * 0.025, 0.02, -0.036);                  // the sunken socket
+        put(g, S.skin, SPH, 0.029, 0.011, 0.024, s * 0.026, 0.042, -0.026, 0.3, 0, s * -0.22);  // the heavy brow over it, bent down towards the nose
+        put(g, S.rock, SPH, 0.013, 0.022, 0.014, s * 0.034, -0.016, -0.028, 0, 0, s * 0.3);    // a hollow cheek
+        put(g, S.rock, SPH, 0.0028, 0.0045, 0.003, s * 0.0075, -0.014, -0.0425);            // a nostril
+        put(g, S.skin, SPH, 0.012, 0.03, 0.02, s * 0.058, 0.0, 0.032);                      // the ear ridge
       });
-      const seam = put(g, K.ember, SPH, 0.003, 0.088, 0.02, 0, 0, MZ + 0.004); seam.visible = false;   // the glow in the split
-      eyes.forEach(function (e) { e.visible = false; });
-      g.userData.shy = { halves: halves, eyes: eyes, seam: seam, ring: ring, inner: inner, r: 0 };
+      const eyes = [-1, 1].map(function (s) { return put(g, S.eye, SPH, 0.0105, 0.0075, 0.006, s * 0.025, 0.02, -0.0465); });   // the eyes, burning deep in the sockets
+      put(g, S.rock, SPH, 0.038, 0.0135, 0.011, 0, -0.054, -0.0385);                        // the wide dark mouth
+      const mouth = put(g, S.hot, SPH, 0.031, 0.0045, 0.008, 0, -0.054, -0.044);            // the lava inside it
+      for (let i = 0; i < 9; i++) {                                                          // broken, jagged edges to the mouth
+        const x = -0.032 + i * 0.008, up = i % 2 === 0, len = 0.007 + ((i * 7) % 5) * 0.0022;
+        put(g, S.rock, CONE, 0.0046, len, 0.0046, x, -0.054 + (up ? 0.0085 : -0.0085) - (up ? len / 2 : -len / 2) * 0.0 + (up ? -len / 2 : len / 2), -0.0415, up ? Math.PI : 0, 0, (i - 4) * 0.03);
+      }
+      for (let i = 0; i < 7; i++) { const a = i * 2.4 + 0.4; put(g, S.rock, SPH, 0.011 + (i % 3) * 0.004, 0.007, 0.011, Math.sin(a) * 0.03, 0.065 - (i % 3) * 0.03, 0.04 + Math.cos(a) * 0.045, 0.3, a, 0); }   // lumps of crust on the skull
+      g.userData.shy = { S: S, eyes: eyes, mouth: mouth, r: 0, t: undefined };
     }
-    // a slow bow and sway; when it is enraged the mask splits, the glow comes up and the head shakes
+    // the body: shoulders and a hump, a narrow ribcage, and one long smooth tapering shape instead of legs, in one skin with a ridge of knobs down the back
+    function spineGeo() {
+      const cv = curve(), N = 60, M = 12, pos = [], uv = [], idx = [], X = new V(1, 0, 0), T = new V(), Nn = new V();
+      for (let i = 0; i <= N; i++) {
+        const u = i / N, p = cv.getPoint(u), w = widthAt(u);
+        cv.getTangent(u, T); Nn.crossVectors(X, T).normalize();
+        for (let j = 0; j <= M; j++) { const a = j / M * 6.2832, c = Math.cos(a) * w, s = Math.sin(a) * w * 0.72; pos.push(p.x + c, p.y + Nn.y * s, p.z + Nn.z * s); uv.push(j / M * 2, u * 5); }
+      }
+      for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { const a = i * (M + 1) + j, b = a + M + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+      return g;
+    }
+    function fillBody(g, S) {
+      g.position.set(0, -0.07, 0.03);
+      g.add(new THREE.Mesh(spineGeo(), S.skin));
+      put(g, S.skin, SPH, 0.15, 0.02, 0.034, 0, -0.03, 0.016);                              // the thin shoulder line (the arms hang from its ends)
+      [-1, 1].forEach(function (s) {
+        put(g, S.skin, SPH, 0.019, 0.017, 0.019, s * 0.15, -0.03, 0.0);                        // the shoulder knobs
+        put(g, S.skin, SPH, 0.026, 0.05, 0.012, s * 0.05, -0.09, 0.075, 0.3, 0, s * 0.4);    // the shoulder blades, standing out of the hunched back
+        for (let i = 0; i < 4; i++) put(g, S.rock, BOX, 0.062 - i * 0.007, 0.0045, 0.01, s * 0.0, -0.12 - i * 0.026, -0.04 + i * 0.002, 0.1, 0, s * 0.08 * (i % 2 ? -1 : 1));   // ribs
+      });
+      const cv = curve();
+      for (let i = 0; i < 11; i++) {                                                         // the knobs of the spine
+        const u = 0.06 + i * 0.07, p = cv.getPoint(u), w = widthAt(u);
+        put(g, S.rock, SPH, 0.011 * (1.2 - i * 0.07), 0.011 * (1.2 - i * 0.07), 0.011 * (1.2 - i * 0.07), 0, p.y, p.z + w * 0.72);
+      }
+      // the embers: small sparks that lift off the body, each on its own timing
+      const n = 30, ps = new Float32Array(n * 3), cs = new Float32Array(n * 3), geo = new THREE.BufferGeometry(), r = mkRand(5530), E = [];
+      for (let i = 0; i < n; i++) { const u = 0.02 + r() * 0.78, p = cv.getPoint(u), w = widthAt(u), a = r() * 6.2832; E.push({ x: p.x + Math.cos(a) * w, y: p.y, z: p.z + Math.sin(a) * w * 0.72, dx: (r() - 0.5) * 0.12, dz: (r() - 0.5) * 0.12, sp: 0.22 + r() * 0.3, off: r(), up: 0.18 + r() * 0.22 }); }
+      geo.setAttribute('position', new THREE.BufferAttribute(ps, 3)); geo.setAttribute('color', new THREE.BufferAttribute(cs, 3));
+      const pts = new THREE.Points(geo, S.pts); pts.frustumCulled = false; g.add(pts);
+      S.ember = { pts: pts, E: E, ps: ps, cs: cs }; S.body = g;
+    }
+    function embers(S, t, r) {
+      const em = S.ember; if (!em) return;
+      for (let i = 0; i < em.E.length; i++) {
+        const e = em.E[i], ph = (t * e.sp * (1 + r * 0.8) + e.off) % 1, f = Math.sin(ph * Math.PI) * (0.55 + 0.6 * r);
+        em.ps[i * 3] = e.x + e.dx * ph + Math.sin(t * 3 + i) * 0.006; em.ps[i * 3 + 1] = e.y + e.up * ph * (1 + r * 0.6); em.ps[i * 3 + 2] = e.z + e.dz * ph;
+        em.cs[i * 3] = f; em.cs[i * 3 + 1] = f * (0.55 - 0.35 * ph); em.cs[i * 3 + 2] = f * 0.1;
+      }
+      em.pts.geometry.attributes.position.needsUpdate = true; em.pts.geometry.attributes.color.needsUpdate = true;
+    }
+    // a slow hunched sway; the lava breathes; when it is enraged it burns brighter, the eyes and the mouth flare and the head shakes
     function animate(g, t, seed, raged) {
       const u = g.userData.shy;
       if (!u) return;
-      const dt = Math.min(0.1, Math.max(0, t - (u.t === undefined ? t : u.t))); u.t = t;
-      u.r += ((raged ? 1 : 0) - u.r) * (1 - Math.exp(-dt * 7));                          // (it eases in and out over about half a second, whatever the frame rate)
+      const S = u.S, dt = Math.min(0.1, Math.max(0, t - (u.t === undefined ? t : u.t))); u.t = t;
+      u.r += ((raged ? 1 : 0) - u.r) * (1 - Math.exp(-dt * 4));
       if (u.r < 0.003) u.r = 0;
-      const r = u.r;
-      g.rotation.x = 0.1 + Math.sin(t * 0.9 + seed) * 0.025 + Math.sin(t * 41 + seed) * 0.02 * r;
-      g.rotation.z = Math.sin(t * 0.55 + seed * 2) * 0.035 + Math.sin(t * 37 + seed * 3) * 0.03 * r;
-      g.rotation.y = Math.sin(t * 0.4 + seed * 1.3) * 0.03;
-      const d = 0.034 * r;                                                   // (each half moves out by d; a gap opens once that is more than the plates overlap)
-      u.halves[0].position.x = -MX - d; u.halves[1].position.x = MX + d;
-      const flick = 0.85 + 0.15 * Math.sin(t * 17 + seed) * Math.sin(t * 7.3);
-      u.seam.visible = r > 0.02; u.seam.scale.x = 0.002 + Math.max(0, d - 0.018) + 0.003 * r; u.seam.scale.y = 0.088 * (0.9 + 0.1 * flick);
-      u.inner.material.color.setRGB(0.012 + 0.34 * r * flick, 0.008 + 0.04 * r * flick, 0.008);
-      u.eyes.forEach(function (e) { e.scale.set(0.005 * r * flick * 1.6, 0.009 * r * flick * 1.6, 0.004 * r); e.visible = r > 0.02; });
+      const r = u.r, fl = 0.5 + 0.5 * Math.sin(t * 1.7 + seed) * Math.sin(t * 0.9 + seed * 2), jit = 0.93 + 0.07 * Math.sin(t * 19 + seed) * Math.sin(t * 7.1);
+      const heat = (0.3 + 0.2 * fl + 0.75 * r) * jit;
+      S.skin.emissive.setRGB(Math.min(1.4, heat * 1.05), Math.min(1, heat * 0.4), heat * 0.08);
+      S.eye.color.setRGB(1, 0.5 + 0.35 * r, 0.1 + 0.4 * r); S.hot.color.setRGB(0.55 + 0.45 * r, 0.14 + 0.22 * r, 0.03 + 0.05 * r);
+      u.eyes.forEach(function (e) { const k = 1 + 0.55 * r; e.scale.set(0.0105 * k, 0.0075 * k, 0.006); });
+      u.mouth.scale.set(0.031, 0.0045 + 0.004 * r, 0.008);
+      g.rotation.x = 0.12 + Math.sin(t * 0.7 + seed) * 0.03 + Math.sin(t * 43 + seed) * 0.012 * r;
+      g.rotation.z = Math.sin(t * 0.45 + seed * 2) * 0.05 + Math.sin(t * 37 + seed * 3) * 0.02 * r;
+      g.rotation.y = Math.sin(t * 0.33 + seed * 1.3) * 0.05;
+      embers(S, t, r);
     }
-    // the arms and paws in the shroud's cloth and a pale skin (the arm keeps what it had to put back)
-    function limb(arm, on, hnd) {
+    // the arms: long, thin and charred, in the same cracked skin; the paws too (the arm keeps what it had to put back)
+    function limb(arm, on, hnd, S) {
       const u = arm.userData;
-      if (on && !u.shyOn) {
-        u.shyOn = true; u.shyO = [u.upper.material, u.fore.material, u.shoulder.material, u.elbow.material, u.wrist.material]; const K = kit();
-        u.upper.material = u.fore.material = u.shoulder.material = u.elbow.material = K.cloth;
+      if (on && !u.shyOn && S) {
+        u.shyOn = true; u.shyO = [u.upper.material, u.fore.material, u.shoulder.material, u.elbow.material, u.wrist.material]; u.shyF = u.sf;
+        u.upper.material = u.fore.material = u.wrist.material = u.shoulder.material = u.elbow.material = S.skin;
+        u.sf = 0.52;
         u.shyP = [];
-        if (hnd && hnd.userData.mat) hnd.traverse(function (o) { if (o.isMesh && o.material === hnd.userData.mat) { u.shyP.push(o); o.material = K.skin; } });
-        if (u.wrist.material === u.shyO[4]) u.wrist.material = K.skin;
+        if (hnd && hnd.userData.mat) hnd.traverse(function (o) { if (o.isMesh && o.material === hnd.userData.mat) { u.shyP.push(o); o.material = S.skin; } });
       } else if (!on && u.shyOn) {
-        u.shyOn = false; u.upper.material = u.shyO[0]; u.fore.material = u.shyO[1]; u.shoulder.material = u.shyO[2]; u.elbow.material = u.shyO[3]; u.wrist.material = u.shyO[4];
+        u.shyOn = false; u.upper.material = u.shyO[0]; u.fore.material = u.shyO[1]; u.shoulder.material = u.shyO[2]; u.elbow.material = u.shyO[3]; u.wrist.material = u.shyO[4]; u.sf = u.shyF === undefined ? 1 : u.shyF;
         const pm = hnd && hnd.userData.mat; (u.shyP || []).forEach(function (o) { o.material = pm || o.material; }); u.shyP = [];
       }
     }
-    // the body: a long shroud from the shoulders to near the floor, a stooped hump, a rope belt and a ragged hem
-    function fillBody(g) {
-      const K = kit(), r = mkRand(4412);
-      g.position.set(0, -0.07, 0.03);
-      put(g, K.clothD, new THREE.CylinderGeometry(0.115, 0.215, 0.5, 22, 1, true), 1, 1, 1, 0, -0.3, 0);
-      put(g, K.cloth, SPH, 0.17, 0.06, 0.115, 0, -0.06, 0.01);                                 // the mantle over the shoulders
-      put(g, K.cloth, SPH, 0.1, 0.09, 0.08, 0, -0.08, 0.075);                                  // the stooped hump of the back
-      put(g, K.clothD, new THREE.TorusGeometry(0.165, 0.009, 6, 24), 1, 1, 1, 0, -0.3, 0, Math.PI / 2, 0, 0);   // the rope belt
-      for (let i = 0; i < 14; i++) {
-        const a = i / 14 * 6.2832, len = 0.05 + r() * 0.09, w = 0.05 + r() * 0.03;
-        put(g, K.cloth, BOX, w, len, 0.004, Math.cos(a) * 0.214, -0.55 - len / 2 + 0.01, Math.sin(a) * 0.214, 0, -a + Math.PI / 2, 0.05 * Math.sin(i * 3));
-      }
-    }
-    // another player's avatar: the head and body are made the first time it is the shy guy; the arms get the shroud's sleeves
+    // another player's avatar: the head and body are made the first time it is the shy guy
     function avatar(av, on) {
-      if (on && !av.shyH) { av.shyH = new THREE.Group(); fillHead(av.shyH); av.head.add(av.shyH); av.shyB = new THREE.Group(); fillBody(av.shyB); av.body.add(av.shyB); }
+      if (on && !av.shyH) { av.shyS = makeSet(); av.shyH = new THREE.Group(); fillHead(av.shyH, av.shyS); av.head.add(av.shyH); av.shyB = new THREE.Group(); fillBody(av.shyB, av.shyS); av.body.add(av.shyB); }
       if (av.shyH) { av.shyH.visible = on; av.shyB.visible = on; }
-      if (on) { av.monH.visible = false; av.tbody.visible = false; av.bib.visible = false; av.neck.material = kit().cloth; }
-      av.hs.forEach(function (h) { limb(h.arm, on, h.mesh); });
+      if (on) { av.monH.visible = false; av.tbody.visible = false; av.bib.visible = false; av.neck.material = av.shyS.skin; }
+      av.hs.forEach(function (h) { limb(h.arm, on, h.mesh, av.shyS); });
     }
-    return { fillHead: fillHead, fillBody: fillBody, animate: animate, limb: limb, avatar: avatar, cloth: function () { return kit().cloth; } };
+    return { fillHead: fillHead, fillBody: fillBody, animate: animate, limb: limb, avatar: avatar, makeSet: makeSet, skin: function (S) { return S.skin; } };
   })();
   const headG = new THREE.Group();
   const foxHeadG = new THREE.Group(); fillFoxHead(foxHeadG, shirtMat, Survivors.cssFor('fox')); headG.add(foxHeadG);
@@ -7081,7 +7121,7 @@ window.PX_LOAD = (function () {
   const wdgBodyG = new THREE.Group(); wdgBodyG.visible = false; bodyG.add(wdgBodyG);
   const shyHeadG = new THREE.Group(); shyHeadG.visible = false; headG.add(shyHeadG);
   const shyBodyG = new THREE.Group(); shyBodyG.visible = false; bodyG.add(shyBodyG);
-  let shyBuilt = false;
+  let shyBuilt = false, shyS = null;
   let wdgBuilt = false;
   headG.traverse(function (o) { o.layers.set(HEAD_LAYER); });
   headG.scale.setScalar(1.25);   // head size
@@ -7124,7 +7164,7 @@ window.PX_LOAD = (function () {
       hands.forEach(function (h) { h.mat.color.setHex(0x09090b); h.mat.emissive.setHex(0x040405); });
       neckM.material = shirtMat;
       tailG.visible = false; foxHeadG.visible = false; catHeadG.visible = false; monHeadG.visible = !Monsters.isStalker() && !Monsters.isWendigo() && !Monsters.isShy();
-      hands.forEach(function (h) { setMonFingers(h.mesh, true, Monsters.isWendigo()); });
+      hands.forEach(function (h) { setMonFingers(h.mesh, true, Monsters.isWendigo() || Monsters.isShy()); });
     } else {
       applyBodyColor(CONFIG.bodyColor);
       bibMesh.material = creamMat; neckM.material = creamMat;
@@ -7138,7 +7178,7 @@ window.PX_LOAD = (function () {
     const wdg = Mon.mon && Monsters.isWendigo();                  // the wendigo: a stag skull with antlers, a starved body, long clawed arms
     if (wdg && !wdgBuilt) { wdgBuilt = true; Wendigo.fillHead(wdgHeadG); Wendigo.fillBody(wdgBodyG); wdgHeadG.traverse(function (o) { o.layers.set(HEAD_LAYER); }); }
     const shy = Mon.mon && Monsters.isShy();                      // the shy guy: a tall stooped shroud, a pointed cowl and a cracked porcelain mask
-    if (shy && !shyBuilt) { shyBuilt = true; ShyLook.fillHead(shyHeadG); ShyLook.fillBody(shyBodyG); shyHeadG.traverse(function (o) { o.layers.set(HEAD_LAYER); }); }
+    if (shy && !shyBuilt) { shyBuilt = true; shyS = ShyLook.makeSet(); ShyLook.fillHead(shyHeadG, shyS); ShyLook.fillBody(shyBodyG, shyS); shyHeadG.traverse(function (o) { o.layers.set(HEAD_LAYER); }); }
     shyHeadG.visible = shy; shyBodyG.visible = shy;
     wdgHeadG.visible = wdg; wdgBodyG.visible = wdg; foxBody.body.visible = !stk && !wdg && !shy; bibMesh.visible = !stk && !wdg && !shy;
     hands.forEach(function (h) { MonLook.limb(h.arm, false, h.mesh); ShyLook.limb(h.arm, false, h.mesh); });                          // (the scales come off first, so the other monsters' arms save the plain fur as the one to put back)
@@ -7147,7 +7187,7 @@ window.PX_LOAD = (function () {
     if (!wdg) hands.forEach(function (h) { Wendigo.limb(h.mesh, h.arm, false); });         // (the wendigo's arms are put back before the stalker's are set, and set after it)
     stalkerSync();
     { const dm = Mon.mon && !stk && !wdg && !shy; MonLook.body(foxBody.body, bibMesh, dm); bibMesh.visible = !stk && !wdg && !shy && !dm; if (dm) neckM.material = MonLook.skin(); hands.forEach(function (h) { MonLook.limb(h.arm, dm, h.mesh); }); }      // (the default monster: body, neck, arms and paws in the face's skin, no pale chest patch)
-    if (shy) { hands.forEach(function (h) { ShyLook.limb(h.arm, true, h.mesh); }); neckM.material = ShyLook.cloth(); }
+    if (shy) { hands.forEach(function (h) { ShyLook.limb(h.arm, true, h.mesh, shyS); }); neckM.material = shyS.skin; }
     if (wdg) { hands.forEach(function (h) { Wendigo.limb(h.mesh, h.arm, true); h.mat.color.setHex(Wendigo.SKIN); h.mat.emissive.setHex(Wendigo.SKIN).multiplyScalar(0.3); }); neckM.material = Wendigo.neckMat(); }
   }
   // which paw is the human hand and which is the spike (the right one is mirrored: its scale is negative); checked every frame because the controllers say which side they are late
@@ -8565,7 +8605,7 @@ window.PX_LOAD = (function () {
         Stalker.avatar(av, stk, sk);
         Wendigo.avatar(av, wdg);
         ShyLook.avatar(av, shy);
-        if (mon) av.hs.forEach(function (h) { setMonFingers(h.mesh, true, wdg); });
+        if (mon) av.hs.forEach(function (h) { setMonFingers(h.mesh, true, wdg || shy); });
         { const dm = mon && !stk && !wdg && !shy; MonLook.body(av.tbody, av.bib, dm); if (dm) { av.bib.visible = false; av.neck.material = MonLook.skin(); } av.hs.forEach(function (h) { MonLook.limb(h.arm, dm, h.mesh); }); }      // (the default monster: body, neck, arms and paws in the face's skin, no pale chest patch)
       }
       // another player's monster took a step (its pose flag bit 256 flipped): a thump, quieter and duller the further away it is
