@@ -4863,7 +4863,10 @@ window.PX_LOAD = (function () {
     return {
       start: function () {
         try {
-          ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+          if (!ac) {                                                             // a bigger sound buffer: the small default one runs dry whenever the headset is busy drawing, and a dry buffer is the crackle and static
+            const AC = window.AudioContext || window.webkitAudioContext;
+            try { ac = new AC({ latencyHint: 'playback' }); } catch (e1) { ac = new AC(); }
+          }
           if (ac.state === 'suspended') ac.resume();
           buses();
         } catch (err) { ac = null; sfxBus = musBus = null; return; }
