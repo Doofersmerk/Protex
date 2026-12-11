@@ -676,3 +676,8 @@ Everybody in a KILL THE NPCS round now sees the same NPCs in the same places.
 - To turn it on, set these in the host's environment (they are secrets, never put them in a file in the repo): `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` (the webhook in the Stripe dashboard points at `<site>/pay/hook` and sends `checkout.session.completed`) and `PUBLIC_URL` (the site's own address, for example `https://protex-test.onrender.com`).
 - Not handled: refunds and chargebacks do not take chips back. Wallets still live on the device, so a player who clears the game's data loses chips they bought; that needs accounts, which do not exist yet. On a host whose disk is wiped at every deploy, a paid order that the game has not collected yet could be lost.
 - `test_pay.js` tests the server side against a fake Stripe (50 checks). The game side was checked in a browser against the same fake.
+
+## The pack button opens the payment page (v139)
+- Pressing a Neurochip pack now also **opens the payment page by itself** (`window.open` of `<site>/pay/CODE`, which goes on to Stripe) as soon as the server has made the order, so a player on the Quest can pay in the headset's browser without a phone. The ATM still shows the link ("IF THE PAGE DID NOT OPEN, GO TO ...") for a phone or when the headset blocks the new page. Nothing opens when payments are not set up or the order failed.
+- After paying, the player goes back to the game page; the game keeps asking the server and adds the chips there (an order stays in the device's saved list until it is collected).
+- Not tried on a real Quest: whether the Quest browser leaves VR when the page opens, and whether the game returns to VR by itself, is not known yet.

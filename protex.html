@@ -4398,7 +4398,7 @@ window.PX_LOAD = (function () {
       vend.busy = true; vend.msg = 'CONTACTING PAYMENTS...';
       fetch('/pay/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ dev: payDev(), pack: i }) }).then(function (r) { return r.json().then(function (j) { return { s: r.status, j: j }; }); }).then(function (o) {
         vend.busy = false;
-        if (o.s === 200 && o.j && o.j.code) { vend.pay = { code: o.j.code, link: o.j.link, chips: o.j.chips, price: PACKS[i][1] }; const l = payList('protex_pay'); l.push(o.j.code); payStore('protex_pay', l); vend.msg = 'WAITING FOR PAYMENT...'; }
+        if (o.s === 200 && o.j && o.j.code) { vend.pay = { code: o.j.code, link: o.j.link, chips: o.j.chips, price: PACKS[i][1] }; const l = payList('protex_pay'); l.push(o.j.code); payStore('protex_pay', l); vend.msg = 'WAITING FOR PAYMENT...'; try { window.open(location.origin + '/pay/' + o.j.code, '_blank'); } catch (e) { /* blocked: the link on the screen still works */ } }
         else vend.msg = o.s === 503 ? 'PAYMENTS NOT SET UP YET' : (o.s === 429 ? 'TOO MANY TRIES, WAIT A BIT' : 'PAYMENT FAILED, TRY AGAIN');
         drawVend(0);
       }).catch(function () { vend.busy = false; vend.msg = 'NO CONNECTION'; drawVend(0); });
@@ -4435,7 +4435,7 @@ window.PX_LOAD = (function () {
       } else if (vend.pay) {
         x.fillStyle = '#06200f'; x.fillRect(8, 68, 496, 138);
         x.strokeStyle = '#39d46a'; x.lineWidth = 1.5; x.strokeRect(9, 69, 494, 136);
-        x.fillStyle = '#39d46a'; x.textAlign = 'center'; x.font = '700 16px ' + FONT_M; x.fillText('ON YOUR PHONE OPEN', 256, 88);
+        x.fillStyle = '#39d46a'; x.textAlign = 'center'; x.font = '700 16px ' + FONT_M; x.fillText('IF THE PAGE DID NOT OPEN, GO TO', 256, 88);
         x.fillStyle = '#e0b52a'; x.font = '700 ' + (vend.pay.link.length > 32 ? 18 : 22) + 'px ' + FONT_M; x.fillText(vend.pay.link, 256, 122);
         x.fillStyle = '#39d46a'; x.font = '700 16px ' + FONT_M; x.fillText('AND PAY $' + vend.pay.price, 256, 156);
         x.fillText('YOU GET ' + vend.pay.chips + ' NEUROCHIPS', 256, 182);
