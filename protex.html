@@ -4326,7 +4326,7 @@ window.PX_LOAD = (function () {
     // the big touch screen on the west wall, south of the lift: two tabs, SHOP and INVENTORY (drawn in a 512 x 305 layout on a canvas twice as big, so it stays sharp)
     const termT = c.makeTex(1024, 610, function () {}, { dynamic: true });
     // what each thing in the shop costs (the wallet holds whether you bought it). Tobxz pays nothing.
-    const PRICE = { cane: { chips: 150, pep: 20 }, hat: { chips: 150 }, suit: { chips: 175 }, santa: { chips: 100, pep: 30 }, stalker: { shards: 15 }, wendigo: { shards: 25 }, shy: { shards: 25 }, krampus: { pep: 200 }, cat: { shards: 5, chips: 50 } };
+    const PRICE = { cane: { chips: 150, pep: 20 }, hat: { chips: 150 }, suit: { chips: 175 }, santa: { chips: 100, pep: 30 }, stalker: { shards: 15 }, wendigo: { shards: 30 }, shy: { shards: 25 }, krampus: { pep: 200 }, cat: { shards: 5, chips: 50 } };
     const CUR = { chips: ['NEUROCHIPS', 'CHIPS'], shards: ['CORE SHARDS', 'SHARDS'], pep: ['PEPPERMINTS', 'PEPPERMINTS'] };
     function isTobxz() { try { return String((MP.net.id && MP.net.code) ? MP.net.name : MP.ui.name).trim().toLowerCase() === 'tobxz'; } catch (e) { return false; } }          // (in a game it is the name the server gave: it is never given twice)
     function priceOf(id) { return isTobxz() ? {} : (PRICE[id] || {}); }
@@ -7187,7 +7187,7 @@ window.PX_LOAD = (function () {
     const SPH = new THREE.SphereGeometry(1, 16, 12), CONE = new THREE.ConeGeometry(1, 1, 6, 1), BOX = new THREE.BoxGeometry(1, 1, 1);
     const V = THREE.Vector3;
     // the spine of the body (from behind the head, over the hump of the back, down to a long curled point) and how wide it is (half-width) at each point
-    const SPINE = [[0, 0.05, 0.06], [0, 0.0, 0.078], [0, -0.07, 0.062], [0, -0.16, 0.03], [0, -0.27, 0.0], [0, -0.4, -0.01], [0, -0.54, 0.0], [0, -0.68, 0.028], [0, -0.8, 0.07]];
+    const SPINE = [[0, 0.025, 0.06], [0, 0.0, 0.078], [0, -0.035, 0.062], [0, -0.08, 0.03], [0, -0.135, 0.0], [0, -0.2, -0.01], [0, -0.27, 0.0], [0, -0.34, 0.028], [0, -0.4, 0.07]];   // (half as long as it was: the torso is half the height)
     const WID = [0.03, 0.058, 0.07, 0.066, 0.045, 0.033, 0.024, 0.014, 0.003];
     let TX = null, CURVE = null;
     function tex(w, h, draw) { const e = makeTex(w, h, draw); e.tex.wrapS = e.tex.wrapT = THREE.RepeatWrapping; return e.tex; }
@@ -7282,7 +7282,7 @@ window.PX_LOAD = (function () {
       put(g, S.skin, SPH, 0.15, 0.02, 0.034, 0, -0.03, 0.016);                              // the thin shoulder line (the arms hang from its ends)
       [-1, 1].forEach(function (s) {
         put(g, S.skin, SPH, 0.019, 0.017, 0.019, s * 0.15, -0.03, 0.0);                        // the shoulder knobs
-        put(g, S.skin, SPH, 0.026, 0.05, 0.012, s * 0.05, -0.09, 0.075, 0.3, 0, s * 0.4);    // the shoulder blades, standing out of the hunched back
+        put(g, S.skin, SPH, 0.026, 0.05, 0.012, s * 0.05, -0.045, 0.075, 0.3, 0, s * 0.4);    // the shoulder blades, standing out of the hunched back
       });
       const cv = curve();
       for (let i = 0; i < 11; i++) {                                                         // the knobs of the spine

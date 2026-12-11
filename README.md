@@ -941,3 +941,8 @@ The leaderboard on the east wall of the shop (across from the lift) used to be a
 - While Sprint is on, the **up-and-down part of each push is now kept at the normal strength**; only the forward and sideways part gets the boost. Running is as fast as before, but the hops are no bigger than when you are not sprinting (a jump pushed off the ground with both arms is the same height with or without Sprint).
 - Nothing else changed (the cat's medkit, the monsters' abilities and normal movement are untouched).
 - Tested only in a browser simulation of paw strokes, which showed the sprint hops about twice as high as normal before the change and no higher than normal in most runs after it; the simulation is rough, so how it feels is not confirmed. Not tested on a Quest.
+
+## Wendigo 30 Core Shards, Shy Guy torso half as long (v184)
+- Shop prices: **the wendigo now costs 30 Core Shards** (was 25). **The Shy Guy costs 25 Core Shards** (it already did). The stalker is still 15.
+- The **Shy Guy's torso is half as long**: the tapering body that hangs from its shoulders (the hump, the ridge of knobs down its back and the long point where legs would be) is half the length it was; the width, the shoulders, the head and the arms are unchanged. The shoulder blades moved up with it. This is only how it looks; nothing about hitboxes or speed changed.
+- Checked with renders of another player's Shy Guy from the side and a three-quarter view (no page errors). Not tested on a Quest.
