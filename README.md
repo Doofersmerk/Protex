@@ -915,3 +915,9 @@ The leaderboard on the east wall of the shop (across from the lift) used to be a
 - The stand under the lobby's central computer now has: a dark skirt round the foot, a steel top trim, yellow bands, rivets, two framed access panels (handles, hinges, screws) with a slatted vent between them, a name plate (TERMINAL 01, STAFF ACCESS ONLY) with red / amber / green status lamps, slotted vents on both sides, cables running up the right side and across the dais floor, and rust streaks and scuffs on the front.
 - All of it is thin decoration with no hitboxes, so the stand's size and collision are unchanged.
 - Checked with renders from the front and both sides, and the quest test still passes (15). Not tested on a Quest.
+
+## The lobby computer shows real information (v180)
+- The screen on the lobby's central computer used to show made-up lines (aux power, sectors online, a last login of 14 months ago). It now shows your own numbers: **OPERATOR** (your name), **LEVEL**, **NEUROCHIPS**, **LAST LOGIN**, **TIME PLAYED**, **THIS SESSION** and **OPERATORS ONLINE** (players in your room, or OFFLINE).
+- **LAST LOGIN** is when you were last in the game before this visit, in words (FIRST LOGIN, JUST NOW, 12 MINUTES AGO, 3 HOURS AGO, 2 DAYS AGO, 3 MONTHS AGO). **TIME PLAYED** adds up all the time the game has been open and visible; **THIS SESSION** counts from when you opened it.
+- Both are kept on the device in `protex_played` (saved every 15 seconds and when the game is closed or hidden), so they carry over between visits but not between devices.
+- Tested in a browser with a seeded save (3 hours ago, 75 minutes played): the screen read 3 HOURS AGO and 1 H 15 M, the total kept counting, no page errors. Not tested on a Quest.

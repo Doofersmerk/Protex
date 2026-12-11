@@ -775,6 +775,43 @@ window.PX_LOAD = (function () {
     return api;
   })();
 
+  /* ---- time played: when you were last here and how long you have played in all (kept on this device) ---- */
+  const Played = (function () {
+    const KEY = 'protex_played';
+    const o = { last: 0, total: 0 };                                           // last: when you were last seen (ms); total: seconds played
+    try { const v = JSON.parse(localStorage.getItem(KEY) || 'null'); if (v && isFinite(v.last) && isFinite(v.total) && v.last >= 0 && v.total >= 0) { o.last = v.last; o.total = v.total; } } catch (e) { /* storage is optional */ }
+    const prev = o.last, born = Date.now();                                    // prev: the visit before this one
+    let tickAt = Date.now(), saveAt = 0;
+    function save() { o.last = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) { /* ignore */ } }
+    function tick() {
+      const n = Date.now(), dt = Math.min(Math.max(n - tickAt, 0), 5000) / 1000; tickAt = n;
+      if (document.visibilityState !== 'hidden') o.total += dt;
+      if (n - saveAt > 15000) { saveAt = n; save(); }
+    }
+    setInterval(tick, 1000);
+    window.addEventListener('pagehide', function () { tick(); save(); });
+    document.addEventListener('visibilitychange', function () { tick(); if (document.visibilityState === 'hidden') save(); });
+    save();
+    function two(n) { return (n < 10 ? '0' : '') + n; }
+    return {
+      ago: function () {                                                      // when you were last here, in words
+        if (!prev) return 'FIRST LOGIN';
+        const s = Math.max(0, Math.floor((born - prev) / 1000));
+        if (s < 60) return 'JUST NOW';
+        const m = Math.floor(s / 60); if (m < 60) return m + (m === 1 ? ' MINUTE AGO' : ' MINUTES AGO');
+        const h = Math.floor(m / 60); if (h < 24) return h + (h === 1 ? ' HOUR AGO' : ' HOURS AGO');
+        const d = Math.floor(h / 24); if (d < 60) return d + (d === 1 ? ' DAY AGO' : ' DAYS AGO');
+        const mo = Math.floor(d / 30); return mo + ' MONTHS AGO';
+      },
+      total: function () {                                                    // all the time you have played
+        const m = Math.floor(o.total / 60); return m < 60 ? m + ' MIN' : Math.floor(m / 60) + ' H ' + two(m % 60) + ' M';
+      },
+      session: function () {                                                  // this visit, as h:mm:ss
+        const s = Math.floor((Date.now() - born) / 1000); return Math.floor(s / 3600) + ':' + two(Math.floor(s / 60) % 60) + ':' + two(s % 60);
+      }
+    };
+  })();
+
   /* ---- saturation and contrast ----
      Every built-in material gets two shared uniforms and a few lines at the end of its fragment shader (just before the fog is mixed in),
      so it works the same on a screen and inside the headset. The fog and sky colours are graded by hand in the same way, so the far haze
@@ -2231,23 +2268,34 @@ window.PX_LOAD = (function () {
     c.solidBox(1.76, 0.25, 1.3, 0.06, 0.06, 0.5);   // base arm
 
     // terminal screen (animated)
-    const TERM_LINES = [
-      'PROTEX INDUSTRIAL SYSTEMS',
-      'FACILITY NETWORK  v4.2.1',
-      '--------------------------------',
-      '> AUX POWER ........... 12%',
-      '> MAIN POWER .......... OFFLINE',
-      '> LOCKDOWN ............ ACTIVE',
-      '> SECTORS ONLINE ...... 0 / 7',
-      '> LAST LOGIN .......... 14 MONTHS AGO',
-      '> BIOMETRIC SCANNERS .. FAULT',
-      '',
-      'AWAITING OPERATOR INPUT'
-    ];
+    function termLines() {                                                       // what the screen says: your own numbers
+      let sh = null, rows = [], name = '', lvl = '--', chips = '--';
+      try { sh = Facility.built.shop; } catch (e) { /* not built yet */ }
+      try { if (sh && sh.wallet) { lvl = String(sh.wallet.lvl); chips = String(sh.wallet.chips); } } catch (e) { /* ignore */ }
+      try { if (sh && sh.lb && sh.lb.hook) rows = sh.lb.hook.rows(); } catch (e) { /* offline */ }
+      for (let i = 0; i < rows.length; i++) if (rows[i].me) name = rows[i].name;
+      if (!name) { try { name = localStorage.getItem('protex_name') || ''; } catch (e) { /* ignore */ } }
+      name = String(name || 'UNREGISTERED').toUpperCase().slice(0, 14);
+      function row(label, val) { let l = '> ' + label + ' '; while (l.length < 24) l += '.'; return l + ' ' + val; }
+      return [
+        'PROTEX INDUSTRIAL SYSTEMS',
+        'FACILITY NETWORK  v4.2.1',
+        '--------------------------------',
+        row('OPERATOR', name),
+        row('LEVEL', lvl),
+        row('NEUROCHIPS', chips),
+        row('LAST LOGIN', Played.ago()),
+        row('TIME PLAYED', Played.total()),
+        row('THIS SESSION', Played.session()),
+        row('OPERATORS ONLINE', rows.length ? String(rows.length) : 'OFFLINE'),
+        'AWAITING OPERATOR INPUT'
+      ];
+    }
     const termT = c.makeTex(512, 300, function () {}, { dynamic: true });
     function drawTerm(t) {
       const x = termT.ctx, w = 512, h = 300;
       x.fillStyle = '#041208'; x.fillRect(0, 0, w, h);
+      const TERM_LINES = termLines();
       const total = TERM_LINES.join('\n').length;
       const cycle = total + 90;
       let n = Math.floor(t * 34) % cycle;
@@ -2261,7 +2309,7 @@ window.PX_LOAD = (function () {
         let s = line.slice(0, show);
         if (n < line.length + 1 && n >= 0 && n <= line.length && Math.floor(t * 2) % 2 === 0) s += '_';
         if (i === TERM_LINES.length - 1 && n > line.length && Math.floor(t * 2) % 2 === 0) s = line + '_';
-        if (i === 4 || i === 5) x.fillStyle = 'rgba(255,170,70,' + flick.toFixed(2) + ')'; else x.fillStyle = 'rgba(80,255,140,' + flick.toFixed(2) + ')';
+        x.fillStyle = 'rgba(80,255,140,' + flick.toFixed(2) + ')';
         x.fillText(s, 18, yy);
         yy += 24;
         n -= line.length + 1;
