@@ -886,3 +886,13 @@ The sealed main entrance door (south wall of the lobby, behind where you spawn) 
 ## Wendigo wearing a body: the head matches the person (v174)
 - When a wendigo wears a fox (or an NPC), other players saw the body in that person's colour but the head in the **wendigo's own** colour whenever that person had the plain default coat (no custom fur). The head now uses the same colour as the body, so it matches the person. When the wendigo bursts out, the head goes back to the wendigo's own colour.
 - Tested in a browser with two players: the wendigo wore a fox, the fox's screen showed the head in the fox's colour (not the wendigo's), and after the burst it showed the wendigo's colour again. Not tested on a Quest.
+
+## Shop leaderboard: mute, block and report (v175)
+The leaderboard on the east wall of the shop (across from the lift) used to be an empty list. It now lists the players in your room, and has three buttons for the one you pick.
+- **How to use it:** touch a player's name with a paw (the row lights up), then touch **MUTE**, **BLOCK** or **REPORT**. Touching your own name gives no buttons. Outside a room the board says NOT IN A ROOM.
+- **MUTE:** you do not hear that player's voice. Touch UNMUTE to undo it.
+- **BLOCK:** you do not hear them, and they are not drawn on your screen, so you cannot see, grab or punch them. Touch UNBLOCK to undo it. (They can still see and hit you: it only changes your screen.)
+- **REPORT:** needs two touches (the first changes the button to TOUCH AGAIN, so a stray touch does not send one). The server writes it to its log (a line starting `REPORT`) and to `reports.json` next to `server.js` (the newest 500): the time, the room, who reported, who was reported, and each one's device id. The same player can be reported once per room by you, and the server accepts 10 reports an hour from one player and one per target every 10 minutes. Reports are only recorded; nothing happens to the reported player by itself.
+- Mutes and blocks are saved on your device by the player's name (a name belongs to one device), so they still apply when that player turns up in another room.
+- The META NAME column is still a placeholder (`--`); the SCORE column became STATUS (YOU, MUTED, BLOCKED, REPORTED).
+- Tested in a browser with two players (list, select, mute, unmute, block hides the avatar and removes it from grab targets, unblock, two-touch report written to `reports.json`, buttons off after a report, where the buttons sit on the wall, picture of the board; the ATM and lift checks still pass). Voice muting was not tested with a real voice call. Not tested on a Quest.

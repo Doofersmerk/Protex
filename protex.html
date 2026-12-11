@@ -4422,22 +4422,58 @@ window.PX_LOAD = (function () {
       return up;
     }
     let lbT = null;
+    // the leaderboard: the players of your room, with a MUTE, a BLOCK and a REPORT button for the one you touch (touch a name, then a button)
+    const lb = { W: 1.8, H: 1.125, PH: 320, regions: [], rows: [], sel: 0, armed: 0, msg: '', msgAt: 0, flash: '', flashAt: 0, sig: '', tickAt: 0, hook: null, mesh: null };
     function drawLb(x, w, h) {                                                   // the leaderboard screen (it also shows your level)
       x.setTransform(2, 0, 0, 2, 0, 0); w = 512; h = 320;
+      const now = performance.now(), rows = lb.hook ? lb.hook.rows() : [];
+      lb.rows = rows; lb.regions = [];
+      if (lb.sel && !rows.some(function (r) { return r.id === lb.sel; })) { lb.sel = 0; lb.armed = 0; }
+      const sr = rows.filter(function (r) { return r.id === lb.sel; })[0] || null, ok = !!sr && !sr.me;
       x.fillStyle = '#04110a'; x.fillRect(0, 0, w, h);
       x.fillStyle = '#39d46a'; x.fillRect(8, 8, 496, 40);
-      x.fillStyle = '#04110a'; x.font = '700 22px ' + FONT_M; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('LEADERBOARD', 256, 29);
-      x.fillStyle = '#39d46a'; x.font = '700 14px ' + FONT_M; x.textAlign = 'left';
-      x.fillText('#', 18, 68); x.fillText('NAME', 56, 68); x.fillText('META NAME', 232, 68); x.textAlign = 'right'; x.fillText('SCORE', 496, 68);
-      x.fillRect(8, 80, 496, 2);
-      x.font = '400 16px ' + FONT_M;
-      for (let i = 0; i < 7; i++) { const y = 102 + i * 24; x.textAlign = 'left'; x.fillText(String(i + 1), 18, y); x.fillText('--', 56, y); x.fillText('--', 232, y); x.textAlign = 'right'; x.fillText('--', 496, y); }
-      x.fillRect(8, 276, 496, 2);
-      x.font = '700 16px ' + FONT_M; x.textAlign = 'left'; x.fillText('YOUR LEVEL ' + WAL.lvl, 18, 298);
-      x.textAlign = 'right'; x.fillText(WAL.xp + ' / ' + xpNeed(WAL.lvl) + ' XP', 496, 298);
+      x.fillStyle = '#04110a'; x.font = '700 22px ' + FONT_M; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(lb.msg && now - lb.msgAt < 4000 ? lb.msg : 'LEADERBOARD', 256, 29, 480);
+      x.fillStyle = '#39d46a'; x.font = '700 13px ' + FONT_M; x.textAlign = 'left';
+      x.fillText('#', 18, 62); x.fillText('NAME', 42, 62); x.fillText('META NAME', 232, 62); x.textAlign = 'right'; x.fillText('STATUS', 496, 62);
+      x.fillRect(8, 71, 496, 2);
+      for (let i = 0; i < 8; i++) {
+        const y = 86 + i * 21, r = rows[i];
+        if (r && r.id === lb.sel) { x.fillStyle = '#0d4a22'; x.fillRect(8, y - 10, 496, 21); }
+        x.fillStyle = '#39d46a'; x.font = '400 15px ' + FONT_M; x.textAlign = 'left';
+        x.fillText(String(i + 1), 18, y); x.fillText(r ? r.name.slice(0, 16) : (i === 0 && !rows.length ? 'NOT IN A ROOM' : '--'), 42, y); x.fillText('--', 232, y);
+        x.textAlign = 'right';
+        x.fillText(r ? (r.me ? 'YOU' : ((r.blocked ? 'BLOCKED ' : r.muted ? 'MUTED ' : '') + (r.reported ? 'REPORTED' : '')).trim() || '--') : '--', 496, y);
+        if (r) lb.regions.push({ id: 'lrow' + i, x: 8, y: y - 10, w: 496, h: 21 });
+      }
+      x.fillStyle = '#39d46a'; x.fillRect(8, 248, 496, 2);
+      [['lmute', sr && sr.muted && !sr.blocked ? 'UNMUTE' : 'MUTE', ok, '#39d46a'], ['lblock', sr && sr.blocked ? 'UNBLOCK' : 'BLOCK', ok, '#39d46a'],
+        ['lreport', sr && sr.reported ? 'REPORTED' : (lb.armed > now ? 'TOUCH AGAIN' : 'REPORT'), ok && !(sr && sr.reported), '#e0b52a']].forEach(function (b, i) {
+        const x0 = 8 + i * 169, hot = lb.flash === b[0] && now - lb.flashAt < 220;
+        x.fillStyle = !b[2] ? '#06200f' : (hot ? '#d8ffe4' : b[3]); x.fillRect(x0, 256, 158, 34);
+        x.fillStyle = b[2] ? '#04110a' : '#1f6b38'; x.font = '700 17px ' + FONT_M; x.textAlign = 'center'; x.fillText(b[1], x0 + 79, 274, 150);
+        if (b[2]) lb.regions.push({ id: b[0], x: x0, y: 256, w: 158, h: 34 });
+      });
+      x.fillStyle = '#39d46a'; x.font = '700 13px ' + FONT_M; x.textAlign = 'left'; x.fillText('YOUR LEVEL ' + WAL.lvl, 18, 304);
+      x.textAlign = 'right'; x.fillText(WAL.xp + ' / ' + xpNeed(WAL.lvl) + ' XP', 496, 304);
       x.fillStyle = 'rgba(0,0,0,0.18)';
       for (let y = 0; y < h; y += 4) x.fillRect(0, y, w, 1);
     }
+    function lbRedraw() { lb.sig = ''; try { drawLb(lbT.ctx, 1024, 640); lbT.tex.needsUpdate = true; } catch (e) { /* not drawn yet */ } }
+    lb.tick = function () {                                                      // redraws the board when the players or a button state changed (a few times a second at most)
+      const now = performance.now(); if (now - lb.tickAt < 100 || !lbT) return; lb.tickAt = now;
+      const sig = JSON.stringify(lb.hook ? lb.hook.rows() : []) + '|' + lb.sel + '|' + (lb.armed > now ? 1 : 0) + '|' + (lb.msg && now - lb.msgAt < 4000 ? lb.msg : '') + '|' + (now - lb.flashAt < 240 ? lb.flash : '');
+      if (sig !== lb.sig) { lbRedraw(); lb.sig = sig; }
+    };
+    lb.press = function (id) {
+      const now = performance.now(); let msg = '';
+      if (id.indexOf('lrow') === 0) { const r = lb.rows[+id.slice(4)]; if (r) { lb.sel = r.id; lb.armed = 0; } }
+      else if (lb.hook && lb.sel) {
+        if (id === 'lreport') { if (lb.armed > now) { msg = lb.hook.act('report', lb.sel); lb.armed = 0; } else lb.armed = now + 4000; }       // (a report needs two touches)
+        else { msg = lb.hook.act(id === 'lmute' ? 'mute' : 'block', lb.sel); lb.armed = 0; }
+      }
+      if (msg) { lb.msg = msg; lb.msgAt = now; }
+      lb.flash = id; lb.flashAt = now; lbRedraw();
+    };
     const vendT = c.makeTex(1024, 610, function () {}, { dynamic: true });
     const vend = { regions: [], flash: '', flashAt: 0, msg: '', tab: 0, W: 0.4, H: 0.4 * 305 / 512 };          // (the ATM's screen: two tabs, EXCHANGE (what you hold, and two buttons to buy PEPPERMINTS) and BUY (Neurochips for real money))
     const BUY = [['CORE SHARD', 1, 'shards', 5], ['NEUROCHIPS', 50, 'chips', 10]];                       // [what pays, price, wallet key, peppermints you get]
@@ -4650,7 +4686,7 @@ window.PX_LOAD = (function () {
     {
       lbT = c.makeTex(1024, 640, drawLb);
       colorBox(0x14181a, -2.06, SY + 1.3, -0.9, 0.06, 1.22, 1.94, false);         // bezel (east wall, across from the lift, north of the mirror)
-      plane(lbT, 1.8, 1.125, -2.1, SY + 1.3, -0.9, -Math.PI / 2, 0xf0f0f0);
+      lb.mesh = plane(lbT, 1.8, 1.125, -2.1, SY + 1.3, -0.9, -Math.PI / 2, 0xf0f0f0);
     }
 
     /* ---- ceiling lights ---- */
@@ -4674,6 +4710,7 @@ window.PX_LOAD = (function () {
       name: 'shop',
       term: term,
       vend: vend,
+      lb: lb,
       wallet: WAL,
       addXp: addXp,
       addChips: function (n) { WAL.chips += Math.max(0, Math.floor(n)); saveWal(); try { drawVend(0); } catch (e) { /* not drawn yet */ } },
@@ -4690,6 +4727,7 @@ window.PX_LOAD = (function () {
         tubeMats.steady.color.setRGB(0.84 * v, 0.94 * v, 0.86 * v);
         showCane.rotation.y = t * 0.6; showHat.rotation.y = -t * 0.6; showSanta.rotation.y = t * 0.6; suitStand(t);
         if (t - lastTerm > 0.25) { lastTerm = t; drawTerm(t); drawDesk(t); drawPrices(); }
+        lb.tick();
       }
     };
   });
@@ -8190,6 +8228,25 @@ window.PX_LOAD = (function () {
     }
     function send(o) { if (net.ws && net.ws.readyState === 1) { net.ws.send(JSON.stringify(o)); return true; } return false; }
     Elevator.netApi = { active: function () { return inRoom(); }, send: send };
+    // MUTE / BLOCK / REPORT (from the shop's leaderboard). Players are known by their name, which belongs to one device, so a mute or a block stays when they come back in another room.
+    // MUTE: you do not hear them. BLOCK: you do not hear them and they are not drawn on your screen (so you cannot grab or punch them either). REPORT: sent to the server, once per player per room.
+    const Safety = (function () {
+      const S = { mute: {}, block: {} }, rep = {};
+      try { const o = JSON.parse(localStorage.getItem('protex_safety') || 'null'); if (o) { (o.mute || []).forEach(function (n) { S.mute[String(n)] = 1; }); (o.block || []).forEach(function (n) { S.block[String(n)] = 1; }); } } catch (e) { /* no storage */ }
+      function save() { try { localStorage.setItem('protex_safety', JSON.stringify({ mute: Object.keys(S.mute), block: Object.keys(S.block) })); } catch (e) { /* no storage */ } }
+      function nameOf(id) { for (let i = 0; i < net.players.length; i++) if (net.players[i].id === id) return String(net.players[i].name); return ''; }
+      function key(id) { return nameOf(id).toLowerCase(); }
+      return {
+        blocked: function (id) { const k = id && id !== net.id ? key(id) : ''; return !!k && !!S.block[k]; },
+        muted: function (id) { const k = id && id !== net.id ? key(id) : ''; return !!k && !!(S.mute[k] || S.block[k]); },
+        mutedOnly: function (id) { const k = key(id); return !!k && !!S.mute[k]; },
+        reported: function (id) { return !!rep[net.code + ':' + id]; },
+        name: nameOf,
+        toggleMute: function (id) { const k = key(id); if (!k || id === net.id) return null; if (S.mute[k]) delete S.mute[k]; else S.mute[k] = 1; save(); return !!S.mute[k]; },
+        toggleBlock: function (id) { const k = key(id); if (!k || id === net.id) return null; if (S.block[k]) delete S.block[k]; else S.block[k] = 1; save(); return !!S.block[k]; },
+        report: function (id) { if (!inRoom() || id === net.id || !nameOf(id) || rep[net.code + ':' + id]) return false; rep[net.code + ':' + id] = 1; send({ t: 'report', id: id }); return true; }
+      };
+    })();
 
     let quiet = false, lastTry = 0;
     function connect(then, silent) {
@@ -8623,7 +8680,7 @@ window.PX_LOAD = (function () {
             const flags = sc[29] | 0;
             sm[29] = flags; sm[32] = sc[32];
             const av = e.av;
-            av.g.visible = !(flags & 8) && !wornIds.has(wid);    // bit 3: that player left VR; a body a wendigo is wearing is not drawn
+            av.g.visible = !(flags & 8) && !wornIds.has(wid) && !Safety.blocked(wid);    // bit 3: that player left VR; a body a wendigo is wearing is not drawn
             if (!av.g.visible) return;
             pose(av, sm, t);
           });
@@ -9244,7 +9301,7 @@ window.PX_LOAD = (function () {
     const ShopTerm = (function () {
       const sec = Facility.built.shop, T = sec && sec.term;
       if (!T) return { update: function () {}, rayHit: function () { return null; } };
-      const screens = [T, sec.vend].filter(Boolean).map(function (q) { q.mesh.updateMatrixWorld(true); return { T: q, inv: new THREE.Matrix4().copy(q.mesh.matrixWorld).invert() }; });
+      const screens = [T, sec.vend, sec.lb].filter(Boolean).map(function (q) { q.mesh.updateMatrixWorld(true); return { T: q, inv: new THREE.Matrix4().copy(q.mesh.matrixWorld).invert() }; });
       const inv = screens[0].inv;
       const tip = new THREE.Vector3(), loc = new THREE.Vector3();
       return {
@@ -9261,7 +9318,7 @@ window.PX_LOAD = (function () {
               const W = S.T.W, H = S.T.H;
               if (Math.abs(loc.x) <= W / 2 + 0.05 && Math.abs(loc.y) <= H / 2 + 0.05 && loc.z < 0.035 && loc.z > -0.08) near = true;
               if (hit === null && Math.abs(loc.x) <= W / 2 && Math.abs(loc.y) <= H / 2 && loc.z <= 0.012 && loc.z >= -0.05) {
-                const px = (loc.x / W + 0.5) * 512, py = (0.5 - loc.y / H) * 305, list = S.T.regions;
+                const px = (loc.x / W + 0.5) * 512, py = (0.5 - loc.y / H) * (S.T.PH || 305), list = S.T.regions;
                 for (let k = 0; k < list.length; k++) { const r = list[k]; if (px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h) { hit = r.id; which = S.T; break; } }
               }
             }
@@ -9287,6 +9344,19 @@ window.PX_LOAD = (function () {
         shop: function () { return sec; }
       };
     })();
+    {                                                                  // what the shop's leaderboard lists, and what its buttons do
+      const lbs = Facility.built.shop && Facility.built.shop.lb;
+      if (lbs) lbs.hook = {
+        rows: function () { return inRoom() ? net.players.map(function (p) { return { id: p.id, name: String(p.name), me: p.id === net.id, muted: Safety.muted(p.id), blocked: Safety.blocked(p.id), reported: Safety.reported(p.id) }; }) : []; },
+        act: function (kind, id) {
+          const n = String(Safety.name(id)).slice(0, 12).toUpperCase();
+          if (kind === 'mute') { if (Safety.blocked(id)) return 'UNBLOCK ' + n + ' FIRST'; const r = Safety.toggleMute(id); return r === null ? '' : n + (r ? ' MUTED' : ' UNMUTED'); }
+          if (kind === 'block') { const r = Safety.toggleBlock(id); return r === null ? '' : n + (r ? ' BLOCKED' : ' UNBLOCKED'); }
+          if (kind === 'report') return Safety.report(id) ? n + ' REPORTED' : 'ALREADY REPORTED';
+          return '';
+        }
+      };
+    }
 
     /* ---------------- the menu form (desktop browsers) ---------------- */
     const Form = (function () {
@@ -9427,6 +9497,7 @@ window.PX_LOAD = (function () {
         else { L.setPosition(e[12], e[13], e[14]); L.setOrientation(fw.x, fw.y, fw.z, 0, 1, 0); }
         peers.forEach(function (P, id) {
           if (!P.pan) return;
+          if (P.gain) P.gain.gain.value = Safety.muted(id) ? 0 : 1.4;                       // (a muted or blocked player is not heard)
           const inf = Avatars.info(id); if (!inf || !inf.av) return;
           inf.av.head.getWorldPosition(ps);
           if (P.pan.positionX) { P.pan.positionX.value = ps.x; P.pan.positionY.value = ps.y; P.pan.positionZ.value = ps.z; } else P.pan.setPosition(ps.x, ps.y, ps.z);
@@ -9443,7 +9514,7 @@ window.PX_LOAD = (function () {
     } catch (e) { /* ignore */ }
 
     return {
-      net: net, ui: ui, Act: Act, Avatars: Avatars, Voice: Voice, Console: Console, ShopTerm: ShopTerm, send: send, inRoom: inRoom,
+      net: net, ui: ui, Act: Act, Avatars: Avatars, Voice: Voice, Safety: Safety, Console: Console, ShopTerm: ShopTerm, send: send, inRoom: inRoom,
       update: function (t, dt, presenting) {
         if (AUTOJOIN && !autoOff && !inRoom() && !net.wantRoom && !net.pending && serverUrl() && performance.now() > autoAt) { autoAt = performance.now() + 5000; Act.quick(); }   // joining the game: straight into the room with the most people in it
         if (net.status === 'offline') warm();

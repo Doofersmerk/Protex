@@ -193,6 +193,14 @@ function nameBlock(name, dev) {
   return null;
 }
 function claimName(name, dev) { const l = name.toLowerCase(); if (!claimed.has(l)) { claimed.set(l, dev); saveNames(); } }
+const REPORTS_FILE = process.env.REPORTS_FILE || path.join(__dirname, 'reports.json');
+let reports = [];
+try { const o = JSON.parse(fs.readFileSync(REPORTS_FILE, 'utf8')); if (Array.isArray(o)) reports = o.slice(-500); } catch (e) { /* no reports file yet */ }
+function addReport(r) {                                         // player reports (the newest 500 are kept)
+  reports.push(r); if (reports.length > 500) reports.shift();
+  console.log('REPORT', JSON.stringify(r));
+  try { fs.writeFileSync(REPORTS_FILE, JSON.stringify(reports)); } catch (e) { console.log('reports file not saved:', e.message); }
+}
 function err(conn, code, msg) { conn.send({ t: 'err', code: code, msg: msg }); }
 
 function freeSlot(room) {
@@ -585,6 +593,16 @@ function handle(conn, text) {
       if (Array.isArray(m.c) && m.c.length === 3 && m.c.every(function (v) { return Number.isInteger(v) && v >= 1 && v <= 9; })) f = m.c.slice();
       if ((p.fur || null) === f || (p.fur && f && p.fur.join() === f.join())) return;
       p.fur = f; sendRoom(p.room);
+      return;
+    }
+    case 'report': {                                           // a player reported another one from the shop's leaderboard: it is written to the log and to reports.json
+      if (!p || !p.room) return;
+      const t = p.room.players.get(m.id | 0);
+      if (!t || t.id === p.id) return;
+      const now = Date.now(), mine = (p.reports = (p.reports || []).filter(function (x) { return now - x.at < 3600000; }));
+      if (mine.length >= 10 || mine.some(function (x) { return x.id === t.id && now - x.at < 600000; })) return;      // (at most 10 an hour, and the same player once every 10 minutes)
+      mine.push({ id: t.id, at: now });
+      addReport({ at: new Date(now).toISOString(), room: p.room.code, by: p.name, byDev: claimed.get(String(p.name).toLowerCase()) || '', reported: t.name, reportedDev: claimed.get(String(t.name).toLowerCase()) || '' });
       return;
     }
     case 'host': {
