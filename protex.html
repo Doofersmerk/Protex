@@ -14651,6 +14651,12 @@ function makeVote(env) {
       if (skip) { done = true; resolve(); return; }
       silent().then(function () {
         if (st.mic === 'ok' && st.sto === 'ok') { done = true; resolve(); return; }
+        if (OFFICIAL) {                                                           // in the headset app nothing may wait on a screen: go on at once and ask in the background (the Permissions page in the game asks again)
+          done = true; resolve();
+          try { askMic().then(emit, emit); } catch (e) { /* ignore */ }
+          try { askSto().then(emit, emit); } catch (e) { /* ignore */ }
+          return;
+        }
         make(); render(); el.hidden = false;
       });
     }
@@ -14678,7 +14684,7 @@ function makeVote(env) {
     renderer.xr.addEventListener('sessionstart', function () { goBtn.hidden = true; });
     renderer.xr.addEventListener('sessionend', function () { if (!document.documentElement.classList.contains('novr')) goBtn.hidden = false; });
     const auto = function () {                                  // the logo screen is done and the permissions are allowed: go straight in (waits up to 5 s for the headset check)
-      Perm.ready.then(function () {
+      Promise.race([Perm.ready, new Promise(function (r) { setTimeout(r, 4000); })]).then(function () {
         let n = 0;
         (function wait() {
           if (vrBtn.disabled) { if (document.documentElement.classList.contains('novr') || n++ > 25) return; return setTimeout(wait, 200); }

@@ -780,3 +780,9 @@ Everybody in a KILL THE NPCS round now sees the same NPCs in the same places.
 - The Shy Guy's ability check (VIOLENT VISUAL) now counts the NPC foxes too, not only other players. An NPC counts when its face points towards the Shy Guy's face (anywhere inside 65 degrees of the way it is facing, so even at the edge), the Shy Guy's face is turned towards it, it is within 60 m and there is no wall between. A knocked-out or held NPC does not count, and neither does one looking at its back.
 - The ability still needs the button to be pressed; it is not started by itself. With an NPC looking, the display changes from WAITING FOR A WITNESS to VIOLENT VISUAL READY.
 - Tested in a browser in the Backrooms with a real NPC: it sees the face from the front, not when facing away, off to the side, knocked out or behind; and pressing the button with only the NPC looking starts the ability with its numbers. Not tested on a headset.
+
+## The headset app no longer waits on the permission screen (v157)
+- In the headset app (the address with `?official`), the "BEFORE YOU PLAY" screen is no longer shown and nothing waits on it. The app goes straight into VR. It still asks for the microphone and for storage in the background, and the Permissions page inside the game can ask again.
+- If the permission step is slow or never answers, the app now goes into VR after 4 seconds anyway.
+- The normal browser flow keeps the permission screen as before.
+- Tested in a browser (permission checks, 17 pass, including the app case). Not tested on a Quest.
