@@ -6952,7 +6952,7 @@ window.PX_LOAD = (function () {
     return { SKIN: SKIN, fillHead: fillHead, fillBody: fillBody, animate: animate, limb: limb, fit: fit, pre: pre, avatar: avatar, neckMat: neckMat, kit: kit };
   })();
   /* ---- THE SHY GUY: a tall, skinny, hunched horror with light gray skin (wrinkled in a few patches), no legs (the body tapers into one long smooth point),
-     long thin arms with claws, a small bald head with sunken glowing orange eyes and a dark cracked mouth. While its ability is on the eyes flare and the head shakes.
+     long thin arms with claws, a small bald head with sunken completely white eyes and a dark cracked mouth. While its ability is on the eyes swell and the head shakes.
      Only how it looks; each player's shy guy has its own materials, used for your own hidden head and body and for the one other players see. ---- */
   const ShyLook = (function () {
     const SPH = new THREE.SphereGeometry(1, 16, 12), CONE = new THREE.ConeGeometry(1, 1, 6, 1), BOX = new THREE.BoxGeometry(1, 1, 1);
@@ -7004,7 +7004,7 @@ window.PX_LOAD = (function () {
       return {
         skin: new THREE.MeshLambertMaterial({ map: T.crust, color: 0xffffff, emissive: 0x0c0c0b }),
         rock: new THREE.MeshLambertMaterial({ color: 0x2b2927, emissive: 0x050403 }),
-        eye: new THREE.MeshBasicMaterial({ color: 0xff8a1c, fog: false }),
+        eye: new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false }),
         hot: new THREE.MeshBasicMaterial({ color: 0x120d0c, fog: false }),
         body: null, r: 0
       };
@@ -7053,7 +7053,6 @@ window.PX_LOAD = (function () {
       [-1, 1].forEach(function (s) {
         put(g, S.skin, SPH, 0.019, 0.017, 0.019, s * 0.15, -0.03, 0.0);                        // the shoulder knobs
         put(g, S.skin, SPH, 0.026, 0.05, 0.012, s * 0.05, -0.09, 0.075, 0.3, 0, s * 0.4);    // the shoulder blades, standing out of the hunched back
-        for (let i = 0; i < 4; i++) put(g, S.rock, BOX, 0.062 - i * 0.007, 0.0045, 0.01, s * 0.0, -0.12 - i * 0.026, -0.04 + i * 0.002, 0.1, 0, s * 0.08 * (i % 2 ? -1 : 1));   // ribs
       });
       const cv = curve();
       for (let i = 0; i < 11; i++) {                                                         // the knobs of the spine
@@ -7062,7 +7061,7 @@ window.PX_LOAD = (function () {
       }
       S.body = g;
     }
-    // a slow hunched sway; when its ability is on the eyes flare, the mouth opens a little and the head shakes
+    // a slow hunched sway; when its ability is on the eyes swell, the mouth opens a little and the head shakes
     function animate(g, t, seed, raged) {
       const u = g.userData.shy;
       if (!u) return;
@@ -7071,7 +7070,7 @@ window.PX_LOAD = (function () {
       if (u.r < 0.003) u.r = 0;
       const r = u.r;
       S.skin.emissive.setRGB(0.045 + 0.05 * r, 0.045 + 0.05 * r, 0.043 + 0.05 * r);                 // a little paler while the ability is on
-      S.eye.color.setRGB(1, 0.5 + 0.35 * r, 0.1 + 0.4 * r); S.hot.color.setRGB(0.07 + 0.03 * r, 0.05, 0.05);
+      S.hot.color.setRGB(0.07 + 0.03 * r, 0.05, 0.05);
       u.eyes.forEach(function (e) { const k = 1 + 0.55 * r; e.scale.set(0.0105 * k, 0.0075 * k, 0.006); });
       u.mouth.scale.set(0.031, 0.0045 + 0.004 * r, 0.008);
       g.rotation.x = 0.12 + Math.sin(t * 0.7 + seed) * 0.03 + Math.sin(t * 43 + seed) * 0.012 * r;

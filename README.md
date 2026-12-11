@@ -808,3 +808,8 @@ Everybody in a KILL THE NPCS round now sees the same NPCs in the same places.
 - The eyes still glow orange, flare while the ability is on, and the head still shakes. The skin gets a little paler during the ability.
 - Nothing else changed (stats, ability, shop).
 - Tested in a browser (Shy Guy checks and pictures of the calm and ability look). Not tested on a Quest.
+
+## The Shy Guy: white eyes, no chest lines (v161)
+- The Shy Guy's eyes are now completely white (they used to glow orange). They still swell while its ability is on.
+- The big black lines on its chest (the ribs) are gone.
+- Tested in a browser (Shy Guy checks and pictures). Not tested on a Quest.
