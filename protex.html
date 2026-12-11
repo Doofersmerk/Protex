@@ -2736,8 +2736,8 @@ window.PX_LOAD = (function () {
     root.add(floor);
     c.solidBox(0, -0.25, CZ, 2 * HX + 2, 0.5, ZS - ZN + 2);
     ceilTexH.tex.wrapS = ceilTexH.tex.wrapT = THREE.RepeatWrapping; ceilTexH.tex.repeat.set(7.5, 6.8);
-    const roof = new THREE.Mesh(new THREE.BoxGeometry(2 * HX + 2, 0.5, ZS - ZN + 2), new THREE.MeshLambertMaterial({ map: ceilTexH.tex, color: 0xf0e8d8 }));
-    roof.position.set(0, HH + 0.25, CZ);
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(2 * HX + 2, 0.5, ZS - ZN + 2 - 0.04), new THREE.MeshLambertMaterial({ map: ceilTexH.tex, color: 0xf0e8d8 }));   // (its south end stops 2 cm inside the lobby's north wall: the two faces were on one plane and flickered above the PROTEX sign)
+    roof.position.set(0, HH + 0.25, CZ - 0.02);
     ceil.add(roof);
     c.solidBox(0, HH + 0.25, CZ, 2 * HX + 2, 0.5, ZS - ZN + 2);
     function slab(cx, cz, sx, sz, rx) {
@@ -3568,8 +3568,8 @@ window.PX_LOAD = (function () {
     c.solidBox(LIFT.back - 0.04, YC, Z, 0.28, YH, 3.24);
     box(root, concMat, XC, BR_Y - 0.37, Z, XW, 0.5, 3.24, true);                 // the pit floor, at the bottom of B2
     box(root, concMat, XC, 3.16, Z, XW, 0.48, 3.24, true);
-    box(root, darkMat, LIFT.front + 0.115, (SHOP_Y + Y0) / 2, Z, 0.17, SHOP_Y - Y0, 3.24, true);   // closes the front of the shaft below the shop doors, down to the B2 pit
-    box(root, darkMat, LIFT.front + 0.115, -2.625, Z, 0.17, 5.15, 3.24, true);   // closes the front of the shaft between the doors (x -13.97 .. -13.8, up to 5 cm under the lobby floor, which is drawn to x = -14 and must not share a plane with these tops)
+    box(root, darkMat, LIFT.front + 0.115, (SHOP_Y + Y0) / 2 - 0.0025, Z, 0.17, SHOP_Y - Y0 - 0.005, 3.24, true);   // closes the front of the shaft below the shop doors, down to the B2 pit
+    box(root, darkMat, LIFT.front + 0.115, -2.6225, Z, 0.17, 5.145, 3.24, true);   // closes the front of the shaft between the doors (x -13.97 .. -13.8, up to 5 cm under the lobby floor, which is drawn to x = -14 and must not share a plane with these tops)
     // fills the slot under the lobby doorway (x -13.8 .. -13), which showed the void under the map when the doors opened
     box(root, concMat, -13.4, -1.975, Z, 0.8, 3.85, 3.0, true);
 
@@ -3580,8 +3580,8 @@ window.PX_LOAD = (function () {
     box(cabG, floorMat, XM, -0.06, Z, XL, 0.12, 2.86);
     box(cabG, floorMat, XM, 2.86, Z, XL, 0.12, 2.86);
     box(cabG, panelMat, LIFT.back + 0.05, 1.4, Z, 0.1, 2.8, 2.86);                   // back panel (x -16.5 .. -16.4)
-    box(cabG, panelMat, XM, 1.4, Z - 1.445, XL, 2.8, 0.09);                           // side panels
-    box(cabG, panelMat, XM, 1.4, Z + 1.445, XL, 2.8, 0.09);
+    box(cabG, panelMat, XM - 0.01, 1.4, Z - 1.445, XL - 0.02, 2.8, 0.09);               // side panels (2 cm short of the shaft's front, so their ends are not on the same plane as the shaft walls)
+    box(cabG, panelMat, XM - 0.01, 1.4, Z + 1.445, XL - 0.02, 2.8, 0.09);
     box(cabG, new THREE.MeshBasicMaterial({ color: 0xc9a31f }), LIFT.front - 0.12, 0.012, Z, 0.2, 0.012, 2.86);   // hazard threshold
     // ---------- interior detail ----------
     const steel = new THREE.MeshLambertMaterial({ color: 0xaab3b7, emissive: 0x16191b });
@@ -4588,7 +4588,7 @@ window.PX_LOAD = (function () {
         part(F0 - 0.022, 0x15191b, 0.004, 0.42, vz + 0.22, 0.026, 0.005); }
       // two small red lights at the top corners, the ATM sign on the cap
       [-0.26, 0.26].forEach(function (dz) { bright(0xd8505a, F1 + 0.0, ya + 1.835, vz + dz, 0.02, 0.012, 0.03); });
-      plane(plateTex('ATM', null, 512, 128), 0.3, 0.075, F1 - 0.03, ya + TY(1.875), vz, -Math.PI / 2);
+      plane(plateTex('ATM', null, 512, 128), 0.22, 0.055, F1 - 0.036, ya + TY(1.875), vz, -Math.PI / 2);   // (on the front of the cap, not in the same plane as it, and no taller than the cap)
           [['l', THREE.MeshLambertMaterial], ['b', THREE.MeshBasicMaterial]].forEach(function (k) {
         const g = MG[k[0]], bg = new THREE.BufferGeometry();
         bg.setAttribute('position', new THREE.Float32BufferAttribute(g.p, 3)); bg.setAttribute('normal', new THREE.Float32BufferAttribute(g.n, 3)); bg.setAttribute('color', new THREE.Float32BufferAttribute(g.c, 3)); bg.setIndex(g.i);
@@ -4609,7 +4609,7 @@ window.PX_LOAD = (function () {
     }
     drawDesk(0);
     plane(deskT, 0.84, 0.5, -11, SY + 1.25, 7.705, Math.PI, 0xd8d8d8);
-    plane(plateTex('COMPUTER', null, 512, 128), 1.4, 0.35, -11, SY + 2.6, 8.15, Math.PI);
+    plane(plateTex('COMPUTER', null, 512, 128), 1.4, 0.35, -11, SY + 2.6, 7.985, Math.PI);   // (it was 15 cm inside the wall, so it never showed)
     /* ---- the leaderboard (east wall, across from the lift): empty for now; it lists the changeable NAME and, later, the fixed META NAME ---- */
     {
       lbT = c.makeTex(1024, 640, drawLb);

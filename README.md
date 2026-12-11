@@ -843,3 +843,13 @@ Everybody in a KILL THE NPCS round now sees the same NPCs in the same places.
 - The teeth that show while the ability is on: 12 instead of 20, about a third smaller, and a paler, whiter yellow.
 - Nothing else changed (still no teeth until the ability starts).
 - Tested in a browser (jaw checks 7 pass, Shy Guy checks 27 pass). Not tested on a Quest.
+
+## Map clipping pass (v168)
+I scanned the whole map for faces that sit on the same plane (they flicker), and for signs that are buried inside walls, then looked at the named spots. Fixed:
+- **Lobby, above the PROTEX / Voting Hall sign:** the north hall's roof had its south face on the same plane as the lobby's north wall, so the cream roof band flickered against the grey wall above the sign. The roof now stops 2 cm inside the wall.
+- **ATM sign (shop):** the "ATM" plate was on the same plane as the front of the dark cap, so it was hidden, and it was also taller than the cap. It is now in front of the cap and fits it (22 cm x 5.5 cm).
+- **Elevator, lobby floor:** the cab's side panels ended on the same plane as the shaft walls at the doorway, giving flickering strips on both sides of the door. The panels are now 2 cm shorter.
+- **Elevator, shop floor:** the dark box in the shop doorway had its top on the same plane as the shop floor (a flickering stripe at the threshold) and its underside on the same plane as the header above the door. Both moved by 5 mm.
+- **Shop, COMPUTER sign:** it was 15 cm inside the wall, so it never showed. It is now on the wall above the computer.
+- Left alone: small things under a centimetre inside the cab and decals set 2 to 5 mm in front of a wall, which are on purpose and do not flicker at normal distances.
+- Tested in a browser (scan shows none of these left, pictures of each spot, the lift rides down and back up). Not tested on a Quest.
