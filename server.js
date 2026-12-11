@@ -900,12 +900,12 @@ function payRoute(req, res, url) {
     const o = orders.get(m[1].toUpperCase());
     if (o && o.status === 'open' && o.url) { res.writeHead(302, { 'Location': o.url, 'Cache-Control': 'no-store' }); res.end(); return true; }
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
-    res.end('<!doctype html><title>PROTEX</title><body style="font:20px sans-serif;background:#111;color:#eee;padding:2em"><p>' + (o && (o.status === 'paid' || o.status === 'done') ? 'This order is already paid. Put your headset on: the chips arrive in the game.' : 'This payment code is not open any more. Start again at the ATM.') + '</p>');
+    res.end('<!doctype html><title>PROTEX</title><body style="font:20px sans-serif;background:#111;color:#eee;padding:2em"><p>' + (o && (o.status === 'paid' || o.status === 'done') ? 'This order is already paid. Go back to the game: the chips arrive there.' : 'This payment code is not open any more. Start again at the ATM.') + '</p><p><a style="color:#e0b52a" href="/">BACK TO THE GAME</a></p>');
     return true;
   }
   if (url === '/pay/done') {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
-    res.end('<!doctype html><title>PROTEX</title><body style="font:20px sans-serif;background:#111;color:#eee;padding:2em"><p>' + (q.get('cancel') ? 'Payment cancelled. Nothing was charged.' : 'Thank you! Put your headset back on: your Neurochips arrive in the game in a few seconds.') + '</p>');
+    res.end('<!doctype html><title>PROTEX</title><body style="font:20px sans-serif;background:#111;color:#eee;padding:2em"><p>' + (q.get('cancel') ? 'Payment cancelled. Nothing was charged.' : 'Thank you! Your Neurochips arrive in the game in a few seconds.') + '</p><p><a style="color:#e0b52a" href="/">BACK TO THE GAME</a></p>');
     return true;
   }
   return false;

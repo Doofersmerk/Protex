@@ -4392,13 +4392,25 @@ window.PX_LOAD = (function () {
         } else if (j.status === 'done') { payForget(code); drawVend(0); }
       }).catch(function () { /* offline: ask again later */ });
     }
+    setTimeout(function () { payList('protex_pay').forEach(payCheck); }, 2500);                                  // (an order left open: collected as soon as the game is back, for example after paying in the browser)
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) payList('protex_pay').forEach(payCheck); });
     setInterval(function () { const l = payList('protex_pay'); if (!l.length || (!vend.pay && (payCheck.t = (payCheck.t || 0) + 1) % 5)) return; l.forEach(payCheck); }, 4000);      // (every 4 s while paying, every 20 s for an order left open)
+    // Open the payment page. A new page is tried first; when the headset's browser does not give one (it blocks pages opened from inside VR), VR is ended and THIS page goes there instead:
+    // the order is saved on the device, so when the player comes back to the game the chips are collected (see the check at the bottom).
+    function payOpen(url) {
+      let w = null;
+      try { w = window.open(url, '_blank'); } catch (e) { w = null; }
+      if (w) return;
+      vend.msg = 'OPENING PAYMENT PAGE...';
+      try { const xs = renderer.xr.getSession(); if (xs) xs.end(); } catch (e) { /* not in VR */ }
+      setTimeout(function () { location.href = url; }, 700);
+    }
     function payStart(i) {
       if (vend.busy || vend.pay) return;
       vend.busy = true; vend.msg = 'CONTACTING PAYMENTS...';
       fetch('/pay/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ dev: payDev(), pack: i }) }).then(function (r) { return r.json().then(function (j) { return { s: r.status, j: j }; }); }).then(function (o) {
         vend.busy = false;
-        if (o.s === 200 && o.j && o.j.code) { vend.pay = { code: o.j.code, link: o.j.link, chips: o.j.chips, price: PACKS[i][1] }; const l = payList('protex_pay'); l.push(o.j.code); payStore('protex_pay', l); vend.msg = 'WAITING FOR PAYMENT...'; try { window.open(location.origin + '/pay/' + o.j.code, '_blank'); } catch (e) { /* blocked: the link on the screen still works */ } }
+        if (o.s === 200 && o.j && o.j.code) { vend.pay = { code: o.j.code, link: o.j.link, chips: o.j.chips, price: PACKS[i][1] }; const l = payList('protex_pay'); l.push(o.j.code); payStore('protex_pay', l); vend.msg = 'WAITING FOR PAYMENT...'; payOpen(location.origin + '/pay/' + o.j.code); }
         else vend.msg = o.s === 503 ? 'PAYMENTS NOT SET UP YET' : (o.s === 429 ? 'TOO MANY TRIES, WAIT A BIT' : 'PAYMENT FAILED, TRY AGAIN');
         drawVend(0);
       }).catch(function () { vend.busy = false; vend.msg = 'NO CONNECTION'; drawVend(0); });

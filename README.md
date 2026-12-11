@@ -684,3 +684,9 @@ Everybody in a KILL THE NPCS round now sees the same NPCs in the same places.
 
 ## A much shorter ATM (v140)
 - The ATM is **0.6 m shorter** (about 1.3 m tall, it was 1.9 m). The head (screen, buttons, fascia with the deposit slot, keypad and card reader, and the ATM sign) keeps its size and sits lower, with the screen centre about 0.9 m above the floor (it was 1.5 m); the lower cabinet with the cash slot and the locked door is squeezed to fit under it. The footprint and the place against the wall did not change, and the collision box is the shorter one too. `CUT` and `TY` next to the ATM model code set this.
+
+## The payment page when the headset blocks new pages (v141)
+- On the Quest, a page opened from inside VR (`window.open`) did not show up. Now, when the browser gives no new page, the game **ends VR and takes this same page to `<site>/pay/CODE`** (which goes on to Stripe). The order is saved on the device, so when the player is back in the game the chips are collected: the game checks 2.5 s after it loads, and again whenever the page becomes visible again, as well as every 4 s while the pay screen is up (every 20 s for an order left open).
+- The page Stripe returns to (`/pay/done`), and the page for an order that is already paid or closed, now have a **BACK TO THE GAME** link.
+- Leaving the game page means leaving a multiplayer room; the player joins again afterwards. When a new page does open, the game stays where it is as before.
+- Not tried on a real Quest.
