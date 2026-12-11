@@ -736,3 +736,12 @@ Everybody in a KILL THE NPCS round now sees the same NPCs in the same places.
 - The page itself holds the big green **PAY NOW** button (with the link written under it). It is there when you open the Browser from the Meta menu, and it goes away once the payment is collected or the order is closed.
 - Nothing else changed: the order is saved on the device and the Neurochips arrive in the game after paying, as before.
 - Tested in a browser with a stand-in for VR (VR is never ended, the page never leaves, nothing is opened, PAY NOW is on the page). Not tested on a headset.
+
+## A permissions screen before the game starts (v151)
+- When the game has loaded, and before it goes into VR, a **BEFORE YOU PLAY** screen asks for the two things the game needs: the **microphone** (voice chat) and **storage** (keeps your Neurochips, level, settings and any open payment on the headset).
+- Press **ALLOW** and say yes to what the headset asks. Each line shows WAITING, ASKING..., ALLOWED or BLOCKED. When both are allowed the button turns into **CONTINUE**; that is the tap that starts the game.
+- If one is blocked, the line says so and says how to fix it (the microphone: the Quest settings, the permissions of this app; storage: let the site keep its data), and the button becomes **TRY AGAIN**. There is no way past the screen without both.
+- It is skipped on later visits while the browser still says the microphone is allowed and the saved flag is still there (so it comes back by itself if either is taken away).
+- Storage is counted as allowed when the game can really save (the browser's "keep this data for good" request is also made, but its answer does not block the game, since the browser decides that one by itself).
+- The test address (`?debug`) skips the screen, unless `&gate` is added.
+- Tested in a browser with stand-ins for the permissions: already allowed (no screen), first visit (ALLOW then CONTINUE), microphone blocked then allowed, storage blocked then allowed, test address skipping. Not tested on a headset.
