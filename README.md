@@ -637,3 +637,11 @@ Everybody in a KILL THE NPCS round now sees the same NPCs in the same places.
 
 ## EXCLUSIVE under the candy cane (v131)
 - The word **EXCLUSIVE** is written under the candy cane in three places: the **name sign on its stand** in the shop, its row in the **shop terminal** (COSMETICS tab, both while it can be bought and after it is owned), and its row in the **inventory terminal** (COSMETICS). It is a `sub` text on the cosmetic (`Cosmetics.list`) and a second line on the stand sign (`BAYS`).
+
+## The Santa hat (v132)
+- A new cosmetic, **SANTA HAT**, **100 Neurochips + 30 Peppermints** (`PRICE.santa`, saved in the wallet as `santa`). It has its own stand next to the suit (TOP HAT, BLACK SUIT, SANTA HAT, then the empty stands, and the candy cane at the far end), a row in the shop COSMETICS tab (with TRY ON) and in INVENTORY.
+- Shape: a round red dome over the head, a thick white fur band, and a floppy tail that flops back and to the side and hangs down with a white pom-pom at the end (like a real floppy Santa hat). It cuts the top of the head off under it, like the top hat.
+- **It cannot be worn together with the top hat**: putting one on (or buying it, or trying it on in the mirror) takes the other off.
+- Other players see it: bit 20 (1048576) of the pose flags, so the server is unchanged; a wendigo that takes a body wears it too.
+- The price plates on the stands now show the Peppermints too (the candy cane plate said only 150 Neurochips; it now says 150 CHIPS + 20 PEPPERMINTS).
+- With four cosmetics the shop rows are a little tighter, and the inventory shows more than three in two columns, so everything fits the screen.

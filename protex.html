@@ -476,7 +476,8 @@ window.PX_LOAD = (function () {
 
   /* ---- cosmetics: things a fox can wear. The free ones are owned from the start; what is worn is saved in this browser. ---- */
   const Cosmetics = (function () {
-    const LIST = [{ id: 'cane', name: 'CANDY CANE', cost: 150, sub: 'EXCLUSIVE' }, { id: 'hat', name: 'TOP HAT', cost: 150 }, { id: 'suit', name: 'BLACK SUIT', cost: 175 }];                // cost in Neurochips; 0 would be free
+    const LIST = [{ id: 'cane', name: 'CANDY CANE', cost: 150, pep: 20, sub: 'EXCLUSIVE' }, { id: 'hat', name: 'TOP HAT', cost: 150 }, { id: 'suit', name: 'BLACK SUIT', cost: 175 }, { id: 'santa', name: 'SANTA HAT', cost: 100, pep: 30 }];
+    const EXCL = { hat: 'santa', santa: 'hat' };                                  // two hats cannot be worn together: putting one on takes the other off                // cost in Neurochips; 0 would be free
     let mm = null;                                                                // { cane, hat }: what the player a wendigo is wearing has on (null = your own)
     const worn = {}, bought = {}, tried = {};                                    // tried: on for a look in the mirror only (not owned, not saved, not shown to others)
     let till = null;                                                              // set by the shop: { can(cost), pay(cost, id) } on the wallet
@@ -547,28 +548,72 @@ window.PX_LOAD = (function () {
       const k = new THREE.Mesh(hatG.slot, hatG.dark); k.position.set(0, 0.027, -0.0452); g.add(k);
       return g;
     }
+
+    // the Santa hat: a red velvet cone that flops back, a thick white fur band and a white pom-pom on the tip. Same origin and front as the top hat (the middle of the underside, front -z).
+    let santaG = null;
+    function santaParts() {
+      if (santaG) return;
+      // the crown: a low red dome over the head; the tail grows out of its top, flops back and to the side and hangs down with the pom-pom at the end (like a real floppy Santa hat)
+      const P = [[0.0745, 0], [0.0725, 0.018], [0.066, 0.04], [0.054, 0.058], [0.036, 0.07], [0.016, 0.076], [0, 0.078]];
+      const lg = new THREE.LatheGeometry(P.map(function (p) { return new THREE.Vector2(p[0], p[1]); }), 26);
+      lg.computeVertexNormals();
+      const path = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0.05, 0.0), new THREE.Vector3(0.004, 0.086, 0.03), new THREE.Vector3(0.02, 0.094, 0.07), new THREE.Vector3(0.046, 0.072, 0.106), new THREE.Vector3(0.066, 0.038, 0.124), new THREE.Vector3(0.075, 0.006, 0.13)]);
+      const N = 28, M = 12, fr = path.computeFrenetFrames(N, false), pos = [], idx = [], c = new THREE.Vector3();
+      for (let i = 0; i <= N; i++) {
+        const u = i / N, r = 0.046 - 0.028 * Math.pow(u, 0.8);
+        path.getPointAt(u, c);
+        for (let k = 0; k <= M; k++) {
+          const a2 = k / M * Math.PI * 2, cs = Math.cos(a2) * r, sn = Math.sin(a2) * r;
+          pos.push(c.x + fr.normals[i].x * cs + fr.binormals[i].x * sn, c.y + fr.normals[i].y * cs + fr.binormals[i].y * sn, c.z + fr.normals[i].z * cs + fr.binormals[i].z * sn);
+        }
+      }
+      for (let i = 0; i < N; i++) for (let k = 0; k < M; k++) { const p0 = i * (M + 1) + k, p1 = p0 + M + 1; idx.push(p0, p1, p0 + 1, p1, p1 + 1, p0 + 1); }
+      const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); tg.setIndex(idx); tg.computeVertexNormals();
+      const cv = document.createElement('canvas'); cv.width = 64; cv.height = 32; const x = cv.getContext('2d');
+      x.fillStyle = '#f3efe6'; x.fillRect(0, 0, 64, 32);
+      for (let i = 0; i < 240; i++) { const g = 205 + ((i * 37) % 40); x.fillStyle = 'rgba(' + g + ',' + g + ',' + (g - 6) + ',0.8)'; x.fillRect((i * 29) % 64, (i * 53) % 32, 2, 1); }
+      const tex = new THREE.CanvasTexture(cv); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(6, 1);
+      santaG = {
+        coneG: lg, tailG: tg,
+        red: new THREE.MeshLambertMaterial({ color: 0xc41e2b, emissive: 0x3a0a0e, side: THREE.DoubleSide }),
+        fur: new THREE.MeshLambertMaterial({ color: 0xffffff, map: tex, emissive: 0x4f4c44 }),
+        trimG: new THREE.TorusGeometry(0.0745, 0.022, 10, 32),
+        pomG: new THREE.SphereGeometry(0.029, 12, 10),
+        tip: path.getPointAt(1)
+      };
+    }
+    function makeSanta() {
+      santaParts();
+      const g = new THREE.Group();
+      g.add(new THREE.Mesh(santaG.coneG, santaG.red)); g.add(new THREE.Mesh(santaG.tailG, santaG.red));
+      const t = new THREE.Mesh(santaG.trimG, santaG.fur); t.rotation.x = Math.PI / 2; t.scale.set(1, 1, 0.9); t.position.y = 0.008; g.add(t);
+      const p = new THREE.Mesh(santaG.pomG, santaG.fur); p.position.copy(santaG.tip); g.add(p);
+      return g;
+    }
     return {
       list: LIST,
       price: function (id) { for (let i = 0; i < LIST.length; i++) if (LIST[i].id === id) return LIST[i].cost; return 0; },
+      pep: function (id) { for (let i = 0; i < LIST.length; i++) if (LIST[i].id === id) return LIST[i].pep || 0; return 0; },       // Peppermints on top of the Neurochips (for the price plate on the stand)
       owned: function (id) { for (let i = 0; i < LIST.length; i++) if (LIST[i].id === id) return LIST[i].cost === 0 || !!bought[id]; return false; },
       worn: function (id) { return mm ? !!mm[id] : (!!worn[id] && this.owned(id)); },
       mimic: function (m) { mm = m || null; },
-      shown: function (id) { return this.worn(id) || (!!tried[id] && !this.owned(id)); },   // what your own avatar wears on this screen (the worn ones and the ones being tried on)
+      shown: function (id) { const o = EXCL[id]; return this.trying(id) || (this.worn(id) && !(o && this.trying(o))); },   // what your own avatar wears on this screen (the worn ones and the ones being tried on)
       trying: function (id) { return !!tried[id] && !this.owned(id); },
-      tryToggle: function (id) { if (!this.owned(id)) tried[id] = !tried[id]; },
+      tryToggle: function (id) { if (!this.owned(id)) { tried[id] = !tried[id]; if (tried[id] && EXCL[id]) tried[EXCL[id]] = false; } },
       anyTry: function () { for (const k in tried) if (tried[k]) return true; return false; },
       clearTry: function () { for (const k in tried) tried[k] = false; },
-      toggle: function (id) { if (!this.owned(id)) return; worn[id] = !worn[id]; save(); },
+      toggle: function (id) { if (!this.owned(id)) return; worn[id] = !worn[id]; if (worn[id] && EXCL[id]) worn[EXCL[id]] = false; save(); },
       afford: function (id) { for (let i = 0; i < LIST.length; i++) if (LIST[i].id === id) return !!till && till.can(id); return false; },
       buy: function (id) {                                                        // true when bought now (the Neurochips are taken from the wallet)
         if (this.owned(id)) return false;
-        for (let i = 0; i < LIST.length; i++) if (LIST[i].id === id) { if (!till || !till.pay(id)) return false; bought[id] = true; tried[id] = false; worn[id] = true; save(); return true; }
+        for (let i = 0; i < LIST.length; i++) if (LIST[i].id === id) { if (!till || !till.pay(id)) return false; bought[id] = true; tried[id] = false; worn[id] = true; if (EXCL[id]) worn[EXCL[id]] = false; save(); return true; }
         return false;
       },
       setBought: function (id, v) { bought[id] = !!v; },                          // the wallet says what is owned
       setTill: function (t) { till = t; },
       makeCane: makeCane,
       makeHat: makeHat,
+      makeSanta: makeSanta,
       makeSuit: function () { return FoxLook.makeSuit(); }                         // (the suit is cut to the fox body, so it is made there)
     };
   })();
@@ -3863,7 +3908,7 @@ window.PX_LOAD = (function () {
     plane(plateTex('LIFT', 'L1 LOBBY ▲', 512, 128), 1.8, 0.45, -12.97, SY + 3.35, LIFT.z, Math.PI / 2);
 
     /* ---- the cosmetics: a row of ten display bays along the whole north wall (the top hat, the candy cane, and eight empty ones) ---- */
-    const BAYS = [['TOP HAT', '', 'hat'], ['BLACK SUIT', '', 'suit'], null, null, null, null, null, null, null, ['CANDY CANE', 'EXCLUSIVE', 'cane']], NB = 10, BW = 1.05, BX0 = -12.75;   // BW: width of a bay; BX0: the west edge of the row
+    const BAYS = [['TOP HAT', '', 'hat'], ['BLACK SUIT', '', 'suit'], ['SANTA HAT', '', 'santa'], null, null, null, null, null, null, ['CANDY CANE', 'EXCLUSIVE', 'cane']], NB = 10, BW = 1.05, BX0 = -12.75;   // BW: width of a bay; BX0: the west edge of the row
     const bayX = function (k) { return BX0 + BW * (k + 0.5); };
     const bayPlates = c.makeTex(2688, 100, function (x, w, h) {                                // one strip with a name plate over every bay
       x.fillStyle = '#15181a'; x.fillRect(0, 0, w, h);
@@ -3926,6 +3971,7 @@ window.PX_LOAD = (function () {
         x.strokeStyle = '#7a6410'; x.lineWidth = 4; x.strokeRect(x0 + 5, 5, pw - 10, h - 10);
         x.fillStyle = '#1a1608';
         if (own) { x.font = '700 40px ' + FONT_D; x.fillText('OWNED', x0 + pw / 2, h / 2 + 1, pw - 30); }
+        else if (Cosmetics.pep(b[2])) { x.font = '700 38px ' + FONT_D; x.fillText(Cosmetics.price(b[2]) + ' CHIPS', x0 + pw / 2, h * 0.3, pw - 30); x.font = '700 30px ' + FONT_D; x.fillText('+ ' + Cosmetics.pep(b[2]) + ' PEPPERMINTS', x0 + pw / 2, h * 0.72, pw - 20); }       // (Neurochips and Peppermints)
         else { x.font = '700 46px ' + FONT_D; x.fillText('' + Cosmetics.price(b[2]), x0 + pw / 2, h * 0.4, pw - 30); x.font = '700 21px ' + FONT_D; x.fillText('NEUROCHIPS', x0 + pw / 2, h * 0.79, pw - 30); }
       });
       priceT.tex.needsUpdate = true;
@@ -3947,6 +3993,8 @@ window.PX_LOAD = (function () {
     showHat.position.set(bayX(0), SY + 1.1, -5.0); showHat.scale.setScalar(3.4); root.add(showHat);
     const showCane = Cosmetics.makeCane();                                                        // the candy cane on its plinth, turning slowly
     showCane.position.set(bayX(9), SY + 1.46, -5.0); root.add(showCane);
+    const showSanta = Cosmetics.makeSanta();                                                      // the Santa hat on its plinth, turning slowly
+    showSanta.position.set(bayX(2), SY + 1.1, -5.0); showSanta.scale.setScalar(2.6); root.add(showSanta);
     let showSuit = null;                                                                          // the black suit on its plinth, turning slowly (made on the first frame: the body shape is defined further down)
     function suitStand(t) {
       if (!showSuit) { try { const p = new THREE.Group(), m = Cosmetics.makeSuit(); m.position.z = -0.04; p.add(m);
@@ -4073,7 +4121,7 @@ window.PX_LOAD = (function () {
     // the big touch screen on the west wall, south of the lift: two tabs, SHOP and INVENTORY (drawn in a 512 x 305 layout on a canvas twice as big, so it stays sharp)
     const termT = c.makeTex(1024, 610, function () {}, { dynamic: true });
     // what each thing in the shop costs (the wallet holds whether you bought it). Tobxz pays nothing.
-    const PRICE = { cane: { chips: 150, pep: 20 }, hat: { chips: 150 }, suit: { chips: 175 }, stalker: { shards: 15 }, wendigo: { shards: 25 }, cat: { shards: 5, chips: 50 } };
+    const PRICE = { cane: { chips: 150, pep: 20 }, hat: { chips: 150 }, suit: { chips: 175 }, santa: { chips: 100, pep: 30 }, stalker: { shards: 15 }, wendigo: { shards: 25 }, cat: { shards: 5, chips: 50 } };
     const CUR = { chips: ['NEUROCHIPS', 'CHIPS'], shards: ['CORE SHARDS', 'SHARDS'], pep: ['PEPPERMINTS', 'PEPPERMINTS'] };
     function isTobxz() { try { return String((MP.net.id && MP.net.code) ? MP.net.name : MP.ui.name).trim().toLowerCase() === 'tobxz'; } catch (e) { return false; } }          // (in a game it is the name the server gave: it is never given twice)
     function priceOf(id) { return isTobxz() ? {} : (PRICE[id] || {}); }
@@ -4081,7 +4129,7 @@ window.PX_LOAD = (function () {
     function canPay(id) { return id in PRICE && !WAL[id] && !missing(id); }
     function priceText(id) { const p = priceOf(id), a = []; for (const k in p) a.push(p[k] + ' ' + CUR[k][1]); return a.length ? a.join(' + ') : 'FREE'; }
     function owns(id) { return !!WAL[id]; }
-    function syncOwned() { Cosmetics.setBought('cane', WAL.cane === 1); Cosmetics.setBought('hat', WAL.hat === 1); Cosmetics.setBought('suit', WAL.suit === 1); Monsters.setOwned('stalker', WAL.stalker === 1); Monsters.setOwned('wendigo', WAL.wendigo === 1); Survivors.setOwned('cat', WAL.cat === 1); }
+    function syncOwned() { Cosmetics.setBought('cane', WAL.cane === 1); Cosmetics.setBought('hat', WAL.hat === 1); Cosmetics.setBought('suit', WAL.suit === 1); Cosmetics.setBought('santa', WAL.santa === 1); Monsters.setOwned('stalker', WAL.stalker === 1); Monsters.setOwned('wendigo', WAL.wendigo === 1); Survivors.setOwned('cat', WAL.cat === 1); }
     function buyItem(id) {
       if (!canPay(id)) return false;
       const p = priceOf(id); for (const k in p) WAL[k] -= p[k];
@@ -4122,10 +4170,11 @@ window.PX_LOAD = (function () {
         x.font = '400 15px ' + FONT_M; x.fillStyle = '#2aa352'; x.fillText((term.ssub === 0 ? 'BUY HERE, WEAR THEM IN INVENTORY' : 'BUY HERE, USE THEM IN INVENTORY') + (isTobxz() ? '   (FREE FOR YOU)' : ''), 16, 148);
         x.fillStyle = '#39d46a'; x.font = '400 19px ' + FONT_M;
         if (term.ssub === 0) {
+          const ts = Cosmetics.list.length > 3, rh = ts ? 31 : 40;                                    // (four rows are a little tighter)
           Cosmetics.list.forEach(function (it, i) {
-            const y0 = 164 + i * 46;
-            if (Cosmetics.owned(it.id)) { tabBtn(8, y0, 496, 40, it.name + '   OWNED', false, 'none_' + it.id, 15, it.sub); term.regions.pop(); }
-            else { tabBtn(8, y0, 368, 40, it.name + '  ' + priceText(it.id) + '  BUY', false, 'wear_' + it.id, 13, it.sub); tabBtn(382, y0, 122, 40, Cosmetics.trying(it.id) ? 'STOP TRY' : 'TRY ON', Cosmetics.trying(it.id), 'try_' + it.id, 14); }
+            const y0 = ts ? 158 + i * 35 : 164 + i * 46;
+            if (Cosmetics.owned(it.id)) { tabBtn(8, y0, 496, rh, it.name + '   OWNED', false, 'none_' + it.id, ts ? 13 : 15, it.sub); term.regions.pop(); }
+            else { tabBtn(8, y0, 368, rh, it.name + '  ' + priceText(it.id) + '  BUY', false, 'wear_' + it.id, ts ? 12 : 13, it.sub); tabBtn(382, y0, 122, rh, Cosmetics.trying(it.id) ? 'STOP TRY' : 'TRY ON', Cosmetics.trying(it.id), 'try_' + it.id, ts ? 13 : 14); }
           });
           if (performance.now() - (term.noFunds || -1e9) < 2500) { x.fillStyle = '#ff6a52'; x.textAlign = 'right'; x.font = '400 15px ' + FONT_M; x.fillText(term.noMsg || 'NOT ENOUGH', 500, 124); x.textAlign = 'left'; }
           else if (Cosmetics.anyTry()) { x.fillStyle = '#2aa352'; x.textAlign = 'right'; x.font = '400 15px ' + FONT_M; x.fillText('TRYING ON: LOOK IN THE MIRROR', 500, 124); x.textAlign = 'left'; }
@@ -4156,11 +4205,13 @@ window.PX_LOAD = (function () {
         if (term.sub === 0) {
           x.fillText('OWNED : ' + Cosmetics.list.filter(function (it) { return Cosmetics.owned(it.id); }).length, 16, 190);
           let n = 0;
-          const tight = Cosmetics.list.filter(function (it) { return Cosmetics.owned(it.id); }).length > 2;                 // (three rows are a little tighter)
+          const cnt = Cosmetics.list.filter(function (it) { return Cosmetics.owned(it.id); }).length, tight = cnt > 2, grid = cnt > 3;     // (three rows are a little tighter; more than three go in two columns)
           Cosmetics.list.forEach(function (it) {
             if (!Cosmetics.owned(it.id)) return;
             const on = Cosmetics.worn(it.id);
-            tabBtn(8, tight ? 202 + n * 34 : 204 + n * 48, 496, tight ? 29 : 42, it.name + '   ' + (on ? 'TAKE OFF' : 'WEAR'), on, 'wear_' + it.id, 15, it.sub); n++;
+            if (grid) tabBtn(8 + (n % 2) * 252, 200 + Math.floor(n / 2) * 49, 244, 44, it.name + '  ' + (on ? 'TAKE OFF' : 'WEAR'), on, 'wear_' + it.id, 12, it.sub);
+            else tabBtn(8, tight ? 202 + n * 34 : 204 + n * 48, 496, tight ? 29 : 42, it.name + '   ' + (on ? 'TAKE OFF' : 'WEAR'), on, 'wear_' + it.id, 15, it.sub);
+            n++;
           });
           if (!n) x.fillText('NOTHING OWNED YET, BUY IN SHOP', 16, 220);
         } else if (term.sub === 2) {
@@ -4227,7 +4278,7 @@ window.PX_LOAD = (function () {
       term.mesh = plane(termT, WW, WH, -12.895, by, bz, Math.PI / 2, 0xf0f0f0);
     }
     /* ---- ATM (east wall, south of the mirror): shows how many NEUROCHIPS, CORE SHARDS and PEPPERMINTS you hold ---- */
-    const WAL = { chips: 0, shards: 0, pep: 0, xp: 0, lvl: 1, g: 0, cane: 0, hat: 0, suit: 0, stalker: 0, wendigo: 0, cat: 0 };            // g: 1 once the starting gift has been given                         // what the player holds (kept on this device)
+    const WAL = { chips: 0, shards: 0, pep: 0, xp: 0, lvl: 1, g: 0, cane: 0, hat: 0, suit: 0, santa: 0, stalker: 0, wendigo: 0, cat: 0 };            // g: 1 once the starting gift has been given                         // what the player holds (kept on this device)
     let walSeq = 0;                                                              // counts every save, so the newest copy wins when two copies differ
     function walGrant() { if (WAL.g < 1) { WAL.g = 1; WAL.chips += 250; WAL.shards += 3; saveWal(); } }     // everybody starts with 250 Neurochips and 3 Core Shards (once, also for a wallet saved before this)
     function walTake(o) { if (!o || !(o.seq >= walSeq)) return false; for (const k in WAL) if (isFinite(o[k]) && o[k] >= 0) WAL[k] = Math.floor(o[k]); walSeq = o.seq; syncOwned(); walGrant(); return true; }
@@ -4238,7 +4289,7 @@ window.PX_LOAD = (function () {
     function idb(fn) { try { const rq = indexedDB.open('protex', 1); rq.onupgradeneeded = function () { rq.result.createObjectStore('kv'); }; rq.onsuccess = function () { try { fn(rq.result); } catch (e) { /* ignore */ } }; } catch (e) { /* no storage */ } }
     function saveWal() {
       walSeq++;
-      const o = { chips: WAL.chips, shards: WAL.shards, pep: WAL.pep, xp: WAL.xp, lvl: WAL.lvl, g: WAL.g, cane: WAL.cane, hat: WAL.hat, suit: WAL.suit, stalker: WAL.stalker, wendigo: WAL.wendigo, cat: WAL.cat, seq: walSeq };
+      const o = { chips: WAL.chips, shards: WAL.shards, pep: WAL.pep, xp: WAL.xp, lvl: WAL.lvl, g: WAL.g, cane: WAL.cane, hat: WAL.hat, suit: WAL.suit, santa: WAL.santa, stalker: WAL.stalker, wendigo: WAL.wendigo, cat: WAL.cat, seq: walSeq };
       try { localStorage.setItem('protex_wallet', JSON.stringify(o)); } catch (e) { /* no storage */ }
       idb(function (db) { db.transaction('kv', 'readwrite').objectStore('kv').put(o, 'wallet'); });
     }
@@ -4420,7 +4471,7 @@ window.PX_LOAD = (function () {
         tubeMats.flick.color.setRGB(0.84 * f, 0.94 * f, 0.86 * f);
         const v = 0.93 + 0.07 * Math.sin(t * 100);
         tubeMats.steady.color.setRGB(0.84 * v, 0.94 * v, 0.86 * v);
-        showCane.rotation.y = t * 0.6; showHat.rotation.y = -t * 0.6; suitStand(t);
+        showCane.rotation.y = t * 0.6; showHat.rotation.y = -t * 0.6; showSanta.rotation.y = t * 0.6; suitStand(t);
         if (t - lastTerm > 0.25) { lastTerm = t; drawTerm(t); drawDesk(t); drawPrices(); }
       }
     };
@@ -7674,7 +7725,7 @@ window.PX_LOAD = (function () {
           let pl = null; for (let i = 0; i < net.players.length; i++) if (net.players[i].id === id) pl = net.players[i];
           if (!pl) return null;
           const v = e.buf[e.buf.length - 1].s[32], bits = Math.round((v - Math.floor(v)) * 100) & 71;
-          return { id: id, name: pl.name, bits: bits, cat: (bits & 4) !== 0, cane: (bits & 3) !== 0, hat: (bits & 64) !== 0, suit: ((e.buf[e.buf.length - 1].s[29] | 0) & 524288) !== 0, css: Survivors.cssOf(pl.fur) || ((bits & 4) ? Survivors.furOf('cat') : pl.color) };
+          return { id: id, name: pl.name, bits: bits, cat: (bits & 4) !== 0, cane: (bits & 3) !== 0, hat: (bits & 64) !== 0, suit: ((e.buf[e.buf.length - 1].s[29] | 0) & 524288) !== 0, santa: ((e.buf[e.buf.length - 1].s[29] | 0) & 1048576) !== 0, css: Survivors.cssOf(pl.fur) || ((bits & 4) ? Survivors.furOf('cat') : pl.color) };
         },
         // is a wendigo wearing our body? (its newest pose says so: slot 31 = 9000 + our id, and it is in fox form)
         wearerOf: function (myId) {
@@ -7765,7 +7816,7 @@ window.PX_LOAD = (function () {
           });
           if (Possess.active()) { if (Possess.id()) wornIds.add(Possess.id()); else wornBots.add(Possess.bot()); }
           map.forEach(function (e) {                                   // a wendigo wearing a body looks like another player (slot 31 = 9000 + who): that player's fur, name tag, cat look and cane
-            const av = e.av; let id = 0, col = '', name = '', fr = 0, su = false, cfv = e.info ? e.info.fur : null, bi = -1;
+            const av = e.av; let id = 0, col = '', name = '', fr = 0, su = 0, cfv = e.info ? e.info.fur : null, bi = -1;
             if (e.buf.length) { const s = e.buf[e.buf.length - 1].s, c = s[31] | 0; if (c > 9000 && c < 9100 && !((s[29] | 0) & 32)) id = c - 9000; else if (c >= 9100 && c < 9200 && !((s[29] | 0) & 32)) bi = c - 9100; }
             if (id) {
               let pl = null;
@@ -7773,8 +7824,8 @@ window.PX_LOAD = (function () {
               if (!pl) id = 0;
               else {
                 col = pl.color; name = pl.name; cfv = pl.fur;
-                if (id === net.id) { fr = (CaneBling.code() + Survivors.code() + HatBling.code()) & 71; su = SuitBling.code() !== 0; }
-                else { const te = map.get(id); if (te && te.buf.length) { const v = te.buf[te.buf.length - 1].s[32]; fr = Math.round((v - Math.floor(v)) * 100) & 71; su = ((te.buf[te.buf.length - 1].s[29] | 0) & 524288) !== 0; } }
+                if (id === net.id) { fr = (CaneBling.code() + Survivors.code() + HatBling.code()) & 71; su = SuitBling.code() | SantaBling.code(); }
+                else { const te = map.get(id); if (te && te.buf.length) { const v = te.buf[te.buf.length - 1].s[32]; fr = Math.round((v - Math.floor(v)) * 100) & 71; su = (te.buf[te.buf.length - 1].s[29] | 0) & 1572864; } }
               }
             }
             if (!id && bi >= 0) { const bl = Bots.look(bi); if (bl) { id = 9100 + bi; col = bl.color; name = bl.name; cfv = null; fr = 0; } }          // (wearing an NPC: its colour and its name)
@@ -8059,8 +8110,10 @@ window.PX_LOAD = (function () {
         av.lmT = t;
         carryRemote(av, Math.floor((s[32] | 0) / 1000), t);
         CaneBling.remote(av, av.dis ? av.disV : s[32]);
-        HatBling.remote(av, av.dis ? av.disV : s[32]);
-        SuitBling.remote(av, av.dis ? av.disS : (fl & 524288) !== 0);
+        { const sOn = av.dis ? (av.disS & 1048576) !== 0 : (fl & 1048576) !== 0;
+          HatBling.remote(av, av.dis ? av.disV : s[32], sOn);
+          SantaBling.remote(av, sOn); }
+        SuitBling.remote(av, av.dis ? (av.disS & 524288) !== 0 : (fl & 524288) !== 0);
         MedkitBling.remote(av, av.dis ? 0 : s[32]);
         av.tag.position.set(s[0], s[1] + (headOff ? 0.12 : 0.36) * K, s[2]);
         const nSt = Math.min(5, ((fl & 512) ? 2 : 0) + ((fl & 1024) ? 2 : 0) + (headOff ? 3 : 0) + (av.speared && performance.now() / 1000 - av.speared < 0.5 ? 5 : 0));       // blood on the chest
@@ -8189,7 +8242,7 @@ window.PX_LOAD = (function () {
         flags |= 6;
       }
       for (const q of [10, 17]) if (!s[q + 3] && !s[q] && !s[q + 1] && !s[q + 2]) s[q + 3] = 1;   // a hand that is not tracked still sends a valid rotation
-      s[21] = bodyYaw; s[22] = bodyLean; s[29] = flags | Rip.flags() | Rip.pullFlag() | Grab.thrownFlag() | SuitBling.code();   // (Rip: arms or head torn off, bleeding out; and which limb we are pulling: bits 13-14)
+      s[21] = bodyYaw; s[22] = bodyLean; s[29] = flags | Rip.flags() | Rip.pullFlag() | Grab.thrownFlag() | SuitBling.code() | SantaBling.code();   // (Rip: arms or head torn off, bleeding out; and which limb we are pulling: bits 13-14)
       const gT = Grab.targetId();
       s[30] = Heal.id() || gT || Punch.targetId() || Grab.hitId(); s[31] = Heal.id() ? Heal.code() : (!gT && !Punch.targetId() && Grab.hitId()) ? 5000 + Grab.hitSeq() : ((gT && Rip.code() && Rip.id() === gT) ? Rip.code() : ((gT && Punch.targetId() === gT) ? 20000 : 0) + (gT ? Grab.hand() : Punch.hand()) + 2 * ((gT && Punch.targetId() !== gT) ? 0 : Punch.seq())); s[32] = Grab.throwSeq() + 1000 * Carry.code() + (CaneBling.code() + Survivors.code() + MedkitBling.code() + (Mon.mon ? Monsters.code() : 0) + HatBling.code()) / 100;   // (and the pieces we carry, above 1000) the monster's grab: which player is held, in which paw, and the number of the throw that is happening (0 = none)
       { const dg = Hall.disguiseId(), db = Hall.disguiseBot(); if (dg && !s[30]) { s[30] = dg; s[31] = 9000 + dg; } else if (db && !s[30]) s[31] = 9100 + db - 1; }       // (a wendigo wearing somebody else's body: a player, or an NPC)
@@ -11120,16 +11173,17 @@ window.PX_LOAD = (function () {
     function place(h) { h.position.set(0, HAT_Y, HAT_Z); h.rotation.set(HAT_RX, 0, 0); }
     return {
       cut: cutGroup,
+      place: place,
       code: function () { return hat && !Mon.mon && Cosmetics.worn('hat') ? 64 : 0; },                 // (a monster never sends the hat bit: the wendigo uses it)
       update: function () {
-        const want = Cosmetics.shown('hat') && !Mon.mon;
-        cutGroup(foxHeadG, want); cutGroup(catHeadG, want);
+        const want = Cosmetics.shown('hat') && !Mon.mon, cutOn = want || (Cosmetics.shown('santa') && !Mon.mon);                       // (the Santa hat cuts the top of the head off too)
+        cutGroup(foxHeadG, cutOn); cutGroup(catHeadG, cutOn);
         if (want && !hat) { hat = Cosmetics.makeHat(); place(hat); hat.traverse(function (o) { o.layers.set(HEAD_LAYER); }); headG.add(hat); }
         else if (!want && hat) { headG.remove(hat); hat = null; }
       },
-      remote: function (av, v) {                                                   // another player's avatar: v is slot 32
+      remote: function (av, v, santa) {                                            // another player's avatar: v is slot 32, santa says it wears the Santa hat
         const on = (Math.round((v - Math.floor(v)) * 100) & 64) !== 0;
-        const cutOn = on && !av.mon; if (av.foxH) cutGroup(av.foxH, cutOn); if (av.catH) cutGroup(av.catH, cutOn);
+        const cutOn = (on || !!santa) && !av.mon; if (av.foxH) cutGroup(av.foxH, cutOn); if (av.catH) cutGroup(av.catH, cutOn);
         if (!on || av.mon || !av.g.visible) { if (av.hat) av.hat.visible = false; return; }
         if (!av.hat) { av.hat = Cosmetics.makeHat(); place(av.hat); av.head.add(av.hat); }
         av.hat.visible = true;
@@ -11182,6 +11236,28 @@ window.PX_LOAD = (function () {
         if (!av.suit.visible) av.suit.visible = true;
         for (let i = 0; i < 2; i++) { const u = av.hs[i].arm.userData; if (!u.suitOn) dress(u, true); }
         shift(av.stains, true);
+      }
+    };
+  })();
+
+  /* =====================================================================
+     THE SANTA HAT (a cosmetic, worn on the head like the top hat, and never together with it)
+     Other players see it: bit 20 (1048576) of the flags in slot 29 of the pose, so the server is unchanged. Like the top hat it cuts the top of the head off under it
+     (HatBling does that), and you only see it on yourself in the shop mirror (layer 5).
+     ===================================================================== */
+  const SantaBling = (function () {
+    let hat = null;
+    return {
+      code: function () { return hat && !Mon.mon && Cosmetics.worn('santa') ? 1048576 : 0; },
+      update: function () {
+        const want = Cosmetics.shown('santa') && !Mon.mon;
+        if (want && !hat) { hat = Cosmetics.makeSanta(); HatBling.place(hat); hat.traverse(function (o) { o.layers.set(HEAD_LAYER); }); headG.add(hat); }
+        else if (!want && hat) { headG.remove(hat); hat = null; }
+      },
+      remote: function (av, on) {
+        if (!on || av.mon || !av.g.visible) { if (av.santa) av.santa.visible = false; return; }
+        if (!av.santa) { av.santa = Cosmetics.makeSanta(); HatBling.place(av.santa); av.head.add(av.santa); }
+        av.santa.visible = true;
       }
     };
   })();
@@ -12363,7 +12439,7 @@ function makeVote(env) {
     }
     function look(on, lk) {
       Survivors.mimic(on ? { cat: lk.cat, css: lk.css } : null);
-      Cosmetics.mimic(on ? { cane: lk.cane, hat: lk.hat, suit: lk.suit } : null);
+      Cosmetics.mimic(on ? { cane: lk.cane, hat: lk.hat, suit: lk.suit, santa: lk.santa } : null);
     }
     function form(on) { possQuiet = true; try { setForm(on); } finally { possQuiet = false; } }
     function stop(boom) {                                              // the body is let go: a player is free where the wendigo stands (a bursting wendigo blows it apart: its own screen does that), an NPC drops there
@@ -13728,6 +13804,7 @@ function makeVote(env) {
       CaneBling.update(dt);
       HatBling.update();
       SuitBling.update();
+      SantaBling.update();
       {                                                                                // daily quests: metres walked (a jump of more than 2 m in one frame is a lift ride or a teleport, not walking)
         const qd = Math.hypot(rig.position.x - qLast.x, rig.position.z - qLast.z);
         if (qLast.ok && qd < 2 && !Elevator.carrying) { qAcc += qd; if (qAcc >= 1) { Quests.add('walk', qAcc); qAcc = 0; } }
