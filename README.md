@@ -853,3 +853,8 @@ I scanned the whole map for faces that sit on the same plane (they flicker), and
 - **Shop, COMPUTER sign:** it was 15 cm inside the wall, so it never showed. It is now on the wall above the computer.
 - Left alone: small things under a centimetre inside the cab and decals set 2 to 5 mm in front of a wall, which are on purpose and do not flicker at normal distances.
 - Tested in a browser (scan shows none of these left, pictures of each spot, the lift rides down and back up). Not tested on a Quest.
+
+## Shy Guy hands: no paws, no claws (v169)
+- The Shy Guy's hands are plain hands now: the dark paw pad and the claws on the fingertips are gone, the palm is slimmer, and the fingers are thinner (and still long). Other players see the same.
+- Every other form keeps its paws and claws, and the Shy Guy's hands go back to normal paws when you switch monsters.
+- Tested in a browser (pad and claws hidden for the Shy Guy, back for the normal monster, pictures of the hand, Shy Guy checks 27 pass). Not tested on a Quest.

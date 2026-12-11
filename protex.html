@@ -5992,7 +5992,8 @@ window.PX_LOAD = (function () {
   function setMonFingers(mesh, on, long) {                                          // (long: the wendigo's, longer still)
     const f = mesh.userData.fingers;
     if (!f) return;
-    for (const k in f) f[k].scale.set(on ? (long ? 0.7 : 0.78) : 1, on ? (long ? 0.7 : 0.78) : 1, on ? (long ? 2.5 : 1.9) : 1);
+    const th = long === 'shy' ? 0.55 : (long ? 0.7 : 0.78);                        // ('shy': thinner still, plain fingers)
+    for (const k in f) f[k].scale.set(on ? th : 1, on ? th : 1, on ? (long ? 2.5 : 1.9) : 1);
   }
 
   /* ---- THE STALKER: the look of the second monster (used for your own body and for everybody else's view of it) ----
@@ -7100,10 +7101,19 @@ window.PX_LOAD = (function () {
         u.sf = 0.52;
         u.shyP = [];
         if (hnd && hnd.userData.mat) hnd.traverse(function (o) { if (o.isMesh && o.material === hnd.userData.mat) { u.shyP.push(o); o.material = S.skin; } });
+        pawOff(hnd, true);
       } else if (!on && u.shyOn) {
         u.shyOn = false; u.upper.material = u.shyO[0]; u.fore.material = u.shyO[1]; u.shoulder.material = u.shyO[2]; u.elbow.material = u.shyO[3]; u.wrist.material = u.shyO[4]; u.sf = u.shyF === undefined ? 1 : u.shyF;
         const pm = hnd && hnd.userData.mat; (u.shyP || []).forEach(function (o) { o.material = pm || o.material; }); u.shyP = [];
+        pawOff(hnd, false);
       }
+    }
+    // a plain hand instead of a paw: no dark pad and no claws on the fingertips, and a slimmer palm
+    function pawOff(hnd, on) {
+      const pw = hnd && hnd.userData.paw; if (!pw) return;
+      pw[1].visible = !on;
+      pw[0].scale.set(on ? 0.75 : 1, on ? 0.8 : 1, on ? 0.9 : 1);
+      [pw[2], pw[3], pw[4]].forEach(function (f) { const j = f.userData.j; if (j && j.children.length) j.children[j.children.length - 1].visible = !on; });
     }
     // another player's avatar: the head and body are made the first time it is the shy guy
     function avatar(av, on) {
@@ -7169,7 +7179,7 @@ window.PX_LOAD = (function () {
       hands.forEach(function (h) { h.mat.color.setHex(0x09090b); h.mat.emissive.setHex(0x040405); });
       neckM.material = shirtMat;
       tailG.visible = false; foxHeadG.visible = false; catHeadG.visible = false; monHeadG.visible = !Monsters.isStalker() && !Monsters.isWendigo() && !Monsters.isShy();
-      hands.forEach(function (h) { setMonFingers(h.mesh, true, Monsters.isWendigo() || Monsters.isShy()); });
+      hands.forEach(function (h) { setMonFingers(h.mesh, true, Monsters.isShy() ? 'shy' : Monsters.isWendigo()); });
     } else {
       applyBodyColor(CONFIG.bodyColor);
       bibMesh.material = creamMat; neckM.material = creamMat;
@@ -8610,7 +8620,7 @@ window.PX_LOAD = (function () {
         Stalker.avatar(av, stk, sk);
         Wendigo.avatar(av, wdg);
         ShyLook.avatar(av, shy);
-        if (mon) av.hs.forEach(function (h) { setMonFingers(h.mesh, true, wdg || shy); });
+        if (mon) av.hs.forEach(function (h) { setMonFingers(h.mesh, true, shy ? 'shy' : wdg); });
         { const dm = mon && !stk && !wdg && !shy; MonLook.body(av.tbody, av.bib, dm); if (dm) { av.bib.visible = false; av.neck.material = MonLook.skin(); } av.hs.forEach(function (h) { MonLook.limb(h.arm, dm, h.mesh); }); }      // (the default monster: body, neck, arms and paws in the face's skin, no pale chest patch)
       }
       // another player's monster took a step (its pose flag bit 256 flipped): a thump, quieter and duller the further away it is
