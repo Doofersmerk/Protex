@@ -906,3 +906,7 @@ The leaderboard on the east wall of the shop (across from the lift) used to be a
 ## Pipe taken off the PROTEX sign (v177)
 - The thick orange pipe that ran across the lobby's north wall, in front of the PROTEX sign and the VOTING HALL plate, is gone (its hanger rods and its hitbox went with it). The thinner grey pipe under the sign is still there.
 - Checked with renders from the spawn and from the middle of the lobby: the sign reads clearly. Not tested on a Quest.
+
+## Gray block removed from the lobby dais (v178)
+- The small gray block that sat on the white pad to the left of the lobby terminal (a prop with its own hitbox) is gone. Nothing else on the dais changed.
+- Checked with a render from in front of the dais. Not tested on a Quest.
