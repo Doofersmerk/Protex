@@ -652,3 +652,10 @@ Everybody in a KILL THE NPCS round now sees the same NPCs in the same places.
 
 ## EXCLUSIVE on the Santa hat too (v134)
 - The Santa hat now says **EXCLUSIVE** like the candy cane, in the same three places: its stand sign, its row in the shop terminal and its row in the inventory terminal.
+
+## The Krampus skin for the stalker (v135)
+- This is the first **monster skin**. The skins tabs had only said "nothing for sale yet", so there is now a small skin system: **SHOP → SKINS → MONSTER** sells it (**KRAMPUS, for the stalker: 10 Core Shards**, `PRICE.krampus`, saved in the wallet as `krampus`), and **INVENTORY → SKINS → MONSTER** has **USUAL LOOK** and **KRAMPUS** to pick from (the pick is kept on the device, `protex_mskin`). It shows whenever you play the stalker, and other players see it: bit 21 (2097152) of the pose flags, only meaningful while in stalker form, so the server is unchanged. Changing the skin rebuilds the look at once.
+- The look: a **very dark navy blue** goat-demon with a chunky build, glowing amber goat eyes with flat pupils, a fanged snout, a long red tongue, a goat beard, a shaggy navy mane, pointed ears and **great ribbed horns that come out through a floppy Santa hat**. It wears a **red Santa coat** with a white fur front, buttons, collar and hem, a wide black belt with a gold buckle, a bundle of birch twigs at the hip and a little tail. The arms are **thick red sleeves with white fur cuffs**, an iron manacle and a chain at each wrist, and the **spikes (and the spurs at the elbows) are wound with red and white candy cane stripes**.
+- **Chunkier**: the body is wider and deeper, the arms thicker, the head and neck bigger than the usual stalker's. The body still fits between the head and the floor.
+- **No fingers**: the Krampus's paws show nothing. (Another player's stalker had its toes drawn every frame even though the paw is hidden; for the Krampus they stay hidden.)
+- Everything is made once and shared by all the stalkers on the screen. Nothing about how the stalker plays changed (the spike's reach and hitbox are the same).
