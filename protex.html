@@ -2145,6 +2145,64 @@ window.PX_LOAD = (function () {
     qb.floorRect(-2.8, -4.2, 2.8, -3.95, 0.223); qb.floorRect(-2.8, -0.05, 2.8, 0.2, 0.223);
     qb.floorRect(-2.8, -3.95, -2.55, -0.05, 0.223); qb.floorRect(2.55, -3.95, 2.8, -0.05, 0.223);
     prop(0, 0.22 + 0.475, -2.85, 2.0, 0.95, 1.1, 0x3a4045);
+    // the stand in more detail: skirt and trim, two access panels with a vent between, a name plate with status lamps, side vents, cables, grime
+    (function () {
+      const fz = -2.3, dp = function (x, y, z, w, h, d, col) { bProps.add(x, y, z, w, h, d, { c: col }); };
+      function plane(x, y, z, w, h, tex, ry) {
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex.tex, transparent: true }));
+        m.position.set(x, y, z); m.rotation.y = ry || 0; root.add(m); return m;
+      }
+      dp(0, 0.30, -2.85, 2.08, 0.16, 1.18, 0x23282b);                       // skirt round the foot
+      dp(0, 1.17, -2.85, 2.08, 0.04, 1.18, 0x5a6268);                       // top trim
+      dp(0, 0.425, fz + 0.012, 2.0, 0.035, 0.024, 0xc9a31f);                // yellow band above the skirt
+      dp(0, 1.105, fz + 0.012, 2.0, 0.025, 0.024, 0xc9a31f);                // and one under the trim
+      for (let rx = -0.9; rx <= 0.91; rx += 0.3) { dp(rx, 1.17, fz + 0.03, 0.035, 0.035, 0.02, 0x7a838a); dp(rx, 0.31, fz + 0.045, 0.035, 0.035, 0.02, 0x7a838a); }   // rivets
+      [-1, 1].forEach(function (sd) {
+        const px = sd * 0.52;
+        dp(px, 0.69, fz + 0.006, 0.68, 0.43, 0.012, 0x30373b);              // the panel itself, a touch proud of the face
+        dp(px, 0.92, fz + 0.012, 0.74, 0.03, 0.024, 0x5a6268);              // frame
+        dp(px, 0.46, fz + 0.012, 0.74, 0.03, 0.024, 0x5a6268);
+        dp(px - 0.355, 0.69, fz + 0.012, 0.03, 0.46, 0.024, 0x5a6268);
+        dp(px + 0.355, 0.69, fz + 0.012, 0.03, 0.46, 0.024, 0x5a6268);
+        dp(sd * 0.26, 0.69, fz + 0.035, 0.03, 0.15, 0.03, 0x8f969b);        // handle on the inner edge
+        [0.55, 0.83].forEach(function (hy) { dp(sd * 0.84, hy, fz + 0.03, 0.04, 0.08, 0.03, 0x1d2124); });   // hinges on the outer edge
+        [-1, 1].forEach(function (cx) { [-1, 1].forEach(function (cy) { dp(px + cx * 0.3, 0.69 + cy * 0.18, fz + 0.026, 0.025, 0.025, 0.014, 0x7a838a); }); });   // screws
+      });
+      bBlack.add(0, 0.69, fz + 0.008, 0.26, 0.44, 0.012);                    // vent between the panels: black slot, slats over it
+      for (let vy = 0.5; vy <= 0.89; vy += 0.065) dp(0, vy, fz + 0.016, 0.26, 0.022, 0.014, 0x4b5459);
+      plane(-0.4, 1.0, fz + 0.015, 0.8, 0.12, plateTex('TERMINAL 01', 'STAFF ACCESS ONLY'));
+      dp(-0.4, 1.0, fz + 0.008, 0.86, 0.17, 0.016, 0x15181a);                // plate backing
+      bRed.add(0.56, 1.0, fz + 0.016, 0.05, 0.05, 0.02);                     // status lamps
+      dp(0.68, 1.0, fz + 0.016, 0.05, 0.05, 0.02, 0xe0a020);
+      dp(0.8, 1.0, fz + 0.016, 0.05, 0.05, 0.02, 0x3fd05a);
+      dp(0.68, 1.0, fz + 0.007, 0.4, 0.09, 0.012, 0x15181a);                 // their backing
+      [-1, 1].forEach(function (sd) {                                        // vent slots on each side face
+        for (let vy = 0.52; vy <= 0.9; vy += 0.07) bBlack.add(sd * 1.02, vy, -2.85, 0.012, 0.03, 0.62);
+        dp(sd * 1.008, 0.71, -2.85, 0.016, 0.42, 0.7, 0x30373b);
+        dp(sd * 1.014, 0.945, -2.85, 0.016, 0.03, 0.72, 0x5a6268);
+        dp(sd * 1.014, 0.475, -2.85, 0.016, 0.03, 0.72, 0x5a6268);
+      });
+      dp(1.04, 0.69, -3.22, 0.07, 0.95, 0.07, 0x1d2124);                     // cable run up the right side
+      dp(1.04, 1.17, -3.1, 0.07, 0.07, 0.3, 0x1d2124);                       // and over the trim to the keyboard
+      dp(0.6, 0.235, -3.22, 1.1, 0.04, 0.07, 0x1d2124);                      // cables along the dais floor
+      dp(0.3, 0.235, -3.6, 0.07, 0.04, 0.8, 0x1d2124);
+      dp(-0.6, 0.235, -3.3, 0.06, 0.03, 0.9, 0x2a2f32);
+      plane(0, 0.695, fz + 0.001, 2.0, 0.95, c.makeTex(512, 256, function (x, w, h) {     // rust runs, scuffs and grease
+        const r = c.mkRand(5521);
+        for (let i = 0; i < 12; i++) {
+          const xx = r() * w, len = 40 + r() * 120, wd = 2 + r() * 5, y0 = r() * h * 0.5;
+          const g = x.createLinearGradient(0, y0, 0, y0 + len);
+          g.addColorStop(0, 'rgba(110,56,24,' + (0.25 + r() * 0.2).toFixed(2) + ')'); g.addColorStop(1, 'rgba(110,56,24,0)');
+          x.fillStyle = g; x.fillRect(xx, y0, wd, len);
+        }
+        for (let i = 0; i < 22; i++) {
+          x.strokeStyle = 'rgba(' + (r() < 0.5 ? '190,200,205' : '15,15,15') + ',' + (0.15 + r() * 0.25).toFixed(2) + ')'; x.lineWidth = 1 + r() * 1.2;
+          const sx = r() * w, sy = r() * h, a = -0.6 + r() * 1.2; x.beginPath(); x.moveTo(sx, sy); x.lineTo(sx + Math.cos(a) * (15 + r() * 40), sy + Math.sin(a) * (15 + r() * 40)); x.stroke();
+        }
+        const gg = x.createLinearGradient(0, h * 0.7, 0, h); gg.addColorStop(0, 'rgba(0,0,0,0)'); gg.addColorStop(1, 'rgba(0,0,0,0.35)');
+        x.fillStyle = gg; x.fillRect(0, h * 0.7, w, h * 0.3);
+      }));
+    })();
     bProps.add(0, 1.19, -2.5, 1.2, 0.04, 0.4, { c: 0x16181a });
     // Monitor stand. The housing leans back (0.3 rad), so the neck is tilted by the same angle and sits
     // flush against the back of the housing. A vertical neck would poke through the screen.

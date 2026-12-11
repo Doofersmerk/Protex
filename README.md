@@ -910,3 +910,8 @@ The leaderboard on the east wall of the shop (across from the lift) used to be a
 ## Gray block removed from the lobby dais (v178)
 - The small gray block that sat on the white pad to the left of the lobby terminal (a prop with its own hitbox) is gone. Nothing else on the dais changed.
 - Checked with a render from in front of the dais. Not tested on a Quest.
+
+## Lobby terminal stand in more detail (v179)
+- The stand under the lobby's central computer now has: a dark skirt round the foot, a steel top trim, yellow bands, rivets, two framed access panels (handles, hinges, screws) with a slatted vent between them, a name plate (TERMINAL 01, STAFF ACCESS ONLY) with red / amber / green status lamps, slotted vents on both sides, cables running up the right side and across the dais floor, and rust streaks and scuffs on the front.
+- All of it is thin decoration with no hitboxes, so the stand's size and collision are unchanged.
+- Checked with renders from the front and both sides, and the quest test still passes (15). Not tested on a Quest.
