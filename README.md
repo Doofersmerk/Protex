@@ -871,3 +871,7 @@ The sealed main entrance door (south wall of the lobby, behind where you spawn) 
 - A threshold plate with grip slots on the floor, and a "MAIN ENTRANCE" plate on the header.
 - A small card reader (with a red light and keypad) and its cable on the wall beside the door.
 - Tested in a browser (pictures from far and close, no errors, scan for buried or same-plane parts). Not tested on a Quest.
+
+## Exit door: planks removed (v172)
+- The two crossed planks over the sealed entrance door (south wall of the lobby) are gone. The horizontal bar with the nails and the padlock is still there.
+- Only looks changed. Tested in a browser (picture of the door, no errors). Not tested on a Quest.
