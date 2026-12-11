@@ -170,6 +170,12 @@ function broadcast(room, obj, exceptId) {
 function sendRoom(room) { broadcast(room, roomInfo(room)); }
 // names are unique across the whole server (not just a room), compared without caring about capitals: there is only ever one Tobxz
 function nameTaken(nm) { const l = String(nm).toLowerCase(); let d = false; rooms.forEach(function (rm) { rm.players.forEach(function (q) { if (q.name.toLowerCase() === l) d = true; }); }); return d; }
+function nameHolder(nm) { const l = String(nm).toLowerCase(); let h = null; rooms.forEach(function (rm) { rm.players.forEach(function (q) { if (q.name.toLowerCase() === l) h = q; }); }); return h; }
+// the player's own old seat (a dropped connection still held for reconnection, or a page that was left open) is given up when the same device comes back under that name
+function freeOwnSeat(held) {
+  if (held.conn) { const c = held.conn; held.conn = null; c.player = null; try { c.close(4000); } catch (e) { /* already closed */ } }
+  removePlayer(held, 'rejoined');
+}
 
 // Names are reserved for good: the first device that plays under a name keeps it, even when that player is offline or gone.
 const NAMES_FILE = process.env.NAMES_FILE || path.join(__dirname, 'names.json');
@@ -182,7 +188,8 @@ function nameBlock(name, dev) {
   if (!dev) return 'Reload the game, then try again.';
   const l = name.toLowerCase(), owner = claimed.get(l);
   if (owner && owner !== dev) return 'That name belongs to somebody else. Pick another.';
-  if (nameTaken(name)) return 'Somebody is already playing with that name. Pick another.';
+  const held = nameHolder(name);
+  if (held) { if (owner === dev) freeOwnSeat(held); else return 'Somebody is already playing with that name. Pick another.'; }
   return null;
 }
 function claimName(name, dev) { const l = name.toLowerCase(); if (!claimed.has(l)) { claimed.set(l, dev); saveNames(); } }
@@ -637,6 +644,7 @@ function handle(conn, text) {
       if (room.players.size >= MAX_PLAYERS) return err(conn, 'ROOM_FULL', 'That room is full.');
       const dev = cleanDev(m.dev), blk = nameBlock(name, dev);
       if (blk) return err(conn, 'NAME_TAKEN', blk);
+      if (rooms.get(code) !== room) return err(conn, 'ROOM_NOT_FOUND', 'No room with code ' + code + '.');     // (giving up the player's own old seat can have closed an empty room)
       claimName(name, dev);
       const np = addPlayer(room, conn, name);
       welcome(np);

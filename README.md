@@ -690,3 +690,7 @@ Everybody in a KILL THE NPCS round now sees the same NPCs in the same places.
 - The page Stripe returns to (`/pay/done`), and the page for an order that is already paid or closed, now have a **BACK TO THE GAME** link.
 - Leaving the game page means leaving a multiplayer room; the player joins again afterwards. When a new page does open, the game stays where it is as before.
 - Not tried on a real Quest.
+
+## "Name is taken" after leaving the game (v142)
+- After a page was left (for example the game leaving VR for the payment page), the server kept that player's seat for 30 s and then refused the same player's name with "Somebody is already playing with that name". Now **a device that comes back under the name it owns gets in at once**: its old seat (held after a drop, or a page still open) is given up (`freeOwnSeat`, next to `nameBlock` in `server.js`). Any other device is still refused. Joining by code checks that the room still exists after the old seat is given up (a room that held only that seat is closed, so it answers "no room").
+- `test_rejoin.js` tests it (9 checks); `test_server.js` and `test_vote.js` still pass.
