@@ -828,3 +828,8 @@ Everybody in a KILL THE NPCS round now sees the same NPCs in the same places.
 - The teeth are now **yellow**.
 - They used to sit loose: the old teeth were fixed to the face and to the jaw, so when the jaw swung open they stayed behind or floated under the mouth. Now there is one ring of uneven teeth set right on the edge of the mouth, all pointing in. The ring follows the mouth as it opens and closes, and the teeth get longer and thicker when the jaw is open.
 - Tested in a browser (Shy Guy checks 27 pass, jaw checks 6 pass, pictures of the calm and open mouth). Not tested on a Quest.
+
+## The Shy Guy shows its teeth when the mouth is neutral (v165)
+- When the ability is off, the Shy Guy's mouth now hangs a little open, so you can see a ring of big, bright yellow teeth. The teeth were there before, but with the mouth shut they were tiny and hidden inside the thin slit.
+- The teeth are longer, thicker and a brighter yellow (there are 20 instead of 24, so each one reads on its own). The jaw still snaps open to the neck while the ability is on and closes back to this neutral mouth afterwards.
+- Tested in a browser (jaw checks 6 pass, Shy Guy checks 27 pass, pictures of the neutral mouth). Not tested on a Quest.
