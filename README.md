@@ -775,3 +775,8 @@ Everybody in a KILL THE NPCS round now sees the same NPCs in the same places.
 - Nothing about how it plays changed: the same stats, the same Violent Visual ability, the same shop line.
 - The arm length is still the 15% you asked for (the arms look thin and long, but their reach is set by the number, not by the model).
 - Tested in a browser with a second player (the same checks as before, plus the new look appearing and disappearing correctly when switching monsters, and the glow following the ability). Not tested on a headset.
+
+## NPC foxes count as someone looking at the Shy Guy (v156)
+- The Shy Guy's ability check (VIOLENT VISUAL) now counts the NPC foxes too, not only other players. An NPC counts when its face points towards the Shy Guy's face (anywhere inside 65 degrees of the way it is facing, so even at the edge), the Shy Guy's face is turned towards it, it is within 60 m and there is no wall between. A knocked-out or held NPC does not count, and neither does one looking at its back.
+- The ability still needs the button to be pressed; it is not started by itself. With an NPC looking, the display changes from WAITING FOR A WITNESS to VIOLENT VISUAL READY.
+- Tested in a browser in the Backrooms with a real NPC: it sees the face from the front, not when facing away, off to the side, knocked out or behind; and pressing the button with only the NPC looking starts the ability with its numbers. Not tested on a headset.

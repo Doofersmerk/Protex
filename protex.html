@@ -13150,7 +13150,7 @@ function makeVote(env) {
       }
     };
   })();
-  // THE SHY GUY NEEDS AN AUDIENCE: its ability (VIOLENT VISUAL) can only start while a survivor is looking at its face: the face anywhere inside their view (even at the very edge of it),
+  // THE SHY GUY NEEDS AN AUDIENCE: its ability (VIOLENT VISUAL) can only start while a survivor (a player or an NPC fox) is looking at its face: the face anywhere inside their view (even at the very edge of it),
   // turned towards them, within 60 m and with no wall between. It is checked at the moment the button is pressed, and a few times a second for the display.
   const ShySeen = (function () {
     const MAXD = 60, VIEW = Math.cos(65 * Math.PI / 180), FACE = Math.cos(80 * Math.PI / 180);
@@ -13178,15 +13178,15 @@ function makeVote(env) {
     function look() {                                                            // how many survivors are looking at this face right now
       const p = rig.position; headLocal(tv); me.set(p.x + tv.x, p.y + tv.y, p.z + tv.z);
       const m = camMat().elements; fw.set(-m[8], -m[9], -m[10]);
-      list.length = 0; MP.Avatars.targets(list);
+      list.length = 0; MP.Avatars.targets(list); Bots.targets(list);                  // (the NPC foxes count too)
       let n = 0;
       for (let i = 0; i < list.length; i++) {
-        const t = list[i];
-        if (t.kind !== 'p' || !t.av) continue;
+        const t = list[i], isBot = t.kind === 'b';
+        if (isBot ? (!t.bot || t.bot.rag > 0 || t.bot.held) : (t.kind !== 'p' || !t.av)) continue;     // (a knocked-out or held NPC is not looking at anything)
         const hd = t.head, dx = me.x - hd.x, dy = me.y - hd.y, dz = me.z - hd.z, d = Math.hypot(dx, dy, dz);
         if (d > MAXD || d < 0.05) continue;
         const ux = dx / d, uy = dy / d, uz = dz / d;
-        vf.set(0, 0, -1).applyQuaternion(t.av.head.quaternion);
+        if (isBot) vf.set(-Math.sin(t.bot.yaw), 0, -Math.cos(t.bot.yaw)); else vf.set(0, 0, -1).applyQuaternion(t.av.head.quaternion);
         if (vf.x * ux + vf.y * uy + vf.z * uz < VIEW) continue;                  // this face is not inside their view
         if (-(fw.x * ux + fw.y * uy + fw.z * uz) < FACE) continue;               // this face is turned away from them
         if (!clear(hd, me)) continue;
