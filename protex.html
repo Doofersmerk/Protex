@@ -5782,7 +5782,7 @@ window.PX_LOAD = (function () {
   // the fox head, built into group g with fur material 'fur' (used for your own hidden head and for other players' visible ones)
   function fillFoxHead(g, fur, css) { return FoxLook.head(g, fur, css); }
   /* ---- THE DEFAULT MONSTER: a gaunt black thing with a long skull, two swept-back horns, sunk eyes that burn red, a jaw that hangs open on rows of needle teeth, a crest of spines down the
-     back of the head, and a chest that is a cage of bare ribs. Everything here is only how it looks (the same head is used for your own hidden head and for the one other players see). ---- */
+     back of the head, and a body in the colour of its face. Everything here is only how it looks (the same head is used for your own hidden head and for the one other players see). ---- */
   const MonLook = (function () {
     const V = THREE.Vector3, SPH = new THREE.SphereGeometry(1, 16, 12);
     let KIT = null;
@@ -5792,36 +5792,13 @@ window.PX_LOAD = (function () {
       // charred leather: dark, mottled, cracked, with a few old sores
       const skinT = tex(128, 128, function (c, w, h) {
         const r = mkRand(7301);
-        c.fillStyle = '#2a2224'; c.fillRect(0, 0, w, h);
-        for (let i = 0; i < 160; i++) { c.fillStyle = r() < 0.5 ? 'rgba(8,5,6,' + (0.1 + r() * 0.2).toFixed(2) + ')' : 'rgba(92,76,72,' + (0.04 + r() * 0.08).toFixed(2) + ')'; c.beginPath(); c.arc(r() * w, r() * h, 3 + r() * 11, 0, 6.2832); c.fill(); }
+        c.fillStyle = '#1f1c1c'; c.fillRect(0, 0, w, h);
+        for (let i = 0; i < 160; i++) { c.fillStyle = r() < 0.5 ? 'rgba(6,5,5,' + (0.1 + r() * 0.2).toFixed(2) + ')' : 'rgba(70,66,64,' + (0.03 + r() * 0.05).toFixed(2) + ')'; c.beginPath(); c.arc(r() * w, r() * h, 3 + r() * 11, 0, 6.2832); c.fill(); }
         for (let i = 0; i < 34; i++) { let x = r() * w, y = r() * h, a = r() * 6.28; c.strokeStyle = 'rgba(6,3,4,0.75)'; c.lineWidth = 0.8 + r(); c.beginPath(); c.moveTo(x, y); for (let k = 0; k < 6; k++) { a += (r() - 0.5) * 1.3; x += Math.cos(a) * (3 + r() * 6); y += Math.sin(a) * (3 + r() * 6); c.lineTo(x, y); } c.stroke(); }
-        for (let i = 0; i < 7; i++) { c.fillStyle = 'rgba(120,16,18,' + (0.3 + r() * 0.3).toFixed(2) + ')'; c.beginPath(); c.ellipse(r() * w, r() * h, 2 + r() * 4, 1.5 + r() * 3, r() * 3, 0, 6.2832); c.fill(); }
+        for (let i = 0; i < 4; i++) { c.fillStyle = 'rgba(100,16,18,' + (0.25 + r() * 0.25).toFixed(2) + ')'; c.beginPath(); c.ellipse(r() * w, r() * h, 2 + r() * 4, 1.5 + r() * 3, r() * 3, 0, 6.2832); c.fill(); }
       });
-      // the chest cavity behind the ribs: dark, wet, veined flesh (the ribs themselves are real bones standing out of it, see ribs())
-      const ribT = tex(128, 128, function (c, w, h) {
-        const r = mkRand(7302);
-        c.fillStyle = '#1a0f10'; c.fillRect(0, 0, w, h);
-        for (let i = 0; i < 70; i++) { c.fillStyle = 'rgba(' + (r() < 0.55 ? '84,14,18' : '6,3,4') + ',' + (0.15 + r() * 0.3).toFixed(2) + ')'; c.beginPath(); c.arc(r() * w, r() * h, 3 + r() * 14, 0, 6.2832); c.fill(); }
-        for (let i = 0; i < 16; i++) { let x = r() * w, y = r() * h, a = r() * 6.28; c.strokeStyle = 'rgba(' + (r() < 0.6 ? '120,20,26' : '60,40,70') + ',0.6)'; c.lineWidth = 1 + r() * 1.4; c.beginPath(); c.moveTo(x, y); for (let k = 0; k < 6; k++) { a += (r() - 0.5) * 1.4; x += Math.cos(a) * (4 + r() * 8); y += Math.sin(a) * (4 + r() * 8); c.lineTo(x, y); } c.stroke(); }
-        for (let i = 0; i < 6; i++) { c.fillStyle = 'rgba(150,18,22,' + (0.5 + r() * 0.3).toFixed(2) + ')'; c.beginPath(); c.ellipse(r() * w, r() * h, 3 + r() * 6, 2 + r() * 4, r() * 3, 0, 6.2832); c.fill(); }
-      });
-      // black scales, each overlapping the row above, with a dull sheen along its lower edge: 4 x 4 scales a tile
-      const scaleT = tex(128, 128, function (c, w, h) {
-        const r = mkRand(7303), S = 32;
-        c.fillStyle = '#000000'; c.fillRect(0, 0, w, h);
-        for (let row = -1; row < 5; row++) for (let col = -1; col < 5; col++) {
-          const x = (col + 0.5 + (row & 1) * 0.5) * S, y = row * S * 0.78 + S * 0.5, j = 1 + (r() - 0.5) * 0.12;
-          const g = c.createRadialGradient(x, y - S * 0.22, 2, x, y, S * 0.62 * j);
-          g.addColorStop(0, '#26262d'); g.addColorStop(0.6, '#101014'); g.addColorStop(1, '#040405');
-          c.fillStyle = g; c.beginPath(); c.moveTo(x - S * 0.52, y - S * 0.3); c.lineTo(x + S * 0.52, y - S * 0.3); c.lineTo(x + S * 0.5, y + S * 0.1); c.quadraticCurveTo(x, y + S * 0.72 * j, x - S * 0.5, y + S * 0.1); c.closePath(); c.fill();
-          c.strokeStyle = 'rgba(122,122,150,' + (0.45 + r() * 0.25).toFixed(2) + ')'; c.lineWidth = 1.3; c.beginPath(); c.moveTo(x - S * 0.46, y + S * 0.16); c.quadraticCurveTo(x, y + S * 0.6 * j, x + S * 0.46, y + S * 0.16); c.stroke();      // the sheen on its edge
-          c.strokeStyle = 'rgba(0,0,0,0.8)'; c.lineWidth = 1.1; c.beginPath(); c.moveTo(x - S * 0.5, y + S * 0.12); c.quadraticCurveTo(x, y + S * 0.74 * j, x + S * 0.5, y + S * 0.12); c.stroke();
-          if (r() < 0.12) { c.fillStyle = 'rgba(0,0,0,0.5)'; c.fillRect(x - S * 0.4, y - S * 0.28, S * 0.8, S * 0.5); }
-        }
-      });
-      scaleT.repeat.set(2, 2);
       KIT = {
-        skin: new THREE.MeshLambertMaterial({ map: skinT, color: 0xffffff, emissive: 0x1a1214, emissiveMap: skinT }),
+        skin: new THREE.MeshLambertMaterial({ map: skinT, color: 0xffffff, emissive: 0x131111, emissiveMap: skinT }),
         dark: new THREE.MeshLambertMaterial({ color: 0x0c0809, emissive: 0x050303 }),
         bone: new THREE.MeshLambertMaterial({ color: 0xcdc3a8, emissive: 0x4a4434 }),
         horn: new THREE.MeshLambertMaterial({ color: 0x4a3f38, emissive: 0x1c1612 }),
@@ -5829,10 +5806,9 @@ window.PX_LOAD = (function () {
         gum: new THREE.MeshLambertMaterial({ color: 0x5a0d12, emissive: 0x2a0508 }),
         void: new THREE.MeshBasicMaterial({ color: 0x020102 }),
         eye: new THREE.MeshBasicMaterial({ color: 0xff2b14 }),
-        eyeHot: new THREE.MeshBasicMaterial({ color: 0xffd9a0 }),
-        chest: new THREE.MeshLambertMaterial({ map: ribT, color: 0xffffff, emissive: 0x7a6a66, emissiveMap: ribT }),
-        scales: new THREE.MeshLambertMaterial({ map: scaleT, color: 0xffffff, emissive: 0x9a9aa8, emissiveMap: scaleT })
+        eyeHot: new THREE.MeshBasicMaterial({ color: 0xffd9a0 })
       };
+      KIT.scales = KIT.scalesPaw = KIT.scalesBody = KIT.skin;          // (the body, arms and paws are made of the face's own skin)
       return KIT;
     }
     // many cones in one mesh: list of [x, y, z, radius, length, dirx, diry, dirz]
@@ -5883,41 +5859,24 @@ window.PX_LOAD = (function () {
       }
       return list;
     }
-    // the bones of the chest, real and standing out of the flesh: a breastbone, a collar bone and six pairs of ribs that curve out and round the sides (the lower ones shorter). One mesh.
-    function mergeMeshes(list, mat) {
-      const pos = [], nor = [], idx = []; let off = 0;
-      list.forEach(function (m) {
-        const pa = m.geometry.attributes.position, na = m.geometry.attributes.normal, ix = m.geometry.index.array;
-        for (let i = 0; i < pa.count; i++) { pos.push(pa.getX(i), pa.getY(i), pa.getZ(i)); nor.push(na.getX(i), na.getY(i), na.getZ(i)); }
-        for (let i = 0; i < ix.length; i++) idx.push(ix[i] + off);
-        off += pa.count; m.geometry.dispose();
-      });
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx);
-      return new THREE.Mesh(g, mat);
+    // the arms and paws in the face's skin: swapped in for the plain fur while it is the default monster (the arm keeps what it had to put back)
+    // the torso in the face's skin, and no pale chest patch: the body of the default monster is one piece in the colour of its face
+    function body(mesh, patch, on) {
+      if (on && !mesh.userData.sclB) { mesh.userData.sclB = mesh.material; mesh.material = kit().scalesBody; }
+      else if (!on && mesh.userData.sclB) { mesh.material = mesh.userData.sclB; mesh.userData.sclB = null; }
     }
-    function ribs() {
-      const K = kit(), q = new V(), parts = [];
-      const at = function (t, v, off) { FoxLook.torsoPoint(t, v, off, q); return [q.x, q.y, q.z]; };
-      for (let k = 0; k < 6; k++) {
-        const v0 = 0.09 + k * 0.088, reach = 1.42 - k * 0.11;
-        [-1, 1].forEach(function (s) {
-          const pts = [];
-          for (let i = 0; i <= 5; i++) { const f = i / 5, a = 0.04 + f * reach, v = v0 + 0.05 * Math.pow(f, 1.4) - 0.012 * Math.sin(f * Math.PI); pts.push(at(Math.PI + s * a, v, 0.016 + 0.024 * Math.sin(f * Math.PI * 0.75))); }
-          parts.push(horn(pts, 0.0145 - k * 0.0009, 0.0068, K.bone));
-        });
-      }
-      const sn = []; for (let i = 0; i <= 5; i++) sn.push(at(Math.PI, 0.05 + i * 0.105, 0.04));
-      parts.push(horn(sn, 0.019, 0.011, K.bone));
-      [-1, 1].forEach(function (s) { const cp = []; for (let i = 0; i <= 4; i++) cp.push(at(Math.PI + s * (0.05 + i * 0.26), 0.03 - 0.012 * Math.sin(i / 4 * Math.PI), 0.03)); parts.push(horn(cp, 0.013, 0.007, K.bone)); });   // the collar bones
-      const g = new THREE.Group(); g.add(mergeMeshes(parts, K.bone)); g.visible = false;
-      return g;
-    }
-    // black scales on the arms: swapped in for the plain fur while it is the default monster (the arm keeps what it had to put back)
-    function limb(arm, on) {
+    function limb(arm, on, hnd) {
       const u = arm.userData;
-      if (on && !u.sclOn) { u.sclOn = true; u.sclO = [u.upper.material, u.fore.material, u.shoulder.material, u.elbow.material]; const m = kit().scales; u.upper.material = u.fore.material = u.shoulder.material = u.elbow.material = m; }
-      else if (!on && u.sclOn) { u.sclOn = false; u.upper.material = u.sclO[0]; u.fore.material = u.sclO[1]; u.shoulder.material = u.sclO[2]; u.elbow.material = u.sclO[3]; }
+      if (on && !u.sclOn) {
+        u.sclOn = true; u.sclO = [u.upper.material, u.fore.material, u.shoulder.material, u.elbow.material, u.wrist.material]; const m = kit().scales;
+        u.upper.material = u.fore.material = u.shoulder.material = u.elbow.material = m;
+        u.sclP = [];                                                                       // the paw: every piece made of the paw's own skin (not the claws or the pad)
+        if (hnd && hnd.userData.mat) hnd.traverse(function (o) { if (o.isMesh && o.material === hnd.userData.mat) { u.sclP.push(o); o.material = kit().scalesPaw; } });
+        if (u.wrist.material === u.sclO[4]) u.wrist.material = kit().scalesPaw;
+      } else if (!on && u.sclOn) {
+        u.sclOn = false; u.upper.material = u.sclO[0]; u.fore.material = u.sclO[1]; u.shoulder.material = u.sclO[2]; u.elbow.material = u.sclO[3]; u.wrist.material = u.sclO[4];
+        const pm = hnd && hnd.userData.mat; (u.sclP || []).forEach(function (o) { o.material = pm || o.material; }); u.sclP = [];
+      }
     }
     function fillHead(g) {
       const K = kit();
@@ -5975,11 +5934,10 @@ window.PX_LOAD = (function () {
       const fk = 0.85 + 0.15 * Math.sin(t * 13 + seed * 5) * Math.sin(t * 5.3 + seed) + (snap > 0 ? 0.3 : 0);
       for (let i = 0; i < u.eyes.length; i++) u.eyes[i].scale.setScalar(0.014 * fk);
     }
-    return { fillHead: fillHead, animate: animate, ribs: ribs, limb: limb, chest: function () { return kit().chest; } };
+    return { fillHead: fillHead, animate: animate, limb: limb, body: body, skin: function () { return kit().skin; } };
   })();
   function fillMonsterHead(g) { MonLook.fillHead(g); }
   function animateMonHead(g, t, seed) { MonLook.animate(g, t, seed); }
-  const monRibs = MonLook.ribs(); bodyG.add(monRibs);   // (the default monster's bare ribs; shown only while it is one)
   // longer, thinner fingers for the monster
   function setMonFingers(mesh, on, long) {                                          // (long: the wendigo's, longer still)
     const f = mesh.userData.fingers;
@@ -6989,12 +6947,11 @@ window.PX_LOAD = (function () {
   applyBodyColor(CONFIG.bodyColor);
 
   // the monster's grey chest patch, and the switch between the fox look and the monster look (own body, arms, paws and the head others see)
-  const monChest = MonLook.chest();
   function applyLocalForm() {
     if (Mon.mon) {
       shirtMat.color.setHex(0x0c0c0f); shirtMat.emissive.setHex(0x060608);
       hands.forEach(function (h) { h.mat.color.setHex(0x09090b); h.mat.emissive.setHex(0x040405); });
-      bibMesh.material = monChest; neckM.material = shirtMat;
+      neckM.material = shirtMat;
       tailG.visible = false; foxHeadG.visible = false; catHeadG.visible = false; monHeadG.visible = !Monsters.isStalker() && !Monsters.isWendigo();
       hands.forEach(function (h) { setMonFingers(h.mesh, true, Monsters.isWendigo()); });
     } else {
@@ -7010,12 +6967,12 @@ window.PX_LOAD = (function () {
     const wdg = Mon.mon && Monsters.isWendigo();                  // the wendigo: a stag skull with antlers, a starved body, long clawed arms
     if (wdg && !wdgBuilt) { wdgBuilt = true; Wendigo.fillHead(wdgHeadG); Wendigo.fillBody(wdgBodyG); wdgHeadG.traverse(function (o) { o.layers.set(HEAD_LAYER); }); }
     wdgHeadG.visible = wdg; wdgBodyG.visible = wdg; foxBody.body.visible = !stk && !wdg; bibMesh.visible = !stk && !wdg;
-    hands.forEach(function (h) { MonLook.limb(h.arm, false); });                          // (the scales come off first, so the other monsters' arms save the plain fur as the one to put back)
+    hands.forEach(function (h) { MonLook.limb(h.arm, false, h.mesh); });                          // (the scales come off first, so the other monsters' arms save the plain fur as the one to put back)
     Stalker.neck(neckM, stk, stkSk);
     if (stk) { const hc = stkSk ? Stalker.KFUR : Stalker.SKIN; hands.forEach(function (h) { h.mat.color.setHex(hc); h.mat.emissive.setHex(hc).multiplyScalar(0.3); }); }
     if (!wdg) hands.forEach(function (h) { Wendigo.limb(h.mesh, h.arm, false); });         // (the wendigo's arms are put back before the stalker's are set, and set after it)
     stalkerSync();
-    { const dm = Mon.mon && !stk && !wdg; monRibs.visible = dm; hands.forEach(function (h) { MonLook.limb(h.arm, dm); }); }      // (the default monster: bare ribs and scaled arms)
+    { const dm = Mon.mon && !stk && !wdg; MonLook.body(foxBody.body, bibMesh, dm); bibMesh.visible = !stk && !wdg && !dm; if (dm) neckM.material = MonLook.skin(); hands.forEach(function (h) { MonLook.limb(h.arm, dm, h.mesh); }); }      // (the default monster: body, neck, arms and paws in the face's skin, no pale chest patch)
     if (wdg) { hands.forEach(function (h) { Wendigo.limb(h.mesh, h.arm, true); h.mat.color.setHex(Wendigo.SKIN); h.mat.emissive.setHex(Wendigo.SKIN).multiplyScalar(0.3); }); neckM.material = Wendigo.neckMat(); }
   }
   // which paw is the human hand and which is the spike (the right one is mirrored: its scale is negative); checked every frame because the controllers say which side they are late
@@ -8167,7 +8124,6 @@ window.PX_LOAD = (function () {
         const body = new THREE.Group(); body.rotation.order = 'YXZ'; g.add(body);
         const fb = FoxLook.torso(body, fur), bib = fb.patch;
         const tail = new THREE.Group(); body.add(tail);               // (empty: the reference fox has no tail)
-        const ribs = MonLook.ribs(); body.add(ribs);
         const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1, 1, 10), creamMat); g.add(neck);
         const hs = [0, 1].map(function (i) {
           const mat = skin.clone();
@@ -8182,7 +8138,7 @@ window.PX_LOAD = (function () {
         const stains = Gore.stains(); stains.forEach(function (m) { body.add(m); });
         const V = function () { return new THREE.Vector3(); };
         scene.add(g);
-        return { g: g, head: head, foxH: foxH, foxFill: foxFill, monH: monH, bib: bib, ribs: ribs, body: body, tail: tail, neck: neck, hs: hs, tag: tag, tbody: fb.body, fur: fur, name: info.name, color: info.color, foxC: info.color, cf: Survivors.cssOf(info.fur), mon: false, k: 1, stumps: stumps, stains: stains, bruises: Gore.bruises(body, foxH), bru: 0, sh: [V(), V(), V()], sd: [V(), V(), V()], tp: [V(), V(), V()], cr: [null, null], plL: null, plR: null, plK: 0, plW: 0, plP: V() };
+        return { g: g, head: head, foxH: foxH, foxFill: foxFill, monH: monH, bib: bib, body: body, tail: tail, neck: neck, hs: hs, tag: tag, tbody: fb.body, fur: fur, name: info.name, color: info.color, foxC: info.color, cf: Survivors.cssOf(info.fur), mon: false, k: 1, stumps: stumps, stains: stains, bruises: Gore.bruises(body, foxH), bru: 0, sh: [V(), V(), V()], sd: [V(), V(), V()], tp: [V(), V(), V()], cr: [null, null], plL: null, plR: null, plK: 0, plW: 0, plP: V() };
       }
       const wornIds = new Set(), wornBots = new Set();                // bodies a wendigo is wearing right now (players by id, NPCs by number): they are not drawn, the wendigo is them
       function dispose(e) {
@@ -8420,7 +8376,7 @@ window.PX_LOAD = (function () {
         if (mon) {
           av.fur.color.setHex(0x0c0c0f); av.fur.emissive.setHex(0x060608);
           av.hs.forEach(function (h) { h.mat.color.setHex(0x09090b); h.mat.emissive.setHex(0x040405); });
-          av.bib.material = monChest; av.neck.material = av.fur;
+          av.neck.material = av.fur;
           av.hs.forEach(function (h) { setMonFingers(h.mesh, true); });
         } else {
           av.fur.color.set(fc); av.fur.emissive.set(fc).multiplyScalar(0.3);
@@ -8428,12 +8384,12 @@ window.PX_LOAD = (function () {
           av.bib.material = creamMat; av.neck.material = creamMat;
           av.hs.forEach(function (h) { setMonFingers(h.mesh, false); });
         }
-        av.hs.forEach(function (h) { MonLook.limb(h.arm, false); });                       // (scales off first, so the other monsters' arms save the plain fur)
+        av.hs.forEach(function (h) { MonLook.limb(h.arm, false, h.mesh); });                       // (scales off first, so the other monsters' arms save the plain fur)
         Wendigo.pre(av, wdg);
         Stalker.avatar(av, stk, sk);
         Wendigo.avatar(av, wdg);
         if (mon) av.hs.forEach(function (h) { setMonFingers(h.mesh, true, wdg); });
-        { const dm = mon && !stk && !wdg; av.ribs.visible = dm; av.hs.forEach(function (h) { MonLook.limb(h.arm, dm); }); }      // (the default monster: bare ribs and scaled arms)
+        { const dm = mon && !stk && !wdg; MonLook.body(av.tbody, av.bib, dm); if (dm) { av.bib.visible = false; av.neck.material = MonLook.skin(); } av.hs.forEach(function (h) { MonLook.limb(h.arm, dm, h.mesh); }); }      // (the default monster: body, neck, arms and paws in the face's skin, no pale chest patch)
       }
       // another player's monster took a step (its pose flag bit 256 flipped): a thump, quieter and duller the further away it is
       function remoteStep(av, s) {

@@ -718,3 +718,7 @@ Everybody in a KILL THE NPCS round now sees the same NPCs in the same places.
 - **The ribcage is now real geometry.** The flat painted ribs are gone; the chest is a dark, wet, veined cavity with a breastbone, two collar bones and six pairs of bone ribs that stand out of it and curve round the sides (the lower pairs shorter). All of the bones are one mesh, so it costs one more draw.
 - **The arms are covered in black scales**: each scale overlaps the row above it and has a dull sheen along its lower edge. The shoulders and elbows are scaled too. Paws are as they were.
 - Both are only shown while the default monster is the form (yours and the one other players see). The fox, the stalker and the wendigo get their own arms back exactly as before (checked in a test that goes through each form and back).
+
+## The default monster's body in the colour of its face (v148)
+- The ribcage and the scales are gone (they replace what v147 added). The monster's **body, neck, arms and paws are one skin, the same charred dark leather as its face**, made of the face's own material so the colours match exactly. The pale chest patch is gone. The skin was made a plain dark charcoal (it was a little reddish and read as purple).
+- Only for the default monster, yours and the one others see. The fox, the stalker and the wendigo get their own look back exactly as before (tested through each form and back).
