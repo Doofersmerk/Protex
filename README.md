@@ -702,3 +702,9 @@ Everybody in a KILL THE NPCS round now sees the same NPCs in the same places.
 
 ## Bigger sound buffer against the static (v144)
 - The static was there before voice chat existed, so the voice change in v143 was not the cause (it stays, it is lighter). The game's sound context is now opened with `latencyHint: 'playback'`: a bigger audio buffer, which is what stops crackle and static when the headset is busy drawing. The price is that sounds can come a little later (a punch's thud by a fraction of a second). I cannot hear it here; if it fixes the static but the delay bothers, `'balanced'` is the middle setting (one word in `Ambience.start`).
+
+## The default monster's rage: 1.5x for 10 seconds, 45 second cooldown (v145)
+- The default monster's rage works as before (same button, same things made stronger) but is weaker and shorter: **1.5x instead of 2x** on walking and push speed, jump height, how far you can grab and punch, throw power and punch power; it lasts **10 seconds** (was 20) and the cooldown is **45 seconds** (was 60). This replaces the numbers in the v-sections above that say 20 s, 60 s and doubled.
+- A raging punch now counts **1.5 punches** and throws 1.5x as far (it counted two). The knocked-out tag can show a half, such as KNOCKED OUT 1.5/5.
+- The wendigo's HUNTER is unchanged (15 s, 60 s cooldown); it used to share the rage's cooldown number and now keeps its own 60 s. The stalker is unchanged.
+- "Rework the monster entirely" was read as these numbers only; its look and its other abilities are untouched.
