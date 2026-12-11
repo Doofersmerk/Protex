@@ -794,3 +794,10 @@ Everybody in a KILL THE NPCS round now sees the same NPCs in the same places.
 - **The Wendigo's arms are 5% longer** than normal (was 20%). Reach, grab range, punch range and how other players see its arms all follow this number. Its speed (1.2x) is unchanged.
 - Field of view 70 during the ability is not included: in a headset the field of view is set by the headset and the game cannot change it.
 - Tested in a browser (flash length, no red while on, the numbers, Wendigo and normal rage unchanged). Not tested on a Quest.
+
+## The Shy Guy's skin is light gray and partly wrinkly (v159)
+- The Shy Guy's skin is now **light gray** instead of burnt black, with darker and paler blotches and dry patches.
+- **Wrinkles** (long wavy folds with a dark crease and a pale lip) cover only a few patches of the skin; the rest stays smooth.
+- It keeps its glowing orange cracks (fewer than before), glowing eyes, embers and its ability glow. The crack count was lowered so the gray shows.
+- The ribs, sockets, mouth and lumps are dark gray instead of black.
+- Tested in a browser (the Shy Guy checks, 27 pass, and pictures of the calm and the ability look). Not tested on a Quest.

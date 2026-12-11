@@ -6968,7 +6968,7 @@ window.PX_LOAD = (function () {
     function textures() {
       if (TX) return TX;
       const r0 = mkRand(5521), cracks = [];
-      for (let i = 0; i < 38; i++) {
+      for (let i = 0; i < 22; i++) {
         let x = r0() * 256, y = r0() * 256, a = r0() * 6.283; const pts = [[x, y]], n = 5 + Math.floor(r0() * 7);
         for (let k = 0; k < n; k++) { a += (r0() - 0.5) * 1.6; const l = 8 + r0() * 24; x += Math.cos(a) * l; y += Math.sin(a) * l; pts.push([x, y]); if (r0() < 0.2) cracks.push({ pts: [[x, y], [x + Math.cos(a + 1.2) * 18, y + Math.sin(a + 1.2) * 18]], w: 1 }); }
         cracks.push({ pts: pts, w: 1.4 + r0() * 2.4 });
@@ -6980,10 +6980,22 @@ window.PX_LOAD = (function () {
       }
       const crust = tex(256, 256, function (c, w, h) {
         const r = mkRand(5522);
-        c.fillStyle = '#1b1513'; c.fillRect(0, 0, w, h);
-        for (let i = 0; i < 160; i++) { c.fillStyle = r() < 0.5 ? 'rgba(6,4,3,' + (0.12 + r() * 0.25).toFixed(2) + ')' : 'rgba(92,84,78,' + (0.03 + r() * 0.07).toFixed(2) + ')'; c.beginPath(); c.arc(r() * w, r() * h, 4 + r() * 18, 0, 6.2832); c.fill(); }
-        for (let i = 0; i < 90; i++) { let x = r() * w, y = r() * h; c.fillStyle = 'rgba(0,0,0,' + (0.15 + r() * 0.2).toFixed(2) + ')'; c.beginPath(); c.moveTo(x, y); for (let k = 0; k < 5; k++) c.lineTo(x + (r() - 0.5) * 30, y + (r() - 0.5) * 30); c.fill(); }   // flaking plates of burnt skin
-        strokeAll(c, 'rgba(110,26,4,0.9)', 3.4, 0); strokeAll(c, '#ff7a1e', 1.3, 0); strokeAll(c, '#ffd27a', 0.45, 0);                                                                // the cracks: a dark red edge, orange lava, a hot core
+        c.fillStyle = '#c3c2bd'; c.fillRect(0, 0, w, h);                                                                                          // light gray skin
+        for (let i = 0; i < 150; i++) { c.fillStyle = r() < 0.5 ? 'rgba(70,68,64,' + (0.05 + r() * 0.1).toFixed(2) + ')' : 'rgba(236,235,230,' + (0.06 + r() * 0.1).toFixed(2) + ')'; c.beginPath(); c.arc(r() * w, r() * h, 4 + r() * 18, 0, 6.2832); c.fill(); }   // darker and paler blotches
+        for (let i = 0; i < 40; i++) { let x = r() * w, y = r() * h; c.fillStyle = 'rgba(60,58,54,' + (0.06 + r() * 0.08).toFixed(2) + ')'; c.beginPath(); c.moveTo(x, y); for (let k = 0; k < 5; k++) c.lineTo(x + (r() - 0.5) * 30, y + (r() - 0.5) * 30); c.fill(); }   // dry patches
+        // wrinkles: only in a few patches (the rest of the skin stays smooth): long wavy folds, each a dark crease with a pale lip beside it
+        [[40, 60, 78, 50], [190, 40, 64, 44], [130, 150, 90, 42], [60, 215, 70, 38], [215, 200, 54, 56], [110, 20, 50, 20]].forEach(function (pt) {
+          const n = 14 + Math.floor(r() * 6);
+          for (let i = 0; i < n; i++) {
+            const y0 = pt[1] + (i / (n - 1) - 0.5) * pt[3] * 2, ph = r() * 6.28, am = 1.4 + r() * 2.6, fr = 0.07 + r() * 0.06, len = pt[2] * (0.7 + r() * 0.5);
+            [['rgba(250,249,245,0.4)', 2.2, 1.6], ['rgba(36,34,30,0.8)', 1.7, 0]].forEach(function (st) {
+              c.strokeStyle = st[0]; c.lineWidth = st[1]; c.lineCap = 'round'; c.beginPath();
+              for (let k = 0; k <= 24; k++) { const x = pt[0] - len + (k / 24) * len * 2, y = y0 + st[2] + Math.sin(k * fr * 9 + ph) * am; if (k) c.lineTo(x, y); else c.moveTo(x, y); }
+              c.stroke();
+            });
+          }
+        });
+        strokeAll(c, 'rgba(110,26,4,0.9)', 3.0, 0); strokeAll(c, '#ff7a1e', 1.1, 0); strokeAll(c, '#ffd27a', 0.4, 0);                                // the cracks: a dark red edge, orange glow, a hot core
       });
       const glow = tex(256, 256, function (c, w, h) { c.fillStyle = '#000'; c.fillRect(0, 0, w, h); strokeAll(c, '#ffffff', 1.6, 7); });
       const dot = (function () { const cv = document.createElement('canvas'); cv.width = cv.height = 32; const c = cv.getContext('2d'), g = c.createRadialGradient(16, 16, 0, 16, 16, 16); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.35, 'rgba(255,255,255,0.7)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 32, 32); return new THREE.CanvasTexture(cv); })();
@@ -6994,7 +7006,7 @@ window.PX_LOAD = (function () {
       const T = textures();
       return {
         skin: new THREE.MeshLambertMaterial({ map: T.crust, color: 0xffffff, emissive: 0xff5a14, emissiveMap: T.glow }),
-        rock: new THREE.MeshLambertMaterial({ color: 0x171110, emissive: 0x060302 }),
+        rock: new THREE.MeshLambertMaterial({ color: 0x2b2927, emissive: 0x050403 }),
         eye: new THREE.MeshBasicMaterial({ color: 0xff8a1c, fog: false }),
         hot: new THREE.MeshBasicMaterial({ color: 0xc83c0a, fog: false }),
         pts: new THREE.PointsMaterial({ size: 0.065, map: T.dot, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }),
