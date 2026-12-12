@@ -4326,7 +4326,7 @@ window.PX_LOAD = (function () {
     // the big touch screen on the west wall, south of the lift: two tabs, SHOP and INVENTORY (drawn in a 512 x 305 layout on a canvas twice as big, so it stays sharp)
     const termT = c.makeTex(1024, 610, function () {}, { dynamic: true });
     // what each thing in the shop costs (the wallet holds whether you bought it). Tobxz pays nothing.
-    const PRICE = { cane: { chips: 150, pep: 20 }, hat: { chips: 150 }, suit: { chips: 175 }, santa: { chips: 100, pep: 30 }, stalker: { shards: 15 }, wendigo: { shards: 30 }, shy: { shards: 25 }, krampus: { pep: 200 }, cat: { shards: 5, chips: 50 } };
+    const PRICE = { cane: { chips: 150, pep: 20 }, hat: { chips: 150 }, suit: { chips: 175 }, santa: { chips: 100, pep: 30 }, stalker: { shards: 15 }, wendigo: { shards: 30 }, shy: { shards: 40 }, krampus: { pep: 200 }, cat: { shards: 5, chips: 50 } };
     const CUR = { chips: ['NEUROCHIPS', 'CHIPS'], shards: ['CORE SHARDS', 'SHARDS'], pep: ['PEPPERMINTS', 'PEPPERMINTS'] };
     function isTobxz() { try { return String((MP.net.id && MP.net.code) ? MP.net.name : MP.ui.name).trim().toLowerCase() === 'tobxz'; } catch (e) { return false; } }          // (in a game it is the name the server gave: it is never given twice)
     function priceOf(id) { return isTobxz() ? {} : (PRICE[id] || {}); }
