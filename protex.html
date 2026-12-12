@@ -8738,14 +8738,16 @@ window.PX_LOAD = (function () {
         // AI foxes (the Backrooms test bots) are drawn with the same avatar and pose code
         addBot: function (info) { return build(info); },
         poseBot: function (av, s, t) { pose(av, s, t); },
-        // foxes that can be grabbed or punched: visible, not monsters, heard from recently (a knocked-out fox can be grabbed too; a dead one cannot)
+        // foxes that can be grabbed or punched: visible, not monsters, heard from recently (a knocked-out fox can be grabbed too; a dead one cannot).
+        // A wendigo wearing a body looks like a fox but is a monster: it is not a target (slot 31 says it is wearing somebody, and the monster flag is off).
         targets: function (out, forPunch) {
           const now = performance.now() / 1000;
           map.forEach(function (e, id) {
             const b = e.buf, av = e.av;
             if (!b.length || !av.g.visible || av.mon || (e.info && e.info.online === false) || now - b[b.length - 1].t > 3) return;
-            const fl = b[b.length - 1].s[29] | 0;
+            const fl = b[b.length - 1].s[29] | 0, wc = b[b.length - 1].s[31] | 0;
             if (fl & 128) return;
+            if (wc > 9000 && wc < 9200 && !(fl & 32)) return;
             out.push({ kind: 'p', id: id, key: 'p' + id, head: av.head.position, av: av });
           });
         },
@@ -11493,12 +11495,13 @@ window.PX_LOAD = (function () {
         }
         lastBR = br;
         let on = false, holder = null;
-        if (!Mon.mon && MP.net && MP.net.id) holder = MP.Avatars.holderOf(MP.net.id);
-        if (!Mon.mon && MP.net && MP.net.id) {                // someone thrown at us has hit us (every hit has its own number)
+        const wornW = Possess.active();                                      // (a wendigo wearing a body is a monster: nobody can hold, punch, throw at, heal or tear it)
+        if (!Mon.mon && !wornW && MP.net && MP.net.id) holder = MP.Avatars.holderOf(MP.net.id);
+        if (!Mon.mon && !wornW && MP.net && MP.net.id) {                // someone thrown at us has hit us (every hit has its own number)
           const th = MP.Avatars.hitterOf(MP.net.id);
           if (th && hitSeen[th.id] !== th.seq) { hitSeen[th.id] = th.seq; Punch.hitByThrown(th); }
         }
-        if (!Mon.mon && MP.net && MP.net.id) {                // a cat puts one of our arms back on (every heal has its own number)
+        if (!Mon.mon && !wornW && MP.net && MP.net.id) {                // a cat puts one of our arms back on (every heal has its own number)
           const hl = MP.Avatars.healerOf(MP.net.id);
           if (hl && healSeen[hl.id] !== hl.seq) { healSeen[hl.id] = hl.seq; Rip.restore(hl.kind, hl.av); }
         }
@@ -11658,7 +11661,7 @@ window.PX_LOAD = (function () {
       },
       // we were punched by this monster
       hitMe: function (hd) {
-        if (Mon.mon || Rag.state === 2 || Rag.hitT > 0) return;
+        if (Mon.mon || Possess.active() || Rag.state === 2 || Rag.hitT > 0) return;
         headLocal(headL);
         tmp.set(rig.position.x + headL.x, rig.position.y + headL.y, rig.position.z + headL.z);
         if (tmp.distanceTo(hd.av.head.position) > 4) return;
@@ -11908,7 +11911,7 @@ window.PX_LOAD = (function () {
       },
       // the monster told us (slot 31) that it tore something off us
       hitMe: function (hd) {
-        if (Mon.mon || Rag.state === 2 || !(hd.rk || hd.all)) return;
+        if (Mon.mon || Possess.active() || Rag.state === 2 || !(hd.rk || hd.all)) return;       // (a wendigo wearing a body cannot be torn)
         if (seen[hd.id] === hd.rs) return;
         headLocal(headL);
         tv.set(rig.position.x + headL.x, rig.position.y + headL.y, rig.position.z + headL.z);
