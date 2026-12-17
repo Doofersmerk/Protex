@@ -11749,7 +11749,7 @@ window.PX_LOAD = (function () {
   /* =====================================================================
      THE BEAR FIGHTS BACK (survivor: Bear)
      A bear that a monster is holding can punch the arm that holds him: 15 hits and the monster has to let go. In the headset a hit is a fist (grip + trigger)
-     thrown fast at the monster's arm (the line from its paw back to its shoulder); on a computer R. Then for two seconds he cannot be grabbed again: his pose
+     thrown fast at the monster's arm (the line from its paw back to its shoulder). Then for two seconds he cannot be grabbed again: his pose
      says so (flag bit 25), the monster's screen drops him from its targets and so lets go, and on his own screen nobody holds him. The count starts over with
      every new grab.
      ===================================================================== */
@@ -11784,8 +11784,6 @@ window.PX_LOAD = (function () {
       free: function () { return freeT > 0; },
       flag: function () { return freeT > 0 ? 33554432 : 0; },
       held: held,
-      // a computer: R punches the arm
-      deskHit: function () { if (!held() || cool[0] > 0) return false; cool[0] = COOL; hit(null); return true; },
       // the headset: a fist thrown at the arm
       vrStep: function (dt) {
         if (!held()) return;
@@ -14347,8 +14345,7 @@ function makeVote(env) {
     // R: a punch (monster only), alternating paws
     let nextPaw = 1;
     function punchKey() {
-      if (!Mon.mon) { Escape.deskHit(); return; }                                          // (the bear held by a monster punches its arm with R)
-      if (Hold.active || Rag.state || Rag.cool > 0) return;
+      if (!Mon.mon || Hold.active || Rag.state || Rag.cool > 0) return;
       const gh = Grab.holding(), busy = function (n) { return Rip.lost(n) || (gh && gh.hand === n) || (punch[n].t >= 0 && punch[n].t < 0.3); };
       let i = nextPaw;
       if (busy(i)) i = 1 - i;
