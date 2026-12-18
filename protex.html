@@ -3213,7 +3213,7 @@ window.PX_LOAD = (function () {
     box(-4.1, 0.52, ZS - 0.42, 0.34, 0.12, 0.3, 0x1f5a34); box(-4.1, 0.6, ZS - 0.42, 0.34, 0.06, 0.3, 0xf4f0e6);
     // cocoa and cookie table right of the door
     const tbx = 4.7, tbz = ZS - 0.65;
-    box(tbx, 0.78, tbz, 2.8, 0.06, 0.9, 0x5e2a1c); box(tbx, 0.72, tbz, 2.8, 0.1, 0.92, 0xf4f0e6); box(tbx, 0.805, tbz, 0.5, 0.01, 0.92, 0xc8202c);
+    box(tbx, 0.78, tbz, 2.8, 0.06, 0.9, 0x5e2a1c); box(tbx, 0.72, tbz, 2.84, 0.1, 0.92, 0xf4f0e6); box(tbx, 0.813, tbz, 0.5, 0.012, 0.92, 0xc8202c);
     [-1.3, 1.3].forEach(function (dx) { [-0.35, 0.35].forEach(function (dz) { box(tbx + dx, 0.38, tbz + dz, 0.09, 0.76, 0.09, 0x3a1a10); }); });
     c.solidBox(tbx, 0.4, tbz, 2.8, 0.8, 0.9);
     cyl(tbx - 0.8, 0.98, tbz, 0.34, 0.34, 0xd8d0c0); cyl(tbx - 0.8, 1.17, tbz, 0.3, 0.05, 0x5a3320); cyl(tbx - 0.8, 1.2, tbz, 0.18, 0.03, 0xd8d0c0);   // the cocoa urn
@@ -3488,7 +3488,7 @@ window.PX_LOAD = (function () {
           x.fillStyle = '#2f8a4a'; for (let k = 0; k < 3; k++) { x.beginPath(); x.moveTo(w / 2 - 14 + k * 14, h * 0.86); x.lineTo(w / 2 - 7 + k * 14, h * 0.64); x.lineTo(w / 2 + k * 14, h * 0.86); x.fill(); }
         });
         const m = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.52), new THREE.MeshBasicMaterial({ map: tx.tex, color: 0xd0d0d0 }));
-        m.position.set(sx, sy, ZS - 0.075); m.rotation.y = PI; root.add(m);
+        m.position.set(sx, sy, ZS - 0.082); m.rotation.y = PI; root.add(m);      // (in front of the gold mat, whose face is at ZS - 0.075: the same depth made the card shimmer)
         box(sx, sy, ZS - 0.04, 0.84, 0.66, 0.05, 0x5e2a1c); box(sx, sy, ZS - 0.06, 0.74, 0.56, 0.03, GOLD);
       };
       sampler('NOEL', '#f4ecd8', '#b8202c', -4.8, 2.75); sampler('JOY', '#e8f0f6', '#1f6a3a', 4.8, 2.75);
