@@ -11342,6 +11342,7 @@ window.PX_LOAD = (function () {
     let stkPrev = false;
     const IMPALE = 0.3;                           // how far above the spike the head of a pierced fox is (so the spike goes through the chest)
     const THROW_V = 8, THROW_UP = 2.6;                 // m/s along where the monster faces, and a little lift (at 1.0x)
+    const GRAB_R = 0.4;                                // how close (x size) a paw has to be to a fox's body to take it with the grip (it was 0.6)
     const HOLD_FAR = 12, HOLD_LOST = 2;                // m: how far the paw may be drawn from you on your screen and still hold you; s: how long the monster keeps a fox that does not come to the paw
     let powStep = 3;                                   // throw power: 0..10 = 0.7x..1.7x (3 = 1.0x). It travels in the throw number: thr = 90 x step + number (1..89)
     const powOf = function (st) { return (7 + Math.max(0, Math.min(10, st | 0))) / 10; };
@@ -11474,7 +11475,7 @@ window.PX_LOAD = (function () {
           // a squeeze (grip, with or without the trigger: a full fist) grabs when the paw is next to a fox and not mid-thrust, so a punch comes first
           if (sq && !(Mon.mon && Monsters.isStalker()) && !hold && !noGrab[slot] && gripT[slot] > 0.15 && pv[slot].length() < 1.5 && !Hold.active && h.mesh.visible && !Carry.has(slot)) {   // (a paw with a severed limb in it cannot also take a fox)
             mh.copy(h.mesh.position).add(rig.position);
-            const t = nearest(mh, 0.6 * Mon.k * rageM() * armM());
+            const t = nearest(mh, GRAB_R * Mon.k * rageM() * armM());
             if (t) grab(slot, t);
           }
           if (hold && hold.hand === slot) {
@@ -11616,6 +11617,7 @@ window.PX_LOAD = (function () {
       return Math.max(0.02, t - Math.sqrt(r * r - d2));
     }
     function launch(vx, vy, vz) { if (Desk.on) DeskMode.launch(vx, vy, vz); else vel.set(vx, vy, vz); }
+    const PUNCH_R = 0.3;                                    // how close to a fox's head or chest a punch has to pass to land (a fox head is about 0.2 m across; it was 0.5)
     const PUNCH_V = 1.8, pcool = [0, 0], pd = { x: 0, y: 0, z: 1 }, po = { x: 0, y: 0, z: 0 };
     const api = {
       targetId: function () { return pun ? pun.id : 0; },
@@ -11631,7 +11633,7 @@ window.PX_LOAD = (function () {
           const hv = held.kind === 'b' ? (held.bot.spear ? { av: { head: { position: { x: held.bot.x, y: held.bot.y + 0.34, z: held.bot.z } } } } : null) : MP.Avatars.info(held.id);
           if (!hv) return null;
           const hc = hv.av.head.position;
-          let t = rs(o, d, hc, 0.5, reach); tmp.copy(hc); tmp.y -= 0.28; const t2 = rs(o, d, tmp, 0.5, reach);
+          let t = rs(o, d, hc, PUNCH_R, reach); tmp.copy(hc); tmp.y -= 0.28; const t2 = rs(o, d, tmp, PUNCH_R, reach);
           if (t < 0 || (t2 >= 0 && t2 < t)) t = t2;
           if (t < 0) return null;
           const hk = held.key, hid = held.id; Grab.release(); Ambience.thud(0.9);
@@ -11645,9 +11647,9 @@ window.PX_LOAD = (function () {
           if (!best || Math.hypot(o.x - best.head.x, o.y - (best.head.y - 0.28), o.z - best.head.z) > reach + 0.9 * Mon.k) return null;
         }
         for (let i = 0; i < l.length; i++) {
-          let t = rs(o, d, l[i].head, 0.5, reach);
+          let t = rs(o, d, l[i].head, PUNCH_R, reach);
           tmp.copy(l[i].head); tmp.y -= 0.28;
-          const t2 = rs(o, d, tmp, 0.5, reach);
+          const t2 = rs(o, d, tmp, PUNCH_R, reach);
           if (t < 0 || (t2 >= 0 && t2 < t)) t = t2;
           if (t >= 0 && t < bt) { bt = t; best = l[i]; }
         }
@@ -12202,7 +12204,7 @@ window.PX_LOAD = (function () {
           if (held[slot] || block[slot] || gripT[slot] < 0.12 || !h.mesh.visible || Hold.active || Rag.state) continue;
           if (hd && hd.hand === slot) continue;                              // this paw holds a fox
           const at = pawAt(slot, pw); if (!at) continue;
-          if (Mon.mon && !hd && Grab.near(at, 0.6 * Mon.k)) continue;        // next to a fox: the monster's grab takes it
+          if (Mon.mon && !hd && Grab.near(at, 0.4 * Mon.k)) continue;        // next to a fox: the monster's grab takes it
           pick(slot, Gore.nearPart(at.x, at.y, at.z, 0.26 * Math.max(1, Mon.k)));
         }
       },
