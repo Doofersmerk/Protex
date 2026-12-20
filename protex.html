@@ -10547,20 +10547,33 @@ window.PX_LOAD = (function () {
      139.4 m x 139.4 m (an 82 m plan drawn 1.7 times bigger; the heights, the walls, the water and the holes are the same size), far east of the Backrooms. Everything is built once at load; it is only drawn, and its collision boxes only in the world's list, while someone is inside. The water is only for show: you wade through it.
      ===================================================================== */
   const Poolrooms = (function () {
-    const PX0 = 214, PZ0 = -32, SU = 82, S = 1.7, SZ = SU * S, HH = 6.4, HS = 4.2, T = 0.3, PDP = 1.1, WL = -0.3, RIM = 0.3;   // origin; the plan is laid out on an 82 x 82 grid (u, v) and drawn S = 1.7 times bigger (SZ m); heights of the great hall and the other rooms, wall thickness, pool depth, water level, pool edging
-    const RIMU = RIM / S;                                                                                  // (the edging is in plan units where it is used with the pools)
-    const SH = 3.5, ARR = HH + 1.5;                                                                        // how far the shafts go up above the great hall's ceiling; the height your feet are at when you arrive in one
-    const LOOK = { fog: 0x0a0a0a, dens: 0.032, wet: 0x1b2626, wetDens: 0.17 };
-    const X = function (u) { return PX0 + u * S; }, Z = function (v) { return PZ0 + v * S; };
+    /* =====================================================================
+       THE POOLROOMS (v195): rebuilt to the plan the player drew. A flooded complex of cream-tiled halls, corridors and arcades with a shallow green pool for a floor,
+       lit by soft daylight: a great hall of tiled fins with arched openings under barrel vaults, a bath house with hot tubs, a forest of pillars, S-bends, three dark
+       tiled rooms and the start room at the east. The floor is at y = 0 everywhere (so generators, foxes and the lobby's spawn code all work as before); the water is 0.2 m deep.
+       The plan below is a grid of 1.5 m cells: one letter per cell (zone), '.' is solid.
+       ===================================================================== */
+    const PX0 = 214, PZ0 = -32, SZ = 140, CS = 1.5, MX = 2, MZ = 2, T = 0.3, WL = 0.2, OXP = 30, OYP = 20;
+    const FH = 5.6;                                                                                          // the great hall's walls and fins; its barrel vaults spring from here
+    const SH = 3.5;                                                                                          // how far the start room's shaft goes on up above its ceiling
+    const ROWS = ["", "", "..................................................................DDDDDDDD", "..................................................................DDDDDDDD", "..................................................................DDDDDDDD", "..................................................................DDDDDDDD", ".....................................................................CCCCCC", ".....................................................................CCCCCC", ".....................................................................CCCCCC", ".....................................................................CCCCCC", "...........................................................CCCCCCCC....CCCC", "...........................................................CCCCCCCC....CCCC", "...........................................................CCCCCCCC....CCCC", "...........................................................CCCC.CCCCCCCCCCC", ".............................DDDDDDD.......................CCCC.CC.CCCCCCCC", ".............................DDDDDDD.......................CCCC.CC.CCCCCCCC", ".............................DDDD.DD......................CCCCC.CCCCCCCCC", ".............................DDDD.DD......................CCCCC.CCCCCCCCC", "...............................CC.C.......................CCCCC.CCCCCCCCC......CCCCCCCCC", "...............................CCCCCC.CCCCCCC.............GGGGGGGGGG...........CCCCCCCCCCC", "..............................CCCCCCCCCCCCCCC.............GGGGGGGGGG...........CCCCCCCCCCC", "..............................CCCCCCCCCCCCCCC.............GGGGGGGGGGCCCCCCCCCCCCCCCCCCCCCC", "...............................CCCCCC.CCCCCCC.............GGGGGGGGGGCCCCCCCCCCCCCCCCCCCC", ".........................................CC...............GGGGGGGGGGCCCCCCCCCCCCCCCCCCCC", "......................................CCCCCCCC............GGGGGGGGGG", "..................................RR..CCCCCCCC............GGGGGGGGGG", ".................................RRRR.CCCCCCCC............GGGGGGGGGG", ".................................RRRRCCCCCCCCCCCCCCCCCCCCCGGGGGGGGGG", "..................................RR.CCCCCCCCCCCCCCCCCCCCCGGGGGGGGGG", "......................................CCCCCCCC", "......................................CCCCCCCC", ".........................................CC", "..........................HHHHHHHHHHHHHHHHHHHHHHHH", "............WWWWWWWWWWW...HHHHHHHHHHHHHHHHHHHHHHHH", "............WWWWWWWWWWW...HHHHHHHHHHHHHHHHHHHHHHHH", ".AAAAAAAAAAAWWWWWWWWWWW...HHHHHHHHHHHHHHHHHHHHHHHH", ".AAAAAAAAAAAWWWWWWWWWWW...HHHHHHHHHHHHHHHHHHHHHHHH", "............WWWWWWWWWWWWWWHHHHHHHHHHHHHHHHHHHHHHHH", "............WWWWWWWWWWWWWWHHHHHHHHHHHHHHHHHHHHHHHH", "......WWWWWWWWWWWWWWWWW...HHHHHHHHHHHHHHHHHHHHHHHH", "......WWWWWWWWWWWWWWWWW...HHHHHHHHHHHHHHHHHHHHHHHH", "......WWWWWWWWWWWWWWWWWWWWHHHHHHHHHHHHHHHHHHHHHHHH", ".........WWWWWWWWWWWWWWWWWHHHHHHHHHHHHHHHHHHHHHHHH", ".........WWWWWWWWWWWWWWWWWHHHHHHHHHHHHHHHHHHHHHHHH", ".........WWWWWWWWWWWWWWWWWHHHHHHHHHHHHHHHHHHHHHHHH", ".........WWWWWWWWWWWWWWWWWHHHHHHHHHHHHHHHHHHHHHHHH......SSSTTTSSS", "..........................HHHHHHHHHHHHHHHHHHHHHHHH......SSSTTTSSS", "..........................HHHHHHHHHHHHHHHHHHHHHHHHCCCCCCSSSTTTSSS", "..........................HHHHHHHHHHHHHHHHHHHHHHHHCCCCCCSSSTTTSSS", "..........................HHHHHHHHHHHHHHHHHHHHHHHHCCCCCCSSSTTTSSS", "..........................HHHHHHHHHHHHHHHHHHHHHHHH......SSSTTTSSS", "..........................HHHHHHHHHHHHHHHHHHHHHHHH......SSSTTTSSS", "..........................HHHHHHHHHHHHHHHHHHHHHHHH......SSSTTTSSS", "..........................HHHHHHHHHHHHHHHHHHHHHHHH......SSSTTTSSS", "..........................HHHHHHHHHHHHHHHHHHHHHHHH......SSSTTTSSS", "..........................HHHHHHHHHHHHHHHHHHHHHHHH......SSSTTTSSS", "..........................HHHHHHHHHHHHHHHHHHHHHHHH......SSSTTTSSS", "..........................HHHHHHHHHHHHHHHHHHHHHHHH......SSSTTTSSS", "..........................HHHHHHHHHHHHHHHHHHHHHHHH......SSSTTTSSS", "..........................HHHHHHHHHHHHHHHHHHHHHHHH......SSSTTTSSS", "..........................HHHHHHHHHHHHHHHHHHHHHHHH", "..........................HHHHHHHHHHHHHHHHHHHHHHHH", "..........................HHHHHHHHHHHHHHHHHHHHHHHH", "..........................HHHHHHHHHHHHHHHHHHHHHHHH", "..........................HHHHHHHHHHHHHHHHHHHHHHHH", "..........................HHHHHHHHHHHHHHHHHHHHHHHH", "......................................CC", "...................................CCCC.CC", "...................................CCCC.CCCCCCCCCCC", "...................................CCCCCCC.CCCCCCCC", "...................................CCCCCCC......CCC", "................................................CCC", ".......................................CCCCCCCCCCCC", ".......................................CCCCCCCCCCCC", ".......................................CCCC.CCC.........DDDDD", ".......................................CCCC.CCC.........DDDDD", ".......................................CCCC.CCCCCCCCCCCCDDDDD", ".......................................CCCC.CCCCCCCCCCCCDDDDD", ".......................................CCCC.CCCCCCCCCCCCDDDDD", ".......................................CCCCCCCCCCCCCCCCCDDDDD", ".......................................CCCCCCCCCCCCCCCCC"];
+    const PARTS = [["h", 38, 39, 27], ["h", 40, 41, 27], ["h", 43, 44, 27], ["h", 45, 46, 27], ["h", 38, 39, 29], ["h", 40, 41, 29], ["h", 43, 44, 29], ["h", 45, 46, 29], ["v", 41, 24, 27], ["v", 43, 24, 27], ["v", 41, 29, 31], ["v", 43, 29, 31]];
+    const NJ = ROWS.length, NI = ROWS.reduce(function (m, r) { return Math.max(m, r.length); }, 0);
+    const GRID = ROWS.map(function (r) { while (r.length < NI) r += '.'; return r; });
+    const ZH = { H: FH + 0.7, C: 4.6, W: 5.6, A: 4.4, G: 4.4, D: 3.3, S: 5.6, T: 5.6, R: 5.6 };                // wall height by zone
+    const LOOK = { fog: 0xbcd3b9, dens: 0.0125 }, DARK = { fog: 0x0b1714, dens: 0.05 };
     const V3 = THREE.Vector3;
+    const X = function (i) { return PX0 + MX + i * CS; }, Z = function (j) { return PZ0 + MZ + j * CS; };
+    const MPX = function (px) { return PX0 + MX + (px - OXP) * 0.15; }, MPZ = function (py) { return PZ0 + MZ + (py - OYP) * 0.15; };     // the plan's own pixels -> metres
+    const zc = function (i, j) { return (i < 0 || j < 0 || i >= NI || j >= NJ) ? '.' : GRID[j][i]; };
+    const isF = function (c) { return c !== '.'; }, isDark = function (c) { return c === 'D'; }, isDry = function (c) { return c === 'S'; };
+    const zoneAt = function (x, z) { return zc(Math.floor((x - X(0)) / CS), Math.floor((z - Z(0)) / CS)); };
     const own = [];
     function box(x0, x1, y0, y1, z0, z1) { const s = addSolid(x0, y0, z0, x1, y1, z1); own.push(s); return s; }
     const root = new THREE.Group();
     scene.add(root);
-    const uniq = function (a) { return a.filter(function (v, i, b) { return b.indexOf(v) === i; }).sort(function (p, q) { return p - q; }); };
 
-    // ---- the light: the surfaces are drawn at their own colour and then multiplied by a light map (one pixel per 0.25 m over the whole 64 m): a little ambient everywhere, a pool of light under each lamp,
-    // a bluish glow round each hole in the ceiling and a green one by the exit. The headlight (B / E) lights what it points at as it does in the Backrooms' dark zones.
+    // ---- the light: every surface is drawn in its own colour and multiplied by a light map (one pixel per 0.25 m over the whole 140 m)
     const lmU = { uLm: { value: null } };
     function lit(m) {
       m.onBeforeCompile = function (sh) {
@@ -10576,207 +10589,392 @@ window.PX_LOAD = (function () {
       return m;
     }
 
-    // ---- surfaces: drawn tiles (white wall tiles, a blue band, big beige deck tiles, light edging, blue pool tiles, ceiling panels), dirt along the foot of the walls, water, caustics
-    const tileW = tileTex(51, { n: 4, base: [244, 244, 244], jit: 0.03, grout: '#cfcfcf', gw: 3, dirt: 0.26, speck: 16, crack: 0.1, chip: 0.1, stain: 0.08 });
-    const tileB = tileTex(52, { n: 4, base: [240, 240, 240], jit: 0.03, grout: '#d2d2d2', gw: 3, dirt: 0.2, speck: 22, crack: 0.04, chip: 0.06 });
-    const tileF = tileTex(53, { n: 2, base: [242, 242, 242], jit: 0.03, grout: '#c9c9c9', gw: 4, dirt: 0.3, speck: 60, crack: 0.25, chip: 0.25, stain: 0.3 });
-    const tileE = tileTex(54, { n: 4, base: [246, 246, 246], jit: 0.02, grout: '#d0d0d0', gw: 3, dirt: 0.24, speck: 16, crack: 0.06, chip: 0.1 });
-    const tileP = tileTex(55, { n: 4, base: [244, 244, 244], jit: 0.03, grout: '#d6d6d6', gw: 3, dirt: 0.2, speck: 18, crack: 0.05, chip: 0.08, stain: 0.06 });
-    const tileC = tileTex(57, { n: 2, base: [240, 240, 240], jit: 0.03, grout: '#cbcbcb', gw: 5, dirt: 0.2, speck: 6, dots: true, stain: 0.35 });
-    const grimeT = makeTex(64, 128, function (x, w, h) {
-      const r = mkRand(59), gr = x.createLinearGradient(0, h, 0, 0);
-      gr.addColorStop(0, 'rgba(150,150,150,0.4)'); gr.addColorStop(0.5, 'rgba(150,150,150,0.12)'); gr.addColorStop(1, 'rgba(150,150,150,0)');
-      x.fillStyle = gr; x.fillRect(0, 0, w, h);
-      for (let i = 0; i < 9; i++) { const sx = 3 + r() * (w - 6), sl = h * (0.35 + r() * 0.6), sg = x.createLinearGradient(0, h, 0, h - sl); sg.addColorStop(0, 'rgba(150,150,150,0.25)'); sg.addColorStop(1, 'rgba(150,150,150,0)'); x.fillStyle = sg; x.fillRect(sx, h - sl, 2 + r() * 3, sl); }
-    });
-    [tileW, tileB, tileF, tileE, tileP, tileC, grimeT].forEach(function (t) { t.tex.wrapS = t.tex.wrapT = THREE.RepeatWrapping; });
-    const mWallA = lit(new THREE.MeshBasicMaterial({ map: tileW.tex, color: 0xffffff, side: THREE.DoubleSide }));
-    const mWallB = lit(new THREE.MeshBasicMaterial({ map: tileW.tex, color: 0xf2f2f2, side: THREE.DoubleSide }));
-    const mBand = lit(new THREE.MeshBasicMaterial({ map: tileB.tex, color: 0xffffff, side: THREE.DoubleSide }));
-    const mGrime = lit(new THREE.MeshBasicMaterial({ map: grimeT.tex, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
-    const mDeck = lit(new THREE.MeshBasicMaterial({ map: tileF.tex, color: 0xffffff }));
-    const mEdge = lit(new THREE.MeshBasicMaterial({ map: tileE.tex, color: 0xffffff }));
-    const mPool = lit(new THREE.MeshBasicMaterial({ map: tileP.tex, color: 0xffffff, side: THREE.DoubleSide }));
-    const mCeil = lit(new THREE.MeshBasicMaterial({ map: tileC.tex, color: 0xf6f6f6, side: THREE.DoubleSide }));
-    const mLane = lit(new THREE.MeshBasicMaterial({ color: 0xc4c6c6 }));
-    const mShaft = lit(new THREE.MeshBasicMaterial({ map: tileW.tex, color: 0xf2f2f2, side: THREE.DoubleSide }));                  // the pit goes on up through the ceiling in white tile
-    const mWater = waterMat({ tint: 0x8fc0c3, sky: 0xdfe7e7, alpha: 0.5, caus: 0 });
-    const mShaftWater = waterMat({ tint: 0x9ccacc, sky: 0xe8eeee, alpha: 1, caus: 0.8 });                                         // the underside of the pits' water: the ceiling of a shaft
-    const mCaus = lightMat(CAUS_FS, 0xe4eeee, 0.55, 0.22);                                 // light wobbling on the pool floors
-    const mShim = lightMat(CAUS_FS, 0xe4eeee, 0.3, 0.12);                                 // and on the ceilings above the pools
-    const mGlowX = lightMat(GLOW_FS, 0x38d27a, 0.55);                                      // green, in front of the exit
-    const lights = [mWater, mShaftWater, mCaus, mShim, mGlowX];
-    [mWater, mCaus, mShim].forEach(function (m) { m.uniforms.uLm = lmU.uLm; m.uniforms.uLmP.value.set(PX0, PZ0, 1 / SZ, 1); });
-    const qa = new QuadBuilder(), qb = new QuadBuilder(), qd = new QuadBuilder(), qe = new QuadBuilder(), qp = new QuadBuilder(), qc = new QuadBuilder(), qw = new QuadBuilder();
-    const qs = new QuadBuilder(), ql = new QuadBuilder(), qk = new QuadBuilder(), qh = new QuadBuilder(), qx = new QuadBuilder(), qn = new QuadBuilder(), qt = new QuadBuilder(), qv = new QuadBuilder();
-    function flat(q, x0, x1, z0, z1, y, sc) { q.rect(new V3(x0, y, z1), new V3(x1 - x0, 0, 0), new V3(0, 0, -(z1 - z0)), sc || 1.2); }       // a horizontal face looking up
-    function ceilQ(q, x0, x1, z0, z1, y, sc) { q.rect(new V3(x0, y, z0), new V3(x1 - x0, 0, 0), new V3(0, 0, z1 - z0), sc || 1.2); }         // looking down
-    function ceilW(q, x0, x1, z0, z1, y) {                                                                                                   // looking down, tiles lined up with the world (so the panels of neighbouring pieces meet)
-      q.pos.push(x0, y, z0, x1, y, z0, x1, y, z1, x0, y, z0, x1, y, z1, x0, y, z1);
-      const k = 1 / 1.2; q.uv.push(x0 * k, z0 * k, x1 * k, z0 * k, x1 * k, z1 * k, x0 * k, z0 * k, x1 * k, z1 * k, x0 * k, z1 * k);
-    }
-    function vface(q, ax, az, bx, bz, y0, y1, sc) { q.rect(new V3(ax, y0, az), new V3(bx - ax, 0, bz - az), new V3(0, y1 - y0, 0), sc || 1.2); }
-
-    // ---- walls: a wall along u (alongU) or along v at coordinate `fix`, from a0 to a1, h tall, with doorways [from, to] left open. Each face gets a dark blue tile band at 0.9 - 1.2 m and a strip of dirt at the foot.
-    function piece(alongU, fix, a0, a1, h) {
-      const e = T / 2, o = 0.012;
-      let x0, x1, z0, z1;
-      if (alongU) { x0 = X(a0) - e; x1 = X(a1) + e; z0 = Z(fix) - T / 2; z1 = Z(fix) + T / 2; }
-      else { x0 = X(fix) - T / 2; x1 = X(fix) + T / 2; z0 = Z(a0) - e; z1 = Z(a1) + e; }
-      box(x0, x1, -0.2, h, z0, z1);
-      vface(qa, x0, z0, x1, z0, 0, h); vface(qa, x0, z1, x1, z1, 0, h); vface(qb, x0, z0, x0, z1, 0, h); vface(qb, x1, z0, x1, z1, 0, h);
-      if (alongU) {
-        vface(qk, x0, z0 - o, x1, z0 - o, 0.9, 1.2); vface(qk, x0, z1 + o, x1, z1 + o, 0.9, 1.2);
-        vface(qn, x0, z0 - o, x1, z0 - o, 0, 0.55, 0.55); vface(qn, x0, z1 + o, x1, z1 + o, 0, 0.55, 0.55);
-      } else {
-        vface(qk, x0 - o, z0, x0 - o, z1, 0.9, 1.2); vface(qk, x1 + o, z0, x1 + o, z1, 0.9, 1.2);
-        vface(qn, x0 - o, z0, x0 - o, z1, 0, 0.55, 0.55); vface(qn, x1 + o, z0, x1 + o, z1, 0, 0.55, 0.55);
-      }
-    }
-    function wall(alongU, fix, a0, a1, gaps, h) { let p = a0; gaps.forEach(function (g) { if (g[0] > p) piece(alongU, fix, p, g[0], h); p = g[1]; }); if (a1 > p) piece(alongU, fix, p, a1, h); }
-    // sixteen rooms in four rows: the great hall, four rooms along its sides and four corner rooms (the first nine), then a fourth column and a fourth row (seven more); every neighbouring pair is joined by a doorway (6 m into the hall, 4 m elsewhere)
-    [[0, 18, HS, [[7, 11]]], [18, 46, HH, [[29, 35]]], [46, 64, HS, [[53, 57]]], [64, 82, HS, [[71, 75]]]].forEach(function (s) {
-      [18, 46, 64].forEach(function (line) { const h = line === 64 ? HS : s[2]; wall(false, line, s[0], s[1], s[3], h); wall(true, line, s[0], s[1], s[3], h); });
-    });
-    wall(false, 0, 0, SU, [], HS); wall(false, SU, 0, SU, [], HS); wall(true, 0, 0, SU, [], HS); wall(true, SU, 0, SU, [], HS);
-    // the great hall is taller than the rooms round it: over each of its four doorways the wall goes on up to the hall's ceiling (the gap used to show the empty dark above the next room)
-    function lintel(alongU, fix, a0, a1, y0, y1) {
-      const o = 0.012; let x0, x1, z0, z1;
-      if (alongU) { x0 = X(a0); x1 = X(a1); z0 = Z(fix) - T / 2; z1 = Z(fix) + T / 2; } else { x0 = X(fix) - T / 2; x1 = X(fix) + T / 2; z0 = Z(a0); z1 = Z(a1); }
-      box(x0, x1, y0, y1, z0, z1);
-      vface(qa, x0, z0, x1, z0, y0, y1); vface(qa, x0, z1, x1, z1, y0, y1); vface(qb, x0, z0, x0, z1, y0, y1); vface(qb, x1, z0, x1, z1, y0, y1);
-    }
-    [18, 46].forEach(function (line) { lintel(false, line, 29, 35, HS, HH); lintel(true, line, 29, 35, HS, HH); });
-
-    // ---- the holes in the great hall's ceiling: the pitfall hall's 36 pits, copied over to sit above the big pool (the hall's middle is over the pool's middle)
-    const BH = Backrooms.hall, BP = Backrooms.pits, OX = X(32) - (BH.x0 + BH.x1) / 2, OZ = Z(32) - (BH.z0 + BH.z1) / 2;
-    const holes = BP.map(function (p) { return { x0: p.x0 + OX, x1: p.x1 + OX, z0: p.z0 + OZ, z1: p.z1 + OZ }; });
-    const HA = { x0: BH.x0 + OX, x1: BH.x1 + OX, z0: BH.z0 + OZ, z1: BH.z1 + OZ };                       // the square they fill (24 m)
-    const exs = uniq(holes.reduce(function (a, h) { return a.concat([h.x0, h.x1]); }, [HA.x0, HA.x1])), ezs = uniq(holes.reduce(function (a, h) { return a.concat([h.z0, h.z1]); }, [HA.z0, HA.z1]));
-    const inHole = function (x, z, m) { for (let i = 0; i < holes.length; i++) { const h = holes[i]; if (x > h.x0 - (m || 0) && x < h.x1 + (m || 0) && z > h.z0 - (m || 0) && z < h.z1 + (m || 0)) return i; } return -1; };
-    const cells = [];                                                                                     // the ceiling between the holes, in pieces
-    for (let i = 0; i + 1 < exs.length; i++) for (let j = 0; j + 1 < ezs.length; j++) {
-      const cx = (exs[i] + exs[i + 1]) / 2, cz = (ezs[j] + ezs[j + 1]) / 2;
-      if (inHole(cx, cz) >= 0) continue;
-      cells.push({ x0: exs[i], x1: exs[i + 1], z0: ezs[j], z1: ezs[j + 1] });
-    }
-    const GR = { x0: X(18), x1: X(46), z0: Z(18), z1: Z(46) };                                           // the great hall's own outline
-    cells.forEach(function (c) { ceilW(qc, c.x0, c.x1, c.z0, c.z1, HH); });
-    [[GR.x0, HA.x0, GR.z0, GR.z1], [HA.x1, GR.x1, GR.z0, GR.z1], [HA.x0, HA.x1, GR.z0, HA.z0], [HA.x0, HA.x1, HA.z1, GR.z1]].forEach(function (a) {
-      ceilW(qc, a[0], a[1], a[2], a[3], HH); box(a[0], a[1], HH, HH + 1, a[2], a[3]);                    // the solid ceiling round the holes
-    });
-    for (let k = 0; k < exs.length; k += 2) { box(exs[k], exs[k + 1], HH, HH + SH, HA.z0, HA.z1); }       // the shafts' walls (the strips between the holes), for the body to stay inside them
-    for (let k = 0; k < ezs.length; k += 2) { box(HA.x0, HA.x1, HH, HH + SH, ezs[k], ezs[k + 1]); }
-    holes.forEach(function (h) {
-      vface(qt, h.x0, h.z0, h.x1, h.z0, HH, HH + SH); vface(qt, h.x0, h.z1, h.x1, h.z1, HH, HH + SH);
-      vface(qt, h.x0, h.z0, h.x0, h.z1, HH, HH + SH); vface(qt, h.x1, h.z0, h.x1, h.z1, HH, HH + SH);
-      flat(qv, h.x0, h.x1, h.z0, h.z1, HH + SH, 2.8);                                                    // the water at the top of the shaft
-    });
-
-    // ---- rooms: [x0, x1, z0, z1] in u, v, the ceiling height, and the pools [x0, x1, z0, z1]
-    const rooms = [
-      { x0: 18, x1: 46, z0: 18, z1: 46, h: HH, hall: true, pools: [[21, 43, 21, 43]] },           // the great hall: one big pool with a 3 m deck round it
-      { x0: 18, x1: 46, z0: 0, z1: 18, h: HS, pools: [[20, 44, 3, 7], [20, 44, 11, 15]] },        // the north room: two long pools
-      { x0: 18, x1: 46, z0: 46, z1: 64, h: HS, pools: [[21, 43, 49, 61]] },                        // the south room: a pool with four pillars standing in it
-      { x0: 0, x1: 18, z0: 18, z1: 46, h: HS, pools: [[3, 15, 21, 43]] },
-      { x0: 46, x1: 64, z0: 18, z1: 46, h: HS, pools: [[49, 53, 21, 43], [57, 61, 21, 43]] },
-      { x0: 0, x1: 18, z0: 0, z1: 18, h: HS, pools: [[4, 14, 4, 14]] },
-      { x0: 46, x1: 64, z0: 0, z1: 18, h: HS, pools: [[50, 60, 4, 14]] },
-      { x0: 0, x1: 18, z0: 46, z1: 64, h: HS, pools: [[4, 14, 50, 60]] },
-      { x0: 46, x1: 64, z0: 46, z1: 64, h: HS, pools: [[50, 60, 50, 60]] },
-      // the seven new rooms: the fourth column (east) and the fourth row (south)
-      { x0: 64, x1: 82, z0: 0, z1: 18, h: HS, pools: [[68, 78, 4, 14]] },
-      { x0: 64, x1: 82, z0: 18, z1: 46, h: HS, pools: [[67, 71, 21, 43], [75, 79, 21, 43]] },
-      { x0: 64, x1: 82, z0: 46, z1: 64, h: HS, pools: [[68, 78, 50, 60]] },
-      { x0: 0, x1: 18, z0: 64, z1: 82, h: HS, pools: [[3, 15, 67, 79]] },
-      { x0: 18, x1: 46, z0: 64, z1: 82, h: HS, pools: [[21, 43, 67, 79]] },                       // a pool with four pillars standing in it
-      { x0: 46, x1: 64, z0: 64, z1: 82, h: HS, pools: [[50, 60, 68, 78]] },
-      { x0: 64, x1: 82, z0: 64, z1: 82, h: HS, pools: [[68, 78, 68, 78]] }
-    ];
-    const poolList = [], lampFr = new Batch(unitBox, new THREE.MeshBasicMaterial({ color: 0xdcdcdc })), lampPn = new Batch(unitBox, new THREE.MeshBasicMaterial({ color: 0xffffff }));
-    const lampList = [];                                                                                   // where the light comes from: {x, z, r (m), c (rgb), a}
-    const inPool = function (r, cx, cz, m) { return r.pools.some(function (p) { return cx > p[0] - m && cx < p[1] + m && cz > p[2] - m && cz < p[3] + m; }); };
-    function lamp(x, z, h, s, r) { lampFr.add(x, h - 0.02, z, s + 0.16, 0.04, s + 0.16); lampPn.add(x, h - 0.045, z, s, 0.03, s); lampList.push({ x: x, z: z, r: r, c: '255,252,244', a: 0.72 }); }
-    rooms.forEach(function (r) {
-      const xs = [r.x0, r.x1], zs = [r.z0, r.z1];
-      r.pools.forEach(function (p) { xs.push(p[0], p[1]); zs.push(p[2], p[3]); poolList.push(p); });
-      const ux = uniq(xs), uz = uniq(zs);
-      for (let i = 0; i + 1 < ux.length; i++) for (let j = 0; j + 1 < uz.length; j++) {                // the deck's collision: the room's floor in pieces, left out where a pool is
-        const cx = (ux[i] + ux[i + 1]) / 2, cz = (uz[j] + uz[j + 1]) / 2;
-        if (inPool(r, cx, cz, 0)) continue;
-        box(X(ux[i]), X(ux[i + 1]), -PDP - 0.2, 0, Z(uz[j]), Z(uz[j + 1]));
-      }
-      const vx = uniq(xs.concat(r.pools.reduce(function (a, p) { return a.concat([p[0] - RIMU, p[1] + RIMU]); }, []))), vz = uniq(zs.concat(r.pools.reduce(function (a, p) { return a.concat([p[2] - RIMU, p[3] + RIMU]); }, [])));
-      for (let i = 0; i + 1 < vx.length; i++) for (let j = 0; j + 1 < vz.length; j++) {                // the deck you see: big beige tiles, with a 0.3 m edging of light tiles round every pool
-        const cx = (vx[i] + vx[i + 1]) / 2, cz = (vz[j] + vz[j + 1]) / 2;
-        if (inPool(r, cx, cz, 0)) continue;
-        flat(inPool(r, cx, cz, RIMU) ? qe : qd, X(vx[i]), X(vx[i + 1]), Z(vz[j]), Z(vz[j + 1]), 0);
-      }
-      r.pools.forEach(function (p) {                                                                 // a pool: tiled floor and sides, a dark band just under the water, lane lines, and the water's surface
-        flat(qp, X(p[0]), X(p[1]), Z(p[2]), Z(p[3]), -PDP);
-        flat(qw, X(p[0]), X(p[1]), Z(p[2]), Z(p[3]), WL);
-        flat(qx, X(p[0]), X(p[1]), Z(p[2]), Z(p[3]), -PDP + 0.014);
-        if (r.hall) {                                                                                // (the ripple shimmer on the ceiling: only on the ceiling that is there, not over the holes)
-          cells.forEach(function (c) { const a = Math.max(c.x0, X(p[0])), b = Math.min(c.x1, X(p[1])), d = Math.max(c.z0, Z(p[2])), e = Math.min(c.z1, Z(p[3])); if (b > a && e > d) ceilQ(qh, a, b, d, e, r.h - 0.012); });
-        } else ceilQ(qh, X(p[0]), X(p[1]), Z(p[2]), Z(p[3]), r.h - 0.012);
-        vface(qp, X(p[0]), Z(p[2]), X(p[1]), Z(p[2]), -PDP, 0); vface(qp, X(p[0]), Z(p[3]), X(p[1]), Z(p[3]), -PDP, 0);
-        vface(qp, X(p[0]), Z(p[2]), X(p[0]), Z(p[3]), -PDP, 0); vface(qp, X(p[1]), Z(p[2]), X(p[1]), Z(p[3]), -PDP, 0);
-        const o = 0.012;
-        vface(qk, X(p[0]) + o, Z(p[2]) + o, X(p[1]) - o, Z(p[2]) + o, -0.6, -0.3); vface(qk, X(p[0]) + o, Z(p[3]) - o, X(p[1]) - o, Z(p[3]) - o, -0.6, -0.3);
-        vface(qk, X(p[0]) + o, Z(p[2]) + o, X(p[0]) + o, Z(p[3]) - o, -0.6, -0.3); vface(qk, X(p[1]) - o, Z(p[2]) + o, X(p[1]) - o, Z(p[3]) - o, -0.6, -0.3);
-        const pw = p[1] - p[0], pd = p[3] - p[2], ly = -PDP + 0.012, lw = 0.1;
-        if (pw >= 3 * pd) for (let k = 1; k < 4; k++) flat(ql, X(p[0]) + 0.8, X(p[1]) - 0.8, Z(p[2] + pd * k / 4) - lw, Z(p[2] + pd * k / 4) + lw, ly);
-        else if (pd >= 3 * pw) for (let k = 1; k < 4; k++) flat(ql, X(p[0] + pw * k / 4) - lw, X(p[0] + pw * k / 4) + lw, Z(p[2]) + 0.8, Z(p[3]) - 0.8, ly);
-        else if (pw >= 8 && pd >= 8) {                                                               // a dark square 1.2 m in from the edge
-          const m = 1.2;
-          flat(ql, X(p[0] + m) - lw, X(p[0] + m) + lw, Z(p[2] + m) - lw, Z(p[3] - m) + lw, ly); flat(ql, X(p[1] - m) - lw, X(p[1] - m) + lw, Z(p[2] + m) - lw, Z(p[3] - m) + lw, ly);
-          flat(ql, X(p[0] + m) - lw, X(p[1] - m) + lw, Z(p[2] + m) - lw, Z(p[2] + m) + lw, ly); flat(ql, X(p[0] + m) - lw, X(p[1] - m) + lw, Z(p[3] - m) - lw, Z(p[3] - m) + lw, ly);
+    // ---- surfaces: small glazed square tiles (cream walls, teal floor with crazed cracks, dark green tiles for the dark rooms), drawn once
+    function ptile(seed, o) {
+      return makeTex(256, 256, function (x, w, h) {
+        const r = mkRand(seed), n = o.n, cs = w / n, g = o.g;
+        x.fillStyle = o.grout; x.fillRect(0, 0, w, h);
+        for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+          const k = 1 + (r() - 0.5) * 2 * (o.jit || 0.04), px = i * cs + g, py = j * cs + g, s = cs - 2 * g;
+          x.fillStyle = 'rgb(' + o.base.map(function (v) { return Math.max(0, Math.min(255, Math.round(v * k))); }).join(',') + ')'; x.fillRect(px, py, s, s);
+          const gr = x.createLinearGradient(px, py, px + s, py + s);
+          gr.addColorStop(0, 'rgba(255,255,255,' + (o.sheen || 0.16) + ')'); gr.addColorStop(0.5, 'rgba(255,255,255,0)'); gr.addColorStop(1, 'rgba(0,0,0,0.07)');
+          x.fillStyle = gr; x.fillRect(px, py, s, s);
+          if (r() < (o.stain || 0)) { const sx = px + r() * s, sy = py + r() * s, sr = s * (0.4 + r() * 0.8), sg = x.createRadialGradient(sx, sy, 0, sx, sy, sr); sg.addColorStop(0, 'rgba(' + o.st + ',0.2)'); sg.addColorStop(1, 'rgba(' + o.st + ',0)'); x.fillStyle = sg; x.fillRect(px, py, s, s); }
+        }
+        x.strokeStyle = o.crack || 'rgba(0,0,0,0.4)'; x.lineWidth = 1;
+        for (let q = 0; q < (o.cracks || 0); q++) {                                                        // crazing: long jagged hairlines that run across the tiles
+          let cx = r() * w, cy = r() * h, a = r() * 6.28; x.beginPath(); x.moveTo(cx, cy);
+          for (let t = 0; t < 7; t++) { a += (r() - 0.5) * 1.5; cx += Math.cos(a) * (8 + r() * 16); cy += Math.sin(a) * (8 + r() * 16); x.lineTo(cx, cy); }
+          x.stroke();
+        }
+        for (let i = 0; i < 6; i++) {                                                                      // soft blotches (drawn again over the edges so it still repeats)
+          const bx = r() * w, by = r() * h, br = 24 + r() * 50;
+          for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) { const gg = x.createRadialGradient(bx + dx * w, by + dy * h, 0, bx + dx * w, by + dy * h, br); gg.addColorStop(0, 'rgba(' + (o.blot || '90,120,100') + ',' + (o.blotA || 0.1) + ')'); gg.addColorStop(1, 'rgba(' + (o.blot || '90,120,100') + ',0)'); x.fillStyle = gg; x.fillRect(bx + dx * w - br, by + dy * h - br, br * 2, br * 2); }
         }
       });
-      if (!r.hall) {
-        ceilQ(qc, X(r.x0), X(r.x1), Z(r.z0), Z(r.z1), r.h);
-        box(X(r.x0), X(r.x1), r.h, r.h + 1, Z(r.z0), Z(r.z1));
-        for (let lx = X(r.x0) + 3; lx < X(r.x1) - 1.5; lx += 6) for (let lz = Z(r.z0) + 3; lz < Z(r.z1) - 1.5; lz += 6) lamp(lx, lz, r.h, 1.5, 4.4);          // (a lamp every 6 m, however big the room)
+    }
+    const tCream = ptile(61, { n: 12, g: 1, base: [238, 235, 213], grout: '#b9bd9d', jit: 0.035, stain: 0.08, st: '120,140,110', blot: '150,165,130', blotA: 0.12 });
+    const tVault = ptile(62, { n: 12, g: 1, base: [232, 233, 208], grout: '#b4b898', jit: 0.04, stain: 0.1, st: '110,135,110', blot: '140,160,125', blotA: 0.15 });
+    const tTeal = ptile(63, { n: 6, g: 2, base: [46, 168, 140], grout: '#14705f', jit: 0.09, sheen: 0.12, cracks: 22, crack: 'rgba(8,60,50,0.7)', blot: '20,110,95', blotA: 0.18 });
+    const tDeck = ptile(64, { n: 4, g: 2, base: [214, 222, 196], grout: '#98a58a', jit: 0.05, stain: 0.2, st: '110,130,100', cracks: 8, crack: 'rgba(80,100,80,0.5)' });
+    const tDarkW = ptile(65, { n: 12, g: 1, base: [38, 60, 56], grout: '#0d1613', jit: 0.08, sheen: 0.3, stain: 0.2, st: '0,0,0', blot: '0,10,8', blotA: 0.3 });
+    const tDarkF = ptile(66, { n: 6, g: 2, base: [24, 46, 42], grout: '#08100e', jit: 0.1, sheen: 0.22, cracks: 14, crack: 'rgba(0,0,0,0.6)', blot: '0,10,8', blotA: 0.3 });
+    const stainT = makeTex(64, 128, function (x, w, h) {                                                       // the green tide mark along the foot of everything standing in the water
+      const r = mkRand(67), gr = x.createLinearGradient(0, h, 0, 0);
+      gr.addColorStop(0, 'rgba(20,105,88,0.62)'); gr.addColorStop(0.32, 'rgba(30,125,104,0.46)'); gr.addColorStop(0.36, 'rgba(60,150,120,0.2)'); gr.addColorStop(0.75, 'rgba(80,150,120,0.07)'); gr.addColorStop(1, 'rgba(90,150,120,0)');
+      x.fillStyle = gr; x.fillRect(0, 0, w, h);
+      for (let i = 0; i < 10; i++) { const sx = 2 + r() * (w - 4), sl = h * (0.3 + r() * 0.5), sg = x.createLinearGradient(0, h * 0.7, 0, h * 0.7 - sl); sg.addColorStop(0, 'rgba(40,120,95,0.22)'); sg.addColorStop(1, 'rgba(40,120,95,0)'); x.fillStyle = sg; x.fillRect(sx, h * 0.7 - sl, 1 + r() * 3, sl); }
+    });
+    const winT = makeTex(128, 128, function (x, w, h) {                                                        // a tall window of frosted glass full of light, with thin mullions
+      const g = x.createLinearGradient(0, h, 0, 0); g.addColorStop(0, '#fff6d6'); g.addColorStop(1, '#fffdf0'); x.fillStyle = g; x.fillRect(0, 0, w, h);
+      x.strokeStyle = 'rgba(150,160,120,0.85)'; x.lineWidth = 3;
+      for (let i = 1; i < 4; i++) { x.beginPath(); x.moveTo(i * w / 4, 0); x.lineTo(i * w / 4, h); x.stroke(); }
+      for (let j = 1; j < 3; j++) { x.beginPath(); x.moveTo(0, j * h / 3); x.lineTo(w, j * h / 3); x.stroke(); }
+    });
+    const exT = makeTex(256, 64, function (x, w, h) { x.fillStyle = '#1d4a40'; x.fillRect(0, 0, w, h); x.fillStyle = '#c9f5e2'; x.font = '700 40px ' + FONT_D; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('EXIT', w / 2, h / 2 + 2); });
+    const xT = makeTex(128, 128, function (x, w, h) { x.strokeStyle = 'rgba(255,255,255,0.85)'; x.lineWidth = 14; x.lineCap = 'round'; x.beginPath(); x.moveTo(22, 22); x.lineTo(w - 22, h - 22); x.moveTo(w - 22, 22); x.lineTo(22, h - 22); x.stroke(); });
+    [tCream, tVault, tTeal, tDeck, tDarkW, tDarkF, stainT].forEach(function (t) { t.tex.wrapS = t.tex.wrapT = THREE.RepeatWrapping; });
+    const DS = THREE.DoubleSide;
+    const mWall = lit(new THREE.MeshBasicMaterial({ map: tCream.tex, color: 0xffffff, side: DS }));
+    const mVaultM = lit(new THREE.MeshBasicMaterial({ map: tVault.tex, color: 0xf2f4e4, side: DS }));
+    const mCeil = lit(new THREE.MeshBasicMaterial({ map: tVault.tex, color: 0xe9eedb, side: DS }));
+    const mBed = lit(new THREE.MeshBasicMaterial({ map: tTeal.tex, color: 0xffffff, side: DS }));
+    const mDeck = lit(new THREE.MeshBasicMaterial({ map: tDeck.tex, color: 0xffffff, side: DS }));
+    const mWallD = lit(new THREE.MeshBasicMaterial({ map: tDarkW.tex, color: 0xffffff, side: DS }));
+    const mBedD = lit(new THREE.MeshBasicMaterial({ map: tDarkF.tex, color: 0xffffff, side: DS }));
+    const mStain = lit(new THREE.MeshBasicMaterial({ map: stainT.tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: DS }));
+    const mWin = new THREE.MeshBasicMaterial({ map: winT.tex, color: 0xffffff, side: DS });
+    const mSlit = new THREE.MeshBasicMaterial({ color: 0xfffbe6, side: DS });
+    const mDecal = new THREE.MeshBasicMaterial({ map: xT.tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+    const mWater = waterMat({ tint: 0x25b08c, sky: 0xe7f2d8, alpha: 0.58, caus: 0 });
+    const mWaterD = waterMat({ tint: 0x0b3a33, sky: 0x395048, alpha: 0.78, caus: 0 });
+    const mHot = waterMat({ tint: 0x8fe6c8, sky: 0xf4fae8, alpha: 0.85, caus: 0.3 });
+    const mShaftWater = waterMat({ tint: 0x4fc7a4, sky: 0xe8f2dc, alpha: 1, caus: 0.7 });
+    const mCaus = lightMat(CAUS_FS, 0xd8f7e4, 0.5, 0.22);                                      // light wobbling on the pool floor
+    const mShim = lightMat(CAUS_FS, 0xf3f8d8, 0.32, 0.12);                                     // and on the ceilings above the water
+    const mSteam = lightMat(GLOW_FS, 0xcfeee0, 0.17);                                           // the mist over the hot tubs
+    const lights = [mWater, mWaterD, mHot, mShaftWater, mCaus, mShim];
+    [mWater, mWaterD, mHot, mCaus, mShim].forEach(function (m) { m.uniforms.uLm = lmU.uLm; m.uniforms.uLmP.value.set(PX0, PZ0, 1 / SZ, 1); });
+
+    // ---- little builders for faces
+    const NQ = ['wall', 'vault', 'ceil', 'bed', 'deck', 'wallD', 'bedD', 'stain', 'win', 'slit', 'water', 'waterD', 'hot', 'caus', 'shim', 'shaft', 'shaftW', 'steam', 'decal'], Q = {};
+    NQ.forEach(function (k) { Q[k] = new QuadBuilder(); });
+    function quad(q, a, b, c, d, u0, v0, u1, v1) {                                                   // corners a, b, c, d in a ring; uv (u0,v0) at a, (u1,v0) at b, (u1,v1) at c, (u0,v1) at d
+      q.pos.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2], a[0], a[1], a[2], c[0], c[1], c[2], d[0], d[1], d[2]);
+      q.uv.push(u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1);
+    }
+    function vq(q, ax, az, bx, bz, y0, y1, sc) {                                                     // a vertical face from (ax, az) to (bx, bz); the tiles line up with the world
+      const L = Math.abs(bx - ax) > Math.abs(bz - az), s0 = (L ? ax : az) / sc, s1 = (L ? bx : bz) / sc;
+      quad(q, [ax, y0, az], [bx, y0, bz], [bx, y1, bz], [ax, y1, az], s0, y0 / sc, s1, y1 / sc);
+    }
+    function fq(q, x0, x1, z0, z1, y, sc) { quad(q, [x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1], x0 / sc, z0 / sc, x1 / sc, z1 / sc); }
+    function bvis(q, x0, x1, y0, y1, z0, z1, sc) { vq(q, x0, z0, x1, z0, y0, y1, sc); vq(q, x0, z1, x1, z1, y0, y1, sc); vq(q, x0, z0, x0, z1, y0, y1, sc); vq(q, x1, z0, x1, z1, y0, y1, sc); }
+    function stainBox(x0, x1, z0, z1) { const o = 0.012; vq(Q.stain, x0, z0 - o, x1, z0 - o, 0, 0.9, 0.9); vq(Q.stain, x0, z1 + o, x1, z1 + o, 0, 0.9, 0.9); vq(Q.stain, x0 - o, z0, x0 - o, z1, 0, 0.9, 0.9); vq(Q.stain, x1 + o, z0, x1 + o, z1, 0, 0.9, 0.9); }
+    function cyl(q, cx, cz, r, y0, y1, n, sc) {                                                      // a round column; whole tile repeats round it so the seam is not seen
+      const rep = Math.max(1, Math.round(2 * Math.PI * r / sc));
+      for (let k = 0; k < n; k++) {
+        const a0 = k / n * 6.2832, a1 = (k + 1) / n * 6.2832;
+        quad(q, [cx + Math.cos(a0) * r, y0, cz + Math.sin(a0) * r], [cx + Math.cos(a1) * r, y0, cz + Math.sin(a1) * r], [cx + Math.cos(a1) * r, y1, cz + Math.sin(a1) * r], [cx + Math.cos(a0) * r, y1, cz + Math.sin(a0) * r], k / n * rep, y0 / sc, (k + 1) / n * rep, y1 / sc);
+      }
+    }
+    function disc(q, cx, cz, r0, r1, y, n, sc) {                                                     // a flat ring (or a disc when r0 = 0) looking up
+      for (let k = 0; k < n; k++) {
+        const a0 = k / n * 6.2832, a1 = (k + 1) / n * 6.2832, c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
+        quad(q, [cx + c0 * r0, y, cz + s0 * r0], [cx + c1 * r0, y, cz + s1 * r0], [cx + c1 * r1, y, cz + s1 * r1], [cx + c0 * r1, y, cz + s0 * r1], (cx + c0 * r0) / sc, (cz + s0 * r0) / sc, (cx + c1 * r0) / sc, (cz + s1 * r1) / sc);
+      }
+    }
+    function arcPts(c, hs, ys, rise, n) { const a = []; for (let k = 0; k <= n; k++) { const t = Math.PI * k / n; a.push([c - hs * Math.cos(t), ys + rise * Math.sin(t)]); } return a; }
+
+    // a wall of thickness t along x (alongX, at z = fix) or along z (at x = fix), from a to b, y1 high, with round-topped openings ops [{c, hs, ys, rise}] (c = centre along the wall, hs = half width, ys = where the arch springs)
+    function archWall(alongX, fix, a, b, y1, t, ops, sc) {
+      const P = alongX ? function (u, y, w) { return [u, y, fix + w]; } : function (u, y, w) { return [fix + w, y, u]; }, hw = t / 2;
+      const bx = function (u0, u1, y0, yy1) { if (alongX) box(u0, u1, y0, yy1, fix - hw, fix + hw); else box(fix - hw, fix + hw, y0, yy1, u0, u1); };
+      ops = ops.slice().sort(function (p, q) { return p.c - q.c; });
+      const solid = function (u0, u1) {
+        if (u1 - u0 < 0.02) return;
+        [-hw, hw].forEach(function (w) { quad(Q.wall, P(u0, 0, w), P(u1, 0, w), P(u1, y1, w), P(u0, y1, w), u0 / sc, 0, u1 / sc, y1 / sc); const o = w < 0 ? -0.012 : 0.012; quad(Q.stain, P(u0, 0, w + o), P(u1, 0, w + o), P(u1, 0.9, w + o), P(u0, 0.9, w + o), u0 / 0.9, 0, u1 / 0.9, 1); });
+        bx(u0, u1, -0.2, y1);
+      };
+      let cur = a;
+      ops.forEach(function (o) {
+        const l = o.c - o.hs, r = o.c + o.hs;
+        solid(cur, l); cur = r;
+        const pts = arcPts(o.c, o.hs, o.ys, o.rise, 10);
+        quad(Q.wall, P(l, 0, -hw), P(l, 0, hw), P(l, o.ys, hw), P(l, o.ys, -hw), 0, 0, t / sc, o.ys / sc);                // (the reveals: the sides of the opening)
+        quad(Q.wall, P(r, 0, -hw), P(r, 0, hw), P(r, o.ys, hw), P(r, o.ys, -hw), 0, 0, t / sc, o.ys / sc);
+        let s = 0;
+        for (let k = 0; k < 10; k++) {
+          const p0 = pts[k], p1 = pts[k + 1], dl = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
+          [-hw, hw].forEach(function (w) { quad(Q.wall, P(p0[0], p0[1], w), P(p1[0], p1[1], w), P(p1[0], y1, w), P(p0[0], y1, w), p0[0] / sc, p0[1] / sc, p1[0] / sc, y1 / sc); });
+          quad(Q.wall, P(p0[0], p0[1], -hw), P(p1[0], p1[1], -hw), P(p1[0], p1[1], hw), P(p0[0], p0[1], hw), s / sc, 0, (s + dl) / sc, t / sc);    // the underside of the arch
+          s += dl;
+        }
+        bx(l, r, o.ys + o.rise, y1);
+      });
+      solid(cur, b);
+      [[a, 0.003], [b, -0.003]].forEach(function (e) { quad(Q.wall, P(e[0] + e[1], 0, -hw), P(e[0] + e[1], 0, hw), P(e[0] + e[1], y1, hw), P(e[0] + e[1], y1, -hw), 0, 0, t / sc, y1 / sc); });          // (the ends of the wall are tiled too)
+    }
+    // an arched rib across a corridor (spanning along 'z' or 'x' at position u along it), round pilasters at the walls: the arcades of the photographs
+    function rib(spanZ, u, c, hs, ys, h, wdt) {
+      const rise = h - 0.42 - ys, d = 0.42, hw = wdt / 2, n = 12, sc = 1.2;
+      const P = spanZ ? function (dw, s, y) { return [u + dw, y, s]; } : function (dw, s, y) { return [s, y, u + dw]; };
+      const pts = arcPts(c, hs - 0.1, ys, rise, n);
+      let s = 0;
+      for (let k = 0; k < n; k++) {
+        const p0 = pts[k], p1 = pts[k + 1], dl = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
+        quad(Q.wall, P(-hw, p0[0], p0[1]), P(hw, p0[0], p0[1]), P(hw, p1[0], p1[1]), P(-hw, p1[0], p1[1]), 0, s / sc, wdt / sc, (s + dl) / sc);                    // the underside
+        [-hw, hw].forEach(function (dw) { quad(Q.wall, P(dw, p0[0], p0[1]), P(dw, p1[0], p1[1]), P(dw, p1[0], p1[1] + d), P(dw, p0[0], p0[1] + d), p0[0] / sc, p0[1] / sc, p1[0] / sc, (p1[1] + d) / sc); });
+        s += dl;
+      }
+      [-1, 1].forEach(function (sd) {                                                                                                                              // the pilasters
+        const s0 = sd < 0 ? c - hs : c + hs - 0.35, s1 = s0 + 0.35;
+        if (spanZ) { bvis(Q.wall, u - hw, u + hw, 0, ys + 0.05, s0, s1, sc); box(u - hw, u + hw, -0.2, ys, s0, s1); }
+        else { bvis(Q.wall, s0, s1, 0, ys + 0.05, u - hw, u + hw, sc); box(s0, s1, -0.2, ys, u - hw, u + hw); }
+      });
+    }
+
+    // ---- walls: along every edge between a floor cell and solid, and along the partitions (an edge between two floor cells)
+    const partH = new Set(), partV = new Set();
+    PARTS.forEach(function (p) { if (p[0] === 'h') { for (let i = p[1]; i < p[2]; i++) partH.add(p[3] * 1000 + i); } else { for (let j = p[2]; j < p[3]; j++) partV.add(p[1] * 1000 + j); } });
+    const WH = function (c, alongX) { return c === 'H' && alongX ? FH : ZH[c]; };          // (the hall's long walls go up to meet the vault where it is already above the springing; its end walls stop at it and the lunettes go on)
+    const wface = function (c, ax, az, bx, bz, alongX) { vq(isDark(c) ? Q.wallD : Q.wall, ax, az, bx, bz, 0, WH(c, alongX), 1.2); vq(Q.stain, ax, az, bx, bz, 0, 0.9, 0.9); };
+    const wcap = function (c, c2, px, pz, qx, qz, alongX) {                                   // the end of a wall (a doorway's jamb, a corner) is tiled too: a face across its thickness, a hair inside it so that it never fights another wall's face
+      const k = isF(c) ? c : c2, h = Math.max(isF(c) ? WH(c, alongX) : 0, isF(c2) ? WH(c2, alongX) : 0);
+      quad(isDark(k) ? Q.wallD : Q.wall, [px, 0, pz], [qx, 0, qz], [qx, h, qz], [px, h, pz], 0, 0, T / 1.2, h / 1.2);
+    };
+    const topOf = function (a, b) { const hh = Math.max(isF(a) ? ZH[a] : 0, isF(b) ? ZH[b] : 0); return hh + ((a === 'H' || b === 'H') ? 2.9 : 0.6); };
+    for (let j = 0; j <= NJ; j++) {                                                                            // walls along x, between row j - 1 and row j
+      let i = 0;
+      while (i < NI) {
+        const a = zc(i, j - 1), b = zc(i, j), pt = partH.has(j * 1000 + i);
+        if (!((isF(a) !== isF(b)) || (pt && isF(a) && isF(b)))) { i++; continue; }
+        const sig = a + b + (pt ? 'p' : ''); let i1 = i + 1;
+        while (i1 < NI && (zc(i1, j - 1) + zc(i1, j) + (partH.has(j * 1000 + i1) ? 'p' : '')) === sig) i1++;
+        const z = Z(j), x0 = X(i) - T / 2, x1 = X(i1) + T / 2;
+        if (isF(a)) wface(a, x0, z - T / 2, x1, z - T / 2, true);
+        if (isF(b)) wface(b, x0, z + T / 2, x1, z + T / 2, true);
+        wcap(a, b, x0 + 0.003, z - T / 2, x0 + 0.003, z + T / 2, true); wcap(a, b, x1 - 0.003, z - T / 2, x1 - 0.003, z + T / 2, true);
+        box(x0, x1, -0.3, topOf(a, b), z - T / 2, z + T / 2);
+        i = i1;
+      }
+    }
+    for (let i = 0; i <= NI; i++) {                                                                            // walls along z, between column i - 1 and column i
+      let j = 0;
+      while (j < NJ) {
+        const a = zc(i - 1, j), b = zc(i, j), pt = partV.has(i * 1000 + j);
+        if (!((isF(a) !== isF(b)) || (pt && isF(a) && isF(b)))) { j++; continue; }
+        const sig = a + b + (pt ? 'p' : ''); let j1 = j + 1;
+        while (j1 < NJ && (zc(i - 1, j1) + zc(i, j1) + (partV.has(i * 1000 + j1) ? 'p' : '')) === sig) j1++;
+        const x = X(i), z0 = Z(j) - T / 2, z1 = Z(j1) + T / 2;
+        if (isF(a)) wface(a, x - T / 2, z0, x - T / 2, z1, false);
+        if (isF(b)) wface(b, x + T / 2, z0, x + T / 2, z1, false);
+        wcap(a, b, x - T / 2, z0 + 0.003, x + T / 2, z0 + 0.003, false); wcap(a, b, x - T / 2, z1 - 0.003, x + T / 2, z1 - 0.003, false);
+        box(x - T / 2, x + T / 2, -0.3, topOf(a, b), z0, z1);
+        j = j1;
+      }
+    }
+    for (let j = 0; j < NJ; j++) for (let i = 0; i < NI; i++) {                                               // where two rooms of different heights are open to each other, the wall goes on up over the doorway
+      const c = zc(i, j); if (!isF(c)) continue;
+      const e = zc(i + 1, j), s = zc(i, j + 1);
+      if (isF(e) && WH(e, false) !== WH(c, false) && !partV.has((i + 1) * 1000 + j)) { const t = WH(e, false) > WH(c, false) ? e : c; vq(isDark(t) ? Q.wallD : Q.wall, X(i + 1), Z(j), X(i + 1), Z(j + 1), Math.min(WH(e, false), WH(c, false)), Math.max(WH(e, false), WH(c, false)), 1.2); }
+      if (isF(s) && WH(s, true) !== WH(c, true) && !partH.has((j + 1) * 1000 + i)) { const t = WH(s, true) > WH(c, true) ? s : c; vq(isDark(t) ? Q.wallD : Q.wall, X(i), Z(j + 1), X(i + 1), Z(j + 1), Math.min(WH(s, true), WH(c, true)), Math.max(WH(s, true), WH(c, true)), 1.2); }
+    }
+
+    // ---- greedy rectangles over the plan (for the floor, the water and the ceilings)
+    function greedy(pred) {
+      const used = new Uint8Array(NI * NJ), out = [];
+      for (let j = 0; j < NJ; j++) for (let i = 0; i < NI; i++) {
+        if (used[j * NI + i]) continue;
+        const k = pred(zc(i, j), i, j); if (!k) continue;
+        let w = 1; while (i + w < NI && !used[j * NI + i + w] && pred(zc(i + w, j), i + w, j) === k) w++;
+        let h = 1;
+        outer: while (j + h < NJ) { for (let a = 0; a < w; a++) if (used[(j + h) * NI + i + a] || pred(zc(i + a, j + h), i + a, j + h) !== k) break outer; h++; }
+        for (let b = 0; b < h; b++) for (let a = 0; a < w; a++) used[(j + b) * NI + i + a] = 1;
+        out.push({ k: k, i0: i, j0: j, i1: i + w, j1: j + h });
+      }
+      return out;
+    }
+    box(X(0) - 6, X(NI) + 6, -3, 0, Z(0) - 6, Z(NJ) + 6);                                                       // the floor: one slab under everything
+    greedy(function (c) { return isF(c) ? (isDry(c) ? 'deck' : (isDark(c) ? 'bedD' : 'bed')) : null; }).forEach(function (r) { fq(Q[r.k], X(r.i0), X(r.i1), Z(r.j0), Z(r.j1), 0, 1.2); });
+    greedy(function (c) { return isF(c) && !isDry(c) ? (isDark(c) ? 'waterD' : 'water') : null; }).forEach(function (r) { fq(Q[r.k], X(r.i0), X(r.i1), Z(r.j0), Z(r.j1), WL, 2.8); });
+    greedy(function (c) { return isF(c) && !isDry(c) && !isDark(c) ? 'caus' : null; }).forEach(function (r) { fq(Q.caus, X(r.i0), X(r.i1), Z(r.j0), Z(r.j1), 0.012, 2.8); });
+
+    // ---- the shaft the Backrooms' pits fall into: a hole in the start room's ceiling over its water, going on up through the roof in tile, with water at the top
+    let tI0 = 1e9, tI1 = -1, tJ0 = 1e9, tJ1 = -1;
+    for (let j = 0; j < NJ; j++) for (let i = 0; i < NI; i++) if (zc(i, j) === 'T') { tI0 = Math.min(tI0, i); tI1 = Math.max(tI1, i); tJ0 = Math.min(tJ0, j); tJ1 = Math.max(tJ1, j); }
+    const hJ0 = Math.floor((tJ0 + tJ1) / 2) - 3, hJ1 = hJ0 + 7;
+    const HOLE = { x0: X(tI0), x1: X(tI1 + 1), z0: Z(hJ0), z1: Z(hJ1) };
+    const inHole = function (x, z) { return x > HOLE.x0 && x < HOLE.x1 && z > HOLE.z0 && z < HOLE.z1; };
+    const SY = ZH.T;
+    {
+      vq(Q.wall, HOLE.x0, HOLE.z0, HOLE.x1, HOLE.z0, SY, SY + SH, 1.2); vq(Q.wall, HOLE.x0, HOLE.z1, HOLE.x1, HOLE.z1, SY, SY + SH, 1.2);
+      vq(Q.wall, HOLE.x0, HOLE.z0, HOLE.x0, HOLE.z1, SY, SY + SH, 1.2); vq(Q.wall, HOLE.x1, HOLE.z0, HOLE.x1, HOLE.z1, SY, SY + SH, 1.2);
+      fq(Q.shaftW, HOLE.x0, HOLE.x1, HOLE.z0, HOLE.z1, SY + SH, 2.8);
+      box(HOLE.x0 - 0.4, HOLE.x0, SY - 0.2, SY + SH, HOLE.z0 - 0.4, HOLE.z1 + 0.4); box(HOLE.x1, HOLE.x1 + 0.4, SY - 0.2, SY + SH, HOLE.z0 - 0.4, HOLE.z1 + 0.4);
+      box(HOLE.x0, HOLE.x1, SY - 0.2, SY + SH, HOLE.z0 - 0.4, HOLE.z0); box(HOLE.x0, HOLE.x1, SY - 0.2, SY + SH, HOLE.z1, HOLE.z1 + 0.4);
+    }
+
+    // ---- ceilings (flat, in the zone's own height), with a lamp panel every 6 m; the great hall has vaults instead
+    const lampList = [], lampFr = new Batch(unitBox, new THREE.MeshBasicMaterial({ color: 0xc9d3bd })), lampPn = new Batch(unitBox, new THREE.MeshBasicMaterial({ color: 0xfbfff0 }));
+    greedy(function (c, i, j) { return c === '.' || c === 'H' ? null : (c === 'T' && i >= tI0 && i <= tI1 && j >= hJ0 && j < hJ1 ? null : c); }).forEach(function (r) {
+      const h = ZH[r.k], x0 = X(r.i0), x1 = X(r.i1), z0 = Z(r.j0), z1 = Z(r.j1);
+      fq(isDark(r.k) ? Q.wallD : Q.ceil, x0, x1, z0, z1, h, 1.2);
+      if ('WSTRG'.indexOf(r.k) >= 0) fq(Q.shim, x0, x1, z0, z1, h - 0.012, 2.8);
+      box(x0, x1, h, h + 0.8, z0, z1);
+    });
+    for (let j = 0; j < NJ; j++) for (let i = 0; i < NI; i++) {
+      const c = zc(i, j), x = X(i) + CS / 2, z = Z(j) + CS / 2;
+      if (c === '.' || c === 'H' || c === 'D') continue;
+      if (i % 4 !== 1 || j % 4 !== 1) continue;
+      if (c === 'T' && i >= tI0 && i <= tI1 && j >= hJ0 - 1 && j <= hJ1) continue;
+      const h = ZH[c]; lampFr.add(x, h - 0.02, z, 1.3, 0.04, 1.3); lampPn.add(x, h - 0.045, z, 1.1, 0.03, 1.1);
+      lampList.push({ x: x, z: z, r: 4.8, c: '255,250,226', a: 0.46 });
+    }
+
+    // ---- the great hall: six fins of tile running north to south, each with two arched openings in every segment, short walls crossing them (the plan's +), barrel vaults over the bays between
+    let hi0 = 1e9, hi1 = -1, hj0 = 1e9, hj1 = -1;
+    for (let j = 0; j < NJ; j++) for (let i = 0; i < NI; i++) if (zc(i, j) === 'H') { hi0 = Math.min(hi0, i); hi1 = Math.max(hi1, i); hj0 = Math.min(hj0, j); hj1 = Math.max(hj1, j); }
+    const HX0 = X(hi0), HX1 = X(hi1 + 1), HZ0 = Z(hj0), HZ1 = Z(hj1 + 1);
+    const NF = 6, NR = 6, GP = 1.7, FS = (HX1 - HX0) / NF, ZS = (HZ1 - HZ0) / NR;
+    const FX = []; for (let k = 0; k < NF; k++) FX.push(HX0 + FS * (k + 0.5));
+    const bayX = [HX0].concat(FX).concat([HX1]);
+    const vaultY = function (x) {                                                                              // the height of the vault's underside at x
+      for (let k = 0; k + 1 < bayX.length; k++) if (x <= bayX[k + 1] + 1e-6) { const c = (bayX[k] + bayX[k + 1]) / 2, hs = (bayX[k + 1] - bayX[k]) / 2, rise = Math.min(2.2, hs * 0.73), u = Math.max(-1, Math.min(1, (x - c) / hs)); return FH + rise * Math.sqrt(1 - u * u); }
+      return FH;
+    };
+    FX.forEach(function (fx) {
+      for (let r = 0; r < NR; r++) {
+        const cz = HZ0 + ZS * (r + 0.5), a = r === 0 ? HZ0 : cz - ZS / 2 + GP / 2, b = r === NR - 1 ? HZ1 : cz + ZS / 2 - GP / 2, L = ZS - GP, wO = (L - 2.4) / 2;
+        archWall(false, fx, a, b, FH + 1.0, 0.55, [-1, 1].map(function (sd) { return { c: cz + sd * (0.6 + wO / 2), hs: wO / 2, ys: 2.5, rise: wO / 2 }; }), 1.2);
+        [-1, 1].forEach(function (sd) {                                                                          // the cross wall (the + in the plan): it goes right up to the vault
+          const x0 = sd < 0 ? fx - 2.0 : fx + 0.275, x1 = sd < 0 ? fx - 0.275 : fx + 2.0, NS = 8, tipx = sd < 0 ? x0 + 0.003 : x1 - 0.003;
+          let top = 0;
+          for (let s = 0; s < NS; s++) {
+            const xa = x0 + (x1 - x0) * s / NS, xb = x0 + (x1 - x0) * (s + 1) / NS, ya = vaultY(xa) + 0.05, yb = vaultY(xb) + 0.05; top = Math.max(top, ya, yb);
+            [cz - 0.2, cz + 0.2].forEach(function (zz) { quad(Q.wall, [xa, 0, zz], [xb, 0, zz], [xb, yb, zz], [xa, ya, zz], xa / 1.2, 0, xb / 1.2, yb / 1.2); });
+          }
+          quad(Q.wall, [tipx, 0, cz - 0.2], [tipx, 0, cz + 0.2], [tipx, vaultY(tipx) + 0.05, cz + 0.2], [tipx, vaultY(tipx) + 0.05, cz - 0.2], 0, 0, 0.4 / 1.2, vaultY(tipx) / 1.2);
+          box(x0, x1, -0.2, top, cz - 0.2, cz + 0.2); stainBox(x0, x1, cz - 0.2, cz + 0.2);
+        });
       }
     });
-    {                                                                                                    // the great hall's lamps: where the ceiling is solid (the crossings of the ledges between the holes, and the 2 m rim round them)
-      const lx = [], lz = [];
-      for (let k = 1; k < exs.length - 2; k += 4) lx.push((exs[k - 1] + exs[k]) / 2);
-      for (let k = 1; k < ezs.length - 2; k += 4) lz.push((ezs[k - 1] + ezs[k]) / 2);
-      lx.forEach(function (x) { lz.forEach(function (z) { lamp(x, z, HH, 0.8, 5.6); }); });
-      for (let lx = GR.x0 + 1.7; lx < GR.x1 - 1; lx += 6.5) for (let lz = GR.z0 + 1.7; lz < GR.z1 - 1; lz += 6.5) { if (lx > HA.x0 - 1 && lx < HA.x1 + 1 && lz > HA.z0 - 1 && lz < HA.z1 + 1) continue; lamp(lx, lz, HH, 0.9, 5.6); }          // (and round the rim of solid ceiling outside the holes)
-      holes.forEach(function (h) { lampList.push({ x: (h.x0 + h.x1) / 2, z: (h.z0 + h.z1) / 2, r: 3.6, c: '235,242,242', a: 0.12 }); });   // the holes' water glows
+    const VN = 12;
+    for (let k = 0; k + 1 < bayX.length; k++) {
+      const xl = bayX[k], xr = bayX[k + 1], c = (xl + xr) / 2, hs = (xr - xl) / 2, rise = Math.min(2.2, hs * 0.73), pts = arcPts(c, hs, FH, rise, VN);
+      let s = 0;
+      for (let q = 0; q < VN; q++) {
+        const p0 = pts[q], p1 = pts[q + 1], dl = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
+        quad(Q.vault, [p0[0], p0[1], HZ0], [p1[0], p1[1], HZ0], [p1[0], p1[1], HZ1], [p0[0], p0[1], HZ1], s / 1.2, HZ0 / 1.2, (s + dl) / 1.2, HZ1 / 1.2);
+        quad(Q.shim, [p0[0], p0[1] - 0.015, HZ0], [p1[0], p1[1] - 0.015, HZ0], [p1[0], p1[1] - 0.015, HZ1], [p0[0], p0[1] - 0.015, HZ1], 0, 0, 1, 1);
+        [HZ0 + T / 2, HZ1 - T / 2].forEach(function (zz, e) {                                                    // the end walls above the springing: tile, with a window of daylight in each
+          quad(Q.wall, [p0[0], FH, zz], [p1[0], FH, zz], [p1[0], p1[1], zz], [p0[0], p0[1], zz], p0[0] / 1.2, FH / 1.2, p1[0] / 1.2, p1[1] / 1.2);
+          const zw = e ? zz - 0.03 : zz + 0.03, y0 = FH + 0.3, t0 = Math.max(y0, p0[1] - 0.32), t1 = Math.max(y0, p1[1] - 0.32), ww = xr - xl;
+          quad(Q.win, [p0[0], y0, zw], [p1[0], y0, zw], [p1[0], t1, zw], [p0[0], t0, zw], (p0[0] - xl) / ww, 0, (p1[0] - xl) / ww, Math.max(0.02, (t1 - y0) / Math.max(0.3, rise - 0.3)));
+        });
+        s += dl;
+      }
+      fq(Q.slit, c - 0.4, c + 0.4, HZ0 + 1.5, HZ1 - 1.5, FH + rise - 0.03, 1);                                    // a long skylight along the top of each vault
+      lampList.push({ x: c, z: (HZ0 + HZ1) / 2, r: 1, c: '255,250,226', a: 0, strip: { hw: Math.min(hs, 3) * 0.7, z0: HZ0 + 1, z1: HZ1 - 1 } });
+      [HZ0, HZ1].forEach(function (zz, e) { lampList.push({ x: c, z: zz + (e ? -1 : 1) * 7, r: 1, c: '255,240,200', a: 0.5, sun: { rx: hs * 0.95, rz: 9 } }); });
+      for (let q = 1; q < 4; q++) lampList.push({ x: c + (q % 2 ? 0.6 : -0.6), z: HZ0 + (HZ1 - HZ0) * q / 4, r: 1, c: '255,240,200', a: 0.28, sun: { rx: hs * 0.7, rz: 5 } });
     }
-    box(X(-1), X(SU + 1), -PDP - 1.2, -PDP, Z(-1), Z(SU + 1));                                       // the pools' floor (one slab under everything)
-    function pillar(u, v, s, y0, h) {
-      const a = X(u) - s / 2, b = X(u) + s / 2, c = Z(v) - s / 2, d = Z(v) + s / 2, o = 0.012;
-      box(a, b, y0, h, c, d);
-      vface(qa, a, c, b, c, y0, h); vface(qa, a, d, b, d, y0, h); vface(qb, a, c, a, d, y0, h); vface(qb, b, c, b, d, y0, h);
-      vface(qk, a, c - o, b, c - o, 0.9, 1.2); vface(qk, a, d + o, b, d + o, 0.9, 1.2); vface(qk, a - o, c, a - o, d, 0.9, 1.2); vface(qk, b + o, c, b + o, d, 0.9, 1.2);
-    }
-    [[19.5, 19.5], [44.5, 19.5], [19.5, 44.5], [44.5, 44.5]].forEach(function (p) { pillar(p[0], p[1], 1.0, 0, HH); });                    // in the great hall's corners
-    [[26, 52], [38, 52], [26, 58], [38, 58], [26, 70], [38, 70], [26, 76], [38, 76]].forEach(function (p) { pillar(p[0], p[1], 0.9, -PDP, HS); });                                // standing in the two south rooms' pools
+    greedy(function (c) { return c === 'H' ? 'H' : null; }).forEach(function (r) { box(X(r.i0), X(r.i1), 7.45, 8.7, Z(r.j0), Z(r.j1)); });
 
-    // ---- the exit: a small plain door (0.72 m x 1.55 m, pale grey like the walls, no light on it, no big sign, no glow on the floor) in the far corner of the north-west corner room,
-    // in its north wall 2.4 m from the west wall. Only a tiny dim EXIT plate over it says what it is. Walk up to it (within 0.9 m) and you are out.
-    const EXU = 2.4 / S, EX = { x0: X(EXU) - 0.55, x1: X(EXU) + 0.55, z0: Z(0), z1: Z(0) + 0.9 };            // (2.4 m from the west wall, whatever the size)
-    {
-      const dz = Z(0) + T / 2 + 0.03;
-      const frame = new THREE.Mesh(new THREE.PlaneGeometry(0.86, 1.65), lit(new THREE.MeshBasicMaterial({ color: 0xb7b7b3 }))); frame.position.set(X(EXU), 0.825, dz); root.add(frame);
-      const leaf = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 1.55), lit(new THREE.MeshBasicMaterial({ color: 0xdcdcd8 }))); leaf.position.set(X(EXU), 0.775, dz + 0.012); root.add(leaf);
-      const knob = new THREE.Mesh(new THREE.PlaneGeometry(0.05, 0.05), lit(new THREE.MeshBasicMaterial({ color: 0xb8a566 }))); knob.position.set(X(EXU) + 0.27, 0.8, dz + 0.02); root.add(knob);
-      const sign = makeTex(128, 32, function (x, w, h) {
-        x.fillStyle = '#16301f'; x.fillRect(0, 0, w, h); x.fillStyle = '#8fdcae'; x.textBaseline = 'middle'; x.textAlign = 'center'; x.font = '700 22px ' + FONT_D; x.fillText('EXIT', w / 2, h / 2 + 1);
-      });
-      const sp = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.07), lit(new THREE.MeshBasicMaterial({ map: sign.tex }))); sp.position.set(X(EXU), 1.74, dz + 0.012); root.add(sp);
+    // ---- round columns, hot tubs and arcades
+    function column(x, z, r, h, dark) {
+      const st = dark ? Q.wallD : Q.wall;
+      cyl(st, x, z, r, 0, h, 18, 1.2);
+      cyl(st, x, z, r * 1.2, 0, 0.18, 18, 1.2); disc(st, x, z, r, r * 1.2, 0.18, 18, 1.2);
+      cyl(st, x, z, r * 1.2, h - 0.3, h, 18, 1.2); disc(st, x, z, r, r * 1.2, h - 0.3, 18, 1.2);
+      cyl(Q.stain, x, z, r * 1.23, 0, 0.9, 18, 0.9);
+      box(x - r * 0.85, x + r * 0.85, -0.2, h, z - r * 0.85, z + r * 0.85);
     }
-    // ---- the light map itself
+    const colOK = function (x, z) { return isF(zoneAt(x, z)) && isF(zoneAt(x + 0.8, z)) && isF(zoneAt(x - 0.8, z)) && isF(zoneAt(x, z + 0.8)) && isF(zoneAt(x, z - 0.8)); };
+    [630, 645, 662, 678].forEach(function (px) { [230, 242, 253, 265, 277, 288, 300].forEach(function (py) { const x = MPX(px), z = MPZ(py); if (zoneAt(x, z) === 'G') column(x, z, 0.3, ZH.G, false); }); });          // the pillar room: four rows of seven
+    {
+      let ri0 = 1e9, ri1 = -1, rj0 = 1e9, rj1 = -1;
+      for (let j = 0; j < NJ; j++) for (let i = 0; i < NI; i++) if (zc(i, j) === 'R') { ri0 = Math.min(ri0, i); ri1 = Math.max(ri1, i); rj0 = Math.min(rj0, j); rj1 = Math.max(rj1, j); }
+      const rx = (X(ri0) + X(ri1 + 1)) / 2, rz = (Z(rj0) + Z(rj1 + 1)) / 2;
+      if (ri1 >= 0) { column(rx, rz, 0.65, ZH.R, false); lampList.push({ x: rx, z: rz, r: 5, c: '255,248,220', a: 0.45 }); }
+    }
+    [[175, 380], [205, 380], [235, 380], [175, 436], [205, 436], [235, 436]].forEach(function (p) { const x = MPX(p[0]), z = MPZ(p[1]); if (colOK(x, z)) column(x, z, 0.42, ZH.W, false); });        // the bath house
+    for (let k = 0; k < 4; k++) [57, 63].forEach(function (ci) { const x = X(ci) + 0.75, z = Z(47 + k * 4) + 0.75; if (zoneAt(x, z) === 'S') column(x, z, 0.4, ZH.S, false); });                      // along the start room's decks
+    [[358, 178], [732, 56]].forEach(function (p) { const x = MPX(p[0]), z = MPZ(p[1]); if (isDark(zoneAt(x, z))) { column(x, z, 0.4, ZH.D, true); lampList.push({ x: x, z: z, r: 6, c: '90,170,150', a: 0.4 }); } });
+    const tubs = [[202, 358], [221, 358], [240, 358], [104, 417], [104, 433], [145, 462], [202, 462], [221, 462], [240, 462], [853, 220], [888, 237], [775, 238]];
+    tubs.forEach(function (p) {
+      const x = MPX(p[0]), z = MPZ(p[1]), r = 0.85, rh = 0.55, wr = r - 0.2;
+      if (!isF(zoneAt(x, z)) || !colOK(x, z)) return;
+      cyl(Q.wall, x, z, r, 0, rh, 20, 1.2); disc(Q.wall, x, z, wr, r, rh, 20, 1.2); cyl(Q.wall, x, z, wr, rh - 0.14, rh, 20, 1.2);
+      disc(Q.hot, x, z, 0, wr, rh - 0.14, 20, 2.8);
+      cyl(Q.stain, x, z, r + 0.012, 0, 0.5, 20, 0.9);
+      [0.35, 0.8].forEach(function (up, q) { const sz = 1.0 + q * 0.4; quad(Q.steam, [x - sz, rh + up, z - sz], [x + sz, rh + up, z - sz], [x + sz, rh + up, z + sz], [x - sz, rh + up, z + sz], 0, 0, 1, 1); });
+      box(x - 0.75, x + 0.75, -0.2, rh, z - 0.75, z + 0.75);
+      lampList.push({ x: x, z: z, r: 3.2, c: '210,255,230', a: 0.2 });
+    });
+    // arches across the long corridors (the arcade at the west end, the river, the funnel to the start room, the passage to the east rooms)
+    let ai0 = 1e9, ai1 = -1, aj0 = 1e9, aj1 = -1;
+    for (let j = 0; j < NJ; j++) for (let i = 0; i < NI; i++) if (zc(i, j) === 'A') { ai0 = Math.min(ai0, i); ai1 = Math.max(ai1, i); aj0 = Math.min(aj0, j); aj1 = Math.max(aj1, j); }
+    const runRibs = function (i0, i1, j0, j1, step, ys) { const c = (Z(j0) + Z(j1 + 1)) / 2, hs = (Z(j1 + 1) - Z(j0)) / 2, h = ZH[zc(i0, j0)]; for (let u = X(i0) + step * 0.6; u < X(i1 + 1) - 0.4; u += step) rib(true, u, c, hs, ys, h, 0.5); };
+    if (ai1 >= 0) runRibs(ai0 + 1, ai1, aj0, aj1, 2.2, 2.7);
+    runRibs(47, 57, 27, 28, 3.75, 2.7);
+    runRibs(51, 55, 47, 49, 2.6, 2.9);
+    runRibs(68, 78, 21, 23, 3.4, 2.9);
+
+    // ---- the exit: a pale blue door ('hot door' on the plan) at the west end of the arcade. Walk up to it and you are out.
+    const EXB = { x0: 0, x1: 0, z0: 0, z1: 0 };
+    if (ai1 >= 0) {
+      const dx = X(ai0) + T / 2 + 0.03, dz = (Z(aj0) + Z(aj1 + 1)) / 2;
+      const mk = function (w, h, y, c, off) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), lit(new THREE.MeshBasicMaterial({ color: c, side: DS }))); m.rotation.y = Math.PI / 2; m.position.set(dx + off, y, dz); root.add(m); return m; };
+      mk(1.55, 2.5, 1.25, 0xbfc9b6, 0); mk(1.3, 2.3, 1.15, 0x86c4cc, 0.012);
+      const kn = mk(0.07, 0.07, 1.1, 0xd6c27a, 0.03); kn.position.z = dz + 0.45;
+      const sg = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.22), lit(new THREE.MeshBasicMaterial({ map: exT.tex, side: DS }))); sg.rotation.y = Math.PI / 2; sg.position.set(dx + 0.012, 2.78, dz); root.add(sg);
+      EXB.x0 = X(ai0); EXB.x1 = X(ai0) + 1.1; EXB.z0 = dz - 0.9; EXB.z1 = dz + 0.9;
+      lampList.push({ x: dx + 1.2, z: dz, r: 3.5, c: '170,230,235', a: 0.3 });
+    }
+    // the start: a white X on the deck where the plan has it
+    const spawn = new V3(MPX(607), 0, MPZ(595));
+    quad(Q.decal, [spawn.x - 0.6, 0.014, spawn.z - 0.6], [spawn.x + 0.6, 0.014, spawn.z - 0.6], [spawn.x + 0.6, 0.014, spawn.z + 0.6], [spawn.x - 0.6, 0.014, spawn.z + 0.6], 0, 0, 1, 1);
+
+    // ---- the light map: an ambient glow for every room (soft green daylight in the big rooms, nearly none in the dark ones), pools of warm light under the lamps, and long
+    // sunlit strips down the great hall from the skylights and the windows in its end walls
     const LMS = Math.round(SZ * 4), LMK = LMS / SZ;
+    const AMB = { H: [192, 205, 182], C: [160, 178, 160], W: [180, 197, 176], A: [152, 172, 156], G: [162, 180, 162], D: [34, 52, 48], S: [178, 194, 174], T: [184, 200, 178], R: [162, 180, 162] };
     const lmTex = makeTex(LMS, LMS, function (x, w, h) {
-      x.globalCompositeOperation = 'source-over'; x.fillStyle = 'rgb(42,42,42)'; x.fillRect(0, 0, w, h);
+      const cc = new Array(NI * NJ);
+      for (let j = 0; j < NJ; j++) for (let i = 0; i < NI; i++) {
+        let c = zc(i, j);
+        if (c === '.') { c = null; for (let d = 0; d < 9 && !c; d++) { const n = zc(i + (d % 3) - 1, j + Math.floor(d / 3) - 1); if (n !== '.') c = n; } }
+        cc[j * NI + i] = c ? AMB[c] : [120, 140, 128];
+      }
+      const img = x.createImageData(w, h), d = img.data;
+      for (let py = 0; py < h; py++) for (let px = 0; px < w; px++) {
+        const i = Math.floor((PX0 + (px + 0.5) / LMK - X(0)) / CS), j = Math.floor((PZ0 + (py + 0.5) / LMK - Z(0)) / CS), o = (py * w + px) * 4;
+        const col = (i < 0 || j < 0 || i >= NI || j >= NJ) ? [120, 140, 128] : cc[j * NI + i];
+        d[o] = col[0]; d[o + 1] = col[1]; d[o + 2] = col[2]; d[o + 3] = 255;
+      }
+      for (let pass = 0; pass < 2; pass++) {                                                                      // a soft edge between rooms: box blur, 0.75 m
+        const R = 3, tmp = new Uint8ClampedArray(d.length);
+        for (let ch = 0; ch < 3; ch++) {
+          for (let py = 0; py < h; py++) { let s = 0; for (let k = -R; k <= R; k++) s += d[(py * w + Math.max(0, Math.min(w - 1, k))) * 4 + ch]; for (let px = 0; px < w; px++) { tmp[(py * w + px) * 4 + ch] = s / (2 * R + 1); s += d[(py * w + Math.min(w - 1, px + R + 1)) * 4 + ch] - d[(py * w + Math.max(0, px - R)) * 4 + ch]; } }
+          for (let px = 0; px < w; px++) { let s = 0; for (let k = -R; k <= R; k++) s += tmp[(Math.max(0, Math.min(h - 1, k)) * w + px) * 4 + ch]; for (let py = 0; py < h; py++) { d[(py * w + px) * 4 + ch] = s / (2 * R + 1); s += tmp[(Math.min(h - 1, py + R + 1) * w + px) * 4 + ch] - tmp[(Math.max(0, py - R) * w + px) * 4 + ch]; } }
+        }
+      }
+      x.putImageData(img, 0, 0);
       x.globalCompositeOperation = 'lighter';
       lampList.forEach(function (l) {
-        const cx = (l.x - PX0) * LMK, cy = (l.z - PZ0) * LMK, rr = l.r * LMK, g = x.createRadialGradient(cx, cy, 0, cx, cy, rr);
+        const cx = (l.x - PX0) * LMK, cy = (l.z - PZ0) * LMK;
+        if (l.strip) {                                                                                          // a bright band down the middle of a vault
+          const hw = l.strip.hw * LMK, g = x.createLinearGradient(cx - hw, 0, cx + hw, 0);
+          g.addColorStop(0, 'rgba(255,246,214,0)'); g.addColorStop(0.5, 'rgba(255,246,214,0.34)'); g.addColorStop(1, 'rgba(255,246,214,0)');
+          x.fillStyle = g; x.fillRect(cx - hw, (l.strip.z0 - PZ0) * LMK, hw * 2, (l.strip.z1 - l.strip.z0) * LMK); return;
+        }
+        if (l.sun) {                                                                                            // the sun coming in from a window: a long warm oval on the water
+          x.save(); x.translate(cx, cy); x.scale(l.sun.rx * LMK, l.sun.rz * LMK);
+          const g = x.createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, 'rgba(' + l.c + ',' + l.a + ')'); g.addColorStop(0.55, 'rgba(' + l.c + ',' + (l.a * 0.5).toFixed(3) + ')'); g.addColorStop(1, 'rgba(' + l.c + ',0)');
+          x.fillStyle = g; x.fillRect(-1, -1, 2, 2); x.restore(); return;
+        }
+        const rr = l.r * LMK, g = x.createRadialGradient(cx, cy, 0, cx, cy, rr);
         g.addColorStop(0, 'rgba(' + l.c + ',' + l.a + ')'); g.addColorStop(0.45, 'rgba(' + l.c + ',' + (l.a * 0.45).toFixed(3) + ')'); g.addColorStop(1, 'rgba(' + l.c + ',0)');
         x.fillStyle = g; x.fillRect(cx - rr, cy - rr, rr * 2, rr * 2);
       });
@@ -10786,9 +10984,14 @@ window.PX_LOAD = (function () {
     lmU.uLm.value = lmTex.tex;
 
     function put(q, m, order) { const k = q.build(m, root); if (k) { if (order) k.renderOrder = order; k.frustumCulled = false; } return k; }
-    put(qa, mWallA); put(qb, mWallB); put(qd, mDeck); put(qe, mEdge); put(qp, mPool); put(qc, mCeil); put(ql, mLane); put(qk, mBand); put(qt, mShaft); put(qv, mShaftWater); put(qn, mGrime, 1);
-    put(qx, mCaus, 2); put(qw, mWater, 3); put(qh, mShim, 4); put(qs, mGlowX, 5);
+    put(Q.wall, mWall); put(Q.vault, mVaultM); put(Q.ceil, mCeil); put(Q.bed, mBed); put(Q.deck, mDeck); put(Q.wallD, mWallD); put(Q.bedD, mBedD);
+    put(Q.win, mWin); put(Q.slit, mSlit); put(Q.stain, mStain, 1); put(Q.decal, mDecal, 2); put(Q.caus, mCaus, 2);
+    put(Q.water, mWater, 3); put(Q.waterD, mWaterD, 3); put(Q.hot, mHot, 3); put(Q.shaftW, mShaftWater); put(Q.shim, mShim, 4); put(Q.steam, mSteam, 5);
     lampFr.build(root); lampPn.build(root);
+
+    // ---- the solid mass (for the foxes, which keep out of the places in this list as if they were pits)
+    const voidRects = greedy(function (c) { return c === '.' ? 'v' : null; }).map(function (r) { return { x0: X(r.i0), x1: X(r.i1), z0: Z(r.j0), z1: Z(r.j1) }; });
+    voidRects.push({ x0: PX0 - 20, x1: X(0), z0: PZ0 - 20, z1: PZ0 + SZ + 20 }, { x0: X(NI), x1: PX0 + SZ + 20, z0: PZ0 - 20, z1: PZ0 + SZ + 20 }, { x0: PX0 - 20, x1: PX0 + SZ + 20, z0: PZ0 - 20, z1: Z(0) }, { x0: PX0 - 20, x1: PX0 + SZ + 20, z0: Z(NJ), z1: PZ0 + SZ + 20 });
 
     // ---- the collision boxes live in the world's list only while someone is inside
     let inList = true;
@@ -10797,10 +11000,10 @@ window.PX_LOAD = (function () {
     listOut();
 
     // ---- getting here and leaving
-    const spawn = new V3(X(32), 0, Z(32));
+    const ARR = SY + 1.5;                                                         // the height your feet are at when you arrive in the shaft
     const safe = new V3(); let haveSafe = false;                                  // the last place inside the map (see update)
-    let inP = false, tp = false, under = false;
-    const SV = { fog: 0, bg: 0, dens: 0 };
+    let inP = false, tp = false, lastT = 0, fogK = 0;
+    const SV = { fog: 0, bg: 0, dens: 0 }, tc = new THREE.Color(), tc2 = new THREE.Color();
     function arrive() {
       vel.set(0, 0, 0);
       hands.forEach(function (h) { h.has = false; setTouch(h, false); });
@@ -10810,20 +11013,20 @@ window.PX_LOAD = (function () {
     function enterNow() {
       if (inP) return;
       SV.fog = fog.color.getHex(); SV.bg = scene.background.getHex(); SV.dens = fog.density;
-      look(LOOK.fog, LOOK.dens); listIn(); root.visible = true; inP = true; under = false; haveSafe = false;
+      look(LOOK.fog, LOOK.dens); fogK = 0; listIn(); root.visible = true; inP = true; haveSafe = false;
       arrive();
     }
     function restoreLook() { fog.color.setHex(SV.fog); scene.background.setHex(SV.bg); fog.density = SV.dens; }
     function leaveNow() {
       if (!inP) return;
-      restoreLook(); inP = false; under = false; listOut();
+      restoreLook(); inP = false; listOut();
       arrive();
     }
-    // out of the pit's bottom and into the shaft of the hole above the same spot, below its water and still falling (the velocity is kept): out of the ceiling and down into the pool
+    // out of the pit's bottom and into the shaft above the start room, still falling (the velocity is kept): out of the ceiling and down into the water
     function drop() {
       const H = Backrooms.hall, hx = (H.x0 + H.x1) / 2, hz = (H.z0 + H.z1) / 2, vx = vel.x, vy = vel.y, vz = vel.z;
-      const dx = Math.max(-11.7, Math.min(11.7, rig.position.x - hx)), dz = Math.max(-11.7, Math.min(11.7, rig.position.z - hz));
-      rig.position.set(X(32) + dx, ARR - floorY, Z(32) + dz);                                    // (moved first: arriving also lets go of whatever the paws were touching)
+      const dx = Math.max(-11.7, Math.min(11.7, rig.position.x - hx)) / 11.7, dz = Math.max(-11.7, Math.min(11.7, rig.position.z - hz)) / 11.7;
+      rig.position.set((HOLE.x0 + HOLE.x1) / 2 + dx * ((HOLE.x1 - HOLE.x0) / 2 - 0.5), ARR - floorY, (HOLE.z0 + HOLE.z1) / 2 + dz * ((HOLE.z1 - HOLE.z0) / 2 - 0.5));     // (moved first: arriving also lets go of whatever the paws were touching)
       Backrooms.leave();
       enterNow();
       vel.set(vx, vy, vz);
@@ -10836,9 +11039,13 @@ window.PX_LOAD = (function () {
       Backrooms.enter();
       vel.set(0, 0, 0);
     }
-    // up a shaft and past its water: out of the matching pit, onto the ledge beside it
-    function upShaft(i) {
-      const p = BP[i];
+    // up the shaft and past its water: out of the pit nearest to where you are
+    function upShaft() {
+      const H = Backrooms.hall, BP = Backrooms.pits, hx = (H.x0 + H.x1) / 2, hz = (H.z0 + H.z1) / 2;
+      const gx = hx + ((rig.position.x - (HOLE.x0 + HOLE.x1) / 2) / (((HOLE.x1 - HOLE.x0) / 2) || 1)) * 11, gz = hz + ((rig.position.z - (HOLE.z0 + HOLE.z1) / 2) / (((HOLE.z1 - HOLE.z0) / 2) || 1)) * 11;
+      let best = 0, bd = 1e9;
+      BP.forEach(function (p, i) { const d = Math.hypot((p.x0 + p.x1) / 2 - gx, (p.z0 + p.z1) / 2 - gz); if (d < bd) { bd = d; best = i; } });
+      const p = BP[best];
       rig.position.set((p.x0 + p.x1) / 2, -floorY, p.z1 + 0.5);
       leaveNow();
       Backrooms.enter();
@@ -10849,10 +11056,13 @@ window.PX_LOAD = (function () {
       active: function () { return inP; },
       bounds: { x0: PX0, x1: PX0 + SZ, z0: PZ0, z1: PZ0 + SZ },
       spawn: spawn,
-      pools: poolList.map(function (p) { return { x0: X(p[0]), x1: X(p[1]), z0: Z(p[2]), z1: Z(p[3]) }; }),
-      waterY: WL, poolDepth: PDP, dropY: ARR, hallCeil: HH, shaftTop: HH + SH,
-      holes: holes, holeArea: HA,
-      exitBox: EX,
+      pools: voidRects,
+      waterY: WL, poolDepth: 0, dropY: ARR, hallCeil: FH, shaftTop: SY + SH,
+      holes: [HOLE], holeArea: HOLE,
+      exitBox: EXB,
+      zoneAt: zoneAt,
+      cells: function () { return { rows: GRID, x0: X(0), z0: Z(0), cs: CS }; },
+      info: function () { return { ni: NI, nj: NJ, hall: { x0: HX0, x1: HX1, z0: HZ0, z1: HZ1 }, hole: HOLE, tubs: tubs.length, cells: ROWS.join('').replace(/\./g, '').length, solids: own.length, tris: Object.keys(Q).reduce(function (n, k) { return n + Q[k].pos.length / 9; }, 0), voids: voidRects.length, lamps: lampList.length }; },
       peek: function (on) {                                      // draw the pool rooms for the hall's TV (nobody is in them)
         if (inP) return;
         const v = PEEKSV.pool;
@@ -10868,14 +11078,16 @@ window.PX_LOAD = (function () {
         if (root.visible !== inP) root.visible = inP;
         if (Backrooms.active()) {                                // watching for a fall past the bottom of a pit
           const H = Backrooms.hall;
-          if (!Elevator.carrying && rig.position.y + floorY < -(Backrooms.pitDepth + 0.05) && rig.position.x > H.x0 - 0.5 && rig.position.x < H.x1 + 0.5 && rig.position.z > H.z0 - 0.5 && rig.position.z < H.z1 + 0.5) { if (Hall.inRound()) Hall.rescue(); else drop(); }   // (in a round the map is fixed: a fall into a pit just puts you back at the start)
+          if (!Elevator.carrying && rig.position.y + floorY < -(Backrooms.pitDepth + 0.05) && rig.position.x > H.x0 - 0.5 && rig.position.x < H.x1 + 0.5 && rig.position.z > H.z0 - 0.5 && rig.position.z < H.z1 + 0.5) { if (Hall.inRound()) Hall.rescue(); else drop(); }
           return;
         }
         if (!inP) return;
         for (let i = 0; i < lights.length; i++) lights[i].uniforms.uT.value = t;
-        {                                                        // a net under the walls: a hard punch (or a long frame) can carry you through a thin wall, and outside the building there is nothing to stand on. Out of the map or far under the floor: back to the last place that was inside.
+        const dt = Math.max(0, Math.min(0.1, t - lastT)); lastT = t;
+        {                                                        // a net under the walls: a hard punch (or a long frame) can carry you through a thin wall, and outside the building there is nothing to stand on. Out of the map or far under the floor: back to the last good place
           const px = rig.position.x, pz = rig.position.z, py = rig.position.y + floorY;
-          const inside = px > PX0 + 0.3 && px < PX0 + SZ - 0.3 && pz > PZ0 + 0.3 && pz < PZ0 + SZ - 0.3 && py > -(PDP + 1.5);
+          const out = zoneAt(px, pz) === '.' && zoneAt(px + 0.45, pz) === '.' && zoneAt(px - 0.45, pz) === '.' && zoneAt(px, pz + 0.45) === '.' && zoneAt(px, pz - 0.45) === '.';
+          const inside = !out && py > -1.5;
           if (inside || Elevator.carrying) { if (inside && py < ARR + 1) { safe.set(px, rig.position.y, pz); haveSafe = true; } }
           else if (haveSafe) {
             rig.position.copy(safe); vel.set(0, 0, 0);
@@ -10883,16 +11095,17 @@ window.PX_LOAD = (function () {
           } else if (Hall.inRound()) { Hall.rescue(); return; }
         }
         headLocal(headL);
-        const hx = rig.position.x + headL.x, hy = rig.position.y + headL.y, hz = rig.position.z + headL.z;
-        let wet = false;
-        if (hy < WL) for (let i = 0; i < poolList.length; i++) { const p = poolList[i]; if (hx > X(p[0]) && hx < X(p[1]) && hz > Z(p[2]) && hz < Z(p[3])) { wet = true; break; } }
-        if (wet !== under) { under = wet; look(wet ? LOOK.wet : LOOK.fog, wet ? LOOK.wetDens : LOOK.dens); }       // with your head under the water everything goes blue and murky
-        if (rig.position.x > EX.x0 && rig.position.x < EX.x1 && rig.position.z > EX.z0 && rig.position.z < EX.z1) { if (Hall.inRound()) Hall.rescue(); else exitDoor(); return; }
-        if (rig.position.y + floorY > HH + SH + 0.2) { const i = inHole(rig.position.x, rig.position.z); if (i >= 0) { if (Hall.inRound()) Hall.rescue(); else upShaft(i); } }
+        const hx = rig.position.x + headL.x, hz = rig.position.z + headL.z;
+        const dk = isDark(zoneAt(hx, hz)) ? 1 : 0;               // the dark rooms are thick with gloom: the fog and the sky close in as you go in, and clear as you go out
+        fogK += (dk - fogK) * Math.min(1, dt * 2.5);
+        tc.setHex(LOOK.fog); tc2.setHex(DARK.fog); tc.lerp(tc2, fogK);
+        fog.color.copy(tc); scene.background.copy(tc); fog.density = LOOK.dens + (DARK.dens - LOOK.dens) * fogK;
+        if (rig.position.x > EXB.x0 && rig.position.x < EXB.x1 && rig.position.z > EXB.z0 && rig.position.z < EXB.z1 && EXB.x1 > 0) { if (Hall.inRound()) Hall.rescue(); else exitDoor(); return; }
+        if (rig.position.y + floorY > SY + SH + 0.2 && inHole(rig.position.x, rig.position.z)) { if (Hall.inRound()) Hall.rescue(); else upShaft(); }
       },
       reset: function () {
         if (inP) restoreLook();
-        inP = false; tp = false; under = false; root.visible = false; listOut();
+        inP = false; tp = false; root.visible = false; listOut();
       },
       solidCount: function () { return own.length; },
       ownSolids: own
