@@ -3295,6 +3295,12 @@ window.PX_LOAD = (function () {
         x.fillStyle = '#e8761a'; x.beginPath(); x.moveTo(w * 0.28, h * 0.25); x.lineTo(w * 0.42, h * 0.4); x.lineTo(w * 0.58, h * 0.4); x.lineTo(w * 0.72, h * 0.25); x.lineTo(w * 0.72, h * 0.62); x.lineTo(w * 0.5, h * 0.82); x.lineTo(w * 0.28, h * 0.62); x.closePath(); x.fill();
         x.fillStyle = '#101010'; x.beginPath(); x.arc(w * 0.4, h * 0.52, 6, 0, PI * 2); x.arc(w * 0.6, h * 0.52, 6, 0, PI * 2); x.fill(); x.beginPath(); x.arc(w * 0.5, h * 0.7, 6, 0, PI * 2); x.fill();
         x.strokeStyle = '#ff3b30'; x.lineWidth = 5; x.beginPath(); x.arc(w / 2, h / 2, 50, 0, PI * 2); x.stroke(); x.beginPath(); x.moveTo(w / 2, h * 0.1); x.lineTo(w / 2, h * 0.9); x.moveTo(w * 0.1, h / 2); x.lineTo(w * 0.9, h / 2); x.stroke();
+      } else if (key === 'ai') {                                     // AI Monster: a hunched shape with burning eyes and a circuit trace
+        g.addColorStop(0, '#07161a'); g.addColorStop(1, '#030a0c'); x.fillStyle = g; x.fillRect(0, 0, w, h);
+        x.strokeStyle = '#1f6f7a'; x.lineWidth = 3; for (let k = 0; k < 4; k++) { x.beginPath(); x.moveTo(8, 18 + k * 36); x.lineTo(w * 0.22, 18 + k * 36); x.lineTo(w * 0.3, 30 + k * 36); x.stroke(); x.beginPath(); x.moveTo(w - 8, 30 + k * 36); x.lineTo(w * 0.78, 30 + k * 36); x.lineTo(w * 0.7, 18 + k * 36); x.stroke(); }
+        x.fillStyle = '#0d0d10'; x.beginPath(); x.moveTo(w * 0.2, h * 0.92); x.lineTo(w * 0.26, h * 0.5); x.lineTo(w * 0.36, h * 0.24); x.lineTo(w * 0.5, h * 0.16); x.lineTo(w * 0.64, h * 0.24); x.lineTo(w * 0.74, h * 0.5); x.lineTo(w * 0.8, h * 0.92); x.closePath(); x.fill();
+        x.fillStyle = '#ff2a1a'; x.beginPath(); x.ellipse(w * 0.42, h * 0.38, 9, 5, 0.25, 0, PI * 2); x.ellipse(w * 0.58, h * 0.38, 9, 5, -0.25, 0, PI * 2); x.fill();
+        x.fillStyle = '#40e0d0'; x.font = '700 30px ' + FONT_D; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('AI', w / 2, h * 0.72);
       } else {                                                       // 1 Monster: a red eye in the dark
         g.addColorStop(0, '#1a0a14'); g.addColorStop(1, '#08030a'); x.fillStyle = g; x.fillRect(0, 0, w, h);
         x.fillStyle = '#e8e0d0'; x.beginPath(); x.ellipse(w / 2, h / 2, 60, 34, 0, 0, PI * 2); x.fill();
@@ -3303,7 +3309,7 @@ window.PX_LOAD = (function () {
         x.strokeStyle = '#e8e0d0'; x.lineWidth = 4; for (let k = -2; k <= 2; k++) { x.beginPath(); x.moveTo(w / 2 + k * 20, h * 0.15); x.lineTo(w / 2 + k * 26, h * 0.04); x.stroke(); }
       }
     }
-    ['br', 'pool', 'kill', 'mon'].forEach(function (k) { iconTex[k] = c.makeTex(160, 160, function (x, w, h) { drawIcon(k, x, w, h); }); });
+    ['br', 'pool', 'kill', 'ai', 'mon'].forEach(function (k) { iconTex[k] = c.makeTex(160, 160, function (x, w, h) { drawIcon(k, x, w, h); }); });
     const plinths = [], buttons = [];
     PL_Z.forEach(function (pz, i) {
       const px = PL_X;
@@ -11431,6 +11437,10 @@ window.PX_LOAD = (function () {
       },
       spot: function (minD, maxD) { return spawnPoint(minD, maxD); },
       genSpots: genSpots, free: function (x, z) { return free(x, z); },
+      over: function (x, z, m) { return overPit(x, z, m); },                   // over a pit (or, in the pool rooms, a hot tub's water) with m to spare
+      // for the AI monster: the AI foxes that are alive, on their feet and not in anybody's hands; and the kill
+      victims: function () { const o = []; for (let i = 0; i < list.length; i++) { const b = list[i]; if (b.placed && b.dead <= 0 && !b.held && !b.fall && !b.spear && b.rag <= 0) o.push(b); } return o; },
+      slay: function (b, dx, dz) { if (b.dead > 0 || b.held) return false; b.hits = Rag.max - 1; hitBot(b, dx, dz); return true; },
       deadCount: function () { let n = 0; for (let i = 0; i < list.length; i++) if (list[i].dead > 0) n++; return n; },
       // the first time the maze is entered (its walls are in the physics list then): put each fox on a free spot at its own distance from the arrival point
       place: function () {
@@ -12030,110 +12040,275 @@ window.PX_LOAD = (function () {
 
 
   /* =====================================================================
-     THE AI MONSTER (test build)
-     One monster of the default kind that hunts YOU while you are a survivor in the lobby or the voting hall. It walks at you; when it is close it grabs you
-     and holds you for 5 seconds, then it kills you (the same as a fifth punch). A Bear can punch its arm 15 times to break free (see Escape): it then
-     staggers for 3 seconds before it hunts again. It is drawn with the same avatar as any other monster and holds through the same hold code, so everything
-     that works against a monster player works against it. It lives only on your own screen (nobody else sees it). It is only on when the address has
-     "test" in it (the test site) or ?ai, and ?noai turns it off; the real site does not have it.
+     THE AI MONSTER (the AI MONSTER game mode)
+     One monster that is a program, not a player: it only exists in a round of the AI MONSTER mode, on the round's map (never in the lobby or the voting hall). It hunts
+     the nearest of you and the AI foxes, going round the walls by a path over a grid of the map (A*, with the walls, the generators and the pits taken from the map's
+     own collision boxes). A fox it reaches is killed. You it grabs: it holds you for 5 seconds, then it kills you (the same as a fifth punch). A Bear can punch its
+     arm 15 times to break free (see Escape): it then staggers for 3 seconds before it hunts again. It is drawn with the same avatar as any other monster and holds
+     through the same hold code, so everything that works against a monster player works against it. It lives in each player's own game (nobody else sees it).
      ===================================================================== */
   const AiMon = (function () {
-    const ON = (/[?&]ai\b/.test(location.search) || /(^|[.-])test([.-]|$)/.test(location.hostname)) && !/[?&]noai\b/.test(location.search);
-    const ID = 31000, HOLD_T = 5, STUN_T = 3, GRACE_T = 3, SPEED = 3.4, RUSH = 4.6, GRAB_D = 1.7;
-    const HUB = { x0: -12.4, x1: 12.4, z0: -22.2, z1: 9.6 };
-    const DET = [0, 0.7, 1.4, 2.1];
-    let side = 1, detourT = 0;
-    let av = null, mode = 'off', timer = 0, x = 0, z = 0, gy = 0, yaw = 0, walk = 0, holdT = 0, stuckT = 0, sx = 0, sz = 0, calm = 0, lostT = 0;
-    const st = new Array(33).fill(0), cor = new THREE.Vector3(), qv = new THREE.Vector3(), hp = new THREE.Vector3(), hd = new THREE.Vector3();
-    function groundAt(px, pz, yRef, fb) {                                     // the top of the highest solid under (px, pz) that is not higher than a step above yRef
-      let g = -1e9;
-      for (let i = 0; i < solids.length; i++) { const b = solids[i]; if (px >= b.x0 && px <= b.x1 && pz >= b.z0 && pz <= b.z1 && b.y1 <= yRef + 0.4 && b.y1 > g) g = b.y1; }
-      return g > -1e8 ? g : fb;
+    const ID = 31000, HOLD_T = 5, STUN_T = 3, GRACE_T = 4, SPEED = 3.4, RUSH = 4.6, GRAB_D = 1.7, KILL_D = 1.5, CELL = 0.5, BR = 0.42, BK = 4;
+    let armed = false, map = '', av = null, mode = 'off', timer = 0, x = 0, z = 0, gy = 0, yaw = 0, walk = 0, holdT = 0, lostT = 0, stuckT = 0, sx = 0, sz = 0, pickT = 0, planT = 0, feedT = 0;
+    let W = null, path = [], pi = 0, tgt = null, side = 1, plans = 0, partial = false;
+    const st = new Array(33).fill(0), hp = new THREE.Vector3();
+    // ---- the map as a grid: 0.5 m cells, free when the body (two spheres of 42 cm, at 0.55 m and 1.3 m) fits and it is not over a pit ----
+    function world() {
+      const b = map === 'pool' ? Poolrooms.bounds : Backrooms.bounds, nx = Math.ceil((b.x1 - b.x0) / CELL), nz = Math.ceil((b.z1 - b.z0) / CELL);
+      W = { x0: b.x0, z0: b.z0, x1: b.x1, z1: b.z1, nx: nx, nz: nz, c: new Uint8Array(nx * nz), bk: new Map(), n: -1, g: new Float32Array(nx * nz), from: new Int32Array(nx * nz), seen: new Uint32Array(nx * nz), done: new Uint32Array(nx * nz), cur: 0 };
+      sync();
     }
-    function blocked(px, py, pz) { return pushOut(qv.set(px, py + 0.55, pz), 0.42, cor) || pushOut(qv.set(px, py + 1.3, pz), 0.42, cor); }
-    function inHub(hx, hz, fy) { return hx > HUB.x0 && hx < HUB.x1 && hz > HUB.z0 && hz < HUB.z1 && fy < 2 && !Backrooms.active() && !Poolrooms.active(); }
-    function spawn(hx, hz, fy) {                                              // somewhere free in the same room as you (the hall is north of z = -11), a few metres away
-      const hall = hz < -11.3, b = hall ? { x0: -5.8, x1: 5.8, z0: -21.8, z1: -12.2 } : { x0: -12, x1: 12, z0: -9.3, z1: 9.3 };
-      for (let n = 0; n < 80; n++) {
-        const px = b.x0 + Math.random() * (b.x1 - b.x0), pz = b.z0 + Math.random() * (b.z1 - b.z0);
-        if (Math.hypot(px - hx, pz - hz) < (n < 50 ? 7 : 4.5)) continue;
-        const g = groundAt(px, pz, fy, fy);
-        if (blocked(px, g, pz)) continue;
-        x = px; z = pz; gy = g; sx = x; sz = z; stuckT = 0; return true;
+    function sync() {                                                      // the collision boxes in buckets of 4 m (each box in every bucket its 42 cm margin touches); again when one is added or taken away (the generators)
+      if (!W || W.n === solids.length) return;
+      W.n = solids.length; W.c.fill(0); W.bk.clear();
+      for (let i = 0; i < solids.length; i++) {
+        const b = solids[i];
+        if (b.y1 < 0.14 || b.y0 > 1.74 || b.x1 < W.x0 - 1 || b.x0 > W.x1 + 1 || b.z1 < W.z0 - 1 || b.z0 > W.z1 + 1) continue;
+        const ga = Math.floor((b.x0 - BR - W.x0) / BK), gb = Math.floor((b.x1 + BR - W.x0) / BK), ha = Math.floor((b.z0 - BR - W.z0) / BK), hb = Math.floor((b.z1 + BR - W.z0) / BK);
+        for (let a = ga; a <= gb; a++) for (let c = ha; c <= hb; c++) { const k = a * 4096 + c; let l = W.bk.get(k); if (!l) W.bk.set(k, l = []); l.push(b); }
+      }
+    }
+    function bodyHit(px, pz) {
+      const l = W.bk.get(Math.floor((px - W.x0) / BK) * 4096 + Math.floor((pz - W.z0) / BK));
+      if (!l) return false;
+      for (let i = 0; i < l.length; i++) {
+        const b = l[i];
+        if (px + BR < b.x0 || px - BR > b.x1 || pz + BR < b.z0 || pz - BR > b.z1) continue;
+        const dx = px - (px < b.x0 ? b.x0 : (px > b.x1 ? b.x1 : px)), dz = pz - (pz < b.z0 ? b.z0 : (pz > b.z1 ? b.z1 : pz));
+        for (let k = 0; k < 2; k++) {
+          const yc = k ? 1.3 : 0.55, dy = yc - (yc < b.y0 ? b.y0 : (yc > b.y1 ? b.y1 : yc));
+          if (dx * dx + dy * dy + dz * dz < BR * BR) return true;
+        }
+      }
+      return false;
+    }
+    function spotFree(px, pz) { return px > W.x0 + 0.7 && px < W.x1 - 0.7 && pz > W.z0 + 0.7 && pz < W.z1 - 0.7 && !bodyHit(px, pz) && !Bots.over(px, pz, 0.45); }
+    function cellFree(i, j) {
+      if (i < 0 || j < 0 || i >= W.nx || j >= W.nz) return false;
+      const k = j * W.nx + i;
+      let v = W.c[k];
+      if (!v) { v = spotFree(W.x0 + (i + 0.5) * CELL, W.z0 + (j + 0.5) * CELL) ? 1 : 2; W.c[k] = v; }
+      return v === 1;
+    }
+    function nearestFree(px, pz, maxR) {                                    // the free cell centre nearest to (px, pz), as [i, j], or null
+      const i0 = Math.floor((px - W.x0) / CELL), j0 = Math.floor((pz - W.z0) / CELL);
+      if (cellFree(i0, j0)) return [i0, j0];
+      let best = null, bd = 1e9;
+      for (let r = 1; r <= maxR; r++) {
+        for (let a = -r; a <= r; a++) for (let c = -r; c <= r; c++) {
+          if (Math.max(Math.abs(a), Math.abs(c)) !== r || !cellFree(i0 + a, j0 + c)) continue;
+          const d = Math.hypot(a, c); if (d < bd) { bd = d; best = [i0 + a, j0 + c]; }
+        }
+        if (best) return best;
+      }
+      return null;
+    }
+    function lineFree(ax, az, bx, bz) {                                     // the body fits all along the straight line (every 20 cm)
+      const d = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(d / 0.2));
+      for (let i = 1; i <= n; i++) { const t = i / n, px = ax + (bx - ax) * t, pz = az + (bz - az) * t; if (!spotFree(px, pz)) return false; }
+      return true;
+    }
+    // ---- A* over the grid (8 neighbours, no corner cutting), then the corners are cut where the way is clear ----
+    const heapK = [], heapV = [];
+    function hpush(k, v) { let i = heapK.length; heapK.push(k); heapV.push(v); while (i > 0) { const p = (i - 1) >> 1; if (heapK[p] <= k) break; heapK[i] = heapK[p]; heapV[i] = heapV[p]; i = p; } heapK[i] = k; heapV[i] = v; }
+    function hpop() {
+      const top = heapV[0], k = heapK.pop(), v = heapV.pop(), n = heapK.length;
+      if (n) { let i = 0; for (;;) { let c = 2 * i + 1; if (c >= n) break; if (c + 1 < n && heapK[c + 1] < heapK[c]) c++; if (heapK[c] >= k) break; heapK[i] = heapK[c]; heapV[i] = heapV[c]; i = c; } heapK[i] = k; heapV[i] = v; }
+      return top;
+    }
+    const NB = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.4142], [1, -1, 1.4142], [-1, 1, 1.4142], [-1, -1, 1.4142]];
+    // The search is a job that can be run in slices (about 1,500 cells per frame while it hunts, so a long way never costs a frame), or all at once (plan)
+    let job = null;
+    function beginJob(fx, fz, tx, tz, cap) {
+      sync();
+      const s = nearestFree(fx, fz, 4), g = nearestFree(tx, tz, 8);
+      if (!s || !g) return null;
+      const nx = W.nx, S = s[1] * nx + s[0];
+      W.cur++; heapK.length = 0; heapV.length = 0;
+      const j = { fx: fx, fz: fz, nx: nx, S: S, Gd: g[1] * nx + g[0], gi: g[0], gj: g[1], best: S, bh: 0, n: 0, cap: cap, partial: false, res: null };
+      j.bh = jh(j, s[0], s[1]);
+      W.g[S] = 0; W.from[S] = -1; W.seen[S] = W.cur; hpush(j.bh, S);
+      return j;
+    }
+    function jh(j, i, c) { const dx = Math.abs(i - j.gi), dz = Math.abs(c - j.gj); return (dx + dz - 0.5858 * Math.min(dx, dz)) * 1.1; }
+    function stepJob(j, budget) {                                          // true when the job is finished (j.res: the points, or null)
+      const nx = j.nx;
+      let spent = 0, over = false;
+      while (heapK.length) {
+        if (spent >= budget) return false;
+        const u = hpop();
+        if (W.done[u] === W.cur) continue;
+        W.done[u] = W.cur; spent++;
+        if (u === j.Gd) { j.best = u; break; }
+        if (++j.n > j.cap) { over = true; break; }
+        const ui = u % nx, uj = (u - ui) / nx;
+        for (let q = 0; q < 8; q++) {
+          const a = ui + NB[q][0], c = uj + NB[q][1];
+          if (!cellFree(a, c)) continue;
+          if (q > 3 && !(cellFree(ui + NB[q][0], uj) && cellFree(ui, uj + NB[q][1]))) continue;
+          const v = c * nx + a, ng = W.g[u] + NB[q][2];
+          if (W.seen[v] === W.cur && ng >= W.g[v]) continue;
+          W.seen[v] = W.cur; W.g[v] = ng; W.from[v] = u;
+          const h = jh(j, a, c); if (h < j.bh) { j.bh = h; j.best = v; }
+          hpush(ng + h, v);
+        }
+      }
+      j.partial = over || j.best !== j.Gd;                                 // (not reached: the way to the nearest point that could be)
+      const cells = [];
+      for (let u = j.best; u >= 0; u = W.from[u]) { const ui = u % nx; cells.push({ x: W.x0 + (ui + 0.5) * CELL, z: W.z0 + ((u - ui) / nx + 0.5) * CELL }); if (W.from[u] === -1) break; }
+      cells.reverse();
+      const pts = [{ x: j.fx, z: j.fz }].concat(cells), out = [pts[0]];
+      let i = 0;                                                            // cut the corners: from each point on to the farthest one that can be walked to in a straight line
+      while (i < pts.length - 1) {
+        let k = i + 1;
+        while (k + 1 < pts.length && lineFree(pts[i].x, pts[i].z, pts[k + 1].x, pts[k + 1].z)) k++;
+        out.push(pts[k]); i = k;
+      }
+      j.res = out;
+      return true;
+    }
+    function plan(fx, fz, tx, tz, cap) {                                    // a list of points from (fx, fz) to (tx, tz) round whatever is in the way, or null
+      job = null;
+      const j = beginJob(fx, fz, tx, tz, cap);
+      if (!j) return null;
+      while (!stepJob(j, 1e9)) { /* (one go) */ }
+      partial = j.partial; plans++;
+      return j.res;
+    }
+    function relocate() {                                                  // inside a wall (a generator was put on it): the nearest free spot
+      const c = nearestFree(x, z, 12);
+      if (c) { x = W.x0 + (c[0] + 0.5) * CELL; z = W.z0 + (c[1] + 0.5) * CELL; path = []; job = null; }
+    }
+    function spawn(hx, hz) {                                               // far from you, on free floor that has a way to you
+      for (let n = 0; n < 8; n++) {
+        const q = Bots.spot(26, 44), c = nearestFree(q[0], q[1], 3);
+        if (!c) continue;
+        const px = W.x0 + (c[0] + 0.5) * CELL, pz = W.z0 + (c[1] + 0.5) * CELL;
+        if (Math.hypot(px - hx, pz - hz) < 14 && n < 6) continue;
+        const p = plan(px, pz, hx, hz, 60000);
+        if (!p || partial) continue;
+        x = px; z = pz; gy = 0; sx = x; sz = z; stuckT = 0; path = p; pi = 1; return true;
       }
       return false;
     }
     function setMode(m, tm) { mode = m; timer = tm || 0; if (m === 'hold') holdT = 0; }
-    function posePaws(t, hy, reach) {
+    function posePaws(hy, reach) {
       const fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
       for (let i = 0; i < 2; i++) {
-        const side = i ? 1 : -1, o = i ? 14 : 7, c0 = i ? 26 : 23;
+        const sd = i ? 1 : -1, o = i ? 14 : 7, c0 = i ? 26 : 23;
         let px, py, pz, fist = 0.2;
         if (mode === 'hold' && i === 1) { px = hp.x; py = hp.y; pz = hp.z; fist = 0.9; }
-        else if (mode === 'hold') { px = x + rx * side * 0.6 + fx * 0.25; py = hy - 0.95; pz = z + rz * side * 0.6 + fz * 0.25; }
-        else if (mode === 'stun' || mode === 'rest') { px = x + rx * side * 0.55 + fx * 0.1; py = hy - 1.05; pz = z + rz * side * 0.55 + fz * 0.1; }
-        else if (reach) { px = x + rx * side * 0.4 + fx * 1.1; py = hy - 0.4; pz = z + rz * side * 0.4 + fz * 1.1; }
-        else { const sw = Math.sin(walk + (i ? Math.PI : 0)) * 0.3; px = x + rx * side * 0.6 + fx * (0.4 + sw); py = hy - 0.85; pz = z + rz * side * 0.6 + fz * (0.4 + sw); }
+        else if (mode === 'hold') { px = x + rx * sd * 0.6 + fx * 0.25; py = hy - 0.95; pz = z + rz * sd * 0.6 + fz * 0.25; }
+        else if (mode === 'stun' || mode === 'rest') { px = x + rx * sd * 0.55 + fx * 0.1; py = hy - 1.05; pz = z + rz * sd * 0.55 + fz * 0.1; }
+        else if (reach || mode === 'feed') { px = x + rx * sd * 0.4 + fx * 1.1; py = hy - 0.4; pz = z + rz * sd * 0.4 + fz * 1.1; }
+        else { const sw = Math.sin(walk + (i ? Math.PI : 0)) * 0.3; px = x + rx * sd * 0.6 + fx * (0.4 + sw); py = hy - 0.85; pz = z + rz * sd * 0.6 + fz * (0.4 + sw); }
         st[o] = px; st[o + 1] = py; st[o + 2] = pz; st[o + 3] = 0; st[o + 4] = Math.sin(yaw / 2); st[o + 5] = 0; st[o + 6] = Math.cos(yaw / 2);
         st[c0] = 0.2; st[c0 + 1] = fist; st[c0 + 2] = 0.2;
       }
     }
+    // who it hunts: you (a little keener on you) or the nearest AI fox; it keeps its prey unless another is much closer
+    function pick(hx, hz, youOk) {
+      let best = null, bd = 1e9;
+      if (youOk) { bd = Math.hypot(hx - x, hz - z) * 0.8; best = { kind: 'you', x: hx, z: hz, b: null }; }
+      const v = Bots.victims();
+      for (let i = 0; i < v.length; i++) { const d = Math.hypot(v[i].x - x, v[i].z - z); if (d < bd) { bd = d; best = { kind: 'fox', x: v[i].x, z: v[i].z, b: v[i] }; } }
+      if (tgt && best && tgt.kind === 'you' && youOk) { if (bd > Math.hypot(hx - x, hz - z) * 0.8 * 0.7) best = { kind: 'you', x: hx, z: hz, b: null }; }
+      else if (tgt && tgt.kind === 'fox' && best && tgt.b && tgt.b.dead <= 0 && !tgt.b.held) { const dc = Math.hypot(tgt.b.x - x, tgt.b.z - z); if (bd > dc * 0.7) best = { kind: 'fox', x: tgt.b.x, z: tgt.b.z, b: tgt.b }; }
+      if (best && (!tgt || tgt.kind !== best.kind || tgt.b !== best.b)) { path = []; planT = 0; job = null; }
+      tgt = best;
+    }
+    function walkTo(px, pz, sp, dt) {                                      // a step towards (px, pz) at speed sp, in small steps and sliding along walls; false when it could not move
+      let left = sp * dt, moved = false;
+      while (left > 1e-4) {
+        const s1 = Math.min(left, 0.12); left -= s1;
+        const dx = px - x, dz = pz - z, d = Math.hypot(dx, dz);
+        if (d < 1e-3) break;
+        const ux = dx / d, uz = dz / d, a = Math.min(s1, d);
+        if (spotFree(x + ux * a, z + uz * a)) { x += ux * a; z += uz * a; moved = true; }
+        else if (Math.abs(ux) > 0.2 && spotFree(x + Math.sign(ux) * a, z)) { x += Math.sign(ux) * a; moved = true; }
+        else if (Math.abs(uz) > 0.2 && spotFree(x, z + Math.sign(uz) * a)) { z += Math.sign(uz) * a; moved = true; }
+        else break;
+      }
+      return moved;
+    }
     return {
       ID: ID,
-      on: ON,
+      // a round of the AI MONSTER mode starts on this map / ends
+      begin: function (m) { armed = true; map = m; mode = 'off'; tgt = null; path = []; job = null; plans = 0; world(); },
+      end: function () { armed = false; mode = 'off'; tgt = null; path = []; job = null; W = null; if (av) av.g.visible = false; },
+      armed: function () { return armed; },
       mode: function () { return mode; },
       holding: function () { return mode === 'hold'; },
+      target: function () { return tgt ? tgt.kind : ''; },
       info: function () { return av ? { av: av, fl: 32 } : null; },
       // what the hold code needs to know about the one that holds us (the same shape as a monster player)
       holder: function () { return { id: ID, av: av, hp: false, hand: 1, pun: 0, rk: 0, rs: 0, all: false, thr: 0, rage: false, q: [0, 0, 0, 1] }; },
-      place: function (px, pz) {                                                                    // (for tests: the free spot nearest to it)
-        if (!av) return;
-        for (let r = 0; r < 4; r += 0.4) for (let a = 0; a < 6.28; a += 0.5) {
-          const qx = px + Math.cos(a) * r, qz = pz + Math.sin(a) * r;
-          if (!blocked(qx, 0, qz)) { x = qx; z = qz; gy = 0; sx = x; sz = z; stuckT = 0; return; }
-        }
+      place: function (px, pz) {                                           // (for tests: the free spot nearest to it)
+        if (!armed || !W) return;
+        const c = nearestFree(px, pz, 8);
+        if (c) { x = W.x0 + (c[0] + 0.5) * CELL; z = W.z0 + (c[1] + 0.5) * CELL; gy = 0; sx = x; sz = z; stuckT = 0; path = []; planT = 0; job = null; }
       },
       pos: function () { return { x: x, z: z }; },
+      grid: function () { return W ? { nx: W.nx, nz: W.nz, plans: plans } : null; },
+      plan: function (fx, fz, tx, tz) { if (!W) return null; const p = plan(fx, fz, tx, tz, 60000); return p ? { n: p.length, partial: partial, len: p.reduce(function (s, q, i) { return i ? s + Math.hypot(q.x - p[i - 1].x, q.z - p[i - 1].z) : 0; }, 0) } : null; },
       update: function (dt, t) {
-        if (!ON) return;
+        if (!armed || !W) return;
+        if (!(Backrooms.active() || Poolrooms.active())) { if (av) av.g.visible = false; return; }
         headLocal(headL);
-        const hx = rig.position.x + headL.x, hy2 = rig.position.y + headL.y, hz = rig.position.z + headL.z, fy = rig.position.y + groundOffset();
-        const active = !Mon.mon && !Possess.active() && inHub(hx, hz, fy);
-        if (!active) { if (mode !== 'off') { mode = 'off'; if (av) av.g.visible = false; } return; }
+        const hx = rig.position.x + headL.x, hy2 = rig.position.y + headL.y, hz = rig.position.z + headL.z;
         if (!av) { av = MP.Avatars.addBot({ name: 'MONSTER', color: '#7a2a2a' }); av.tag.visible = false; av.g.visible = false; }
+        sync();
         if (mode === 'off') { setMode('wait', GRACE_T); av.g.visible = false; }
         dt = Math.min(dt, 0.1);
-        if (mode === 'wait') { timer -= dt; if (timer <= 0 && !Rag.state && spawn(hx, hz, fy)) { yaw = Math.atan2(-(hx - x), -(hz - z)); setMode('hunt'); av.g.visible = true; } else { av.g.visible = false; return; } }
-        let dx = hx - x, dz = hz - z; const d = Math.hypot(dx, dz) || 1;
-        const tyaw = Math.atan2(-dx, -dz); let da = tyaw - yaw; da = Math.atan2(Math.sin(da), Math.cos(da));
-        let reach = false;
+        if (mode === 'wait') {
+          timer -= dt;
+          if (timer <= 0 && !Rag.state) { if (spawn(hx, hz)) { yaw = Math.atan2(-(hx - x), -(hz - z)); setMode('hunt'); av.g.visible = true; pickT = 0; } else timer = 1; }
+          if (mode === 'wait') { av.g.visible = false; return; }
+        }
+        if (mode !== 'hold' && bodyHit(x, z)) relocate();
+        const youOk = !Rag.state && !Hold.active;
+        let reach = false, dx = hx - x, dz = hz - z, d = Math.hypot(dx, dz) || 1, tyaw = Math.atan2(-dx, -dz);
         if (mode === 'hunt') {
-          if (Rag.state === 2) { setMode('rest', 3); }                                 // (you died some other way)
+          if (Rag.state === 2) { setMode('rest', 3); }                                     // (you died some other way)
           else {
-            yaw += da * Math.min(1, 9 * dt);
-            const sp = d < 5 ? RUSH : SPEED; reach = d < 3.2;
-            let left = sp * dt;
-            const base = Math.atan2(dz, dx);
-            while (left > 1e-4) {                                                       // (in small steps, so a fast frame cannot go through a wall)
-              const s1 = Math.min(left, 0.12); left -= s1;
-              let ok = false;
-              for (let k = 0; k < DET.length && !ok; k++) {                              // straight at you; if something is in the way, round it (to the side it went last time first)
-                const a = base + DET[k] * side, nx = x + Math.cos(a) * s1, nz = z + Math.sin(a) * s1, g = groundAt(nx, nz, gy, gy);
-                if (!blocked(nx, g, nz)) { x = nx; z = nz; gy = g; ok = true; if (k) detourT = 1.2; }
+            pickT -= dt; if (pickT <= 0 || !tgt) { pickT = 0.6; pick(hx, hz, youOk); }
+            if (tgt && tgt.kind === 'fox') { if (!tgt.b || tgt.b.dead > 0 || tgt.b.held) { tgt = null; pickT = 0; } else { tgt.x = tgt.b.x; tgt.z = tgt.b.z; } }
+            else if (tgt && tgt.kind === 'you') { if (!youOk) { tgt = null; pickT = 0; } else { tgt.x = hx; tgt.z = hz; } }
+            if (!tgt) { walk = 0; }
+            else {
+              const tdx = tgt.x - x, tdz = tgt.z - z, td = Math.hypot(tdx, tdz) || 1;
+              tyaw = Math.atan2(-tdx, -tdz);
+              let da = tyaw - yaw; da = Math.atan2(Math.sin(da), Math.cos(da)); yaw += da * Math.min(1, 9 * dt);
+              const sp = td < 5 ? RUSH : SPEED; reach = td < 3.2;
+              planT -= dt;
+              if (job) { if (stepJob(job, 1500)) { path = job.res || []; pi = 1; partial = job.partial; planT = partial ? 0.6 : 1.4; plans++; job = null; } }
+              else if (!path.length || planT <= 0 || (Math.hypot(path[path.length - 1].x - tgt.x, path[path.length - 1].z - tgt.z) > 3 && planT < 1)) {   // a way to the prey, again every 1.4 s (or at once when it has moved a long way)
+                job = beginJob(x, z, tgt.x, tgt.z, 12000);
+                if (!job) { path = []; planT = 0.5; }
               }
-              if (!ok) { side = -side; break; }
-            }
-            if (detourT > 0) detourT -= dt;
-            walk += sp * dt * 2.2;
-            stuckT += dt;
-            if (stuckT > 3) { if (Math.hypot(x - sx, z - sz) < 0.8 && d > 2.4) { if (!spawn(hx, hz, fy)) stuckT = 0; } else { sx = x; sz = z; stuckT = 0; } }
-            if (d < GRAB_D && hy2 > gy + 0.2 && hy2 < gy + 3.4 && !Hold.active && !Rag.state && !Escape.free()) {
-              setMode('hold'); lostT = 0;
-              Ambience.growl(true); Ambience.thud(0.9);
+              let ok = false;
+              if (td < 3.5 && lineFree(x, z, tgt.x, tgt.z)) ok = walkTo(tgt.x, tgt.z, sp, dt);          // close and clear: straight at it
+              else if (path.length) {
+                while (pi < path.length - 1 && (Math.hypot(path[pi].x - x, path[pi].z - z) < 0.35 || lineFree(x, z, path[pi + 1].x, path[pi + 1].z))) pi++;
+                const wp = path[Math.min(pi, path.length - 1)];
+                ok = walkTo(wp.x, wp.z, sp, dt);
+              }
+              walk += sp * dt * 2.2;
+              if (ok) stuckT = 0; else stuckT += dt;
+              if (stuckT > 1.2) { path = []; planT = 0; job = null; side = -side; if (stuckT > 4) { relocate(); stuckT = 0; } }
+              if (tgt.kind === 'you') {
+                if (td < GRAB_D && hy2 > gy + 0.2 && hy2 < gy + 3.4 && !Hold.active && !Rag.state && !Escape.free()) { setMode('hold'); lostT = 0; Ambience.growl(true); Ambience.thud(0.9); }
+              } else if (tgt.b && td < KILL_D) {                                               // a fox: caught and killed
+                Bots.slay(tgt.b, -tdx / td, -tdz / td);
+                Ambience.thud(0.7); tgt = null; setMode('feed', 1.4); path = [];
+              }
             }
           }
+        } else if (mode === 'feed') {
+          timer -= dt; walk = 0; yaw += Math.atan2(Math.sin(tyaw - yaw), Math.cos(tyaw - yaw)) * Math.min(1, 3 * dt);
+          if (timer <= 0) setMode('hunt');
         } else if (mode === 'hold') {
-          yaw += da * Math.min(1, 9 * dt);
+          yaw += Math.atan2(Math.sin(tyaw - yaw), Math.cos(tyaw - yaw)) * Math.min(1, 9 * dt);
           holdT += dt;
           if (Escape.free() || Rag.state === 2) { setMode(Rag.state === 2 ? 'rest' : 'stun', Rag.state === 2 ? 3 : STUN_T); }       // (it let go: you broke free, or you were killed some other way)
           else {
@@ -12145,19 +12320,18 @@ window.PX_LOAD = (function () {
               setMode('rest', 3);
             }
           }
-        } else if (mode === 'stun') { timer -= dt; walk = 0; if (timer <= 0) setMode('hunt'); yaw += da * Math.min(1, 2 * dt); }
-        else if (mode === 'rest') {                                                    // (after a kill: it stands there a moment, then it is gone until you are back on your feet)
+        } else if (mode === 'stun') { timer -= dt; walk = 0; if (timer <= 0) { setMode('hunt'); path = []; planT = 0; job = null; } yaw += Math.atan2(Math.sin(tyaw - yaw), Math.cos(tyaw - yaw)) * Math.min(1, 2 * dt); }
+        else if (mode === 'rest') {                                                    // (after a kill: it stands there a moment; if you are up again it hunts on)
           timer -= dt; walk = 0;
-          if (timer <= 0 && Rag.state === 0) { av.g.visible = false; setMode('wait', GRACE_T); }
+          if (timer <= 0 && Rag.state === 0) setMode('hunt');
         }
         const fx = -Math.sin(yaw), fz = -Math.cos(yaw), headY = gy + 1.6 + (mode === 'hunt' ? Math.sin(walk * 2) * 0.03 : 0);
         hp.set(x + fx * 1.1, headY - 0.2, z + fz * 1.1);
         st[0] = x; st[1] = headY; st[2] = z; st[3] = 0; st[4] = Math.sin(yaw / 2); st[5] = 0; st[6] = Math.cos(yaw / 2);
-        posePaws(t, headY, reach);
+        posePaws(headY, reach);
         st[21] = yaw; st[22] = mode === 'hunt' ? 0.12 : 0; st[29] = 32 | 2 | 4;
         MP.Avatars.poseBot(av, st, t);
-      },
-      reset: function () { mode = 'off'; if (av) av.g.visible = false; }
+      }
     };
   })();
 
@@ -12956,13 +13130,13 @@ window.PX_LOAD = (function () {
   // floorY: where the virtual ground sits in the headset's tracking space
 /* ---- VOTE ENGINE (the same code runs in the server for a room and in the page when you play alone) ----
    Players standing in the voting hall form a queue (in the order they walked in). The map vote waits for the first vote; that
-   starts a 12 s timer (or, when everybody in the hall picks the same map, it moves on at once); the most-voted map wins (a tie is drawn at random). Then the two game modes are offered (KILL THE NPCS and
-   1 MONSTER; 1 MONSTER needs at least two players in the hall). The first mode vote starts its own 8 s timer. The round
+   starts a 12 s timer (or, when everybody in the hall picks the same map, it moves on at once); the most-voted map wins (a tie is drawn at random). Then the three game modes are offered (KILL THE NPCS,
+   1 MONSTER and AI MONSTER; 1 MONSTER needs at least two players in the hall). The first mode vote starts its own 8 s timer. The round
    starts at once for everybody who is in the hall at that moment. */
 function makeVote(env) {
   const S = env.scale || 1;
   const T_MAP = 12000 * S, T_MODE = 8000 * S, T_IDLE = 40000 * S, T_READY = 0;     // 12 s to vote for a map, 8 s for a mode, then the round starts at once
-  const MAPS = ['br', 'pool'], MODES = ['kill', 'mon'];
+  const MAPS = ['br', 'pool'], MODES = ['kill', 'mon', 'ai'];
   const st = { ph: 'map', t0: 0, dur: 0, votes: {}, q: [], all: [], mapWin: null, modeWin: null, readyAt: 0, idleAt: 0, round: null, seq: 0, lastMon: 0 };
   let lastSig = '';
   function reset() { st.ph = 'map'; st.t0 = 0; st.dur = 0; st.votes = {}; st.mapWin = null; st.modeWin = null; st.readyAt = 0; st.idleAt = 0; st.round = null; }
@@ -13081,19 +13255,20 @@ function makeVote(env) {
   /* ---------------------------------------------------------------------
      THE VOTING HALL: logic
      Walk through the main blast door (it opens by itself) and you are in the queue. Press a plinth's button to vote: the first vote starts a
-     12 s timer and the most-voted of BACKROOMS / POOL ROOMS becomes the round's map; then KILL THE NPCS / 1 MONSTER is voted the same
+     12 s timer and the most-voted of BACKROOMS / POOL ROOMS becomes the round's map; then KILL THE NPCS / AI MONSTER / 1 MONSTER is voted the same
      way with an 8 s timer (1 MONSTER needs two players in the hall). Then the round starts at once for everyone who is in the hall.
      In a room the SERVER runs all of that (so everyone sees the same queue, votes and clock); alone, this page runs the very same engine.
      Becoming the monster is switched off while you are in the hall and during rounds that decide your form (KILL THE NPCS: everybody
-     is a monster hunting the AI foxes; 1 MONSTER: one random player is the monster, the rest are foxes).
+     is a monster hunting the AI foxes; 1 MONSTER: one random player is the monster, the rest are foxes; AI MONSTER: everybody is a fox and the monster is a program that
+     hunts them and the AI foxes, so it works with one player).
      --------------------------------------------------------------------- */
   const Hall = (function () {
     const V3 = THREE.Vector3;
     const BOX = { x0: -7.1, x1: 7.1, z0: -23.1, z1: -10.25 };
-    const MAPN = { br: 'BACKROOMS', pool: 'POOL ROOMS' }, MODEN = { kill: 'KILL THE NPCS', mon: '1 MONSTER' };
+    const MAPN = { br: 'BACKROOMS', pool: 'POOL ROOMS' }, MODEN = { kill: 'KILL THE NPCS', ai: 'AI MONSTER', mon: '1 MONSTER' };
     const MAPK = ['br', 'pool'];
     const hl = new V3(), hp = new V3(), wp = new V3();
-    const OFFLINE_CAP = { kill: 360000 };
+    const OFFLINE_CAP = { kill: 360000, ai: 600000 };
     let S = null, Sat = 0;                // the latest vote snapshot, and when it arrived
     let offE = null;                      // the engine that runs here when you are not in a room
     let round = null;                     // the round you are playing in
@@ -13178,7 +13353,7 @@ function makeVote(env) {
     function slotVote(slot) {                                          // what the button of this plinth votes for right now
       if (!S) return null;
       if (S.ph === 'map') { if (slot === 0) return ['map', 'br']; if (slot === 2) return ['map', 'pool']; }
-      if (S.ph === 'mode') { if (slot === 0) return ['mode', 'kill']; if (slot === 2) return ['mode', S.can ? 'mon' : null]; }
+      if (S.ph === 'mode') { if (slot === 0) return ['mode', 'kill']; if (slot === 1) return ['mode', 'ai']; if (slot === 2) return ['mode', S.can ? 'mon' : null]; }
       return null;
     }
 
@@ -13490,18 +13665,19 @@ function makeVote(env) {
       round = { map: m.map, mode: m.mode, ids: m.ids.slice(), mon: m.mon, t0: performance.now() - Math.max(0, Math.min(590000, +m.el || 0)), isMon: mine, out: false, over: false };
       npcSent = false;
       enterMap(m.map);
-      Bots.setRound(m.map, m.mode === 'kill' ? 'npc' : 'off');
+      Bots.setRound(m.map, (m.mode === 'kill' || m.mode === 'ai') ? 'npc' : 'off');          // (AI MONSTER: the AI foxes are on this screen only: the monster kills them here)
       if (m.mode === 'kill' && online()) Bots.setOwner(m.own | 0);
       Punch.reset(); Escape.reset();
       setForm(mine);
       mapSpot(!(m.mode === 'mon' && m.mon === me()));
-      if (m.mode === 'mon') genStart(m.map);
-      toast(m.mode === 'kill' ? 'KILL THE NPCS: HUNT DOWN EVERY AI FOX' : (mine ? 'YOU ARE THE MONSTER: CATCH EVERY FOX' : 'YOU ARE A FOX: HOLD A PAW ON ALL 5 GENERATORS TO ESCAPE'), 6);
+      if (m.mode === 'mon' || m.mode === 'ai') genStart(m.map);
+      if (m.mode === 'ai') AiMon.begin(m.map);
+      toast(m.mode === 'kill' ? 'KILL THE NPCS: HUNT DOWN EVERY AI FOX' : (m.mode === 'ai' ? 'AI MONSTER: IT HUNTS YOU AND THE AI FOXES. HOLD A PAW ON ALL 5 GENERATORS TO ESCAPE' : (mine ? 'YOU ARE THE MONSTER: CATCH EVERY FOX' : 'YOU ARE A FOX: HOLD A PAW ON ALL 5 GENERATORS TO ESCAPE')), 6);
     }
     // you died in the round: 5 s later you are back in the lobby and the round carries on without you
     function leaveRound() {
       if (!round) return;
-      gone = round; round = null; genStop();
+      gone = round; round = null; genStop(); AiMon.end();
       Bots.setRound(null, '');
       leaveMaps();
       setForm(false);
@@ -13512,7 +13688,7 @@ function makeVote(env) {
     function netEnd(e) {
       const r = round || gone;
       if (!r) return;
-      genStop();
+      genStop(); AiMon.end();
       const finish = function () {
         round = null;
         Bots.setRound(null, '');
@@ -13530,7 +13706,7 @@ function makeVote(env) {
       else if (e.why === 'monster') msg = r.mon === me() ? 'EVERY FOX IS DEAD: YOU WIN' : 'THE MONSTER GOT EVERYONE: MONSTER WINS';
       else if (e.why === 'allout') msg = 'EVERYONE WAS KNOCKED OUT: ROUND OVER';
       else if (e.why === 'escaped') msg = (r.mon === me() ? 'THE FOXES RAN ALL 5 GENERATORS AND ESCAPED' : 'ALL 5 GENERATORS ARE RUNNING: THE FOXES ESCAPED, YOU WIN');
-      else if (e.why === 'time') msg = (r.mode === 'mon') ? (r.mon === me() ? 'TIME IS UP: THE FOXES DID NOT ESCAPE, YOU WIN' : 'TIME IS UP: YOU DID NOT ESCAPE, THE MONSTER WINS') : 'TIME IS UP';
+      else if (e.why === 'time') msg = (r.mode === 'mon' || r.mode === 'ai') ? (r.mon === me() && r.mode === 'mon' ? 'TIME IS UP: THE FOXES DID NOT ESCAPE, YOU WIN' : 'TIME IS UP: YOU DID NOT ESCAPE, THE MONSTER WINS') : 'TIME IS UP';
       else msg = 'ROUND OVER';
       let xpMsg = '';
       if (e.why !== 'lost') {                                                // a round played: 75 XP, and 10 for every generator you ran
@@ -13570,7 +13746,7 @@ function makeVote(env) {
       m.qfoot = pos >= 0 ? 'YOUR POSITION: #' + (pos + 1) + ' OF ' + q.length : (ins ? '' : 'STEP INSIDE TO JOIN THE QUEUE');
       if (ph === 'round') m.qsub = 'ROUND IN PROGRESS';
       if (ph === 'map' || ph === 'mode') {
-        const kind = ph, keys = kind === 'map' ? MAPK : ['kill', 'mon'];
+        const kind = ph, keys = kind === 'map' ? MAPK : ['kill', 'ai', 'mon'];
         m.title = kind === 'map' ? 'VOTE THE MAP' : 'VOTE THE MODE';
         m.sub = kind === 'map' ? 'PRESS A BUTTON TO VOTE' : 'MAP: ' + MAPN[S.mapWin];
         m.clock = rem > 0 ? fmt(rem) : '--'; m.urgent = rem > 0 && rem < 6000;
@@ -13584,7 +13760,7 @@ function makeVote(env) {
         m.tLabel = rem > 0 ? (kind === 'map' ? 'MAP VOTE' : 'MODE VOTE') : 'VOTE'; m.tClock = rem > 0 ? fmt(rem) : '--';
         m.slots[1] = { vis: 0 };
         keys.forEach(function (k, i) {
-          const slot = i === 0 ? 0 : 2, t = tallyOf(kind, k), mine = myVote(kind === 'map' ? 0 : 1) === k;
+          const slot = kind === 'map' ? (i === 0 ? 0 : 2) : i, t = tallyOf(kind, k), mine = myVote(kind === 'map' ? 0 : 1) === k;
           const dead = kind === 'mode' && k === 'mon' && !S.can;
           m.slots[slot] = { vis: 1, key: k, title: (kind === 'map' ? MAPN : MODEN)[k], big: t.n, sub: dead ? 'NEEDS 2 PLAYERS' : (mine ? 'YOUR VOTE' : 'PRESS TO VOTE'), warn: dead, hot: mine, chips: t.chips, on: !dead };
         });
@@ -13598,8 +13774,8 @@ function makeVote(env) {
         const r = S && S.round;
         m.title = 'ROUND IN PROGRESS'; m.sub = r ? MAPN[r.map] + '  ·  ' + MODEN[r.mode] : '';
         m.clock = r ? fmt(Math.max(0, (r.el || 0) + (performance.now() - Sat))).replace(/^(\d+)$/, '0:$1') : '--';
-        m.clock = r ? (function () { let s = Math.floor(((r.el || 0) + (performance.now() - Sat)) / 1000); if (r.mode === 'mon') s = Math.max(0, 600 - 60 * (r.g | 0) - s); return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); })() : '--';
-        m.clockSub = r && (r.mode === 'mon') ? 'LEFT' : 'ELAPSED'; m.foot = 'WAIT HERE FOR THE NEXT ROUND'; m.tLabel = 'IN PLAY'; m.tClock = m.clock;
+        m.clock = r ? (function () { let s = Math.floor(((r.el || 0) + (performance.now() - Sat)) / 1000); if (r.mode === 'mon' || r.mode === 'ai') s = Math.max(0, 600 - 60 * (r.g | 0) - s); return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); })() : '--';
+        m.clockSub = r && (r.mode === 'mon' || r.mode === 'ai') ? 'LEFT' : 'ELAPSED'; m.foot = 'WAIT HERE FOR THE NEXT ROUND'; m.tLabel = 'IN PLAY'; m.tClock = m.clock;
         if (r) m.lines = r.ids.slice(0, 5).map(function (id) { return { name: who(id).name + (r.mode === 'mon' && r.mon === id ? '  (MONSTER)' : ''), n: '', frac: 0, win: r.mode === 'mon' && r.mon === id }; });
         m.slots[0] = { vis: 0 }; m.slots[2] = { vis: 0 };
         m.slots[1] = { vis: 1, key: r ? r.map : 'br', title: 'IN PROGRESS', big: r ? r.ids.length : 0, sub: r ? MODEN[r.mode] : '', chips: [], on: false };
@@ -13662,7 +13838,7 @@ function makeVote(env) {
       let l1 = '', l2 = '';
       if (toastQ.t > 0) { toastQ.t -= dt; l1 = toastQ.text; }
       else if (round) {
-        const el = Math.floor((performance.now() - round.t0) / 1000), isM = round.mode === 'mon', rem = Math.max(0, 600 - 60 * genCount() - el), shown = isM ? rem : el, mm = Math.floor(shown / 60) + ':' + ('0' + (shown % 60)).slice(-2) + (isM ? ' LEFT' : '');
+        const el = Math.floor((performance.now() - round.t0) / 1000), isM = round.mode === 'mon' || round.mode === 'ai', rem = Math.max(0, 600 - 60 * genCount() - el), shown = isM ? rem : el, mm = Math.floor(shown / 60) + ':' + ('0' + (shown % 60)).slice(-2) + (isM ? ' LEFT' : '');
         const flash = !isM || ((60 - rem % 60) % 60) < 5;      // 1 MONSTER: 10 minutes minus 1 for every generator; the clock only shows for 5 s each minute
         if (round.mode === 'kill') l1 = 'KILL THE NPCS: ' + (Bots.list.length - Bots.deadCount()) + ' LEFT', l2 = mm;
         else if (round.isMon) { let n = 0; round.ids.forEach(function (id) { if (id === round.mon) return; const inf = MP.Avatars.info(id); if (inf && !(inf.fl & 128)) n++; }); l1 = 'YOU ARE THE MONSTER: ' + n + ' FOX' + (n === 1 ? '' : 'ES') + ' LEFT', l2 = (flash ? mm + '  \u00B7  ' : '') + 'GENERATORS ' + genCount() + ' OF ' + GEN_N; }
@@ -13690,6 +13866,7 @@ function makeVote(env) {
         E.tick();
         const r = E.st.round;
         if (r && round && r.mode === 'kill' && Date.now() - r.t0 > OFFLINE_CAP.kill) E.endRound('time');
+        else if (r && round && r.mode === 'ai') { if (genCount() >= GEN_N) E.endRound('escaped', 0); else if (Date.now() - r.t0 > OFFLINE_CAP.ai - 60000 * genCount()) E.endRound('time', 0); }      // (alone: this page plays the server's part)
         const s = E.changed(); if (s) setSnap(s);
       }
       doorStep(t, dt, playing);
@@ -13722,7 +13899,7 @@ function makeVote(env) {
       }
       // a round in play: have the NPCs all been killed?
       if (round && round.mode === 'kill' && Bots.list.length && Bots.deadCount() >= Bots.list.length) { round.allDeadT = (round.allDeadT || 0) + dt; if (round.allDeadT > 0.8) npcDone(); } else if (round) round.allDeadT = 0;
-      if (round && round.out === false && (round.mode === 'mon') && !round.isMon && Rag.state === 2) round.out = true;
+      if (round && round.out === false && (round.mode === 'mon' || round.mode === 'ai') && !round.isMon && Rag.state === 2) round.out = true;
       if (HALLV) HALLV.show = !playing || ins || door.p > 0.001;
       tvStep();
       genStep(dt, t);
