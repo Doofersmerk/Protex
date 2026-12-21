@@ -160,7 +160,7 @@ function roomInfo(room) {
   return {
     t: 'room', code: room.code, phase: room.phase, host: room.hostId, max: MAX_PLAYERS,
     players: Array.from(room.players.values()).map(function (p) {
-      return { id: p.id, name: p.name, ping: p.ping, color: p.color, slot: p.slot, online: !!p.conn, fur: p.fur || null, bowl: hasBowl(p) || undefined };
+      return { id: p.id, name: p.name, ping: p.ping, color: p.color, slot: p.slot, online: !!p.conn, fur: p.fur || null, bowl: hasBowl(p) || undefined, title: hasTitle(p) || undefined };
     })
   };
 }
@@ -221,6 +221,10 @@ function isAdmin(p) {
 // bowlWanted: the admin asked for it (what the WEAR / TAKE OFF row of his inventory shows); hasBowl: the others see it (a disguised admin does not wear it: the disguise hides every cosmetic)
 function bowlWanted(p) { return !!(p && p.bowl === true && isAdmin(p)); }
 function hasBowl(p) { return bowlWanted(p) && !p.disguised; }
+// the MODERATOR title (a picture above the name of a moderator, i.e. an admin, in the other players' view): same rules as the bowl.
+// titleWanted: the moderator switched it on in his menu; hasTitle: the others see it (a disguised moderator has no title: the disguise is a stranger's name, and the title would give him away)
+function titleWanted(p) { return !!(p && p.title === true && isAdmin(p)); }
+function hasTitle(p) { return titleWanted(p) && !p.disguised; }
 const BANS_FILE = process.env.BANS_FILE || path.join(__dirname, 'bans.json');
 const bans = new Map();                                        // device id -> { name, at, by }: a banned device cannot host, join or quick join (the name stays reserved to it)
 try { const o = JSON.parse(fs.readFileSync(BANS_FILE, 'utf8')); Object.keys(o).forEach(function (k) { if (cleanDev(k) && o[k] && typeof o[k] === 'object') bans.set(k, o[k]); }); } catch (e) { /* no bans file yet */ }
@@ -270,7 +274,7 @@ function addPlayer(room, conn, name, dev) {
 function welcome(p) {
   const adm = isAdmin(p);
   if (adm && !ADMIN_DEVS.length) console.log('ADMIN online:', p.real, 'device', p.dev, '(set ADMIN_DEVS to this to pin the admin menu to this device)');
-  p.conn.send({ t: 'joined', id: p.id, token: p.token, name: p.name, code: p.room.code, color: p.color, slot: p.slot, admin: adm || undefined, dis: p.disguised || undefined, real: p.disguised ? p.real : undefined, bowl: bowlWanted(p) || undefined });
+  p.conn.send({ t: 'joined', id: p.id, token: p.token, name: p.name, code: p.room.code, color: p.color, slot: p.slot, admin: adm || undefined, dis: p.disguised || undefined, real: p.disguised ? p.real : undefined, bowl: bowlWanted(p) || undefined, title: titleWanted(p) || undefined });
   if (p.frozen) p.conn.send({ t: 'freeze', on: true });
   p.conn.send(roomInfo(p.room));
   // everyone's last known state, so a newcomer sees the others at once
@@ -666,6 +670,12 @@ function handle(conn, text) {
         if (typeof m.on !== 'boolean') return;
         if ((p.bowl === true) !== m.on) { p.bowl = m.on; console.log('ADMIN', p.real, m.on ? 'put on' : 'took off', 'the Fish Bowl Helmet'); sendRoom(p.room); }
         conn.send({ t: 'admres', k: 'bowl', ok: true, on: p.bowl === true });
+        return;
+      }
+      if (m.k === 'title') {                                   // { k: 'title', on: true | false }: show the MODERATOR title above his name or hide it (the roster tells everybody else)
+        if (typeof m.on !== 'boolean') return;
+        if ((p.title === true) !== m.on) { p.title = m.on; console.log('ADMIN', p.real, m.on ? 'put on' : 'took off', 'the MODERATOR title'); sendRoom(p.room); }
+        conn.send({ t: 'admres', k: 'title', ok: true, on: p.title === true });
         return;
       }
       if ((m.k !== 'freeze' && m.k !== 'kick' && m.k !== 'ban') || !Number.isInteger(m.id)) return;
