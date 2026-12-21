@@ -218,7 +218,7 @@ function isAdmin(p) {
   return ADMIN_DEVS.length === 0 || ADMIN_DEVS.indexOf(p.dev) >= 0;
 }
 // the Fish Bowl Helmet (an admin-only cosmetic): it is on only while the server says so, and only for somebody who is an admin right now.
-// bowlWanted: the admin asked for it (what his own screen shows on its button); hasBowl: the others see it (a disguised admin does not wear it: the disguise hides every cosmetic)
+// bowlWanted: the admin asked for it (what the WEAR / TAKE OFF row of his inventory shows); hasBowl: the others see it (a disguised admin does not wear it: the disguise hides every cosmetic)
 function bowlWanted(p) { return !!(p && p.bowl === true && isAdmin(p)); }
 function hasBowl(p) { return bowlWanted(p) && !p.disguised; }
 const BANS_FILE = process.env.BANS_FILE || path.join(__dirname, 'bans.json');

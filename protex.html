@@ -4426,16 +4426,22 @@ window.PX_LOAD = (function () {
         x.font = '400 15px ' + FONT_M; x.fillStyle = '#2aa352'; x.fillText(SUBS[term.sub][1], 16, 158);
         x.fillStyle = '#39d46a'; x.font = '400 19px ' + FONT_M;
         if (term.sub === 0) {
-          x.fillText('OWNED : ' + Cosmetics.list.filter(function (it) { return Cosmetics.owned(it.id); }).length, 16, 190);
+          let bowl = false; try { bowl = FishBowl.avail(); } catch (e) { /* (not made yet) */ }                // the Fish Bowl Helmet: one more row, for an admin (the server said so) and nobody else
+          const cnt = Cosmetics.list.filter(function (it) { return Cosmetics.owned(it.id); }).length + (bowl ? 1 : 0), tight = cnt > 2, grid = cnt > 3, tri = cnt > 4;     // (three rows are a little tighter; more than three go in two columns; more than four in three rows)
+          x.fillText('OWNED : ' + cnt, 16, 190);
           let n = 0;
-          const cnt = Cosmetics.list.filter(function (it) { return Cosmetics.owned(it.id); }).length, tight = cnt > 2, grid = cnt > 3;     // (three rows are a little tighter; more than three go in two columns)
+          const row = function (label, on, id, sub) {
+            if (tri) tabBtn(8 + (n % 2) * 252, 199 + Math.floor(n / 2) * 34, 244, 31, label, on, id, 12, sub);
+            else if (grid) tabBtn(8 + (n % 2) * 252, 200 + Math.floor(n / 2) * 49, 244, 44, label, on, id, 12, sub);
+            else tabBtn(8, tight ? 202 + n * 34 : 204 + n * 48, 496, tight ? 29 : 42, label, on, id, 15, sub);
+            n++;
+          };
           Cosmetics.list.forEach(function (it) {
             if (!Cosmetics.owned(it.id)) return;
             const on = Cosmetics.worn(it.id);
-            if (grid) tabBtn(8 + (n % 2) * 252, 200 + Math.floor(n / 2) * 49, 244, 44, it.name + '  ' + (on ? 'TAKE OFF' : 'WEAR'), on, 'wear_' + it.id, 12, it.sub);
-            else tabBtn(8, tight ? 202 + n * 34 : 204 + n * 48, 496, tight ? 29 : 42, it.name + '   ' + (on ? 'TAKE OFF' : 'WEAR'), on, 'wear_' + it.id, 15, it.sub);
-            n++;
+            row(it.name + (grid ? '  ' : '   ') + (on ? 'TAKE OFF' : 'WEAR'), on, 'wear_' + it.id, it.sub);
           });
+          if (bowl) { const on = FishBowl.on(); row('FISH BOWL HELMET' + (grid ? '  ' : '   ') + (FishBowl.busy() ? '...' : on ? 'TAKE OFF' : 'WEAR'), on, 'fishbowl', 'ADMIN ONLY'); }
           if (!n) x.fillText('NOTHING OWNED YET, BUY IN SHOP', 16, 220);
         } else if (term.sub === 2) {
           const mine = Monsters.list.filter(function (it) { return Monsters.owned(it.id); });
@@ -4492,6 +4498,7 @@ window.PX_LOAD = (function () {
       else if (id.indexOf('sub') === 0) term.sub = +id.slice(3) | 0;
       else if (id.indexOf('ssub') === 0) term.ssub = +id.slice(4) | 0;
       else if (id.indexOf('try_') === 0) Cosmetics.tryToggle(id.slice(4));
+      else if (id === 'fishbowl') { try { FishBowl.toggle(); } catch (e) { /* the bowl is optional */ } }
       else if (id.indexOf('wear_') === 0) { const cid = id.slice(5); if (Cosmetics.owned(cid)) Cosmetics.toggle(cid); else if (!Cosmetics.buy(cid)) { term.noFunds = performance.now(); term.noMsg = 'NOT ENOUGH ' + (CUR[missing(cid)] || ['MONEY'])[0]; } }
       else if (id.indexOf('buy_') === 0) { const bid = id.slice(4); if (!buyItem(bid)) { term.noFunds = performance.now(); term.noMsg = 'NOT ENOUGH ' + (CUR[missing(bid)] || ['MONEY'])[0]; } }
       else if (id.indexOf('pick_') === 0) Survivors.select(id.slice(5));
@@ -8632,7 +8639,7 @@ window.PX_LOAD = (function () {
           dirty();
           break;
         case 'left': break;
-        case 'admlist': case 'admres': try { Admin.onNet(m); } catch (err) { /* the admin menu is optional */ } break;
+        case 'admlist': case 'admres': try { if (m.t === 'admres' && m.k === 'bowl') FishBowl.onRes(m); else Admin.onNet(m); } catch (err) { /* the admin menu and the bowl are optional */ } break;
         case 'freeze': try { Admin.setFrozen(m.on === true); } catch (err) { /* ignore */ } break;
         case 'kicked': autoOff = true; leaveLocal(''); setMsg(m.why === 'ban' ? 'YOU WERE BANNED FROM THIS SERVER.' : 'YOU WERE KICKED BY AN ADMIN.', 'err'); break;     // (an admin sent you out: you stay out until you join again yourself)
         case 'vote': case 'round': case 'roundend': case 'gensp': case 'gens': try { Hall.onNet(m); } catch (err) { /* the hall is optional */ } break;
@@ -12791,7 +12798,7 @@ window.PX_LOAD = (function () {
   /* =====================================================================
      THE FISH BOWL HELMET (an ADMIN-ONLY cosmetic)
      A big clear glass bowl round the whole head, a little water in the bottom of it and a small colourful fish that swims round and round in the water. It is NOT in Cosmetics.LIST,
-     so it is in no shop, no inventory and no loadout: the only way to put it on is the FISH BOWL button of the admin menu, which asks the server ({ t: 'adm', k: 'bowl' }). The server agrees
+     so it is in no shop and no ordinary inventory: an admin (and nobody else) gets one extra row in the INVENTORY terminal's COSMETICS tab, WEAR / TAKE OFF, which asks the server ({ t: 'adm', k: 'bowl' }). The server agrees
      only for an admin (the same check as freeze, kick and ban), remembers it and puts "bowl" on that player's entry in the roster. That roster flag is the ONLY thing the other screens draw
      it from (nothing in the pose can switch it on), so a game that is not an admin's cannot make a bowl appear on anybody.
      The bowl is a child of the head (nothing of its own moves: it turns and moves exactly with the head); only the water and the fish keep level. Your own view does not draw it (like every
@@ -12804,7 +12811,7 @@ window.PX_LOAD = (function () {
     const WL = -0.118, OR = 0.147, OY = -0.15, SPIN = 1.5;      // the water level, the radius and the height the fish swims at, and how fast it goes round (radians a second)
     const LIFE = 2.6, G = 9.8;
     const uT = { value: 0 };
-    let mine = false, fails = 0, off = false, built = false;
+    let mine = false, fails = 0, off = false, built = false, busyT = 0;
     const _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _c = new THREE.Vector3(), _p = new THREE.Vector3(), _dq = new THREE.Quaternion(), _z = new THREE.Vector3(0, 0, 1);
     const dummy = new THREE.Object3D();
 
@@ -13032,13 +13039,28 @@ window.PX_LOAD = (function () {
         try { return f.apply(null, arguments); } catch (e) { if (++fails > 5) { off = true; try { if (loc.b) loc.b.root.visible = false; } catch (e2) { /* ignore */ } } }
       };
     }
+    // putting it on and off (the INVENTORY terminal, COSMETICS tab, shows a row for it to an admin and nobody else): the server decides, its answer is what turns it on or off here
+    function avail() { return !!MP.net.admin && MP.inRoom(); }
+    function busy() { return busyT > 0 && performance.now() - busyT < 3000; }
+    function toggle() {
+      if (!avail() || busy()) return false;
+      busyT = performance.now();
+      MP.send({ t: 'adm', k: 'bowl', on: !mine });
+      return true;
+    }
+    function onRes(m) {
+      busyT = 0;
+      if (m && m.ok === true) { mine = m.on === true; try { localStorage.setItem('protex_bowl', mine ? '1' : '0'); } catch (e) { /* storage is optional */ } }
+    }
     return {
       update: guard(update),
       remote: guard(remote),
+      avail: function () { try { return avail(); } catch (e) { return false; } },
+      busy: busy, toggle: toggle, onRes: onRes,
       set: function (on) { mine = !!on; },
       on: function () { return mine; },
       worn: worn,
-      reset: function () { mine = false; if (loc.b) { loc.b.root.visible = false; } loc.shown = false; loc.dead = false; while (events.length) kill(events.pop()); },
+      reset: function () { mine = false; busyT = 0; if (loc.b) { loc.b.root.visible = false; } loc.shown = false; loc.dead = false; while (events.length) kill(events.pop()); },
       pref: function (v) { try { if (v === undefined) return localStorage.getItem('protex_bowl') === '1'; localStorage.setItem('protex_bowl', v ? '1' : '0'); } catch (e) { /* storage is optional */ } return !!v; },
       state: function () { return { mine: mine, shown: loc.shown, dead: loc.dead, shards: events.length, fails: fails, off: off, root: loc.b ? loc.b.root : null }; },
       burst: function (av) { if (av && av.bwl) burst(av.head, av.bwl); },
@@ -15628,15 +15650,14 @@ function makeVote(env) {
   const Admin = (function () {
     const W = 0.7, CW = 560, CH = 806, H = W * CH / CW, D = 0.85;
     const FONT = '"Barlow Condensed", "Arial Narrow", Impact, sans-serif';
-    const ORDER = ['freeze', 'kick', 'ban', 'disguise', 'bowl'];
+    const ORDER = ['freeze', 'kick', 'ban', 'disguise'];
     const ACT = {
       freeze: { name: 'FREEZE', col: '#58b8ff', note: 'THEY CAN NOT MOVE. POKE THEM AGAIN TO LET GO.' },
       kick: { name: 'KICK', col: '#ff9a1c', note: 'SENDS THEM OUT OF THE ROOM. POKE THE NAME TWICE.' },
       ban: { name: 'BAN', col: '#ff3b2a', note: 'THEIR DEVICE CAN NOT JOIN AGAIN. POKE THE NAME TWICE.' },
-      disguise: { name: 'DISGUISE', col: '#c78bff', note: 'A RANDOM NAME, SKIN AND COSMETICS. POKE AGAIN TO CHANGE BACK.' },
-      bowl: { name: 'FISH BOWL', col: '#3ec9d6', note: 'AN ADMIN-ONLY GLASS HELMET WITH A FISH. POKE TO PUT ON OR TAKE OFF.' }
+      disguise: { name: 'DISGUISE', col: '#c78bff', note: 'A RANDOM NAME, SKIN TONE AND COSMETICS. POKE AGAIN TO CHANGE BACK.' }
     };
-    const AB = ORDER.map(function (k, i) { return { k: k, x0: 40, x1: 520, y0: 110 + i * 100, y1: 110 + i * 100 + 90 }; });
+    const AB = ORDER.map(function (k, i) { return { k: k, x0: 40, x1: 520, y0: 118 + i * 118, y1: 118 + i * 118 + 104 }; });
     const ROWS = 8, R0 = 134, RH = 54, RG = 6, ARM_MIN = 0.35, ARM_MAX = 6;
     const PREV = { x0: 40, x1: 270, y0: 620, y1: 670 }, NEXT = { x0: 290, x1: 520, y0: 620, y1: 670 };
     const BACK = { x0: 40, x1: 260, y0: 718, y1: 778 }, CLOSE = { x0: 300, x1: 520, y0: 718, y1: 778 };
@@ -15654,7 +15675,7 @@ function makeVote(env) {
     const mx = function (px) { return (px / CW - 0.5) * W; }, my = function (py) { return (0.5 - py / CH) * H; };
     const pos = new THREE.Vector3(), want = new THREE.Vector3(), dv = new THREE.Vector3();
     let yaw = 0, wantYaw = 0, open = false, following = false, lastFx = 0, lastFz = -1, hover = '', sig = '', cool = 0, wasA = false;
-    let dis = false, disName = '', disBusy = false, disT = 0, bowlBusy = false, bowlT = 0;
+    let dis = false, disName = '', disBusy = false, disT = 0;
     let page = 'act', act = '', list = null, pend = null, force = false, pg = 0, armed = 0, armT = 0, msg = '', msgT = 0, msgOk = true, listT = 0;
     const eng = [null, null];
     function now() { return performance.now() / 1000; }
@@ -15684,15 +15705,15 @@ function makeVote(env) {
       g.fillStyle = 'rgba(255,59,42,0.55)'; g.fillRect(40, 92, CW - 80, 2);
       if (page === 'act') {
         for (let i = 0; i < AB.length; i++) {
-          const b = AB[i], a = ACT[b.k], on = hover === 'a:' + b.k, dg = b.k === 'disguise', bw = b.k === 'bowl', bwOn = bw && FishBowl.on(), lit = on || (dg && dis) || bwOn;
+          const b = AB[i], a = ACT[b.k], on = hover === 'a:' + b.k, dg = b.k === 'disguise', lit = on || (dg && dis);
           rr(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0, 16); g.fillStyle = lit ? a.col : 'rgba(255,255,255,0.05)'; g.fill(); g.lineWidth = 3; g.strokeStyle = a.col; g.stroke();
-          g.fillStyle = lit ? '#0b0d0e' : a.col; g.font = 'bold 46px ' + FONT; g.textAlign = 'left'; g.fillText(a.name, b.x0 + 24, b.y0 + 46);
-          if ((dg && dis) || bwOn) { g.font = 'bold 32px ' + FONT; g.textAlign = 'right'; g.fillText(((dg && disBusy) || (bw && bowlBusy)) ? '...' : 'ON', b.x1 - 24, b.y0 + 44); }
-          g.fillStyle = lit ? '#0b0d0e' : '#a9b0ae'; g.font = '22px ' + FONT; g.textAlign = 'left';
-          g.fillText(dg && dis ? 'YOU ARE ' + String(disName).toUpperCase() + ' NOW. POKE TO CHANGE BACK.' : bwOn ? 'THE BOWL IS ON. POKE TO TAKE IT OFF.' : a.note, b.x0 + 24, b.y0 + 77, b.x1 - b.x0 - 40);
+          g.fillStyle = lit ? '#0b0d0e' : a.col; g.font = 'bold 52px ' + FONT; g.textAlign = 'left'; g.fillText(a.name, b.x0 + 24, b.y0 + 54);
+          if (dg && dis) { g.font = 'bold 34px ' + FONT; g.textAlign = 'right'; g.fillText(disBusy ? '...' : 'ON', b.x1 - 24, b.y0 + 52); }
+          g.fillStyle = lit ? '#0b0d0e' : '#a9b0ae'; g.font = '23px ' + FONT; g.textAlign = 'left';
+          g.fillText(dg && dis ? 'YOU ARE ' + String(disName).toUpperCase() + ' NOW. POKE TO CHANGE BACK.' : a.note, b.x0 + 24, b.y0 + 90, b.x1 - b.x0 - 40);
         }
-        g.fillStyle = '#7d8684'; g.font = '26px ' + FONT; g.textAlign = 'left'; g.fillText('FREEZE, KICK, BAN: THEN POKE A PLAYER.', 40, 634, CW - 80);
-        if (msg && now() - msgT < 8) { g.fillStyle = msgOk ? '#39d46a' : '#ff8a70'; g.font = 'bold 30px ' + FONT; g.fillText(msg, 40, 690, CW - 80); }
+        g.fillStyle = '#7d8684'; g.font = '26px ' + FONT; g.textAlign = 'left'; g.fillText('FREEZE, KICK, BAN: THEN POKE A PLAYER.', 40, 614, CW - 80);
+        if (msg && now() - msgT < 8) { g.fillStyle = msgOk ? '#39d46a' : '#ff8a70'; g.font = 'bold 30px ' + FONT; g.fillText(msg, 40, 680, CW - 80); }
       } else {
         const a = ACT[act];
         g.fillStyle = a.col; g.font = 'bold 46px ' + FONT; g.textAlign = 'right'; g.fillText(a.name, CW - 40, 70);
@@ -15749,7 +15770,6 @@ function makeVote(env) {
       if (target === 'close') { setOpen(false); return; }
       if (page === 'act') {
         if (target === 'a:disguise') { toggleDis(); return; }
-        if (target === 'a:bowl') { toggleBowl(); return; }
         if (target.indexOf('a:') === 0 && ACT[target.slice(2)]) { act = target.slice(2); page = 'list'; pg = 0; armed = 0; list = null; pend = null; sig = ''; ask(); }
         return;
       }
@@ -15777,18 +15797,6 @@ function makeVote(env) {
       disBusy = true; disT = now(); sig = '';
       MP.send({ t: 'adm', k: 'disguise', on: !dis });
     }
-    // FISH BOWL: the server decides (only an admin can wear it); the answer turns it on or off here and is remembered for next time
-    function toggleBowl() {
-      if (bowlBusy && now() - bowlT < 3) return;                                   // (an answer is on its way)
-      bowlBusy = true; bowlT = now(); sig = '';
-      MP.send({ t: 'adm', k: 'bowl', on: !FishBowl.on() });
-    }
-    function onBowl(m) {
-      bowlBusy = false; sig = '';
-      if (!m.ok) { setMsg('COULD NOT DO THAT', false); return; }
-      FishBowl.set(m.on === true); FishBowl.pref(m.on === true);
-      setMsg(m.on ? 'FISH BOWL ON' : 'FISH BOWL OFF', true);
-    }
     function onDisguise(m) {
       disBusy = false; sig = '';
       if (!m.ok) { setMsg('COULD NOT DISGUISE', false); return; }
@@ -15801,7 +15809,6 @@ function makeVote(env) {
     }
     function onNet(m) {
       if (m.t === 'admres' && m.k === 'disguise') { onDisguise(m); return; }
-      if (m.t === 'admres' && m.k === 'bowl') { onBowl(m); return; }
       if (m.t === 'admlist') {
         if (!Array.isArray(m.players)) return;
         if (!force && /^r:/.test(hover)) { pend = m.players; return; }               // a paw is over a name: the names stay where they are
@@ -15900,13 +15907,13 @@ function makeVote(env) {
       }
       hover = hv;
       if (pend && !/^r:/.test(hover)) { onNet({ t: 'admlist', players: pend }); }              // the list that waited for the paw to move off the names
-      const sg = FishBowl.on() + '|' + bowlBusy + '|' + dis + '|' + disBusy + '|' + disName + '|' + page + '|' + act + '|' + hover + '|' + armed + '|' + pg + '|' + (list ? list.map(function (q) { return q.id + q.name + q.on + q.fr; }).join(',') : '-') + '|' + (msg && now() - msgT < 8 ? msg : '');
+      const sg = dis + '|' + disBusy + '|' + disName + '|' + page + '|' + act + '|' + hover + '|' + armed + '|' + pg + '|' + (list ? list.map(function (q) { return q.id + q.name + q.on + q.fr; }).join(',') : '-') + '|' + (msg && now() - msgT < 8 ? msg : '');
       if (sg !== sig) { sig = sg; draw(); }
     }
     return {
       update: update, apply: apply, onNet: onNet, activate: activate, setOpen: setOpen, setFrozen: setFrozen, draw: draw, canvas: cv, mesh: mesh,
       isOpen: function () { return open; }, isFrozen: function () { return frozen; },
-      reset: function () { setOpen(false); setFrozen(false); lookOff(); dis = false; disName = ''; disBusy = false; bowlBusy = false; },
+      reset: function () { setOpen(false); setFrozen(false); lookOff(); dis = false; disName = ''; disBusy = false; },
       syncJoined: syncJoined, isDisguised: function () { return dis; }, disguiseName: function () { return disName; },
       state: function () { return { open: open, page: page, act: act, armed: armed, pg: pg, list: list, msg: msg, hover: hover }; },
       at: function (px, py) { return hit(mx(px), my(py)); },
