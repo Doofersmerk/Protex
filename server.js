@@ -169,8 +169,8 @@ function broadcast(room, obj, exceptId) {
 }
 function sendRoom(room) { broadcast(room, roomInfo(room)); }
 // names are unique across the whole server (not just a room), compared without caring about capitals: there is only ever one Tobxz
-function nameTaken(nm) { const l = String(nm).toLowerCase(); let d = false; rooms.forEach(function (rm) { rm.players.forEach(function (q) { if (q.name.toLowerCase() === l) d = true; }); }); return d; }
-function nameHolder(nm) { const l = String(nm).toLowerCase(); let h = null; rooms.forEach(function (rm) { rm.players.forEach(function (q) { if (q.name.toLowerCase() === l) h = q; }); }); return h; }
+function nameTaken(nm) { return !!nameHolder(nm); }
+function nameHolder(nm) { const l = String(nm).toLowerCase(); let h = null; rooms.forEach(function (rm) { rm.players.forEach(function (q) { if (q.name.toLowerCase() === l || (q.real && q.real.toLowerCase() === l)) h = q; }); }); return h; }      // (a disguised admin holds the name he shows and his own)
 // the player's own old seat (a dropped connection still held for reconnection, or a page that was left open) is given up when the same device comes back under that name
 function freeOwnSeat(held) {
   if (held.conn) { const c = held.conn; held.conn = null; c.player = null; try { c.close(4000); } catch (e) { /* already closed */ } }
@@ -212,7 +212,7 @@ const ADMIN_NAMES = (process.env.ADMIN_NAMES || 'Tobxz').split(',').map(function
 const ADMIN_DEVS = (process.env.ADMIN_DEVS || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean);
 function isAdmin(p) {
   if (!p || !p.dev) return false;
-  const l = String(p.name).toLowerCase();
+  const l = String(p.real || p.name).toLowerCase();                  // (the real name: a disguised admin is still the admin)
   if (ADMIN_NAMES.indexOf(l) < 0 || claimed.get(l) !== p.dev) return false;
   return ADMIN_DEVS.length === 0 || ADMIN_DEVS.indexOf(p.dev) >= 0;
 }
@@ -223,6 +223,14 @@ function saveBans() { try { const o = {}; bans.forEach(function (v, k) { o[k] = 
 function isBanned(dev) { return !!dev && bans.has(dev); }
 const frozenDevs = new Set();                                  // frozen devices stay frozen if the player leaves and comes back (until an admin unfreezes them or the server restarts)
 function findPlayer(id) { let f = null; rooms.forEach(function (rm) { const q = rm.players.get(id); if (q) f = q; }); return f; }
+const DIS_FIRST = ['Pixel', 'Nova', 'Rex', 'Ziggy', 'Milo', 'Juno', 'Echo', 'Atlas', 'Blaze', 'Cinder', 'Dusty', 'Fable', 'Ginger', 'Hazel', 'Indigo', 'Jasper', 'Koda', 'Luna', 'Maple', 'Nimbus', 'Onyx', 'Pepper', 'Quill', 'Rusty', 'Sage', 'Tango', 'Willow', 'Yuki', 'Bandit', 'Clover', 'Ember', 'Fizz', 'Gizmo', 'Mochi', 'Peanut', 'Scout'];
+function disguiseName() {                                      // a believable callsign nobody has or owns
+  for (let i = 0; i < 200; i++) {
+    const nm = DIS_FIRST[Math.floor(Math.random() * DIS_FIRST.length)] + (10 + Math.floor(Math.random() * 90));
+    if (!nameTaken(nm) && !claimed.has(nm.toLowerCase())) return nm;
+  }
+  return '';
+}
 function admList(admin) {                                      // everybody on the server, in every room, except the admin himself
   const a = [];
   rooms.forEach(function (rm) { rm.players.forEach(function (q) { if (q.id !== admin.id && a.length < 120) a.push({ id: q.id, name: q.name, room: rm.code, on: !!q.conn, fr: !!q.frozen }); }); });
@@ -245,7 +253,7 @@ function freeColor(room) {
 
 function addPlayer(room, conn, name, dev) {
   const p = {
-    id: nextId++, name: name, dev: dev || '', frozen: !!(dev && frozenDevs.has(dev)), token: crypto.randomBytes(16).toString('hex'), conn: conn, room: room,
+    id: nextId++, name: name, real: name, disguised: false, dev: dev || '', frozen: !!(dev && frozenDevs.has(dev)), token: crypto.randomBytes(16).toString('hex'), conn: conn, room: room,
     color: freeColor(room), slot: freeSlot(room), ping: 0, joinedAt: Date.now(),
     state: null, stateAt: 0, dirty: false, ghostTimer: null
   };
@@ -256,8 +264,8 @@ function addPlayer(room, conn, name, dev) {
 }
 function welcome(p) {
   const adm = isAdmin(p);
-  if (adm && !ADMIN_DEVS.length) console.log('ADMIN online:', p.name, 'device', p.dev, '(set ADMIN_DEVS to this to pin the admin menu to this device)');
-  p.conn.send({ t: 'joined', id: p.id, token: p.token, name: p.name, code: p.room.code, color: p.color, slot: p.slot, admin: adm || undefined });
+  if (adm && !ADMIN_DEVS.length) console.log('ADMIN online:', p.real, 'device', p.dev, '(set ADMIN_DEVS to this to pin the admin menu to this device)');
+  p.conn.send({ t: 'joined', id: p.id, token: p.token, name: p.name, code: p.room.code, color: p.color, slot: p.slot, admin: adm || undefined, dis: p.disguised || undefined, real: p.disguised ? p.real : undefined });
   if (p.frozen) p.conn.send({ t: 'freeze', on: true });
   p.conn.send(roomInfo(p.room));
   // everyone's last known state, so a newcomer sees the others at once
@@ -632,6 +640,21 @@ function handle(conn, text) {
     case 'adm': {                                              // the admin menu: { k: 'list' } or { k: 'freeze' | 'kick' | 'ban', id } (anybody who is not an admin is ignored)
       if (!p || !isAdmin(p)) return;
       if (m.k === 'list') { conn.send(admList(p)); return; }
+      if (m.k === 'disguise') {                                // { k: 'disguise', on: true | false }: a random callsign for everybody else to see (and the real one back)
+        if (typeof m.on !== 'boolean') return;
+        if (m.on && !p.disguised) {
+          const nm = disguiseName();
+          if (!nm) { conn.send({ t: 'admres', k: 'disguise', ok: false, on: false, name: p.name }); return; }
+          p.name = nm; p.disguised = true;
+          console.log('ADMIN', p.real, 'disguised as', nm);
+        } else if (!m.on && p.disguised) {
+          p.name = p.real; p.disguised = false;
+          console.log('ADMIN', p.real, 'is back');
+        }
+        sendRoom(p.room);
+        conn.send({ t: 'admres', k: 'disguise', ok: true, on: p.disguised, name: p.name });
+        return;
+      }
       if ((m.k !== 'freeze' && m.k !== 'kick' && m.k !== 'ban') || !Number.isInteger(m.id)) return;
       const t = findPlayer(m.id);
       if (!t || t.id === p.id || isAdmin(t)) { conn.send({ t: 'admres', k: m.k, ok: false, name: t ? t.name : '' }); conn.send(admList(p)); return; }
@@ -640,15 +663,15 @@ function handle(conn, text) {
         t.frozen = !t.frozen;
         if (t.dev) { if (t.frozen) frozenDevs.add(t.dev); else frozenDevs.delete(t.dev); }
         if (tc) tc.send({ t: 'freeze', on: t.frozen });
-        console.log('ADMIN', p.name, t.frozen ? 'froze' : 'unfroze', nm, '(room ' + t.room.code + ')');
+        console.log('ADMIN', p.real, t.frozen ? 'froze' : 'unfroze', nm, '(room ' + t.room.code + ')');
         conn.send({ t: 'admres', k: 'freeze', ok: true, name: nm, on: t.frozen });
       } else {
         if (m.k === 'ban') {
           if (!t.dev) { conn.send({ t: 'admres', k: 'ban', ok: false, name: nm }); return; }
-          bans.set(t.dev, { name: nm, at: new Date().toISOString(), by: p.name }); saveBans();
+          bans.set(t.dev, { name: nm, at: new Date().toISOString(), by: p.real }); saveBans();
         }
         if (t.dev) frozenDevs.delete(t.dev);
-        console.log('ADMIN', p.name, m.k === 'ban' ? 'banned' : 'kicked', nm, '(room ' + t.room.code + ')');
+        console.log('ADMIN', p.real, m.k === 'ban' ? 'banned' : 'kicked', nm, '(room ' + t.room.code + ')');
         if (tc) tc.send({ t: 'kicked', why: m.k });
         removePlayer(t, m.k === 'ban' ? 'banned' : 'kicked');
         conn.send({ t: 'admres', k: m.k, ok: true, name: nm });
@@ -663,7 +686,7 @@ function handle(conn, text) {
       const now = Date.now(), mine = (p.reports = (p.reports || []).filter(function (x) { return now - x.at < 3600000; }));
       if (mine.length >= 10 || mine.some(function (x) { return x.id === t.id && now - x.at < 600000; })) return;      // (at most 10 an hour, and the same player once every 10 minutes)
       mine.push({ id: t.id, at: now });
-      addReport({ at: new Date(now).toISOString(), room: p.room.code, by: p.name, byDev: claimed.get(String(p.name).toLowerCase()) || '', reported: t.name, reportedDev: claimed.get(String(t.name).toLowerCase()) || '' });
+      addReport({ at: new Date(now).toISOString(), room: p.room.code, by: p.name, byDev: p.dev || claimed.get(String(p.name).toLowerCase()) || '', reported: t.name, reportedDev: t.dev || claimed.get(String(t.name).toLowerCase()) || '' });
       return;
     }
     case 'host': {

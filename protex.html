@@ -427,7 +427,7 @@ window.PX_LOAD = (function () {
   const Survivors = (function () {
     const LIST = [{ id: 'fox', name: 'FOX', cost: 0, fur: '#d9672a' }, { id: 'cat', name: 'CAT', cost: 1, fur: '#8c7a68' }, { id: 'bear', name: 'BEAR', cost: 1, fur: '#8a5a30' }];            // the fox is always yours; the cat and the bear are bought in the shop (the wallet says if they are yours)
     const own = { fox: true, cat: false, bear: false };
-    let cur = 'fox', mim = null;                                            // mim: the look of the player a wendigo is wearing { cat, bear, css } (null = your own)
+    let cur = 'fox', mim = null, dis = null;                                // dis: the fur levels of an admin's disguise (null = none); mim: the look of the player a wendigo is wearing { cat, bear, css } (null = your own)
     try { const sv = localStorage.getItem('protex_survivor'); if (sv === 'cat' || sv === 'bear') cur = sv; } catch (e) { /* storage is optional */ }
     const subs = [], fsubs = [];
     function find(id) { for (let i = 0; i < LIST.length; i++) if (LIST[i].id === id) return LIST[i]; return null; }
@@ -442,12 +442,13 @@ window.PX_LOAD = (function () {
       current: function () { return cur; },
       isCat: function () { return mim ? mim.cat : cur === 'cat'; },
       isBear: function () { return mim ? !!mim.bear : cur === 'bear'; },
-      fur: function () { return mim ? mim.css : (css(lv[cur]) || find(cur).fur); },
+      fur: function () { return mim ? mim.css : (dis ? css(dis) : (css(lv[cur]) || find(cur).fur)); },
       furOf: function (id) { return find(id).fur; },                       // (the usual coat)
-      cssFor: function (id) { return mim ? mim.css : (css(lv[id]) || find(id).fur); },       // (the coat that survivor wears: the picked colour or the usual one)
+      cssFor: function (id) { return mim ? mim.css : (dis ? css(dis) : (css(lv[id]) || find(id).fur)); },       // (the coat that survivor wears: the picked colour or the usual one)
       cssOf: css,
-      levels: function () { return lv[cur] ? lv[cur].slice() : null; },
-      levelsKey: function () { return lv[cur] ? lv[cur].join('') : ''; },
+      levels: function () { return dis ? dis.slice() : (lv[cur] ? lv[cur].slice() : null); },
+      levelsKey: function () { return dis ? 'd' + dis.join('') : (lv[cur] ? lv[cur].join('') : ''); },
+      disguise: function (a) { dis = valid(a) ? a.slice() : null; fsubs.forEach(function (fn) { fn(); }); },      // the admin menu's DISGUISE: another coat for everybody (it is never saved); null puts your own back
       setLevel: function (ch, v) {
         if (ch < 0 || ch > 2 || !(v >= 1 && v <= 9)) return;
         if (!lv[cur]) { const c = new THREE.Color(find(cur).fur); lv[cur] = [c.r, c.g, c.b].map(function (q) { return Math.max(1, Math.min(9, Math.round(q * 8) + 1)); }); }
@@ -543,6 +544,7 @@ window.PX_LOAD = (function () {
   const Cosmetics = (function () {
     const LIST = [{ id: 'cane', name: 'CANDY CANE', cost: 150, pep: 20, sub: 'EXCLUSIVE' }, { id: 'hat', name: 'TOP HAT', cost: 150 }, { id: 'suit', name: 'BLACK SUIT', cost: 175 }, { id: 'santa', name: 'SANTA HAT', cost: 100, pep: 30, sub: 'EXCLUSIVE' }];
     const EXCL = { hat: 'santa', santa: 'hat' };                                  // two hats cannot be worn together: putting one on takes the other off                // cost in Neurochips; 0 would be free
+    let dis = null;                                                               // { cane, hat, suit, santa }: what an admin's disguise wears (never saved; null = your own)
     let mm = null;                                                                // { cane, hat }: what the player a wendigo is wearing has on (null = your own)
     const worn = {}, bought = {}, tried = {};                                    // tried: on for a look in the mirror only (not owned, not saved, not shown to others)
     let till = null;                                                              // set by the shop: { can(cost), pay(cost, id) } on the wallet
@@ -660,7 +662,8 @@ window.PX_LOAD = (function () {
       price: function (id) { for (let i = 0; i < LIST.length; i++) if (LIST[i].id === id) return LIST[i].cost; return 0; },
       pep: function (id) { for (let i = 0; i < LIST.length; i++) if (LIST[i].id === id) return LIST[i].pep || 0; return 0; },       // Peppermints on top of the Neurochips (for the price plate on the stand)
       owned: function (id) { for (let i = 0; i < LIST.length; i++) if (LIST[i].id === id) return LIST[i].cost === 0 || !!bought[id]; return false; },
-      worn: function (id) { return mm ? !!mm[id] : (!!worn[id] && this.owned(id)); },
+      worn: function (id) { return mm ? !!mm[id] : (dis ? !!dis[id] : (!!worn[id] && this.owned(id))); },
+      disguise: function (o) { dis = o || null; },
       mimic: function (m) { mm = m || null; },
       shown: function (id) { const o = EXCL[id]; return this.trying(id) || (this.worn(id) && !(o && this.trying(o))); },   // what your own avatar wears on this screen (the worn ones and the ones being tried on)
       trying: function (id) { return !!tried[id] && !this.owned(id); },
@@ -8574,7 +8577,8 @@ window.PX_LOAD = (function () {
           break;
         }
         case 'joined':
-          net.id = m.id; net.name = m.name || ''; net.token = m.token; net.code = m.code; net.slot = m.slot; net.color = m.color; net.wantRoom = true; net.tries = 0; net.furSent = undefined; net.admin = m.admin === true;
+          net.id = m.id; net.name = m.real || m.name || ''; net.token = m.token; net.code = m.code; net.slot = m.slot; net.color = m.color; net.wantRoom = true; net.tries = 0; net.furSent = undefined; net.admin = m.admin === true;
+          try { Admin.syncJoined(m.dis === true); } catch (err) { /* the admin menu is optional */ }
           try { Voice.start(); } catch (err) { /* voice is optional */ }
           try { sessionStorage.setItem('protex_token', m.token); } catch (e) { /* ignore */ }
           ui.mode = 'menu'; setMsg('', ''); dirty();
@@ -15336,13 +15340,14 @@ function makeVote(env) {
   const Admin = (function () {
     const W = 0.7, CW = 560, CH = 806, H = W * CH / CW, D = 0.85;
     const FONT = '"Barlow Condensed", "Arial Narrow", Impact, sans-serif';
-    const ORDER = ['freeze', 'kick', 'ban'];
+    const ORDER = ['freeze', 'kick', 'ban', 'disguise'];
     const ACT = {
       freeze: { name: 'FREEZE', col: '#58b8ff', note: 'THEY CAN NOT MOVE. POKE THEM AGAIN TO LET GO.' },
       kick: { name: 'KICK', col: '#ff9a1c', note: 'SENDS THEM OUT OF THE ROOM. POKE THE NAME TWICE.' },
-      ban: { name: 'BAN', col: '#ff3b2a', note: 'THEIR DEVICE CAN NOT JOIN AGAIN. POKE THE NAME TWICE.' }
+      ban: { name: 'BAN', col: '#ff3b2a', note: 'THEIR DEVICE CAN NOT JOIN AGAIN. POKE THE NAME TWICE.' },
+      disguise: { name: 'DISGUISE', col: '#c78bff', note: 'A RANDOM NAME, SKIN TONE AND COSMETICS. POKE AGAIN TO CHANGE BACK.' }
     };
-    const AB = ORDER.map(function (k, i) { return { k: k, x0: 40, x1: 520, y0: 124 + i * 140, y1: 124 + i * 140 + 120 }; });
+    const AB = ORDER.map(function (k, i) { return { k: k, x0: 40, x1: 520, y0: 118 + i * 118, y1: 118 + i * 118 + 104 }; });
     const ROWS = 8, R0 = 134, RH = 54, RG = 6, ARM_MIN = 0.35, ARM_MAX = 6;
     const PREV = { x0: 40, x1: 270, y0: 620, y1: 670 }, NEXT = { x0: 290, x1: 520, y0: 620, y1: 670 };
     const BACK = { x0: 40, x1: 260, y0: 718, y1: 778 }, CLOSE = { x0: 300, x1: 520, y0: 718, y1: 778 };
@@ -15360,6 +15365,7 @@ function makeVote(env) {
     const mx = function (px) { return (px / CW - 0.5) * W; }, my = function (py) { return (0.5 - py / CH) * H; };
     const pos = new THREE.Vector3(), want = new THREE.Vector3(), dv = new THREE.Vector3();
     let yaw = 0, wantYaw = 0, open = false, following = false, lastFx = 0, lastFz = -1, hover = '', sig = '', cool = 0, wasA = false;
+    let dis = false, disName = '', disBusy = false, disT = 0;
     let page = 'act', act = '', list = null, pend = null, force = false, pg = 0, armed = 0, armT = 0, msg = '', msgT = 0, msgOk = true, listT = 0;
     const eng = [null, null];
     function now() { return performance.now() / 1000; }
@@ -15389,13 +15395,14 @@ function makeVote(env) {
       g.fillStyle = 'rgba(255,59,42,0.55)'; g.fillRect(40, 92, CW - 80, 2);
       if (page === 'act') {
         for (let i = 0; i < AB.length; i++) {
-          const b = AB[i], a = ACT[b.k], on = hover === 'a:' + b.k;
-          rr(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0, 16); g.fillStyle = on ? a.col : 'rgba(255,255,255,0.05)'; g.fill(); g.lineWidth = 3; g.strokeStyle = a.col; g.stroke();
-          g.fillStyle = on ? '#0b0d0e' : a.col; g.font = 'bold 58px ' + FONT; g.textAlign = 'left'; g.fillText(a.name, b.x0 + 24, b.y0 + 62);
-          g.fillStyle = on ? '#0b0d0e' : '#a9b0ae'; g.font = '24px ' + FONT; g.fillText(a.note, b.x0 + 24, b.y0 + 100, b.x1 - b.x0 - 40);
+          const b = AB[i], a = ACT[b.k], on = hover === 'a:' + b.k, dg = b.k === 'disguise', lit = on || (dg && dis);
+          rr(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0, 16); g.fillStyle = lit ? a.col : 'rgba(255,255,255,0.05)'; g.fill(); g.lineWidth = 3; g.strokeStyle = a.col; g.stroke();
+          g.fillStyle = lit ? '#0b0d0e' : a.col; g.font = 'bold 52px ' + FONT; g.textAlign = 'left'; g.fillText(a.name, b.x0 + 24, b.y0 + 54);
+          if (dg && dis) { g.font = 'bold 34px ' + FONT; g.textAlign = 'right'; g.fillText(disBusy ? '...' : 'ON', b.x1 - 24, b.y0 + 52); }
+          g.fillStyle = lit ? '#0b0d0e' : '#a9b0ae'; g.font = '23px ' + FONT; g.textAlign = 'left';
+          g.fillText(dg && dis ? 'YOU ARE ' + String(disName).toUpperCase() + ' NOW. POKE TO CHANGE BACK.' : a.note, b.x0 + 24, b.y0 + 90, b.x1 - b.x0 - 40);
         }
-        g.fillStyle = '#7d8684'; g.font = '26px ' + FONT; g.textAlign = 'left'; g.fillText('POKE ONE, THEN POKE A PLAYER.', 40, 590, CW - 80);
-        g.fillText('EVERYBODY ON THE SERVER IS LISTED.', 40, 624, CW - 80);
+        g.fillStyle = '#7d8684'; g.font = '26px ' + FONT; g.textAlign = 'left'; g.fillText('FREEZE, KICK, BAN: THEN POKE A PLAYER.', 40, 614, CW - 80);
         if (msg && now() - msgT < 8) { g.fillStyle = msgOk ? '#39d46a' : '#ff8a70'; g.font = 'bold 30px ' + FONT; g.fillText(msg, 40, 680, CW - 80); }
       } else {
         const a = ACT[act];
@@ -15452,6 +15459,7 @@ function makeVote(env) {
       if (!open) return;
       if (target === 'close') { setOpen(false); return; }
       if (page === 'act') {
+        if (target === 'a:disguise') { toggleDis(); return; }
         if (target.indexOf('a:') === 0 && ACT[target.slice(2)]) { act = target.slice(2); page = 'list'; pg = 0; armed = 0; list = null; pend = null; sig = ''; ask(); }
         return;
       }
@@ -15465,7 +15473,32 @@ function makeVote(env) {
         MP.send({ t: 'adm', k: act, id: q.id }); armed = 0; force = true; sig = '';
       } else if (armed !== q.id) { armed = q.id; armT = t; sig = ''; }               // the first poke (or a poke on somebody else) only marks the name
     }
+    // DISGUISE: the server gives a new name; the coat and the cosmetics are random and only on top of yours (never saved), so the second poke (or leaving) puts everything back
+    function rnd(n) { return Math.floor(Math.random() * n); }
+    function lookOn() {
+      Survivors.disguise([1 + rnd(9), 1 + rnd(9), 1 + rnd(9)]);
+      let o;
+      do { o = { cane: rnd(2) === 1, hat: rnd(2) === 1, suit: rnd(2) === 1, santa: false }; if (!o.hat) o.santa = rnd(2) === 1; } while (!o.cane && !o.hat && !o.suit && !o.santa);
+      Cosmetics.disguise(o);
+    }
+    function lookOff() { Survivors.disguise(null); Cosmetics.disguise(null); }
+    function toggleDis() {
+      if (disBusy && now() - disT < 3) return;                                      // (an answer is on its way)
+      disBusy = true; disT = now(); sig = '';
+      MP.send({ t: 'adm', k: 'disguise', on: !dis });
+    }
+    function onDisguise(m) {
+      disBusy = false; sig = '';
+      if (!m.ok) { setMsg('COULD NOT DISGUISE', false); return; }
+      if (m.on) { if (!dis) lookOn(); dis = true; disName = m.name || ''; setMsg('DISGUISED AS ' + String(disName).toUpperCase(), true); }
+      else { lookOff(); dis = false; disName = ''; setMsg('BACK TO ' + String(m.name || '').toUpperCase(), true); }
+    }
+    function syncJoined(serverDis) {                                                // a seat came back (a new connection, or the page was opened again): both sides must say the same
+      if (serverDis && !dis) MP.send({ t: 'adm', k: 'disguise', on: false });        // the server still has the disguise name, this screen lost the look: back to normal
+      else if (!serverDis && dis) { lookOff(); dis = false; disName = ''; disBusy = false; sig = ''; }
+    }
     function onNet(m) {
+      if (m.t === 'admres' && m.k === 'disguise') { onDisguise(m); return; }
       if (m.t === 'admlist') {
         if (!Array.isArray(m.players)) return;
         if (!force && /^r:/.test(hover)) { pend = m.players; return; }               // a paw is over a name: the names stay where they are
@@ -15564,13 +15597,14 @@ function makeVote(env) {
       }
       hover = hv;
       if (pend && !/^r:/.test(hover)) { onNet({ t: 'admlist', players: pend }); }              // the list that waited for the paw to move off the names
-      const sg = page + '|' + act + '|' + hover + '|' + armed + '|' + pg + '|' + (list ? list.map(function (q) { return q.id + q.name + q.on + q.fr; }).join(',') : '-') + '|' + (msg && now() - msgT < 8 ? msg : '');
+      const sg = dis + '|' + disBusy + '|' + disName + '|' + page + '|' + act + '|' + hover + '|' + armed + '|' + pg + '|' + (list ? list.map(function (q) { return q.id + q.name + q.on + q.fr; }).join(',') : '-') + '|' + (msg && now() - msgT < 8 ? msg : '');
       if (sg !== sig) { sig = sg; draw(); }
     }
     return {
       update: update, apply: apply, onNet: onNet, activate: activate, setOpen: setOpen, setFrozen: setFrozen, draw: draw, canvas: cv, mesh: mesh,
       isOpen: function () { return open; }, isFrozen: function () { return frozen; },
-      reset: function () { setOpen(false); setFrozen(false); },
+      reset: function () { setOpen(false); setFrozen(false); lookOff(); dis = false; disName = ''; disBusy = false; },
+      syncJoined: syncJoined, isDisguised: function () { return dis; }, disguiseName: function () { return disName; },
       state: function () { return { open: open, page: page, act: act, armed: armed, pg: pg, list: list, msg: msg, hover: hover }; },
       at: function (px, py) { return hit(mx(px), my(py)); },
       pushed: function () { return pend; }
