@@ -8476,7 +8476,7 @@ window.PX_LOAD = (function () {
     /* ---------------- the connection ---------------- */
     const net = {
       ws: null, status: 'offline',          // offline | connecting | online | reconnecting
-      id: 0, token: '', code: '', phase: 'lobby', hostId: 0, slot: 0, color: '#d9672a',
+      id: 0, token: '', code: '', phase: 'lobby', hostId: 0, slot: 0, color: '#d9672a', admin: false,
       players: [], max: 8, ping: 0,
       tries: 0, retryAt: 0, wantRoom: false, pending: null, lastPing: 0, serverOk: false
     };
@@ -8554,7 +8554,8 @@ window.PX_LOAD = (function () {
 
     function leaveLocal(why) {
       try { Hall.netLost(); } catch (err) { /* ignore */ }
-      net.wantRoom = false; net.code = ''; net.id = 0; net.token = ''; net.players = []; net.phase = 'lobby'; net.hostId = 0;
+      net.wantRoom = false; net.code = ''; net.id = 0; net.token = ''; net.players = []; net.phase = 'lobby'; net.hostId = 0; net.admin = false;
+      try { Admin.reset(); } catch (err) { /* the admin menu is optional */ }
       try { sessionStorage.removeItem('protex_token'); } catch (e) { /* ignore */ }
       Avatars.clear();
       ui.mode = 'menu'; ui.focus = 'name';
@@ -8573,7 +8574,7 @@ window.PX_LOAD = (function () {
           break;
         }
         case 'joined':
-          net.id = m.id; net.name = m.name || ''; net.token = m.token; net.code = m.code; net.slot = m.slot; net.color = m.color; net.wantRoom = true; net.tries = 0; net.furSent = undefined;
+          net.id = m.id; net.name = m.name || ''; net.token = m.token; net.code = m.code; net.slot = m.slot; net.color = m.color; net.wantRoom = true; net.tries = 0; net.furSent = undefined; net.admin = m.admin === true;
           try { Voice.start(); } catch (err) { /* voice is optional */ }
           try { sessionStorage.setItem('protex_token', m.token); } catch (e) { /* ignore */ }
           ui.mode = 'menu'; setMsg('', ''); dirty();
@@ -8601,6 +8602,9 @@ window.PX_LOAD = (function () {
           dirty();
           break;
         case 'left': break;
+        case 'admlist': case 'admres': try { Admin.onNet(m); } catch (err) { /* the admin menu is optional */ } break;
+        case 'freeze': try { Admin.setFrozen(m.on === true); } catch (err) { /* ignore */ } break;
+        case 'kicked': autoOff = true; leaveLocal(''); setMsg(m.why === 'ban' ? 'YOU WERE BANNED FROM THIS SERVER.' : 'YOU WERE KICKED BY AN ADMIN.', 'err'); break;     // (an admin sent you out: you stay out until you join again yourself)
         case 'vote': case 'round': case 'roundend': case 'gensp': case 'gens': try { Hall.onNet(m); } catch (err) { /* the hall is optional */ } break;
         case 'nb': case 'na': case 'nown': try { Bots.onNet(m); } catch (err) { /* the NPCs are optional */ } break;
         case 'lift': Elevator.netQ.push(m); if (Elevator.netQ.length > 60) Elevator.netQ.shift(); break;   // the server runs the lift; the game applies this on its next frame
@@ -14375,7 +14379,7 @@ function makeVote(env) {
         setTouch(h, false); h.air = (h.air || 0) + dt;
       }
     }
-    if (Hold.active || Rag.state || ShyWind.active()) n = 0;   // restrained, knocked out or screaming its windup: no pushing off things
+    if (Hold.active || Rag.state || ShyWind.active() || Admin.isFrozen()) n = 0;   // restrained, knocked out, screaming its windup or frozen by an admin: no pushing off things
     if (n > 0) {
       if (Elevator.carrying) disp.y = 0;   // riding the lift: the cab carries you up and down, you only walk around inside it
       disp.multiplyScalar(curSpeed() / n);   // the fox moves 20% further per push than the base speed (80% while the ability is on)
@@ -14689,8 +14693,8 @@ function makeVote(env) {
     function move(dt) {
       if (Hold.active) { wv.set(0, 0, 0); ext.set(0, 0, 0); vy = 0; grounded = false; return; }   // restrained: Grab pulls you to the holder's paw
       const k = Mon.k;
-      const dis = (Rag.state || ShyWind.active()) ? 0 : 1;      // knocked out, or the shy guy screaming its windup: no walking or jumping
-      if (ShyWind.active()) { wv.x = 0; wv.z = 0; ext.x = 0; ext.z = 0; }
+      const dis = (Rag.state || ShyWind.active() || Admin.isFrozen()) ? 0 : 1;      // knocked out, the shy guy screaming its windup, or frozen by an admin: no walking or jumping
+      if (ShyWind.active() || Admin.isFrozen()) { wv.x = 0; wv.z = 0; ext.x = 0; ext.z = 0; }
       const fw = ((K.KeyW ? 1 : 0) - (K.KeyS ? 1 : 0)) * dis, sd = ((K.KeyD ? 1 : 0) - (K.KeyA ? 1 : 0)) * dis;
       const sy = Math.sin(yaw), cy = Math.cos(yaw);
       let wx = -sy * fw + cy * sd, wz = -cy * fw - sy * sd;
@@ -15324,6 +15328,254 @@ function makeVote(env) {
     }
     return { update: update, draw: draw, page: function (n) { if (n !== undefined) { page = n ? 1 : 0; sig = ''; draw(); } return page; }, at: function (px, py) { return hit(mx(px), my(py)); }, isOpen: function () { return open; }, setOpen: setOpen, mesh: mesh, pos: pos, yaw: function () { return yaw; }, size: { W: W, H: H, CW: CW, CH: CH }, canvas: cv };
   })();
+  /* ---- the admin menu: ban, kick, freeze ----
+     Only for an admin (the server says who: the player named Tobxz, on the device that owns that name). Press A on the RIGHT controller: a panel floats in front of you, like the settings.
+     Poke FREEZE, KICK or BAN with a paw, and then everybody who is on the server (every room) is listed: poke a name and it is done to them.
+     FREEZE holds that player still until you poke them again. KICK and BAN need two pokes on the same name (the first one only marks it, the paw has to come out and go in again within 6 seconds),
+     so the wrong player is never banned by one slip. A list that changes (somebody joins or leaves) is not swapped in while a paw is over a name. The server checks that you are an admin on every order. */
+  const Admin = (function () {
+    const W = 0.7, CW = 560, CH = 806, H = W * CH / CW, D = 0.85;
+    const FONT = '"Barlow Condensed", "Arial Narrow", Impact, sans-serif';
+    const ORDER = ['freeze', 'kick', 'ban'];
+    const ACT = {
+      freeze: { name: 'FREEZE', col: '#58b8ff', note: 'THEY CAN NOT MOVE. POKE THEM AGAIN TO LET GO.' },
+      kick: { name: 'KICK', col: '#ff9a1c', note: 'SENDS THEM OUT OF THE ROOM. POKE THE NAME TWICE.' },
+      ban: { name: 'BAN', col: '#ff3b2a', note: 'THEIR DEVICE CAN NOT JOIN AGAIN. POKE THE NAME TWICE.' }
+    };
+    const AB = ORDER.map(function (k, i) { return { k: k, x0: 40, x1: 520, y0: 124 + i * 140, y1: 124 + i * 140 + 120 }; });
+    const ROWS = 8, R0 = 134, RH = 54, RG = 6, ARM_MIN = 0.35, ARM_MAX = 6;
+    const PREV = { x0: 40, x1: 270, y0: 620, y1: 670 }, NEXT = { x0: 290, x1: 520, y0: 620, y1: 670 };
+    const BACK = { x0: 40, x1: 260, y0: 718, y1: 778 }, CLOSE = { x0: 300, x1: 520, y0: 718, y1: 778 };
+    const cv = document.createElement('canvas'); cv.width = CW; cv.height = CH;
+    const g = cv.getContext('2d');
+    const tex = new THREE.CanvasTexture(cv);
+    const mat = new THREE.ShaderMaterial({
+      uniforms: { map: { value: tex } }, transparent: true, depthTest: false, depthWrite: false,
+      vertexShader: 'varying vec2 vUv;\nvoid main() {\n  vUv = uv;\n  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);\n}',
+      fragmentShader: 'uniform sampler2D map;\nvarying vec2 vUv;\nvoid main() {\n  gl_FragColor = texture2D(map, vUv);\n}'
+    });
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(W, H), mat);
+    mesh.renderOrder = 998; mesh.frustumCulled = false; mesh.visible = false;
+    rig.add(mesh);
+    const mx = function (px) { return (px / CW - 0.5) * W; }, my = function (py) { return (0.5 - py / CH) * H; };
+    const pos = new THREE.Vector3(), want = new THREE.Vector3(), dv = new THREE.Vector3();
+    let yaw = 0, wantYaw = 0, open = false, following = false, lastFx = 0, lastFz = -1, hover = '', sig = '', cool = 0, wasA = false;
+    let page = 'act', act = '', list = null, pend = null, force = false, pg = 0, armed = 0, armT = 0, msg = '', msgT = 0, msgOk = true, listT = 0;
+    const eng = [null, null];
+    function now() { return performance.now() / 1000; }
+    function rr(x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+    function inb(b, x, y) { return x > mx(b.x0) && x < mx(b.x1) && y < my(b.y0) && y > my(b.y1); }
+    function rowBox(i) { const y0 = R0 + i * (RH + RG); return { x0: 40, x1: 520, y0: y0, y1: y0 + RH }; }
+    function pages() { return list ? Math.max(1, Math.ceil(list.length / ROWS)) : 1; }
+    function rowAt(i) { return list ? list[pg * ROWS + i] || null : null; }
+    function hit(x, y) {
+      if (inb(CLOSE, x, y)) return 'close';
+      if (page === 'act') { for (let i = 0; i < AB.length; i++) if (inb(AB[i], x, y)) return 'a:' + AB[i].k; return ''; }
+      if (inb(BACK, x, y)) return 'back';
+      for (let i = 0; i < ROWS; i++) if (rowAt(i) && inb(rowBox(i), x, y)) return 'r:' + i;
+      if (pages() > 1) { if (pg > 0 && inb(PREV, x, y)) return 'prev'; if (pg < pages() - 1 && inb(NEXT, x, y)) return 'next'; }
+      return '';
+    }
+    function btn(b, label, on, col) {
+      rr(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0, 12); g.fillStyle = on ? col : 'rgba(0,0,0,0)'; g.fill(); g.lineWidth = 3; g.strokeStyle = col; g.stroke();
+      g.fillStyle = on ? '#0b0d0e' : col; g.font = 'bold 36px ' + FONT; g.textAlign = 'center'; g.fillText(label, (b.x0 + b.x1) / 2, b.y0 + 42);
+    }
+    function draw() {
+      g.clearRect(0, 0, CW, CH);
+      rr(6, 6, CW - 12, CH - 12, 20); g.fillStyle = 'rgba(11,13,14,0.95)'; g.fill(); g.lineWidth = 4; g.strokeStyle = '#ff3b2a'; g.stroke();
+      g.textBaseline = 'alphabetic';
+      g.fillStyle = '#ff3b2a'; g.font = 'bold 46px ' + FONT; g.textAlign = 'left'; g.fillText('ADMIN', 40, 70);
+      g.fillStyle = '#7d8684'; g.font = '24px ' + FONT; g.textAlign = 'right'; if (page === 'act') g.fillText('A: CLOSE', CW - 40, 68);
+      g.fillStyle = 'rgba(255,59,42,0.55)'; g.fillRect(40, 92, CW - 80, 2);
+      if (page === 'act') {
+        for (let i = 0; i < AB.length; i++) {
+          const b = AB[i], a = ACT[b.k], on = hover === 'a:' + b.k;
+          rr(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0, 16); g.fillStyle = on ? a.col : 'rgba(255,255,255,0.05)'; g.fill(); g.lineWidth = 3; g.strokeStyle = a.col; g.stroke();
+          g.fillStyle = on ? '#0b0d0e' : a.col; g.font = 'bold 58px ' + FONT; g.textAlign = 'left'; g.fillText(a.name, b.x0 + 24, b.y0 + 62);
+          g.fillStyle = on ? '#0b0d0e' : '#a9b0ae'; g.font = '24px ' + FONT; g.fillText(a.note, b.x0 + 24, b.y0 + 100, b.x1 - b.x0 - 40);
+        }
+        g.fillStyle = '#7d8684'; g.font = '26px ' + FONT; g.textAlign = 'left'; g.fillText('POKE ONE, THEN POKE A PLAYER.', 40, 590, CW - 80);
+        g.fillText('EVERYBODY ON THE SERVER IS LISTED.', 40, 624, CW - 80);
+        if (msg && now() - msgT < 8) { g.fillStyle = msgOk ? '#39d46a' : '#ff8a70'; g.font = 'bold 30px ' + FONT; g.fillText(msg, 40, 680, CW - 80); }
+      } else {
+        const a = ACT[act];
+        g.fillStyle = a.col; g.font = 'bold 46px ' + FONT; g.textAlign = 'right'; g.fillText(a.name, CW - 40, 70);
+        g.fillStyle = '#a9b0ae'; g.font = '26px ' + FONT; g.textAlign = 'left'; g.fillText(act === 'freeze' ? 'POKE A PLAYER (AGAIN TO LET GO)' : 'POKE A PLAYER, THEN POKE THE SAME NAME AGAIN', 40, 122, CW - 80);
+        if (!list) { g.fillStyle = '#7d8684'; g.font = '34px ' + FONT; g.textAlign = 'center'; g.fillText('LOADING...', CW / 2, 300); }
+        else if (!list.length) { g.fillStyle = '#7d8684'; g.font = '34px ' + FONT; g.textAlign = 'center'; g.fillText('NOBODY ELSE IS ON THE SERVER.', CW / 2, 300, CW - 80); }
+        for (let i = 0; i < ROWS; i++) {
+          const q = rowAt(i); if (!q) continue;
+          const b = rowBox(i), on = hover === 'r:' + i, ar = armed === q.id && act !== 'freeze';
+          rr(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0, 10);
+          g.fillStyle = ar ? a.col : (on ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.06)'); g.fill(); g.lineWidth = on || ar ? 3 : 2; g.strokeStyle = on || ar ? a.col : '#363c3e'; g.stroke();
+          g.textAlign = 'left'; g.fillStyle = ar ? '#0b0d0e' : '#e6eae8'; g.font = 'bold 34px ' + FONT; g.fillText(String(q.name).toUpperCase(), b.x0 + 16, b.y0 + 38, ar ? 200 : 230);
+          g.textAlign = 'right';
+          if (ar) { g.fillStyle = '#0b0d0e'; g.font = 'bold 30px ' + FONT; g.fillText('POKE AGAIN: ' + a.name, b.x1 - 14, b.y0 + 37, 250); }
+          else {
+            let tag = ''; if (q.fr) tag = 'FROZEN'; else if (!q.on) tag = 'OFFLINE';
+            if (on && act === 'freeze') tag = q.fr ? 'POKE: UNFREEZE' : 'POKE: FREEZE';
+            g.fillStyle = tag ? (q.fr || on ? ACT.freeze.col : '#7d8684') : '#7d8684'; g.font = (tag ? 'bold 26px ' : '24px ') + FONT;
+            g.fillText((tag ? tag + '   ' : '') + 'ROOM ' + q.room, b.x1 - 14, b.y0 + 36, 270);
+          }
+        }
+        if (pages() > 1) {
+          if (pg > 0) btn(PREV, '< PREV', hover === 'prev', '#e2b51d');
+          if (pg < pages() - 1) btn(NEXT, 'NEXT >', hover === 'next', '#e2b51d');
+          g.fillStyle = '#7d8684'; g.font = '24px ' + FONT; g.textAlign = 'center'; g.fillText((pg + 1) + ' / ' + pages(), CW / 2, 654);
+        }
+        if (msg && now() - msgT < 8) { g.fillStyle = msgOk ? '#39d46a' : '#ff8a70'; g.font = 'bold 30px ' + FONT; g.textAlign = 'left'; g.fillText(msg, 40, 704, CW - 80); }
+        btn(BACK, 'BACK', hover === 'back', '#e2b51d');
+      }
+      btn(CLOSE, 'CLOSE', hover === 'close', '#e2b51d');
+      tex.needsUpdate = true;
+    }
+    function ask() { listT = now(); MP.send({ t: 'adm', k: 'list' }); }
+    function setMsg(t, ok) { msg = t; msgOk = ok; msgT = now(); sig = ''; }
+    function setOpen(on) {
+      on = !!on;
+      if (on === open) return;
+      open = on; following = false; eng[0] = eng[1] = null; hover = ''; cool = 0.4; sig = ''; page = 'act'; act = ''; armed = 0; list = null; pend = null; pg = 0;
+      if (on) { try { VRMenu.setOpen(false); } catch (e) { /* ignore */ } aim(); pos.copy(want); yaw = wantYaw; }
+      else mesh.visible = false;
+    }
+    function aim() {
+      headLocal(headL);
+      const m = camMat().elements;
+      let fx = -m[8], fz = -m[10]; const L = Math.hypot(fx, fz);
+      if (L > 0.35) { fx /= L; fz /= L; lastFx = fx; lastFz = fz; } else { fx = lastFx; fz = lastFz; }
+      want.set(headL.x + fx * D, headL.y - 0.1, headL.z + fz * D);
+      wantYaw = Math.atan2(-fx, -fz);
+    }
+    function angD(a, b) { return Math.atan2(Math.sin(a - b), Math.cos(a - b)); }
+    // what a poke on a target does (the paws and the tests both come here)
+    function activate(target) {
+      if (!open) return;
+      if (target === 'close') { setOpen(false); return; }
+      if (page === 'act') {
+        if (target.indexOf('a:') === 0 && ACT[target.slice(2)]) { act = target.slice(2); page = 'list'; pg = 0; armed = 0; list = null; pend = null; sig = ''; ask(); }
+        return;
+      }
+      if (target === 'back') { page = 'act'; armed = 0; sig = ''; return; }
+      if (target === 'prev' || target === 'next') { pg = Math.max(0, Math.min(pages() - 1, pg + (target === 'next' ? 1 : -1))); armed = 0; sig = ''; return; }
+      if (target.indexOf('r:') !== 0) return;
+      const q = rowAt(+target.slice(2)); if (!q) return;
+      if (act === 'freeze') { MP.send({ t: 'adm', k: 'freeze', id: q.id }); armed = 0; sig = ''; return; }
+      const t = now();
+      if (armed === q.id && t - armT >= ARM_MIN && t - armT <= ARM_MAX) {          // the second poke on the same name
+        MP.send({ t: 'adm', k: act, id: q.id }); armed = 0; force = true; sig = '';
+      } else if (armed !== q.id) { armed = q.id; armT = t; sig = ''; }               // the first poke (or a poke on somebody else) only marks the name
+    }
+    function onNet(m) {
+      if (m.t === 'admlist') {
+        if (!Array.isArray(m.players)) return;
+        if (!force && /^r:/.test(hover)) { pend = m.players; return; }               // a paw is over a name: the names stay where they are
+        force = false; list = m.players; pend = null;
+        if (pg >= pages()) pg = pages() - 1;
+        if (armed && !list.some(function (q) { return q.id === armed; })) armed = 0;
+        sig = '';
+      } else if (m.t === 'admres') {
+        const nm = String(m.name || '').toUpperCase();
+        if (m.ok) setMsg((m.k === 'freeze' ? (m.on ? 'FROZE ' : 'UNFROZE ') : m.k === 'kick' ? 'KICKED ' : 'BANNED ') + nm, true);
+        else setMsg('COULD NOT DO THAT' + (nm ? ' TO ' + nm : ''), false);
+        force = true; armed = 0;
+      }
+    }
+    // being frozen: no pushing off things (see stepVR), the head is held where it was, the view tints blue
+    let frozen = false, fk = 0;
+    const anchor = { on: false, x: 0, z: 0 };
+    const frost = (function () {
+      const c = document.createElement('canvas'); c.width = 256; c.height = 224;
+      const x = c.getContext('2d'), img = x.createImageData(256, 224);
+      for (let py = 0; py < 224; py++) for (let px = 0; px < 256; px++) {
+        const nx = (px + 0.5) / 128 - 1, ny = (py + 0.5) / 112 - 1, r = Math.pow(Math.pow(Math.abs(nx), 4) + Math.pow(Math.abs(ny), 4), 0.25);
+        let a = Math.max(0, Math.min(1, (r - 0.5) / 0.45)); a = a * a * (3 - 2 * a);
+        const o = (py * 256 + px) * 4; img.data[o] = 120; img.data[o + 1] = 205; img.data[o + 2] = 255; img.data[o + 3] = Math.round(30 + a * 205);
+      }
+      x.putImageData(img, 0, 0);
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.3), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, opacity: 0, depthTest: false, depthWrite: false, fog: false }));
+      m.position.set(0, 0, -1.01); m.renderOrder = 998; m.frustumCulled = false; m.visible = false; camera.add(m);
+      const tc = document.createElement('canvas'); tc.width = 512; tc.height = 128;
+      const tx = tc.getContext('2d'); tx.textAlign = 'center'; tx.textBaseline = 'middle'; tx.font = 'bold 84px ' + FONT; tx.fillStyle = '#d8f2ff'; tx.shadowColor = '#2a8cd8'; tx.shadowBlur = 14; tx.fillText('FROZEN', 256, 64);
+      const t = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.125), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(tc), transparent: true, opacity: 0, depthTest: false, depthWrite: false, fog: false }));
+      t.position.set(0, -0.36, -1); t.renderOrder = 999; t.frustumCulled = false; t.visible = false; camera.add(t);
+      return { m: m, t: t };
+    })();
+    function setFrozen(on) {
+      on = !!on; if (on === frozen) return;
+      frozen = on; anchor.on = false;
+      try { hands.forEach(function (h) { Elevator.buzz(h); }); } catch (e) { /* ignore */ }
+    }
+    function apply(dt) {                                         // every frame, after the player moved
+      fk += ((frozen ? 1 : 0) - fk) * Math.min(1, 8 * dt);
+      if (fk < 0.01 && !frozen) { frost.m.visible = frost.t.visible = false; } else { frost.m.visible = frost.t.visible = true; frost.m.material.opacity = fk; frost.t.material.opacity = fk; }
+      if (!frozen || !renderer.xr.isPresenting) { anchor.on = false; return; }
+      headLocal(headL);
+      const hx = rig.position.x + headL.x, hz = rig.position.z + headL.z;
+      if (!anchor.on || Elevator.carrying || Hold.active || Math.hypot(hx - anchor.x, hz - anchor.z) > 2.5) { anchor.on = true; anchor.x = hx; anchor.z = hz; }   // (a lift ride, a hold or a teleport moves the anchor)
+      else { const k = 1 - Math.exp(-30 * dt); rig.position.x += (anchor.x - hx) * k; rig.position.z += (anchor.z - hz) * k; }
+      vel.x = 0; vel.z = 0;
+    }
+    function update(dt, t, on) {
+      const allowed = !!(on && MP.net.admin && MP.inRoom());
+      if (!allowed) { if (open) setOpen(false); wasA = false; return; }
+      let a = false;
+      for (let i = 0; i < hands.length; i++) {
+        const gp = hands[i].side === 'right' && hands[i].src && hands[i].src.gamepad;       // A on the right controller
+        if (gp && gp.buttons && gp.buttons[4] && gp.buttons[4].pressed) a = true;
+      }
+      if (a && !wasA) setOpen(!open);
+      wasA = a;
+      if (!open) return;
+      cool -= dt;
+      if (armed && now() - armT > ARM_MAX) { armed = 0; sig = ''; }                          // a mark that is not followed up goes away
+      if (page === 'list' && now() - listT > 3) ask();
+      aim();
+      if (!eng[0] && !eng[1]) {
+        if (!following && (Math.hypot(pos.x - want.x, pos.z - want.z) > 0.6 || Math.abs(pos.y - want.y) > 0.4 || Math.abs(angD(wantYaw, yaw)) > 1.0)) following = true;
+        if (following) {
+          const f = 1 - Math.exp(-dt * 5);
+          pos.x += (want.x - pos.x) * f; pos.y += (want.y - pos.y) * f; pos.z += (want.z - pos.z) * f;
+          yaw += angD(wantYaw, yaw) * f;
+          if (Math.hypot(pos.x - want.x, pos.z - want.z) < 0.05 && Math.abs(angD(wantYaw, yaw)) < 0.1) following = false;
+        }
+      }
+      mesh.position.copy(pos); mesh.rotation.y = yaw; mesh.visible = true;
+      const c = Math.cos(yaw), sn = Math.sin(yaw);
+      let hv = '';
+      for (let i = 0; i < hands.length && i < 2; i++) {
+        const h = hands[i];
+        if (!h.mesh.visible) { eng[i] = null; continue; }
+        dv.copy(h.mesh.position).sub(pos);
+        const x = dv.x * c - dv.z * sn, y = dv.y, z = dv.x * sn + dv.z * c;
+        if (eng[i]) {
+          if (z > 0.16 || z < -0.3) eng[i] = null;               // the paw has to come out before it can poke again
+          else hv = eng[i];
+        } else {
+          const target = hit(x, y);
+          if (target && z < 0.2 && z > -0.3) { if (!hv) hv = target; }
+          if (target && z < 0.05 && z > -0.14 && cool <= 0) {
+            Elevator.buzz(h);
+            eng[i] = target; hv = target;
+            cool = 0.25;
+            activate(target);
+            if (!open) return;
+          }
+        }
+      }
+      hover = hv;
+      if (pend && !/^r:/.test(hover)) { onNet({ t: 'admlist', players: pend }); }              // the list that waited for the paw to move off the names
+      const sg = page + '|' + act + '|' + hover + '|' + armed + '|' + pg + '|' + (list ? list.map(function (q) { return q.id + q.name + q.on + q.fr; }).join(',') : '-') + '|' + (msg && now() - msgT < 8 ? msg : '');
+      if (sg !== sig) { sig = sg; draw(); }
+    }
+    return {
+      update: update, apply: apply, onNet: onNet, activate: activate, setOpen: setOpen, setFrozen: setFrozen, draw: draw, canvas: cv, mesh: mesh,
+      isOpen: function () { return open; }, isFrozen: function () { return frozen; },
+      reset: function () { setOpen(false); setFrozen(false); },
+      state: function () { return { open: open, page: page, act: act, armed: armed, pg: pg, list: list, msg: msg, hover: hover }; },
+      at: function (px, py) { return hit(mx(px), my(py)); },
+      pushed: function () { return pend; }
+    };
+  })();
   $('deskResume').addEventListener('click', function () { DeskMode.resume(); });
   $('deskQuit').addEventListener('click', function () { DeskMode.stop(); });
 
@@ -15548,7 +15800,7 @@ function makeVote(env) {
     (function walk(o) { let lit = false; o.traverse(function (q) { if (q.isLight) lit = true; }); if (!lit) LOBBYSIDE.push(o); else o.children.forEach(walk); })(g);
   });
   // test hook: only with ?debug in the address
-  try { if (/[?&]debug\b/.test(location.search)) window.__protex = { Perm: Perm, setAb: function (a, b) { abilityT = a; abilityCool = b; }, Survivors: Survivors, Monsters: Monsters, Stalker: Stalker, Phantom: Phantom, MedkitBling: MedkitBling, StillPing: StillPing, Hunter: Hunter, Cosmetics: Cosmetics, CaneBling: CaneBling, Hall: Hall, HatBling: HatBling, Quests: Quests, Possess: Possess, Escape: Escape, Hold: Hold, AiMon: AiMon, hands: hands, stats: function () { return { flash: shyFlash, glow: abilityGlow, spd: spdM(), thr: thrM(), pun: punM(), arm: armM(), reach: reach, rageT: rageT, rageCool: rageCool, dur: rageDur(), speed: curSpeed(), grav: gravM(), rm: rageM(), cool: rageCoolT() }; }, ShySeen: ShySeen, ShyWind: ShyWind, Ambience: Ambience, ShyLook: ShyLook, shyHeadG: shyHeadG, shyBodyG: shyBodyG, abilityTick: abilityTick, Hunter: Hunter, Wendigo: Wendigo, wdgHeadG: wdgHeadG, wdgBodyG: wdgBodyG, LOBBYSIDE: LOBBYSIDE, HALLV: HALLV, HALLDOOR: HALLDOOR, makeVote: makeVote, Limp: Limp, Rage: { t: function () { return rageT; }, cool: function () { return rageCool; }, m: rageM, set: function (a, b) { rageT = a; rageCool = b; } }, renderer: renderer, FoxLook: FoxLook, MP: MP, hands: hands, rig: rig, camera: camera, scene: scene, THREE: THREE, headL: headL, Desk: Desk, DeskMode: DeskMode, Mon: Mon, Elevator: Elevator, Backrooms: Backrooms, overlay: abilityOverlay, Grab: Grab, Bots: Bots, Hold: Hold, Rag: Rag, Punch: Punch, Prefs: Prefs, Grade: Grade, fog: fog, Ambience: Ambience, Steps: Steps, Gore: Gore, Rip: Rip, Carry: Carry, Headlight: Headlight, Lamp: Lamp, synth: { thud: synthThud, thump: synthThump, shriek: synthShriek, gore: synthGore, scream: synthScream }, VRMenu: VRMenu, Settings: Settings, LIFT: LIFT, BR_Y: BR_Y, BR_OX: BR_OX, Poolrooms: Poolrooms, goBR: function () { const E = Elevator; E.at = 'br'; E.dest = 'br'; E.state = 'idle'; E.ox = BR_OX; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'br' ? 1 : 0; rig.position.set(LIFT.back + 1.4 + BR_OX, 0, LIFT.z); vel.set(0, 0, 0); Backrooms.enter(); }, leaveBR: function () { const E = Elevator; Backrooms.leave(); E.at = 'lobby'; E.dest = 'lobby'; E.state = 'idle'; E.ox = 0; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'lobby' ? 1 : 0; rig.position.set(LIFT.back + 1.4, 0, LIFT.z); vel.set(0, 0, 0); }, solids: solids, ab: function () { return [abilityT, abilityCool]; } }; } catch (e) { /* ignore */ }
+  try { if (/[?&]debug\b/.test(location.search)) window.__protex = { Perm: Perm, setAb: function (a, b) { abilityT = a; abilityCool = b; }, Survivors: Survivors, Monsters: Monsters, Stalker: Stalker, Phantom: Phantom, MedkitBling: MedkitBling, StillPing: StillPing, Hunter: Hunter, Cosmetics: Cosmetics, CaneBling: CaneBling, Hall: Hall, HatBling: HatBling, Quests: Quests, Possess: Possess, Escape: Escape, Hold: Hold, AiMon: AiMon, hands: hands, stats: function () { return { flash: shyFlash, glow: abilityGlow, spd: spdM(), thr: thrM(), pun: punM(), arm: armM(), reach: reach, rageT: rageT, rageCool: rageCool, dur: rageDur(), speed: curSpeed(), grav: gravM(), rm: rageM(), cool: rageCoolT() }; }, ShySeen: ShySeen, ShyWind: ShyWind, Ambience: Ambience, ShyLook: ShyLook, shyHeadG: shyHeadG, shyBodyG: shyBodyG, abilityTick: abilityTick, Hunter: Hunter, Wendigo: Wendigo, wdgHeadG: wdgHeadG, wdgBodyG: wdgBodyG, LOBBYSIDE: LOBBYSIDE, HALLV: HALLV, HALLDOOR: HALLDOOR, makeVote: makeVote, Limp: Limp, Rage: { t: function () { return rageT; }, cool: function () { return rageCool; }, m: rageM, set: function (a, b) { rageT = a; rageCool = b; } }, renderer: renderer, FoxLook: FoxLook, MP: MP, hands: hands, rig: rig, camera: camera, scene: scene, THREE: THREE, headL: headL, Desk: Desk, DeskMode: DeskMode, Mon: Mon, Elevator: Elevator, Backrooms: Backrooms, overlay: abilityOverlay, Grab: Grab, Bots: Bots, Hold: Hold, Rag: Rag, Punch: Punch, Prefs: Prefs, Grade: Grade, fog: fog, Ambience: Ambience, Steps: Steps, Gore: Gore, Rip: Rip, Carry: Carry, Headlight: Headlight, Lamp: Lamp, synth: { thud: synthThud, thump: synthThump, shriek: synthShriek, gore: synthGore, scream: synthScream }, VRMenu: VRMenu, Admin: Admin, Settings: Settings, LIFT: LIFT, BR_Y: BR_Y, BR_OX: BR_OX, Poolrooms: Poolrooms, goBR: function () { const E = Elevator; E.at = 'br'; E.dest = 'br'; E.state = 'idle'; E.ox = BR_OX; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'br' ? 1 : 0; rig.position.set(LIFT.back + 1.4 + BR_OX, 0, LIFT.z); vel.set(0, 0, 0); Backrooms.enter(); }, leaveBR: function () { const E = Elevator; Backrooms.leave(); E.at = 'lobby'; E.dest = 'lobby'; E.state = 'idle'; E.ox = 0; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'lobby' ? 1 : 0; rig.position.set(LIFT.back + 1.4, 0, LIFT.z); vel.set(0, 0, 0); }, solids: solids, ab: function () { return [abilityT, abilityCool]; } }; } catch (e) { /* ignore */ }
   renderer.setAnimationLoop(function (now) {
     const dt = last ? Math.min((now - last) / 1000, 1 / 30) : 1 / 60;
     last = now;
@@ -15581,8 +15833,10 @@ function makeVote(env) {
       Rip.update(dt, t);
       if (presenting) stepVR(dt); else DeskMode.step(dt, t);
       VRMenu.update(dt, t, presenting);
+      Admin.update(dt, t, presenting);
       Headlight.update(dt, presenting);
       Grab.apply(dt);
+      Admin.apply(dt);
       Carry.update(dt);
       CaneBling.update(dt);
       HatBling.update();

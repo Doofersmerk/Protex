@@ -203,6 +203,33 @@ function addReport(r) {                                         // player report
 }
 function err(conn, code, msg) { conn.send({ t: 'err', code: code, msg: msg }); }
 
+/* ------------------------------------------------------------------ ADMINS: ban, kick and freeze
+   Only the players named in ADMIN_NAMES (Tobxz) can use them, and only when this device is the one that owns that name (names are reserved for the first device that used them),
+   so nobody else can get the menu by typing the name while the real Tobxz has been here. Every admin message is checked here again: the game only shows the menu to an admin, it decides nothing.
+   Set ADMIN_DEVS (comma-separated device ids, written to the log when an admin joins) to also pin the menu to those devices: on a host whose disk is wiped on restart, names.json is wiped too
+   and the first device to type "Tobxz" after that would own the name. */
+const ADMIN_NAMES = (process.env.ADMIN_NAMES || 'Tobxz').split(',').map(function (s) { return s.trim().toLowerCase(); }).filter(Boolean);
+const ADMIN_DEVS = (process.env.ADMIN_DEVS || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+function isAdmin(p) {
+  if (!p || !p.dev) return false;
+  const l = String(p.name).toLowerCase();
+  if (ADMIN_NAMES.indexOf(l) < 0 || claimed.get(l) !== p.dev) return false;
+  return ADMIN_DEVS.length === 0 || ADMIN_DEVS.indexOf(p.dev) >= 0;
+}
+const BANS_FILE = process.env.BANS_FILE || path.join(__dirname, 'bans.json');
+const bans = new Map();                                        // device id -> { name, at, by }: a banned device cannot host, join or quick join (the name stays reserved to it)
+try { const o = JSON.parse(fs.readFileSync(BANS_FILE, 'utf8')); Object.keys(o).forEach(function (k) { if (cleanDev(k) && o[k] && typeof o[k] === 'object') bans.set(k, o[k]); }); } catch (e) { /* no bans file yet */ }
+function saveBans() { try { const o = {}; bans.forEach(function (v, k) { o[k] = v; }); fs.writeFileSync(BANS_FILE, JSON.stringify(o)); } catch (e) { console.log('bans file not saved:', e.message); } }
+function isBanned(dev) { return !!dev && bans.has(dev); }
+const frozenDevs = new Set();                                  // frozen devices stay frozen if the player leaves and comes back (until an admin unfreezes them or the server restarts)
+function findPlayer(id) { let f = null; rooms.forEach(function (rm) { const q = rm.players.get(id); if (q) f = q; }); return f; }
+function admList(admin) {                                      // everybody on the server, in every room, except the admin himself
+  const a = [];
+  rooms.forEach(function (rm) { rm.players.forEach(function (q) { if (q.id !== admin.id && a.length < 120) a.push({ id: q.id, name: q.name, room: rm.code, on: !!q.conn, fr: !!q.frozen }); }); });
+  a.sort(function (x, y) { const l = x.name.toLowerCase(), r = y.name.toLowerCase(); return l < r ? -1 : l > r ? 1 : x.id - y.id; });
+  return { t: 'admlist', players: a };
+}
+
 function freeSlot(room) {
   const used = new Set();
   room.players.forEach(function (p) { used.add(p.slot); });
@@ -216,9 +243,9 @@ function freeColor(room) {
   return COLORS[room.players.size % COLORS.length];
 }
 
-function addPlayer(room, conn, name) {
+function addPlayer(room, conn, name, dev) {
   const p = {
-    id: nextId++, name: name, token: crypto.randomBytes(16).toString('hex'), conn: conn, room: room,
+    id: nextId++, name: name, dev: dev || '', frozen: !!(dev && frozenDevs.has(dev)), token: crypto.randomBytes(16).toString('hex'), conn: conn, room: room,
     color: freeColor(room), slot: freeSlot(room), ping: 0, joinedAt: Date.now(),
     state: null, stateAt: 0, dirty: false, ghostTimer: null
   };
@@ -228,7 +255,10 @@ function addPlayer(room, conn, name) {
   return p;
 }
 function welcome(p) {
-  p.conn.send({ t: 'joined', id: p.id, token: p.token, name: p.name, code: p.room.code, color: p.color, slot: p.slot });
+  const adm = isAdmin(p);
+  if (adm && !ADMIN_DEVS.length) console.log('ADMIN online:', p.name, 'device', p.dev, '(set ADMIN_DEVS to this to pin the admin menu to this device)');
+  p.conn.send({ t: 'joined', id: p.id, token: p.token, name: p.name, code: p.room.code, color: p.color, slot: p.slot, admin: adm || undefined });
+  if (p.frozen) p.conn.send({ t: 'freeze', on: true });
   p.conn.send(roomInfo(p.room));
   // everyone's last known state, so a newcomer sees the others at once
   const all = {};
@@ -599,6 +629,33 @@ function handle(conn, text) {
       p.fur = f; sendRoom(p.room);
       return;
     }
+    case 'adm': {                                              // the admin menu: { k: 'list' } or { k: 'freeze' | 'kick' | 'ban', id } (anybody who is not an admin is ignored)
+      if (!p || !isAdmin(p)) return;
+      if (m.k === 'list') { conn.send(admList(p)); return; }
+      if ((m.k !== 'freeze' && m.k !== 'kick' && m.k !== 'ban') || !Number.isInteger(m.id)) return;
+      const t = findPlayer(m.id);
+      if (!t || t.id === p.id || isAdmin(t)) { conn.send({ t: 'admres', k: m.k, ok: false, name: t ? t.name : '' }); conn.send(admList(p)); return; }
+      const nm = t.name, tc = t.conn;
+      if (m.k === 'freeze') {                                  // a second freeze lets them go again
+        t.frozen = !t.frozen;
+        if (t.dev) { if (t.frozen) frozenDevs.add(t.dev); else frozenDevs.delete(t.dev); }
+        if (tc) tc.send({ t: 'freeze', on: t.frozen });
+        console.log('ADMIN', p.name, t.frozen ? 'froze' : 'unfroze', nm, '(room ' + t.room.code + ')');
+        conn.send({ t: 'admres', k: 'freeze', ok: true, name: nm, on: t.frozen });
+      } else {
+        if (m.k === 'ban') {
+          if (!t.dev) { conn.send({ t: 'admres', k: 'ban', ok: false, name: nm }); return; }
+          bans.set(t.dev, { name: nm, at: new Date().toISOString(), by: p.name }); saveBans();
+        }
+        if (t.dev) frozenDevs.delete(t.dev);
+        console.log('ADMIN', p.name, m.k === 'ban' ? 'banned' : 'kicked', nm, '(room ' + t.room.code + ')');
+        if (tc) tc.send({ t: 'kicked', why: m.k });
+        removePlayer(t, m.k === 'ban' ? 'banned' : 'kicked');
+        conn.send({ t: 'admres', k: m.k, ok: true, name: nm });
+      }
+      conn.send(admList(p));
+      return;
+    }
     case 'report': {                                           // a player reported another one from the shop's leaderboard: it is written to the log and to reports.json
       if (!p || !p.room) return;
       const t = p.room.players.get(m.id | 0);
@@ -613,7 +670,9 @@ function handle(conn, text) {
       if (p) return err(conn, 'ALREADY_IN_ROOM', 'Leave your current room first.');
       const name = cleanName(m.name);
       if (!name) return err(conn, 'BAD_NAME', 'Pick a name (letters, numbers, space, - or _).');
-      const dev = cleanDev(m.dev), blk = nameBlock(name, dev);
+      const dev = cleanDev(m.dev);
+      if (isBanned(dev)) return err(conn, 'BANNED', 'You are banned from this server.');
+      const blk = nameBlock(name, dev);
       if (blk) return err(conn, 'NAME_TAKEN', blk);
       if (rooms.size >= MAX_ROOMS) return err(conn, 'SERVER_FULL', 'The server is full. Try again later.');
       const code = makeCode();
@@ -622,7 +681,7 @@ function handle(conn, text) {
       room.vote = voteNew(room);
       rooms.set(code, room);
       claimName(name, dev);
-      const np = addPlayer(room, conn, name);
+      const np = addPlayer(room, conn, name, dev);
       room.hostId = np.id;
       welcome(np);
       return;
@@ -630,6 +689,7 @@ function handle(conn, text) {
     case 'quick': {                                            // QUICK JOIN: the room with the most people in it that still has space; a new room when nobody is here
       if (p) return err(conn, 'ALREADY_IN_ROOM', 'Leave your current room first.');
       const typed = cleanName(m.name), dev = cleanDev(m.dev);
+      if (isBanned(dev)) return err(conn, 'BANNED', 'You are banned from this server.');
       let name = typed;
       if (typed) { const blk = nameBlock(typed, dev); if (blk) return err(conn, 'NAME_TAKEN', blk); claimName(typed, dev); }
       else {                                                   // no name typed: a free Fox name (not reserved)
@@ -652,7 +712,7 @@ function handle(conn, text) {
         rooms.set(code, room);
         fresh = true;
       }
-      const np = addPlayer(room, conn, name);
+      const np = addPlayer(room, conn, name, dev);
       if (fresh) room.hostId = np.id;
       welcome(np);
       if (!fresh) { broadcast(room, { t: 'ev', k: 'join', name: np.name }, np.id); sendRoom(room); }
@@ -666,11 +726,13 @@ function handle(conn, text) {
       const room = rooms.get(code);
       if (!room) return err(conn, 'ROOM_NOT_FOUND', 'No room with code ' + (code || '????') + '.');
       if (room.players.size >= MAX_PLAYERS) return err(conn, 'ROOM_FULL', 'That room is full.');
-      const dev = cleanDev(m.dev), blk = nameBlock(name, dev);
+      const dev = cleanDev(m.dev);
+      if (isBanned(dev)) return err(conn, 'BANNED', 'You are banned from this server.');
+      const blk = nameBlock(name, dev);
       if (blk) return err(conn, 'NAME_TAKEN', blk);
       if (rooms.get(code) !== room) return err(conn, 'ROOM_NOT_FOUND', 'No room with code ' + code + '.');     // (giving up the player's own old seat can have closed an empty room)
       claimName(name, dev);
-      const np = addPlayer(room, conn, name);
+      const np = addPlayer(room, conn, name, dev);
       welcome(np);
       broadcast(room, { t: 'ev', k: 'join', name: np.name }, np.id);
       sendRoom(room);
