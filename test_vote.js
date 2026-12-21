@@ -170,6 +170,23 @@ function client(name) {
   ok(!sh || sh.mode !== 'shape', 'a vote for the removed SHAPESHIFTER mode does not start a round');
   for (const c of [A, B, C]) c.send({ t: 'vote', k: 'mode', v: 'kill' }); await sleep(900);
   ok(A.last('round') && A.last('round').mode === 'kill', 'the vote still works afterwards (KILL THE NPCS starts)');
+  // ---- the DARK FOREST is the third map: it can be voted for and it wins a round like the other two
+  A.send({ t: 'out' }); B.send({ t: 'out' }); C.send({ t: 'out' }); await sleep(1500); A.clear();
+  A.at(0, 1.2, -15, 0); B.at(1, 1.2, -16, 0); C.at(2, 1.2, -15.5, 0); await sleep(500);
+  A.send({ t: 'vote', k: 'map', v: 'forest' }); await sleep(300);
+  ok(A.last('vote').v[ida] && A.last('vote').v[ida][0] === 'forest', 'a vote for the forest is counted');
+  B.send({ t: 'vote', k: 'map', v: 'forest' }); C.send({ t: 'vote', k: 'map', v: 'br' }); await sleep(300);
+  A.send({ t: 'vote', k: 'map', v: 'nowhere' }); await sleep(300);
+  ok(A.last('vote').v[ida][0] === 'forest', 'a vote for a map that does not exist is refused (the old vote stays)');
+  await sleep(12500);
+  ok(A.last('vote').mapWin === 'forest', 'the forest wins the map vote with two votes against one (' + A.last('vote').ph + ' ' + A.last('vote').mapWin + ')');
+  if (A.last('vote').ph !== 'round') { for (const c of [A, B, C]) c.send({ t: 'vote', k: 'mode', v: 'kill' }); await sleep(900); }     // (the mode votes of the last round may still stand: then it starts at once)
+  const fr = A.last('round');
+  ok(fr && fr.map === 'forest' && fr.mode === 'kill' && fr.ids.length === 3, 'a KILL THE NPCS round starts on the forest (' + (fr && fr.map) + ' ' + (fr && fr.mode) + ')');
+  B.clear(); A.at(-250, 1.2, 0, 0); B.at(-248, 1.2, 1, 0); C.at(-246, 1.2, 2, 0); await sleep(600);
+  const sn = B.last('snap');
+  ok(sn && sn.p[ida] && Math.abs(sn.p[ida][0] + 250) < 0.01 && Math.abs(sn.p[ida][2]) < 0.01, 'a player standing in the forest (x = -250, the far west) is relayed where he really is (not clamped)');
+  ok(!A.last('roundend'), 'the round goes on while they walk about in the forest');
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
   srv.kill(); try { require('fs').unlinkSync(NAMES); } catch (e) { /* none */ }
   process.exit(fail ? 1 : 0);
