@@ -8014,17 +8014,19 @@ window.PX_LOAD = (function () {
       if (mirror) m.scale.x = -1;                                          // (built as a left hand: the right one is mirrored)
       return m;
     }
+    const ARM_UP = 0.32, ARM_LO = 0.28, PAW_L = 0.13;                    // the upper arm, the forearm and how far the toes reach past the wrist (m)
     function makeArm(fur, kind) {
-      // what flew off: the rest of the arm (the torn end is the group's origin, the arm hangs down its own -y)
+      // what flew off: the torn end is the group's origin and the upper arm hangs down its own -y; the forearm and paw are a child group hinged at the elbow (they swing when the arm is thrown)
       const g = new THREE.Group();
       const skin = fur.clone(); skin.color.multiplyScalar(FoxLook.PAW_K); skin.emissive.multiplyScalar(FoxLook.PAW_K);
-      const up = hlimb(fur); up.scale.set(0.058, 0.32, 0.058); up.position.y = -0.16; up.rotation.x = Math.PI; g.add(up);   // (flipped: thick at the torn end) the whole upper arm
-      const lo = hlimb(fur); lo.scale.set(0.05, 0.28, 0.05); lo.position.y = -0.46; lo.rotation.x = Math.PI; g.add(lo);
-      const el = hball(0.05, fur); el.position.y = -0.32; g.add(el);
-      const wr = hball(0.04, skin); wr.position.y = -0.6; g.add(wr);
+      const up = hlimb(fur); up.scale.set(0.058, ARM_UP, 0.058); up.position.y = -ARM_UP / 2; up.rotation.x = Math.PI; g.add(up);   // (flipped: thick at the torn end) the whole upper arm
+      const fore = new THREE.Group(); fore.position.y = -ARM_UP; g.add(fore); g.userData.fore = fore;
+      const lo = hlimb(fur); lo.scale.set(0.05, ARM_LO, 0.05); lo.position.y = -ARM_LO / 2; lo.rotation.x = Math.PI; fore.add(lo);
+      const el = hball(0.05, fur); fore.add(el);
+      const wr = hball(0.04, skin); wr.position.y = -ARM_LO; fore.add(wr);
       const paw = pawFor(skin, kind === 2);
-      if (paw) { paw.position.y = -0.66; g.add(paw); }
-      else { const pb = ball(0.058, skin); pb.scale.set(0.058 * 0.85, 0.058 * 1.25, 0.058); pb.position.y = -0.63; g.add(pb); }
+      if (paw) { paw.position.y = -ARM_LO - 0.06; fore.add(paw); }
+      else { const pb = ball(0.058, skin); pb.scale.set(0.058 * 0.85, 0.058 * 1.25, 0.058); pb.position.y = -ARM_LO - 0.03; fore.add(pb); }
       const cut = hball(0.056, fleshMat); cut.scale.y *= 0.55; g.add(cut);
       const sm = hball(0.05, bloodMat); sm.scale.set(0.055, 0.12, 0.055); sm.position.set(0, -0.06, 0.012); g.add(sm);
       tendons(g, 0, 0.01, 0, 1, 4);
@@ -8141,6 +8143,96 @@ window.PX_LOAD = (function () {
       parts.push(part);
       trimParts();
     }
+
+    /* ---- a torn-off arm as a ragdoll (like a thrown body's limp arms): three points (the torn end S, the elbow E, the wrist W) that move by themselves (verlet), two bones that keep their
+       length, an elbow that bends but does not fold up, and collisions for the torn end, the elbow, the wrist, the middle of each bone and the tips of the toes. Whatever touches something loses
+       some speed (it bounces a little, slides and stops), and when it has been still for a moment it stays where it lies. The mesh follows the points: the group is the upper arm, g.userData.fore
+       the forearm and paw. A piece in a paw is straight again (hold) and starts a new fall when it is let go (freePart). ---- */
+    const CFIX = 1 / 72, C_E = 0.25, C_MIN = 0.36;
+    const cA = new V3(), cB = new V3(), cC = new V3(), cD = new V3(), cN = new V3(), cV = new V3(), cQ = new THREE.Quaternion(), cQ2 = new THREE.Quaternion();
+    const SAMP = [[0, 0, 0, 0.055], [0, 1, 0.5, 0.05], [1, 1, 0, 0.05], [1, 2, 0.5, 0.045], [2, 2, 0, 0.045], [2, -1, 0, 0.04]];     // [point a, point b, where between them, radius]; b -1: the toe tips, past the wrist along the forearm
+    function chainInit(p) {
+      const g = p.g, c = { P: [new V3(), new V3(), new V3()], Q: [new V3(), new V3(), new V3()], acc: 0, still: 0, touch: false, speed: 9, t: 0, splat: 0, dU: new V3(), dF: new V3(), qU: new THREE.Quaternion(), qF: new THREE.Quaternion() };
+      const fore = g.userData.fore;
+      cA.set(0, -1, 0).applyQuaternion(g.quaternion);
+      cQ.copy(g.quaternion); if (fore) cQ.multiply(fore.quaternion);
+      cB.set(0, -1, 0).applyQuaternion(cQ);
+      c.P[0].copy(g.position); c.P[1].copy(g.position).addScaledVector(cA, ARM_UP); c.P[2].copy(c.P[1]).addScaledVector(cB, ARM_LO);
+      cC.copy(c.P[0]).add(c.P[2]).multiplyScalar(0.5);                          // (it spins round its middle)
+      for (let i = 0; i < 3; i++) {                                              // the speed of each point: the piece's own speed and its spin
+        cD.copy(c.P[i]).sub(cC); cV.copy(p.w).cross(cD).add(p.v);
+        c.Q[i].copy(c.P[i]).addScaledVector(cV, -CFIX);
+      }
+      c.dU.copy(cA); c.dF.copy(cB); c.qU.copy(g.quaternion); c.qF.copy(cQ);
+      p.ch = c;
+    }
+    function chainSub(p, c) {
+      const P = c.P, Q = c.Q, gy = 9.8 * CFIX * CFIX;
+      for (let i = 0; i < 3; i++) { cV.copy(P[i]).sub(Q[i]).multiplyScalar(0.9985); Q[i].copy(P[i]); P[i].add(cV); P[i].y -= gy; }
+      for (let it = 0; it < 5; it++) {
+        cA.copy(P[1]).sub(P[0]); let l = cA.length() || 1e-6; cA.multiplyScalar((l - ARM_UP) / l * 0.5); P[0].add(cA); P[1].sub(cA);
+        cA.copy(P[2]).sub(P[1]); l = cA.length() || 1e-6; cA.multiplyScalar((l - ARM_LO) / l * 0.5); P[1].add(cA); P[2].sub(cA);
+        cA.copy(P[2]).sub(P[0]); l = cA.length() || 1e-6; if (l < C_MIN) { cA.multiplyScalar((C_MIN - l) / l * 0.3); P[2].add(cA); P[0].sub(cA); }          // the elbow bends but does not fold shut
+      }
+      c.touch = false;
+      cB.copy(P[2]).sub(P[1]).normalize();
+      for (let k = 0; k < SAMP.length; k++) {
+        const sm = SAMP[k], a = sm[0], b = sm[1], t = sm[2];
+        if (b < 0) cC.copy(P[a]).addScaledVector(cB, PAW_L); else cC.copy(P[a]).lerp(P[b], t);
+        if (!pushOut(cC, sm[3], cD)) continue;
+        c.touch = true;
+        const l = cD.length() || 1; cN.copy(cD).multiplyScalar(1 / l);
+        let hit = 0;
+        for (let o = 0; o < 2; o++) {
+          const i = o === 0 ? a : b; if (i < 0 || (o === 1 && b === a)) continue;
+          P[i].add(cD);
+          cV.copy(P[i]).sub(Q[i]); const vn = cV.dot(cN);                       // (per step) into the surface: it bounces a little; along it: it slows
+          if (vn < 0) { cV.addScaledVector(cN, -(1 + C_E) * vn); if (-vn > hit) hit = -vn; }
+          if (cN.y > 0.3) { cV.x *= 0.9; cV.z *= 0.9; } else cV.multiplyScalar(0.96);                // (on the floor it slides and slows; against a wall it loses a little of everything)
+          Q[i].copy(P[i]).sub(cV);
+        }
+        if (hit * 72 > 1.0 && c.t - c.splat > 0.15) {                               // a hard knock: a smear and a few drops
+          c.splat = c.t;
+          splat(cC.x - cN.x * sm[3], cC.y - cN.y * sm[3], cC.z - cN.z * sm[3], cN.x, cN.y, cN.z, 0.3 + 0.1 * R());
+          spray(cC, cN, 9, 2.2, 0.8, 0.6);
+        }
+      }
+      for (let it = 0; it < 3; it++) {                                              // the last word: the bones are exactly as long as they are (the drawn arm is rigid), so it never comes apart at a joint
+        cA.copy(P[1]).sub(P[0]); let l = cA.length() || 1e-6; cA.multiplyScalar((l - ARM_UP) / l * 0.5); P[0].add(cA); P[1].sub(cA);
+        cA.copy(P[2]).sub(P[1]); l = cA.length() || 1e-6; cA.multiplyScalar((l - ARM_LO) / l * 0.5); P[1].add(cA); P[2].sub(cA);
+      }
+      cA.copy(P[1]).sub(P[0]); let l1 = cA.length() || 1e-6; P[1].copy(P[0]).addScaledVector(cA, ARM_UP / l1);
+      cA.copy(P[2]).sub(P[1]); l1 = cA.length() || 1e-6; P[2].copy(P[1]).addScaledVector(cA, ARM_LO / l1);
+    }
+    function chainPose(p) {
+      const c = p.ch, g = p.g, P = c.P;
+      cA.copy(P[1]).sub(P[0]).normalize(); cB.copy(P[2]).sub(P[1]).normalize();
+      cQ.setFromUnitVectors(c.dU, cA); c.qU.premultiply(cQ).normalize(); c.dU.copy(cA);          // (turned the shortest way from where it was, so it never snaps round its own axis)
+      cQ.setFromUnitVectors(c.dF, cB); c.qF.premultiply(cQ).normalize(); c.dF.copy(cB);
+      g.position.copy(P[0]); g.quaternion.copy(c.qU);
+      const fore = g.userData.fore;
+      if (fore) fore.quaternion.copy(cQ2.copy(c.qU).invert()).multiply(c.qF);
+    }
+    function armStep(p, dt) {
+      const g = p.g;
+      if (!p.ch) chainInit(p);
+      const c = p.ch;
+      if (p.rest >= 2) return;                                                         // lying still
+      c.acc = Math.min(c.acc + dt, CFIX * 5); c.t += dt;
+      while (c.acc >= CFIX) { c.acc -= CFIX; chainSub(p, c); }
+      chainPose(p);
+      const P = c.P, Q = c.Q;
+      c.speed = Math.max(P[0].distanceTo(Q[0]), P[1].distanceTo(Q[1]), P[2].distanceTo(Q[2])) / CFIX;
+      p.v.copy(P[0]).sub(Q[0]).multiplyScalar(1 / CFIX);
+      if (c.touch && c.speed < 0.25) c.still += dt; else if (!c.touch || c.speed > 0.6) c.still = 0;
+      if (c.touch) p.ground += dt; else p.ground = 0;
+      if (c.still > 0.5 || p.ground > 7) { p.rest = 2; p.v.set(0, 0, 0); p.w.set(0, 0, 0); return; }
+      p.emit += dt * Math.min(60, 12 + c.speed * 8);                                     // blood trailing from the torn end while it moves
+      while (p.emit >= 1) {
+        p.emit -= 1;
+        drop(P[0].x, P[0].y, P[0].z, p.v.x * 0.25 + (R() - 0.5) * 0.8, p.v.y * 0.1 + R() * 0.6, p.v.z * 0.25 + (R() - 0.5) * 0.8, 1.4 + R(), 0.7 + 0.6 * R());
+      }
+    }
     function partStep(dt) {
       for (let i = parts.length - 1; i >= 0; i--) {
         const p = parts[i], g = p.g;
@@ -8148,6 +8240,7 @@ window.PX_LOAD = (function () {
         p.age += dt;
         if (p.age > 46) { p.gone = true; root.remove(g); parts.splice(i, 1); continue; }
         if (p.age > 42) { const k = (46 - p.age) / 4; g.scale.setScalar(Math.max(0.01, k)); }
+        if (p.kind !== 3) { armStep(p, dt); continue; }                                    // an arm is a ragdoll: shoulder end, elbow and wrist fall, bounce, slide and flop on whatever is under them
         if (p.kind === 3 && g.userData.spine && (p.rest < 1 || (p.sf = (p.sf || 0) + dt) < 2.5)) spineStep(g, dt);          // the spine swings and settles (then it is left alone)
         if (p.rest >= 1) {                                                                // lying still: an arm settles flat
           if (p.kind === 3 && p.rest < 2) { p.rest += dt * 2; tv.set(0, -0.075, 0.085).normalize().applyQuaternion(g.quaternion); tv.y = 0; if (tv.lengthSq() < 1e-4) tv.set(1, 0, 0); tv.normalize(); tn.set(0, -0.075, 0.085).normalize(); tq.setFromUnitVectors(tn, tv); g.quaternion.slerp(tq, Math.min(1, dt * 7)); }
@@ -8190,7 +8283,7 @@ window.PX_LOAD = (function () {
 
     /* ---- severed pieces you can pick up (see Carry) ---- */
     const pa = new V3(), pb = new V3(), pq = new V3(), carD = new V3();
-    function ends(p, a, b) { a.copy(p.g.position); if (p.kind === 3) b.copy(a); else b.set(0, -FAR, 0).applyQuaternion(p.g.quaternion).add(a); }
+    function ends(p, a, b) { a.copy(p.g.position); if (p.kind === 3) b.copy(a); else if (p.ch) b.copy(p.ch.P[2]); else b.set(0, -FAR, 0).applyQuaternion(p.g.quaternion).add(a); }
     function segU(a, b, x, y, z) {                                       // where along a-b (0..1) the point nearest to (x, y, z) is
       const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, l2 = dx * dx + dy * dy + dz * dz;
       if (l2 < 1e-8) return 0;
@@ -8202,6 +8295,13 @@ window.PX_LOAD = (function () {
       for (let i = 0; i < parts.length; i++) {
         const p = parts[i]; if (p.held) continue;
         ends(p, pa, pb);
+        if (p.ch && p.kind !== 3) {                                       // (a bent arm: the torn end to the elbow, then the elbow to the wrist)
+          const E = p.ch.P[1], FK = ARM_UP / (ARM_UP + ARM_LO);
+          const u1 = segU(pa, E, x, y, z), d1 = Math.hypot(x - (pa.x + (E.x - pa.x) * u1), y - (pa.y + (E.y - pa.y) * u1), z - (pa.z + (E.z - pa.z) * u1)) - 0.05;
+          const u2 = segU(E, pb, x, y, z), d2 = Math.hypot(x - (E.x + (pb.x - E.x) * u2), y - (E.y + (pb.y - E.y) * u2), z - (E.z + (pb.z - E.z) * u2)) - 0.05;
+          if (d1 < bd || d2 < bd) { if (d1 <= d2) { bd = d1; bu = u1 * FK; } else { bd = d2; bu = FK + u2 * (1 - FK); } best = p; }
+          continue;
+        }
         const u = segU(pa, pb, x, y, z);
         const d = Math.hypot(x - (pa.x + (pb.x - pa.x) * u), y - (pa.y + (pb.y - pa.y) * u), z - (pa.z + (pb.z - pa.z) * u)) - (p.kind === 3 ? 0.11 : 0.05);
         if (d < bd) { bd = d; best = p; bu = u; }
@@ -8216,7 +8316,8 @@ window.PX_LOAD = (function () {
         ends(p, pa, pb);
         for (let s = 0; s <= 4; s++) {
           const u = s / 4;
-          pq.set(pa.x + (pb.x - pa.x) * u, pa.y + (pb.y - pa.y) * u, pa.z + (pb.z - pa.z) * u);
+          if (p.ch && p.kind !== 3) { const E = p.ch.P[1], FK = ARM_UP / (ARM_UP + ARM_LO); if (u <= FK) { const w = u / FK; pq.set(pa.x + (E.x - pa.x) * w, pa.y + (E.y - pa.y) * w, pa.z + (E.z - pa.z) * w); } else { const w = (u - FK) / (1 - FK); pq.set(E.x + (pb.x - E.x) * w, E.y + (pb.y - E.y) * w, E.z + (pb.z - E.z) * w); } }
+          else pq.set(pa.x + (pb.x - pa.x) * u, pa.y + (pb.y - pa.y) * u, pa.z + (pb.z - pa.z) * u);
           const t = (pq.x - o.x) * d.x + (pq.y - o.y) * d.y + (pq.z - o.z) * d.z;
           if (t < 0.05 || t > bt) continue;
           const dist = Math.hypot(o.x + d.x * t - pq.x, o.y + d.y * t - pq.y, o.z + d.z * t - pq.z) - (p.kind === 3 ? 0.11 : 0.05);
@@ -8225,8 +8326,8 @@ window.PX_LOAD = (function () {
       }
       return best ? { part: best, t: bt } : null;
     }
-    function holdPart(p) { p.sf = 0; p.held = 1; p.age = 0; p.rest = 0; p.ground = 0; p.emit = 0; p.v.set(0, 0, 0); p.w.set(0, 0, 0); }
-    function freePart(p, vx, vy, vz) { p.sf = 0; p.held = 0; p.age = Math.min(p.age, 20); p.rest = 0; p.ground = 0; p.v.set(vx, vy, vz); p.w.set((R() - 0.5) * 12, (R() - 0.5) * 12, (R() - 0.5) * 12); }
+    function holdPart(p) { p.sf = 0; p.held = 1; p.age = 0; p.rest = 0; p.ground = 0; p.emit = 0; p.v.set(0, 0, 0); p.w.set(0, 0, 0); p.ch = null; }
+    function freePart(p, vx, vy, vz) { p.sf = 0; p.held = 0; p.age = Math.min(p.age, 20); p.rest = 0; p.ground = 0; p.ch = null; p.v.set(vx, vy, vz); p.w.set((R() - 0.5) * 12, (R() - 0.5) * 12, (R() - 0.5) * 12); }
     // a piece that fell out of someone's paw somewhere else (we only saw it dropped or thrown)
     function spawnPart(kind, pos, quat, vx, vy, vz, css) {
       const g = makePart(kind, css);
@@ -8253,6 +8354,7 @@ window.PX_LOAD = (function () {
       if (kind === 3) tv.set(0, -0.075, 0.085).normalize(); else tv.set(0, flip ? 1 : -1, 0);          // (a head: the spine points down)
       tq.setFromUnitVectors(tv, tn);
       g.quaternion.slerp(tq, Math.min(1, 12 * dt));
+      if (ud.fore) ud.fore.quaternion.slerp(tq2.identity(), Math.min(1, 10 * dt));              // (a bent forearm straightens in the paw)
       if (kind === 3) tv.set(0, 0.075, -0.085); else tv.set(0, flip ? -FAR : 0, 0);        // the point it is held by (a head by its crown, the spine hanging below)
       tv.applyQuaternion(g.quaternion);
       g.position.set(px - tv.x, py - tv.y, pz - tv.z);
@@ -16243,7 +16345,7 @@ function makeVote(env) {
     (function walk(o) { let lit = false; o.traverse(function (q) { if (q.isLight) lit = true; }); if (!lit) LOBBYSIDE.push(o); else o.children.forEach(walk); })(g);
   });
   // test hook: only with ?debug in the address
-  try { if (/[?&]debug\b/.test(location.search)) window.__protex = { Perm: Perm, setAb: function (a, b) { abilityT = a; abilityCool = b; }, Survivors: Survivors, Monsters: Monsters, Stalker: Stalker, Phantom: Phantom, MedkitBling: MedkitBling, StillPing: StillPing, Hunter: Hunter, Cosmetics: Cosmetics, CaneBling: CaneBling, Hall: Hall, HatBling: HatBling, Quests: Quests, Possess: Possess, Escape: Escape, Hold: Hold, AiMon: AiMon, hands: hands, stats: function () { return { flash: shyFlash, glow: abilityGlow, spd: spdM(), thr: thrM(), pun: punM(), arm: armM(), reach: reach, rageT: rageT, rageCool: rageCool, dur: rageDur(), speed: curSpeed(), grav: gravM(), rm: rageM(), cool: rageCoolT() }; }, ShySeen: ShySeen, ShyWind: ShyWind, Ambience: Ambience, ShyLook: ShyLook, shyHeadG: shyHeadG, shyBodyG: shyBodyG, abilityTick: abilityTick, Hunter: Hunter, Wendigo: Wendigo, wdgHeadG: wdgHeadG, wdgBodyG: wdgBodyG, LOBBYSIDE: LOBBYSIDE, HALLV: HALLV, HALLDOOR: HALLDOOR, makeVote: makeVote, Limp: Limp, Rage: { t: function () { return rageT; }, cool: function () { return rageCool; }, m: rageM, set: function (a, b) { rageT = a; rageCool = b; } }, renderer: renderer, FoxLook: FoxLook, MP: MP, hands: hands, rig: rig, camera: camera, scene: scene, THREE: THREE, headL: headL, Desk: Desk, DeskMode: DeskMode, Mon: Mon, Elevator: Elevator, Backrooms: Backrooms, overlay: abilityOverlay, Grab: Grab, Bots: Bots, Hold: Hold, Rag: Rag, Punch: Punch, Prefs: Prefs, Grade: Grade, fog: fog, Ambience: Ambience, Steps: Steps, Gore: Gore, Rip: Rip, Carry: Carry, Headlight: Headlight, Lamp: Lamp, synth: { thud: synthThud, thump: synthThump, shriek: synthShriek, gore: synthGore, scream: synthScream, glass: synthGlass }, VRMenu: VRMenu, Admin: Admin, FishBowl: FishBowl, ModTitle: ModTitle, headG: headG, Settings: Settings, LIFT: LIFT, BR_Y: BR_Y, BR_OX: BR_OX, Poolrooms: Poolrooms, goBR: function () { const E = Elevator; E.at = 'br'; E.dest = 'br'; E.state = 'idle'; E.ox = BR_OX; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'br' ? 1 : 0; rig.position.set(LIFT.back + 1.4 + BR_OX, 0, LIFT.z); vel.set(0, 0, 0); Backrooms.enter(); }, leaveBR: function () { const E = Elevator; Backrooms.leave(); E.at = 'lobby'; E.dest = 'lobby'; E.state = 'idle'; E.ox = 0; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'lobby' ? 1 : 0; rig.position.set(LIFT.back + 1.4, 0, LIFT.z); vel.set(0, 0, 0); }, solids: solids, ab: function () { return [abilityT, abilityCool]; } }; } catch (e) { /* ignore */ }
+  try { if (/[?&]debug\b/.test(location.search)) window.__protex = { Perm: Perm, setAb: function (a, b) { abilityT = a; abilityCool = b; }, Survivors: Survivors, Monsters: Monsters, Stalker: Stalker, Phantom: Phantom, MedkitBling: MedkitBling, StillPing: StillPing, Hunter: Hunter, Cosmetics: Cosmetics, CaneBling: CaneBling, Hall: Hall, HatBling: HatBling, Quests: Quests, Possess: Possess, Escape: Escape, Hold: Hold, AiMon: AiMon, hands: hands, stats: function () { return { flash: shyFlash, glow: abilityGlow, spd: spdM(), thr: thrM(), pun: punM(), arm: armM(), reach: reach, rageT: rageT, rageCool: rageCool, dur: rageDur(), speed: curSpeed(), grav: gravM(), rm: rageM(), cool: rageCoolT() }; }, ShySeen: ShySeen, ShyWind: ShyWind, Ambience: Ambience, ShyLook: ShyLook, shyHeadG: shyHeadG, shyBodyG: shyBodyG, abilityTick: abilityTick, Hunter: Hunter, Wendigo: Wendigo, wdgHeadG: wdgHeadG, wdgBodyG: wdgBodyG, LOBBYSIDE: LOBBYSIDE, HALLV: HALLV, HALLDOOR: HALLDOOR, makeVote: makeVote, Limp: Limp, Rage: { t: function () { return rageT; }, cool: function () { return rageCool; }, m: rageM, set: function (a, b) { rageT = a; rageCool = b; } }, renderer: renderer, FoxLook: FoxLook, MP: MP, hands: hands, rig: rig, camera: camera, scene: scene, THREE: THREE, headL: headL, Desk: Desk, DeskMode: DeskMode, Mon: Mon, Elevator: Elevator, Backrooms: Backrooms, overlay: abilityOverlay, Grab: Grab, Bots: Bots, Hold: Hold, Rag: Rag, Punch: Punch, Prefs: Prefs, Grade: Grade, fog: fog, Ambience: Ambience, Steps: Steps, Gore: Gore, Rip: Rip, Carry: Carry, Headlight: Headlight, Lamp: Lamp, synth: { thud: synthThud, thump: synthThump, shriek: synthShriek, gore: synthGore, scream: synthScream, glass: synthGlass }, VRMenu: VRMenu, Admin: Admin, FishBowl: FishBowl, ModTitle: ModTitle, pushOut: pushOut, headG: headG, Settings: Settings, LIFT: LIFT, BR_Y: BR_Y, BR_OX: BR_OX, Poolrooms: Poolrooms, goBR: function () { const E = Elevator; E.at = 'br'; E.dest = 'br'; E.state = 'idle'; E.ox = BR_OX; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'br' ? 1 : 0; rig.position.set(LIFT.back + 1.4 + BR_OX, 0, LIFT.z); vel.set(0, 0, 0); Backrooms.enter(); }, leaveBR: function () { const E = Elevator; Backrooms.leave(); E.at = 'lobby'; E.dest = 'lobby'; E.state = 'idle'; E.ox = 0; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'lobby' ? 1 : 0; rig.position.set(LIFT.back + 1.4, 0, LIFT.z); vel.set(0, 0, 0); }, solids: solids, ab: function () { return [abilityT, abilityCool]; } }; } catch (e) { /* ignore */ }
   renderer.setAnimationLoop(function (now) {
     const dt = last ? Math.min((now - last) / 1000, 1 / 30) : 1 / 60;
     last = now;
