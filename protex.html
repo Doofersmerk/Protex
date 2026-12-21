@@ -4367,13 +4367,13 @@ window.PX_LOAD = (function () {
       x.fillStyle = '#04110a'; x.fillRect(0, 0, w, h);
       term.regions = [];
       x.textBaseline = 'middle';
-      const tabBtn = function (x0, y0, bw, bh, label, on, id, size, sub) {        // sub: a small line under the label (EXCLUSIVE)
+      const tabBtn = function (x0, y0, bw, bh, label, on, id, size, sub, subCol) {        // sub: a small line under the label (EXCLUSIVE); subCol: its colours [normal, on a lit button] (yellow if not given)
         const hot = term.flash === id && performance.now() - term.flashAt < 220;
         x.fillStyle = hot ? '#d8ffe4' : (on ? '#39d46a' : '#06200f'); x.fillRect(x0, y0, bw, bh);
         x.strokeStyle = '#39d46a'; x.lineWidth = 2; x.strokeRect(x0 + 1, y0 + 1, bw - 2, bh - 2);
         x.fillStyle = (on || hot) ? '#04110a' : '#39d46a'; x.font = '700 ' + size + 'px ' + FONT_M; x.textAlign = 'center';
         x.fillText(label, x0 + bw / 2, sub ? y0 + bh * 0.37 : y0 + bh / 2 + 1);
-        if (sub) { x.fillStyle = (on || hot) ? '#4a3a00' : '#e0b52a'; x.font = '700 ' + (bh < 34 ? 9 : 11) + 'px ' + FONT_M; x.fillText(sub, x0 + bw / 2, y0 + bh * 0.8); }
+        if (sub) { x.fillStyle = (on || hot) ? (subCol ? subCol[1] : '#4a3a00') : (subCol ? subCol[0] : '#e0b52a'); x.font = '700 ' + (bh < 34 ? 9 : 11) + 'px ' + FONT_M; x.fillText(sub, x0 + bw / 2, y0 + bh * 0.8); }
         term.regions.push({ id: id, x: x0, y: y0, w: bw, h: bh });
       };
       tabBtn(8, 8, 244, 42, 'SHOP', term.tab === 0, 'tab0', 20);
@@ -4426,14 +4426,14 @@ window.PX_LOAD = (function () {
         x.font = '400 15px ' + FONT_M; x.fillStyle = '#2aa352'; x.fillText(SUBS[term.sub][1], 16, 158);
         x.fillStyle = '#39d46a'; x.font = '400 19px ' + FONT_M;
         if (term.sub === 0) {
-          let bowl = false; try { bowl = FishBowl.avail(); } catch (e) { /* (not made yet) */ }                // the Fish Bowl Helmet: one more row, for an admin (the server said so) and nobody else
+          let bowl = false; try { bowl = FishBowl.avail(); } catch (e) { /* (not made yet) */ }                // the Fish Bowl Helmet: one more row, for a moderator (an admin: the server said so) and nobody else; its small line is blue
           const cnt = Cosmetics.list.filter(function (it) { return Cosmetics.owned(it.id); }).length + (bowl ? 1 : 0), tight = cnt > 2, grid = cnt > 3, tri = cnt > 4;     // (three rows are a little tighter; more than three go in two columns; more than four in three rows)
           x.fillText('OWNED : ' + cnt, 16, 190);
           let n = 0;
-          const row = function (label, on, id, sub) {
-            if (tri) tabBtn(8 + (n % 2) * 252, 199 + Math.floor(n / 2) * 34, 244, 31, label, on, id, 12, sub);
-            else if (grid) tabBtn(8 + (n % 2) * 252, 200 + Math.floor(n / 2) * 49, 244, 44, label, on, id, 12, sub);
-            else tabBtn(8, tight ? 202 + n * 34 : 204 + n * 48, 496, tight ? 29 : 42, label, on, id, 15, sub);
+          const row = function (label, on, id, sub, subCol) {
+            if (tri) tabBtn(8 + (n % 2) * 252, 199 + Math.floor(n / 2) * 34, 244, 31, label, on, id, 12, sub, subCol);
+            else if (grid) tabBtn(8 + (n % 2) * 252, 200 + Math.floor(n / 2) * 49, 244, 44, label, on, id, 12, sub, subCol);
+            else tabBtn(8, tight ? 202 + n * 34 : 204 + n * 48, 496, tight ? 29 : 42, label, on, id, 15, sub, subCol);
             n++;
           };
           Cosmetics.list.forEach(function (it) {
@@ -4441,7 +4441,7 @@ window.PX_LOAD = (function () {
             const on = Cosmetics.worn(it.id);
             row(it.name + (grid ? '  ' : '   ') + (on ? 'TAKE OFF' : 'WEAR'), on, 'wear_' + it.id, it.sub);
           });
-          if (bowl) { const on = FishBowl.on(); row('FISH BOWL HELMET' + (grid ? '  ' : '   ') + (FishBowl.busy() ? '...' : on ? 'TAKE OFF' : 'WEAR'), on, 'fishbowl', 'ADMIN ONLY'); }
+          if (bowl) { const on = FishBowl.on(); row('FISH BOWL HELMET' + (grid ? '  ' : '   ') + (FishBowl.busy() ? '...' : on ? 'TAKE OFF' : 'WEAR'), on, 'fishbowl', 'MODERATOR ONLY', ['#4aa8ff', '#06335c']); }
           if (!n) x.fillText('NOTHING OWNED YET, BUY IN SHOP', 16, 220);
         } else if (term.sub === 2) {
           const mine = Monsters.list.filter(function (it) { return Monsters.owned(it.id); });
