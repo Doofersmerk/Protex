@@ -204,11 +204,11 @@ function addReport(r) {                                         // player report
 function err(conn, code, msg) { conn.send({ t: 'err', code: code, msg: msg }); }
 
 /* ------------------------------------------------------------------ ADMINS: ban, kick and freeze
-   Only the players named in ADMIN_NAMES (Tobxz) can use them, and only when this device is the one that owns that name (names are reserved for the first device that used them),
+   Only the players named in ADMIN_NAMES (Tobxz, Textr and Brick) can use them, and only when this device is the one that owns that name (names are reserved for the first device that used them),
    so nobody else can get the menu by typing the name while the real Tobxz has been here. Every admin message is checked here again: the game only shows the menu to an admin, it decides nothing.
    Set ADMIN_DEVS (comma-separated device ids, written to the log when an admin joins) to also pin the menu to those devices: on a host whose disk is wiped on restart, names.json is wiped too
    and the first device to type "Tobxz" after that would own the name. */
-const ADMIN_NAMES = (process.env.ADMIN_NAMES || 'Tobxz').split(',').map(function (s) { return s.trim().toLowerCase(); }).filter(Boolean);
+const ADMIN_NAMES = (process.env.ADMIN_NAMES || 'Tobxz,Textr,Brick').split(',').map(function (s) { return s.trim().toLowerCase(); }).filter(Boolean);
 const ADMIN_DEVS = (process.env.ADMIN_DEVS || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean);
 function isAdmin(p) {
   if (!p || !p.dev) return false;
