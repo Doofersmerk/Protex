@@ -7986,16 +7986,47 @@ window.PX_LOAD = (function () {
       }
     }
     const parts = [];
-    function makeArm(fur) {
+    /* ---- a torn-off arm is drawn like the arms of the fox it came from: the same fur (with the fur texture), the same shoulder / elbow / wrist joints but on finer geometry, and the real paw
+       (palm, pad, three toes with claws) instead of a plain ball. The finer geometry and the paw's shapes are made once and shared by every piece. ---- */
+    let HI = null, PAW = null;
+    function hi() { return HI || (HI = { limb: new THREE.CylinderGeometry(0.8, 1, 1, 32, 8), ball: new THREE.SphereGeometry(1, 28, 20) }); }
+    function hball(r, mat) { const m = new THREE.Mesh(hi().ball, mat); m.scale.set(r, r, r); return m; }
+    function hlimb(mat) { return new THREE.Mesh(hi().limb, mat); }
+    function copyShared(o, from, to) {                                  // a copy of a group of meshes that shares the shapes (the paw's skin material is swapped for this piece's own)
+      const c = o.isMesh ? new THREE.Mesh(o.geometry, o.material === from ? to : o.material) : new THREE.Group();
+      c.position.copy(o.position); c.quaternion.copy(o.quaternion); c.scale.copy(o.scale); c.visible = o.visible;
+      for (let i = 0; i < o.children.length; i++) c.add(copyShared(o.children[i], from, to));
+      return c;
+    }
+    function pawFor(skin, mirror) {                                     // the fox's own paw (buildHand), hanging with its toes pointing down -y, a little limp
+      if (PAW === null) {
+        try {
+          const t = new THREE.MeshLambertMaterial({ color: 0xffffff }), h = buildHand(t);
+          rig.remove(h);
+          const f = h.userData.fingers; curlFinger(f.pointer, 0.3); curlFinger(f.pinky, 0.38); curlFinger(f.thumb, 0.2);
+          h.userData.bandana.visible = false;
+          PAW = { h: h, t: t };
+        } catch (e) { PAW = false; }
+      }
+      if (!PAW) return null;
+      const m = copyShared(PAW.h, PAW.t, skin);
+      m.visible = true; m.rotation.set(-Math.PI / 2, 0, 0);                // (the hand's fingers point along -z: now along -y)
+      if (mirror) m.scale.x = -1;                                          // (built as a left hand: the right one is mirrored)
+      return m;
+    }
+    function makeArm(fur, kind) {
       // what flew off: the rest of the arm (the torn end is the group's origin, the arm hangs down its own -y)
       const g = new THREE.Group();
-      const skin = fur.clone(); skin.color.multiplyScalar(FoxLook.PAW_K);
-      const up = new THREE.Mesh(limbGeo, fur); up.scale.set(0.058, 0.32, 0.058); up.position.y = -0.16; up.rotation.x = Math.PI; g.add(up);   // (flipped: thick at the torn end) the whole upper arm
-      const lo = new THREE.Mesh(limbGeo, fur); lo.scale.set(0.05, 0.28, 0.05); lo.position.y = -0.46; lo.rotation.x = Math.PI; g.add(lo);
-      const el = ball(0.05, fur); el.position.y = -0.32; g.add(el);
-      const paw = ball(0.058, skin); paw.scale.set(0.058 * 0.85, 0.058 * 1.25, 0.058); paw.position.y = -0.63; g.add(paw);
-      const cut = ball(0.056, fleshMat); cut.scale.y *= 0.55; g.add(cut);
-      const sm = ball(0.05, bloodMat); sm.scale.set(0.055, 0.12, 0.055); sm.position.set(0, -0.06, 0.012); g.add(sm);
+      const skin = fur.clone(); skin.color.multiplyScalar(FoxLook.PAW_K); skin.emissive.multiplyScalar(FoxLook.PAW_K);
+      const up = hlimb(fur); up.scale.set(0.058, 0.32, 0.058); up.position.y = -0.16; up.rotation.x = Math.PI; g.add(up);   // (flipped: thick at the torn end) the whole upper arm
+      const lo = hlimb(fur); lo.scale.set(0.05, 0.28, 0.05); lo.position.y = -0.46; lo.rotation.x = Math.PI; g.add(lo);
+      const el = hball(0.05, fur); el.position.y = -0.32; g.add(el);
+      const wr = hball(0.04, skin); wr.position.y = -0.6; g.add(wr);
+      const paw = pawFor(skin, kind === 2);
+      if (paw) { paw.position.y = -0.66; g.add(paw); }
+      else { const pb = ball(0.058, skin); pb.scale.set(0.058 * 0.85, 0.058 * 1.25, 0.058); pb.position.y = -0.63; g.add(pb); }
+      const cut = hball(0.056, fleshMat); cut.scale.y *= 0.55; g.add(cut);
+      const sm = hball(0.05, bloodMat); sm.scale.set(0.055, 0.12, 0.055); sm.position.set(0, -0.06, 0.012); g.add(sm);
       tendons(g, 0, 0.01, 0, 1, 4);
       return g;
     }
@@ -8082,7 +8113,7 @@ window.PX_LOAD = (function () {
     function makeHead(fur, css) {
       const g = new THREE.Group(), h = new THREE.Group();
       fillFoxHead(h, fur, css); h.scale.setScalar(1.25); g.add(h);
-      const cut = ball(0.055, fleshMat); cut.scale.set(0.055, 0.033, 0.055); cut.position.set(0, -0.075, 0.085); g.add(cut);
+      const cut = hball(0.055, fleshMat); cut.scale.set(0.055, 0.033, 0.055); cut.position.set(0, -0.075, 0.085); g.add(cut);
       const spn = makeSpine(); g.add(spn); g.userData.spine = spn.userData;     // the spine comes out with the head and hangs below it
       for (let i = 0; i < 3; i++) { const t = new THREE.Mesh(armGeo, bloodMat); t.scale.set(0.012, 0.09, 0.012); t.position.set((i - 1) * 0.025, -0.12, 0.085 + (i % 2) * 0.02); g.add(t); }
       tendons(g, 0, -0.085, 0.085, -1, 4);
@@ -8090,9 +8121,8 @@ window.PX_LOAD = (function () {
     }
     function makePart(kind, css) {
       css = css || '#d9672a';
-      const fur = new THREE.MeshLambertMaterial({ color: new THREE.Color(css) });
-      fur.emissive.set(css).multiplyScalar(0.3);
-      return kind === 3 ? makeHead(fur, css) : makeArm(fur);
+      const fur = FoxLook.furMat(css);                                    // (the fox's own fur: its colour, the fur texture and the same glow as on a living fox)
+      return kind === 3 ? makeHead(fur, css) : makeArm(fur, kind);
     }
     function killPart(i) { const p = parts[i]; p.gone = true; root.remove(p.g); parts.splice(i, 1); }
     function trimParts() {                                                // at most 8 pieces lying about (the oldest go first; one in a paw never does)
