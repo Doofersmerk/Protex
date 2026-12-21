@@ -37,6 +37,7 @@ const ALLOWED = (process.env.ALLOWED_ORIGINS || '').split(',').map(function (s) 
 const GAME_FILE = process.env.GAME_FILE || path.join(__dirname, 'protex.html');
 
 const GHOST_MS = 30000;          // how long a dropped player's seat is held for reconnection
+const AWAY_MS = 8000;            // the same, for a player whose headset session has ended: it leaves after this much silence
 const IDLE_MS = 45000;           // a socket silent for this long is closed
 const MAX_FRAME = 8192;          // biggest message we accept, in bytes
 const MAX_SPEED = 40;            // metres per second a head may move before the server clamps it
@@ -294,8 +295,10 @@ function removePlayer(p, reason) {
   broadcast(room, { t: 'ev', k: 'leave', name: p.name, why: reason || 'left' });
   sendRoom(room);
 }
+function isAway(p) { return !!(p && p.state && ((p.state[29] | 0) & 8)); }       // the game said its headset session ended (the headset was switched off or taken out of VR) and has said nothing since
 function dropConn(p) {              // socket died: hold the seat for GHOST_MS so the player can reconnect
   if (!p.room || !p.room.players.has(p.id)) return;
+  if (isAway(p)) { removePlayer(p, 'headset off'); return; }      // a headset that was switched off leaves at once: nobody is coming back to this seat
   p.conn = null;
   p.ghostTimer = setTimeout(function () { removePlayer(p, 'timed out'); }, GHOST_MS);
   broadcast(p.room, { t: 'ev', k: 'drop', name: p.name });
@@ -885,7 +888,7 @@ setInterval(function () {
 setInterval(function () {                                       // keep-alive and dead-socket sweep
   const now = Date.now();
   conns.forEach(function (c) {
-    if (now - c.lastSeen > IDLE_MS) { c.close(1001); return; }
+    if (now - c.lastSeen > (isAway(c.player) ? AWAY_MS : IDLE_MS)) { c.close(1001); return; }
     c.raw(0x9, Buffer.alloc(0));
   });
 }, 15000);
