@@ -60,6 +60,29 @@ function client(name) {
   ok(Z.last('err') && !Z.last('joined'), 'nobody can take his real name while he is disguised');
   C.Brick.clear(); C.Brick.send({ t: 'adm', k: 'disguise', on: false }); await sleep(200);
   ok(C.Brick.last('admres').name === 'Brick' && C.Tobxz.last('room').players.some(q => q.id === C.Brick.id && q.name === 'Brick'), 'and the second request puts Brick back');
+  // the Fish Bowl Helmet: an admin-only cosmetic. The server puts it on the roster; a plain player can not ask for it, and a disguised admin does not wear it
+  C.Plain.clear(); C.Tobxz.clear(); C.Plain.send({ t: 'adm', k: 'bowl', on: true }); await sleep(250);
+  ok(!C.Plain.last('admres') && !C.Tobxz.last('room'), 'a plain player asking for the bowl gets no answer and changes nothing');
+  C.Tobxz.clear(); C.Plain.clear(); C.Tobxz.send({ t: 'adm', k: 'bowl', on: 'yes' }); C.Tobxz.send({ t: 'adm', k: 'bowl' }); await sleep(200);
+  ok(!C.Tobxz.last('admres') && !C.Plain.last('room'), 'a bowl request that is not true or false is ignored');
+  C.Tobxz.clear(); C.Plain.clear(); C.Textr.clear(); C.Tobxz.send({ t: 'adm', k: 'bowl', on: true }); await sleep(250);
+  const br = C.Tobxz.last('admres'), rr = C.Plain.last('room');
+  ok(br && br.k === 'bowl' && br.ok === true && br.on === true, 'Tobxz puts the bowl on and is told so');
+  ok(rr && rr.players.filter(q => q.bowl).map(q => q.name).join() === 'Tobxz', 'the roster everybody gets says Tobxz wears it and nobody else does');
+  C.Tobxz.clear(); C.Plain.clear(); C.Tobxz.send({ t: 'adm', k: 'bowl', on: true }); await sleep(150);
+  ok(C.Tobxz.last('admres').on === true && !C.Plain.last('room'), 'asking again changes nothing (no new roster)');
+  C.Textr.clear(); C.Textr.send({ t: 'adm', k: 'bowl', on: true }); await sleep(200);
+  ok(C.Plain.last('room').players.filter(q => q.bowl).map(q => q.name).sort().join() === 'Textr,Tobxz', 'every admin can wear it, each on his own');
+  C.Textr.clear(); C.Textr.send({ t: 'adm', k: 'bowl', on: false }); await sleep(200);
+  ok(C.Textr.last('admres').on === false && C.Plain.last('room').players.filter(q => q.bowl).map(q => q.name).join() === 'Tobxz', 'and take it off whenever he wants');
+  C.Tobxz.clear(); C.Plain.clear(); C.Tobxz.send({ t: 'adm', k: 'disguise', on: true }); await sleep(250);
+  ok(C.Plain.last('room').players.every(q => !q.bowl), 'a disguised admin does not show the bowl (the disguise hides his cosmetics)');
+  ok(C.Tobxz.last('admres').ok, 'the disguise itself worked');
+  C.Tobxz.clear(); C.Tobxz.send({ t: 'adm', k: 'disguise', on: false }); await sleep(250);
+  ok(C.Plain.last('room').players.filter(q => q.bowl).map(q => q.name).join() === 'Tobxz', 'and the bowl is back the moment he is himself again');
+  // a plain player's own message can not put a bowl on anybody, whatever else it carries
+  C.Plain.clear(); C.Plain.send({ t: 'adm', k: 'bowl', on: true, id: C.Plain.id, bowl: true }); C.Plain.send({ t: 'fur', c: [1, 2, 3], bowl: true }); C.Plain.send({ t: 'st', s: new Array(33).fill(0), bowl: true }); await sleep(250);
+  ok(C.Brick.last('room').players.filter(q => q.bowl).map(q => q.name).join() === 'Tobxz', 'nothing a plain player sends makes a bowl appear');
   // kick and ban a plain player
   C.Tobxz.clear(); C.Plain.clear(); C.Tobxz.send({ t: 'adm', k: 'ban', id: C.Plain.id }); await sleep(250);
   ok(C.Plain.last('kicked') && C.Plain.last('kicked').why === 'ban' && C.Tobxz.last('admres').ok, 'Tobxz bans a player (he is told)');
@@ -67,6 +90,10 @@ function client(name) {
   ok(Object.keys(bans).length === 1 && Object.values(bans)[0].name === 'Plain' && Object.values(bans)[0].by === 'Tobxz', 'the ban is written down');
   C.Plain.clear(); C.Plain.send({ t: 'join', name: 'Plain', code }); await sleep(200);
   ok(C.Plain.last('err') && C.Plain.last('err').code === 'BANNED' && !C.Plain.last('joined'), 'a banned device cannot join again');
+  // leaving and coming back as the same admin (a new seat): the bowl is off until the game asks for it again
+  const T2 = client('Tobxz'); T2.dev = C.Tobxz.dev; await T2.open; C.Tobxz.send({ t: 'leave' }); await sleep(250);
+  T2.send({ t: 'join', name: 'Tobxz', code }); await sleep(250);
+  ok(T2.last('joined') && T2.last('joined').admin === true && T2.last('joined').bowl !== true, 'a new seat starts without the bowl (the game sends its remembered choice again)');
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
   if (fail) console.log('server log:', out.slice(-600));
   srv.kill(); for (const f of [T.names, T.bans]) { try { fs.unlinkSync(f); } catch (e) { /* ok */ } }

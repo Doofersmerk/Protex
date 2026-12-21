@@ -160,7 +160,7 @@ function roomInfo(room) {
   return {
     t: 'room', code: room.code, phase: room.phase, host: room.hostId, max: MAX_PLAYERS,
     players: Array.from(room.players.values()).map(function (p) {
-      return { id: p.id, name: p.name, ping: p.ping, color: p.color, slot: p.slot, online: !!p.conn, fur: p.fur || null };
+      return { id: p.id, name: p.name, ping: p.ping, color: p.color, slot: p.slot, online: !!p.conn, fur: p.fur || null, bowl: hasBowl(p) || undefined };
     })
   };
 }
@@ -217,6 +217,10 @@ function isAdmin(p) {
   if (ADMIN_NAMES.indexOf(l) < 0 || claimed.get(l) !== p.dev) return false;
   return ADMIN_DEVS.length === 0 || ADMIN_DEVS.indexOf(p.dev) >= 0;
 }
+// the Fish Bowl Helmet (an admin-only cosmetic): it is on only while the server says so, and only for somebody who is an admin right now.
+// bowlWanted: the admin asked for it (what his own screen shows on its button); hasBowl: the others see it (a disguised admin does not wear it: the disguise hides every cosmetic)
+function bowlWanted(p) { return !!(p && p.bowl === true && isAdmin(p)); }
+function hasBowl(p) { return bowlWanted(p) && !p.disguised; }
 const BANS_FILE = process.env.BANS_FILE || path.join(__dirname, 'bans.json');
 const bans = new Map();                                        // device id -> { name, at, by }: a banned device cannot host, join or quick join (the name stays reserved to it)
 try { const o = JSON.parse(fs.readFileSync(BANS_FILE, 'utf8')); Object.keys(o).forEach(function (k) { if (cleanDev(k) && o[k] && typeof o[k] === 'object') bans.set(k, o[k]); }); } catch (e) { /* no bans file yet */ }
@@ -266,7 +270,7 @@ function addPlayer(room, conn, name, dev) {
 function welcome(p) {
   const adm = isAdmin(p);
   if (adm && !ADMIN_DEVS.length) console.log('ADMIN online:', p.real, 'device', p.dev, '(set ADMIN_DEVS to this to pin the admin menu to this device)');
-  p.conn.send({ t: 'joined', id: p.id, token: p.token, name: p.name, code: p.room.code, color: p.color, slot: p.slot, admin: adm || undefined, dis: p.disguised || undefined, real: p.disguised ? p.real : undefined });
+  p.conn.send({ t: 'joined', id: p.id, token: p.token, name: p.name, code: p.room.code, color: p.color, slot: p.slot, admin: adm || undefined, dis: p.disguised || undefined, real: p.disguised ? p.real : undefined, bowl: bowlWanted(p) || undefined });
   if (p.frozen) p.conn.send({ t: 'freeze', on: true });
   p.conn.send(roomInfo(p.room));
   // everyone's last known state, so a newcomer sees the others at once
@@ -656,6 +660,12 @@ function handle(conn, text) {
         }
         sendRoom(p.room);
         conn.send({ t: 'admres', k: 'disguise', ok: true, on: p.disguised, name: p.name });
+        return;
+      }
+      if (m.k === 'bowl') {                                    // { k: 'bowl', on: true | false }: put the Fish Bowl Helmet on or take it off (the roster tells everybody else)
+        if (typeof m.on !== 'boolean') return;
+        if ((p.bowl === true) !== m.on) { p.bowl = m.on; console.log('ADMIN', p.real, m.on ? 'put on' : 'took off', 'the Fish Bowl Helmet'); sendRoom(p.room); }
+        conn.send({ t: 'admres', k: 'bowl', ok: true, on: p.bowl === true });
         return;
       }
       if ((m.k !== 'freeze' && m.k !== 'kick' && m.k !== 'ban') || !Number.isInteger(m.id)) return;

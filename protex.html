@@ -5000,6 +5000,25 @@ window.PX_LOAD = (function () {
       for (let i = 0; i < 4; i++) sfxNoiseBurst(ac, out, t + dur + i * 0.1 + Math.random() * 0.07, 'bandpass', 800 + Math.random() * 600, 400, 4, 0.7 * vol, 0.002, 0.05);
     }
   }
+  // a glass fish bowl bursting: one hard crack, a bright smash, a spray of tiny ringing pieces that thins out, and the last bits tinkling down on the floor
+  function synthGlass(ac, dest, t, vol, pan) {
+    let end = dest;
+    if (pan && ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); p.connect(sfxLimiter(ac, dest)); end = p; }
+    const out = sfxOut(ac, end, 1.1, end !== dest);
+    sfxNoiseBurst(ac, out, t, 'highpass', 2600, 2600, 0.7, 5.5 * vol, 0.0008, 0.035);                                          // the crack
+    sfxSine(ac, out, t, 1500, 620, 0.05, 0.9 * vol, 0.001, 0.06);                                                              // the glass giving way
+    sfxNoiseBurst(ac, out, t + 0.012, 'bandpass', 5200, 3100, 0.9, 3.4 * vol, 0.002, 0.34);                                    // the smash
+    sfxNoiseBurst(ac, out, t + 0.02, 'lowpass', 1400, 400, 0.8, 1.3 * vol, 0.004, 0.16);                                       // the body of the burst
+    for (let i = 0; i < 34; i++) {                                                                                             // the pieces ringing (thinning out over half a second)
+      const at = t + 0.015 + Math.pow(Math.random(), 1.7) * 0.55, f = 2300 + Math.random() * 6200;
+      sfxSine(ac, out, at, f, f * (0.9 + Math.random() * 0.06), 0.12, (0.16 + Math.random() * 0.34) * vol, 0.0008, 0.05 + Math.random() * 0.13);
+    }
+    for (let i = 0; i < 14; i++) {                                                                                             // pieces landing and bouncing
+      const at = t + 0.5 + Math.pow(Math.random(), 1.3) * 1.1, f = 3000 + Math.random() * 5500;
+      sfxSine(ac, out, at, f, f * 0.93, 0.08, (0.07 + Math.random() * 0.17) * vol, 0.0006, 0.04 + Math.random() * 0.08);
+      sfxNoiseBurst(ac, out, at, 'highpass', 4200, 4200, 0.7, (0.4 + Math.random() * 0.8) * vol, 0.0006, 0.02);
+    }
+  }
   // a fox screaming: a harsh rising voice through a clipper and two vocal resonances, with a fast vibrato; a long one for a lost arm, a short one cut off for a lost head
   function synthScream(ac, dest, t, vol, pan, long) {
     let end = dest;
@@ -5178,6 +5197,11 @@ window.PX_LOAD = (function () {
       gore: function (vol, pan, head) {
         if (!ac || !running || ac.state !== 'running' || !admit(head ? 'goreH' : 'goreA', head ? 3 : 2, head ? 2.5 : 1.2)) return;
         try { synthGore(ac, sfxDest(), ac.currentTime, vol === undefined ? 1 : vol, pan || 0, !!head); } catch (err) { /* audio is optional */ }
+      },
+      // the Fish Bowl Helmet bursting (vol 0..1, pan -1..1)
+      glass: function (vol, pan) {
+        if (!ac || !running || ac.state !== 'running' || !admit('glass', 3, 1.8)) return;
+        try { synthGlass(ac, sfxDest(), ac.currentTime, vol === undefined ? 1 : vol, pan || 0); } catch (err) { /* audio is optional */ }
       },
       // the Shy Guy's windup scream: one looping retro voice per screamer (key). level 0..1 is how loud it is for you, pan -1..1, prog 0..1 how far the windup has got (the pitch climbs and the sound opens up).
       // It is made of two stepped, crunchy tones that jump about like an old game's scream; call it every frame while it sounds, shyTick() ends the ones that stopped being called.
@@ -8559,6 +8583,7 @@ window.PX_LOAD = (function () {
       try { Hall.netLost(); } catch (err) { /* ignore */ }
       net.wantRoom = false; net.code = ''; net.id = 0; net.token = ''; net.players = []; net.phase = 'lobby'; net.hostId = 0; net.admin = false;
       try { Admin.reset(); } catch (err) { /* the admin menu is optional */ }
+      try { FishBowl.reset(); } catch (err) { /* the bowl is optional */ }
       try { sessionStorage.removeItem('protex_token'); } catch (e) { /* ignore */ }
       Avatars.clear();
       ui.mode = 'menu'; ui.focus = 'name';
@@ -8579,6 +8604,7 @@ window.PX_LOAD = (function () {
         case 'joined':
           net.id = m.id; net.name = m.real || m.name || ''; net.token = m.token; net.code = m.code; net.slot = m.slot; net.color = m.color; net.wantRoom = true; net.tries = 0; net.furSent = undefined; net.admin = m.admin === true;
           try { Admin.syncJoined(m.dis === true); } catch (err) { /* the admin menu is optional */ }
+          try { FishBowl.set(m.admin === true && m.bowl === true); if (m.admin === true && !m.bowl && FishBowl.pref()) MP.send({ t: 'adm', k: 'bowl', on: true }); } catch (err) { /* the bowl is optional */ }
           try { Voice.start(); } catch (err) { /* voice is optional */ }
           try { sessionStorage.setItem('protex_token', m.token); } catch (e) { /* ignore */ }
           ui.mode = 'menu'; setMsg('', ''); dirty();
@@ -8884,6 +8910,7 @@ window.PX_LOAD = (function () {
           if (Possess.active()) { if (Possess.id()) wornIds.add(Possess.id()); else wornBots.add(Possess.bot()); }
           map.forEach(function (e) {                                   // a wendigo wearing a body looks like another player (slot 31 = 9000 + who): that player's fur, name tag, cat look and cane
             const av = e.av; let id = 0, col = '', name = '', fr = 0, su = 0, cfv = e.info ? e.info.fur : null, bi = -1;
+            av.bowl = !!(e.info && e.info.bowl === true);                   // (the Fish Bowl Helmet: only what the server says in the roster)
             if (e.buf.length) { const s = e.buf[e.buf.length - 1].s, c = s[31] | 0; if (c > 9000 && c < 9100 && !((s[29] | 0) & 32)) id = c - 9000; else if (c >= 9100 && c < 9200 && !((s[29] | 0) & 32)) bi = c - 9100; }
             if (id) {
               let pl = null;
@@ -9203,6 +9230,7 @@ window.PX_LOAD = (function () {
           HatBling.remote(av, av.dis ? av.disV : s[32], sOn);
           SantaBling.remote(av, sOn); }
         SuitBling.remote(av, av.dis ? (av.disS & 524288) !== 0 : (fl & 524288) !== 0);
+        FishBowl.remote(av, fl);
         MedkitBling.remote(av, av.dis ? 0 : s[32]);
         av.tag.position.set(s[0], s[1] + (headOff ? 0.12 : 0.36) * K, s[2]);
         const nSt = Math.min(5, ((fl & 512) ? 2 : 0) + ((fl & 1024) ? 2 : 0) + (headOff ? 3 : 0) + (av.speared && performance.now() / 1000 - av.speared < 0.5 ? 5 : 0));       // blood on the chest
@@ -12761,6 +12789,266 @@ window.PX_LOAD = (function () {
   })();
 
   /* =====================================================================
+     THE FISH BOWL HELMET (an ADMIN-ONLY cosmetic)
+     A big clear glass bowl round the whole head, a little water in the bottom of it and a small colourful fish that swims round and round in the water. It is NOT in Cosmetics.LIST,
+     so it is in no shop, no inventory and no loadout: the only way to put it on is the FISH BOWL button of the admin menu, which asks the server ({ t: 'adm', k: 'bowl' }). The server agrees
+     only for an admin (the same check as freeze, kick and ban), remembers it and puts "bowl" on that player's entry in the roster. That roster flag is the ONLY thing the other screens draw
+     it from (nothing in the pose can switch it on), so a game that is not an admin's cannot make a bowl appear on anybody.
+     The bowl is a child of the head (nothing of its own moves: it turns and moves exactly with the head); only the water and the fish keep level. Your own view does not draw it (like every
+     head cosmetic it is on the head layer, so the mirror and the other players see it).
+     It bursts ONLY when its wearer dies (Rag.state 2 here, the dead flag in the pose on the other screens): about 40 glass pieces and a few drops fly out, tumble, fall and fade, there is
+     a glass-breaking sound, and the bowl and the fish are gone until the wearer is alive again, when the whole bowl is back. A knock-out, a jump or a bump does nothing to it.
+     ===================================================================== */
+  const FishBowl = (function () {
+    const R = 0.235, CY = 0.01, CZ = 0.01;                    // head units (the head group is scaled 1.25 on top of this): the bowl's radius and where the middle of the head is
+    const WL = -0.118, OR = 0.147, OY = -0.15, SPIN = 1.5;      // the water level, the radius and the height the fish swims at, and how fast it goes round (radians a second)
+    const LIFE = 2.6, G = 9.8;
+    const uT = { value: 0 };
+    let mine = false, fails = 0, off = false, built = false;
+    const _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _c = new THREE.Vector3(), _p = new THREE.Vector3(), _dq = new THREE.Quaternion(), _z = new THREE.Vector3(0, 0, 1);
+    const dummy = new THREE.Object3D();
+
+    /* ---- the look ---- */
+    const GLASS_VS = 'varying vec3 vN;\nvarying vec3 vW;\nvarying vec3 vL;\nvoid main() {\n  vec4 w = modelMatrix * vec4(position, 1.0);\n  vW = w.xyz; vL = position;\n  vN = normalize(mat3(modelMatrix) * normal);\n  gl_Position = projectionMatrix * viewMatrix * w;\n}';
+    // reflections of a made-up room (a bright window above, a softbox at each side and a dim sky) that stay where they are in the world, so they slide over the glass as the head turns
+    const ENV = '  float b1 = smoothstep(0.90, 0.985, dot(Rf, normalize(vec3(0.4, 0.8, 0.45))));\n  float b2 = smoothstep(0.86, 0.97, dot(Rf, normalize(vec3(-0.75, 0.3, -0.25))));\n  float b3 = smoothstep(0.93, 0.99, dot(Rf, normalize(vec3(0.2, 0.15, -0.95))));\n';
+    const glassFS = 'uniform float uBack;\nvarying vec3 vN;\nvarying vec3 vW;\nvarying vec3 vL;\nvoid main() {\n' +
+      '  vec3 V = normalize(cameraPosition - vW);\n  vec3 N = normalize(vN);\n  if (uBack > 0.5) N = -N;\n' +
+      '  float ndv = clamp(abs(dot(N, V)), 0.0, 1.0);\n  float fres = pow(1.0 - ndv, 3.0);\n  vec3 Rf = reflect(-V, N);\n' +
+      ENV +
+      '  float sky = smoothstep(-0.4, 0.9, Rf.y);\n  vec3 env = mix(vec3(0.05, 0.08, 0.12), vec3(0.55, 0.72, 0.9), sky);\n  float spec = b1 * 1.5 + b2 * 0.9 + b3 * 0.6;\n' +
+      '  vec3 col = vec3(0.70, 0.88, 1.0) * 0.10 + env * (0.20 + 0.8 * fres) + vec3(1.0) * spec;\n  float a = 0.045 + fres * 0.50 + spec * 0.55;\n  if (uBack > 0.5) a *= 0.55;\n' +
+      '  gl_FragColor = vec4(col, clamp(a, 0.0, 0.88));\n}';
+    // the water: ripples and a slow shimmer move the reflections about and bend the light a little (a made-up bend: the game cannot read the picture behind it)
+    const waterFS = 'uniform float uTime;\nvarying vec3 vN;\nvarying vec3 vW;\nvarying vec3 vL;\nvoid main() {\n' +
+      '  vec3 V = normalize(cameraPosition - vW);\n  vec3 N = normalize(vN);\n' +
+      '  float w = sin(vL.x * 70.0 + uTime * 2.3) + sin(vL.z * 63.0 - uTime * 1.9) + sin((vL.x + vL.z) * 45.0 + uTime * 3.1);\n' +
+      '  vec3 Np = normalize(N + vec3(0.05 * w, 0.02 * w, 0.05 * cos(vL.x * 55.0 + vL.z * 40.0 + uTime * 2.0)));\n' +
+      '  float ndv = clamp(abs(dot(Np, V)), 0.0, 1.0);\n  float fres = pow(1.0 - ndv, 2.5);\n  vec3 Rf = reflect(-V, Np);\n' +
+      ENV +
+      '  float caus = 0.5 + 0.5 * sin(vL.x * 90.0 + uTime * 1.7) * sin(vL.z * 80.0 - uTime * 1.3);\n' +
+      '  vec3 col = mix(vec3(0.10, 0.42, 0.68), vec3(0.55, 0.85, 1.0), fres) + vec3(1.0) * (b1 + b2 * 0.6) + vec3(0.10, 0.22, 0.28) * caus * 0.35;\n' +
+      '  gl_FragColor = vec4(col, 0.26 + fres * 0.35 + (b1 + b2) * 0.4);\n}';
+    const SHARD_VS = 'varying vec3 vN;\nvarying vec3 vW;\nvoid main() {\n  vec4 p = vec4(position, 1.0);\n  vec3 n = normal;\n#ifdef USE_INSTANCING\n  p = instanceMatrix * p;\n  n = mat3(instanceMatrix) * n;\n#endif\n' +
+      '  vec4 w = modelMatrix * p;\n  vW = w.xyz;\n  vN = normalize(mat3(modelMatrix) * n);\n  gl_Position = projectionMatrix * viewMatrix * w;\n}';
+    const SHARD_FS = 'uniform float uAlpha;\nvarying vec3 vN;\nvarying vec3 vW;\nvoid main() {\n' +
+      '  vec3 V = normalize(cameraPosition - vW);\n  vec3 N = normalize(vN);\n  if (dot(N, V) < 0.0) N = -N;\n' +
+      '  float ndv = clamp(dot(N, V), 0.0, 1.0);\n  float edge = pow(1.0 - ndv, 2.0);\n  vec3 Rf = reflect(-V, N);\n' +
+      ENV +
+      '  float sp = b1 * 1.3 + b2 * 0.9 + b3 * 0.6;\n  vec3 col = vec3(0.62, 0.82, 0.95) * (0.28 + 0.5 * edge) + vec3(1.0) * sp;\n' +
+      '  gl_FragColor = vec4(col, clamp(0.17 + edge * 0.5 + sp * 0.5, 0.0, 0.85) * uAlpha);\n}';
+    let KIT = null;
+    function kit() {
+      if (KIT) return KIT;
+      const mk = function (vs, fs, uniforms, side) {
+        const m = new THREE.ShaderMaterial({ uniforms: uniforms, vertexShader: vs, fragmentShader: fs, transparent: true, depthWrite: false, side: side, fog: false });
+        return m;
+      };
+      const glassGeo = new THREE.SphereGeometry(R, 40, 28);
+      const RW = R * 0.975, th0 = Math.acos(WL / RW);
+      const capGeo = new THREE.SphereGeometry(RW, 36, 10, 0, Math.PI * 2, th0, Math.PI - th0);
+      const surfGeo = new THREE.CircleGeometry(Math.sqrt(RW * RW - WL * WL), 36); surfGeo.rotateX(-Math.PI / 2); surfGeo.translate(0, WL, 0);
+      // the fish: a clownfish-like body (orange, two white bands outlined in black) with a blue-green tail, fins and eyes
+      const c = document.createElement('canvas'); c.width = 16; c.height = 128; const x = c.getContext('2d');
+      x.fillStyle = '#ff7a12'; x.fillRect(0, 0, 16, 128);
+      const band = function (y0, y1) { x.fillStyle = '#101010'; x.fillRect(0, y0 - 4, 16, y1 - y0 + 8); x.fillStyle = '#fff6e6'; x.fillRect(0, y0, 16, y1 - y0); };
+      band(36, 54); band(88, 100);
+      x.fillStyle = '#ffb02e'; x.fillRect(0, 0, 16, 14);
+      const tex = new THREE.CanvasTexture(c);
+      const fishMat = new THREE.MeshLambertMaterial({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.55 });
+      const finMat = new THREE.MeshBasicMaterial({ color: 0x23c4c9, side: THREE.DoubleSide, transparent: true, opacity: 0.92 });
+      const finMat2 = new THREE.MeshBasicMaterial({ color: 0xff9a2a, side: THREE.DoubleSide, transparent: true, opacity: 0.92 });
+      const white = new THREE.MeshBasicMaterial({ color: 0xffffff }), black = new THREE.MeshBasicMaterial({ color: 0x050505 });
+      const bodyGeo = new THREE.SphereGeometry(1, 14, 10); bodyGeo.rotateX(Math.PI / 2);
+      const tri = function (pts) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); g.computeVertexNormals(); return g; };
+      const tailGeo = tri([0, 0, 0, 0, 0.024, -0.034, 0, 0, -0.022, 0, 0, 0, 0, 0, -0.022, 0, -0.024, -0.034]);
+      const dorsGeo = tri([0, 0.016, 0.012, 0, 0.016, -0.018, 0, 0.034, -0.014]);
+      const pectGeo = tri([0, 0, 0, 0.016, -0.004, -0.012, 0, -0.012, -0.008]);
+      const eyeGeo = new THREE.SphereGeometry(0.0055, 8, 6), pupGeo = new THREE.SphereGeometry(0.0032, 6, 5);
+      // the pieces of glass: sharp triangles and odd four-sided shards, flat, facing +z
+      const shard = function (pts, idx) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(pts.map(function (v, i) { return i % 3 === 2 ? 1 : 0; }), 3)); g.setIndex(idx); return g; };
+      const triS = shard([-0.5, -0.35, 0, 0.5, -0.2, 0, 0.1, 0.65, 0], [0, 1, 2]);
+      const quadS = shard([-0.5, -0.4, 0, 0.45, -0.5, 0, 0.55, 0.35, 0, -0.1, 0.6, 0], [0, 1, 2, 0, 2, 3]);
+      KIT = {
+        glassGeo: glassGeo, capGeo: capGeo, surfGeo: surfGeo,
+        front: mk(GLASS_VS, glassFS, { uBack: { value: 0 } }, THREE.FrontSide), back: mk(GLASS_VS, glassFS, { uBack: { value: 1 } }, THREE.BackSide),
+        water: mk(GLASS_VS, waterFS, { uTime: uT }, THREE.DoubleSide),
+        shardMat: mk(SHARD_VS, SHARD_FS, { uAlpha: { value: 1 } }, THREE.DoubleSide),
+        fishMat: fishMat, finMat: finMat, finMat2: finMat2, white: white, black: black, bodyGeo: bodyGeo, tailGeo: tailGeo, dorsGeo: dorsGeo, pectGeo: pectGeo, eyeGeo: eyeGeo, pupGeo: pupGeo,
+        triS: triS, quadS: quadS, dropGeo: new THREE.SphereGeometry(1, 6, 4)
+      };
+      KIT.front.uniforms.uBack.value = 0; KIT.back.uniforms.uBack.value = 1;
+      return KIT;
+    }
+    function makeFish() {
+      const K = kit(), f = new THREE.Group();
+      const body = new THREE.Mesh(K.bodyGeo, K.fishMat); body.scale.set(0.015, 0.021, 0.036); f.add(body);
+      const tail = new THREE.Group(); tail.position.z = -0.033; f.add(tail);
+      tail.add(new THREE.Mesh(K.tailGeo, K.finMat));
+      f.add(new THREE.Mesh(K.dorsGeo, K.finMat2));
+      for (let s = -1; s <= 1; s += 2) {
+        const p = new THREE.Mesh(K.pectGeo, K.finMat2); p.position.set(s * 0.012, -0.002, 0.012); p.rotation.y = s * 0.5; f.add(p);
+        const e = new THREE.Mesh(K.eyeGeo, K.white); e.position.set(s * 0.0105, 0.006, 0.027); f.add(e);
+        const u = new THREE.Mesh(K.pupGeo, K.black); u.position.set(s * 0.0138, 0.006, 0.0285); f.add(u);
+      }
+      return { g: f, tail: tail, body: body };
+    }
+    // one bowl (the glass and the water are shared with every other bowl, the groups are not)
+    function build(local) {
+      const K = kit();
+      const root = new THREE.Group(); root.position.set(0, CY, CZ);
+      const back = new THREE.Mesh(K.glassGeo, K.back); back.renderOrder = 1; root.add(back);
+      const level = new THREE.Group(); root.add(level);                                    // (turned each frame so that it always sits level in the world: the water and the fish)
+      const cap = new THREE.Mesh(K.capGeo, K.water); cap.renderOrder = 2; level.add(cap);
+      const surf = new THREE.Mesh(K.surfGeo, K.water); surf.renderOrder = 2; level.add(surf);
+      const orbit = new THREE.Group(); level.add(orbit);
+      const fs = makeFish(); fs.g.position.set(OR, OY, 0); fs.g.rotation.y = Math.PI; orbit.add(fs.g);
+      fs.g.traverse(function (o) { if (o.isMesh && o.material.transparent) o.renderOrder = 2; });
+      const front = new THREE.Mesh(K.glassGeo, K.front); front.renderOrder = 3; root.add(front);
+      root.traverse(function (o) { o.frustumCulled = false; });
+      if (local) root.traverse(function (o) { o.layers.set(HEAD_LAYER); });
+      root.visible = false;
+      if (!built) {                                                                          // compile the shaders now, not at the moment of the first burst
+        built = true;
+        try { const s = new THREE.Scene(), m = new THREE.InstancedMesh(K.triS, K.shardMat, 1); m.frustumCulled = false; s.add(m); renderer.compile(s, camera); } catch (e) { /* ignore */ }
+      }
+      return { root: root, level: level, orbit: orbit, fish: fs.g, tail: fs.tail, body: fs.body, ph: Math.random() * 6.283 };
+    }
+    function animate(b, t) {                                                                  // the water and the fish (the glass is rigid on the head)
+      b.root.updateWorldMatrix(true, false);
+      b.root.getWorldQuaternion(_q);
+      b.level.quaternion.copy(_q).invert();
+      b.orbit.rotation.y = t * SPIN + b.ph;
+      const w = Math.sin(t * 1.9 + b.ph);
+      b.fish.position.y = OY + w * 0.006; b.fish.rotation.z = w * 0.08;
+      b.tail.rotation.y = Math.sin(t * 11 + b.ph) * 0.55; b.body.rotation.y = Math.sin(t * 11 + 1 + b.ph) * 0.1;
+    }
+
+    /* ---- the burst ---- */
+    const events = [];
+    function groundAt(x, y, z) {                                                              // the top of the highest thing under a point
+      let g = -1e9;
+      for (let i = 0; i < solids.length; i++) { const s = solids[i]; if (s.y1 <= y + 0.05 && s.y1 > g && x >= s.x0 && x <= s.x1 && z >= s.z0 && z <= s.z1) g = s.y1; }
+      return g;
+    }
+    function kill(ev) {
+      ev.meshes.forEach(function (m) { scene.remove(m); if (m.dispose) m.dispose(); });
+      ev.mat.dispose(); ev.dropMat.dispose();
+    }
+    function sound(c) {                                                                       // louder and more to one side the nearer it is (your own bowl: full)
+      if (!(Desk.on || renderer.xr.isPresenting)) return;
+      camera.getWorldPosition(_p);
+      const dx = c.x - _p.x, dz = c.z - _p.z, dist = Math.hypot(dx, dz, (c.y - _p.y) * 0.5);
+      const vol = Math.pow(Math.max(0, 1 - dist / 30), 2);
+      if (vol < 0.02) return;
+      let pan = 0;
+      try { const e = camera.matrixWorld.elements, l = Math.hypot(dx, dz) || 1; pan = (dx * e[0] + dz * e[2]) / l * 0.8; if (!isFinite(pan)) pan = 0; } catch (err) { pan = 0; }
+      Ambience.glass(Math.min(1, vol * 1.2), pan);
+    }
+    function shatter(c, rw, vel, floor) {                                                     // c: world centre of the bowl, rw: its radius in the world, floor: the height of the floor under it
+      while (events.length >= 4) kill(events.shift());
+      const K = kit();
+      const mat = K.shardMat.clone(), dropMat = new THREE.MeshBasicMaterial({ color: 0x9fd8ff, transparent: true, opacity: 0.75, depthWrite: false });
+      const NT = 24, NQ = 18, ND = 16;
+      const meshes = [new THREE.InstancedMesh(K.triS, mat, NT), new THREE.InstancedMesh(K.quadS, mat, NQ), new THREE.InstancedMesh(K.dropGeo, dropMat, ND)];
+      const sh = [];
+      for (let k = 0; k < NT + NQ + ND; k++) {
+        const set = k < NT ? 0 : k < NT + NQ ? 1 : 2, idx = set === 0 ? k : set === 1 ? k - NT : k - NT - NQ;
+        const z = Math.random() * 2 - 1, ph = Math.random() * 6.2832, rr = Math.sqrt(1 - z * z);
+        const d = new THREE.Vector3(rr * Math.cos(ph), z, rr * Math.sin(ph));
+        const big = Math.random() < 0.3, sz = set === 2 ? rw * (0.03 + Math.random() * 0.04) : rw * (big ? 0.45 + Math.random() * 0.5 : 0.1 + Math.random() * 0.25);
+        const p = d.clone().multiplyScalar(rw * (set === 2 ? 0.55 : 0.97)).add(c);
+        const sp = (set === 2 ? 0.8 : 1.6) + Math.random() * 2.4;
+        sh.push({
+          set: set, i: idx, p: p, v: d.clone().multiplyScalar(sp).add(vel).add(new THREE.Vector3(0, 0.9 + Math.random() * 0.8, 0)),
+          q: new THREE.Quaternion().setFromUnitVectors(_z, d).multiply(_dq.setFromAxisAngle(_z, Math.random() * 6.28)),
+          axis: new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize(), spin: (4 + Math.random() * 9) * (Math.random() < 0.5 ? -1 : 1),
+          sx: sz * (0.7 + Math.random() * 0.8), sy: sz * (0.7 + Math.random() * 0.8)
+        });
+      }
+      meshes.forEach(function (m) { m.frustumCulled = false; m.renderOrder = 4; m.userData.fishBowl = true; scene.add(m); });
+      const ev = { age: 0, floor: floor, mat: mat, dropMat: dropMat, meshes: meshes, sh: sh };
+      events.push(ev);
+      stepEvent(ev, 0);
+      sound(c);
+    }
+    function stepEvent(ev, dt) {
+      ev.age += dt;
+      const fade = Math.max(0, Math.min(1, (LIFE - ev.age) / 0.7));
+      ev.mat.uniforms.uAlpha.value = fade; ev.dropMat.opacity = 0.75 * fade;
+      const drag = Math.exp(-0.5 * dt);
+      for (let k = 0; k < ev.sh.length; k++) {
+        const s = ev.sh[k];
+        if (dt > 0) {
+          s.v.y -= G * dt; s.v.x *= drag; s.v.z *= drag;
+          s.p.addScaledVector(s.v, dt);
+          if (s.p.y < ev.floor + 0.004) { s.p.y = ev.floor + 0.004; if (s.v.y < 0) s.v.y = -s.v.y * 0.28; s.v.x *= 0.72; s.v.z *= 0.72; s.spin *= 0.6; }
+          s.q.multiply(_dq.setFromAxisAngle(s.axis, s.spin * dt));
+        }
+        dummy.position.copy(s.p); dummy.quaternion.copy(s.q);
+        if (s.set === 2) dummy.scale.set(s.sx, s.sx, s.sx); else dummy.scale.set(s.sx, s.sy, 1);
+        dummy.updateMatrix(); ev.meshes[s.set].setMatrixAt(s.i, dummy.matrix);
+      }
+      ev.meshes.forEach(function (m) { m.instanceMatrix.needsUpdate = true; });
+    }
+    function burst(headObj, b, v) {                                                           // the bowl on this head bursts, here and now
+      headObj.updateWorldMatrix(true, false);
+      b.root.getWorldPosition(_c);
+      const rw = R * headObj.getWorldScale(_v).x;
+      let fl = groundAt(_c.x, _c.y, _c.z); if (fl < -1e8) fl = _c.y - 1.6;
+      shatter(_c, rw, v || _v.set(0, 0, 0), fl);
+    }
+
+    /* ---- yours ---- */
+    const loc = { b: null, shown: false, dead: false, y: 0 };
+    function worn() { return mine && !!MP.net.admin && MP.inRoom() && !Mon.mon && !Admin.isDisguised(); }
+    function update(dt, t) {
+      uT.value = t;
+      for (let i = events.length - 1; i >= 0; i--) { const ev = events[i]; stepEvent(ev, dt); if (ev.age >= LIFE) { kill(ev); events.splice(i, 1); } }
+      const w = worn(), dead = Rag.state === 2;
+      if (w && !loc.b) { loc.b = build(true); headG.add(loc.b.root); }
+      if (!loc.b) { loc.shown = false; loc.dead = dead; return; }
+      if (w && dead && !loc.dead && loc.shown) burst(headG, loc.b);                           // the moment of dying (not a knock-out: that is state 1)
+      loc.dead = dead;
+      const show = w && !dead;
+      loc.b.root.visible = show; loc.shown = show;
+      if (show) animate(loc.b, t);
+    }
+
+    /* ---- somebody else's (av.bowl is what the server says in the roster; fl the flags of their pose) ---- */
+    function remote(av, fl) {
+      const want = av.bowl === true && !av.mon && !av.dis, vis = want && av.g.visible, dead = (fl & 128) !== 0;
+      if (!av.bwl) { if (!vis) return; av.bwl = build(false); av.head.add(av.bwl.root); av.bwlShown = false; av.bwlDead = dead; }
+      const b = av.bwl;
+      if (vis && dead && !av.bwlDead && av.bwlShown) burst(av.head, b);
+      av.bwlDead = dead;
+      const show = vis && !dead;
+      b.root.visible = show; av.bwlShown = show;
+      if (show) animate(b, performance.now() / 1000);
+    }
+    function guard(f) {                                                                       // a fault in here must never stop the game: after a few the bowl switches itself off
+      return function () {
+        if (off) return;
+        try { return f.apply(null, arguments); } catch (e) { if (++fails > 5) { off = true; try { if (loc.b) loc.b.root.visible = false; } catch (e2) { /* ignore */ } } }
+      };
+    }
+    return {
+      update: guard(update),
+      remote: guard(remote),
+      set: function (on) { mine = !!on; },
+      on: function () { return mine; },
+      worn: worn,
+      reset: function () { mine = false; if (loc.b) { loc.b.root.visible = false; } loc.shown = false; loc.dead = false; while (events.length) kill(events.pop()); },
+      pref: function (v) { try { if (v === undefined) return localStorage.getItem('protex_bowl') === '1'; localStorage.setItem('protex_bowl', v ? '1' : '0'); } catch (e) { /* storage is optional */ } return !!v; },
+      state: function () { return { mine: mine, shown: loc.shown, dead: loc.dead, shards: events.length, fails: fails, off: off, root: loc.b ? loc.b.root : null }; },
+      burst: function (av) { if (av && av.bwl) burst(av.head, av.bwl); },
+      make: function () { const b = build(false); b.root.visible = true; return b; },        // (for tests: a loose bowl)
+      animate: animate, shatter: shatter, tick: function (dt) { for (let i = events.length - 1; i >= 0; i--) { const ev = events[i]; stepEvent(ev, dt); if (ev.age >= LIFE) { kill(ev); events.splice(i, 1); } } }
+    };
+  })();
+
+
+  /* =====================================================================
      THE CAT'S MEDKIT (the cat's ability, on the key and button where the fox sprints)
      Press the ability (Q on a computer, Y on the left controller) as the cat and it pulls a medkit out into a free paw (the right paw first). It stays out until the
      button is pressed again, then it is put away (no timer and no cooldown). With a torn-off arm in the other paw, next to the fox that lost it, the button puts the arm back on instead (the arm is used up, the fox has it again and stops bleeding out). Other players see it in
@@ -15340,14 +15628,15 @@ function makeVote(env) {
   const Admin = (function () {
     const W = 0.7, CW = 560, CH = 806, H = W * CH / CW, D = 0.85;
     const FONT = '"Barlow Condensed", "Arial Narrow", Impact, sans-serif';
-    const ORDER = ['freeze', 'kick', 'ban', 'disguise'];
+    const ORDER = ['freeze', 'kick', 'ban', 'disguise', 'bowl'];
     const ACT = {
       freeze: { name: 'FREEZE', col: '#58b8ff', note: 'THEY CAN NOT MOVE. POKE THEM AGAIN TO LET GO.' },
       kick: { name: 'KICK', col: '#ff9a1c', note: 'SENDS THEM OUT OF THE ROOM. POKE THE NAME TWICE.' },
       ban: { name: 'BAN', col: '#ff3b2a', note: 'THEIR DEVICE CAN NOT JOIN AGAIN. POKE THE NAME TWICE.' },
-      disguise: { name: 'DISGUISE', col: '#c78bff', note: 'A RANDOM NAME, SKIN TONE AND COSMETICS. POKE AGAIN TO CHANGE BACK.' }
+      disguise: { name: 'DISGUISE', col: '#c78bff', note: 'A RANDOM NAME, SKIN AND COSMETICS. POKE AGAIN TO CHANGE BACK.' },
+      bowl: { name: 'FISH BOWL', col: '#3ec9d6', note: 'AN ADMIN-ONLY GLASS HELMET WITH A FISH. POKE TO PUT ON OR TAKE OFF.' }
     };
-    const AB = ORDER.map(function (k, i) { return { k: k, x0: 40, x1: 520, y0: 118 + i * 118, y1: 118 + i * 118 + 104 }; });
+    const AB = ORDER.map(function (k, i) { return { k: k, x0: 40, x1: 520, y0: 110 + i * 100, y1: 110 + i * 100 + 90 }; });
     const ROWS = 8, R0 = 134, RH = 54, RG = 6, ARM_MIN = 0.35, ARM_MAX = 6;
     const PREV = { x0: 40, x1: 270, y0: 620, y1: 670 }, NEXT = { x0: 290, x1: 520, y0: 620, y1: 670 };
     const BACK = { x0: 40, x1: 260, y0: 718, y1: 778 }, CLOSE = { x0: 300, x1: 520, y0: 718, y1: 778 };
@@ -15365,7 +15654,7 @@ function makeVote(env) {
     const mx = function (px) { return (px / CW - 0.5) * W; }, my = function (py) { return (0.5 - py / CH) * H; };
     const pos = new THREE.Vector3(), want = new THREE.Vector3(), dv = new THREE.Vector3();
     let yaw = 0, wantYaw = 0, open = false, following = false, lastFx = 0, lastFz = -1, hover = '', sig = '', cool = 0, wasA = false;
-    let dis = false, disName = '', disBusy = false, disT = 0;
+    let dis = false, disName = '', disBusy = false, disT = 0, bowlBusy = false, bowlT = 0;
     let page = 'act', act = '', list = null, pend = null, force = false, pg = 0, armed = 0, armT = 0, msg = '', msgT = 0, msgOk = true, listT = 0;
     const eng = [null, null];
     function now() { return performance.now() / 1000; }
@@ -15395,15 +15684,15 @@ function makeVote(env) {
       g.fillStyle = 'rgba(255,59,42,0.55)'; g.fillRect(40, 92, CW - 80, 2);
       if (page === 'act') {
         for (let i = 0; i < AB.length; i++) {
-          const b = AB[i], a = ACT[b.k], on = hover === 'a:' + b.k, dg = b.k === 'disguise', lit = on || (dg && dis);
+          const b = AB[i], a = ACT[b.k], on = hover === 'a:' + b.k, dg = b.k === 'disguise', bw = b.k === 'bowl', bwOn = bw && FishBowl.on(), lit = on || (dg && dis) || bwOn;
           rr(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0, 16); g.fillStyle = lit ? a.col : 'rgba(255,255,255,0.05)'; g.fill(); g.lineWidth = 3; g.strokeStyle = a.col; g.stroke();
-          g.fillStyle = lit ? '#0b0d0e' : a.col; g.font = 'bold 52px ' + FONT; g.textAlign = 'left'; g.fillText(a.name, b.x0 + 24, b.y0 + 54);
-          if (dg && dis) { g.font = 'bold 34px ' + FONT; g.textAlign = 'right'; g.fillText(disBusy ? '...' : 'ON', b.x1 - 24, b.y0 + 52); }
-          g.fillStyle = lit ? '#0b0d0e' : '#a9b0ae'; g.font = '23px ' + FONT; g.textAlign = 'left';
-          g.fillText(dg && dis ? 'YOU ARE ' + String(disName).toUpperCase() + ' NOW. POKE TO CHANGE BACK.' : a.note, b.x0 + 24, b.y0 + 90, b.x1 - b.x0 - 40);
+          g.fillStyle = lit ? '#0b0d0e' : a.col; g.font = 'bold 46px ' + FONT; g.textAlign = 'left'; g.fillText(a.name, b.x0 + 24, b.y0 + 46);
+          if ((dg && dis) || bwOn) { g.font = 'bold 32px ' + FONT; g.textAlign = 'right'; g.fillText(((dg && disBusy) || (bw && bowlBusy)) ? '...' : 'ON', b.x1 - 24, b.y0 + 44); }
+          g.fillStyle = lit ? '#0b0d0e' : '#a9b0ae'; g.font = '22px ' + FONT; g.textAlign = 'left';
+          g.fillText(dg && dis ? 'YOU ARE ' + String(disName).toUpperCase() + ' NOW. POKE TO CHANGE BACK.' : bwOn ? 'THE BOWL IS ON. POKE TO TAKE IT OFF.' : a.note, b.x0 + 24, b.y0 + 77, b.x1 - b.x0 - 40);
         }
-        g.fillStyle = '#7d8684'; g.font = '26px ' + FONT; g.textAlign = 'left'; g.fillText('FREEZE, KICK, BAN: THEN POKE A PLAYER.', 40, 614, CW - 80);
-        if (msg && now() - msgT < 8) { g.fillStyle = msgOk ? '#39d46a' : '#ff8a70'; g.font = 'bold 30px ' + FONT; g.fillText(msg, 40, 680, CW - 80); }
+        g.fillStyle = '#7d8684'; g.font = '26px ' + FONT; g.textAlign = 'left'; g.fillText('FREEZE, KICK, BAN: THEN POKE A PLAYER.', 40, 634, CW - 80);
+        if (msg && now() - msgT < 8) { g.fillStyle = msgOk ? '#39d46a' : '#ff8a70'; g.font = 'bold 30px ' + FONT; g.fillText(msg, 40, 690, CW - 80); }
       } else {
         const a = ACT[act];
         g.fillStyle = a.col; g.font = 'bold 46px ' + FONT; g.textAlign = 'right'; g.fillText(a.name, CW - 40, 70);
@@ -15460,6 +15749,7 @@ function makeVote(env) {
       if (target === 'close') { setOpen(false); return; }
       if (page === 'act') {
         if (target === 'a:disguise') { toggleDis(); return; }
+        if (target === 'a:bowl') { toggleBowl(); return; }
         if (target.indexOf('a:') === 0 && ACT[target.slice(2)]) { act = target.slice(2); page = 'list'; pg = 0; armed = 0; list = null; pend = null; sig = ''; ask(); }
         return;
       }
@@ -15487,6 +15777,18 @@ function makeVote(env) {
       disBusy = true; disT = now(); sig = '';
       MP.send({ t: 'adm', k: 'disguise', on: !dis });
     }
+    // FISH BOWL: the server decides (only an admin can wear it); the answer turns it on or off here and is remembered for next time
+    function toggleBowl() {
+      if (bowlBusy && now() - bowlT < 3) return;                                   // (an answer is on its way)
+      bowlBusy = true; bowlT = now(); sig = '';
+      MP.send({ t: 'adm', k: 'bowl', on: !FishBowl.on() });
+    }
+    function onBowl(m) {
+      bowlBusy = false; sig = '';
+      if (!m.ok) { setMsg('COULD NOT DO THAT', false); return; }
+      FishBowl.set(m.on === true); FishBowl.pref(m.on === true);
+      setMsg(m.on ? 'FISH BOWL ON' : 'FISH BOWL OFF', true);
+    }
     function onDisguise(m) {
       disBusy = false; sig = '';
       if (!m.ok) { setMsg('COULD NOT DISGUISE', false); return; }
@@ -15499,6 +15801,7 @@ function makeVote(env) {
     }
     function onNet(m) {
       if (m.t === 'admres' && m.k === 'disguise') { onDisguise(m); return; }
+      if (m.t === 'admres' && m.k === 'bowl') { onBowl(m); return; }
       if (m.t === 'admlist') {
         if (!Array.isArray(m.players)) return;
         if (!force && /^r:/.test(hover)) { pend = m.players; return; }               // a paw is over a name: the names stay where they are
@@ -15597,13 +15900,13 @@ function makeVote(env) {
       }
       hover = hv;
       if (pend && !/^r:/.test(hover)) { onNet({ t: 'admlist', players: pend }); }              // the list that waited for the paw to move off the names
-      const sg = dis + '|' + disBusy + '|' + disName + '|' + page + '|' + act + '|' + hover + '|' + armed + '|' + pg + '|' + (list ? list.map(function (q) { return q.id + q.name + q.on + q.fr; }).join(',') : '-') + '|' + (msg && now() - msgT < 8 ? msg : '');
+      const sg = FishBowl.on() + '|' + bowlBusy + '|' + dis + '|' + disBusy + '|' + disName + '|' + page + '|' + act + '|' + hover + '|' + armed + '|' + pg + '|' + (list ? list.map(function (q) { return q.id + q.name + q.on + q.fr; }).join(',') : '-') + '|' + (msg && now() - msgT < 8 ? msg : '');
       if (sg !== sig) { sig = sg; draw(); }
     }
     return {
       update: update, apply: apply, onNet: onNet, activate: activate, setOpen: setOpen, setFrozen: setFrozen, draw: draw, canvas: cv, mesh: mesh,
       isOpen: function () { return open; }, isFrozen: function () { return frozen; },
-      reset: function () { setOpen(false); setFrozen(false); lookOff(); dis = false; disName = ''; disBusy = false; },
+      reset: function () { setOpen(false); setFrozen(false); lookOff(); dis = false; disName = ''; disBusy = false; bowlBusy = false; },
       syncJoined: syncJoined, isDisguised: function () { return dis; }, disguiseName: function () { return disName; },
       state: function () { return { open: open, page: page, act: act, armed: armed, pg: pg, list: list, msg: msg, hover: hover }; },
       at: function (px, py) { return hit(mx(px), my(py)); },
@@ -15834,7 +16137,7 @@ function makeVote(env) {
     (function walk(o) { let lit = false; o.traverse(function (q) { if (q.isLight) lit = true; }); if (!lit) LOBBYSIDE.push(o); else o.children.forEach(walk); })(g);
   });
   // test hook: only with ?debug in the address
-  try { if (/[?&]debug\b/.test(location.search)) window.__protex = { Perm: Perm, setAb: function (a, b) { abilityT = a; abilityCool = b; }, Survivors: Survivors, Monsters: Monsters, Stalker: Stalker, Phantom: Phantom, MedkitBling: MedkitBling, StillPing: StillPing, Hunter: Hunter, Cosmetics: Cosmetics, CaneBling: CaneBling, Hall: Hall, HatBling: HatBling, Quests: Quests, Possess: Possess, Escape: Escape, Hold: Hold, AiMon: AiMon, hands: hands, stats: function () { return { flash: shyFlash, glow: abilityGlow, spd: spdM(), thr: thrM(), pun: punM(), arm: armM(), reach: reach, rageT: rageT, rageCool: rageCool, dur: rageDur(), speed: curSpeed(), grav: gravM(), rm: rageM(), cool: rageCoolT() }; }, ShySeen: ShySeen, ShyWind: ShyWind, Ambience: Ambience, ShyLook: ShyLook, shyHeadG: shyHeadG, shyBodyG: shyBodyG, abilityTick: abilityTick, Hunter: Hunter, Wendigo: Wendigo, wdgHeadG: wdgHeadG, wdgBodyG: wdgBodyG, LOBBYSIDE: LOBBYSIDE, HALLV: HALLV, HALLDOOR: HALLDOOR, makeVote: makeVote, Limp: Limp, Rage: { t: function () { return rageT; }, cool: function () { return rageCool; }, m: rageM, set: function (a, b) { rageT = a; rageCool = b; } }, renderer: renderer, FoxLook: FoxLook, MP: MP, hands: hands, rig: rig, camera: camera, scene: scene, THREE: THREE, headL: headL, Desk: Desk, DeskMode: DeskMode, Mon: Mon, Elevator: Elevator, Backrooms: Backrooms, overlay: abilityOverlay, Grab: Grab, Bots: Bots, Hold: Hold, Rag: Rag, Punch: Punch, Prefs: Prefs, Grade: Grade, fog: fog, Ambience: Ambience, Steps: Steps, Gore: Gore, Rip: Rip, Carry: Carry, Headlight: Headlight, Lamp: Lamp, synth: { thud: synthThud, thump: synthThump, shriek: synthShriek, gore: synthGore, scream: synthScream }, VRMenu: VRMenu, Admin: Admin, Settings: Settings, LIFT: LIFT, BR_Y: BR_Y, BR_OX: BR_OX, Poolrooms: Poolrooms, goBR: function () { const E = Elevator; E.at = 'br'; E.dest = 'br'; E.state = 'idle'; E.ox = BR_OX; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'br' ? 1 : 0; rig.position.set(LIFT.back + 1.4 + BR_OX, 0, LIFT.z); vel.set(0, 0, 0); Backrooms.enter(); }, leaveBR: function () { const E = Elevator; Backrooms.leave(); E.at = 'lobby'; E.dest = 'lobby'; E.state = 'idle'; E.ox = 0; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'lobby' ? 1 : 0; rig.position.set(LIFT.back + 1.4, 0, LIFT.z); vel.set(0, 0, 0); }, solids: solids, ab: function () { return [abilityT, abilityCool]; } }; } catch (e) { /* ignore */ }
+  try { if (/[?&]debug\b/.test(location.search)) window.__protex = { Perm: Perm, setAb: function (a, b) { abilityT = a; abilityCool = b; }, Survivors: Survivors, Monsters: Monsters, Stalker: Stalker, Phantom: Phantom, MedkitBling: MedkitBling, StillPing: StillPing, Hunter: Hunter, Cosmetics: Cosmetics, CaneBling: CaneBling, Hall: Hall, HatBling: HatBling, Quests: Quests, Possess: Possess, Escape: Escape, Hold: Hold, AiMon: AiMon, hands: hands, stats: function () { return { flash: shyFlash, glow: abilityGlow, spd: spdM(), thr: thrM(), pun: punM(), arm: armM(), reach: reach, rageT: rageT, rageCool: rageCool, dur: rageDur(), speed: curSpeed(), grav: gravM(), rm: rageM(), cool: rageCoolT() }; }, ShySeen: ShySeen, ShyWind: ShyWind, Ambience: Ambience, ShyLook: ShyLook, shyHeadG: shyHeadG, shyBodyG: shyBodyG, abilityTick: abilityTick, Hunter: Hunter, Wendigo: Wendigo, wdgHeadG: wdgHeadG, wdgBodyG: wdgBodyG, LOBBYSIDE: LOBBYSIDE, HALLV: HALLV, HALLDOOR: HALLDOOR, makeVote: makeVote, Limp: Limp, Rage: { t: function () { return rageT; }, cool: function () { return rageCool; }, m: rageM, set: function (a, b) { rageT = a; rageCool = b; } }, renderer: renderer, FoxLook: FoxLook, MP: MP, hands: hands, rig: rig, camera: camera, scene: scene, THREE: THREE, headL: headL, Desk: Desk, DeskMode: DeskMode, Mon: Mon, Elevator: Elevator, Backrooms: Backrooms, overlay: abilityOverlay, Grab: Grab, Bots: Bots, Hold: Hold, Rag: Rag, Punch: Punch, Prefs: Prefs, Grade: Grade, fog: fog, Ambience: Ambience, Steps: Steps, Gore: Gore, Rip: Rip, Carry: Carry, Headlight: Headlight, Lamp: Lamp, synth: { thud: synthThud, thump: synthThump, shriek: synthShriek, gore: synthGore, scream: synthScream, glass: synthGlass }, VRMenu: VRMenu, Admin: Admin, FishBowl: FishBowl, headG: headG, Settings: Settings, LIFT: LIFT, BR_Y: BR_Y, BR_OX: BR_OX, Poolrooms: Poolrooms, goBR: function () { const E = Elevator; E.at = 'br'; E.dest = 'br'; E.state = 'idle'; E.ox = BR_OX; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'br' ? 1 : 0; rig.position.set(LIFT.back + 1.4 + BR_OX, 0, LIFT.z); vel.set(0, 0, 0); Backrooms.enter(); }, leaveBR: function () { const E = Elevator; Backrooms.leave(); E.at = 'lobby'; E.dest = 'lobby'; E.state = 'idle'; E.ox = 0; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'lobby' ? 1 : 0; rig.position.set(LIFT.back + 1.4, 0, LIFT.z); vel.set(0, 0, 0); }, solids: solids, ab: function () { return [abilityT, abilityCool]; } }; } catch (e) { /* ignore */ }
   renderer.setAnimationLoop(function (now) {
     const dt = last ? Math.min((now - last) / 1000, 1 / 30) : 1 / 60;
     last = now;
@@ -15876,6 +16179,7 @@ function makeVote(env) {
       HatBling.update();
       SuitBling.update();
       SantaBling.update();
+      FishBowl.update(dt, t);
       {                                                                                // daily quests: metres walked (a jump of more than 2 m in one frame is a lift ride or a teleport, not walking)
         const qd = Math.hypot(rig.position.x - qLast.x, rig.position.z - qLast.z);
         if (qLast.ok && qd < 2 && !Elevator.carrying) { qAcc += qd; if (qAcc >= 1) { Quests.add('walk', qAcc); qAcc = 0; } }
