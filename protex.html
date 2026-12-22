@@ -13726,9 +13726,9 @@ window.PX_LOAD = (function () {
      a glass-breaking sound, and the bowl and the fish are gone until the wearer is alive again, when the whole bowl is back. A knock-out, a jump or a bump does nothing to it.
      ===================================================================== */
   const FishBowl = (function () {
-    const R = 0.205, CY = 0.02, CZ = 0.03;                    // head units (the head group is scaled 1.25 on top of this): the bowl's radius and the middle of the smallest ball that holds the whole fox head (ear tips, snout, whiskers, back of the skull) with a thin gap; it was 0.235 round (0.01, 0.01) and stood far off the head
-    const FS = R / 0.235;                                       // everything inside is the old bowl's shape made this much smaller (the fish too)
-    const WL = -0.118 * FS, OR = 0.107, OY = -0.133, FSH = 0.6, SPIN = 1.5;   // the water level; the radius and the height the fish swims at (outside the neck, under the water line, inside the glass all the way round: see pw_bowlfit.js), its size, and how fast it goes round (radians a second)
+    const R = 0.215, CY = 0.035, CZ = 0.04, SX = 0.72;         // head units (the head group is scaled 1.25 on top of this). The glass is a ball of radius R squeezed to SX of its width side to side, with its middle on the head: the smallest such egg that holds the WHOLE fox head (the ear tips, the nose, the back of the skull; measured on the real model's 4,218 points). A round ball that holds it all has to be 0.194 or more; this is 28 % narrower at the sides, where the head is narrow
+    const FS = R / 0.235;                                       // the water level is the old bowl's, made this much smaller
+    const WL = -0.118 * FS, OR = 0.107, OY = -0.135, FSH = 0.6, SPIN = 1.5;   // the water level; the radius and the height the fish swims at (outside the neck, under the water line, inside the glass all the way round: see pw_bowlfit.js), its size, and how fast it goes round (radians a second)
     const LIFE = 2.6, G = 9.8;
     const uT = { value: 0 };
     let mine = false, fails = 0, off = false, built = false, busyT = 0;
@@ -13823,7 +13823,7 @@ window.PX_LOAD = (function () {
     // one bowl (the glass and the water are shared with every other bowl, the groups are not)
     function build(local) {
       const K = kit();
-      const root = new THREE.Group(); root.position.set(0, CY, CZ);
+      const root = new THREE.Group(); root.position.set(0, CY, CZ); root.scale.set(SX, 1, 1);                // (everything inside is squeezed with the glass, so the water and the fish stay flush with it)
       const back = new THREE.Mesh(K.glassGeo, K.back); back.renderOrder = 1; root.add(back);
       const level = new THREE.Group(); root.add(level);                                    // (turned each frame so that it always sits level in the world: the water and the fish)
       const cap = new THREE.Mesh(K.capGeo, K.water); cap.renderOrder = 2; level.add(cap);
@@ -13847,7 +13847,7 @@ window.PX_LOAD = (function () {
       b.level.quaternion.copy(_q).invert();
       b.orbit.rotation.y = t * SPIN + b.ph;
       const w = Math.sin(t * 1.9 + b.ph);
-      b.fish.position.y = OY + w * 0.004; b.fish.rotation.z = w * 0.08;
+      b.fish.position.y = OY + w * 0.003; b.fish.rotation.z = w * 0.08;
       b.tail.rotation.y = Math.sin(t * 11 + b.ph) * 0.55; b.body.rotation.y = Math.sin(t * 11 + 1 + b.ph) * 0.1;
     }
 
@@ -13921,7 +13921,7 @@ window.PX_LOAD = (function () {
     function burst(headObj, b, v) {                                                           // the bowl on this head bursts, here and now
       headObj.updateWorldMatrix(true, false);
       b.root.getWorldPosition(_c);
-      const rw = R * headObj.getWorldScale(_v).x;
+      const rw = R * (0.5 + 0.5 * SX) * headObj.getWorldScale(_v).x;                                // (the shards start on a ball about as big as the egg)
       let fl = groundAt(_c.x, _c.y, _c.z); if (fl < -1e8) fl = _c.y - 1.6;
       shatter(_c, rw, v || _v.set(0, 0, 0), fl);
     }
