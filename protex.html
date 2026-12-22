@@ -13764,19 +13764,18 @@ window.PX_LOAD = (function () {
 
   /* =====================================================================
      THE FISH BOWL HELMET (an ADMIN-ONLY cosmetic)
-     A big clear glass bowl round the whole head, a little water in the bottom of it and a small colourful fish that swims round and round in the water. It is NOT in Cosmetics.LIST,
+     A clear glass dome round the head that ends at the neck (it is cut flat there, so none of it goes through the chest or the shoulders), with a little water in the bottom of it, up to the chin (v213: the fish that used to swim in it is gone, the head fills the dome and there is no room). It is NOT in Cosmetics.LIST,
      so it is in no shop and no ordinary inventory: an admin (and nobody else) gets one extra row in the INVENTORY terminal's COSMETICS tab, WEAR / TAKE OFF, which asks the server ({ t: 'adm', k: 'bowl' }). The server agrees
      only for an admin (the same check as freeze, kick and ban), remembers it and puts "bowl" on that player's entry in the roster. That roster flag is the ONLY thing the other screens draw
      it from (nothing in the pose can switch it on), so a game that is not an admin's cannot make a bowl appear on anybody.
-     The bowl is a child of the head (nothing of its own moves: it turns and moves exactly with the head); only the water and the fish keep level. Your own view does not draw it (like every
+     The bowl is a child of the head (nothing of its own moves: it turns and moves exactly with the head); only the water keeps level. Your own view does not draw it (like every
      head cosmetic it is on the head layer, so the mirror and the other players see it).
      It bursts ONLY when its wearer dies (Rag.state 2 here, the dead flag in the pose on the other screens): about 40 glass pieces and a few drops fly out, tumble, fall and fade, there is
-     a glass-breaking sound, and the bowl and the fish are gone until the wearer is alive again, when the whole bowl is back. A knock-out, a jump or a bump does nothing to it.
+     a glass-breaking sound, and the bowl is gone until the wearer is alive again, when the whole bowl is back. A knock-out, a jump or a bump does nothing to it.
      ===================================================================== */
   const FishBowl = (function () {
     const R = 0.197, CY = 0.02, CZ = 0.03;                       // head units (the head group is scaled 1.25 on top of this). The glass is a perfectly round ball with its middle on the head: the smallest ROUND ball that holds the WHOLE fox head (the ear tips, the nose, the back of the skull; measured on the real model's 4,218 points: it cannot be below 0.194), with a 3 mm margin
-    const FS = R / 0.235;                                       // the water level is the old bowl's, made this much smaller
-    const WL = -0.118 * FS, OR = 0.102, OY = -0.128, FSH = 0.57, SPIN = 1.5;   // the water level; the radius and the height the fish swims at (outside the neck, under the water line, inside the glass all the way round: see pw_bowlfit.js), its size, and how fast it goes round (radians a second)
+    const YC = -0.080, WL = -0.050;                              // (v213) the glass ends at the neck: only the part of the ball above the plane y = YC (this is 6 mm above the top of the fox's body, so nothing of the glass is in the chest or the shoulders); the water is up to WL, a little above the chin (heights from the middle of the ball)
     const LIFE = 2.6, G = 9.8;
     const uT = { value: 0 };
     let mine = false, fails = 0, off = false, built = false, busyT = 0;
@@ -13795,7 +13794,8 @@ window.PX_LOAD = (function () {
       '  vec3 col = vec3(0.70, 0.88, 1.0) * 0.10 + env * (0.20 + 0.8 * fres) + vec3(1.0) * spec;\n  float a = 0.045 + fres * 0.50 + spec * 0.55;\n  if (uBack > 0.5) a *= 0.55;\n' +
       '  gl_FragColor = vec4(col, clamp(a, 0.0, 0.88));\n}';
     // the water: ripples and a slow shimmer move the reflections about and bend the light a little (a made-up bend: the game cannot read the picture behind it)
-    const waterFS = 'uniform float uTime;\nvarying vec3 vN;\nvarying vec3 vW;\nvarying vec3 vL;\nvoid main() {\n' +
+    const waterFS = 'uniform float uTime;\nuniform vec4 uCut;\nvarying vec3 vN;\nvarying vec3 vW;\nvarying vec3 vL;\nvoid main() {\n' +
+      '  if (dot(uCut.xyz, vW) + uCut.w < 0.0) discard;\n' +
       '  vec3 V = normalize(cameraPosition - vW);\n  vec3 N = normalize(vN);\n' +
       '  float w = sin(vL.x * 70.0 + uTime * 2.3) + sin(vL.z * 63.0 - uTime * 1.9) + sin((vL.x + vL.z) * 45.0 + uTime * 3.1);\n' +
       '  vec3 Np = normalize(N + vec3(0.05 * w, 0.02 * w, 0.05 * cos(vL.x * 55.0 + vL.z * 40.0 + uTime * 2.0)));\n' +
@@ -13819,27 +13819,10 @@ window.PX_LOAD = (function () {
         const m = new THREE.ShaderMaterial({ uniforms: uniforms, vertexShader: vs, fragmentShader: fs, transparent: true, depthWrite: false, side: side, fog: false });
         return m;
       };
-      const glassGeo = new THREE.SphereGeometry(R, 40, 28);
+      const glassGeo = new THREE.SphereGeometry(R, 40, 28, 0, Math.PI * 2, 0, Math.acos(YC / R));       // the ball from the top down to the neck plane (open at the bottom: the neck goes out of it)
       const RW = R * 0.975, th0 = Math.acos(WL / RW);
-      const capGeo = new THREE.SphereGeometry(RW, 36, 10, 0, Math.PI * 2, th0, Math.PI - th0);
+      const capGeo = new THREE.SphereGeometry(RW, 36, 10, 0, Math.PI * 2, th0, Math.PI - th0);         // the water: the whole lower part of a slightly smaller ball; the plane of the neck cuts it (in the shader, since the water stays level while the head tips)
       const surfGeo = new THREE.CircleGeometry(Math.sqrt(RW * RW - WL * WL), 36); surfGeo.rotateX(-Math.PI / 2); surfGeo.translate(0, WL, 0);
-      // the fish: a clownfish-like body (orange, two white bands outlined in black) with a blue-green tail, fins and eyes
-      const c = document.createElement('canvas'); c.width = 16; c.height = 128; const x = c.getContext('2d');
-      x.fillStyle = '#ff7a12'; x.fillRect(0, 0, 16, 128);
-      const band = function (y0, y1) { x.fillStyle = '#101010'; x.fillRect(0, y0 - 4, 16, y1 - y0 + 8); x.fillStyle = '#fff6e6'; x.fillRect(0, y0, 16, y1 - y0); };
-      band(36, 54); band(88, 100);
-      x.fillStyle = '#ffb02e'; x.fillRect(0, 0, 16, 14);
-      const tex = new THREE.CanvasTexture(c);
-      const fishMat = new THREE.MeshLambertMaterial({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.55 });
-      const finMat = new THREE.MeshBasicMaterial({ color: 0x23c4c9, side: THREE.DoubleSide, transparent: true, opacity: 0.92 });
-      const finMat2 = new THREE.MeshBasicMaterial({ color: 0xff9a2a, side: THREE.DoubleSide, transparent: true, opacity: 0.92 });
-      const white = new THREE.MeshBasicMaterial({ color: 0xffffff }), black = new THREE.MeshBasicMaterial({ color: 0x050505 });
-      const bodyGeo = new THREE.SphereGeometry(1, 14, 10); bodyGeo.rotateX(Math.PI / 2);
-      const tri = function (pts) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); g.computeVertexNormals(); return g; };
-      const tailGeo = tri([0, 0, 0, 0, 0.024, -0.034, 0, 0, -0.022, 0, 0, 0, 0, 0, -0.022, 0, -0.024, -0.034]);
-      const dorsGeo = tri([0, 0.016, 0.012, 0, 0.016, -0.018, 0, 0.034, -0.014]);
-      const pectGeo = tri([0, 0, 0, 0.016, -0.004, -0.012, 0, -0.012, -0.008]);
-      const eyeGeo = new THREE.SphereGeometry(0.0055, 8, 6), pupGeo = new THREE.SphereGeometry(0.0032, 6, 5);
       // the pieces of glass: sharp triangles and odd four-sided shards, flat, facing +z
       const shard = function (pts, idx) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(pts.map(function (v, i) { return i % 3 === 2 ? 1 : 0; }), 3)); g.setIndex(idx); return g; };
       const triS = shard([-0.5, -0.35, 0, 0.5, -0.2, 0, 0.1, 0.65, 0], [0, 1, 2]);
@@ -13847,38 +13830,22 @@ window.PX_LOAD = (function () {
       KIT = {
         glassGeo: glassGeo, capGeo: capGeo, surfGeo: surfGeo,
         front: mk(GLASS_VS, glassFS, { uBack: { value: 0 } }, THREE.FrontSide), back: mk(GLASS_VS, glassFS, { uBack: { value: 1 } }, THREE.BackSide),
-        water: mk(GLASS_VS, waterFS, { uTime: uT }, THREE.DoubleSide),
+        water: mk(GLASS_VS, waterFS, { uTime: uT, uCut: { value: new THREE.Vector4(0, 1, 0, 1e3) } }, THREE.DoubleSide),
         shardMat: mk(SHARD_VS, SHARD_FS, { uAlpha: { value: 1 } }, THREE.DoubleSide),
-        fishMat: fishMat, finMat: finMat, finMat2: finMat2, white: white, black: black, bodyGeo: bodyGeo, tailGeo: tailGeo, dorsGeo: dorsGeo, pectGeo: pectGeo, eyeGeo: eyeGeo, pupGeo: pupGeo,
         triS: triS, quadS: quadS, dropGeo: new THREE.SphereGeometry(1, 6, 4)
       };
       KIT.front.uniforms.uBack.value = 0; KIT.back.uniforms.uBack.value = 1;
       return KIT;
-    }
-    function makeFish() {
-      const K = kit(), f = new THREE.Group();
-      const body = new THREE.Mesh(K.bodyGeo, K.fishMat); body.scale.set(0.015, 0.021, 0.036); f.add(body);
-      const tail = new THREE.Group(); tail.position.z = -0.033; f.add(tail);
-      tail.add(new THREE.Mesh(K.tailGeo, K.finMat));
-      f.add(new THREE.Mesh(K.dorsGeo, K.finMat2));
-      for (let s = -1; s <= 1; s += 2) {
-        const p = new THREE.Mesh(K.pectGeo, K.finMat2); p.position.set(s * 0.012, -0.002, 0.012); p.rotation.y = s * 0.5; f.add(p);
-        const e = new THREE.Mesh(K.eyeGeo, K.white); e.position.set(s * 0.0105, 0.006, 0.027); f.add(e);
-        const u = new THREE.Mesh(K.pupGeo, K.black); u.position.set(s * 0.0138, 0.006, 0.0285); f.add(u);
-      }
-      return { g: f, tail: tail, body: body };
     }
     // one bowl (the glass and the water are shared with every other bowl, the groups are not)
     function build(local) {
       const K = kit();
       const root = new THREE.Group(); root.position.set(0, CY, CZ);
       const back = new THREE.Mesh(K.glassGeo, K.back); back.renderOrder = 1; root.add(back);
-      const level = new THREE.Group(); root.add(level);                                    // (turned each frame so that it always sits level in the world: the water and the fish)
-      const cap = new THREE.Mesh(K.capGeo, K.water); cap.renderOrder = 2; level.add(cap);
-      const surf = new THREE.Mesh(K.surfGeo, K.water); surf.renderOrder = 2; level.add(surf);
-      const orbit = new THREE.Group(); level.add(orbit);
-      const fs = makeFish(); fs.g.scale.setScalar(FSH); fs.g.position.set(OR, OY, 0); fs.g.rotation.y = Math.PI; orbit.add(fs.g);
-      fs.g.traverse(function (o) { if (o.isMesh && o.material.transparent) o.renderOrder = 2; });
+      const level = new THREE.Group(); root.add(level);                                    // (turned each frame so that it always sits level in the world: the water)
+      const water = K.water.clone(); water.uniforms.uTime = uT; water.uniforms.uCut = { value: new THREE.Vector4(0, 1, 0, 1e3) };    // (a water of its own for the plane that cuts it at the neck, the ripples are shared)
+      const cap = new THREE.Mesh(K.capGeo, water); cap.renderOrder = 2; level.add(cap);
+      const surf = new THREE.Mesh(K.surfGeo, water); surf.renderOrder = 2; level.add(surf);
       const front = new THREE.Mesh(K.glassGeo, K.front); front.renderOrder = 3; root.add(front);
       root.traverse(function (o) { o.frustumCulled = false; });
       if (local) root.traverse(function (o) { o.layers.set(HEAD_LAYER); });
@@ -13887,16 +13854,16 @@ window.PX_LOAD = (function () {
         built = true;
         try { const s = new THREE.Scene(), m = new THREE.InstancedMesh(K.triS, K.shardMat, 1); m.frustumCulled = false; s.add(m); renderer.compile(s, camera); } catch (e) { /* ignore */ }
       }
-      return { root: root, level: level, orbit: orbit, fish: fs.g, tail: fs.tail, body: fs.body, ph: Math.random() * 6.283 };
+      return { root: root, level: level, water: water, ph: Math.random() * 6.283 };
     }
-    function animate(b, t) {                                                                  // the water and the fish (the glass is rigid on the head)
+    function animate(b, t) {                                                                  // the water (the glass is rigid on the head)
       b.root.updateWorldMatrix(true, false);
       b.root.getWorldQuaternion(_q);
       b.level.quaternion.copy(_q).invert();
-      b.orbit.rotation.y = t * SPIN + b.ph;
-      const w = Math.sin(t * 1.9 + b.ph);
-      b.fish.position.y = OY + w * 0.003; b.fish.rotation.z = w * 0.08;
-      b.tail.rotation.y = Math.sin(t * 11 + b.ph) * 0.55; b.body.rotation.y = Math.sin(t * 11 + 1 + b.ph) * 0.1;
+      if (b.water) {                                                                         // the plane of the neck, in the world: nothing of the water is drawn below it
+        _v.set(0, 1, 0).applyQuaternion(_q); _p.set(0, YC, 0); b.root.localToWorld(_p);
+        b.water.uniforms.uCut.value.set(_v.x, _v.y, _v.z, -_v.dot(_p));
+      }
     }
 
     /* ---- the burst ---- */
