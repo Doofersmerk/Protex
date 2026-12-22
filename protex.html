@@ -960,6 +960,28 @@ window.PX_LOAD = (function () {
   function solidBox(cx, cy, cz, sx, sy, sz) {
     return addSolid(cx - sx / 2, cy - sy / 2, cz - sz / 2, cx + sx / 2, cy + sy / 2, cz + sz / 2);
   }
+  /* The needles and branches of the forest's trees (v211) are collision boxes as well, but over a thousand of them are kept in a coarse grid of their own (4 m cells) instead of in `solids`: pushOut (the
+     body, the hands, the NPCs, the limbs) would otherwise test every one of them on every call (about ten times slower in the forest). With the grid it tests only the few boxes in the cells round the body.
+     `cano.on` is true only while somebody is in the forest. Only pushOut looks at them (blood and sight lines go through the needles). */
+  const cano = {
+    on: false, cs: 4, grid: new Map(), all: [], near: [], n: 0, stamp: 0,
+    key: function (ix, iz) { return (ix + 512) * 1024 + (iz + 512); },
+    add: function (x0, y0, z0, x1, y1, z1) {
+      const b = { x0: x0, y0: y0, z0: z0, x1: x1, y1: y1, z1: z1, q: 0 }, cs = this.cs;
+      for (let ix = Math.floor(x0 / cs); ix <= Math.floor(x1 / cs); ix++) for (let iz = Math.floor(z0 / cs); iz <= Math.floor(z1 / cs); iz++) {
+        const k = this.key(ix, iz); let l = this.grid.get(k); if (!l) { l = []; this.grid.set(k, l); } l.push(b);
+      }
+      this.all.push(b); return b;
+    },
+    query: function (x0, z0, x1, z1) {                                        // the boxes in the cells that the square touches, each once, in this.near[0 .. this.n)
+      const cs = this.cs, st = ++this.stamp; let n = 0;
+      for (let ix = Math.floor(x0 / cs); ix <= Math.floor(x1 / cs); ix++) for (let iz = Math.floor(z0 / cs); iz <= Math.floor(z1 / cs); iz++) {
+        const l = this.grid.get(this.key(ix, iz)); if (!l) continue;
+        for (let i = 0; i < l.length; i++) { const b = l[i]; if (b.q !== st) { b.q = st; this.near[n++] = b; } }
+      }
+      this.n = n; return n;
+    }
+  };
   function setSolid(s, x0, y0, z0, x1, y1, z1) { s.x0 = x0; s.y0 = y0; s.z0 = z0; s.x1 = x1; s.y1 = y1; s.z1 = z1; }
 
   const unitBox = new THREE.BoxGeometry(1, 1, 1);
@@ -5398,10 +5420,11 @@ window.PX_LOAD = (function () {
   function pushOut(p, r, out, from, ref) {
     let x = p.x, y = p.y, z = p.z;
     let any = false;
+    const ns = solids.length, nc = cano.on ? cano.query(x - 2 * r - 0.3, z - 2 * r - 0.3, x + 2 * r + 0.3, z + 2 * r + 0.3) : 0, cn = cano.near;       // (the world's boxes, then the few forest needle boxes near the body)
     for (let pass = 0; pass < 2; pass++) {
       let hit = false;
-      for (let i = 0; i < solids.length; i++) {
-        const b = solids[i];
+      for (let i = 0, n = ns + nc; i < n; i++) {
+        const b = i < ns ? solids[i] : cn[i - ns];
         if (from && x + r >= b.x0 && x - r <= b.x1 && z + r >= b.z0 && z - r <= b.z1) {
           if (from.y >= b.y1 && y <= b.y1) { y = b.y1 + r; hit = true; any = true; continue; }           // it was above this box and is now at its top or inside or under it: back on top
           if (from.y <= b.y0 && y >= b.y0) { y = b.y0 - r; hit = true; any = true; continue; }           // it was under it and is now at its bottom or inside or over it: back under
@@ -11458,24 +11481,26 @@ window.PX_LOAD = (function () {
       const r = mkRand(404), hi = lod === 0, H = 16.5, r0 = 0.34, bark = new GB(), leaf = new GB();
       const tr = trunkPts(r, H, r0, hi ? 12 : 4, 0.25);
       tube(bark, tr.pts, hi ? 14 : 6, 2, 3, null, hi ? trunkWob : null);
-      const y0 = H * 0.3, nt = hi ? 11 : 6;
+      const y0 = H * 0.3, nt = hi ? 11 : 6, tiers = [];
       for (let k = 0; k < nt; k++) {
         const t = k / (nt - 1), y = y0 + t * (H - y0 - 1.0), R = (3.0 * (1 - t * 0.9) + 0.4) * (0.88 + r() * 0.24), c = tr.at(y);
         tier(leaf, c.x, y, c.z, R, 0.7 + R * 0.36, R * 0.3, hi ? 22 : 9, hi ? 4 : 2, r() * 6.28, 0.22, 0.7 + 0.3 * t);
+        tiers.push({ x: c.x, y: y, z: c.z, R: R, h: 0.7 + R * 0.36, dr: R * 0.3 });                // (the shape of each needle cone, for the collision boxes)
       }
-      return { bark: bark.geo(), leaf: leaf.geo(), tris: bark.tris() + leaf.tris(), top: H };
+      return { bark: bark.geo(), leaf: leaf.geo(), tris: bark.tris() + leaf.tris(), top: H, tiers: tiers };
     }
     // a spruce: shorter, thick down to the ground, darker
     function makeSpruce(lod) {
       const r = mkRand(909), hi = lod === 0, H = 11.5, r0 = 0.27, bark = new GB(), leaf = new GB();
       const tr = trunkPts(r, H, r0, hi ? 8 : 3, 0.12);
       tube(bark, tr.pts, hi ? 12 : 5, 2, 3, null, hi ? trunkWob : null);
-      const y0 = 0.9, nt = hi ? 14 : 7;
+      const y0 = 0.9, nt = hi ? 14 : 7, tiers = [];
       for (let k = 0; k < nt; k++) {
         const t = k / (nt - 1), y = y0 + t * (H - y0 - 0.8), R = (3.5 * Math.pow(1 - t, 0.95) + 0.3) * (0.9 + r() * 0.2), c = tr.at(y);
         tier(leaf, c.x, y, c.z, R, 0.6 + R * 0.34, R * 0.34, hi ? 22 : 9, hi ? 4 : 2, r() * 6.28, 0.18, 0.62 + 0.3 * t);
+        tiers.push({ x: c.x, y: y, z: c.z, R: R, h: 0.6 + R * 0.34, dr: R * 0.34 });
       }
-      return { bark: bark.geo(), leaf: leaf.geo(), tris: bark.tris() + leaf.tris(), top: H };
+      return { bark: bark.geo(), leaf: leaf.geo(), tris: bark.tris() + leaf.tris(), top: H, tiers: tiers };
     }
     // a dead snag: grey trunk, broken at the top, bare crooked branches
     function makeDead(lod) {
@@ -11651,7 +11676,8 @@ window.PX_LOAD = (function () {
     /* ---- the trees: three kinds, each with a near and a far version; every tree is a record, and the ones within reach of you are written into the instanced meshes as you walk ---- */
     const TYPES = [{ mk: makePine, r0: 0.34 }, { mk: makeSpruce, r0: 0.27 }, { mk: makeDead, r0: 0.36 }];
     TYPES.forEach(function (T) { T.g = [T.mk(0), T.mk(1)]; T.n = 0; T.bark = [null, null]; T.leaf = [null, null]; });
-    const trees = [], logs = [], rocks = [];
+    const trees = [], logs = [], rocks = [], CAN_G = 3, CAN_W = 0.5;
+    let canopies = 0;
     (function layout() {
       const r = mkRand(5150), placed = [];
       const room = function (x, z, d) { for (let i = 0; i < placed.length; i++) { const p = placed[i]; if (Math.hypot(p[0] - x, p[1] - z) < d + p[2]) return false; } return true; };
@@ -11662,6 +11688,20 @@ window.PX_LOAD = (function () {
         trees.push({ x: x, z: z, t: type, s: s, sy: 0.82 + r() * 0.45, ry: r() * PI * 2, lx: (r() - 0.5) * 0.05, lz: (r() - 0.5) * 0.05, bc: col(tint, tint * 0.97, tint * 0.94), lc: col(0.72 + r() * 0.34, 0.8 + r() * 0.34, 0.72 + r() * 0.26), lod: -1, rad: rad });
         T.n++; placed.push([x, z, rad + 0.5]);
         box(x - rad, -1, z - rad, x + rad, 40, z + rad);
+        canopy(trees[trees.length - 1], T.g[0].tiers);
+      }
+      /* the needles and branches are solid too (v211): the cone of needles is stood in boxes, three tiers to a box, stacked from the lowest ring up to the top; each box is about half as wide as the needles at that height, so a hand
+         or a body is stopped a little inside the green, and the gaps between the trees stay open (checked by pw_forest). A dead tree has only its trunk (its branches are thin). */
+      function canopy(t, tiers) {
+        if (!tiers || !tiers.length) return;
+        const cs = Math.cos(t.ry), sn = Math.sin(t.ry), hy = t.s * t.sy;
+        for (let a = 0; a < tiers.length; a += CAN_G) {
+          const b = Math.min(tiers.length - 1, a + CAN_G - 1), mid = tiers[(a + b) >> 1], lo = tiers[a], hi = tiers[b], nx = tiers[b + 1];
+          const y0 = (lo.y - lo.dr * 0.6) * hy, y1 = nx ? (nx.y - nx.dr * 0.6) * hy : (hi.y + hi.h * 0.5) * hy;
+          const q = Math.max(0.2, mid.R * CAN_W) * t.s, cx = t.x + (mid.x * cs + mid.z * sn) * t.s, cz = t.z + (-mid.x * sn + mid.z * cs) * t.s;
+          if (y1 - y0 < 0.2) continue;
+          cano.add(cx - q, Math.max(0, y0), cz - q, cx + q, y1, cz + q); canopies++;
+        }
       }
       const x1 = FX0 + FS, z1 = FZ0 + FS;
       for (let gx = FX0 + 6; gx < x1 - 5; gx += 7) for (let gz = FZ0 + 6; gz < z1 - 5; gz += 7) {
@@ -11781,8 +11821,8 @@ window.PX_LOAD = (function () {
 
     /* ---- the collision boxes live in the world's list only while someone is inside ---- */
     let inList = true;
-    function listOut() { if (!inList) return; const set = new Set(own); let j = 0; for (let i = 0; i < solids.length; i++) if (!set.has(solids[i])) solids[j++] = solids[i]; solids.length = j; inList = false; }
-    function listIn() { if (inList) return; for (let i = 0; i < own.length; i++) solids.push(own[i]); inList = true; }
+    function listOut() { if (!inList) return; const set = new Set(own); let j = 0; for (let i = 0; i < solids.length; i++) if (!set.has(solids[i])) solids[j++] = solids[i]; solids.length = j; inList = false; cano.on = false; }
+    function listIn() { if (inList) return; for (let i = 0; i < own.length; i++) solids.push(own[i]); inList = true; cano.on = true; }
     listOut();
 
     /* ---- the moon's light also falls on the foxes (the hemisphere light that lights them): dimmed and turned blue while the forest is shown ---- */
@@ -11858,9 +11898,9 @@ window.PX_LOAD = (function () {
         inF = false; tp = false; peeking = false; root.visible = false; FU.uFAmb.value = AMB; listOut();
       },
       solidCount: function () { return own.length; },
-      ownSolids: own,
+      ownSolids: own, canopyBoxes: cano.all, canopyOn: function () { return cano.on; },
       info: function () {
-        return { trees: trees.length, logs: logs.length, rocks: rocks.length, solids: own.length, drawnTris: drawnTris, grass: grass.count, types: TYPES.map(function (T) { return { n: T.n, tris: T.g.map(function (g) { return g.tris; }) }; }) };
+        return { trees: trees.length, logs: logs.length, rocks: rocks.length, canopy: canopies, solids: own.length, drawnTris: drawnTris, grass: grass.count, types: TYPES.map(function (T) { return { n: T.n, tris: T.g.map(function (g) { return g.tris; }) }; }) };
       },
       debug: { mGrass: mGrass, mLeaf: mLeaf, rockM: rockM, rockGeo: rockM.geometry, trees: trees, logs: logs, rocks: rocks, FU: FU, skyU: skyU, root: root, focus: focus, rebuildTrees: rebuildTrees, rebuildGrass: rebuildGrass, TYPES: TYPES, grass: grass }
     };
