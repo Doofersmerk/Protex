@@ -11564,7 +11564,11 @@ window.PX_LOAD = (function () {
         '  float fB = uHLon * smoothstep(0.80, 0.96, fC) * (1.0 - smoothstep(4.0, 24.0, fD));\n' +
         '  float fF = clamp(dot(fnV, -vHLv / max(fD, 0.001)), 0.0, 1.0);\n' +
         '  fL += uFBeamC * fB * (0.4 + 0.6 * fF) * ' + (o.grass ? '(0.5 + 0.5 * vUv.y)' : '1.0') + ';\n' +
-        '  gl_FragColor.rgb *= fL;\n}\n';
+        '  gl_FragColor.rgb *= fL;\n' +
+        (o.grass ? '  {\n    vec3 gA = vec3(' + GAVG[0].toFixed(3) + ', ' + GAVG[1].toFixed(3) + ', ' + GAVG[2].toFixed(3) + ');\n' +
+          '    vec3 gG = ((uFSky + uFMoonC * max(uFMoon.y, 0.0)) * uFAmb + uFBeamC * fB * 0.5) * gA;\n' +
+          '    gl_FragColor.rgb = mix(gl_FragColor.rgb, gG, smoothstep(8.0, 20.0, fD) * 0.9);\n  }\n' : '') +
+        '}\n';
     }
     function fMat(key, o) {
       const m = new THREE.MeshBasicMaterial({ map: o.map || null, color: 0xffffff, side: o.dbl ? THREE.DoubleSide : THREE.FrontSide, vertexColors: !!o.vc });
@@ -11619,9 +11623,20 @@ window.PX_LOAD = (function () {
     sky.frustumCulled = false; sky.renderOrder = 998; root.add(sky);
 
     /* ---- the pictures and the surfaces ---- */
-    const gT = toTex(groundCanvas()), bT = toTex(barkCanvas()), nT = cutTex(needleCanvas(), [24, 46, 30]), grT = cutTex(grassCanvas(), [56, 86, 38]), rT = toTex(rockCanvas()), mT = toTex(macroCanvas());
+    const gCv = groundCanvas(), gT = toTex(gCv), bT = toTex(barkCanvas()), nT = cutTex(needleCanvas(), [24, 46, 30]), grT = cutTex(grassCanvas(), [56, 86, 38]), rT = toTex(rockCanvas()), mT = toTex(macroCanvas());
     mT.wrapS = mT.wrapT = THREE.ClampToEdgeWrapping; mT.anisotropy = 1;
     FU.uFMacro.value = mT;
+    // the ground's average colour: grass a long way off is blended into it (a far tuft shows only a thin bright band of its base, which floated above the grass as a few pixels)
+    const GAVG = (function () {
+      try {
+        const c = cnv(8, 8), x = c.getContext('2d'); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(gCv, 0, 0, 8, 8);
+        const d = x.getImageData(0, 0, 8, 8).data; let r = 0, g = 0, b = 0;
+        for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; }
+        const n = d.length / 4 * 255; return [r / n, g / n, b / n];
+      } catch (e) { return [0.3, 0.33, 0.25]; }
+    })();
+    // the cards must not wrap round their picture's edge: with RepeatWrapping the filter mixes the top row with the bottom one (the solid base of the blades), which drew a thin bright line along the top edge of every grass card (a few pixels floating above the grass); needles only repeat sideways
+    grT.wrapS = grT.wrapT = THREE.ClampToEdgeWrapping; nT.wrapT = THREE.ClampToEdgeWrapping;
     const mGround = fMat('ground', { map: gT, mac: 1 });
     const mBark = fMat('bark', { map: bT, vc: 1, wind: 'tree' });
     const mLog = fMat('log', { map: bT, vc: 1, dbl: 1 });
@@ -11681,7 +11696,7 @@ window.PX_LOAD = (function () {
         if (near && !room(x, z, Math.max(sx, sz) + 0.2)) continue;
         rocks.push({ x: x, z: z, sx: sx, sy: sy, sz: sz, ry: r() * PI, c: 0.7 + r() * 0.4 });
         placed.push([x, z, Math.max(sx, sz)]);
-        box(x - sx * 0.82, -1, z - sz * 0.82, x + sx * 0.82, sy * 0.85, z + sz * 0.82); i++;
+        box(x - sx * 0.82, -1, z - sz * 0.82, x + sx * 0.82, sy * 0.72, z + sz * 0.82); i++;
       }
     })();
     TYPES.forEach(function (T) {
@@ -11705,7 +11720,7 @@ window.PX_LOAD = (function () {
     logM.count = logs.length; logM.instanceMatrix.needsUpdate = true; if (logM.instanceColor) logM.instanceColor.needsUpdate = true;
     const rockM = new THREE.InstancedMesh(makeRock(), mRock, Math.max(1, rocks.length)); rockM.frustumCulled = false; root.add(rockM);
     rocks.forEach(function (k, i) {
-      mtx.compose(pp.set(k.x, k.sy * 0.55, k.z), qq.setFromEuler(ee.set(0, k.ry, 0)), ss.set(k.sx, k.sy, k.sz));
+      mtx.compose(pp.set(k.x, k.sy * 0.04, k.z), qq.setFromEuler(ee.set(0, k.ry, 0)), ss.set(k.sx, k.sy, k.sz));          // sunk about to its middle (it stood 0.55 high, with most of it showing)
       rockM.setMatrixAt(i, mtx); rockM.setColorAt(i, wc.setRGB(k.c, k.c, k.c * 1.02));
     });
     rockM.count = rocks.length; rockM.instanceMatrix.needsUpdate = true; if (rockM.instanceColor) rockM.instanceColor.needsUpdate = true;
@@ -11748,8 +11763,8 @@ window.PX_LOAD = (function () {
           const a = ix * 13.17 + iz * 71.3 + k * 5.7, h1 = hs(a), h2 = hs(a * 1.7 + 11.3), h3 = hs(a * 2.9 + 5.1);
           const x = (ix + h1) * GCELL, z = (iz + h2) * GCELL, d = Math.hypot(x - fx, z - fz);
           if (d > GR || x < FX0 + 0.5 || x > FX0 + FS - 0.5 || z < FZ0 + 0.5 || z > FZ0 + FS - 0.5) continue;
-          const fade = d > GR - 8 ? 1 - (d - (GR - 8)) / 8 : 1, sc = (0.55 + h3 * 0.8) * fade;
-          if (sc < 0.1) continue;
+          const fade = d > GR - 10 ? 1 - (d - (GR - 10)) / 10 : 1, sc = (0.55 + h3 * 0.8) * (0.55 + 0.45 * fade);   // (the farther ones are thinned out and a little smaller, never shrunk to specks)
+          if (fade < 1 && hs(a * 3.7 + 17.9) > Math.sqrt(fade)) continue;
           mtx.compose(pp.set(x, 0, z), qq.setFromEuler(ee.set(0, h1 * 6.283, 0)), ss.set(sc, sc * (0.8 + h2 * 0.5), sc));
           grass.setMatrixAt(n, mtx); grass.setColorAt(n, wc.setRGB(0.5 + h3 * 0.45, 0.52 + h2 * 0.36, 0.55 + h1 * 0.35)); n++;
           if (n >= MAXG) break;
@@ -11847,7 +11862,7 @@ window.PX_LOAD = (function () {
       info: function () {
         return { trees: trees.length, logs: logs.length, rocks: rocks.length, solids: own.length, drawnTris: drawnTris, grass: grass.count, types: TYPES.map(function (T) { return { n: T.n, tris: T.g.map(function (g) { return g.tris; }) }; }) };
       },
-      debug: { trees: trees, logs: logs, rocks: rocks, FU: FU, skyU: skyU, root: root, focus: focus, rebuildTrees: rebuildTrees, rebuildGrass: rebuildGrass, TYPES: TYPES, grass: grass }
+      debug: { mGrass: mGrass, mLeaf: mLeaf, rockM: rockM, rockGeo: rockM.geometry, trees: trees, logs: logs, rocks: rocks, FU: FU, skyU: skyU, root: root, focus: focus, rebuildTrees: rebuildTrees, rebuildGrass: rebuildGrass, TYPES: TYPES, grass: grass }
     };
   })();
 
@@ -13711,8 +13726,9 @@ window.PX_LOAD = (function () {
      a glass-breaking sound, and the bowl and the fish are gone until the wearer is alive again, when the whole bowl is back. A knock-out, a jump or a bump does nothing to it.
      ===================================================================== */
   const FishBowl = (function () {
-    const R = 0.235, CY = 0.01, CZ = 0.01;                    // head units (the head group is scaled 1.25 on top of this): the bowl's radius and where the middle of the head is
-    const WL = -0.118, OR = 0.147, OY = -0.15, SPIN = 1.5;      // the water level, the radius and the height the fish swims at, and how fast it goes round (radians a second)
+    const R = 0.205, CY = 0.02, CZ = 0.03;                    // head units (the head group is scaled 1.25 on top of this): the bowl's radius and the middle of the smallest ball that holds the whole fox head (ear tips, snout, whiskers, back of the skull) with a thin gap; it was 0.235 round (0.01, 0.01) and stood far off the head
+    const FS = R / 0.235;                                       // everything inside is the old bowl's shape made this much smaller (the fish too)
+    const WL = -0.118 * FS, OR = 0.107, OY = -0.133, FSH = 0.6, SPIN = 1.5;   // the water level; the radius and the height the fish swims at (outside the neck, under the water line, inside the glass all the way round: see pw_bowlfit.js), its size, and how fast it goes round (radians a second)
     const LIFE = 2.6, G = 9.8;
     const uT = { value: 0 };
     let mine = false, fails = 0, off = false, built = false, busyT = 0;
@@ -13813,7 +13829,7 @@ window.PX_LOAD = (function () {
       const cap = new THREE.Mesh(K.capGeo, K.water); cap.renderOrder = 2; level.add(cap);
       const surf = new THREE.Mesh(K.surfGeo, K.water); surf.renderOrder = 2; level.add(surf);
       const orbit = new THREE.Group(); level.add(orbit);
-      const fs = makeFish(); fs.g.position.set(OR, OY, 0); fs.g.rotation.y = Math.PI; orbit.add(fs.g);
+      const fs = makeFish(); fs.g.scale.setScalar(FSH); fs.g.position.set(OR, OY, 0); fs.g.rotation.y = Math.PI; orbit.add(fs.g);
       fs.g.traverse(function (o) { if (o.isMesh && o.material.transparent) o.renderOrder = 2; });
       const front = new THREE.Mesh(K.glassGeo, K.front); front.renderOrder = 3; root.add(front);
       root.traverse(function (o) { o.frustumCulled = false; });
@@ -13831,7 +13847,7 @@ window.PX_LOAD = (function () {
       b.level.quaternion.copy(_q).invert();
       b.orbit.rotation.y = t * SPIN + b.ph;
       const w = Math.sin(t * 1.9 + b.ph);
-      b.fish.position.y = OY + w * 0.006; b.fish.rotation.z = w * 0.08;
+      b.fish.position.y = OY + w * 0.004; b.fish.rotation.z = w * 0.08;
       b.tail.rotation.y = Math.sin(t * 11 + b.ph) * 0.55; b.body.rotation.y = Math.sin(t * 11 + 1 + b.ph) * 0.1;
     }
 
