@@ -11474,33 +11474,31 @@ window.PX_LOAD = (function () {
         const t = j / nr, y = t * H, c = ctr(t), flare = 1 + 1.1 * Math.exp(-y / 0.45);
         pts.push({ x: c.x, y: y, z: c.z, r: Math.max(0.025, r0 * (1 - 0.82 * Math.pow(t, 0.9)) * flare) });
       }
-      return { pts: pts, at: function (y) { const c = ctr(Math.max(0, Math.min(1, y / H))); return c; } };
+      return { pts: pts, at: function (y) { const c = ctr(Math.max(0, Math.min(1, y / H))); return c; }, H: H, rad: function (y) { const t = Math.max(0, Math.min(1, y / H)); return Math.max(0.025, r0 * (1 - 0.82 * Math.pow(t, 0.9)) * (1 + 1.1 * Math.exp(-y / 0.45))); } };
     }
     // a tall pine: a long bare trunk with the crown on the top 70 % (lod 0 near, 1 far)
     function makePine(lod) {
       const r = mkRand(404), hi = lod === 0, H = 16.5, r0 = 0.34, bark = new GB(), leaf = new GB();
       const tr = trunkPts(r, H, r0, hi ? 12 : 4, 0.25);
       tube(bark, tr.pts, hi ? 14 : 6, 2, 3, null, hi ? trunkWob : null);
-      const y0 = H * 0.3, nt = hi ? 11 : 6, tiers = [];
+      const y0 = H * 0.3, nt = hi ? 11 : 6;
       for (let k = 0; k < nt; k++) {
         const t = k / (nt - 1), y = y0 + t * (H - y0 - 1.0), R = (3.0 * (1 - t * 0.9) + 0.4) * (0.88 + r() * 0.24), c = tr.at(y);
         tier(leaf, c.x, y, c.z, R, 0.7 + R * 0.36, R * 0.3, hi ? 22 : 9, hi ? 4 : 2, r() * 6.28, 0.22, 0.7 + 0.3 * t);
-        tiers.push({ x: c.x, y: y, z: c.z, R: R, h: 0.7 + R * 0.36, dr: R * 0.3 });                // (the shape of each needle cone, for the collision boxes)
       }
-      return { bark: bark.geo(), leaf: leaf.geo(), tris: bark.tris() + leaf.tris(), top: H, tiers: tiers };
+      return { bark: bark.geo(), leaf: leaf.geo(), tris: bark.tris() + leaf.tris(), top: H, trunk: tr };
     }
     // a spruce: shorter, thick down to the ground, darker
     function makeSpruce(lod) {
       const r = mkRand(909), hi = lod === 0, H = 11.5, r0 = 0.27, bark = new GB(), leaf = new GB();
       const tr = trunkPts(r, H, r0, hi ? 8 : 3, 0.12);
       tube(bark, tr.pts, hi ? 12 : 5, 2, 3, null, hi ? trunkWob : null);
-      const y0 = 0.9, nt = hi ? 14 : 7, tiers = [];
+      const y0 = 0.9, nt = hi ? 14 : 7;
       for (let k = 0; k < nt; k++) {
         const t = k / (nt - 1), y = y0 + t * (H - y0 - 0.8), R = (3.5 * Math.pow(1 - t, 0.95) + 0.3) * (0.9 + r() * 0.2), c = tr.at(y);
         tier(leaf, c.x, y, c.z, R, 0.6 + R * 0.34, R * 0.34, hi ? 22 : 9, hi ? 4 : 2, r() * 6.28, 0.18, 0.62 + 0.3 * t);
-        tiers.push({ x: c.x, y: y, z: c.z, R: R, h: 0.6 + R * 0.34, dr: R * 0.34 });
       }
-      return { bark: bark.geo(), leaf: leaf.geo(), tris: bark.tris() + leaf.tris(), top: H, tiers: tiers };
+      return { bark: bark.geo(), leaf: leaf.geo(), tris: bark.tris() + leaf.tris(), top: H, trunk: tr };
     }
     // a dead snag: grey trunk, broken at the top, bare crooked branches
     function makeDead(lod) {
@@ -11523,7 +11521,7 @@ window.PX_LOAD = (function () {
           tube(bark, tp, 5, 1, 2, null, null);
         }
       }
-      return { bark: bark.geo(), leaf: null, tris: bark.tris(), top: H };
+      return { bark: bark.geo(), leaf: null, tris: bark.tris(), top: H, trunk: tr };
     }
     // a fallen log: a tube of radius 1 and length 1 along +y (an instance scales and lays it down), open at both ends like a rotten one
     function makeLog() {
@@ -11676,8 +11674,8 @@ window.PX_LOAD = (function () {
     /* ---- the trees: three kinds, each with a near and a far version; every tree is a record, and the ones within reach of you are written into the instanced meshes as you walk ---- */
     const TYPES = [{ mk: makePine, r0: 0.34 }, { mk: makeSpruce, r0: 0.27 }, { mk: makeDead, r0: 0.36 }];
     TYPES.forEach(function (T) { T.g = [T.mk(0), T.mk(1)]; T.n = 0; T.bark = [null, null]; T.leaf = [null, null]; });
-    const trees = [], logs = [], rocks = [], CAN_G = 3, CAN_W = 0.5;
-    let canopies = 0;
+    const trees = [], logs = [], rocks = [], WOOD_K = 0.92;                                      // (a square box of half-width 0.92 r has about the area of the round trunk of radius r)
+    let wood = 0, trunkAtFn = null;
     (function layout() {
       const r = mkRand(5150), placed = [];
       const room = function (x, z, d) { for (let i = 0; i < placed.length; i++) { const p = placed[i]; if (Math.hypot(p[0] - x, p[1] - z) < d + p[2]) return false; } return true; };
@@ -11687,20 +11685,30 @@ window.PX_LOAD = (function () {
         const tint = 0.78 + r() * 0.4;
         trees.push({ x: x, z: z, t: type, s: s, sy: 0.82 + r() * 0.45, ry: r() * PI * 2, lx: (r() - 0.5) * 0.05, lz: (r() - 0.5) * 0.05, bc: col(tint, tint * 0.97, tint * 0.94), lc: col(0.72 + r() * 0.34, 0.8 + r() * 0.34, 0.72 + r() * 0.26), lod: -1, rad: rad });
         T.n++; placed.push([x, z, rad + 0.5]);
-        box(x - rad, -1, z - rad, x + rad, 40, z + rad);
-        canopy(trees[trees.length - 1], T.g[0].tiers);
+        woodBoxes(trees[trees.length - 1], T.g[0].trunk);
       }
-      /* the needles and branches are solid too (v211): the cone of needles is stood in boxes, three tiers to a box, stacked from the lowest ring up to the top; each box is about half as wide as the needles at that height, so a hand
-         or a body is stopped a little inside the green, and the gaps between the trees stay open (checked by pw_forest). A dead tree has only its trunk (its branches are thin). */
-      function canopy(t, tiers) {
-        if (!tiers || !tiers.length) return;
-        const cs = Math.cos(t.ry), sn = Math.sin(t.ry), hy = t.s * t.sy;
-        for (let a = 0; a < tiers.length; a += CAN_G) {
-          const b = Math.min(tiers.length - 1, a + CAN_G - 1), mid = tiers[(a + b) >> 1], lo = tiers[a], hi = tiers[b], nx = tiers[b + 1];
-          const y0 = (lo.y - lo.dr * 0.6) * hy, y1 = nx ? (nx.y - nx.dr * 0.6) * hy : (hi.y + hi.h * 0.5) * hy;
-          const q = Math.max(0.2, mid.R * CAN_W) * t.s, cx = t.x + (mid.x * cs + mid.z * sn) * t.s, cz = t.z + (-mid.x * sn + mid.z * cs) * t.s;
-          if (y1 - y0 < 0.2) continue;
-          cano.add(cx - q, Math.max(0, y0), cz - q, cx + q, y1, cz + q); canopies++;
+      /* The wood is solid, the needles are not (v211). One box in the world's list for the lower 3 m of the trunk (it is what the NPCs' map, the sight lines and the blood see; as thick as the
+         bark at hip height), and, in the grid of `cano` (only pushOut looks there: body, hands, NPCs), thin slices that follow the real trunk: the wide root flare at the foot, then a box every
+         3 m up as the trunk tapers, leans and bends, so a hand meets the bark and not an invisible pillar (the old box was one straight post of the same width up to 40 m). */
+      const wM = new THREE.Matrix4(), wP = new THREE.Vector3(), wQ = new THREE.Quaternion(), wE = new THREE.Euler(), wS = new THREE.Vector3(), wV = new THREE.Vector3();
+      function trunkAt(t, tk, yw, out) {                                               // where the middle of the trunk is at a height of the world (the lean and the bend of the tree are in it)
+        const hy = t.s * t.sy, yl = Math.min(tk.H, yw / hy), c = tk.at(yl);
+        wM.compose(wP.set(t.x, 0, t.z), wQ.setFromEuler(wE.set(t.lx, t.ry, t.lz)), wS.set(t.s, hy, t.s));
+        return out.set(c.x, yl, c.z).applyMatrix4(wM);
+      }
+      trunkAtFn = trunkAt;
+      function woodBoxes(t, tk) {
+        const hy = t.s * t.sy, top = tk.H * hy, v = new THREE.Vector3();
+        const lo = [0, 0.3, 0.7];                                                       // the foot: three slices of the root flare (local heights)
+        for (let k = 0; k < lo.length; k++) {
+          const a = lo[k] * hy, b = k + 1 < lo.length ? lo[k + 1] * hy : 3, h = tk.rad(lo[k]) * t.s * WOOD_K;
+          trunkAt(t, tk, (a + b) / 2, v); cano.add(v.x - h, a, v.z - h, v.x + h, b, v.z + h); wood++;
+        }
+        const hb = tk.rad(1.2) * t.s * WOOD_K;                                          // the box of the world's list: the lower 3 m, as thick as the bark at hip height
+        trunkAt(t, tk, 1.5, v); box(v.x - hb, -1, v.z - hb, v.x + hb, 3, v.z + hb);
+        for (let a = 3; a < top - 0.2; a += 3) {                                         // above it: a slice every 3 m, as thick as the trunk is at the bottom of the slice
+          const b = Math.min(top, a + 3), h = tk.rad(a / hy) * t.s * WOOD_K;
+          trunkAt(t, tk, (a + b) / 2, v); cano.add(v.x - h, a, v.z - h, v.x + h, b, v.z + h); wood++;
         }
       }
       const x1 = FX0 + FS, z1 = FZ0 + FS;
@@ -11898,9 +11906,9 @@ window.PX_LOAD = (function () {
         inF = false; tp = false; peeking = false; root.visible = false; FU.uFAmb.value = AMB; listOut();
       },
       solidCount: function () { return own.length; },
-      ownSolids: own, canopyBoxes: cano.all, canopyOn: function () { return cano.on; },
+      ownSolids: own, woodBoxes: cano.all, woodOn: function () { return cano.on; }, trunkAt: function (t, yw, out) { return trunkAtFn(t, TYPES[t.t].g[0].trunk, yw, out || new V3()); },
       info: function () {
-        return { trees: trees.length, logs: logs.length, rocks: rocks.length, canopy: canopies, solids: own.length, drawnTris: drawnTris, grass: grass.count, types: TYPES.map(function (T) { return { n: T.n, tris: T.g.map(function (g) { return g.tris; }) }; }) };
+        return { trees: trees.length, logs: logs.length, rocks: rocks.length, wood: wood, solids: own.length, drawnTris: drawnTris, grass: grass.count, types: TYPES.map(function (T) { return { n: T.n, tris: T.g.map(function (g) { return g.tris; }) }; }) };
       },
       debug: { mGrass: mGrass, mLeaf: mLeaf, rockM: rockM, rockGeo: rockM.geometry, trees: trees, logs: logs, rocks: rocks, FU: FU, skyU: skyU, root: root, focus: focus, rebuildTrees: rebuildTrees, rebuildGrass: rebuildGrass, TYPES: TYPES, grass: grass }
     };
@@ -13766,9 +13774,9 @@ window.PX_LOAD = (function () {
      a glass-breaking sound, and the bowl and the fish are gone until the wearer is alive again, when the whole bowl is back. A knock-out, a jump or a bump does nothing to it.
      ===================================================================== */
   const FishBowl = (function () {
-    const R = 0.215, CY = 0.035, CZ = 0.04, SX = 0.72;         // head units (the head group is scaled 1.25 on top of this). The glass is a ball of radius R squeezed to SX of its width side to side, with its middle on the head: the smallest such egg that holds the WHOLE fox head (the ear tips, the nose, the back of the skull; measured on the real model's 4,218 points). A round ball that holds it all has to be 0.194 or more; this is 28 % narrower at the sides, where the head is narrow
+    const R = 0.197, CY = 0.02, CZ = 0.03;                       // head units (the head group is scaled 1.25 on top of this). The glass is a perfectly round ball with its middle on the head: the smallest ROUND ball that holds the WHOLE fox head (the ear tips, the nose, the back of the skull; measured on the real model's 4,218 points: it cannot be below 0.194), with a 3 mm margin
     const FS = R / 0.235;                                       // the water level is the old bowl's, made this much smaller
-    const WL = -0.118 * FS, OR = 0.107, OY = -0.135, FSH = 0.6, SPIN = 1.5;   // the water level; the radius and the height the fish swims at (outside the neck, under the water line, inside the glass all the way round: see pw_bowlfit.js), its size, and how fast it goes round (radians a second)
+    const WL = -0.118 * FS, OR = 0.102, OY = -0.128, FSH = 0.57, SPIN = 1.5;   // the water level; the radius and the height the fish swims at (outside the neck, under the water line, inside the glass all the way round: see pw_bowlfit.js), its size, and how fast it goes round (radians a second)
     const LIFE = 2.6, G = 9.8;
     const uT = { value: 0 };
     let mine = false, fails = 0, off = false, built = false, busyT = 0;
@@ -13863,7 +13871,7 @@ window.PX_LOAD = (function () {
     // one bowl (the glass and the water are shared with every other bowl, the groups are not)
     function build(local) {
       const K = kit();
-      const root = new THREE.Group(); root.position.set(0, CY, CZ); root.scale.set(SX, 1, 1);                // (everything inside is squeezed with the glass, so the water and the fish stay flush with it)
+      const root = new THREE.Group(); root.position.set(0, CY, CZ);
       const back = new THREE.Mesh(K.glassGeo, K.back); back.renderOrder = 1; root.add(back);
       const level = new THREE.Group(); root.add(level);                                    // (turned each frame so that it always sits level in the world: the water and the fish)
       const cap = new THREE.Mesh(K.capGeo, K.water); cap.renderOrder = 2; level.add(cap);
@@ -13961,7 +13969,7 @@ window.PX_LOAD = (function () {
     function burst(headObj, b, v) {                                                           // the bowl on this head bursts, here and now
       headObj.updateWorldMatrix(true, false);
       b.root.getWorldPosition(_c);
-      const rw = R * (0.5 + 0.5 * SX) * headObj.getWorldScale(_v).x;                                // (the shards start on a ball about as big as the egg)
+      const rw = R * headObj.getWorldScale(_v).x;
       let fl = groundAt(_c.x, _c.y, _c.z); if (fl < -1e8) fl = _c.y - 1.6;
       shatter(_c, rw, v || _v.set(0, 0, 0), fl);
     }
