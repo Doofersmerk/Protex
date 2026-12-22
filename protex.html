@@ -13764,7 +13764,7 @@ window.PX_LOAD = (function () {
 
   /* =====================================================================
      THE FISH BOWL HELMET (an ADMIN-ONLY cosmetic)
-     A clear glass dome round the head that ends at the neck (it is cut flat there, so none of it goes through the chest or the shoulders), with a little water in the bottom of it, up to the chin (v213: the fish that used to swim in it is gone, the head fills the dome and there is no room). It is NOT in Cosmetics.LIST,
+     A clear glass ball round just the head (as tight as a round ball can be and still hold the ears, the nose and the back of the skull), with a little water in the bottom of it up to the chin: the water is a layer on the neck only, it does not go down into the chest (v213: the fish that used to swim in it is gone, the head fills the ball and there is no room). It is NOT in Cosmetics.LIST,
      so it is in no shop and no ordinary inventory: an admin (and nobody else) gets one extra row in the INVENTORY terminal's COSMETICS tab, WEAR / TAKE OFF, which asks the server ({ t: 'adm', k: 'bowl' }). The server agrees
      only for an admin (the same check as freeze, kick and ban), remembers it and puts "bowl" on that player's entry in the roster. That roster flag is the ONLY thing the other screens draw
      it from (nothing in the pose can switch it on), so a game that is not an admin's cannot make a bowl appear on anybody.
@@ -13774,8 +13774,8 @@ window.PX_LOAD = (function () {
      a glass-breaking sound, and the bowl is gone until the wearer is alive again, when the whole bowl is back. A knock-out, a jump or a bump does nothing to it.
      ===================================================================== */
   const FishBowl = (function () {
-    const R = 0.197, CY = 0.02, CZ = 0.03;                       // head units (the head group is scaled 1.25 on top of this). The glass is a perfectly round ball with its middle on the head: the smallest ROUND ball that holds the WHOLE fox head (the ear tips, the nose, the back of the skull; measured on the real model's 4,218 points: it cannot be below 0.194), with a 3 mm margin
-    const YC = -0.080, WL = -0.050;                              // (v213) the glass ends at the neck: only the part of the ball above the plane y = YC (this is 6 mm above the top of the fox's body, so nothing of the glass is in the chest or the shoulders); the water is up to WL, a little above the chin (heights from the middle of the ball)
+    const R = 0.190, CY = 0.035, CZ = 0.015;                     // head units (the head group is scaled 1.25 on top of this). The glass is a whole, perfectly round ball, as tight round just the HEAD as a round ball can be: the smallest ball that holds every point of the fox's head above the chin (ears, nose, whiskers, back of the skull; measured on the real model's 4,218 points), 3 mm to spare. Only the neck (and the chin's underside) is below it and goes out of the glass at the bottom.
+    const YC = -0.095, WL = -0.065;                              // (heights from the middle of the ball) the water is a layer only ABOVE the neck plane YC (it is cut there, in the shader: 8 mm above the top of the fox's body) up to WL, a little above the chin; the glass itself is not cut
     const LIFE = 2.6, G = 9.8;
     const uT = { value: 0 };
     let mine = false, fails = 0, off = false, built = false, busyT = 0;
@@ -13819,7 +13819,7 @@ window.PX_LOAD = (function () {
         const m = new THREE.ShaderMaterial({ uniforms: uniforms, vertexShader: vs, fragmentShader: fs, transparent: true, depthWrite: false, side: side, fog: false });
         return m;
       };
-      const glassGeo = new THREE.SphereGeometry(R, 40, 28, 0, Math.PI * 2, 0, Math.acos(YC / R));       // the ball from the top down to the neck plane (open at the bottom: the neck goes out of it)
+      const glassGeo = new THREE.SphereGeometry(R, 40, 28);
       const RW = R * 0.975, th0 = Math.acos(WL / RW);
       const capGeo = new THREE.SphereGeometry(RW, 36, 10, 0, Math.PI * 2, th0, Math.PI - th0);         // the water: the whole lower part of a slightly smaller ball; the plane of the neck cuts it (in the shader, since the water stays level while the head tips)
       const surfGeo = new THREE.CircleGeometry(Math.sqrt(RW * RW - WL * WL), 36); surfGeo.rotateX(-Math.PI / 2); surfGeo.translate(0, WL, 0);
@@ -14000,6 +14000,7 @@ window.PX_LOAD = (function () {
       state: function () { return { mine: mine, shown: loc.shown, dead: loc.dead, shards: events.length, fails: fails, off: off, root: loc.b ? loc.b.root : null }; },
       burst: function (av) { if (av && av.bwl) burst(av.head, av.bwl); },
       make: function () { const b = build(false); b.root.visible = true; return b; },        // (for tests: a loose bowl)
+      dims: { R: R, CY: CY, CZ: CZ, YC: YC, WL: WL },
       animate: animate, shatter: shatter, tick: function (dt) { for (let i = events.length - 1; i >= 0; i--) { const ev = events[i]; stepEvent(ev, dt); if (ev.age >= LIFE) { kill(ev); events.splice(i, 1); } } }
     };
   })();
