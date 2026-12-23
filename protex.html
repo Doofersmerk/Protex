@@ -7673,17 +7673,23 @@ window.PX_LOAD = (function () {
       { f: -1, root: [0.06, 0, -0.03], a: [0.19, 0.23, -0.07], b: [0.38, -0.02, -0.15], c: [0.405, -0.22, -0.19], d: [0.37, -LEG_D, -0.22] },
       { f: 1, root: [0.06, 0, 0.04], a: [0.22, 0.18, 0.08], b: [0.44, -0.05, 0.17], c: [0.47, -0.24, 0.2], d: [0.44, -LEG_D, 0.24] }
     ];
-    function legMesh(s, d) {
-      const A = new Acc(), R = v3(0, 0, 0), P = v3(s * d.a[0], d.a[1], d.a[2]), Q = v3(s * d.b[0], d.b[1], d.b[2]), U = v3(s * d.c[0], d.c[1], d.c[2]), T = v3(s * d.d[0], d.d[1], d.d[2]);
-      spike(A, R, P, 0.027, 0.023, 4, 2);                                  // the upper leg: a thick angular blade, up and out to the peak
-      spike(A, P, Q, 0.023, 0.02, 4, 2);                                   // down and out from the peak
-      spike(A, Q, U, 0.02, 0.0145, 4, 2);                                  // bowed out, then
-      spike(A, U, T, 0.0145, 0, 4, 2);                                     // the foot: a long point
-      knob(A, 0, 0, 0, 0.034, 0.028, 0.034, 0.2);                          // the root, where the leg joins the shoulder
-      knob(A, P.x, P.y, P.z, 0.026, 0.024, 0.026, 0.5); knob(A, Q.x, Q.y, Q.z, 0.022, 0.021, 0.022, 0.9); knob(A, U.x, U.y, U.z, 0.0165, 0.016, 0.0165, 0.3);      // faceted joints that close the gaps where the pieces meet
+    // THE BIG LEGS (the "big spider side arms"): v221 makes them bigger than before: wider (x 1.4), a little higher at the peak (y 1.18) and further apart front to back (z 1.25),
+    // and thicker (blades 1.8x, joint balls 1.6x). Each leg is now two pieces on two hinges (the leg from the shoulder to the knee, and the shin from the knee to the point),
+    // so that it can swing on springs like the small side limbs do (see legSprings).
+    const LEG_X = 1.4, LEG_Y = 1.18, LEG_Z = 1.25, LEG_T = 1.8, LEG_K = 1.6;
+    function legParts(s, d) {
+      const A = new Acc(), B = new Acc(), R = v3(0, 0, 0), P = v3(s * d.a[0] * LEG_X, d.a[1] * LEG_Y, d.a[2] * LEG_Z), Q = v3(s * d.b[0] * LEG_X, d.b[1] * LEG_Y, d.b[2] * LEG_Z),
+        U = v3(s * d.c[0] * LEG_X - Q.x, d.c[1] * LEG_Y - Q.y, d.c[2] * LEG_Z - Q.z), T = v3(s * d.d[0] * LEG_X - Q.x, d.d[1] - Q.y, d.d[2] * LEG_Z - Q.z), T2 = LEG_T, K2 = LEG_K;     // (U and T are measured from the knee Q: the shin hangs from it)
+      spike(A, R, P, 0.027 * T2, 0.023 * T2, 4, 2);                        // the upper leg: a thick angular blade, up and out to the peak
+      spike(A, P, Q, 0.023 * T2, 0.02 * T2, 4, 2);                         // down and out from the peak to the knee
+      knob(A, 0, 0, 0, 0.034 * K2, 0.028 * K2, 0.034 * K2, 0.2);          // the root, where the leg joins the shoulder
+      knob(A, P.x, P.y, P.z, 0.026 * K2, 0.024 * K2, 0.026 * K2, 0.5); knob(A, Q.x, Q.y, Q.z, 0.022 * K2, 0.021 * K2, 0.022 * K2, 0.9);       // faceted joints that close the gaps where the pieces meet
       const ex = v3(P.x - R.x, P.y - R.y, P.z - R.z).normalize();
-      spike(A, P, v3(P.x + ex.x * 0.05, P.y + ex.y * 0.05, P.z + ex.z * 0.05), 0.0235, 0, 4, 2);       // the sharp corner at the peak
-      return toMesh(A, kit().hide);
+      spike(A, P, v3(P.x + ex.x * 0.06, P.y + ex.y * 0.06, P.z + ex.z * 0.06), 0.0235 * T2, 0, 4, 2);       // the sharp corner at the peak
+      spike(B, v3(0, 0, 0), U, 0.02 * T2, 0.0145 * T2, 4, 2);              // the shin, bowed out, then
+      spike(B, U, T, 0.0145 * T2, 0, 4, 2);                                // the foot: a long point
+      knob(B, U.x, U.y, U.z, 0.0165 * K2, 0.016 * K2, 0.0165 * K2, 0.3);
+      return { up: toMesh(A, kit().hide), lo: toMesh(B, kit().hide), knee: Q };
     }
 
     // ---- the head: small and pointed, hanging forward (the face is towards -z), a sharp beak with two fangs beside it, six dark eyes in two clusters and a few spikes ----
@@ -7740,12 +7746,17 @@ window.PX_LOAD = (function () {
       }
       g.add(toMesh(A, K.skin));
       legs.position.set(0, -0.03, 0); g.add(legs);
+      const lsp = [];
       [-1, 1].forEach(function (s) {
-        LEGS.forEach(function (d) {
-          const p = new THREE.Group(); p.position.set(s * d.root[0], d.root[1], d.root[2]); p.add(legMesh(s, d)); p.userData.s = s; p.userData.f = d.f; legs.add(p); piv.push(p);
+        LEGS.forEach(function (d, li) {
+          const p = new THREE.Group(), q = new THREE.Group(), m = legParts(s, d);
+          p.position.set(s * d.root[0], d.root[1], d.root[2]); q.position.copy(m.knee); p.add(m.up); q.add(m.lo); p.add(q);
+          p.userData.s = s; p.userData.f = d.f; legs.add(p); piv.push(p);
+          const n = lsp.length;
+          lsp.push({ p: p, q: q, s: s, f: d.f, k1: 54 + n * 6, k2: 38 + n * 4, a: 0, w: 0, b: 0, v: 0, ph: n * 1.3 + 0.4 });
         });
       });
-      g.userData.spd = { legs: legs, piv: piv, side: side, sy: 1, t: undefined };
+      g.userData.spd = { legs: legs, piv: piv, leg: lsp, side: side, sy: 1, t: undefined, ws: 0, sp: 0 };
     }
     // the legs are stretched or squashed so that the points reach the floor: headAbove is how high the head is above the ground
     function reach(g, K, headAbove) {
@@ -7755,40 +7766,66 @@ window.PX_LOAD = (function () {
       u.sy += (want - u.sy) * 0.2;
       u.legs.scale.set(1, u.sy, 1);
     }
-    function animateBody(g, t, seed) {                                         // the legs twitch a little and the whole body sways
+    function animateBody(g, t, seed) {                                         // the legs twitch a little, step when it moves, swing on springs when it jumps or lands, and the whole body sways
       const u = g.userData.spd;
       if (!u) return;
+      const k = kick(u, g);
       u.piv.forEach(function (p, i) {
         p.rotation.z = p.userData.s * (0.03 * Math.sin(t * 0.9 + seed + i * 1.9) + 0.012 * Math.sin(t * 7.3 + i * 3.1 + seed));
         p.rotation.x = 0.025 * Math.sin(t * 1.3 + seed * 1.7 + i * 2.3);
       });
       g.rotation.z = Math.sin(t * 0.5 + seed) * 0.03;
-      sideArms(u, g, t);
+      legSprings(u, k, t);
+      sideArms(u, k, t);
     }
-    // ---- the side arms hang on springs: when the body is pushed up (a jump) or stopped (a landing) they swing down a little and settle back softly (the lower piece follows a moment later,
-    // like a whip). What drives them is how much the body's upward speed grows: it is smoothed first, so a fall does nothing and a harder landing swings them further ----
-    function sideArms(u, g, t) {
-      const now = performance.now() / 1000, dt = Math.min(0.05, Math.max(0.001, now - (u.pt === undefined ? now - 0.016 : u.pt))), y = g.matrixWorld.elements[13];
+    // ---- what moves the springs: how much the body's upward speed grows (a jump pushes it up, a landing stops it: both swing the limbs down a little and let them settle softly).
+    // The speed is smoothed first, so a fall does nothing and a harder landing swings them further. It also reads how fast the body walks (for the legs' steps). ----
+    function kick(u, g) {
+      const e = g.matrixWorld.elements, now = performance.now() / 1000, dt = Math.min(0.05, Math.max(0.001, now - (u.pt === undefined ? now - 0.016 : u.pt))), y = e[13];
       let dv = 0;
       u.pt = now;
-      if (u.py === undefined || Math.abs(y - u.py) > 1.5) { u.py = y; u.vs = 0; }            // (the first frame, or a jump of more than 1.5 m between frames: a teleport, which is not a landing)
+      if (u.py === undefined || Math.abs(y - u.py) > 1.5 || Math.hypot(e[12] - u.px, e[14] - u.pz) > 1.5) { u.py = y; u.vs = 0; u.ws = 0; }      // (the first frame, or a jump of more than 1.5 m between frames: a teleport, which is not a landing)
       else {
         const nv = u.vs + ((y - u.py) / dt - u.vs) * Math.min(1, dt / 0.05);
         dv = Math.min(6, Math.max(0, nv - u.vs)); if (dv < 0.03) dv = 0;
         u.vs = nv; u.py = y;
+        u.ws += (Math.hypot(e[12] - u.px, e[14] - u.pz) / dt - u.ws) * Math.min(1, dt / 0.15);          // (the walking speed, smoothed)
       }
-      const n = dt > 0.025 ? 2 : 1, h = dt / n;
-      u.side.forEach(function (a, i) {
-        a.w += dv * (0.95 + i * 0.07); a.v += dv * 0.6;                                       // (the push, in radians per second for each metre per second of change)
-        for (let k = 0; k < n; k++) {
+      u.px = e[12]; u.pz = e[14];
+      return { dv: dv, dt: dt };
+    }
+    function swing(list, k, t, lim, gain) {
+      const n = k.dt > 0.025 ? 2 : 1, h = k.dt / n;
+      list.forEach(function (a, i) {
+        a.w += k.dv * gain * (0.95 + i * 0.07); a.v += k.dv * gain * 0.6;                      // (the push, in radians per second for each metre per second of change)
+        for (let c = 0; c < n; c++) {
           const acc1 = -a.k1 * a.a - 2 * 0.5 * Math.sqrt(a.k1) * a.w;
           a.w += acc1 * h; a.a += a.w * h;
           a.v += (-a.k2 * a.b - 2 * 0.45 * Math.sqrt(a.k2) * a.v - 0.5 * acc1) * h; a.b += a.v * h;
-          if (a.a > 0.6) { a.a = 0.6; if (a.w > 0) a.w = 0; } else if (a.a < -0.15) { a.a = -0.15; if (a.w < 0) a.w = 0; }
-          if (a.b > 0.8) { a.b = 0.8; if (a.v > 0) a.v = 0; } else if (a.b < -0.3) { a.b = -0.3; if (a.v < 0) a.v = 0; }
+          if (a.a > lim[1]) { a.a = lim[1]; if (a.w > 0) a.w = 0; } else if (a.a < lim[0]) { a.a = lim[0]; if (a.w < 0) a.w = 0; }
+          if (a.b > lim[3]) { a.b = lim[3]; if (a.v > 0) a.v = 0; } else if (a.b < lim[2]) { a.b = lim[2]; if (a.v < 0) a.v = 0; }
         }
+      });
+    }
+    // the small side limbs
+    function sideArms(u, k, t) {
+      swing(u.side, k, t, [-0.15, 0.6, -0.3, 0.8], 1);
+      u.side.forEach(function (a) {
         const idle = 0.035 * Math.sin(t * 1.3 + a.ph);                                         // (and a slow breathing sway all the time)
         a.p.rotation.z = -a.s * (a.a + idle); a.q.rotation.z = -a.s * (a.b + idle * 0.6);
+      });
+    }
+    // the big legs: heavier, so slower and a little softer; the leg swings down from the shoulder, the shin follows a moment later and folds in at the knee; when it walks the legs step
+    // (opposite corners together), forward and back, each lifting as it swings forward
+    function legSprings(u, k, t) {
+      swing(u.leg, k, t, [-0.1, 0.42, -0.25, 0.75], 0.8);
+      const amp = Math.min(1, u.ws / 2.5);                                                    // (0 standing still, 1 at a brisk walk or more)
+      u.sp += u.ws * k.dt * 5.2;                                                              // (the steps go round with the distance walked: about 1.2 m a step)
+      u.leg.forEach(function (a, i) {
+        const ph = u.sp + (a.s * a.f > 0 ? 0 : Math.PI), sw = Math.sin(ph), lift = Math.max(0, Math.cos(ph)) * amp, idle = 0.02 * Math.sin(t * 1.1 + a.ph);
+        a.p.rotation.z += -a.s * (a.a + idle - 0.1 * lift);                                    // (the spring droop, and the leg comes up as it swings forward)
+        a.p.rotation.x += 0.24 * amp * sw;
+        a.q.rotation.z = -a.s * (a.b + idle * 0.6 + 0.18 * lift);
       });
     }
 
@@ -7943,7 +7980,7 @@ window.PX_LOAD = (function () {
     if (Monsters.isStalker()) h = h.replace('monster: RAGE', 'monster: PHANTOM TELEPORT');
     if (Monsters.isWendigo()) h = h.replace('monster: RAGE', 'monster: HUNTER, or while holding a fox: BECOME THEM and again to burst out');
     if (Monsters.isShy()) h = h.replace('monster: RAGE', 'monster: VIOLENT VISUAL (only while someone is looking at your face)');
-    if (Monsters.isSpider()) h = h.replace('monster: RAGE', 'monster: NECK SNAP (tilt your head 60 degrees to the right: the nearest fox in front of you dies)');
+    if (Monsters.isSpider()) h = h.replace('monster: RAGE', 'monster: NECK SNAP (tilt your head 50 degrees to the right: the nearest fox in front of you dies)');
     el.innerHTML = h;
   }
   Monsters.on(function () { applyLocalForm(); deskKeysSync(); });
@@ -15797,13 +15834,13 @@ function makeVote(env) {
   })();
   /* =====================================================================
      THE SNAPPER'S NECK TILT (its ability)
-     Tilt your head 60 degrees or more to the right (your ear toward your right shoulder: in a headset your real head) and the closest fox in front of you (a player or an AI
-     fox: within 5 m, in the 90 degrees you are facing, with nothing in the way) has its neck snapped: dead at once, the same as a twisted neck (see Grab). It fires the moment
-     the tilt passes 60 degrees; to do it again the head has to come back up (below 30 degrees) and tilt again. 10 s cooldown, which starts when a neck is snapped (a tilt with
+     Tilt your head 50 degrees or more to the right (your ear toward your right shoulder: in a headset your real head) and the closest fox in front of you (a player or an AI
+     fox: within 20 m, in the 90 degrees you are facing, with nothing in the way) has its neck snapped: dead at once, the same as a twisted neck (see Grab). It fires the moment
+     the tilt passes 50 degrees; to do it again the head has to come back up (below 30 degrees) and tilt again. 10 s cooldown, which starts when a neck is snapped (a tilt with
      nobody there costs nothing). Only a headset can tilt the head: a computer view cannot roll.
      ===================================================================== */
   const NeckTilt = (function () {
-    const TILT = Math.PI / 3, REARM = Math.PI / 6, RANGE = 5, CONE = Math.cos(Math.PI / 4), COOL = 10, MAXDY = 2.5;
+    const TILT = Math.PI * 5 / 18, REARM = Math.PI / 6, RANGE = 20, CONE = Math.cos(Math.PI / 4), COOL = 10, MAXDY = 2.5;
     let cool = 0, armed = true, lastHit = null, roll = 0;
     const sp = new THREE.Vector3(), so = new THREE.Vector3(), R0 = new THREE.Vector3(), U0 = new THREE.Vector3(), F = new THREE.Vector3(), WU = new THREE.Vector3(0, 1, 0);
     // is something solid between two points? (sampled every 0.2 m with the game's own collision, so walls, trees and the lift all count)
