@@ -7678,12 +7678,14 @@ window.PX_LOAD = (function () {
       knob(A, 0, -0.014, -0.03, 0.036, 0.04, 0.046, 0);                      // the face, narrowing down to the beak
       spike(A, v3(0, -0.01, -0.05), v3(0, -0.105, -0.15), 0.03, 0, 4, 2);    // the beak: a long sharp spike down at the front
       [-1, 1].forEach(function (s) {
-        spike(A, v3(s * 0.038, 0.032, -0.01), v3(s * 0.072, 0.092, 0.0), 0.011, 0, 4, 2);             // a small horn on each side of the head
+        spike(A, v3(s * 0.038, 0.032, 0.014), v3(s * 0.072, 0.092, 0.018), 0.011, 0, 4, 2);             // a small horn on each side of the head
         spike(A, v3(s * 0.04, 0.02, 0.07), v3(s * 0.062, 0.04, 0.125), 0.009, 0, 4, 2);               // and one at the back
         spike(A, v3(s * 0.022, -0.03, -0.068), v3(s * 0.014, -0.084, -0.122), 0.008, 0, 4, 2);        // a fang beside the beak
-        [[0.026, 0.028, -0.054, 0.0088], [0.039, 0.016, -0.043, 0.0068], [0.02, 0.043, -0.046, 0.006]].forEach(function (e) {     // the eyes: three on each side
-          knob(E, s * e[0], e[1], e[2], e[3], e[3], e[3], 0);
-          knob(G, s * e[0] * 0.94, e[1] + e[3] * 0.4, e[2] - e[3] * 0.8, e[3] * 0.26, e[3] * 0.26, e[3] * 0.26, 0);                  // a dim red glint in each
+        [[0.026, 0.026, 0.0088], [0.04, 0.012, 0.0068], [0.02, 0.042, 0.006]].forEach(function (e) {     // the eyes: three on each side, set into the skull (not in front of it) so none floats
+          const x = s * e[0], y = e[1], r = e[2], q = Math.max(0.02, 1 - (x / 0.05) * (x / 0.05) - ((y - 0.004) / 0.05) * ((y - 0.004) / 0.05)), z = 0.034 - 0.074 * Math.sqrt(q) + r * 0.5,   // z of the skull's surface here, the eye sunk half into it
+            nx = x / 0.0025, ny = (y - 0.004) / 0.0025, nz = (z - 0.034) / 0.005476, nl = Math.hypot(nx, ny, nz);                      // which way the skull faces here
+          knob(E, x, y, z, r, r, r, 0);
+          knob(G, x + nx / nl * r * 0.8, y + ny / nl * r * 0.8 + r * 0.15, z + nz / nl * r * 0.8, r * 0.26, r * 0.26, r * 0.26, 0);   // a dim red glint in each
         });
       });
       g.add(toMesh(A, K.skin)); g.add(toMesh(E, K.eye)); g.add(toMesh(G, K.glint));
@@ -7711,8 +7713,9 @@ window.PX_LOAD = (function () {
         spike(A, v3(sp.x, sp.y, sp.z + w * 0.7), v3(sp.x, sp.y - l * 0.45, sp.z + w * 0.7 + l), 0.006, 0, 3, 3);
       }
       for (let k = 0; k < 4; k++) {                                                      // the cluster of thin arm-like limbs folded at the top of the torso
-        const s = k % 2 ? 1 : -1, row = k >> 1, rt = v3(s * 0.034, -0.012 - row * 0.032, -0.03 - row * 0.004), md = v3(s * (0.07 + row * 0.01), 0.025 - row * 0.012, -0.095 - row * 0.02), tp = v3(s * (0.045 + row * 0.01), -0.07 - row * 0.02, -0.14 - row * 0.02);
-        spike(A, rt, md, 0.0085, 0.0055, 4, 3); spike(A, md, tp, 0.0055, 0, 4, 3); knob(A, md.x, md.y, md.z, 0.0085, 0.0085, 0.0085, 0.3);
+        const s = k % 2 ? 1 : -1, row = k >> 1, rt = v3(s * 0.04, -0.012 - row * 0.05, -0.03 - row * 0.004), md = v3(s * (0.125 + row * 0.02), 0.035 - row * 0.03, -0.075 - row * 0.025), tp = v3(s * (0.1 + row * 0.02), -0.105 - row * 0.03, -0.135 - row * 0.03);
+        spike(A, rt, md, 0.017, 0.0115, 4, 3); spike(A, md, tp, 0.0115, 0, 4, 3); knob(A, md.x, md.y, md.z, 0.0165, 0.0165, 0.0165, 0.3);   // (twice as thick and about twice as long as the first version)
+        knob(A, rt.x, rt.y, rt.z, 0.02, 0.018, 0.02, 0.2);
       }
       g.add(toMesh(A, K.skin));
       legs.position.set(0, -0.03, 0); g.add(legs);

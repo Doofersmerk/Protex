@@ -1189,3 +1189,8 @@ The leaderboard on the east wall of the shop (across from the lift) used to be a
 ## The spider monster is called THE SNAPPER (v216)
 - **"It should be named the Snapper":** the spider monster added in v215 (called THE LONGLEGS there) is now **THE SNAPPER** everywhere the player can read it (the shop and the inventory list it by that name). Nothing else changed: same model, same 45 Core Shards, still no ability. Its internal id is still `spider` (that is what is saved in the wallet and in the browser, so nobody who already owns it loses it).
 - Changed: `protex.html` (the name and the comments), `server.js` (one comment). Test: `pw_spider.js` 37 (now checks the name THE SNAPPER).
+
+## The Snapper: bigger side arms, eyes on the skull (v217)
+- **"Make the side arms bigger, and put the eyes further back, cuz they are floating":** the six eyes were placed about 3.5 cm in front of the skull, so they hung in the air. They are now computed from the skull's own surface (each eye sunk half into it, its red glint on the side that faces outwards), which moves them back on the head. A horn base that also stood in front of the skull was moved onto it.
+- The four thin arm-like limbs folded on either side of the torso are now about twice as thick (radius 0.0085 to 0.017) and about twice as long, reach further out to the sides, and have a ball joint at the shoulder and at the elbow. (I took "side arms" to mean these; your own two arms are unchanged.)
+- Changed: `protex.html` (`SpiderLook.fillHead`, `fillBody`). Test: `pw_spider.js` 37, `syn.js` 0 bad blocks.
