@@ -7712,10 +7712,16 @@ window.PX_LOAD = (function () {
         const u = 0.1 + i * 0.12, sp = spineAt(u), w = widthAt(u), l = 0.03 - i * 0.003;
         spike(A, v3(sp.x, sp.y, sp.z + w * 0.7), v3(sp.x, sp.y - l * 0.45, sp.z + w * 0.7 + l), 0.006, 0, 3, 3);
       }
-      for (let k = 0; k < 4; k++) {                                                      // the cluster of thin arm-like limbs folded at the top of the torso
+      const side = [];
+      for (let k = 0; k < 4; k++) {                                                      // the cluster of thin arm-like limbs folded at the top of the torso (each is two pieces on two hinges, so that it can swing: see animateBody)
         const s = k % 2 ? 1 : -1, row = k >> 1, rt = v3(s * 0.04, -0.012 - row * 0.05, -0.03 - row * 0.004), md = v3(s * (0.125 + row * 0.02), 0.035 - row * 0.03, -0.075 - row * 0.025), tp = v3(s * (0.1 + row * 0.02), -0.105 - row * 0.03, -0.135 - row * 0.03);
-        spike(A, rt, md, 0.017, 0.0115, 4, 3); spike(A, md, tp, 0.0115, 0, 4, 3); knob(A, md.x, md.y, md.z, 0.0165, 0.0165, 0.0165, 0.3);   // (twice as thick and about twice as long as the first version)
-        knob(A, rt.x, rt.y, rt.z, 0.02, 0.018, 0.02, 0.2);
+        const B1 = new Acc(), B2 = new Acc(), o = v3(0, 0, 0), m = v3(md.x - rt.x, md.y - rt.y, md.z - rt.z), t2 = v3(tp.x - rt.x, tp.y - rt.y, tp.z - rt.z), t3 = v3(t2.x - m.x, t2.y - m.y, t2.z - m.z);
+        spike(B1, o, m, 0.017, 0.0115, 4, 3); knob(B1, 0, 0, 0, 0.02, 0.018, 0.02, 0.2);        // the upper piece, hinged at the shoulder end
+        spike(B2, v3(0, 0, 0), t3, 0.0115, 0, 4, 3); knob(B2, 0, 0, 0, 0.0165, 0.0165, 0.0165, 0.3);    // the lower piece, hinged at the elbow
+        const p1 = new THREE.Group(), p2 = new THREE.Group();
+        p1.position.set(rt.x, rt.y, rt.z); p2.position.set(m.x, m.y, m.z);
+        p1.add(toMesh(B1, K.skin)); p2.add(toMesh(B2, K.skin)); p1.add(p2); g.add(p1);
+        side.push({ p: p1, q: p2, s: s, k1: 78 + k * 7, k2: 52 + k * 5, a: 0, w: 0, b: 0, v: 0, ph: k * 1.7 });
       }
       g.add(toMesh(A, K.skin));
       legs.position.set(0, -0.03, 0); g.add(legs);
@@ -7724,7 +7730,7 @@ window.PX_LOAD = (function () {
           const p = new THREE.Group(); p.position.set(s * d.root[0], d.root[1], d.root[2]); p.add(legMesh(s, d)); p.userData.s = s; p.userData.f = d.f; legs.add(p); piv.push(p);
         });
       });
-      g.userData.spd = { legs: legs, piv: piv, sy: 1, t: undefined };
+      g.userData.spd = { legs: legs, piv: piv, side: side, sy: 1, t: undefined };
     }
     // the legs are stretched or squashed so that the points reach the floor: headAbove is how high the head is above the ground
     function reach(g, K, headAbove) {
@@ -7742,6 +7748,33 @@ window.PX_LOAD = (function () {
         p.rotation.x = 0.025 * Math.sin(t * 1.3 + seed * 1.7 + i * 2.3);
       });
       g.rotation.z = Math.sin(t * 0.5 + seed) * 0.03;
+      sideArms(u, g, t);
+    }
+    // ---- the side arms hang on springs: when the body is pushed up (a jump) or stopped (a landing) they swing down a little and settle back softly (the lower piece follows a moment later,
+    // like a whip). What drives them is how much the body's upward speed grows: it is smoothed first, so a fall does nothing and a harder landing swings them further ----
+    function sideArms(u, g, t) {
+      const now = performance.now() / 1000, dt = Math.min(0.05, Math.max(0.001, now - (u.pt === undefined ? now - 0.016 : u.pt))), y = g.matrixWorld.elements[13];
+      let dv = 0;
+      u.pt = now;
+      if (u.py === undefined || Math.abs(y - u.py) > 1.5) { u.py = y; u.vs = 0; }            // (the first frame, or a jump of more than 1.5 m between frames: a teleport, which is not a landing)
+      else {
+        const nv = u.vs + ((y - u.py) / dt - u.vs) * Math.min(1, dt / 0.05);
+        dv = Math.min(6, Math.max(0, nv - u.vs)); if (dv < 0.03) dv = 0;
+        u.vs = nv; u.py = y;
+      }
+      const n = dt > 0.025 ? 2 : 1, h = dt / n;
+      u.side.forEach(function (a, i) {
+        a.w += dv * (0.95 + i * 0.07); a.v += dv * 0.6;                                       // (the push, in radians per second for each metre per second of change)
+        for (let k = 0; k < n; k++) {
+          const acc1 = -a.k1 * a.a - 2 * 0.5 * Math.sqrt(a.k1) * a.w;
+          a.w += acc1 * h; a.a += a.w * h;
+          a.v += (-a.k2 * a.b - 2 * 0.45 * Math.sqrt(a.k2) * a.v - 0.5 * acc1) * h; a.b += a.v * h;
+          if (a.a > 0.6) { a.a = 0.6; if (a.w > 0) a.w = 0; } else if (a.a < -0.15) { a.a = -0.15; if (a.w < 0) a.w = 0; }
+          if (a.b > 0.8) { a.b = 0.8; if (a.v > 0) a.v = 0; } else if (a.b < -0.3) { a.b = -0.3; if (a.v < 0) a.v = 0; }
+        }
+        const idle = 0.035 * Math.sin(t * 1.3 + a.ph);                                         // (and a slow breathing sway all the time)
+        a.p.rotation.z = -a.s * (a.a + idle); a.q.rotation.z = -a.s * (a.b + idle * 0.6);
+      });
     }
 
     // ---- your own arms: long and thin in the same skin, a spur at each elbow and barbs along the forearm; the hand is a plain thin one (the arm keeps what it had to put back) ----
