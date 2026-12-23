@@ -1596,7 +1596,7 @@ window.PX_LOAD = (function () {
         const ny = E.from + (E.to - E.from) * (s * s * (3 - 2 * s));
         const dy = ny - E.cabY;
         E.cabY = ny;
-        if (E.carrying) { rig.position.y += dy; vel.y = 0; }   // you ride with the cab (and can still walk around in it)
+        if (E.carrying) { rig.position.y += dy; hands.forEach(function (h) { h.world.y += dy; }); }   // you ride with the cab, like a moving floor: gravity, jumping and pushing off the floor work as everywhere (v223: it used to freeze your height, no gravity and the floor could not stop your hands), and the paws go with you
         if (s >= 1 && local) E.endMove();
       } else if (E.state === 'opening') {
         const lv = E.levels[E.at];
@@ -16217,7 +16217,6 @@ function makeVote(env) {
     }
     if (Hold.active || Rag.state || ShyWind.active() || Admin.isFrozen()) n = 0;   // restrained, knocked out, screaming its windup or frozen by an admin: no pushing off things
     if (n > 0) {
-      if (Elevator.carrying) disp.y = 0;   // riding the lift: the cab carries you up and down, you only walk around inside it
       disp.multiplyScalar(curSpeed() / n);   // the fox moves 20% further per push than the base speed (80% while the ability is on)
       if (disp.length() > 0.5 * curSpeed()) disp.setLength(0.5 * curSpeed());
       if (rageT > 0 && isShy()) disp.y *= SHY.base / SHY.spd;                                              // a speed boost is for running: the up-and-down part of each push stays at the strength it has without the boost, so the body does not hop
@@ -16227,11 +16226,10 @@ function makeVote(env) {
       const maxSp = 9 * curSpeed();
       if (velEst.length() > maxSp) velEst.setLength(maxSp);
       vel.lerp(velEst, 0.6);
-      if (Elevator.carrying) vel.y = 0;
     } else if (Hold.active) {
       vel.set(0, 0, 0);   // restrained: held at the holder's paw (see Grab)
     } else {
-      if (Elevator.carrying) vel.y = 0; else vel.y -= GRAV * gravMul * gravM() * dt;
+      vel.y -= GRAV * gravMul * gravM() * dt;
       const drag = Math.exp(-0.12 * dt);
       vel.x *= drag; vel.z *= drag;
       if (ShyWind.active()) { vel.x = 0; vel.z = 0; }                           // (the shy guy stands still while it screams; gravity still pulls)
@@ -16967,8 +16965,41 @@ function makeVote(env) {
      walk off). (The headset's own three-line menu button is kept by the system and never reaches a web page, so it cannot be used for this.)
      Poke a slider with a paw and slide it sideways; poke CLOSE (or click the stick again) to put it away. It shows saturation, contrast, the music and SFX volumes and a BLOOD on / off button;
      the field of view is set by the headset, so it is not offered here. It draws with its own tiny shader, so the grading never changes it. */
+  /* ---- the WRIST: the Settings and the Moderator menus are worn on a wrist, not hung in the air. Click the button (the stick, or A) and the panel appears just above the back of THAT wrist, turned the way the
+     real wrist (the controller) is turned, so you angle it by turning your wrist to look at it, like a watch. Poke it with the INDEX FINGER TIP of the other paw. The panel is small (30 cm
+     wide, it was 70). The paw's own axes (as it is drawn, whatever the controller's axes are): fingers point -Z, the pinky side is -Y, and the back of the hand is -X on the left and +X on the right. ---- */
+  const Wrist = (function () {
+    const V3 = THREE.Vector3, Q = THREE.Quaternion;
+    const QL = new Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new V3(0, 0, -1), new V3(0, -1, 0), new V3(-1, 0, 0)));       // the panel's right / up / face, in the left paw's frame: right = towards the fingers, up = the pinky side, face = out of the back of the hand
+    const QR = new Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new V3(0, 0, 1), new V3(0, -1, 0), new V3(1, 0, 0)));        // the right paw: right = towards the elbow, so that it reads the right way up with the arm across the body
+    const CL = new V3(-0.09, -0.04, 0.11), CR = new V3(0.09, -0.04, 0.11);                  // the panel's centre in the paw's frame: above the back of the wrist, a little towards the pinky side
+    const TIPL = new V3(0, 0.03, -0.12), qi = new Q(), tv = new V3();                     // the index finger tip, in the paw's frame (at size 1.05)
+    function isRight(h) { return h.side ? h.side === 'right' : hands.indexOf(h) === 1; }
+    return {
+      // the metres in front of the panel (the finger tip is over a button / pokes it / still counts as in / has to come back out to / is lost)
+      Z: { HOVER: 0.08, BEHIND: 0.12, PRESS: 0.014, THROUGH: 0.06, OUT: 0.05, LOST: 0.14 },
+      hand: function (slot) { for (let i = 0; i < hands.length; i++) if (isRight(hands[i]) === (slot === 1)) return hands[i]; return hands[slot] || null; },
+      isRight: isRight,
+      // the panel worn on paw h: its centre (in the rig's space) and its turn
+      frame: function (h, pos, quat) {
+        const k = Math.max(1, Mon.k);
+        pos.copy(isRight(h) ? CR : CL).multiplyScalar(k).applyQuaternion(h.mesh.quaternion).add(h.mesh.position);
+        quat.copy(h.mesh.quaternion).multiply(isRight(h) ? QR : QL);
+      },
+      tip: function (h, out) { return out.copy(TIPL).multiplyScalar(1.05 * Mon.k).applyQuaternion(h.mesh.quaternion).add(h.mesh.position); },
+      // a point (in the rig's space) in the panel's own measures: x right, y up, z out of the face towards you (metres)
+      local: function (pos, quat, p, out) { return out.copy(p).sub(pos).applyQuaternion(qi.copy(quat).invert()); },
+      // (for the tests) put paw h (as it is turned) so that its index finger tip is at lx, ly, lz of a panel at pos, quat
+      place: function (h, pos, quat, lx, ly, lz) {
+        tv.set(lx, ly, lz).applyQuaternion(quat).add(pos);
+        h.mesh.position.set(0, 0, 0); Wrist.tip(h, tipTmp); h.mesh.position.copy(tv).sub(tipTmp);
+      }
+    };
+  })();
+  const tipTmp = new THREE.Vector3();
   const VRMenu = (function () {
-    const W = 0.7, CW = 560, CH = 806, H = W * CH / CW, D = 0.85;
+    const W = 0.3, CW = 560, CH = 806, H = W * CH / CW, SC = W / 0.7, Z = Wrist.Z;       // (v223: a bit over half the old size, 57% smaller)
+    const Z_HOVER = Z.HOVER, Z_BEHIND = Z.BEHIND, Z_PRESS = Z.PRESS, Z_THROUGH = Z.THROUGH, Z_OUT = Z.OUT, Z_LOST = Z.LOST;      // (metres in front of the panel: the finger tip is over a button, pokes it, how far in it still counts, how far back it has to come out, and when it is lost)
     const TX0 = 50, TX1 = 510;
     const ROWS = [{ k: 'sat', name: 'SATURATION', ly: 125, ty: 170 }, { k: 'con', name: 'CONTRAST', ly: 235, ty: 280 }, { k: 'mus', name: 'MUSIC', ly: 365, ty: 410 }, { k: 'sfx', name: 'SFX', ly: 475, ty: 520 }];
     const SEC = { y: 330, name: 'SOUNDS' };                       // a thin divider with a label above the two volume sliders
@@ -16990,8 +17021,8 @@ function makeVote(env) {
     mesh.renderOrder = 998; mesh.frustumCulled = false; mesh.visible = false;
     rig.add(mesh);
     const mx = function (px) { return (px / CW - 0.5) * W; }, my = function (py) { return (0.5 - py / CH) * H; };
-    const pos = new THREE.Vector3(), want = new THREE.Vector3(), dv = new THREE.Vector3();
-    let yaw = 0, wantYaw = 0, open = false, following = false, lastFx = 0, lastFz = -1, hover = '', sig = '', cool = 0, wasB = false;
+    const pos = new THREE.Vector3(), want = new THREE.Vector3(), tipV = new THREE.Vector3(), lv = new THREE.Vector3(), quat = new THREE.Quaternion(), wantQ = new THREE.Quaternion();
+    let wrist = null, placed = false, open = false, hover = '', sig = '', cool = 0, wasB = false;
     const eng = [null, null];
     function rr(x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
     function wrap(text, x, y, maxW, lh) {
@@ -17071,23 +17102,13 @@ function makeVote(env) {
       g.fillStyle = pb ? '#0b0d0e' : '#e2b51d'; g.font = 'bold 27px ' + FONT; g.textAlign = 'center'; g.fillText('PERMISSIONS', (PERMB.x0 + PERMB.x1) / 2, PERMB.y0 + 41);
       tex.needsUpdate = true;
     }
-    function setOpen(on) {
+    function setOpen(on, hand) {                                   // hand: the paw whose wrist wears it (the one whose stick was clicked)
       on = !!on;
       if (on === open) return;
-      open = on; following = false; eng[0] = eng[1] = null; hover = ''; cool = 0.4; sig = ''; page = 0;
-      if (on) { aim(); pos.copy(want); yaw = wantYaw; }
-      else mesh.visible = false;
+      open = on; eng[0] = eng[1] = null; hover = ''; cool = 0.4; sig = ''; page = 0; placed = false;
+      wrist = on ? (hand || Wrist.hand(0)) : null;
+      if (!on) mesh.visible = false;
     }
-    // where the panel wants to be: straight ahead of your face (level, so looking down does not tip it), a little below eye height
-    function aim() {
-      headLocal(headL);
-      const m = camMat().elements;
-      let fx = -m[8], fz = -m[10]; const L = Math.hypot(fx, fz);
-      if (L > 0.35) { fx /= L; fz /= L; lastFx = fx; lastFz = fz; } else { fx = lastFx; fz = lastFz; }
-      want.set(headL.x + fx * D, headL.y - 0.1, headL.z + fz * D);
-      wantYaw = Math.atan2(-fx, -fz);
-    }
-    function angD(a, b) { return Math.atan2(Math.sin(a - b), Math.cos(a - b)); }
     function hit(x, y) {
       if (page === 1) {
         if (x > mx(PMIC.x0) && x < mx(PMIC.x1) && y < my(PMIC.y0) && y > my(PMIC.y1)) return 'pmic';
@@ -17097,7 +17118,7 @@ function makeVote(env) {
         return '';
       }
       if (x > mx(PERMB.x0) && x < mx(PERMB.x1) && y < my(PERMB.y0) && y > my(PERMB.y1)) return 'perms';
-      for (let i = 0; i < ROWS.length; i++) if (Math.abs(y - my(ROWS[i].ty)) < 0.06 && x > mx(TX0) - 0.05 && x < mx(TX1) + 0.05) return ROWS[i].k;
+      for (let i = 0; i < ROWS.length; i++) if (Math.abs(y - my(ROWS[i].ty)) < 0.06 * SC && x > mx(TX0) - 0.05 * SC && x < mx(TX1) + 0.05 * SC) return ROWS[i].k;
       if (x > mx(BLD.x0) && x < mx(BLD.x1) && y < my(BLD.y0) && y > my(BLD.y1)) return 'blood';
       if (x > mx(MIC.x0) && x < mx(MIC.x1) && y < my(MIC.y0) && y > my(MIC.y1)) return 'mic';
       if (x > mx(CLOSE.x0) && x < mx(CLOSE.x1) && y < my(CLOSE.y0) && y > my(CLOSE.y1)) return 'close';
@@ -17112,50 +17133,43 @@ function makeVote(env) {
     }
     function update(dt, t, on) {
       if (!on) { if (open) setOpen(false); return; }
-      // clicking the left thumbstick in opens and closes it (B is the headlight now)
-      let b = false;
+      // clicking a thumbstick in opens and closes it (B is the headlight now): it comes up on the wrist of the hand that clicked
+      let b = false, bh = null;
       for (let i = 0; i < hands.length; i++) {
         const gp = hands[i].src && hands[i].src.gamepad;                      // (a click of either thumbstick)
-        if (gp && gp.buttons && gp.buttons[3] && gp.buttons[3].pressed) b = true;
+        if (gp && gp.buttons && gp.buttons[3] && gp.buttons[3].pressed) { b = true; if (!bh) bh = hands[i]; }
       }
-      if (b && !wasB) setOpen(!open);
+      if (b && !wasB) setOpen(!open, bh);
       wasB = b;
       if (!open) return;
       cool -= dt;
-      // drift after you when you walk off or turn away, but hold still while a paw is on it
-      aim();
-      if (!eng[0] && !eng[1]) {
-        if (!following && (Math.hypot(pos.x - want.x, pos.z - want.z) > 0.6 || Math.abs(pos.y - want.y) > 0.4 || Math.abs(angD(wantYaw, yaw)) > 1.0)) following = true;
-        if (following) {
-          const f = 1 - Math.exp(-dt * 5);
-          pos.x += (want.x - pos.x) * f; pos.y += (want.y - pos.y) * f; pos.z += (want.z - pos.z) * f;
-          yaw += angD(wantYaw, yaw) * f;
-          if (Math.hypot(pos.x - want.x, pos.z - want.z) < 0.05 && Math.abs(angD(wantYaw, yaw)) < 0.1) following = false;
-        }
-      }
-      mesh.position.copy(pos); mesh.rotation.y = yaw; mesh.visible = true;
-      // paws: x along the panel, y up, z out of it toward you
-      const c = Math.cos(yaw), sn = Math.sin(yaw);
+      const wh = wrist;
+      if (!wh || !wh.mesh.visible) { mesh.visible = false; eng[0] = eng[1] = null; hover = ''; return; }          // (that paw is not there: nothing to wear it on)
+      Wrist.frame(wh, want, wantQ);
+      if (!placed) { pos.copy(want); quat.copy(wantQ); placed = true; }
+      else { const f = 1 - Math.exp(-dt * 30); pos.lerp(want, f); quat.slerp(wantQ, f); }          // (a little smoothing, so a shaky wrist does not make the buttons shake)
+      mesh.position.copy(pos); mesh.quaternion.copy(quat); mesh.visible = true;
+      // the other paw's index finger tip: x along the panel, y up, z out of it toward you
       let hv = '';
       for (let i = 0; i < hands.length && i < 2; i++) {
         const h = hands[i];
-        if (!h.mesh.visible) { eng[i] = null; continue; }
-        dv.copy(h.mesh.position).sub(pos);
-        const x = dv.x * c - dv.z * sn, y = dv.y, z = dv.x * sn + dv.z * c;
+        if (h === wh || !h.mesh.visible) { eng[i] = null; continue; }
+        Wrist.tip(h, tipV); Wrist.local(pos, quat, tipV, lv);
+        const x = lv.x, y = lv.y, z = lv.z;
         if (eng[i]) {
-          if (z > 0.16 || z < -0.3) eng[i] = null;
+          if (z > Z_OUT || z < -Z_LOST) eng[i] = null;
           else { hv = eng[i]; if (['close', 'blood', 'mic', 'perms', 'back', 'pmic', 'psto'].indexOf(eng[i]) < 0) drag(eng[i], x); }
         } else {
           const target = hit(x, y);
-          if (target && z < 0.2 && z > -0.3) { if (!hv) hv = target; }
-          if (target && z < 0.05 && z > -0.14 && cool <= 0) {
+          if (target && z < Z_HOVER && z > -Z_BEHIND) { if (!hv) hv = target; }
+          if (target && z < Z_PRESS && z > -Z_THROUGH && cool <= 0) {
             Elevator.buzz(h);
             if (target === 'close') { setOpen(false); return; }
             if (target === 'blood') { Settings.setBlood(!Prefs.v.blood); eng[i] = target; hv = target; continue; }
             if (target === 'perms') { page = 1; sig = ''; try { Perm.refresh(); } catch (e) { /* ignore */ } eng[i] = target; hv = target; continue; }
             if (target === 'back') { page = 0; sig = ''; eng[i] = target; hv = target; continue; }
             if (target === 'pmic' || target === 'psto') { try { Perm.ask(target === 'pmic' ? 'mic' : 'sto'); } catch (e) { /* ignore */ } eng[i] = target; hv = target; continue; }
-            if (target === 'mic') { Settings.setMic(!Prefs.v.mic); eng[i] = target; hv = target; continue; }      // one flip per poke: the paw has to come back out before it flips again
+            if (target === 'mic') { Settings.setMic(!Prefs.v.mic); eng[i] = target; hv = target; continue; }      // one flip per poke: the finger has to come back out before it flips again
             eng[i] = target; hv = target; drag(target, x);
           }
         }
@@ -17164,7 +17178,7 @@ function makeVote(env) {
       const sg = Prefs.v.sat + '|' + Prefs.v.con + '|' + Prefs.v.mus + '|' + Prefs.v.sfx + '|' + Prefs.v.blood + '|' + Prefs.v.mic + '|' + hover + '|' + page + (page ? Perm.sig() : '');
       if (sg !== sig) { sig = sg; draw(); }
     }
-    return { update: update, draw: draw, page: function (n) { if (n !== undefined) { page = n ? 1 : 0; sig = ''; draw(); } return page; }, at: function (px, py) { return hit(mx(px), my(py)); }, isOpen: function () { return open; }, setOpen: setOpen, mesh: mesh, pos: pos, yaw: function () { return yaw; }, size: { W: W, H: H, CW: CW, CH: CH }, canvas: cv };
+    return { update: update, draw: draw, page: function (n) { if (n !== undefined) { page = n ? 1 : 0; sig = ''; draw(); } return page; }, at: function (px, py) { return hit(mx(px), my(py)); }, isOpen: function () { return open; }, setOpen: setOpen, mesh: mesh, pos: pos, frame: function () { return { pos: pos.clone(), quat: quat.clone() }; }, wristHand: function () { return wrist; }, size: { W: W, H: H, CW: CW, CH: CH }, canvas: cv };
   })();
   /* ---- the admin menu: ban, kick, freeze ----
      Only for an admin (the server says who: the player named Tobxz, on the device that owns that name). Press A on the RIGHT controller: a panel floats in front of you, like the settings.
@@ -17172,7 +17186,7 @@ function makeVote(env) {
      FREEZE holds that player still until you poke them again. KICK and BAN need two pokes on the same name (the first one only marks it, the paw has to come out and go in again within 6 seconds),
      so the wrong player is never banned by one slip. A list that changes (somebody joins or leaves) is not swapped in while a paw is over a name. The server checks that you are an admin on every order. */
   const Admin = (function () {
-    const W = 0.7, CW = 560, CH = 806, H = W * CH / CW, D = 0.85;
+    const W = 0.3, CW = 560, CH = 806, H = W * CH / CW, Z = Wrist.Z;       // (v223: worn on the right wrist, and a bit over half the old size)
     const FONT = '"Barlow Condensed", "Arial Narrow", Impact, sans-serif';
     const ORDER = ['freeze', 'kick', 'ban', 'disguise', 'title'];
     const ACT = {
@@ -17198,8 +17212,8 @@ function makeVote(env) {
     mesh.renderOrder = 998; mesh.frustumCulled = false; mesh.visible = false;
     rig.add(mesh);
     const mx = function (px) { return (px / CW - 0.5) * W; }, my = function (py) { return (0.5 - py / CH) * H; };
-    const pos = new THREE.Vector3(), want = new THREE.Vector3(), dv = new THREE.Vector3();
-    let yaw = 0, wantYaw = 0, open = false, following = false, lastFx = 0, lastFz = -1, hover = '', sig = '', cool = 0, wasA = false;
+    const pos = new THREE.Vector3(), want = new THREE.Vector3(), tipV = new THREE.Vector3(), lv = new THREE.Vector3(), quat = new THREE.Quaternion(), wantQ = new THREE.Quaternion();
+    let wrist = null, placed = false, open = false, hover = '', sig = '', cool = 0, wasA = false;
     let dis = false, disName = '', disBusy = false, disT = 0, ttlBusy = false, ttlT = 0;
     let page = 'act', act = '', list = null, pend = null, force = false, pg = 0, armed = 0, armT = 0, msg = '', msgT = 0, msgOk = true, listT = 0;
     const eng = [null, null];
@@ -17273,22 +17287,14 @@ function makeVote(env) {
     }
     function ask() { listT = now(); MP.send({ t: 'adm', k: 'list' }); }
     function setMsg(t, ok) { msg = t; msgOk = ok; msgT = now(); sig = ''; }
-    function setOpen(on) {
+    function setOpen(on, hand) {                                   // hand: the paw whose wrist wears it (A is on the right controller, so the right wrist)
       on = !!on;
       if (on === open) return;
-      open = on; following = false; eng[0] = eng[1] = null; hover = ''; cool = 0.4; sig = ''; page = 'act'; act = ''; armed = 0; list = null; pend = null; pg = 0;
-      if (on) { try { VRMenu.setOpen(false); } catch (e) { /* ignore */ } aim(); pos.copy(want); yaw = wantYaw; }
+      open = on; eng[0] = eng[1] = null; hover = ''; cool = 0.4; sig = ''; page = 'act'; act = ''; armed = 0; list = null; pend = null; pg = 0; placed = false;
+      wrist = on ? (hand || Wrist.hand(1)) : null;
+      if (on) { try { VRMenu.setOpen(false); } catch (e) { /* ignore */ } }
       else mesh.visible = false;
     }
-    function aim() {
-      headLocal(headL);
-      const m = camMat().elements;
-      let fx = -m[8], fz = -m[10]; const L = Math.hypot(fx, fz);
-      if (L > 0.35) { fx /= L; fz /= L; lastFx = fx; lastFz = fz; } else { fx = lastFx; fz = lastFz; }
-      want.set(headL.x + fx * D, headL.y - 0.1, headL.z + fz * D);
-      wantYaw = Math.atan2(-fx, -fz);
-    }
-    function angD(a, b) { return Math.atan2(Math.sin(a - b), Math.cos(a - b)); }
     // what a poke on a target does (the paws and the tests both come here)
     function activate(target) {
       if (!open) return;
@@ -17405,37 +17411,32 @@ function makeVote(env) {
         const gp = hands[i].side === 'right' && hands[i].src && hands[i].src.gamepad;       // A on the right controller
         if (gp && gp.buttons && gp.buttons[4] && gp.buttons[4].pressed) a = true;
       }
-      if (a && !wasA) setOpen(!open);
+      if (a && !wasA) setOpen(!open, Wrist.hand(1));
       wasA = a;
       if (!open) return;
       cool -= dt;
       if (armed && now() - armT > ARM_MAX) { armed = 0; sig = ''; }                          // a mark that is not followed up goes away
       if (page === 'list' && now() - listT > 3) ask();
-      aim();
-      if (!eng[0] && !eng[1]) {
-        if (!following && (Math.hypot(pos.x - want.x, pos.z - want.z) > 0.6 || Math.abs(pos.y - want.y) > 0.4 || Math.abs(angD(wantYaw, yaw)) > 1.0)) following = true;
-        if (following) {
-          const f = 1 - Math.exp(-dt * 5);
-          pos.x += (want.x - pos.x) * f; pos.y += (want.y - pos.y) * f; pos.z += (want.z - pos.z) * f;
-          yaw += angD(wantYaw, yaw) * f;
-          if (Math.hypot(pos.x - want.x, pos.z - want.z) < 0.05 && Math.abs(angD(wantYaw, yaw)) < 0.1) following = false;
-        }
-      }
-      mesh.position.copy(pos); mesh.rotation.y = yaw; mesh.visible = true;
-      const c = Math.cos(yaw), sn = Math.sin(yaw);
+      const wh = wrist;
+      if (!wh || !wh.mesh.visible) { mesh.visible = false; eng[0] = eng[1] = null; hover = ''; return; }          // (that paw is not there: nothing to wear it on)
+      Wrist.frame(wh, want, wantQ);
+      if (!placed) { pos.copy(want); quat.copy(wantQ); placed = true; }
+      else { const f = 1 - Math.exp(-dt * 30); pos.lerp(want, f); quat.slerp(wantQ, f); }          // (a little smoothing, so a shaky wrist does not make the buttons shake)
+      mesh.position.copy(pos); mesh.quaternion.copy(quat); mesh.visible = true;
+      // the other paw's index finger tip: x along the panel, y up, z out of it toward you
       let hv = '';
       for (let i = 0; i < hands.length && i < 2; i++) {
         const h = hands[i];
-        if (!h.mesh.visible) { eng[i] = null; continue; }
-        dv.copy(h.mesh.position).sub(pos);
-        const x = dv.x * c - dv.z * sn, y = dv.y, z = dv.x * sn + dv.z * c;
+        if (h === wh || !h.mesh.visible) { eng[i] = null; continue; }
+        Wrist.tip(h, tipV); Wrist.local(pos, quat, tipV, lv);
+        const x = lv.x, y = lv.y, z = lv.z;
         if (eng[i]) {
-          if (z > 0.16 || z < -0.3) eng[i] = null;               // the paw has to come out before it can poke again
+          if (z > Z.OUT || z < -Z.LOST) eng[i] = null;               // the finger has to come out before it can poke again
           else hv = eng[i];
         } else {
           const target = hit(x, y);
-          if (target && z < 0.2 && z > -0.3) { if (!hv) hv = target; }
-          if (target && z < 0.05 && z > -0.14 && cool <= 0) {
+          if (target && z < Z.HOVER && z > -Z.BEHIND) { if (!hv) hv = target; }
+          if (target && z < Z.PRESS && z > -Z.THROUGH && cool <= 0) {
             Elevator.buzz(h);
             eng[i] = target; hv = target;
             cool = 0.25;
@@ -17450,7 +17451,7 @@ function makeVote(env) {
       if (sg !== sig) { sig = sg; draw(); }
     }
     return {
-      update: update, apply: apply, onNet: onNet, activate: activate, setOpen: setOpen, setFrozen: setFrozen, draw: draw, canvas: cv, mesh: mesh,
+      update: update, apply: apply, onNet: onNet, activate: activate, setOpen: setOpen, setFrozen: setFrozen, draw: draw, canvas: cv, mesh: mesh, frame: function () { return { pos: pos.clone(), quat: quat.clone() }; }, wristHand: function () { return wrist; },
       isOpen: function () { return open; }, isFrozen: function () { return frozen; },
       reset: function () { setOpen(false); setFrozen(false); lookOff(); dis = false; disName = ''; disBusy = false; ttlBusy = false; },
       syncJoined: syncJoined, isDisguised: function () { return dis; }, disguiseName: function () { return disName; },
@@ -17683,7 +17684,7 @@ function makeVote(env) {
     (function walk(o) { let lit = false; o.traverse(function (q) { if (q.isLight) lit = true; }); if (!lit) LOBBYSIDE.push(o); else o.children.forEach(walk); })(g);
   });
   // test hook: only with ?debug in the address
-  try { if (/[?&]debug\b/.test(location.search)) window.__protex = { Perm: Perm, setAb: function (a, b) { abilityT = a; abilityCool = b; }, Survivors: Survivors, Monsters: Monsters, Stalker: Stalker, Phantom: Phantom, MedkitBling: MedkitBling, StillPing: StillPing, Hunter: Hunter, Cosmetics: Cosmetics, CaneBling: CaneBling, Hall: Hall, HatBling: HatBling, Quests: Quests, Possess: Possess, Escape: Escape, Hold: Hold, AiMon: AiMon, hands: hands, stats: function () { return { flash: shyFlash, glow: abilityGlow, spd: spdM(), thr: thrM(), pun: punM(), arm: armM(), reach: reach, rageT: rageT, rageCool: rageCool, dur: rageDur(), speed: curSpeed(), grav: gravM(), rm: rageM(), cool: rageCoolT() }; }, ShySeen: ShySeen, ShyWind: ShyWind, Ambience: Ambience, ShyLook: ShyLook, shyHeadG: shyHeadG, shyBodyG: shyBodyG, SpiderLook: SpiderLook, NeckTilt: NeckTilt, spdHeadG: spdHeadG, spdBodyG: spdBodyG, applyLocalForm: applyLocalForm, abilityTick: abilityTick, Hunter: Hunter, Wendigo: Wendigo, wdgHeadG: wdgHeadG, wdgBodyG: wdgBodyG, LOBBYSIDE: LOBBYSIDE, HALLV: HALLV, HALLDOOR: HALLDOOR, makeVote: makeVote, Limp: Limp, Rage: { t: function () { return rageT; }, cool: function () { return rageCool; }, m: rageM, set: function (a, b) { rageT = a; rageCool = b; } }, renderer: renderer, FoxLook: FoxLook, MP: MP, hands: hands, rig: rig, camera: camera, scene: scene, THREE: THREE, headL: headL, Desk: Desk, DeskMode: DeskMode, Mon: Mon, Elevator: Elevator, Backrooms: Backrooms, overlay: abilityOverlay, Grab: Grab, Bots: Bots, Hold: Hold, Rag: Rag, Punch: Punch, Prefs: Prefs, Grade: Grade, fog: fog, Ambience: Ambience, Steps: Steps, Gore: Gore, Rip: Rip, Carry: Carry, Headlight: Headlight, Lamp: Lamp, synth: { thud: synthThud, thump: synthThump, shriek: synthShriek, gore: synthGore, scream: synthScream, glass: synthGlass }, VRMenu: VRMenu, Admin: Admin, FishBowl: FishBowl, ModTitle: ModTitle, pushOut: pushOut, Forest: Forest, headG: headG, Settings: Settings, LIFT: LIFT, BR_Y: BR_Y, BR_OX: BR_OX, Poolrooms: Poolrooms, goBR: function () { const E = Elevator; E.at = 'br'; E.dest = 'br'; E.state = 'idle'; E.ox = BR_OX; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'br' ? 1 : 0; rig.position.set(LIFT.back + 1.4 + BR_OX, 0, LIFT.z); vel.set(0, 0, 0); Backrooms.enter(); }, leaveBR: function () { const E = Elevator; Backrooms.leave(); E.at = 'lobby'; E.dest = 'lobby'; E.state = 'idle'; E.ox = 0; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'lobby' ? 1 : 0; rig.position.set(LIFT.back + 1.4, 0, LIFT.z); vel.set(0, 0, 0); }, solids: solids, ab: function () { return [abilityT, abilityCool]; } }; } catch (e) { /* ignore */ }
+  try { if (/[?&]debug\b/.test(location.search)) window.__protex = { stepVR: stepVR, vel: vel, Wrist: typeof Wrist !== 'undefined' ? Wrist : null, Perm: Perm, setAb: function (a, b) { abilityT = a; abilityCool = b; }, Survivors: Survivors, Monsters: Monsters, Stalker: Stalker, Phantom: Phantom, MedkitBling: MedkitBling, StillPing: StillPing, Hunter: Hunter, Cosmetics: Cosmetics, CaneBling: CaneBling, Hall: Hall, HatBling: HatBling, Quests: Quests, Possess: Possess, Escape: Escape, Hold: Hold, AiMon: AiMon, hands: hands, stats: function () { return { flash: shyFlash, glow: abilityGlow, spd: spdM(), thr: thrM(), pun: punM(), arm: armM(), reach: reach, rageT: rageT, rageCool: rageCool, dur: rageDur(), speed: curSpeed(), grav: gravM(), rm: rageM(), cool: rageCoolT() }; }, ShySeen: ShySeen, ShyWind: ShyWind, Ambience: Ambience, ShyLook: ShyLook, shyHeadG: shyHeadG, shyBodyG: shyBodyG, SpiderLook: SpiderLook, NeckTilt: NeckTilt, spdHeadG: spdHeadG, spdBodyG: spdBodyG, applyLocalForm: applyLocalForm, abilityTick: abilityTick, Hunter: Hunter, Wendigo: Wendigo, wdgHeadG: wdgHeadG, wdgBodyG: wdgBodyG, LOBBYSIDE: LOBBYSIDE, HALLV: HALLV, HALLDOOR: HALLDOOR, makeVote: makeVote, Limp: Limp, Rage: { t: function () { return rageT; }, cool: function () { return rageCool; }, m: rageM, set: function (a, b) { rageT = a; rageCool = b; } }, renderer: renderer, FoxLook: FoxLook, MP: MP, hands: hands, rig: rig, camera: camera, scene: scene, THREE: THREE, headL: headL, Desk: Desk, DeskMode: DeskMode, Mon: Mon, Elevator: Elevator, Backrooms: Backrooms, overlay: abilityOverlay, Grab: Grab, Bots: Bots, Hold: Hold, Rag: Rag, Punch: Punch, Prefs: Prefs, Grade: Grade, fog: fog, Ambience: Ambience, Steps: Steps, Gore: Gore, Rip: Rip, Carry: Carry, Headlight: Headlight, Lamp: Lamp, synth: { thud: synthThud, thump: synthThump, shriek: synthShriek, gore: synthGore, scream: synthScream, glass: synthGlass }, VRMenu: VRMenu, Admin: Admin, FishBowl: FishBowl, ModTitle: ModTitle, pushOut: pushOut, Forest: Forest, headG: headG, Settings: Settings, LIFT: LIFT, BR_Y: BR_Y, BR_OX: BR_OX, Poolrooms: Poolrooms, goBR: function () { const E = Elevator; E.at = 'br'; E.dest = 'br'; E.state = 'idle'; E.ox = BR_OX; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'br' ? 1 : 0; rig.position.set(LIFT.back + 1.4 + BR_OX, 0, LIFT.z); vel.set(0, 0, 0); Backrooms.enter(); }, leaveBR: function () { const E = Elevator; Backrooms.leave(); E.at = 'lobby'; E.dest = 'lobby'; E.state = 'idle'; E.ox = 0; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'lobby' ? 1 : 0; rig.position.set(LIFT.back + 1.4, 0, LIFT.z); vel.set(0, 0, 0); }, solids: solids, ab: function () { return [abilityT, abilityCool]; } }; } catch (e) { /* ignore */ }
   renderer.setAnimationLoop(function (now) {
     const dt = last ? Math.min((now - last) / 1000, 1 / 30) : 1 / 60;
     last = now;
