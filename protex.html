@@ -985,6 +985,8 @@ window.PX_LOAD = (function () {
       this.n = n; return n;
     }
   };
+  /* The Mines' ground, ceiling and walls are smooth fields instead of boxes (see Mines): while somebody is in there pushOut also asks Fld.fix to push the sphere off them. */
+  const Fld = { on: false, x: 0, y: 0, z: 0, fix: null };
   function setSolid(s, x0, y0, z0, x1, y1, z1) { s.x0 = x0; s.y0 = y0; s.z0 = z0; s.x1 = x1; s.y1 = y1; s.z1 = z1; }
 
   const unitBox = new THREE.BoxGeometry(1, 1, 1);
@@ -1633,7 +1635,7 @@ window.PX_LOAD = (function () {
   /* ---------------------------------------------------------------------
      SECTION: LOBBY  (26 m x 20 m, 6 m ceiling, entry point at the south end)
      --------------------------------------------------------------------- */
-  let HALLDOOR = null, HALLV = null;   // the lobby's voting-hall door and the hall's view objects (filled in by their builders)
+  let HALLDOOR = null, HALLV = null, MINEDOOR = null;   // the lobby's voting-hall door and the hall's view objects (filled in by their builders)
   Facility.register('lobby', function (c) {
     const RW = 13, RD = 10, H = 6;
     const root = new THREE.Group();
@@ -1869,7 +1871,9 @@ window.PX_LOAD = (function () {
     wallPiece(-RW - 0.5, H / 2, -6.75, 1, H, 8.5, 2.1);
     wallPiece(-RW - 0.5, H / 2, 5.75, 1, H, 10.5, 2.6);
     wallPiece(-RW - 0.5, (2.8 + H) / 2, -1, 1, H - 2.8, 3, 0.75);
-    wall(RW + 0.5, 0, 1, 22, 5.5);
+    wallPiece(RW + 0.5, H / 2, -7, 1, H, 8, 2);                      // the east wall, opened where the MINES door is (z -3 .. 1, up to 3.2 m)
+    wallPiece(RW + 0.5, H / 2, 6, 1, H, 10, 2.5);
+    wallPiece(RW + 0.5, (3.2 + H) / 2, -1, 1, H - 3.2, 4, 1);
 
     /* ---- shared materials and batches ---- */
     const lam = function (col) { return new THREE.MeshLambertMaterial({ color: col }); };
@@ -2040,12 +2044,25 @@ window.PX_LOAD = (function () {
         hazardStrip(F, -half - 0.3, -half, 0, s.h + 0.2); hazardStrip(F, half, half + 0.3, 0, s.h + 0.2);
         wallSign(F, 0, s.h + 0.7, 0.04, 2.8, 0.7, plateTex(s.name, s.sub));
       } else if (s.kind === 'shutter') {
+        /* the MINES door (it was the shut COMMISSARY shutter): the slats hang from the top of the doorway in a group that is squashed up towards the housing as it opens (MINEDOOR.set(0..1)), and the
+           collision slab under them rises with them. The Mines module opens it when somebody comes near (and while they are in the little tunnel behind it). */
         const rows = Math.floor(s.h / 0.24);
-        c.solidBox(F.p.x + F.n.x * 0.12, s.h / 2, F.p.z + F.n.z * 0.12, F.ns ? s.w : 0.24, s.h, F.ns ? 0.24 : s.w);
+        const doorSolid = c.solidBox(F.p.x + F.n.x * 0.12, s.h / 2, F.p.z + F.n.z * 0.12, F.ns ? s.w : 0.24, s.h, F.ns ? 0.24 : s.w);
+        const slatG = new THREE.Group(); slatG.position.set(F.p.x, s.h, F.p.z); root.add(slatG);
         for (let i = 0; i < rows; i++) {
           const jam = i >= rows - 5 && i < rows - 2 ? 0.05 + rand() * 0.08 : 0;
           const tone = [0x575b55, 0x4f534d, 0x625f55][i % 3];
-          put(bProps, F, 0, 0.12 + i * 0.24, 0.07 + jam, s.w - 0.1, 0.2, 0.12, tone, false);
+          const sm = new THREE.Mesh(new THREE.BoxGeometry(F.ns ? s.w - 0.1 : 0.12, 0.2, F.ns ? 0.12 : s.w - 0.1), new THREE.MeshLambertMaterial({ color: tone }));
+          sm.position.set(F.n.x * (0.07 + jam), 0.12 + i * 0.24 - s.h, F.n.z * (0.07 + jam)); slatG.add(sm);
+        }
+        {
+          const bar = new THREE.Mesh(new THREE.BoxGeometry(F.ns ? 3.9 : 0.2, 0.14, F.ns ? 0.2 : 3.9), new THREE.MeshLambertMaterial({ color: 0x2a2f32 }));        // the heavy bottom bar and its pull handle go up with the slats
+          bar.position.set(F.n.x * 0.13, 0.09 - s.h, F.n.z * 0.13); slatG.add(bar);
+          const hb = new THREE.Mesh(new THREE.BoxGeometry(F.ns ? 0.5 : 0.05, 0.05, F.ns ? 0.05 : 0.5), new THREE.MeshLambertMaterial({ color: 0xb0b5b8 }));
+          hb.position.set(F.n.x * 0.235, 0.5 - s.h, F.n.z * 0.235); slatG.add(hb);
+          MINEDOOR = { p: 0, grp: slatG, solid: doorSolid, h: s.h, x0: doorSolid.x0, x1: doorSolid.x1, z0: doorSolid.z0, z1: doorSolid.z1,
+            set: function (p) { slatG.scale.y = Math.max(0.03, 1 - 0.97 * p); setSolid(doorSolid, MINEDOOR.x0, s.h * 0.97 * p, MINEDOOR.z0, MINEDOOR.x1, s.h, MINEDOOR.z1); } };
+          wallSign(F, 0, 3.84, 0.05, 1.92, 0.48, plateTex('MINES', 'ORES  \u00B7  PICKAXES  \u00B7  BAGS'));
         }
         put(bProps, F, -half - 0.08, s.h / 2, 0.14, 0.16, s.h, 0.28, 0x22272a, false);
         put(bProps, F, half + 0.08, s.h / 2, 0.14, 0.16, s.h, 0.28, 0x22272a, false);
@@ -2557,7 +2574,7 @@ window.PX_LOAD = (function () {
       x.fillStyle = '#e0b52a'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '700 38px ' + FONT_D;
       x.fillText('FACILITY DIRECTORY', w / 2, 40, w - 30);
       x.textAlign = 'left'; x.font = '400 17px ' + FONT_M;
-      [['L1  LOBBY', 'YOU ARE HERE', '#78e0a0'], ['A-WING', 'SEALED', '#d8a040'], ['B-WING', 'SEALED', '#d8a040'], ['LABS 1-4', 'NO RESPONSE', '#d8603a'], ['SUBLEVELS', 'OFFLINE', '#d8603a'], ['COMMISSARY', 'CLOSED', '#d8a040'], ['CONTAINMENT', '-- -- --', '#d8603a']].forEach(function (row, i) {
+      [['L1  LOBBY', 'YOU ARE HERE', '#78e0a0'], ['A-WING', 'SEALED', '#d8a040'], ['B-WING', 'SEALED', '#d8a040'], ['LABS 1-4', 'NO RESPONSE', '#d8603a'], ['SUBLEVELS', 'OFFLINE', '#d8603a'], ['MINES', 'OPEN', '#78e0a0'], ['CONTAINMENT', '-- -- --', '#d8603a']].forEach(function (row, i) {
         x.fillStyle = '#b9c0bb'; x.fillText(row[0], 18, 100 + i * 40);
         x.fillStyle = row[2]; x.fillText(row[1], 170, 100 + i * 40);
       });
@@ -5471,6 +5488,7 @@ window.PX_LOAD = (function () {
         }
         hit = true; any = true;
       }
+      if (Fld.on && Fld.fix(x, y, z, r)) { x = Fld.x; y = Fld.y; z = Fld.z; hit = true; any = true; }
       if (!hit) break;
     }
     out.set(x - p.x, y - p.y, z - p.z);
@@ -9940,7 +9958,7 @@ window.PX_LOAD = (function () {
       s[0] = rp.x + headL.x; s[1] = rp.y + headL.y; s[2] = rp.z + headL.z;
       if (Rag.state && !Hold.active) s[1] = rp.y + groundOffset() + 0.3;   // knocked out: lying on the ground (in a headset the virtual ground is floorY above the rig's origin); held in a monster's paw: hanging from it
       s[3] = myQ.x; s[4] = myQ.y; s[5] = myQ.z; s[6] = myQ.w;
-      let flags = (abilityT > 0 && !Survivors.isCat() ? 1 : 0) | (away ? 8 : 0) | ((Backrooms.takeFlag() | Poolrooms.takeFlag() | Forest.takeFlag() | Hall.takeFlag() | Phantom.takeFlag()) ? 16 : 0) | (Mon.mon ? 32 : 0) | (rageT > 0 ? 32768 : 0) | (Steps.parity() ? 256 : 0) | ShyWind.code() | (Rag.state === 1 ? 64 : 0) | (Rag.state === 2 ? 128 : 0);   // bit 6/7: knocked out / dead.  bit 4: just teleported (the server lets this one jump); bit 5: you are the monster
+      let flags = (abilityT > 0 && !Survivors.isCat() ? 1 : 0) | (away ? 8 : 0) | ((Backrooms.takeFlag() | Poolrooms.takeFlag() | Forest.takeFlag() | Mines.takeFlag() | Hall.takeFlag() | Phantom.takeFlag()) ? 16 : 0) | (Mon.mon ? 32 : 0) | (rageT > 0 ? 32768 : 0) | (Steps.parity() ? 256 : 0) | ShyWind.code() | (Rag.state === 1 ? 64 : 0) | (Rag.state === 2 ? 128 : 0);   // bit 6/7: knocked out / dead.  bit 4: just teleported (the server lets this one jump); bit 5: you are the monster
       for (let i = 0; i < hands.length; i++) {
         const h = hands[i];
         const left = h.side === 'left' || (!h.side && h.i === 0);
@@ -12304,6 +12322,871 @@ window.PX_LOAD = (function () {
   })();
 
   /* =====================================================================
+     THE MINES (v224)
+     The door under the daily-quest sign (it used to be the shut COMMISSARY shutter) rolls up as you come near and leads down a short timber tunnel. At its end the game puts you (behind a quick fade) into the
+     same tunnel in the Mines, far to the north (the Mines are a world of their own, like the Backrooms: the lobby is never drawn there). The tunnel leads to a lit shop hall; from the hall's east
+     side a huge dark cave goes on: 272 m x 272 m (about 5 times the floor area of the forest map), made of chambers joined by passages, made once from a fixed seed so everybody gets the same cave.
+     It is lit only by your headlight (the same dark-zone light map as the Backrooms uses: a very low light level everywhere, full light in the hall and a little in the tunnel).
+     Walls: the boundary cells of the cave are merged into boxes (kept in the forest's coarse grid, `cano`, so that pushOut only looks at the few boxes near the body).
+     ===================================================================== */
+  const Mines = (function () {
+    const V3 = THREE.Vector3;
+    const CELL = 2, N = 136, MX = -150, MZ = -560, CAVE_H = 5, TUN_H = 3.6, TJ0 = 67;       // the grid: N x N cells of 2 m; its corner; ceiling height; the entrance tunnel runs along rows 67 and 68
+    const DX = -162, DZ = -423;                                                                // lobby (x, z) -> Mines (x + DX, z + DZ): the stub tunnel in the lobby and the tunnel here match
+    const STUB = { x0: 14, x1: 22.4, z0: -3, z1: 1, h: TUN_H, trig: 18.5 };                    // the short tunnel outside the lobby's east wall
+    const HALL = { i0: 8, i1: 19, j0: 62, j1: 73 };                                            // the shop hall (cells, inclusive)
+    const HX0 = MX + HALL.i0 * CELL, HX1 = MX + (HALL.i1 + 1) * CELL, HZ0 = MZ + HALL.j0 * CELL, HZ1 = MZ + (HALL.j1 + 1) * CELL;      // the hall in metres: x -134 .. -110, z -436 .. -412
+    const TZ0 = MZ + TJ0 * CELL, TZ1 = MZ + (TJ0 + 2) * CELL, TZC = (TZ0 + TZ1) / 2;           // the tunnel's z range (-426 .. -422) and its middle
+    const TUN_LEN = 8;                                                                         // the tunnel is 8 cells (16 m) long, from the west end of the grid to the hall
+    const DZ_LVL = 0.035;                                                                      // the cave's own light level (the headlight adds to it)
+    const LOOK = { fog: 0x03050a, dens: 0.026 };
+    const own = [];
+    function box(x0, y0, z0, x1, y1, z1) { const s = addSolid(x0, y0, z0, x1, y1, z1); own.push(s); return s; }
+    const root = new THREE.Group(); scene.add(root);
+    const stubG = new THREE.Group(); scene.add(stubG);
+
+    /* ---- noise and pictures ---- */
+    const t0 = (typeof performance !== 'undefined' ? performance.now() : 0);
+    const hs = function (n) { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+    function vn(x, y) {
+      const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+      const a = hs(xi + yi * 57), b = hs(xi + 1 + yi * 57), c = hs(xi + (yi + 1) * 57), d = hs(xi + 1 + (yi + 1) * 57);
+      return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+    }
+    const ss = function (a, b, x) { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+    function cnv(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+    function tex(c) { const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; try { t.anisotropy = Math.max(1, Math.min(4, renderer.capabilities.getMaxAnisotropy())); } catch (e) { /* default */ } return t; }
+    const rt = mkRand(5150);
+    const dirtTex = (function () {                                                              // plain brown dirt for the short tunnel outside the lobby
+      const c = cnv(128, 128), x = c.getContext('2d'), im = x.createImageData(128, 128);
+      for (let j = 0; j < 128; j++) for (let i = 0; i < 128; i++) {
+        const n = vn(i * 0.09, j * 0.09) * 0.55 + vn(i * 0.26, j * 0.26) * 0.3 + hs(i * 3.1 + j * 7.7) * 0.15, v = 62 + n * 96, o = (j * 128 + i) * 4;
+        im.data[o] = v; im.data[o + 1] = v * 0.93; im.data[o + 2] = v * 0.84; im.data[o + 3] = 255;
+      }
+      x.putImageData(im, 0, 0);
+      return tex(c);
+    })();
+    /* ---- wood: real boards, not stripes. One picture covers 4 m (along the boards) by 2 m: nine boards of slightly different widths, each cut into pieces by butt joints, every piece its own
+       tone of wood with its own grain (growth rings that wander, fine streaks, pores), knots with the grain bending round them, splits, nail heads with rust, dark dirty seams,
+       stains, scuffs. It repeats every 4 x 2 m, so a floor never shows the same board twice in a row. ---- */
+    function pnoise(seed) {                                                                     // value noise that repeats every px, py cells
+      const T = new Uint8Array(512), R = mkRand(seed);
+      for (let i = 0; i < 256; i++) T[i] = i;
+      for (let i = 255; i > 0; i--) { const j = (R() * (i + 1)) | 0, t = T[i]; T[i] = T[j]; T[j] = t; }
+      for (let i = 0; i < 256; i++) T[256 + i] = T[i];
+      return function (x, y, px, py) {
+        const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+        const x0 = ((xi % px) + px) % px, x1 = (x0 + 1) % px, y0 = ((yi % py) + py) % py, y1 = (y0 + 1) % py;
+        const a = T[T[x0 & 255] + (y0 & 255)], b = T[T[x1 & 255] + (y0 & 255)], c = T[T[x0 & 255] + (y1 & 255)], d = T[T[x1 & 255] + (y1 & 255)];
+        return (a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v) / 255;
+      };
+    }
+    const plankTex = (function () {
+      const W = 1024, H = 512, pn = pnoise(7717), R = mkRand(4242), data = new Uint8ClampedArray(W * H * 4), L = new Float32Array(W * H * 3);
+      const PAL = [[150, 106, 66], [132, 92, 56], [118, 80, 48], [100, 68, 41], [142, 100, 64], [124, 90, 62], [108, 78, 54]];
+      const NB = 9, boards = []; let y0 = 0;
+      for (let i = 0; i < NB; i++) { const h = i === NB - 1 ? H - y0 : Math.round(H / NB + (R() - 0.5) * 12); boards.push({ y0: y0, h: h, pieces: [], knots: [] }); y0 += h; }
+      boards.forEach(function (b, bi) {
+        const nj = 2 + ((R() * 2) | 0), js = []; let at = R() * W;
+        for (let k = 0; k < nj; k++) { js.push(at % W); at += W / nj * (0.6 + R() * 0.8); }
+        js.sort(function (a, c) { return a - c; });
+        for (let k = 0; k < nj; k++) {
+          const s = js[k], e = k + 1 < nj ? js[k + 1] : js[0] + W, base = PAL[(R() * PAL.length) | 0], tone = 0.86 + R() * 0.3;
+          const p = { s: s, e: e, c: [base[0] * tone, base[1] * tone * (0.97 + R() * 0.06), base[2] * tone * (0.94 + R() * 0.12)], rf: 5 + R() * 7, sx: R() * 50, sy: R() * 50, wa: 0.7 + R() * 1.1, cracks: [] };
+          if (R() < 0.55) p.cracks.push({ x0: s + 10 + R() * Math.max(10, e - s - 150), len: 70 + R() * 230, y: b.h * (0.2 + R() * 0.6), ph: R() * 6.28, w: 0.8 + R() * 0.9 });
+          if (R() < 0.2) p.cracks.push({ x0: s + 10 + R() * Math.max(10, e - s - 150), len: 40 + R() * 100, y: b.h * (0.2 + R() * 0.6), ph: R() * 6.28, w: 0.8 + R() * 0.7 });
+          b.pieces.push(p);
+        }
+        const nk = R() < 0.55 ? 1 + ((R() < 0.35) ? 1 : 0) : 0;
+        for (let k = 0; k < nk; k++) b.knots.push({ x: R() * W, y: b.h * (0.3 + R() * 0.4), rx: 9 + R() * 12, ry: 5 + R() * Math.min(7, b.h * 0.12), bend: 3 + R() * 4 });
+        b.joints = js;
+      });
+      const wrapD = function (a, c) { let d = a - c; if (d > W / 2) d -= W; else if (d < -W / 2) d += W; return d; };
+      for (let bi = 0; bi < NB; bi++) {
+        const b = boards[bi];
+        for (let lv = 0; lv < b.h; lv++) {
+          const y = b.y0 + lv;
+          for (let x = 0; x < W; x++) {
+            // which piece
+            let pc = b.pieces[b.pieces.length - 1];
+            for (let k = 0; k < b.pieces.length; k++) { const q = b.pieces[k]; if ((x >= q.s && x < q.e) || (x + W >= q.s && x + W < q.e)) { pc = q; break; } }
+            // knots bend the grain round them
+            let lw = lv, kd = 99, kk = null;
+            for (let k = 0; k < b.knots.length; k++) {
+              const n = b.knots[k], dx = wrapD(x, n.x) / n.rx, dy = (lv - n.y) / n.ry, d2 = dx * dx + dy * dy;
+              if (d2 < 16) lw += n.bend * (dy > 0 ? 1 : -1) * Math.exp(-d2 * 0.28) * Math.min(1, Math.abs(dy) + 0.2);
+              if (d2 < kd) { kd = d2; kk = n; }
+            }
+            const ring = lw / pc.rf + pc.wa * pn(x / 128 + pc.sx, lw / 9 + pc.sy, 8, 64) + 0.5 * pn(x / 64 + pc.sx, lw / 5, 16, 64);
+            const t = Math.abs(Math.sin(ring * Math.PI)), line = Math.pow(1 - t, 3);
+            const st = pn(x / 32 + pc.sx, lw * 0.9, 32, 64), pores = pn(x / 8 + pc.sy, lw * 1.35, 128, 64), broad = pn(x / 256 + pc.sx, lw / 20, 4, 64);
+            let k = 1 + (st - 0.5) * 0.34 + (broad - 0.5) * 0.24 - 0.3 * line - (pores > 0.76 ? 0.2 * (pores - 0.76) / 0.24 : 0);
+            // knots themselves: dark rings
+            if (kd < 1.5) { const w = 1 - ss(0.55, 1.5, kd), r2 = 0.5 + 0.5 * Math.sin(Math.sqrt(kd) * 10); k *= 1 - w * (0.45 + 0.25 * r2); if (kd < 0.14) k *= 0.55; }
+            // splits along the grain
+            for (let c = 0; c < pc.cracks.length; c++) {
+              const cr = pc.cracks[c], cx = (((x - cr.x0) % W) + W) % W;
+              if (cx > cr.len) continue;
+              const cyy = cr.y + 2.2 * Math.sin(cx * 0.06 + cr.ph) + 1.6 * (pn(cx / 16, 3, 64, 4) - 0.5) * 2, dist = Math.abs(lv - cyy), tp = Math.sin(Math.PI * cx / cr.len);
+              const dep = 1 - ss(0, cr.w + 0.5, dist);
+              if (dep > 0) k *= 1 - 0.7 * dep * Math.min(1, tp * 3);
+              else if (lv > cyy && dist < cr.w + 1.8) k *= 1 + 0.1 * tp;
+            }
+            // the seams: top edge dark with a bright lip, bottom edge a little shaded, dirt creeping in
+            const dirt = pn(x / 16, lv / 3, 64, 64);
+            if (lv < 1.6) k *= 0.22; else if (lv < 3) k *= 1.14; else if (lv < 6) k *= 1 - 0.18 * dirt * (1 - (lv - 3) / 3);
+            if (lv > b.h - 1.6) k *= 0.62;
+            // the butt joints
+            for (let j = 0; j < b.joints.length; j++) { const d = Math.abs(wrapD(x, b.joints[j])); if (d < 1.3) k *= 0.2; else if (d < 3.2) k *= 0.78 + 0.1 * (d - 1.3); else if (d < 14) k *= 1 - 0.1 * dirt * (1 - d / 14); }
+            // stains, scuffs
+            const stn = pn(x / 128 + 5, y / 64 + 2, 8, 8); if (stn > 0.68) k *= 1 - 0.2 * (stn - 0.68) / 0.32;
+            const sc = pn(x / 16 + 9, y / 2 + 4, 64, 256); if (sc > 0.8) k *= 1 + 0.55 * (sc - 0.8);
+            const o = (y * W + x) * 3, cc = pc.c;
+            L[o] = cc[0] * k; L[o + 1] = cc[1] * k; L[o + 2] = cc[2] * k;
+          }
+        }
+      }
+      // nail heads (two per board at each joist, one beside each butt joint), with a rusty stain running down from them
+      const nail = function (cx, cy) {
+        for (let dy = -7; dy <= 8; dy++) for (let dx = -5; dx <= 5; dx++) {
+          const px = ((Math.round(cx) + dx) % W + W) % W, py = Math.round(cy) + dy; if (py < 0 || py >= H) continue;
+          const d = Math.hypot(dx, dy), o = (py * W + px) * 3;
+          if (d <= 1.7) { L[o] = 36; L[o + 1] = 32; L[o + 2] = 30; }
+          else if (d <= 2.4) { L[o] = 150; L[o + 1] = 120; L[o + 2] = 100; }
+          else {
+            const w = (1 - Math.min(1, d / 5.5)) * 0.55 * (dy > 0 ? 1.25 : 0.8);
+            if (w > 0) { L[o] *= 1 - 0.45 * w; L[o + 1] *= 1 - 0.65 * w; L[o + 2] *= 1 - 0.75 * w; L[o] += 40 * w; }
+          }
+        }
+      };
+      boards.forEach(function (b) {
+        for (let jx = 0; jx < 4; jx++) { const x = 100 + jx * 256 + (R() - 0.5) * 6; if (b.joints.some(function (q) { return Math.abs(wrapD(x, q)) < 16; })) continue; nail(x, b.y0 + 9 + R() * 2); nail(x + (R() - 0.5) * 4, b.y0 + b.h - 9 - R() * 2); }
+        b.joints.forEach(function (q) { nail(q + 11, b.y0 + 10); nail(q - 11, b.y0 + b.h - 10); });
+      });
+      const c = cnv(W, H), cx = c.getContext('2d'), im = cx.createImageData(W, H);
+      for (let i = 0, n = W * H; i < n; i++) { im.data[i * 4] = Math.max(0, Math.min(255, L[i * 3])); im.data[i * 4 + 1] = Math.max(0, Math.min(255, L[i * 3 + 1])); im.data[i * 4 + 2] = Math.max(0, Math.min(255, L[i * 3 + 2])); im.data[i * 4 + 3] = 255; }
+      cx.putImageData(im, 0, 0);
+      return tex(c);
+    })();
+    const timberTex = (function () {                                                            // sawn beams and posts: long grain along the picture's width, a few splits
+      const W = 256, H = 128, pn = pnoise(3131), R = mkRand(909), c = cnv(W, H), cx = c.getContext('2d'), im = cx.createImageData(W, H);
+      const cr = []; for (let k = 0; k < 3; k++) cr.push({ x: R() * W, len: 90 + R() * 120, y: 16 + R() * (H - 32), ph: R() * 6 });
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        const ring = y / 9 + 1.3 * pn(x / 128, y / 10, 2, 16) + 0.6 * pn(x / 64, y / 5, 4, 32), t = Math.abs(Math.sin(ring * Math.PI)), line = Math.pow(1 - t, 3);
+        let k = 1 + (pn(x / 64, y * 0.5, 4, 64) - 0.5) * 0.4 + (pn(x / 16, y * 1.1, 16, 128) - 0.5) * 0.22 - 0.26 * line;
+        const pores = pn(x / 6, y * 1.3, 42, 128); if (pores > 0.78) k -= 0.18 * (pores - 0.78) / 0.22;
+        for (let q = 0; q < cr.length; q++) { const a = cr[q]; let dx = x - a.x; if (dx < 0) dx += W; if (dx > a.len) continue; const yy = a.y + 2 * Math.sin(dx * 0.07 + a.ph), d = Math.abs(y - yy); if (d < 1.6) k *= 1 - 0.6 * (1 - d / 1.6) * Math.min(1, Math.sin(Math.PI * dx / a.len) * 3); }
+        if (y < 2 || y > H - 3) k *= 0.8;
+        const o = (y * W + x) * 4; im.data[o] = Math.max(0, Math.min(255, 118 * k)); im.data[o + 1] = Math.max(0, Math.min(255, 83 * k)); im.data[o + 2] = Math.max(0, Math.min(255, 52 * k)); im.data[o + 3] = 255;
+      }
+      cx.putImageData(im, 0, 0);
+      return tex(c);
+    })();
+    /* The rock: one 256 x 256 picture that repeats every 4 m. Red, green and blue are the colour of the stone, alpha is its height (plates split by cracks, grain, a little layering and rust),
+       which the shader turns into small bumps that the headlight rakes across. */
+    function tn(x, y, P) {                                                                      // value noise that repeats every P cells
+      const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+      const x0 = ((xi % P) + P) % P, x1 = (x0 + 1) % P, y0 = ((yi % P) + P) % P, y1 = (y0 + 1) % P, o = P * 1.3;
+      const a = hs(x0 + y0 * 57 + o), b = hs(x1 + y0 * 57 + o), c = hs(x0 + y1 * 57 + o), d = hs(x1 + y1 * 57 + o);
+      return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+    }
+    function vor(u, v, P, out) {                                                                // the two nearest points of a repeating scatter of points: [nearest, second nearest, id of the nearest]
+      const px = u * P, py = v * P, ix = Math.floor(px), iy = Math.floor(py);
+      let f1 = 9, f2 = 9, id = 0, id2 = 0;
+      for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+        const cx = ix + di, cy = iy + dj, sd = (((cx % P) + P) % P) + (((cy % P) + P) % P) * 29 + P * 211;
+        const dx = px - (cx + hs(sd)), dy = py - (cy + hs(sd + 0.37)), d = Math.sqrt(dx * dx + dy * dy);
+        if (d < f1) { f2 = f1; id2 = id; f1 = d; id = sd; } else if (d < f2) { f2 = d; id2 = sd; }
+      }
+      out[0] = f1; out[1] = f2; out[2] = id; out[3] = id2;
+    }
+    function dataTex(data, S) {
+      const t = new THREE.DataTexture(data, S, S, THREE.RGBAFormat);
+      t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true;
+      try { t.anisotropy = Math.max(1, Math.min(4, renderer.capabilities.getMaxAnisotropy())); } catch (e) { /* default */ }
+      return t;
+    }
+    function putPx(data, o, r, g, b, h) { data[o] = Math.max(0, Math.min(255, r * 255)); data[o + 1] = Math.max(0, Math.min(255, g * 255)); data[o + 2] = Math.max(0, Math.min(255, b * 255)); data[o + 3] = Math.round(Math.max(0, Math.min(1, h)) * 255); }
+    const rockTex = (function () {                                                              // walls, ceiling and loose rock: rough stone split by a few thin joints, faint layers, grain, a little rust
+      const S = 256, data = new Uint8Array(S * S * 4), A = [0, 0, 0, 0], B = [0, 0, 0, 0];
+      for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
+        const u = i / S, v = j / S;
+        const wu = u + 0.06 * (tn(u * 4, v * 4, 4) - 0.5), wv = v + 0.06 * (tn(u * 4 + 2, v * 4 + 2, 4) - 0.5);      // (a gentle warp so no joint is dead straight)
+        vor(wu, wv, 2, A); vor(wu + 0.31, wv + 0.17, 5, B);
+        let fb = 0, amp = 0.5, fc = 0; for (let k = 0, P = 3; k < 6; k++, P *= 2, amp *= 0.55) { fb += amp * tn(u * P, v * P, P); fc += amp; }
+        fb /= fc;
+        const j1 = (hs(Math.min(A[2], A[3]) * 3.7 + Math.max(A[2], A[3]) * 1.3) > 0.4 ? 0 : 1) * (1 - ss(0.0, 0.07, A[1] - A[0])), j2 = (hs(B[2] + 9) > 0.55 ? 1 : 0) * (1 - ss(0.0, 0.05, B[1] - B[0])), pl = hs(A[2] + 1.7);
+        const st = 1 - ss(0.0, 0.09, Math.abs(Math.sin((wv * 5 + 0.6 * tn(u * 2, v * 2, 2)) * Math.PI))), gr = hs(i * 3.17 + j * 7.31);
+        const hgt = 0.3 + 0.5 * fb + 0.14 * (pl - 0.5) - 0.28 * j1 - 0.16 * j2 - 0.08 * st + 0.04 * gr;
+        const m = (0.6 + 0.8 * (fb - 0.2)) * (1 - 0.3 * j1 - 0.2 * j2 - 0.1 * st) * (0.9 + 0.2 * pl) * (0.95 + 0.1 * gr);
+        let r = 0.49 * m, g = 0.47 * m, b = 0.44 * m;
+        const ru = tn(u * 2, v * 2, 2); if (ru > 0.66) { const w = Math.min(0.25, (ru - 0.66) * 1.0); r += (0.62 - r) * w; g += (0.42 - g) * w; b += (0.3 - b) * w; }
+        putPx(data, (j * S + i) * 4, r, g, b, hgt);
+      }
+      return dataTex(data, S);
+    })();
+    const groundTex = (function () {                                                            // the floor: gravel and pebbles in dark silt (it repeats every 2 m)
+      const S = 256, data = new Uint8Array(S * S * 4), A = [0, 0, 0], B = [0, 0, 0];
+      for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
+        const u = i / S, v = j / S;
+        vor(u, v, 10, A); vor(u, v, 24, B);
+        let fb = 0, amp = 0.5, fc = 0; for (let k = 0, P = 3; k < 5; k++, P *= 2, amp *= 0.55) { fb += amp * tn(u * P, v * P, P); fc += amp; }
+        fb /= fc;
+        const d1 = 1 - ss(0.0, 0.62, A[0]), pa = hs(A[2] + 1.3), d2 = (1 - ss(0.0, 0.55, B[0])) * 0.6, pb = hs(B[2] + 4.1);
+        const pebble = Math.max(d1 * (0.55 + 0.45 * pa), d2 * (0.5 + 0.5 * pb));
+        const hgt = 0.2 + 0.42 * pebble + 0.28 * fb, tone = 0.55 + 0.65 * (d1 > d2 ? pa : pb);
+        const k = (0.5 + 0.6 * fb) * (1 - pebble) + (0.62 + 0.4 * tone) * pebble * (0.75 + 0.5 * fb);
+        const rustk = tn(u * 3, v * 3, 3) > 0.62 ? 1 : 0;
+        putPx(data, (j * S + i) * 4, 0.62 * k * (1 + 0.06 * rustk), 0.57 * k, 0.5 * k * (1 - 0.06 * rustk), hgt);
+      }
+      return dataTex(data, S);
+    })();
+
+    /* ---- the plan of the cave, on a grid of 2 m cells: chambers (some of them huge) joined by passages, from a fixed seed. The real shape is made from it further down. ---- */
+    const R = mkRand(20261224);
+    const open = new Uint8Array(N * N);
+    const isOpen = function (i, j) { return i >= 0 && j >= 0 && i < N && j < N && open[j * N + i] === 1; };
+    function disc(ci, cj, rad, wob, seed) {
+      const r = Math.ceil(rad + wob + 1);
+      for (let j = Math.floor(cj) - r; j <= Math.floor(cj) + r; j++) for (let i = Math.floor(ci) - r; i <= Math.floor(ci) + r; i++) {
+        if (i < 2 || j < 2 || i >= N - 2 || j >= N - 2) continue;
+        const d = Math.hypot(i - ci, j - cj), rr = rad + wob * (vn(i * 0.45 + seed, j * 0.45 + seed * 1.7) - 0.5) * 2;
+        if (d <= rr) open[j * N + i] = 1;
+      }
+    }
+    const paths = [];                                                                           // the passages' middle lines (for the timber frames): {i, j, ax, az}
+    function tunnel(a, b, sd, keep) {
+      const dx = b.i - a.i, dj = b.j - a.j, L = Math.hypot(dx, dj) || 1, steps = Math.ceil(L / 0.7), px = -dj / L, pz = dx / L;
+      for (let s = 0; s <= steps; s++) {
+        const t = s / steps, wob = (vn(t * 6 + sd, sd) - 0.5) * 2 * Math.min(8, L * 0.18) * Math.sin(t * Math.PI);
+        const ci = a.i + dx * t + px * wob, cj = a.j + dj * t + pz * wob;
+        disc(ci, cj, 1.25 + vn(t * 9 + sd * 3, 4.7) * 0.9, 0.35, sd + s * 0.01);
+        if (keep && s % 9 === 4) paths.push({ i: ci, j: cj, ax: dx / L, az: dj / L });
+      }
+    }
+    for (let j = HALL.j0; j <= HALL.j1; j++) for (let i = HALL.i0; i <= HALL.i1; i++) open[j * N + i] = 1;                     // the hall and the entrance tunnel
+    for (let j = TJ0; j <= TJ0 + 1; j++) for (let i = 0; i < HALL.i0; i++) open[j * N + i] = 1;
+    const ch = [{ i: 20, j: 67.5, r: 1 }, { i: 31, j: 67, r: 5 }];                              // chambers: seven huge caverns first, then the rest
+    for (let tries = 0; tries < 900 && ch.length < 9; tries++) {
+      const r = 9.5 + R() * 4, i = 38 + R() * (N - 38 - r - 4), j = r + 5 + R() * (N - 2 * r - 10);
+      let ok = true; for (let k = 1; k < ch.length; k++) { const o = ch[k]; if (Math.hypot(o.i - i, o.j - j) < o.r + r + 4) { ok = false; break; } }
+      if (ok) ch.push({ i: i, j: j, r: r, big: true });
+    }
+    for (let tries = 0; tries < 4000 && ch.length < 70; tries++) {
+      const r = 4 + R() * 4.5 + (R() < 0.16 ? 4 : 0), i = 30 + R() * (N - 38 - r), j = r + 5 + R() * (N - 2 * r - 10);
+      let ok = true; for (let k = 1; k < ch.length; k++) { const o = ch[k]; if (Math.hypot(o.i - i, o.j - j) < o.r + r + 3.5) { ok = false; break; } }
+      if (ok) ch.push({ i: i, j: j, r: r });
+    }
+    for (let k = 1; k < ch.length; k++) disc(ch[k].i, ch[k].j, ch[k].r, ch[k].r * 0.28, k * 3.3);
+    // passages: a minimal tree (so every chamber can be reached) and then a few extra loops
+    const linked = [0], linkedSet = new Set([0]), edges = new Set(), edgeList = [];
+    while (linked.length < ch.length) {
+      let best = null, bd = 1e9;
+      for (let a = 0; a < linked.length; a++) for (let b = 0; b < ch.length; b++) {
+        if (linkedSet.has(b)) continue;
+        const d = Math.hypot(ch[linked[a]].i - ch[b].i, ch[linked[a]].j - ch[b].j); if (d < bd) { bd = d; best = [linked[a], b]; }
+      }
+      linked.push(best[1]); linkedSet.add(best[1]); edges.add(best[0] + '_' + best[1]); edgeList.push(best);
+      tunnel(ch[best[0]], ch[best[1]], 11 + best[1] * 2.7, true);
+    }
+    for (let a = 1; a < ch.length; a++) {
+      let nb = -1, nd = 1e9;
+      for (let b = 1; b < ch.length; b++) { if (b === a || edges.has(a + '_' + b) || edges.has(b + '_' + a)) continue; const d = Math.hypot(ch[a].i - ch[b].i, ch[a].j - ch[b].j); if (d < nd) { nd = d; nb = b; } }
+      if (nb >= 0 && nd < 40 && R() < 0.6) { edges.add(a + '_' + nb); edgeList.push([a, nb]); tunnel(ch[a], ch[nb], 71 + a * 1.9, true); }
+    }
+    for (let k = 0; k < 22 && paths.length; k++) {                                              // dead ends and small side caves, off the passages
+      const p = paths[Math.floor(R() * paths.length)], sgn = R() < 0.5 ? -1 : 1, L = 7 + R() * 9;
+      const e = { i: p.i - p.az * sgn * L, j: p.j + p.ax * sgn * L };
+      if (e.i < 6 || e.j < 6 || e.i > N - 6 || e.j > N - 6) continue;
+      tunnel({ i: p.i, j: p.j }, e, 130 + k * 2.3, false); disc(e.i, e.j, 2 + R() * 1.6, 0.7, 200 + k);
+    }
+    // the hall's and the tunnel's walls stay whole: nothing is dug against them except the way out of the hall (east side, rows 66 to 69)
+    for (let j = HALL.j0 - 1; j <= HALL.j1 + 1; j++) for (let i = HALL.i0 - 1; i <= HALL.i1 + 1; i++) {
+      if (i >= HALL.i0 && i <= HALL.i1 && j >= HALL.j0 && j <= HALL.j1) continue;
+      if ((i < HALL.i0 && j >= TJ0 && j <= TJ0 + 1) || (i === HALL.i1 + 1 && j >= 66 && j <= 69)) continue;
+      open[j * N + i] = 0;
+    }
+    for (let i = 0; i < HALL.i0; i++) { open[(TJ0 - 1) * N + i] = 0; open[(TJ0 + 2) * N + i] = 0; }
+    for (let j = 66; j <= 69; j++) open[j * N + HALL.i1 + 1] = 1;
+    {                                                                                           // keep only what can be walked to from the hall
+      const seen = new Uint8Array(N * N), q = [HALL.j0 * N + HALL.i0]; seen[q[0]] = 1;
+      for (let h = 0; h < q.length; h++) {
+        const c = q[h], ci = c % N, cj = (c - ci) / N;
+        [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function (d) { const ni = ci + d[0], nj = cj + d[1]; if (isOpen(ni, nj) && !seen[nj * N + ni]) { seen[nj * N + ni] = 1; q.push(nj * N + ni); } });
+      }
+      for (let c = 0; c < N * N; c++) if (open[c] && !seen[c]) open[c] = 0;
+    }
+    let openCount = 0; for (let c = 0; c < N * N; c++) if (open[c]) openCount++;
+    const WW = N * CELL;                                                                        // 272 m: the side of the whole cave
+    const inHall = function (x, z) { return x > HX0 - 0.1 && x < HX1 + 0.1 && z > HZ0 - 0.1 && z < HZ1 + 0.1; };
+    const ci2x = function (i) { return MX + (i + 0.5) * CELL; }, cj2z = function (j) { return MZ + (j + 0.5) * CELL; };
+
+    /* ---- the fields: every half metre of the cave has a distance to the nearest rock wall (positive in the open), a height of the ground and a height of the ceiling.
+       The ground you stand on, the walls you push against and the ceiling are read from these (see Fld in pushOut), and so is the picture of them. ---- */
+    const FS = 0.5, NF = Math.round(WW / FS);
+    const sdf = new Float32Array(NF * NF), gnd = new Float32Array(NF * NF), cei = new Float32Array(NF * NF);
+    const TUNX1 = MX + TUN_LEN * CELL;
+    function dRectH(x, z) { const dx = Math.max(HX0 - x, 0, x - HX1), dz = Math.max(HZ0 - z, 0, z - HZ1); return Math.sqrt(dx * dx + dz * dz); }
+    function dRectT(x, z) { const dx = Math.max(MX - x, 0, x - TUNX1), dz = Math.max(TZ0 - z, 0, z - TZ1); return Math.sqrt(dx * dx + dz * dz); }
+    function samp(a, x, z) {                                                                    // the field at a point (bilinear between the cell centres)
+      let fx = (x - MX) / FS - 0.5, fz = (z - MZ) / FS - 0.5;
+      if (fx < 0) fx = 0; else if (fx > NF - 1.001) fx = NF - 1.001;
+      if (fz < 0) fz = 0; else if (fz > NF - 1.001) fz = NF - 1.001;
+      const i = fx | 0, j = fz | 0, u = fx - i, v = fz - j, k = j * NF + i;
+      return a[k] * (1 - u) * (1 - v) + a[k + 1] * u * (1 - v) + a[k + NF] * (1 - u) * v + a[k + NF + 1] * u * v;
+    }
+    const boulders = [], pillars = [];
+    let fineOpen = 0;
+    {
+      const mask = new Uint8Array(NF * NF);
+      {
+        // 1. the plan, blurred, plus noise, is the shape: a smooth, bumpy outline instead of 2 m steps
+        let a = new Float32Array(NF * NF), b = new Float32Array(NF * NF);
+        for (let fj = 0; fj < NF; fj++) for (let fi = 0; fi < NF; fi++) {
+          const pi = fi >> 2, pj = fj >> 2;
+          const inHT = (pi >= HALL.i0 && pi <= HALL.i1 && pj >= HALL.j0 && pj <= HALL.j1) || (pi < HALL.i0 && pj >= TJ0 && pj <= TJ0 + 1);
+          a[fj * NF + fi] = open[pj * N + pi] && !inHT ? 1 : 0;
+        }
+        const blurX = function (s, d, rad) {
+          const inv = 1 / (2 * rad + 1);
+          for (let j = 0; j < NF; j++) {
+            const o = j * NF; let acc = 0;
+            for (let i = -rad; i <= rad; i++) acc += s[o + Math.min(NF - 1, Math.max(0, i))];
+            for (let i = 0; i < NF; i++) { d[o + i] = acc * inv; acc += s[o + Math.min(NF - 1, i + rad + 1)] - s[o + Math.max(0, i - rad)]; }
+          }
+        };
+        const blurZ = function (s, d, rad) {
+          const inv = 1 / (2 * rad + 1);
+          for (let i = 0; i < NF; i++) {
+            let acc = 0;
+            for (let j = -rad; j <= rad; j++) acc += s[Math.min(NF - 1, Math.max(0, j)) * NF + i];
+            for (let j = 0; j < NF; j++) { d[j * NF + i] = acc * inv; acc += s[Math.min(NF - 1, j + rad + 1) * NF + i] - s[Math.max(0, j - rad) * NF + i]; }
+          }
+        };
+        blurX(a, b, 3); blurZ(b, a, 3); blurX(a, b, 3); blurZ(b, a, 3);
+        for (let fj = 0; fj < NF; fj++) for (let fi = 0; fi < NF; fi++) {
+          const x = MX + (fi + 0.5) * FS, z = MZ + (fj + 0.5) * FS, f = fj * NF + fi;
+          if ((x > HX0 && x < HX1 && z > HZ0 && z < HZ1) || (x > MX && x < TUNX1 && z > TZ0 && z < TZ1)) { mask[f] = 1; continue; }
+          if (fi < 6 || fj < 6 || fi >= NF - 6 || fj >= NF - 6) continue;
+          const nz = 0.22 * (2 * vn(x * 0.21 + 3, z * 0.21 + 11) - 1) + 0.12 * (2 * vn(x * 0.55 + 7, z * 0.55 + 2) - 1);
+          let v = a[f] + nz > 0.5;
+          if (x >= HX1 && x < HX1 + CELL * 1.5 && z > MZ + 66 * CELL && z < MZ + 70 * CELL) v = true;                 // (the way out of the hall stays the full eight metres wide: the blur would pinch it)
+          if (v && Math.min(dRectH(x, z), dRectT(x, z)) < 1.2 && !open[(fj >> 2) * N + (fi >> 2)]) v = false;   // (nothing grows against the hall's walls)
+          mask[f] = v ? 1 : 0;
+        }
+      }
+      // 2. rock pillars in the huge caverns (kept clear of the straight lines between joined chambers, so they never close a way)
+      ch.forEach(function (c, k) {
+        if (!c.big) return;
+        const cnt = 2 + Math.floor(R() * 3) + (c.r > 12 ? 1 : 0), cx = ci2x(c.i), cz = cj2z(c.j);
+        for (let q = 0, tries = 0; q < cnt && tries < 60; tries++) {
+          const ang = R() * 6.2832, rr = c.r * CELL * (0.22 + R() * 0.45), px = cx + Math.cos(ang) * rr, pz = cz + Math.sin(ang) * rr, rad = 1.0 + R() * 1.7;
+          let okp = true;
+          for (let e = 0; e < edgeList.length && okp; e++) {
+            const A = ch[edgeList[e][0]], B2 = ch[edgeList[e][1]], ax = ci2x(A.i), az = cj2z(A.j), bx = ci2x(B2.i), bz = cj2z(B2.j);
+            const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / (dx * dx + dz * dz || 1)));
+            if (Math.hypot(px - (ax + dx * t), pz - (az + dz * t)) < rad + 4.5) okp = false;
+          }
+          if (!okp) continue;
+          q++; pillars.push({ x: px, z: pz, r: rad });
+          const span = Math.ceil((rad + 1.2) / FS), fi0 = Math.floor((px - MX) / FS), fj0 = Math.floor((pz - MZ) / FS);
+          for (let fj = fj0 - span; fj <= fj0 + span; fj++) for (let fi = fi0 - span; fi <= fi0 + span; fi++) {
+            if (fi < 0 || fj < 0 || fi >= NF || fj >= NF) continue;
+            const x = MX + (fi + 0.5) * FS, z = MZ + (fj + 0.5) * FS;
+            if (Math.hypot(x - px, z - pz) < rad * (0.8 + 0.45 * vn(x * 0.9 + k, z * 0.9))) mask[fj * NF + fi] = 0;
+          }
+        }
+      });
+      // 3. only what can be walked to from the hall stays open
+      {
+        const seen = new Uint8Array(NF * NF), q = new Int32Array(NF * NF); let qh = 0, qt = 0;
+        const s0 = Math.floor(((HX0 + HX1) / 2 - MX) / FS) + Math.floor(((HZ0 + HZ1) / 2 - MZ) / FS) * NF;
+        seen[s0] = 1; q[qt++] = s0;
+        while (qh < qt) {
+          const c = q[qh++], ci = c % NF;
+          if (ci > 0 && mask[c - 1] && !seen[c - 1]) { seen[c - 1] = 1; q[qt++] = c - 1; }
+          if (ci < NF - 1 && mask[c + 1] && !seen[c + 1]) { seen[c + 1] = 1; q[qt++] = c + 1; }
+          if (c >= NF && mask[c - NF] && !seen[c - NF]) { seen[c - NF] = 1; q[qt++] = c - NF; }
+          if (c < NF * NF - NF && mask[c + NF] && !seen[c + NF]) { seen[c + NF] = 1; q[qt++] = c + NF; }
+        }
+        for (let c = 0; c < NF * NF; c++) { if (mask[c] && !seen[c]) mask[c] = 0; if (mask[c]) fineOpen++; }
+      }
+      // 4. the distance to the nearest rock (and, inside the rock, to the nearest open ground) with a straight-edge distance transform, then smoothed a little
+      {
+        const INF = 1e12, buf = new Float64Array(NF), dd = new Float64Array(NF), vv = new Int32Array(NF), zz = new Float64Array(NF + 1);
+        const edt1 = function () {
+          let k = 0; vv[0] = 0; zz[0] = -1e20; zz[1] = 1e20;
+          for (let q = 1; q < NF; q++) {
+            let s = ((buf[q] + q * q) - (buf[vv[k]] + vv[k] * vv[k])) / (2 * q - 2 * vv[k]);
+            while (s <= zz[k]) { k--; s = ((buf[q] + q * q) - (buf[vv[k]] + vv[k] * vv[k])) / (2 * q - 2 * vv[k]); }
+            k++; vv[k] = q; zz[k] = s; zz[k + 1] = 1e20;
+          }
+          k = 0; for (let q = 0; q < NF; q++) { while (zz[k + 1] < q) k++; dd[q] = (q - vv[k]) * (q - vv[k]) + buf[vv[k]]; }
+        };
+        const dist2 = function (target, out) {
+          for (let i = 0; i < NF * NF; i++) out[i] = mask[i] === target ? 0 : INF;
+          for (let i = 0; i < NF; i++) { for (let j = 0; j < NF; j++) buf[j] = out[j * NF + i]; edt1(); for (let j = 0; j < NF; j++) out[j * NF + i] = dd[j]; }
+          for (let j = 0; j < NF; j++) { for (let i = 0; i < NF; i++) buf[i] = out[j * NF + i]; edt1(); for (let i = 0; i < NF; i++) out[j * NF + i] = dd[i]; }
+        };
+        const dR = new Float32Array(NF * NF), dO = new Float32Array(NF * NF);
+        dist2(0, dR); dist2(1, dO);
+        for (let c = 0; c < NF * NF; c++) sdf[c] = mask[c] ? (Math.sqrt(dR[c]) - 0.5) * FS : -(Math.sqrt(dO[c]) - 0.5) * FS;
+        const tmp = new Float32Array(NF * NF);
+        for (let pass = 0; pass < 2; pass++) {
+          for (let j = 0; j < NF; j++) for (let i = 0; i < NF; i++) { const o = j * NF; tmp[o + i] = (sdf[o + Math.max(0, i - 1)] + 2 * sdf[o + i] + sdf[o + Math.min(NF - 1, i + 1)]) * 0.25; }
+          for (let j = 0; j < NF; j++) for (let i = 0; i < NF; i++) { sdf[j * NF + i] = (tmp[Math.max(0, j - 1) * NF + i] + 2 * tmp[j * NF + i] + tmp[Math.min(NF - 1, j + 1) * NF + i]) * 0.25; }
+        }
+      }
+      // 5. boulders (they are bumps in the ground too, so they are solid), then the ground and the ceiling
+      for (let tries = 0; tries < 1200 && boulders.length < 70; tries++) {
+        const x = MX + 12 + R() * (WW - 24), z = MZ + 12 + R() * (WW - 24);
+        if (samp(sdf, x, z) < 1.8 || Math.min(dRectH(x, z), dRectT(x, z)) < 10) continue;
+        let ok = true; for (let k = 0; k < boulders.length; k++) if (Math.hypot(x - boulders[k].x, z - boulders[k].z) < 5) { ok = false; break; }
+        if (ok) boulders.push({ x: x, z: z, rb: 0.55 + R() * 0.8, hb: 0.3 + R() * 0.5, ry: R() * 6.28 });
+      }
+      for (let fj = 0; fj < NF; fj++) for (let fi = 0; fi < NF; fi++) {
+        const f = fj * NF + fi, s = sdf[f];
+        if (s < -4) { gnd[f] = 0; cei[f] = 4.6; continue; }
+        const x = MX + (fi + 0.5) * FS, z = MZ + (fj + 0.5) * FS, dH = dRectH(x, z), dT = dRectT(x, z), dm = Math.min(dH, dT);
+        let g = 0.42 * (2 * vn(x * 0.05 + 17, z * 0.05 + 5) - 1) + 0.17 * (2 * vn(x * 0.17 + 3, z * 0.17 + 9) - 1) + 0.055 * (2 * vn(x * 0.65 + 11, z * 0.65 + 2) - 1);
+        g += (1 - ss(0, 2.2, Math.max(s, 0))) * (0.14 + 0.26 * vn(x * 0.4 + 2, z * 0.4 + 8));       // rubble banked against the walls
+        g *= ss(2, 9, dm);                                                                          // (flat in and round the hall and the tunnel)
+        for (let k = 0; k < boulders.length; k++) {
+          const b = boulders[k], dx = x - b.x, dz = z - b.z;
+          if (dx > b.rb || dx < -b.rb || dz > b.rb || dz < -b.rb) continue;
+          const q = 1 - (dx * dx + dz * dz) / (b.rb * b.rb); if (q > 0) g += b.hb * Math.pow(q, 0.6);
+        }
+        gnd[f] = g;
+        let c = 4.4 + 3.4 * ss(0, 11, Math.max(s, 0)) + 0.55 * (2 * vn(x * 0.11 + 31, z * 0.11 + 17) - 1) + 0.28 * (2 * vn(x * 0.4 + 3, z * 0.4 + 1) - 1);     // domes over the big caverns, low at the walls
+        if (dH <= 0) c = CAVE_H; else if (dT <= 0) c = TUN_H; else { const ck = ss(0.5, 5, dm); c = CAVE_H + (c - CAVE_H) * ck; }
+        cei[f] = c;
+      }
+    }
+    const sdfAt = function (x, z) { return samp(sdf, x, z); }, groundAt = function (x, z) { return samp(gnd, x, z); }, ceilAt = function (x, z) { return samp(cei, x, z); };
+
+    /* ---- collision from the fields: the ground, the ceiling and the walls are surfaces that a sphere is pushed off (pushOut calls this while somebody is in the Mines) ---- */
+    const FX = { on: false, x: 0, y: 0, z: 0 };
+    const E = 0.3, WALL_IN = 0.12;                                                              // (the walls stand a little inside the drawn outline, where the rough rock comes in from)
+    function floorFix(r) {
+      const x = FX.x, z = FX.z, h = samp(gnd, x, z), hx = (samp(gnd, x + E, z) - samp(gnd, x - E, z)) / (2 * E), hz = (samp(gnd, x, z + E) - samp(gnd, x, z - E)) / (2 * E);
+      const s = Math.sqrt(1 + hx * hx + hz * hz), d = (FX.y - h) / s;
+      if (d >= r) return false;
+      const p = (r - d) / s; FX.x += -hx * p; FX.y += p; FX.z += -hz * p; return true;
+    }
+    function fieldFix(x, y, z, r) {
+      if (x < MX - 2 || x > MX + WW + 2 || z < MZ - 2 || z > MZ + WW + 2) return false;
+      FX.x = x; FX.y = y; FX.z = z;
+      let hit = floorFix(r);
+      {                                                                                         // the ceiling
+        const cx = FX.x, cz = FX.z, c = samp(cei, cx, cz), gx = (samp(cei, cx + E, cz) - samp(cei, cx - E, cz)) / (2 * E), gz = (samp(cei, cx, cz + E) - samp(cei, cx, cz - E)) / (2 * E);
+        const s = Math.sqrt(1 + gx * gx + gz * gz), d = (c - FX.y) / s;
+        if (d < r) { const p = (r - d) / s; FX.x += gx * p; FX.y -= p; FX.z += gz * p; hit = true; }
+      }
+      {                                                                                         // the walls
+        const wx = FX.x, wz = FX.z, k = ss(1.2, 4.5, Math.min(dRectH(wx, wz), dRectT(wx, wz)));
+        const d = samp(sdf, wx, wz) + WALL_IN * k;
+        if (d < r) {
+          const gx = (samp(sdf, wx + E, wz) - samp(sdf, wx - E, wz)), gz = (samp(sdf, wx, wz + E) - samp(sdf, wx, wz - E)), gl = Math.hypot(gx, gz);
+          if (gl > 0.05) { const p = (r - d) / gl; FX.x += gx * p; FX.z += gz * p; hit = true; if (floorFix(r)) hit = true; }
+        }
+      }
+      return hit;
+    }
+    Fld.fix = function (x, y, z, r) { if (!fieldFix(x, y, z, r)) return false; Fld.x = FX.x; Fld.y = FX.y; Fld.z = FX.z; return true; };
+
+    // the world's own boxes: safety floors and ceilings (everything real is in the fields) and the end of the world to the west
+    box(MX - 6, -4, MZ - 6, MX + WW + 6, -2.6, MZ + WW + 6);
+    box(MX - 6, 11, MZ - 6, MX + WW + 6, 12.5, MZ + WW + 6);
+    box(MX - 6, -4, MZ - 6, MX, 12.5, MZ + WW + 6);
+    function listOut() { const set = new Set(own); let j = 0; for (let i = 0; i < solids.length; i++) if (!set.has(solids[i])) solids[j++] = solids[i]; solids.length = j; }
+    listOut();                                                                                  // (not in the world until somebody is here)
+
+    /* ---- the picture of it: one rock material (the game's own darkness and headlight code first, then the rock's bumps and the headlight's raking light on top) ---- */
+    const ROCK_GLSL =
+      '{\n' +
+      '  vec3 rSx = dFdx(vHLv), rSy = dFdy(vHLv);\n' +
+      '  vec3 rFn = normalize(cross(rSx, rSy));\n' +
+      '  vec3 rN = normalize(mix(normalize(vSN), rFn, vFc));\n' +
+      '  vec3 rV = normalize(-vHLv);\n' +
+      '  if (dot(rN, rV) < 0.0) rN = -rN;\n' +
+      '  vec3 rW = abs(normalize(cross(dFdx(vHLw), dFdy(vHLw))));\n' +
+      '  vec2 rUv = rW.y >= max(rW.x, rW.z) ? vHLw.xz : (rW.x >= rW.z ? vHLw.zy : vHLw.xy);\n' +
+      '  vec4 rT = mix(texture2D(uRock, rUv * 0.25), texture2D(uGround, rUv * 0.5), 1.0 - vFc);\n' +
+      '  vec3 rR1 = cross(rSy, rN), rR2 = cross(rN, rSx);\n' +
+      '  float rDet = dot(rSx, rR1);\n' +
+      '  vec2 rDh = vec2(dFdx(rT.a), dFdy(rT.a)) * (uBump * mix(1.0, 0.5, 1.0 - vFc));\n' +
+      '  vec3 rGr = sign(rDet) * (rDh.x * rR1 + rDh.y * rR2);\n' +
+      '  vec3 rNb = normalize(abs(rDet) * rN - rGr);\n' +
+      '  float rL = max(dot(rNb, rV), 0.0);\n' +
+      '  diffuseColor.rgb *= rT.rgb * (0.2 + 0.8 * pow(rL, 1.15)) * 1.55;\n' +
+      '}\n';
+    const rockMat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
+    rockMat.onBeforeCompile = function (sh) {
+      THREE.Material.prototype.onBeforeCompile.call(rockMat, sh);                               // (brings vHLw, the world position, and vHLv, the view position)
+      if (sh.fragmentShader.indexOf('vHLw') < 0 || sh.vertexShader.indexOf('vHLw') < 0 || sh.fragmentShader.indexOf('#include <color_fragment>') < 0) return;
+      sh.uniforms.uRock = { value: rockTex }; sh.uniforms.uGround = { value: groundTex }; sh.uniforms.uBump = { value: 0.075 };
+      sh.vertexShader = sh.vertexShader.replace('void main() {', 'attribute float aFacet;\nvarying float vFc;\nvarying vec3 vSN;\nvoid main() {')
+        .replace('#include <project_vertex>', '#include <project_vertex>\n  vFc = aFacet;\n  vSN = normalMatrix * normal;');
+      sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'uniform sampler2D uRock;\nuniform sampler2D uGround;\nuniform float uBump;\nvarying float vFc;\nvarying vec3 vSN;\nvoid main() {')
+        .replace('#include <color_fragment>', '#include <color_fragment>\n' + ROCK_GLSL);
+    };
+    function plankClone(w, h) { const t = plankTex.clone(); t.needsUpdate = true; t.repeat.set(w / 4, h / 2); return t; }                  // (the picture covers 4 m by 2 m: a surface w by h metres gets its own repeat)
+    const hallWallMat = new THREE.MeshBasicMaterial({ map: plankTex, vertexColors: true, side: THREE.DoubleSide });
+    const timberBeamMat = new THREE.MeshBasicMaterial({ map: timberTex, color: 0xd8c8b8 });
+    const timberPostTex = timberTex.clone(); timberPostTex.needsUpdate = true; timberPostTex.center.set(0.5, 0.5); timberPostTex.rotation = Math.PI / 2;
+    const timberPostMat = new THREE.MeshBasicMaterial({ map: timberPostTex, color: 0xd8c8b8 });
+
+    // chunks of 16 m: the floor, the walls, the ceiling and the loose rock of each, in one mesh, so the ones out of view cost nothing
+    const CHS = 16, NCH = Math.ceil(WW / CHS), chunks = new Array(NCH * NCH);
+    function chunkAt(x, z) {
+      const a = Math.max(0, Math.min(NCH - 1, Math.floor((x - MX) / CHS))), b = Math.max(0, Math.min(NCH - 1, Math.floor((z - MZ) / CHS))), k = b * NCH + a;
+      let C = chunks[k];
+      if (!C) { C = chunks[k] = { pos: [], col: [], nrm: [], fac: [], idx: [], vf: new Map(), cx: MX + (a + 0.5) * CHS, cz: MZ + (b + 0.5) * CHS, mesh: null }; }
+      return C;
+    }
+    function pushV(C, x, y, z, r, g, b, nx, ny, nz, f) { const i = C.pos.length / 3; C.pos.push(x, y, z); C.col.push(r, g, b); C.nrm.push(nx, ny, nz); C.fac.push(f); return i; }
+    const lift = function (x, z) { return -0.02 + 0.05 * ss(0, 3, Math.min(dRectH(x, z), dRectT(x, z))); };
+
+    {   // the floor: a vertex every metre, following the ground field, with smooth normals
+      const LN = Math.round(WW), LS = LN + 1, lsd = new Float32Array(LS * LS);
+      for (let b = 0; b <= LN; b++) for (let a = 0; a <= LN; a++) lsd[b * LS + a] = samp(sdf, MX + a, MZ + b);
+      const fv = function (C, a, b) {
+        const key = a * 512 + b; let i = C.vf.get(key); if (i !== undefined) return i;
+        const x = MX + a, z = MZ + b, y = samp(gnd, x, z) + lift(x, z);
+        const gx = samp(gnd, x + 0.5, z) - samp(gnd, x - 0.5, z), gz = samp(gnd, x, z + 0.5) - samp(gnd, x, z - 0.5), nl = Math.sqrt(gx * gx + 1 + gz * gz);
+        const k = (0.8 + 0.4 * vn(x * 0.21 + 5, z * 0.21 + 3)) * (0.62 + 0.38 * ss(0, 2.6, lsd[b * LS + a]));
+        i = pushV(C, x, y, z, 0.62 * k, 0.57 * k, 0.5 * k, -gx / nl, 1 / nl, -gz / nl, 0);
+        C.vf.set(key, i); return i;
+      };
+      for (let b = 0; b < LN; b++) for (let a = 0; a < LN; a++) {
+        if (Math.max(lsd[b * LS + a], lsd[b * LS + a + 1], lsd[(b + 1) * LS + a], lsd[(b + 1) * LS + a + 1]) < -1.3) continue;
+        const C = chunkAt(MX + a + 0.5, MZ + b + 0.5), i00 = fv(C, a, b), i10 = fv(C, a + 1, b), i01 = fv(C, a, b + 1), i11 = fv(C, a + 1, b + 1);
+        if ((a + b) & 1) C.idx.push(i00, i01, i10, i10, i01, i11); else C.idx.push(i00, i01, i11, i00, i11, i10);
+      }
+    }
+    {   // the ceiling: a vertex every two metres, shaken about so it is made of angular slabs
+      const LN = Math.round(WW / 2), LS = LN + 1, lsd = new Float32Array(LS * LS);
+      for (let b = 0; b <= LN; b++) for (let a = 0; a <= LN; a++) lsd[b * LS + a] = samp(sdf, MX + a * 2, MZ + b * 2);
+      const cv = function (C, a, b) {
+        const key = a * 512 + b; let i = C.vf.get(key); if (i !== undefined) return i;
+        const x = MX + a * 2, z = MZ + b * 2, jk = ss(0.5, 5, Math.min(dRectH(x, z), dRectT(x, z)));
+        const xx = x + (hs(a * 7.3 + b * 3.1 + 1) - 0.5) * 0.5 * jk, zz = z + (hs(a * 2.9 + b * 8.7 + 2) - 0.5) * 0.5 * jk;
+        const y = samp(cei, xx, zz) + (hs(a * 5.3 + b * 9.1 + 3) - 0.5) * 0.36 * jk;
+        const k = (0.78 + 0.34 * vn(x * 0.17 + 1, z * 0.17 + 7)) * (0.55 + 0.45 * ss(0, 4, lsd[b * LS + a]));
+        i = pushV(C, xx, y, zz, 0.46 * k, 0.43 * k, 0.4 * k, 0, -1, 0, 1);
+        C.vf.set('c' + key, i); return i;
+      };
+      for (let b = 0; b < LN; b++) for (let a = 0; a < LN; a++) {
+        if (Math.max(lsd[b * LS + a], lsd[b * LS + a + 1], lsd[(b + 1) * LS + a], lsd[(b + 1) * LS + a + 1]) < -2.4) continue;
+        const C = chunkAt(MX + a * 2 + 1, MZ + b * 2 + 1);
+        const gv = function (aa, bb) { const key = 'c' + (aa * 512 + bb); const i = C.vf.get(key); return i !== undefined ? i : cv(C, aa, bb); };
+        const i00 = gv(a, b), i10 = gv(a + 1, b), i01 = gv(a, b + 1), i11 = gv(a + 1, b + 1);
+        if ((a + b) & 1) C.idx.push(i00, i10, i01, i10, i11, i01); else C.idx.push(i00, i10, i11, i00, i11, i01);
+      }
+    }
+
+    /* the walls: the outline is the line where the distance field crosses zero (found with marching squares on a lattice of one metre), stood up into strips from the ground to the ceiling;
+       every corner is pushed back into the rock by an uneven amount, and the rows are shaken up and down, so the wall is a mass of angular facets */
+    const HW = { pos: [], col: [], uv: [], idx: [] };
+    const edgeCache = new Map(), LW = NF / 2, lsdw = new Float32Array(LW * LW);
+    for (let b = 0; b < LW; b++) for (let a = 0; a < LW; a++) lsdw[b * LW + a] = sdf[(b * 2) * NF + a * 2];
+    function edgePoint(a, b, horiz) {
+      const key = (b * LW + a) * 2 + (horiz ? 0 : 1);
+      let e = edgeCache.get(key); if (e) return e;
+      const a2 = horiz ? a + 1 : a, b2 = horiz ? b : b + 1, s0 = lsdw[b * LW + a], s1 = lsdw[b2 * LW + a2], t = s0 / (s0 - s1);
+      const x0 = MX + (a * 2 + 0.5) * FS, z0 = MZ + (b * 2 + 0.5) * FS, x1 = MX + (a2 * 2 + 0.5) * FS, z1 = MZ + (b2 * 2 + 0.5) * FS;
+      e = { x: x0 + (x1 - x0) * t, z: z0 + (z1 - z0) * t, nx: 0, nz: 0 };
+      const gx = samp(sdf, e.x + 0.4, e.z) - samp(sdf, e.x - 0.4, e.z), gz = samp(sdf, e.x, e.z + 0.4) - samp(sdf, e.x, e.z - 0.4), gl = Math.hypot(gx, gz) || 1;
+      e.nx = gx / gl; e.nz = gz / gl;                                                           // (pointing into the open)
+      edgeCache.set(key, e); return e;
+    }
+    function colVerts(e, type) {
+      const key = 'v' + type; if (e[key]) return e[key];
+      const x = e.x, z = e.z, g = samp(gnd, x, z), out = [];
+      if (type) {
+        const top = type === 2 ? TUN_H : CAVE_H;
+        out.push({ x: x, y: g - 0.06, z: z, ao: 1 }, { x: x, y: top, z: z, ao: 1 });
+      } else {
+        const ROWS = 5, c = samp(cei, x, z) + 0.8, fk = ss(1.2, 4.5, Math.min(dRectH(x, z), dRectT(x, z))), yb = g - 0.25;
+        for (let k = 0; k <= ROWS; k++) {
+          let y = yb + (c - yb) * (k / ROWS);
+          const h1 = hs(x * 12.9898 + z * 78.233 + k * 37.719), h2 = hs(x * 39.346 + z * 11.135 + k * 17.31), h3 = hs(x * 7.1 + z * 3.3 + k * 5.9);
+          if (k > 0 && k < ROWS) y += (h1 - 0.5) * 0.55 * fk;
+          const d = (0.05 + 0.26 * vn(x * 0.7 + y * 0.45, z * 0.7 + y * 0.31) + 0.26 * h2) * fk * (k === 0 ? 0.5 : 1), tj = (h3 - 0.5) * 0.3 * fk;
+          out.push({ x: x - e.nx * d - e.nz * tj, y: y, z: z - e.nz * d + e.nx * tj, ao: 1 - 0.55 * Math.min(1, d / 0.6) });
+        }
+      }
+      e[key] = out; return out;
+    }
+    const WC = [0, 0, 0];
+    function wallColor(x, y, z, ao) {
+      const v = vn(x * 0.13 + 4.1, z * 0.13 + y * 0.35), k = (0.82 + 0.3 * vn(x * 0.35 + 9, z * 0.35 + y * 0.8)) * ao;
+      let r = 0.58 * k, g = 0.54 * k, b = 0.49 * k;
+      if (v > 0.7) { const w = Math.min(0.3, (v - 0.7) * 2); r += (0.66 * ao - r) * w; g += (0.46 * ao - g) * w; b += (0.32 * ao - b) * w; }                   // rusty bands
+      else if (v < 0.24) { const w = Math.min(0.25, (0.24 - v) * 2); r += (0.46 * ao - r) * w; g += (0.54 * ao - g) * w; b += (0.52 * ao - b) * w; }       // greenish stains
+      WC[0] = r; WC[1] = g; WC[2] = b;
+    }
+    let wallSegs = 0;
+    function addSeg(A, B) {
+      const mx = (A.x + B.x) / 2, mz = (A.z + B.z) / 2, type = dRectT(mx, mz) < 0.35 ? 2 : (dRectH(mx, mz) < 0.35 ? 1 : 0);
+      const ca = colVerts(A, type), cb = colVerts(B, type);
+      wallSegs++;
+      if (type) {                                                                               // the hall's and the tunnel's own walls: flat boards
+        const base = HW.pos.length / 3;
+        [[A, ca], [B, cb]].forEach(function (p) {
+          const P = p[0], v = p[1], u = (P.x + P.z) / 24;
+          HW.pos.push(P.x, v[0].y, P.z, P.x, v[1].y, P.z); HW.col.push(0.92, 0.84, 0.74, 0.58, 0.53, 0.46); HW.uv.push(u, v[0].y / 24, u, v[1].y / 24);
+        });
+        HW.idx.push(base, base + 2, base + 1, base + 2, base + 3, base + 1);
+        return;
+      }
+      const C = chunkAt(mx, mz), base = C.pos.length / 3, n = ca.length;
+      for (let k = 0; k < n; k++) {
+        const pa = ca[k], pb = cb[k];
+        wallColor(pa.x, pa.y, pa.z, pa.ao * (0.72 + 0.28 * ss(0, 1.6, pa.y - samp(gnd, pa.x, pa.z)))); pushV(C, pa.x, pa.y, pa.z, WC[0], WC[1], WC[2], 0, 1, 0, 1);
+        wallColor(pb.x, pb.y, pb.z, pb.ao * (0.72 + 0.28 * ss(0, 1.6, pb.y - samp(gnd, pb.x, pb.z)))); pushV(C, pb.x, pb.y, pb.z, WC[0], WC[1], WC[2], 0, 1, 0, 1);
+      }
+      for (let k = 0; k < n - 1; k++) { const a0 = base + 2 * k, b0 = a0 + 1, a1 = a0 + 2, b1 = a0 + 3; C.idx.push(a0, b0, a1, b0, b1, a1); }
+    }
+    {
+      const SEG = [[], [[3, 0]], [[0, 1]], [[3, 1]], [[1, 2]], null, [[0, 2]], [[3, 2]], [[2, 3]], [[0, 2]], null, [[1, 2]], [[1, 3]], [[0, 1]], [[3, 0]], []];
+      const ep = function (a, b, k) { return k === 0 ? edgePoint(a, b, true) : (k === 1 ? edgePoint(a + 1, b, false) : (k === 2 ? edgePoint(a, b + 1, true) : edgePoint(a, b, false))); };
+      for (let b = 0; b < LW - 1; b++) for (let a = 0; a < LW - 1; a++) {
+        const s00 = lsdw[b * LW + a], s10 = lsdw[b * LW + a + 1], s11 = lsdw[(b + 1) * LW + a + 1], s01 = lsdw[(b + 1) * LW + a];
+        const ci = (s00 > 0 ? 1 : 0) | (s10 > 0 ? 2 : 0) | (s11 > 0 ? 4 : 0) | (s01 > 0 ? 8 : 0);
+        if (ci === 0 || ci === 15) continue;
+        let segs;
+        if (ci === 5 || ci === 10) { const mid = (s00 + s10 + s11 + s01) > 0; segs = (ci === 5) === mid ? [[0, 1], [2, 3]] : [[3, 0], [1, 2]]; } else segs = SEG[ci];
+        for (let q = 0; q < segs.length; q++) addSeg(ep(a, b, segs[q][0]), ep(a, b, segs[q][1]));
+      }
+    }
+
+    /* loose rock, put into the chunks as ordinary triangles (so it is culled with them) */
+    const icoP = new THREE.IcosahedronGeometry(1, 0).attributes.position.array;               // 20 triangles, 60 corners
+    function addRock(x, y, z, sx, sy, sz, ry, r, g, b) {
+      const C = chunkAt(x, z), base = C.pos.length / 3, cs = Math.cos(ry), sn = Math.sin(ry);
+      for (let v = 0; v < 60; v++) {
+        const px = icoP[v * 3], py = icoP[v * 3 + 1], pz = icoP[v * 3 + 2];
+        const j = 0.72 + 0.5 * hs(Math.round(px * 50) * 1.7 + Math.round(py * 50) * 3.1 + Math.round(pz * 50) * 5.3 + x * 0.37 + z * 0.11);   // (a corner shared by faces gets the same push)
+        const lx = px * j * sx, ly = py * j * sy, lz = pz * j * sz, sh = 0.72 + 0.4 * (py * 0.5 + 0.5);
+        pushV(C, x + lx * cs + lz * sn, y + ly, z - lx * sn + lz * cs, r * sh, g * sh, b * sh, 0, 1, 0, 1);
+        C.idx.push(base + v);
+      }
+    }
+    function addCone(x, y0, z, len, rad, up, r, g, b) {                                          // a stalactite (hangs from y0) or a stalagmite (stands on y0): three rings of six and a tip
+      const C = chunkAt(x, z), n = 6, rings = 3, base = C.pos.length / 3, dir = up ? 1 : -1, lean = (hs(x * 3.7 + z) - 0.5) * 0.25 * len;
+      for (let k = 0; k < rings; k++) {
+        const t = k / rings, rr = rad * Math.pow(1 - t, 0.8);
+        for (let s = 0; s < n; s++) {
+          const ang = (s + 0.5 * (k % 2)) / n * 6.2832, jr = 0.75 + 0.5 * hs(x * 3.1 + z * 1.7 + k * 5 + s * 9), sh = (0.7 + 0.35 * (1 - t)) * (up ? 1 : 0.9);
+          pushV(C, x + Math.cos(ang) * rr * jr + lean * t, y0 + dir * len * t, z + Math.sin(ang) * rr * jr, r * sh, g * sh, b * sh, 0, 1, 0, 1);
+        }
+      }
+      const tip = pushV(C, x + lean, y0 + dir * len, z, r * 0.8, g * 0.8, b * 0.8, 0, 1, 0, 1);
+      for (let k = 0; k < rings; k++) for (let s = 0; s < n; s++) {
+        const a0 = base + k * n + s, a1 = base + k * n + (s + 1) % n;
+        if (k < rings - 1) { const b0 = base + (k + 1) * n + s, b1 = base + (k + 1) * n + (s + 1) % n; C.idx.push(a0, a1, b0, a1, b1, b0); } else C.idx.push(a0, a1, tip);
+      }
+    }
+    {
+      let nSt = 0, nMi = 0, nRu = 0;
+      for (let tries = 0; tries < 9000 && nSt < 760; tries++) {                                 // stalactites
+        const x = MX + 6 + R() * (WW - 12), z = MZ + 6 + R() * (WW - 12);
+        if (samp(sdf, x, z) < 0.7 || Math.min(dRectH(x, z), dRectT(x, z)) < 5) continue;
+        const c = samp(cei, x, z), v = 0.36 + R() * 0.2; nSt++;
+        addCone(x, c + 0.35, z, 0.35 + 0.3 + R() * R() * 2.2, 0.13 + R() * 0.26, false, v, v * 0.96, v * 0.9);
+      }
+      for (let tries = 0; tries < 9000 && nMi < 380; tries++) {                                 // stalagmites
+        const x = MX + 6 + R() * (WW - 12), z = MZ + 6 + R() * (WW - 12);
+        if (samp(sdf, x, z) < 0.9 || Math.min(dRectH(x, z), dRectT(x, z)) < 5) continue;
+        const v = 0.34 + R() * 0.2; nMi++;
+        addCone(x, samp(gnd, x, z) - 0.2, z, 0.3 + 0.2 + R() * R() * 1.2, 0.12 + R() * 0.28, true, v, v * 0.95, v * 0.88);
+      }
+      for (let tries = 0; tries < 12000 && nRu < 1500; tries++) {                               // rubble and pebbles, thicker by the walls
+        const x = MX + 6 + R() * (WW - 12), z = MZ + 6 + R() * (WW - 12), s = samp(sdf, x, z);
+        if (s < 0.25 || Math.min(dRectH(x, z), dRectT(x, z)) < 2.5 || R() > 0.14 + 0.86 * (1 - ss(0, 3.2, s))) continue;
+        const sz = 0.06 + R() * R() * 0.38, v = 0.34 + R() * 0.2; nRu++;
+        addRock(x, samp(gnd, x, z) + sz * 0.1, z, sz * (0.8 + R() * 0.6), sz * (0.55 + R() * 0.4), sz * (0.8 + R() * 0.6), R() * 6.28, v, v * 0.94, v * 0.86);
+      }
+      boulders.forEach(function (b) { const v = 0.4 + R() * 0.15, g0 = samp(gnd, b.x, b.z) - b.hb; addRock(b.x, g0 - 0.1 * b.hb, b.z, b.rb * 1.12, b.hb * 1.15, b.rb * 1.12, b.ry, v, v * 0.94, v * 0.86); });
+    }
+
+    let tris = 0, vertsN = 0;
+    const chunkList = [];
+    chunks.forEach(function (C) {
+      if (!C) return;
+      const g = new THREE.BufferGeometry(), n = C.pos.length / 3;
+      g.setAttribute('position', new THREE.Float32BufferAttribute(C.pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C.col, 3));
+      g.setAttribute('normal', new THREE.Float32BufferAttribute(C.nrm, 3)); g.setAttribute('aFacet', new THREE.Float32BufferAttribute(C.fac, 1)); g.setIndex(C.idx);
+      g.computeBoundingSphere();
+      C.mesh = new THREE.Mesh(g, rockMat); root.add(C.mesh); chunkList.push(C);
+      tris += C.idx.length / 3; vertsN += n; C.pos = C.col = C.nrm = C.fac = C.idx = C.vf = null;
+    });
+
+    {   // the hall's planks and ceilings, the boards of its walls and the tunnel's, the lintel over the tunnel's mouth, the end of the tunnel
+      plankTex.repeat.set(6, 12);                                                                // (the walls' boards: u runs 24 m over 6 repeats of 4 m, v 24 m over 12 repeats of 2 m)
+      const hf = new THREE.Mesh(new THREE.PlaneGeometry(HX1 - HX0, HZ1 - HZ0), new THREE.MeshBasicMaterial({ map: plankClone(HX1 - HX0, HZ1 - HZ0), color: 0xe8d4b4 }));
+      hf.rotation.x = -Math.PI / 2; hf.position.set((HX0 + HX1) / 2, 0.01, (HZ0 + HZ1) / 2); root.add(hf);
+      const hc = new THREE.Mesh(new THREE.PlaneGeometry(HX1 - HX0, HZ1 - HZ0), new THREE.MeshBasicMaterial({ map: plankClone(HX1 - HX0, HZ1 - HZ0), color: 0x8a7a66 })); hc.rotation.x = Math.PI / 2; hc.position.set((HX0 + HX1) / 2, CAVE_H - 0.03, (HZ0 + HZ1) / 2); root.add(hc);
+      const tc = new THREE.Mesh(new THREE.PlaneGeometry(TUNX1 - MX, TZ1 - TZ0), new THREE.MeshBasicMaterial({ map: plankClone(TUNX1 - MX, TZ1 - TZ0), color: 0x8a7a66 })); tc.rotation.x = Math.PI / 2; tc.position.set((MX + TUNX1) / 2, TUN_H - 0.05, TZC); root.add(tc);
+      const linM = new THREE.MeshBasicMaterial({ map: plankClone(TZ1 - TZ0, CAVE_H - TUN_H + 0.2), color: 0x9a8a76, side: THREE.DoubleSide });
+      const lin = new THREE.Mesh(new THREE.PlaneGeometry(TZ1 - TZ0, CAVE_H - TUN_H + 0.2), linM);
+      lin.rotation.y = Math.PI / 2; lin.position.set(HX0 + 0.02, (CAVE_H + TUN_H) / 2 - 0.1, TZC); root.add(lin);
+      const cap = new THREE.Mesh(new THREE.PlaneGeometry(TZ1 - TZ0, TUN_H), new THREE.MeshBasicMaterial({ color: 0x090706 })); cap.rotation.y = Math.PI / 2; cap.position.set(MX + 0.27, TUN_H / 2, TZC); root.add(cap);
+      if (HW.pos.length) {
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(HW.pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(HW.col, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(HW.uv, 2)); g.setIndex(HW.idx);
+        g.computeBoundingSphere(); root.add(new THREE.Mesh(g, hallWallMat));
+      }
+    }
+    {   // timber frames along the passages: two posts and a beam each (nothing to bump into: the posts stand where the passage is widest)
+      const fr = paths.filter(function (p, k) { return k % 2 === 0; }).slice(0, 260), items = [];
+      fr.forEach(function (p) {
+        const x = ci2x(p.i), z = cj2z(p.j), ang = Math.atan2(p.ax, p.az), cx = Math.cos(ang), sx = Math.sin(ang), c = samp(cei, x, z);
+        if (samp(sdf, x, z) < 2.4 || Math.min(dRectH(x, z), dRectT(x, z)) < 4) return;
+        const ps = [-1.9, 1.9].map(function (o) { return [x + cx * o, z - sx * o]; });
+        if (ps.some(function (q) { return samp(sdf, q[0], q[1]) < 0.5; })) return;
+        items.push({ x: x, z: z, ang: ang, c: c, ps: ps });
+      });
+      const post = new THREE.BoxGeometry(1, 1, 1), imP = new THREE.InstancedMesh(post, timberPostMat, items.length * 2), imB = new THREE.InstancedMesh(post, timberBeamMat, items.length), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s3 = new V3(), p3 = new V3(), up = new V3(0, 1, 0);
+      let n = 0, nb = 0;
+      items.forEach(function (it) {
+        q.setFromAxisAngle(up, it.ang);
+        it.ps.forEach(function (pp) { const g0 = samp(gnd, pp[0], pp[1]) - 0.1, h = it.c - 0.1 - g0; p3.set(pp[0], g0 + h / 2, pp[1]); s3.set(0.22, h, 0.22); m4.compose(p3, q, s3); imP.setMatrixAt(n++, m4); });
+        p3.set(it.x, it.c - 0.3, it.z); s3.set(4.4, 0.26, 0.26); m4.compose(p3, q, s3); imB.setMatrixAt(nb++, m4);
+      });
+      imP.count = n; imB.count = nb; imP.frustumCulled = imB.frustumCulled = false; root.add(imP, imB); paths.frames = items.length;
+    }
+    const buildMs = (typeof performance !== 'undefined' ? performance.now() - t0 : 0);
+
+    /* ---- the light: a light level over the whole cave, one pixel per half metre (the Backrooms' dark-zone shader reads it) ---- */
+    const lights = [];                                                                           // {x, z, r}: pools of light (the hall's lamps, the tunnel's)
+    for (let a = 0; a < 4; a++) for (let b = 0; b < 3; b++) lights.push({ x: HX0 + 3 + a * 6, z: HZ0 + 4 + b * 8, r: 9 });
+    lights.push({ x: MX + 3, z: TZC, r: 7 }, { x: MX + 10, z: TZC, r: 7 });
+    function levelAt(x, z) {
+      let k = DZ_LVL;
+      for (let i = 0; i < lights.length; i++) { const l = lights[i], d = Math.hypot(x - l.x, z - l.z) / l.r; if (d < 1) { const t = 1 - d; k = Math.max(k, DZ_LVL + (1 - DZ_LVL) * Math.min(1, t * t * 1.9)); } }
+      if (inHall(x, z)) k = Math.max(k, 0.93);
+      return Math.min(1, k);
+    }
+    const dzTex = (function () {
+      const P = 0.5, mw = Math.round(N * CELL / P), px = new Uint8Array(mw * mw * 4);
+      for (let j = 0; j < mw; j++) for (let i = 0; i < mw; i++) { const v = Math.round(levelAt(MX + (i + 0.5) * P, MZ + (j + 0.5) * P) * 255), o = (j * mw + i) * 4; px[o] = px[o + 1] = px[o + 2] = v; px[o + 3] = 255; }
+      const t = new THREE.DataTexture(px, mw, mw, THREE.RGBAFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true; return t;
+    })();
+
+    /* ---- the stub: a short timber tunnel outside the lobby's east wall (same size as the Mines' tunnel); it gets darker towards its end ---- */
+    {
+      const L = STUB.x1 - STUB.x0, W = STUB.z1 - STUB.z0;
+      const wallQ = function (x0, z0, x1, z1, y0, y1, flip) {
+        const g = new THREE.PlaneGeometry(Math.hypot(x1 - x0, z1 - z0), y1 - y0, 8, 1), p = g.attributes.position, c = [];
+        for (let k = 0; k < p.count; k++) { const u = (p.getX(k) / Math.hypot(x1 - x0, z1 - z0) + 0.5), s = 1 - 0.55 * (((x0 + (x1 - x0) * u) - STUB.x0) / L); c.push(s, s * 0.92, s * 0.8); }
+        g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
+        const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: plankClone(Math.hypot(x1 - x0, z1 - z0), y1 - y0), vertexColors: true, side: THREE.DoubleSide }));
+        m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); m.rotation.y = Math.atan2(-(z1 - z0), x1 - x0); return m;
+      };
+      stubG.add(wallQ(STUB.x0, STUB.z0, STUB.x1, STUB.z0, 0, STUB.h), wallQ(STUB.x0, STUB.z1, STUB.x1, STUB.z1, 0, STUB.h));
+      const fl = new THREE.Mesh(new THREE.PlaneGeometry(L, W), new THREE.MeshBasicMaterial({ map: dirtTex.clone(), color: 0x7a7468 })); fl.material.map.needsUpdate = true; fl.material.map.repeat.set(L / 4, W / 4);
+      fl.rotation.x = -Math.PI / 2; fl.position.set((STUB.x0 + STUB.x1) / 2, 0.005, (STUB.z0 + STUB.z1) / 2); stubG.add(fl);
+      const cl = new THREE.Mesh(new THREE.PlaneGeometry(L, W), new THREE.MeshBasicMaterial({ color: 0x3a2e22 })); cl.rotation.x = Math.PI / 2; cl.position.set((STUB.x0 + STUB.x1) / 2, STUB.h, (STUB.z0 + STUB.z1) / 2); stubG.add(cl);
+      const cap = new THREE.Mesh(new THREE.PlaneGeometry(W, STUB.h), new THREE.MeshBasicMaterial({ color: 0x090706 })); cap.rotation.y = -Math.PI / 2; cap.position.set(STUB.x1 - 0.05, STUB.h / 2, (STUB.z0 + STUB.z1) / 2); stubG.add(cap);
+      for (let x = 15.5; x < STUB.x1; x += 3) {                                                    // timber frames
+        [STUB.z0 + 0.12, STUB.z1 - 0.12].forEach(function (z) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.22, STUB.h, 0.22), timberPostMat); p.position.set(x, STUB.h / 2, z); stubG.add(p); });
+        const b = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.26, W), timberBeamMat); b.position.set(x, STUB.h - 0.15, (STUB.z0 + STUB.z1) / 2); stubG.add(b);
+      }
+      addSolid(STUB.x0, 0, STUB.z0 - 0.6, STUB.x1 + 0.4, STUB.h, STUB.z0);
+      addSolid(STUB.x0, 0, STUB.z1, STUB.x1 + 0.4, STUB.h, STUB.z1 + 0.6);
+      addSolid(STUB.x0, STUB.h, STUB.z0 - 0.6, STUB.x1 + 0.4, STUB.h + 0.6, STUB.z1 + 0.6);
+      addSolid(STUB.x0, -0.6, STUB.z0 - 0.6, STUB.x1 + 0.4, 0, STUB.z1 + 0.6);
+      addSolid(STUB.x1, 0, STUB.z0 - 0.6, STUB.x1 + 0.4, STUB.h, STUB.z1 + 0.6);
+    }
+
+    /* ---- getting here and leaving, with a quick fade so the cut is not seen ---- */
+    let inM = false, tp = false, doorP = 0;
+    const SV = { fog: 0, bg: 0, dens: 0, map: null, box: new THREE.Vector4() };
+    const fadeM = new THREE.Mesh(new THREE.PlaneGeometry(3, 3), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0, depthTest: false, depthWrite: false, fog: false }));
+    fadeM.position.set(0, 0, -0.35); fadeM.renderOrder = 999; fadeM.frustumCulled = false; fadeM.visible = false; camera.add(fadeM);
+    const fade = { a: 0, dir: 0, cb: null };
+    function look(c, d) { fog.color.setHex(c); scene.background.setHex(c); fog.density = d; }
+    function arrive() { vel.set(0, 0, 0); hands.forEach(function (h) { h.has = false; setTouch(h, false); }); tp = true; }
+    function enterNow() {
+      if (inM) return;
+      SV.fog = fog.color.getHex(); SV.bg = scene.background.getHex(); SV.dens = fog.density; SV.map = Lamp.dzMap.value; SV.box.copy(Lamp.dzBox.value);
+      look(LOOK.fog, LOOK.dens); Lamp.dzMap.value = dzTex; Lamp.dzBox.value.set(MX, MZ, 1 / (N * CELL), 1 / (N * CELL)); Lamp.dzOn.value = 1;
+      for (let i = 0; i < own.length; i++) solids.push(own[i]);
+      Fld.on = true; root.visible = true; inM = true;
+      rig.position.x += DX; rig.position.z += DZ;
+      arrive();
+    }
+    function restore() {
+      fog.color.setHex(SV.fog); scene.background.setHex(SV.bg); fog.density = SV.dens;
+      if (SV.map) { Lamp.dzMap.value = SV.map; Lamp.dzBox.value.copy(SV.box); }
+      Lamp.dzOn.value = 0;
+      listOut();
+      Fld.on = false; inM = false;
+    }
+    function leaveNow(back) {
+      if (!inM) return;
+      restore();
+      if (back) { rig.position.x -= DX; rig.position.z -= DZ; }
+      arrive();
+    }
+    function go(fn) { if (fade.dir) return; fade.dir = 1; fade.cb = fn; fadeM.visible = true; }
+    root.visible = true;                                                                           // visible at load so its shaders compile with the rest
+
+    /* ---- the door under the quest sign (built by the lobby: MINEDOOR) ---- */
+    function doorStep(dt, hx, hz) {
+      const D = MINEDOOR; if (!D) return;
+      const near = !inM && Math.hypot(hx - 13, hz + 1) < 5.5 && hx < STUB.x1 + 1;
+      const want = near || (!inM && hx > 13 && hx < STUB.x1 + 1 && Math.abs(hz + 1) < 3) ? 1 : 0;
+      const sp = dt * 1.5; doorP += Math.max(-sp, Math.min(sp, want - doorP));
+      if (D.p !== doorP) { D.p = doorP; D.set(doorP); }
+    }
+
+    return {
+      active: function () { return inM; },
+      enter: function () { go(enterNow); },
+      leave: function () { if (inM) go(function () { leaveNow(true); }); },
+      leaveNow: function (back) { leaveNow(back); },                                                // (no fade: for a round that starts, and for the tests)
+      enterNow: enterNow,
+      takeFlag: function () { const f = tp; tp = false; return f; },
+      update: function (t, dt) {
+        if (root.visible !== inM) root.visible = inM;
+        if (renderer.xr.isPresenting || Desk.on) headLocal(headL); else headL.set(0, 0, 0);          // (before a game starts there is no head to read)
+        const hx = rig.position.x + headL.x, hz = rig.position.z + headL.z, hy = rig.position.y + headL.y;
+        doorStep(dt, hx, hz);
+        if (fade.dir) {                                                                             // the fade: out (0.15 s), the cut, in (0.35 s)
+          fade.a += fade.dir * dt / (fade.dir > 0 ? 0.15 : 0.35);
+          if (fade.dir > 0 && fade.a >= 1) { fade.a = 1; fade.dir = -1; const cb = fade.cb; fade.cb = null; if (cb) cb(); }
+          else if (fade.dir < 0 && fade.a <= 0) { fade.a = 0; fade.dir = 0; fadeM.visible = false; }
+          fadeM.material.opacity = Math.max(0, Math.min(1, fade.a));
+        }
+        if (!fade.dir) {
+          if (!inM && hx > STUB.trig && hx < STUB.x1 && hz > STUB.z0 && hz < STUB.z1 && hy < 3.2 && !Elevator.carrying) go(enterNow);
+          else if (inM && hx < MX + 3.5 && hz > TZ0 && hz < TZ1) go(function () { leaveNow(true); });
+        }
+        if (inM) for (let i = 0; i < chunkList.length; i++) { const C = chunkList[i], ddx = C.cx - hx, ddz = C.cz - hz; C.mesh.visible = ddx * ddx + ddz * ddz < 3600; }       // (the far ones are fog anyway)
+        if (inM) {                                                                                  // a net: out of the cave or under the floor: back to the hall
+          const px = rig.position.x, pz = rig.position.z, py = rig.position.y + floorY;
+          if (px < MX - 1 || px > MX + N * CELL + 1 || pz < MZ - 1 || pz > MZ + N * CELL + 1 || py < -3 || py > 12 || sdfAt(hx, hz) < -0.6) {
+            rig.position.set(HX0 + 4, 0, TZC); vel.set(0, 0, 0); hands.forEach(function (h) { h.has = false; });
+          }
+        }
+      },
+      reset: function () {
+        if (inM) restore();
+        inM = false; tp = false; fade.a = 0; fade.dir = 0; fade.cb = null; fadeM.visible = false; root.visible = false;
+      },
+      info: function () { return { open: openCount, cells: N * N, chambers: ch.length, solids: own.length, area: openCount * CELL * CELL, fineOpen: fineOpen, fineArea: fineOpen * FS * FS, walls: wallSegs, frames: paths.frames, chunks: chunkList.length, tris: tris, verts: vertsN, boulders: boulders.length, pillars: pillars.length, buildMs: buildMs }; },
+      geom: { CELL: CELL, N: N, MX: MX, MZ: MZ, DX: DX, DZ: DZ, HX0: HX0, HX1: HX1, HZ0: HZ0, HZ1: HZ1, TZ0: TZ0, TZ1: TZ1, TZC: TZC, CAVE_H: CAVE_H, STUB: STUB },
+      isOpen: isOpen, cellAt: function (x, z) { return { i: Math.floor((x - MX) / CELL), j: Math.floor((z - MZ) / CELL) }; },
+      inHall: inHall, levelAt: levelAt, own: own, root: root, stubG: stubG,
+      sdfAt: sdfAt, groundAt: groundAt, ceilAt: ceilAt, fix: function (x, y, z, r) { return fieldFix(x, y, z, r) ? { x: FX.x, y: FX.y, z: FX.z } : null; },
+      boulders: boulders, pillars: pillars, chunks: chunkList, FS: FS, NF: NF
+    };
+  })();
+
+  /* =====================================================================
      EIGHT AI FOXES IN THE BACKROOMS (so the monster's grab can be tested alone)
      They wander the yellow halls on their own, drawn with the same fox avatar other players get, and only exist on your own screen.
      ===================================================================== */
@@ -13226,7 +14109,7 @@ window.PX_LOAD = (function () {
           if (!(Rag.state === 2 && Hold.active && Hold.stk)) Rag.t -= dt;            // (stuck on a stalker's spike: the clock waits until it is pushed off)
           if (Rag.t <= 0) {
             let hr = 0;
-            if (Rag.state === 2) { hr = Hall.onDeath(); if (!hr) { Backrooms.reset(); Poolrooms.reset(); Forest.reset(); restart(); } if (hr !== 1) { Rag.hits = 0; Rip.reset(); } }      // dead: back at the spawn, whole again (in a round: back in the fight, or out until the round ends)
+            if (Rag.state === 2) { hr = Hall.onDeath(); if (!hr) { Backrooms.reset(); Poolrooms.reset(); Forest.reset(); Mines.reset(); restart(); } if (hr !== 1) { Rag.hits = 0; Rip.reset(); } }      // dead: back at the spawn, whole again (in a round: back in the fight, or out until the round ends)
             if (hr === 1) Rag.t = 1e6; else Rag.state = 0;
           }
         }
@@ -14937,6 +15820,7 @@ function makeVote(env) {
       if (Backrooms.active()) Backrooms.leave();
       if (Poolrooms.active()) Poolrooms.leave();
       if (Forest.active()) Forest.leave();
+      if (Mines.active()) Mines.leaveNow(false);
       E.at = 'lobby'; E.dest = 'lobby'; E.state = 'idle'; E.ox = 0; E.cabY = 0; E.carrying = false;
       for (const n in E.levels) E.levels[n].p = n === 'lobby' ? 1 : 0;
     }
@@ -16294,7 +17178,7 @@ function makeVote(env) {
     Carry.vrStep(dt);
     CaneBling.vrStep(dt);
     Turn.step(dt);
-    Ambience.music(Backrooms.active() || Poolrooms.active() || Forest.active() ? 0 : Math.max(0, Math.min(1, (rig.position.y + 6) / 3)));
+    Ambience.music(Backrooms.active() || Poolrooms.active() || Forest.active() || Mines.active() ? 0 : Math.max(0, Math.min(1, (rig.position.y + 6) / 3)));
     Ambience.buzz(Backrooms.active() ? 1 : (Poolrooms.active() ? 0.4 : 0)); Ambience.wind(Forest.active() ? 1 : 0);
     Ambience.rasp(Mon.mon ? 1 : 0);
   }
@@ -16776,7 +17660,7 @@ function makeVote(env) {
         menu.hidden = true;
         hud.hidden = false;
         floorY = 0; calib = 30;
-        Backrooms.reset(); Poolrooms.reset(); Forest.reset(); Headlight.reset();
+        Backrooms.reset(); Poolrooms.reset(); Forest.reset(); Mines.reset(); Headlight.reset();
         Mon.mon = false; Mon.k = 1; Mon.target = 1; formHeld = false; rageT = 0; rageCool = 0; Phantom.reset(); NeckTilt.reset(); Possess.end(); Possess.reset(); applyLocalForm();
         hands[0].side = 'left'; hands[1].side = 'right';
         applyBodyColor(CONFIG.bodyColor);
@@ -16803,7 +17687,7 @@ function makeVote(env) {
         camera.position.set(0, 1.6, 0);
         camera.rotation.set(0, 0, 0);
         abilityOverlay.scale.set(1, 1, 1); Gore.fit(null);
-        Backrooms.reset(); Poolrooms.reset(); Forest.reset(); Headlight.reset();
+        Backrooms.reset(); Poolrooms.reset(); Forest.reset(); Mines.reset(); Headlight.reset();
         Ambience.stop();
         hud.hidden = true; pausePanel.hidden = true;
         menu.hidden = false;
@@ -16848,7 +17732,7 @@ function makeVote(env) {
         animate(dt, t);
         hudUpdate();
         for (const c in L) L[c] = false;
-        Ambience.music(Backrooms.active() || Poolrooms.active() || Forest.active() ? 0 : Math.max(0, Math.min(1, (rig.position.y + 6) / 3)));
+        Ambience.music(Backrooms.active() || Poolrooms.active() || Forest.active() || Mines.active() ? 0 : Math.max(0, Math.min(1, (rig.position.y + 6) / 3)));
         Ambience.buzz(Backrooms.active() ? 1 : (Poolrooms.active() ? 0.4 : 0)); Ambience.wind(Forest.active() ? 1 : 0);
         Ambience.rasp(Mon.mon ? 1 : 0);
       }
@@ -17487,7 +18371,7 @@ function makeVote(env) {
     VRMenu.setOpen(false);
     floorY = 0;
     calib = 0;
-    Backrooms.reset(); Poolrooms.reset(); Forest.reset(); Headlight.reset();
+    Backrooms.reset(); Poolrooms.reset(); Forest.reset(); Mines.reset(); Headlight.reset();
     Grab.reset();
     Mon.mon = false; Mon.k = 1; Mon.target = 1; formHeld = false; rageT = 0; rageCool = 0; Phantom.reset(); NeckTilt.reset(); Possess.end(); Possess.reset(); applyLocalForm();
     Turn.start();
@@ -17684,7 +18568,7 @@ function makeVote(env) {
     (function walk(o) { let lit = false; o.traverse(function (q) { if (q.isLight) lit = true; }); if (!lit) LOBBYSIDE.push(o); else o.children.forEach(walk); })(g);
   });
   // test hook: only with ?debug in the address
-  try { if (/[?&]debug\b/.test(location.search)) window.__protex = { stepVR: stepVR, vel: vel, Wrist: typeof Wrist !== 'undefined' ? Wrist : null, Perm: Perm, setAb: function (a, b) { abilityT = a; abilityCool = b; }, Survivors: Survivors, Monsters: Monsters, Stalker: Stalker, Phantom: Phantom, MedkitBling: MedkitBling, StillPing: StillPing, Hunter: Hunter, Cosmetics: Cosmetics, CaneBling: CaneBling, Hall: Hall, HatBling: HatBling, Quests: Quests, Possess: Possess, Escape: Escape, Hold: Hold, AiMon: AiMon, hands: hands, stats: function () { return { flash: shyFlash, glow: abilityGlow, spd: spdM(), thr: thrM(), pun: punM(), arm: armM(), reach: reach, rageT: rageT, rageCool: rageCool, dur: rageDur(), speed: curSpeed(), grav: gravM(), rm: rageM(), cool: rageCoolT() }; }, ShySeen: ShySeen, ShyWind: ShyWind, Ambience: Ambience, ShyLook: ShyLook, shyHeadG: shyHeadG, shyBodyG: shyBodyG, SpiderLook: SpiderLook, NeckTilt: NeckTilt, spdHeadG: spdHeadG, spdBodyG: spdBodyG, applyLocalForm: applyLocalForm, abilityTick: abilityTick, Hunter: Hunter, Wendigo: Wendigo, wdgHeadG: wdgHeadG, wdgBodyG: wdgBodyG, LOBBYSIDE: LOBBYSIDE, HALLV: HALLV, HALLDOOR: HALLDOOR, makeVote: makeVote, Limp: Limp, Rage: { t: function () { return rageT; }, cool: function () { return rageCool; }, m: rageM, set: function (a, b) { rageT = a; rageCool = b; } }, renderer: renderer, FoxLook: FoxLook, MP: MP, hands: hands, rig: rig, camera: camera, scene: scene, THREE: THREE, headL: headL, Desk: Desk, DeskMode: DeskMode, Mon: Mon, Elevator: Elevator, Backrooms: Backrooms, overlay: abilityOverlay, Grab: Grab, Bots: Bots, Hold: Hold, Rag: Rag, Punch: Punch, Prefs: Prefs, Grade: Grade, fog: fog, Ambience: Ambience, Steps: Steps, Gore: Gore, Rip: Rip, Carry: Carry, Headlight: Headlight, Lamp: Lamp, synth: { thud: synthThud, thump: synthThump, shriek: synthShriek, gore: synthGore, scream: synthScream, glass: synthGlass }, VRMenu: VRMenu, Admin: Admin, FishBowl: FishBowl, ModTitle: ModTitle, pushOut: pushOut, Forest: Forest, headG: headG, Settings: Settings, LIFT: LIFT, BR_Y: BR_Y, BR_OX: BR_OX, Poolrooms: Poolrooms, goBR: function () { const E = Elevator; E.at = 'br'; E.dest = 'br'; E.state = 'idle'; E.ox = BR_OX; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'br' ? 1 : 0; rig.position.set(LIFT.back + 1.4 + BR_OX, 0, LIFT.z); vel.set(0, 0, 0); Backrooms.enter(); }, leaveBR: function () { const E = Elevator; Backrooms.leave(); E.at = 'lobby'; E.dest = 'lobby'; E.state = 'idle'; E.ox = 0; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'lobby' ? 1 : 0; rig.position.set(LIFT.back + 1.4, 0, LIFT.z); vel.set(0, 0, 0); }, solids: solids, ab: function () { return [abilityT, abilityCool]; } }; } catch (e) { /* ignore */ }
+  try { if (/[?&]debug\b/.test(location.search)) window.__protex = { Mines: Mines, stepVR: stepVR, vel: vel, Wrist: typeof Wrist !== 'undefined' ? Wrist : null, Perm: Perm, setAb: function (a, b) { abilityT = a; abilityCool = b; }, Survivors: Survivors, Monsters: Monsters, Stalker: Stalker, Phantom: Phantom, MedkitBling: MedkitBling, StillPing: StillPing, Hunter: Hunter, Cosmetics: Cosmetics, CaneBling: CaneBling, Hall: Hall, HatBling: HatBling, Quests: Quests, Possess: Possess, Escape: Escape, Hold: Hold, AiMon: AiMon, hands: hands, stats: function () { return { flash: shyFlash, glow: abilityGlow, spd: spdM(), thr: thrM(), pun: punM(), arm: armM(), reach: reach, rageT: rageT, rageCool: rageCool, dur: rageDur(), speed: curSpeed(), grav: gravM(), rm: rageM(), cool: rageCoolT() }; }, ShySeen: ShySeen, ShyWind: ShyWind, Ambience: Ambience, ShyLook: ShyLook, shyHeadG: shyHeadG, shyBodyG: shyBodyG, SpiderLook: SpiderLook, NeckTilt: NeckTilt, spdHeadG: spdHeadG, spdBodyG: spdBodyG, applyLocalForm: applyLocalForm, abilityTick: abilityTick, Hunter: Hunter, Wendigo: Wendigo, wdgHeadG: wdgHeadG, wdgBodyG: wdgBodyG, LOBBYSIDE: LOBBYSIDE, HALLV: HALLV, HALLDOOR: HALLDOOR, makeVote: makeVote, Limp: Limp, Rage: { t: function () { return rageT; }, cool: function () { return rageCool; }, m: rageM, set: function (a, b) { rageT = a; rageCool = b; } }, renderer: renderer, FoxLook: FoxLook, MP: MP, hands: hands, rig: rig, camera: camera, scene: scene, THREE: THREE, headL: headL, Desk: Desk, DeskMode: DeskMode, Mon: Mon, Elevator: Elevator, Backrooms: Backrooms, overlay: abilityOverlay, Grab: Grab, Bots: Bots, Hold: Hold, Rag: Rag, Punch: Punch, Prefs: Prefs, Grade: Grade, fog: fog, Ambience: Ambience, Steps: Steps, Gore: Gore, Rip: Rip, Carry: Carry, Headlight: Headlight, Lamp: Lamp, synth: { thud: synthThud, thump: synthThump, shriek: synthShriek, gore: synthGore, scream: synthScream, glass: synthGlass }, VRMenu: VRMenu, Admin: Admin, FishBowl: FishBowl, ModTitle: ModTitle, pushOut: pushOut, Forest: Forest, headG: headG, Settings: Settings, LIFT: LIFT, BR_Y: BR_Y, BR_OX: BR_OX, Poolrooms: Poolrooms, goBR: function () { const E = Elevator; E.at = 'br'; E.dest = 'br'; E.state = 'idle'; E.ox = BR_OX; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'br' ? 1 : 0; rig.position.set(LIFT.back + 1.4 + BR_OX, 0, LIFT.z); vel.set(0, 0, 0); Backrooms.enter(); }, leaveBR: function () { const E = Elevator; Backrooms.leave(); E.at = 'lobby'; E.dest = 'lobby'; E.state = 'idle'; E.ox = 0; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'lobby' ? 1 : 0; rig.position.set(LIFT.back + 1.4, 0, LIFT.z); vel.set(0, 0, 0); }, solids: solids, ab: function () { return [abilityT, abilityCool]; } }; } catch (e) { /* ignore */ }
   renderer.setAnimationLoop(function (now) {
     const dt = last ? Math.min((now - last) / 1000, 1 / 30) : 1 / 60;
     last = now;
@@ -17697,8 +18581,8 @@ function makeVote(env) {
       scene.fog = playing ? fog : null;
     }
     Facility.update(t, dt);
-    { const wf = Backrooms.active() ? 70 : (Forest.active() ? 110 : 160); if (camera.far !== wf) { camera.far = wf; camera.updateProjectionMatrix(); } }   // (the Backrooms' fog hides everything past 70 m anyway)
-    lightState(Backrooms.active() || Poolrooms.active() || Forest.active() ? 2 : (HALLV && HALLV.show ? 0 : 1));
+    { const wf = Backrooms.active() || Mines.active() ? 70 : (Forest.active() ? 110 : 160); if (camera.far !== wf) { camera.far = wf; camera.updateProjectionMatrix(); } }   // (the Backrooms' fog hides everything past 70 m anyway)
+    lightState(Backrooms.active() || Poolrooms.active() || Forest.active() || Mines.active() ? 2 : (HALLV && HALLV.show ? 0 : 1));
     if (Backrooms.active() !== facOff) {                                   // in the Backrooms the lobby, shaft, shop and hall cannot be seen: leave them out of the frame (about a quarter of its draw calls)
       facOff = Backrooms.active();
       FAC_KIDS.forEach(function (o) { if (facOff) { o.userData.vOn = o.visible; o.visible = false; } else if (o.userData.vOn !== undefined) { o.visible = o.userData.vOn; } });
@@ -17706,6 +18590,7 @@ function makeVote(env) {
     Backrooms.update(t);
     Poolrooms.update(t);
     Forest.update(t);
+    Mines.update(t, dt);
     Bots.update(dt, t);
     Gore.update(dt, t);
     Phantom.update(dt); Possess.update(dt);
@@ -17739,7 +18624,7 @@ function makeVote(env) {
       if (Cosmetics.anyTry() && camera.matrixWorld.elements[13] > SHOP_Y + 6) Cosmetics.clearTry();   // a try-on ends when you leave the shop
       MedkitBling.update(dt); Heal.update(dt);
       const B = LOBBY.bounds;
-      if (!Backrooms.active() && !Poolrooms.active() && !Forest.active() && !Elevator.carrying && (rig.position.y + floorY < -12 || Math.abs(rig.position.x) > B.x1 + 8 || rig.position.z > B.z1 + 8 || rig.position.z < -(B.z1 + 20))) respawn();
+      if (!Backrooms.active() && !Poolrooms.active() && !Forest.active() && !Mines.active() && !Elevator.carrying && (rig.position.y + floorY < -12 || Math.abs(rig.position.x) > B.x1 + 8 || rig.position.z > B.z1 + 8 || rig.position.z < -(B.z1 + 20))) respawn();
     } else {
       menuCam.position.set(Math.sin(t * 0.08) * 15, 22, Math.cos(t * 0.08) * 15 + 2);
       menuCam.lookAt(0, 0.5, 0);
