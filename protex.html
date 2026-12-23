@@ -484,7 +484,7 @@ window.PX_LOAD = (function () {
 
   /* ---- monsters: the monster (always owned) and the stalker (free). The one you pick is saved in this browser; other players see it through the pose (bit 32 of the small fraction in slot 32). ---- */
   const Monsters = (function () {
-    const LIST = [{ id: 'monster', name: 'THE MONSTER', def: true }, { id: 'stalker', name: 'THE STALKER', def: false }, { id: 'wendigo', name: 'THE WENDIGO', def: false }, { id: 'shy', name: 'THE SHY GUY', def: false }, { id: 'spider', name: 'THE LONGLEGS', def: false }];
+    const LIST = [{ id: 'monster', name: 'THE MONSTER', def: true }, { id: 'stalker', name: 'THE STALKER', def: false }, { id: 'wendigo', name: 'THE WENDIGO', def: false }, { id: 'shy', name: 'THE SHY GUY', def: false }, { id: 'spider', name: 'THE SNAPPER', def: false }];
     const own = { monster: true, stalker: false, wendigo: false, shy: false, spider: false };           // the monster is always yours; the others are bought in the shop
     let cur = 'monster';
     try { const sv = localStorage.getItem('protex_monster'); if (sv === 'stalker' || sv === 'wendigo' || sv === 'shy' || sv === 'spider') cur = sv; } catch (e) { /* storage is optional */ }
@@ -538,7 +538,7 @@ window.PX_LOAD = (function () {
       stalkerOf: function (v) { return (Math.round((v - Math.floor(v)) * 100) & 96) === 32; },
       wendigoOf: function (v) { return (Math.round((v - Math.floor(v)) * 100) & 96) === 64; },
       shyOf: function (v) { return (Math.round((v - Math.floor(v)) * 100) & 96) === 96; },
-      spiderCode: function () { return cur === 'spider' ? 67108864 : 0; },                                          // bit 26 of the pose flags (the longlegs has no code of its own in the fraction of slot 32, which is full)
+      spiderCode: function () { return cur === 'spider' ? 67108864 : 0; },                                          // bit 26 of the pose flags (the snapper has no code of its own in the fraction of slot 32, which is full)
       spiderOf: function (flags) { return (flags & 67108864) !== 0; }
     };
   })();
@@ -7559,7 +7559,7 @@ window.PX_LOAD = (function () {
     }
     return { fillHead: fillHead, fillBody: fillBody, animate: animate, limb: limb, avatar: avatar, makeSet: makeSet, pawOff: pawOff, skin: function (S) { return S.skin; } };
   })();
-  /* ---- THE LONGLEGS: a tall, thin, spider-like horror (modelling only: it has no ability yet). A twisted, sinewy reddish-brown torso hangs between four very long jointed legs that
+  /* ---- THE SNAPPER: a tall, thin, spider-like horror (modelling only: it has no ability yet). A twisted, sinewy reddish-brown torso hangs between four very long jointed legs that
      rise to a sharp elbow high above the shoulders and come down to a long thin point on the floor; a cluster of thin arm-like limbs folds at the top of the torso; the head is small and
      pointed, hangs forward with six dark eyes in two clusters and a sharp beak. Everything is faceted (low poly) and in one mottled brown and tan skin with red patches.
      Your own arms are long, thin and angular with a spur at each elbow. Only how it looks (the same pieces are used for your own body and for the one other players see). ---- */
@@ -7774,7 +7774,7 @@ window.PX_LOAD = (function () {
         placeLimb(b, fA, fB, 0.009 * K);
       });
     }
-    // another player's avatar: the head and body are made the first time it is the longlegs
+    // another player's avatar: the head and body are made the first time it is the snapper
     function avatar(av, on) {
       if (on && !av.spdH) { av.spdH = new THREE.Group(); fillHead(av.spdH); av.head.add(av.spdH); av.spdB = new THREE.Group(); fillBody(av.spdB); av.body.add(av.spdB); }
       if (av.spdH) { av.spdH.visible = on; av.spdB.visible = on; }
@@ -7860,7 +7860,7 @@ window.PX_LOAD = (function () {
     const shy = Mon.mon && Monsters.isShy();                      // the shy guy: a tall stooped shroud, a pointed cowl and a cracked porcelain mask
     if (shy && !shyBuilt) { shyBuilt = true; shyS = ShyLook.makeSet(); ShyLook.fillHead(shyHeadG, shyS); ShyLook.fillBody(shyBodyG, shyS); shyHeadG.traverse(function (o) { o.layers.set(HEAD_LAYER); }); }
     shyHeadG.visible = shy; shyBodyG.visible = shy;
-    const spd = Mon.mon && Monsters.isSpider();                   // the longlegs: a thin twisted body between four very long legs, a small pointed head with six eyes (no ability yet)
+    const spd = Mon.mon && Monsters.isSpider();                   // the snapper: a thin twisted body between four very long legs, a small pointed head with six eyes (no ability yet)
     if (spd && !spdBuilt) { spdBuilt = true; SpiderLook.fillHead(spdHeadG); SpiderLook.fillBody(spdBodyG); spdHeadG.traverse(function (o) { o.layers.set(HEAD_LAYER); }); }
     spdHeadG.visible = spd; spdBodyG.visible = spd;
     wdgHeadG.visible = wdg; wdgBodyG.visible = wdg; foxBody.body.visible = !stk && !wdg && !shy && !spd; bibMesh.visible = !stk && !wdg && !shy && !spd;
@@ -9590,7 +9590,7 @@ window.PX_LOAD = (function () {
             const rsy = r.sy < 1 ? 1 : 1, rl = r.sy < 1 ? Math.min(0.7, r.lean) : 0;   // (full size, leaning back at most 40 degrees: what is left of it under the floor is the hips)
             if (av.sy === undefined) { av.sy = rsy; av.dr = r.drop; av.ln = rl; } else { av.sy += (rsy - av.sy) * ds; av.dr += (r.drop - av.dr) * ds; av.ln += (rl - av.ln) * ds; }
             sy = av.sy; drp = av.dr; lean = av.ln;
-          } else if (av.spd && av.spdB) {                                         // the longlegs: its legs are stretched or squashed so that their points reach the floor
+          } else if (av.spd && av.spdB) {                                         // the snapper: its legs are stretched or squashed so that their points reach the floor
             if (t - (av.gT === undefined ? -9 : av.gT) > 0.25) { av.gT = t; av.gy = groundUnder(s[0], s[1], s[2]); av.hs[0].gy = av.hs[1].gy = av.gy; }
             SpiderLook.reach(av.spdB, K, s[1] - av.gy);
           }
