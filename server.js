@@ -528,7 +528,7 @@ function voteNew(room) {
 /* KILL THE NPCS: the server owns the NPCs. It names one player in the round whose game walks them (the maps' walls live in the game, so that is where they can be moved),
    keeps their latest state, hands it to everybody else, decides who may do what to them, and ends the round itself when the last one is dead. If that player leaves or
    dies, the next one takes over from the state the server holds. */
-const NPC_MAX = 16, NPC_ACTS = { hit: 1, carry: 1, drop: 1, fling: 1, rip: 1, spear: 1 };
+const NPC_MAX = 16, NPC_ACTS = { hit: 1, carry: 1, drop: 1, fling: 1, rip: 1, spear: 1, snap: 1 };
 function pickOwner(room, r) {
   const ok = function (id) { const q = room.players.get(id); return !!(q && q.conn && !(r.out && r.out[id])); };
   if (r.own && r.ids.indexOf(r.own) >= 0 && ok(r.own)) return r.own;

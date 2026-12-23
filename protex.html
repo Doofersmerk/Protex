@@ -4960,6 +4960,15 @@ window.PX_LOAD = (function () {
     sfxNoiseBurst(ac, out, t, 'lowpass', 3200, 3200, 0.7, 2.4 * vol, 0.002, 0.05, 'highpass', 900);
     sfxNoiseBurst(ac, out, t + 0.005, 'bandpass', 1100, 320, 5, 0.6 * vol, 0.01, 0.1);
   }
+  // a neck snapping: a dry double crack (two sharp bursts of bone) over a short dull thump
+  function synthCrack(ac, dest, t, vol) {
+    const out = sfxOut(ac, dest, 1.3);
+    const r = Math.random();
+    sfxNoiseBurst(ac, out, t, 'bandpass', 2700 + r * 500, 900, 3, 3.4 * vol, 0.001, 0.045);
+    sfxNoiseBurst(ac, out, t + 0.05 + r * 0.02, 'bandpass', 3600, 1300, 4, 2.6 * vol, 0.001, 0.035);
+    sfxNoiseBurst(ac, out, t + 0.13, 'bandpass', 1900, 700, 3, 1.5 * vol, 0.001, 0.06);
+    sfxSine(ac, out, t, 200, 62, 0.13, 0.7 * vol, 0.002, 0.15);
+  }
   // one heavy footfall of the monster: a deep boom, a punchy mid thud and a very short dull impact click, in a big hall (a few fading echoes).
   // All of it is tonal or tiny: a long burst of noise would sound like rustling grass.
   function synthThump(ac, dest, t, vol, pan) {
@@ -5235,6 +5244,11 @@ window.PX_LOAD = (function () {
       thud: function (vol) {
         if (!ac || !running || ac.state !== 'running' || !admit('thud', 1, 0.5)) return;
         try { synthThud(ac, sfxDest(), ac.currentTime, vol === undefined ? 1 : vol); } catch (err) { /* audio is optional */ }
+      },
+      // a neck snapped
+      crack: function (vol) {
+        if (!ac || !running || ac.state !== 'running' || !admit('crack', 1, 0.4)) return;
+        try { synthCrack(ac, sfxDest(), ac.currentTime, vol === undefined ? 1 : vol); } catch (err) { /* audio is optional */ }
       },
       // the transformation into the monster: a shriek (the old growl is still used for the return to a fox and for a grab)
       shriek: function (vol) {
@@ -5540,12 +5554,13 @@ window.PX_LOAD = (function () {
       }
       TA.set(P.x + ox, P.y + oy, P.z + oz); TD.copy(TA).sub(lm.C).multiplyScalar(1 - Math.exp(-14 * FIX)); lm.C.add(TD); lm.Hp.addScaledVector(TD, 0.8); lm.Sd.addScaledVector(TD, 0.8); lm.Hd.addScaledVector(TD, 0.9);                                      // the chest follows where the player's body really is (thrown, carried, lying)
       const spine = 0.475 * K, neck = 0.14 * K, side = 0.2 * K, diag = Math.hypot(0.2, 0.475) * K;
+      const nkC = lm.snap ? -0.3 : 0.55, nkS = Math.sqrt(1 - nkC * nkC);                                     // how far the neck bends (cosine of the angle to the spine): a broken neck lets the head fall over the shoulder
       TU.copy(lm.C).sub(lm.Hp); if (TU.lengthSq() < 1e-8) TU.set(0, 1, 0); TU.normalize();                    // up along the torso
       for (let it = 0; it < 4; it++) {
         TA.copy(lm.Hp).sub(lm.C); let l = TA.length() || 1e-6; let d = (l - spine) / l; lm.Hp.addScaledVector(TA, -d * 0.8); lm.C.addScaledVector(TA, d * 0.2);        // the spine keeps its length
         TA.copy(lm.Hd).sub(lm.C); l = TA.length() || 1e-6; d = (l - neck) / l; lm.Hd.addScaledVector(TA, -d * 0.85); lm.C.addScaledVector(TA, d * 0.15);              // so does the neck
         TA.copy(lm.Hd).sub(lm.C); l = TA.length() || 1e-6; TA.multiplyScalar(1 / l); const cs = TA.dot(TU);                     // the neck only bends so far: the head stays up on the chest, never down inside the body
-        if (cs < 0.55) { TP.copy(TA).addScaledVector(TU, -cs); const pl = TP.length(); if (pl < 1e-4) TP.crossVectors(TU, TB.set(1, 0, 0)).normalize(); else TP.multiplyScalar(1 / pl); lm.Hd.copy(lm.C).addScaledVector(TP, 0.835 * neck).addScaledVector(TU, 0.55 * neck); }
+        if (cs < nkC) { TP.copy(TA).addScaledVector(TU, -cs); const pl = TP.length(); if (pl < 1e-4) TP.crossVectors(TU, TB.set(1, 0, 0)).normalize(); else TP.multiplyScalar(1 / pl); lm.Hd.copy(lm.C).addScaledVector(TP, nkS * neck).addScaledVector(TU, nkC * neck); }
         TA.copy(lm.Sd).sub(lm.C); l = TA.length() || 1e-6; d = (l - side) / l; lm.Sd.addScaledVector(TA, -d * 0.6); lm.C.addScaledVector(TA, d * 0.4);                // the third point, out at the chest's side: it makes the torso a rigid body that can roll and twist
         TA.copy(lm.Sd).sub(lm.Hp); l = TA.length() || 1e-6; d = (l - diag) / l; lm.Sd.addScaledVector(TA, -d * 0.5); lm.Hp.addScaledVector(TA, d * 0.5);
       }
@@ -9188,6 +9203,7 @@ window.PX_LOAD = (function () {
       const map = new Map();                       // id -> { info, buf: [{t, s}], av }
       const nkTA = new THREE.Vector3(), nkTB = new THREE.Vector3();
       const tmpE = new THREE.Euler(), tmpQ = new THREE.Quaternion(), tmpQ2 = new THREE.Quaternion(), tmpV = new THREE.Vector3(), plV = new THREE.Vector3(), plO = new THREE.Vector3(), stD = new THREE.Vector3();
+      const NK_Y = new THREE.Vector3(0, 1, 0);                              // the neck's axis: a head that is being twisted turns about it
       const sm = new Array(33);
       function nameTag(name, color) {
         const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64;
@@ -9278,6 +9294,9 @@ window.PX_LOAD = (function () {
         // AI foxes (the Backrooms test bots) are drawn with the same avatar and pose code
         addBot: function (info) { return build(info); },
         poseBot: function (av, s, t) { pose(av, s, t); },
+        // our own paw twists the neck of the fox we hold (tw in radians) or has snapped it: told to this screen at once (the pose that tells the others takes a round trip)
+        neck: function (id, tw, snap) { const e = map.get(id); if (e) neckSet(e.av, tw, snap, performance.now() / 1000, true); },
+        neckBot: function (av, tw, snap, dead) { av.snapBot = true; const nn = performance.now() / 1000; if (dead) { if (!av.snap) av.snapDir = (av.nkT || 0) < 0 ? -1 : 1; av.snap = true; av.snapAt = nn; } else { av.snap = false; if (tw !== null) { av.nkT = tw; av.nkSeen = nn; } } },
         // foxes that can be grabbed or punched: visible, not monsters, heard from recently (a knocked-out fox can be grabbed too; a dead one cannot).
         // A wendigo wearing a body looks like a fox but is a monster: it is not a target (slot 31 says it is wearing somebody, and the monster flag is off).
         targets: function (out, forPunch) {
@@ -9320,7 +9339,7 @@ window.PX_LOAD = (function () {
             const last = e.buf[e.buf.length - 1], s = last.s, f = s[29] | 0;
             if ((f & 32) && !(f & 8) && (s[30] | 0) === myId && ((s[31] | 0) < 5000 || ((s[31] | 0) >= 20000 && (s[31] | 0) < 21000)) && now - last.t < 2.5) {
               const c0 = s[31] | 0, hp = c0 >= 20000, c = hp ? c0 - 20000 : c0, r = c >= 1000 ? c - 1000 : 0;                    // 1000 and up: a limb torn off (see Rip), otherwise paw + 2 x the punch number
-              res = { id: id, av: e.av, hp: hp, hand: r ? r & 1 : c & 1, pun: r ? 0 : c >> 1, rk: r ? (r >> 1) & 3 : 0, rs: r >> 3, thr: (s[32] | 0) % 1000, rage: !!(f & 32768), all: !!(r && !((r >> 1) & 3)), q: [s[3], s[4], s[5], s[6]] };
+              res = { id: id, av: e.av, nk: Math.round((s[31] - Math.floor(s[31])) * 1000), hp: hp, hand: r ? r & 1 : c & 1, pun: r ? 0 : c >> 1, rk: r ? (r >> 1) & 3 : 0, rs: r >> 3, thr: (s[32] | 0) % 1000, rage: !!(f & 32768), all: !!(r && !((r >> 1) & 3)), q: [s[3], s[4], s[5], s[6]] };
             }
           });
           return res;
@@ -9365,6 +9384,7 @@ window.PX_LOAD = (function () {
         },
         // the avatar of this player and its newest flags (for the monster's tearing)
         info: function (id) { const e = map.get(id); if (!e || !e.buf.length) return null; return { av: e.av, fl: e.buf[e.buf.length - 1].s[29] | 0 }; },
+        avatarOf: function (id) { const e = map.get(id); return e ? e.av : null; },                                   // (the avatar drawn for a player: for the tests)
         latest: function (id) { const e = map.get(id); if (!e || !e.buf.length) return null; const s = e.buf[e.buf.length - 1].s; return { x: s[0], y: s[1], z: s[2] }; },        // where the player really is (his newest pose, not the drawn one)
         count: function () { return map.size; },
         peek: function () { const out = []; map.forEach(function (e) { out.push({ name: e.av.name, color: e.av.color, shown: e.av.g.visible, head: { x: e.av.head.position.x, y: e.av.head.position.y, z: e.av.head.position.z }, lh: { x: e.av.hs[0].mesh.position.x, y: e.av.hs[0].mesh.position.y, z: e.av.hs[0].mesh.position.z }, lvis: e.av.hs[0].mesh.visible, rvis: e.av.hs[1].mesh.visible, yaw: e.av.body.rotation.y, mon: !!e.av.mon, k: e.av.k, buf: e.buf.length, fl: e.buf.length ? (e.buf[e.buf.length - 1].s[29] | 0) : 0, bx: e.av.body.rotation.x }); }); return out; },
@@ -9372,6 +9392,18 @@ window.PX_LOAD = (function () {
           const rt = performance.now() / 1000 - INTERP_DELAY;
           // other monsters pulling a fox's limb (their pose says which: bits 13-14 of the flags, the fox in slot 30, the held paw in slot 31): that fox is drawn pulled toward the monster's free paw
           map.forEach(function (e) { e.av.plR = null; });
+          {                                                            // a monster twisting the neck of the fox it holds (slot 30 = who, the fraction of slot 31 in thousandths: 1 .. 998 = how far, 999 = snapped)
+            const nn = performance.now() / 1000;
+            map.forEach(function (e) {
+              if (!e.buf.length) return;
+              const last = e.buf[e.buf.length - 1], q = last.s, f = q[29] | 0, c = q[31], vid = q[30] | 0;
+              if (!(f & 32) || (f & 8) || !vid || nn - last.t > 1.5) return;
+              const nk = Math.round((c - Math.floor(c)) * 1000);
+              if (!nk) return;
+              const v = map.get(vid); if (!v) return;
+              neckSet(v.av, nk >= 999 ? 0 : ((nk / 1000 - 0.5) / 0.49) * Math.PI, nk >= 999, nn, false);
+            });
+          }
           map.forEach(function (e) {                                   // a cat puts an arm back on someone (slot 30 = who, slot 31 = 7000 + 10 x the number + the arm): the torn-off arm it held is used up on this screen too
             if (!e.buf.length) return;
             const last = e.buf[e.buf.length - 1], s = last.s, c = s[31] | 0, vid = s[30] | 0;
@@ -9500,6 +9532,22 @@ window.PX_LOAD = (function () {
         if (mon) av.hs.forEach(function (h) { setMonFingers(h.mesh, true, (shy || spd) ? 'shy' : wdg); });
         { const dm = mon && !stk && !wdg && !shy && !spd; MonLook.body(av.tbody, av.bib, dm); if (dm) { av.bib.visible = false; av.neck.material = MonLook.skin(); } av.hs.forEach(function (h) { MonLook.limb(h.arm, dm, h.mesh); }); }      // (the default monster: body, neck, arms and paws in the face's skin, no pale chest patch)
       }
+      // a monster is twisting this fox's head (tw = how far the head is turned, in radians, -pi .. pi) or has snapped its neck (snap): every screen draws the head turned,
+      // and a snapped neck hangs limp with the head turned right round. Whoever tells it (the holder's pose, or our own paw) calls this every frame.
+      function neckSet(av, tw, snap, now, quiet) {
+        if (snap) {
+          if (!av.snap) { av.snap = true; av.snapNew = !quiet; av.snapDir = (av.nkT || 0) < 0 ? -1 : 1; }
+          av.snapAt = now;
+        } else { av.nkT = Math.max(-Math.PI, Math.min(Math.PI, tw)); av.nkSeen = now; }
+      }
+      // somebody else's fox had its neck snapped: the crack, quieter the further away it is
+      function remoteCrack(av) {
+        if (!(Desk.on || renderer.xr.isPresenting)) return;
+        const px = rig.position.x + headL.x, py = rig.position.y + headL.y, pz = rig.position.z + headL.z;
+        const dx = av.head.position.x - px, dz = av.head.position.z - pz, dist = Math.hypot(dx, dz, (av.head.position.y - py) * 0.5);
+        const vol = Math.pow(Math.max(0, 1 - dist / 22), 2);
+        if (vol > 0.03) Ambience.crack(vol);
+      }
       // another player's monster took a step (its pose flag bit 256 flipped): a thump, quieter and duller the further away it is
       function remoteStep(av, s) {
         const par = ((s[29] | 0) & 256) ? 1 : 0;
@@ -9590,14 +9638,17 @@ window.PX_LOAD = (function () {
         av.head.quaternion.set(s[3], s[4], s[5], s[6]);
         const yaw = s[21];
         const fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
-        const rg = (s[29] | 0) & 192, lim = rg || ((s[29] | 0) & 65536);          // (65536: being thrown)
+        const rg = (s[29] | 0) & 192, nowN = performance.now() / 1000;
+        if (av.snap && !rg && nowN - av.snapAt > 2 && !av.snapBot) av.snap = false;                    // (a neck stays snapped while its fox lies dead; a tell that nobody followed up is forgotten after two seconds)
+        if (av.snapNew) { av.snapNew = false; remoteCrack(av); }
+        const lim = rg || ((s[29] | 0) & 65536) || av.snap, sn = !!(av.snap && lim);          // (65536: being thrown; sn: a broken neck on a limp body)
         // LIMP: how limp this fox is right now (0 standing .. 1 knocked out or dead) and how its head and body move
         const lm = av.lm || (av.lm = Limp.make());
         let dtR = 0;
         {
           const dtL = lm.t === undefined ? 0 : Math.min(0.1, Math.max(0, t - lm.t)); lm.t = t; dtR = dtL;
           lm.w += ((lim ? 1 : 0) - lm.w) * (1 - Math.exp(-(lim ? 16 : 5) * dtL));
-          if (!lim && lm.w < 0.004) { lm.w = 0; lm.spinW = 0; lm.arms[0].ok = lm.arms[1].ok = false; lm.pOk = false; lm.rok = false; lm.lp = lm.lpv = lm.lr = lm.lrv = lm.bp = lm.bpv = lm.br = lm.brv = 0; }
+          if (!lim && lm.w < 0.004) { lm.w = 0; lm.snap = false; lm.spinW = 0; lm.arms[0].ok = lm.arms[1].ok = false; lm.pOk = false; lm.rok = false; lm.lp = lm.lpv = lm.lr = lm.lrv = lm.bp = lm.bpv = lm.br = lm.brv = 0; }
           if (lm.w > 0) {
             if (lm.pOk && dtL > 0) {                                   // how fast the head is moving (smoothed): it drives the tumble and the loll
               const a = Math.min(1, 12 * dtL);
@@ -9605,8 +9656,9 @@ window.PX_LOAD = (function () {
             }
             lm.px = P.x; lm.py = P.y; lm.pz = P.z; lm.pOk = true;
             const side = lm.vx * Math.cos(yaw) - lm.vz * Math.sin(yaw);
-            Limp.spring(lm, 'lp', 'lpv', 0.5 + Math.max(-0.6, Math.min(0.6, -lm.vy * 0.07)), 55, 4.5, dtL);     // the head hangs (chin down) and lolls
-            Limp.spring(lm, 'lr', 'lrv', Math.max(-0.7, Math.min(0.7, side * 0.1)), 55, 4.5, dtL);
+            lm.snap = sn;
+            Limp.spring(lm, 'lp', 'lpv', (sn ? 1.3 : 0.5) + Math.max(-0.6, Math.min(0.6, -lm.vy * 0.07)), sn ? 12 : 55, sn ? 2 : 4.5, dtL);     // the head hangs (chin down) and lolls (a broken neck: right down, loose, swinging)
+            Limp.spring(lm, 'lr', 'lrv', (sn ? (av.snapDir || 1) * 0.9 : 0) + Math.max(-0.7, Math.min(0.7, side * 0.1)), sn ? 12 : 55, sn ? 2 : 4.5, dtL);
             // thrown and in the air: the whole body tumbles (a forward turn about the way it flies); once it touches something, or when it is only knocked out, it does not
             lm.touchT = Math.max(0, lm.touchT - dtL);
             const sp3 = Math.hypot(lm.vx, lm.vy, lm.vz), hs = Math.hypot(lm.vx, lm.vz);
@@ -9615,7 +9667,13 @@ window.PX_LOAD = (function () {
           }
         }
         if (lm.w > 0) Limp.rag(lm, P, yaw, s[22], K, dtR);                                    // the torso and the head are ragdolls: the chain moves, then it is drawn
-        if (lm.w > 0) { av.head.quaternion.slerp(lm.qh, 0.85 * lm.w); av.head.quaternion.multiply(tmpQ.setFromEuler(tmpE.set(lm.lp * lm.w * 0.4, 0, lm.lr * lm.w * 0.4))); av.head.position.lerp(lm.Hd, lm.w); }
+        if (lm.w > 0) { av.head.quaternion.slerp(lm.qh, 0.85 * lm.w); av.head.quaternion.multiply(tmpQ.setFromEuler(tmpE.set(lm.lp * lm.w * (sn ? 0.85 : 0.4), 0, lm.lr * lm.w * (sn ? 0.85 : 0.4)))); av.head.position.lerp(lm.Hd, lm.w); }
+        {                                                                                            // the head of a held fox being twisted by a monster (or turned right round: a snapped neck): about the neck's own axis
+          const tg = av.snap ? (av.snapDir || 1) * Math.PI : ((av.nkSeen !== undefined && nowN - av.nkSeen < 0.5) ? av.nkT : 0);
+          const dn = av.nkP === undefined ? 0 : Math.min(0.1, Math.max(0, nowN - av.nkP)); av.nkP = nowN;
+          av.nkW = (av.nkW || 0) + (tg - (av.nkW || 0)) * (1 - Math.exp(-(av.snap ? 30 : 12) * dn));
+          if (Math.abs(av.nkW) > 0.004) av.head.quaternion.multiply(tmpQ.setFromAxisAngle(NK_Y, av.nkW));
+        }
         if (rg) { av.body.scale.setScalar(K); av.body.position.set(P.x, P.y - 0.08, P.z); av.body.rotation.y = yaw; av.body.rotation.x = -1.5; av.body.rotation.z = (rg & 128) ? 0.5 : 0.2; }   // knocked out or dead: lying face down behind the head
         else {
           let drp = 0, sy = 1, lean = 0;
@@ -9848,6 +9906,7 @@ window.PX_LOAD = (function () {
       s[21] = bodyYaw; s[22] = bodyLean; s[29] = flags | Rip.flags() | Rip.pullFlag() | Grab.thrownFlag() | SuitBling.code() | SantaBling.code() | Monsters.skinCode() | Monsters.spiderCode() | StillPing.code() | Survivors.flag() | Escape.flag();   // (Rip: arms or head torn off, bleeding out; and which limb we are pulling: bits 13-14)
       const gT = Grab.targetId();
       s[30] = Heal.id() || gT || Punch.targetId() || Grab.hitId(); s[31] = Heal.id() ? Heal.code() : (!gT && !Punch.targetId() && Grab.hitId()) ? 5000 + Grab.hitSeq() : ((gT && Rip.code() && Rip.id() === gT) ? Rip.code() : ((gT && Punch.targetId() === gT) ? 20000 : 0) + (gT ? Grab.hand() : Punch.hand()) + 2 * ((gT && Punch.targetId() !== gT) ? 0 : Punch.seq())); s[32] = Grab.throwSeq() + 1000 * Carry.code() + (Mon.mon && Monsters.isShy() ? 96 : CaneBling.code() + Survivors.code() + MedkitBling.code() + (Mon.mon ? Monsters.code() : 0) + HatBling.code()) / 100;   // (and the pieces we carry, above 1000) the monster's grab: which player is held, in which paw, and the number of the throw that is happening (0 = none)
+      { const nk = Grab.neckCode(); if (nk) { const nid = Grab.neckId(); if (nid && (!s[30] || s[30] === nid)) { s[30] = nid; s[31] = (s[31] | 0) + nk / 1000; } } }       // (the neck of the fox we hold: how far we have twisted its head, in the fraction of slot 31)
       { const dg = Hall.disguiseId(), db = Hall.disguiseBot(); if (dg && !s[30]) { s[30] = dg; s[31] = 9000 + dg; } else if (db && !s[30]) s[31] = 9100 + db - 1; }       // (a wendigo wearing somebody else's body: a player, or an NPC)
       return s;
     }
@@ -12402,7 +12461,7 @@ window.PX_LOAD = (function () {
     }
     function revive(b) {
       const q = spawnPoint(b.minD, b.maxD);
-      b.x = q[0]; b.z = q[1]; b.y = EYE; b.hits = 0; b.la = b.ra = b.hd = false; b.bl = b.br = false; b.bleed = 0; b.dead = 0; b.rag = 0; b.vx = 0; b.vz = 0; b.vy = 0; b.fall = false; b.stun = 0;
+      b.x = q[0]; b.z = q[1]; b.y = EYE; b.hits = 0; b.la = b.ra = b.hd = false; b.bl = b.br = false; b.bleed = 0; b.dead = 0; b.snap = false; b.rag = 0; b.vx = 0; b.vz = 0; b.vy = 0; b.fall = false; b.stun = 0;
     }
     function poseBot(b, t) {
       const yaw = b.yaw, fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
@@ -12427,6 +12486,7 @@ window.PX_LOAD = (function () {
         st[c0] = 0.2; st[c0 + 1] = b.held ? 0.9 : 0.25; st[c0 + 2] = 0.2;
       }
       st[21] = yaw; st[22] = 0; st[29] = 2 | 4 | (lie === 2 ? 128 : lie ? 64 : (b.thrown > 0 ? 65536 : 0)) | (b.la ? 512 : 0) | (b.ra ? 1024 : 0) | (b.hd ? 2048 : 0) | (b.bleed > 0 ? 4096 : 0) | (b.bl && !b.la ? 131072 : 0) | (b.br && !b.ra ? 262144 : 0); st[30] = 0; st[31] = 0; st[32] = 0;
+      MP.Avatars.neckBot(b.av, null, false, !!(b.snap && b.dead > 0));
       MP.Avatars.poseBot(b.av, st, t);
     }
     // ---- what an action does (run by whoever walks the NPCs)
@@ -12446,6 +12506,7 @@ window.PX_LOAD = (function () {
       b.vx = dx * 5 * rm; b.vz = dz * 5 * rm; b.vy = 2.2; b.fall = true; b.y = Math.max(b.y, EYE);
       return true;
     }
+    function doSnap(b) { if (b.dead > 0) return false; b.hits = Rag.max; b.dead = 5; b.rag = 0; b.bleed = 0; b.snap = true; return true; }   // (its neck is snapped: dead at once, limp, the head turned right round)
     function doSpear(b) { b.spear = true; b.hits = Rag.max; b.dead = 5; b.rag = 0; b.bleed = 0; b.held = true; b.fall = false; b.vx = b.vz = b.vy = 0; }
     function doDrop(b) { b.spear = false; b.held = false; b.fall = true; b.vy = 0; b.vx = 0; b.vz = 0; b.stun = 0; }
     function doRip(b, kind) {
@@ -12466,7 +12527,7 @@ window.PX_LOAD = (function () {
     }
     function applyFlags(b) {
       const f = b.sf | 0;
-      b.la = !!(f & 4); b.ra = !!(f & 8); b.hd = !!(f & 16); b.hits = b.sh; b.dead = b.sd; b.bleed = b.sbl;
+      b.la = !!(f & 4); b.ra = !!(f & 8); b.hd = !!(f & 16); b.snap = !!(f & 128); b.hits = b.sh; b.dead = b.sd; b.bleed = b.sbl;
       if (b.lock <= 0) { b.rag = b.sr; b.held = !!(f & 1); b.fall = !!(f & 2); b.spear = !!(f & 32); b.thrown = (f & 64) ? 1 : 0; }
     }
     function repStep(b, dt) {
@@ -12494,7 +12555,7 @@ window.PX_LOAD = (function () {
     function sendState() {
       const a = [];
       for (let i = 0; i < list.length; i++) {
-        const b = list[i], f = (b.held ? 1 : 0) | (b.fall ? 2 : 0) | (b.la ? 4 : 0) | (b.ra ? 8 : 0) | (b.hd ? 16 : 0) | (b.spear ? 32 : 0) | (b.thrown > 0 ? 64 : 0);
+        const b = list[i], f = (b.held ? 1 : 0) | (b.fall ? 2 : 0) | (b.la ? 4 : 0) | (b.ra ? 8 : 0) | (b.hd ? 16 : 0) | (b.spear ? 32 : 0) | (b.thrown > 0 ? 64 : 0) | (b.snap && b.dead > 0 ? 128 : 0);
         a.push([r3(b.x), r3(b.y), r3(b.z), r3(Math.atan2(Math.sin(b.yaw), Math.cos(b.yaw))), r3(b.hits), b.dead > 0 ? r3(b.dead) : 0, b.rag > 0 ? r3(b.rag) : 0, f, r3(b.sp), b.dead > 0 ? (b.act | 0) : 0, r3(b.bleed)]);
       }
       MP.send({ t: 'nb', b: a });
@@ -12505,7 +12566,7 @@ window.PX_LOAD = (function () {
       setRound: function (map, mode) {
         rmode = mode || ''; rmap = map || ''; role = 0;
         setMap(rmap || 'br');
-        for (let i = 0; i < list.length; i++) { const b = list[i]; b.placed = false; b.dead = 0; b.rag = 0; b.hits = 0; b.la = b.ra = b.hd = false; b.bl = b.br = false; b.bleed = 0; b.held = false; b.fall = false; b.thrown = 0; b.vx = 0; b.vy = 0; b.vz = 0; b.stun = 0; b.y = EYE; b.got = false; b.lock = 0; b.mh = 0; b.rh = 0; b.act = 0; b.sp = 0; }
+        for (let i = 0; i < list.length; i++) { const b = list[i]; b.placed = false; b.dead = 0; b.snap = false; b.rag = 0; b.hits = 0; b.la = b.ra = b.hd = false; b.bl = b.br = false; b.bleed = 0; b.held = false; b.fall = false; b.thrown = 0; b.vx = 0; b.vy = 0; b.vz = 0; b.stun = 0; b.y = EYE; b.got = false; b.lock = 0; b.mh = 0; b.rh = 0; b.act = 0; b.sp = 0; }
         if (rmode === 'npc') this.place();
       },
       spot: function (minD, maxD) { return spawnPoint(minD, maxD); },
@@ -12565,6 +12626,12 @@ window.PX_LOAD = (function () {
         b.act = actor();
         return doHit(b, dx, dz, inHand, punM());
       },
+      // its neck is snapped (a paw twisted its head right round): dead at once, and it hangs limp with the head turned round (it comes back after 5 s)
+      snap: function (b) {
+        if (role === 2) { if (b.dead > 0) return false; send('snap', b, {}); return true; }
+        b.act = actor();
+        return doSnap(b);
+      },
       spear: function (b) {                                                               // a spike through it: dead at once, and it stays on the spike
         if (role === 2) { b.spear = true; b.held = true; b.fall = false; b.lock = 0.5; send('spear', b, {}); return; }
         b.act = actor(); doSpear(b);
@@ -12614,6 +12681,7 @@ window.PX_LOAD = (function () {
           else if (m.k === 'drop') { b.rh = 0; doDrop(b); }
           else if (m.k === 'fling') { b.rh = 0; doFling(b, +m.vx || 0, +m.vy || 0, +m.vz || 0); }
           else if (m.k === 'rip') doRip(b, m.kind | 0);
+          else if (m.k === 'snap') doSnap(b);
         }
       }
     };
@@ -12630,6 +12698,12 @@ window.PX_LOAD = (function () {
     const V3 = THREE.Vector3;
     let hold = null;                                   // { kind: 'p' player | 'b' bot, id, key, bot, hand }
     let possBy = null, possT = 0;                      // a wendigo wearing our body: its avatar, and when its pose last said so
+    // NECK SNAPPING: while you hold a fox, turning your paw round (the roll of your wrist, about the way the forearm points, seen from your head so that turning round on the spot does not count)
+    // twists its head; about 160 degrees of twist snaps the neck. The head on every screen turns with the twist (0 .. 180 degrees); the snap kills at once.
+    const NECK_SNAP = 2.8;                              // radians of wrist twist that snap a neck
+    let snapMeT = -9;
+    let twQ = new THREE.Quaternion(), twOk = false, twAcc = 0, snapT = 0, snapId = 0;     // the paw's last turn, the twist so far (signed), the snap that is still being told (and to whom)
+    const tq1 = new THREE.Quaternion(), tq2 = new THREE.Quaternion();
     let thrw = null, throwNo = 0;                      // a throw in progress, told to everyone for 0.7 s: { seq, id, hand, t }
     const thrSeen = {}, punSeen = {}, hitSeen = {}, healSeen = {};    // the last throw / punch / thrown-body hit number seen from each player
     let limpT = 0;                                     // seconds left in which we are a limp thrown body (the others see us go ragdoll)
@@ -12661,6 +12735,7 @@ window.PX_LOAD = (function () {
     function grab(slot, t) {
       thrw = null;
       hold = { kind: t.kind, id: t.id, key: t.key, bot: t.bot || null, hand: slot };
+      twOk = false; twAcc = 0;
       const h = handBySlot(slot); if (h) Elevator.buzz(h);
       Ambience.growl(true);
     }
@@ -12691,9 +12766,29 @@ window.PX_LOAD = (function () {
     }
     function release() {
       if (!hold) return;
-      if (hold.kind === 'b' && hold.bot) Bots.drop(hold.bot);
-      else if (hold.kind === 'p') MP.Avatars.unpin(hold.id);
-      hold = null;
+      if (hold.kind === 'b' && hold.bot) { Bots.drop(hold.bot); if (!hold.snapped) MP.Avatars.neckBot(hold.bot.av, 0, false, false); }
+      else if (hold.kind === 'p') { MP.Avatars.unpin(hold.id); if (!hold.snapped) MP.Avatars.neck(hold.id, 0, false); }
+      hold = null; twOk = false; twAcc = 0;
+    }
+    // every frame while a fox is held: how far the paw has turned (signed, added up), the head of the fox turns with it; far enough and the neck snaps
+    function twistStep(h) {
+      tq1.setFromRotationMatrix(camMat()).invert().multiply(h.mesh.quaternion);               // the paw's turn as seen from the head
+      if (twOk) {
+        tq2.copy(twQ).invert().multiply(tq1);                                                  // what it has turned since the last frame, in the paw's own frame
+        if (tq2.w < 0) tq2.set(-tq2.x, -tq2.y, -tq2.z, -tq2.w);
+        twAcc += 2 * Math.atan2(tq2.z, tq2.w);                                                 // the part of it about the paw's own forward axis (the forearm): the roll of the wrist
+      }
+      twQ.copy(tq1); twOk = true;
+      const tw = Math.max(-1, Math.min(1, twAcc / NECK_SNAP)) * Math.PI;
+      if (hold.kind === 'p') MP.Avatars.neck(hold.id, tw, false); else if (hold.bot) MP.Avatars.neckBot(hold.bot.av, tw, false, false);
+      if (Math.abs(twAcc) >= NECK_SNAP) snapNeck();
+    }
+    function snapNeck() {
+      const hd = hold; if (!hd || hd.snapped) return;
+      hd.snapped = true; snapT = 1; snapId = hd.kind === 'p' ? hd.id : 0;
+      Ambience.crack(1); Ambience.thud(0.5);
+      hands.forEach(function (x) { Elevator.buzz(x); });
+      if (hd.kind === 'p') MP.Avatars.neck(hd.id, 0, true); else if (hd.bot) Bots.snap(hd.bot);
     }
     const api = {
       holding: function () { return hold; },
@@ -12708,6 +12803,16 @@ window.PX_LOAD = (function () {
       setPowerStep: function (s) { powStep = Math.max(0, Math.min(10, s | 0)); },
       nudgePower: function (d) { const was = powStep; powStep = Math.max(0, Math.min(10, powStep + d)); return powStep !== was; },
       throwSeq: function () { return !hold && thrw ? thrw.seq : 0; },
+      // the neck: the fraction that goes in the pose (slot 31, in thousandths: 1 .. 998 = how far the paw has twisted, 500 = not at all, 999 = snapped; 0 = nothing to tell), and the player it is about
+      neckCode: function () {
+        if (snapT > 0 && snapId) return 999;
+        if (!hold || hold.kind !== 'p' || hold.spike || hold.snapped || Math.abs(twAcc) < 0.03) return 0;
+        return Math.round(500 + 490 * Math.max(-1, Math.min(1, twAcc / NECK_SNAP)));
+      },
+      neckId: function () { return snapT > 0 && snapId ? snapId : (hold && hold.kind === 'p' ? hold.id : 0); },
+      neckTwist: function () { return twAcc; },
+      neckReset: function () { twOk = false; twAcc = 0; },                              // (the twist starts again from the way the paw is turned now)
+      neckSnapped: function () { return snapT > 0; },
       hitId: function () { return tHit ? tHit.id : 0; },
       hitSeq: function () { return tHit ? tHit.seq : 0; },
       // tell a player they were hit by a thrown body (for 0.8 s in our pose); false if we are busy telling something else
@@ -12790,6 +12895,7 @@ window.PX_LOAD = (function () {
         const br = Backrooms.active();
         if (thrw) { thrw.t -= dt; if (thrw.t <= 0) thrw = null; }
         if (tHit) { tHit.t -= dt; if (tHit.t <= 0) tHit = null; }
+        if (snapT > 0) snapT -= dt;
         if (flyT > 0) { flyT -= dt; if (Mon.mon || Rag.state === 2) flyT = 0; else thrownHit(); }
         if (limpT > 0) { limpT -= dt; if (Mon.mon) limpT = 0; }
         { const tg = limpT > 0 ? 1 : 0; Limp.thrF += (tg - Limp.thrF) * Math.min(1, (tg ? 14 : 5) * dt); if (Math.abs(Limp.thrF - tg) < 0.002) Limp.thrF = tg; }
@@ -12811,6 +12917,7 @@ window.PX_LOAD = (function () {
             const lp = MP.Avatars.latest(hold.id);
             if (lp && Math.hypot(lp.x - mh.x, lp.y - mh.y, lp.z - mh.z) > HOLD_FAR) { const now = performance.now() / 1000; if (!hold.far) hold.far = now; else if (now - hold.far > HOLD_LOST) release(); } else hold.far = 0;
           }
+          if (hold && !hold.spike && !hold.snapped && h) twistStep(h);                    // (a fox on a stalker's spike is dead already)
         }
         lastBR = br;
         let on = false, holder = null;
@@ -12829,6 +12936,7 @@ window.PX_LOAD = (function () {
           if (punSeen[holder.id] !== holder.pun) { punSeen[holder.id] = holder.pun; Punch.hitMe(holder); }
           if (!holder.hp) holder = null;
         }
+        if (holder && holder.nk === 999 && Rag.state !== 2 && performance.now() / 1000 - snapMeT > 3) { snapMeT = performance.now() / 1000; Punch.snapMe(holder); }   // (its paw has snapped our neck: the tell lasts a second, so we cannot be snapped twice)
         if (holder && (holder.rk || holder.all)) Rip.hitMe(holder);       // something torn off us (it still holds us, unless it was the head: that kills us and the next line lets go)
         if (Rag.state === 2 && !(holder && holder.av.stk)) holder = null;               // dead: nobody holds us (a knocked-out fox can be held: it hangs limp from the paw)
         if (holder && holder.thr) {                       // the holder is throwing us (every throw has its own number)
@@ -12888,7 +12996,7 @@ window.PX_LOAD = (function () {
         vel.set(0, 0, 0);
       },
       thrownFlag: function () { return limpT > 0 && !Mon.mon ? 65536 : 0; },
-      reset: function () { release(); thrw = null; flyT = 0; limpT = 0; Limp.thrF = 0; tHit = null; for (const k in hitSeen) delete hitSeen[k]; for (const k in thrSeen) delete thrSeen[k]; for (const k in punSeen) delete punSeen[k]; Punch.reset(); Hold.active = false; Hold.by = 0; vrHeld[0] = vrHeld[1] = false; gripT[0] = gripT[1] = 0; noGrab[0] = noGrab[1] = false; trPrev[0] = trPrev[1] = false; pvOk[0] = pvOk[1] = false; }
+      reset: function () { release(); snapT = 0; snapId = 0; snapMeT = -9; thrw = null; flyT = 0; limpT = 0; Limp.thrF = 0; tHit = null; for (const k in hitSeen) delete hitSeen[k]; for (const k in thrSeen) delete thrSeen[k]; for (const k in punSeen) delete punSeen[k]; Punch.reset(); Hold.active = false; Hold.by = 0; vrHeld[0] = vrHeld[1] = false; gripT[0] = gripT[1] = 0; noGrab[0] = noGrab[1] = false; trPrev[0] = trPrev[1] = false; pvOk[0] = pvOk[1] = false; }
     };
     return api;
   })();
@@ -13015,6 +13123,14 @@ window.PX_LOAD = (function () {
         if (Rag.hits >= Rag.max) { Rag.state = 2; Rag.t = DEAD_T; } else { Rag.state = 1; Rag.t = RAG_T; }
         launch(dx / hl * KB, KB_UP, dz / hl * KB);
         hands.forEach(function (h) { Elevator.buzz(h); });
+      },
+      // the monster that holds us has twisted our head right round: the neck snaps, dead at once (the same as a fifth punch)
+      snapMe: function (hd) {
+        if (Mon.mon || Possess.active() || Rag.state === 2) return;
+        Ambience.crack(1); Ambience.thud(0.6);
+        Rag.hits = Rag.max; Rag.hitT = 0.35; Rag.state = 2; Rag.t = DEAD_T;
+        hands.forEach(function (h) { Elevator.buzz(h); Elevator.buzz(h); });
+        Hall.say('YOUR NECK WAS SNAPPED', 3);
       },
       // the thrown body that hit someone dies (it comes back at the spawn after 5 s like after a fifth punch)
       killMe: function () {
