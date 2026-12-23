@@ -7574,7 +7574,7 @@ window.PX_LOAD = (function () {
     }
     return { fillHead: fillHead, fillBody: fillBody, animate: animate, limb: limb, avatar: avatar, makeSet: makeSet, pawOff: pawOff, skin: function (S) { return S.skin; } };
   })();
-  /* ---- THE SNAPPER: a tall, thin, spider-like horror (modelling only: it has no ability yet). A twisted, sinewy reddish-brown torso hangs between four very long jointed legs that
+  /* ---- THE SNAPPER: a tall, thin, spider-like horror (its one ability is the neck whip, see NeckTilt). A twisted, sinewy reddish-brown torso hangs between four very long jointed legs that
      rise to a sharp elbow high above the shoulders and come down to a long thin point on the floor; a cluster of thin arm-like limbs folds at the top of the torso; the head is small and
      pointed, hangs forward with six dark eyes in two clusters and a sharp beak. Everything is faceted (low poly) and in one mottled brown and tan skin with red patches.
      Your own arms are long, thin and angular with a spur at each elbow. Only how it looks (the same pieces are used for your own body and for the one other players see). ---- */
@@ -7911,7 +7911,7 @@ window.PX_LOAD = (function () {
     const shy = Mon.mon && Monsters.isShy();                      // the shy guy: a tall stooped shroud, a pointed cowl and a cracked porcelain mask
     if (shy && !shyBuilt) { shyBuilt = true; shyS = ShyLook.makeSet(); ShyLook.fillHead(shyHeadG, shyS); ShyLook.fillBody(shyBodyG, shyS); shyHeadG.traverse(function (o) { o.layers.set(HEAD_LAYER); }); }
     shyHeadG.visible = shy; shyBodyG.visible = shy;
-    const spd = Mon.mon && Monsters.isSpider();                   // the snapper: a thin twisted body between four very long legs, a small pointed head with six eyes (no ability yet)
+    const spd = Mon.mon && Monsters.isSpider();                   // the snapper: a thin twisted body between four very long legs, a small pointed head with six eyes (its ability is the neck tilt)
     if (spd && !spdBuilt) { spdBuilt = true; SpiderLook.fillHead(spdHeadG); SpiderLook.fillBody(spdBodyG); spdHeadG.traverse(function (o) { o.layers.set(HEAD_LAYER); }); }
     spdHeadG.visible = spd; spdBodyG.visible = spd;
     wdgHeadG.visible = wdg; wdgBodyG.visible = wdg; foxBody.body.visible = !stk && !wdg && !shy && !spd; bibMesh.visible = !stk && !wdg && !shy && !spd;
@@ -7943,7 +7943,7 @@ window.PX_LOAD = (function () {
     if (Monsters.isStalker()) h = h.replace('monster: RAGE', 'monster: PHANTOM TELEPORT');
     if (Monsters.isWendigo()) h = h.replace('monster: RAGE', 'monster: HUNTER, or while holding a fox: BECOME THEM and again to burst out');
     if (Monsters.isShy()) h = h.replace('monster: RAGE', 'monster: VIOLENT VISUAL (only while someone is looking at your face)');
-    if (Monsters.isSpider()) h = h.replace('monster: RAGE', 'monster: no ability yet');
+    if (Monsters.isSpider()) h = h.replace('monster: RAGE', 'monster: NECK SNAP (tilt your head 60 degrees to the right: the nearest fox in front of you dies)');
     el.innerHTML = h;
   }
   Monsters.on(function () { applyLocalForm(); deskKeysSync(); });
@@ -12809,6 +12809,14 @@ window.PX_LOAD = (function () {
         if (!hold || hold.kind !== 'p' || hold.spike || hold.snapped || Math.abs(twAcc) < 0.03) return 0;
         return Math.round(500 + 490 * Math.max(-1, Math.min(1, twAcc / NECK_SNAP)));
       },
+      // snap the neck of a fox that is not in our paw (the Snapper's head tilt): t is one of the targets (a player or an AI fox). The crack and the buzz are ours; a player is told in our pose for a second (as a held one)
+      snapTarget: function (t) {
+        if (!t || hold || (t.kind !== 'b' && t.kind !== 'p')) return false;
+        Ambience.crack(1); Ambience.thud(0.5);
+        hands.forEach(function (x) { Elevator.buzz(x); });
+        if (t.kind === 'p') { snapT = 1; snapId = t.id; MP.Avatars.neck(t.id, 0, true); } else if (t.bot) Bots.snap(t.bot);
+        return true;
+      },
       neckId: function () { return snapT > 0 && snapId ? snapId : (hold && hold.kind === 'p' ? hold.id : 0); },
       neckTwist: function () { return twAcc; },
       neckReset: function () { twOk = false; twAcc = 0; },                              // (the twist starts again from the way the paw is turned now)
@@ -15787,6 +15795,72 @@ function makeVote(env) {
     };
     return self;
   })();
+  /* =====================================================================
+     THE SNAPPER'S NECK TILT (its ability)
+     Tilt your head 60 degrees or more to the right (your ear toward your right shoulder: in a headset your real head) and the closest fox in front of you (a player or an AI
+     fox: within 5 m, in the 90 degrees you are facing, with nothing in the way) has its neck snapped: dead at once, the same as a twisted neck (see Grab). It fires the moment
+     the tilt passes 60 degrees; to do it again the head has to come back up (below 30 degrees) and tilt again. 10 s cooldown, which starts when a neck is snapped (a tilt with
+     nobody there costs nothing). Only a headset can tilt the head: a computer view cannot roll.
+     ===================================================================== */
+  const NeckTilt = (function () {
+    const TILT = Math.PI / 3, REARM = Math.PI / 6, RANGE = 5, CONE = Math.cos(Math.PI / 4), COOL = 10, MAXDY = 2.5;
+    let cool = 0, armed = true, lastHit = null, roll = 0;
+    const sp = new THREE.Vector3(), so = new THREE.Vector3(), R0 = new THREE.Vector3(), U0 = new THREE.Vector3(), F = new THREE.Vector3(), WU = new THREE.Vector3(0, 1, 0);
+    // is something solid between two points? (sampled every 0.2 m with the game's own collision, so walls, trees and the lift all count)
+    function blocked(ax, ay, az, bx, by, bz) {
+      const d = Math.hypot(bx - ax, by - ay, bz - az), n = Math.max(1, Math.floor(d / 0.2));
+      for (let i = 1; i < n; i++) { const u = i / n; sp.set(ax + (bx - ax) * u, ay + (by - ay) * u, az + (bz - az) * u); if (pushOut(sp, 0.04, so)) return true; }
+      return false;
+    }
+    // the closest fox in front: facing (fx, fz) is where the head looks
+    function pick(fx, fz) {
+      headLocal(headL);
+      const ex = rig.position.x + headL.x, ey = rig.position.y + headL.y, ez = rig.position.z + headL.z;
+      const l = Grab.targets(); let best = null, bd = RANGE;
+      for (let i = 0; i < l.length; i++) {
+        const t = l[i], dx = t.head.x - ex, dz = t.head.z - ez, dy = t.head.y - ey, d = Math.hypot(dx, dz);
+        if (d >= bd || d < 0.05 || Math.abs(dy) > MAXDY) continue;
+        if ((dx * fx + dz * fz) / d < CONE) continue;
+        if (blocked(ex, ey, ez, t.head.x, ey, t.head.z)) continue;                       // (looked at level, from the eye: a low table or bench in between does not hide a fox, a wall does)
+        bd = d; best = t;
+      }
+      return best;
+    }
+    // how far the head is tilted to the right (radians, negative = to the left), from the camera's own axes: the roll about where it looks, measured from a level head
+    function rollOf(e) {
+      F.set(-e[8], -e[9], -e[10]);
+      R0.crossVectors(F, WU); const l = R0.length();
+      if (l < 0.2) return null;                                                     // (looking almost straight up or down: no horizon to measure from)
+      R0.multiplyScalar(1 / l); U0.crossVectors(R0, F);
+      const rx = e[0], ry = e[1], rz = e[2];
+      return Math.atan2(-(rx * U0.x + ry * U0.y + rz * U0.z), rx * R0.x + ry * R0.y + rz * R0.z);
+    }
+    const api = {
+      COOL: COOL, TILT: TILT, REARM: REARM, RANGE: RANGE,
+      cool: function () { return cool; },
+      roll: function () { return roll; },
+      armed: function () { return armed; },
+      last: function () { return lastHit; },
+      reset: function () { cool = 0; armed = true; lastHit = null; roll = 0; },
+      pick: pick, blocked: blocked,
+      // every frame (dt in seconds)
+      update: function (dt) {
+        if (cool > 0) cool = Math.max(0, cool - dt);
+        if (!(Mon.mon && Monsters.isSpider()) || Possess.active() || Hold.active || Rag.state || Grab.holding()) { armed = false; return; }
+        const e = camMat().elements, r = rollOf(e);
+        if (r === null) return;
+        roll = r;
+        if (r < REARM) armed = true;                                                // (the head is back up: the next tilt counts)
+        if (!armed || cool > 0 || r < TILT) return;
+        armed = false;
+        const fl = Math.hypot(e[8], e[10]) || 1, t = pick(-e[8] / fl, -e[10] / fl);
+        if (!t) return;
+        if (Grab.snapTarget(t)) { cool = COOL; lastHit = { key: t.key, kind: t.kind }; }
+      }
+    };
+    return api;
+  })();
+
   const Phantom = (function () {
     const DIST = 10.5, COOL = 8, STEP = 0.1, MIN = 1.2, LIFE = 1.8;     // metres, seconds of cooldown, the sweep step, the least room for a blink, seconds the red lines hang there
     let cool = 0, tp = false, geo = null;
@@ -16526,7 +16600,7 @@ function makeVote(env) {
       if (Possess.active()) { ab = 'BURST OUT OF ' + Possess.name().toUpperCase(); frac = 1; }
       else if (Mon.mon) {
         if (Monsters.isStalker()) { const pc = Phantom.cool(); if (pc > 0) { ab = 'PHANTOM TELEPORT ' + Math.ceil(pc) + 's'; frac = 1 - pc / Phantom.COOL; } else { ab = 'PHANTOM TELEPORT READY'; frac = 1; } }
-        else if (Monsters.isSpider()) { ab = 'NO ABILITY YET'; frac = 0; }
+        else if (Monsters.isSpider()) { const nc = NeckTilt.cool(); if (nc > 0) { ab = 'NECK SNAP RECHARGING ' + Math.ceil(nc) + 's'; frac = 1 - nc / NeckTilt.COOL; } else { ab = 'NECK SNAP READY'; frac = 1; } }
         else if (ShyWind.active()) { ab = 'SCREAMING ' + ShyWind.left().toFixed(1) + 's'; frac = ShyWind.prog(); }
         else if (rageT > 0) { ab = (isWdg() ? 'HUNTER ' : (isShy() ? 'VIOLENT VISUAL ' : 'RAGE ')) + rageT.toFixed(1) + 's'; frac = rageT / rageDur(); }
         else if (rageCool > 0) { ab = (isWdg() ? 'HUNTER' : (isShy() ? 'VIOLENT VISUAL' : 'RAGE')) + ' RECHARGING ' + Math.ceil(rageCool) + 's'; frac = 1 - rageCool / rageCoolT(); }
@@ -16634,7 +16708,7 @@ function makeVote(env) {
         hud.hidden = false;
         floorY = 0; calib = 30;
         Backrooms.reset(); Poolrooms.reset(); Forest.reset(); Headlight.reset();
-        Mon.mon = false; Mon.k = 1; Mon.target = 1; formHeld = false; rageT = 0; rageCool = 0; Phantom.reset(); Possess.end(); Possess.reset(); applyLocalForm();
+        Mon.mon = false; Mon.k = 1; Mon.target = 1; formHeld = false; rageT = 0; rageCool = 0; Phantom.reset(); NeckTilt.reset(); Possess.end(); Possess.reset(); applyLocalForm();
         hands[0].side = 'left'; hands[1].side = 'right';
         applyBodyColor(CONFIG.bodyColor);
         yaw = 0; pitch = 0; vy = 0; wv.set(0, 0, 0); ext.set(0, 0, 0); gArm = false; grounded = false; phase = 0; stepIdx = -1; moveAmt = 0; groundY = rig.position.y;
@@ -17343,7 +17417,7 @@ function makeVote(env) {
     calib = 0;
     Backrooms.reset(); Poolrooms.reset(); Forest.reset(); Headlight.reset();
     Grab.reset();
-    Mon.mon = false; Mon.k = 1; Mon.target = 1; formHeld = false; rageT = 0; rageCool = 0; Phantom.reset(); Possess.end(); Possess.reset(); applyLocalForm();
+    Mon.mon = false; Mon.k = 1; Mon.target = 1; formHeld = false; rageT = 0; rageCool = 0; Phantom.reset(); NeckTilt.reset(); Possess.end(); Possess.reset(); applyLocalForm();
     Turn.start();
     applyBodyColor(CONFIG.bodyColor);
     restart();
@@ -17538,7 +17612,7 @@ function makeVote(env) {
     (function walk(o) { let lit = false; o.traverse(function (q) { if (q.isLight) lit = true; }); if (!lit) LOBBYSIDE.push(o); else o.children.forEach(walk); })(g);
   });
   // test hook: only with ?debug in the address
-  try { if (/[?&]debug\b/.test(location.search)) window.__protex = { Perm: Perm, setAb: function (a, b) { abilityT = a; abilityCool = b; }, Survivors: Survivors, Monsters: Monsters, Stalker: Stalker, Phantom: Phantom, MedkitBling: MedkitBling, StillPing: StillPing, Hunter: Hunter, Cosmetics: Cosmetics, CaneBling: CaneBling, Hall: Hall, HatBling: HatBling, Quests: Quests, Possess: Possess, Escape: Escape, Hold: Hold, AiMon: AiMon, hands: hands, stats: function () { return { flash: shyFlash, glow: abilityGlow, spd: spdM(), thr: thrM(), pun: punM(), arm: armM(), reach: reach, rageT: rageT, rageCool: rageCool, dur: rageDur(), speed: curSpeed(), grav: gravM(), rm: rageM(), cool: rageCoolT() }; }, ShySeen: ShySeen, ShyWind: ShyWind, Ambience: Ambience, ShyLook: ShyLook, shyHeadG: shyHeadG, shyBodyG: shyBodyG, SpiderLook: SpiderLook, spdHeadG: spdHeadG, spdBodyG: spdBodyG, applyLocalForm: applyLocalForm, abilityTick: abilityTick, Hunter: Hunter, Wendigo: Wendigo, wdgHeadG: wdgHeadG, wdgBodyG: wdgBodyG, LOBBYSIDE: LOBBYSIDE, HALLV: HALLV, HALLDOOR: HALLDOOR, makeVote: makeVote, Limp: Limp, Rage: { t: function () { return rageT; }, cool: function () { return rageCool; }, m: rageM, set: function (a, b) { rageT = a; rageCool = b; } }, renderer: renderer, FoxLook: FoxLook, MP: MP, hands: hands, rig: rig, camera: camera, scene: scene, THREE: THREE, headL: headL, Desk: Desk, DeskMode: DeskMode, Mon: Mon, Elevator: Elevator, Backrooms: Backrooms, overlay: abilityOverlay, Grab: Grab, Bots: Bots, Hold: Hold, Rag: Rag, Punch: Punch, Prefs: Prefs, Grade: Grade, fog: fog, Ambience: Ambience, Steps: Steps, Gore: Gore, Rip: Rip, Carry: Carry, Headlight: Headlight, Lamp: Lamp, synth: { thud: synthThud, thump: synthThump, shriek: synthShriek, gore: synthGore, scream: synthScream, glass: synthGlass }, VRMenu: VRMenu, Admin: Admin, FishBowl: FishBowl, ModTitle: ModTitle, pushOut: pushOut, Forest: Forest, headG: headG, Settings: Settings, LIFT: LIFT, BR_Y: BR_Y, BR_OX: BR_OX, Poolrooms: Poolrooms, goBR: function () { const E = Elevator; E.at = 'br'; E.dest = 'br'; E.state = 'idle'; E.ox = BR_OX; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'br' ? 1 : 0; rig.position.set(LIFT.back + 1.4 + BR_OX, 0, LIFT.z); vel.set(0, 0, 0); Backrooms.enter(); }, leaveBR: function () { const E = Elevator; Backrooms.leave(); E.at = 'lobby'; E.dest = 'lobby'; E.state = 'idle'; E.ox = 0; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'lobby' ? 1 : 0; rig.position.set(LIFT.back + 1.4, 0, LIFT.z); vel.set(0, 0, 0); }, solids: solids, ab: function () { return [abilityT, abilityCool]; } }; } catch (e) { /* ignore */ }
+  try { if (/[?&]debug\b/.test(location.search)) window.__protex = { Perm: Perm, setAb: function (a, b) { abilityT = a; abilityCool = b; }, Survivors: Survivors, Monsters: Monsters, Stalker: Stalker, Phantom: Phantom, MedkitBling: MedkitBling, StillPing: StillPing, Hunter: Hunter, Cosmetics: Cosmetics, CaneBling: CaneBling, Hall: Hall, HatBling: HatBling, Quests: Quests, Possess: Possess, Escape: Escape, Hold: Hold, AiMon: AiMon, hands: hands, stats: function () { return { flash: shyFlash, glow: abilityGlow, spd: spdM(), thr: thrM(), pun: punM(), arm: armM(), reach: reach, rageT: rageT, rageCool: rageCool, dur: rageDur(), speed: curSpeed(), grav: gravM(), rm: rageM(), cool: rageCoolT() }; }, ShySeen: ShySeen, ShyWind: ShyWind, Ambience: Ambience, ShyLook: ShyLook, shyHeadG: shyHeadG, shyBodyG: shyBodyG, SpiderLook: SpiderLook, NeckTilt: NeckTilt, spdHeadG: spdHeadG, spdBodyG: spdBodyG, applyLocalForm: applyLocalForm, abilityTick: abilityTick, Hunter: Hunter, Wendigo: Wendigo, wdgHeadG: wdgHeadG, wdgBodyG: wdgBodyG, LOBBYSIDE: LOBBYSIDE, HALLV: HALLV, HALLDOOR: HALLDOOR, makeVote: makeVote, Limp: Limp, Rage: { t: function () { return rageT; }, cool: function () { return rageCool; }, m: rageM, set: function (a, b) { rageT = a; rageCool = b; } }, renderer: renderer, FoxLook: FoxLook, MP: MP, hands: hands, rig: rig, camera: camera, scene: scene, THREE: THREE, headL: headL, Desk: Desk, DeskMode: DeskMode, Mon: Mon, Elevator: Elevator, Backrooms: Backrooms, overlay: abilityOverlay, Grab: Grab, Bots: Bots, Hold: Hold, Rag: Rag, Punch: Punch, Prefs: Prefs, Grade: Grade, fog: fog, Ambience: Ambience, Steps: Steps, Gore: Gore, Rip: Rip, Carry: Carry, Headlight: Headlight, Lamp: Lamp, synth: { thud: synthThud, thump: synthThump, shriek: synthShriek, gore: synthGore, scream: synthScream, glass: synthGlass }, VRMenu: VRMenu, Admin: Admin, FishBowl: FishBowl, ModTitle: ModTitle, pushOut: pushOut, Forest: Forest, headG: headG, Settings: Settings, LIFT: LIFT, BR_Y: BR_Y, BR_OX: BR_OX, Poolrooms: Poolrooms, goBR: function () { const E = Elevator; E.at = 'br'; E.dest = 'br'; E.state = 'idle'; E.ox = BR_OX; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'br' ? 1 : 0; rig.position.set(LIFT.back + 1.4 + BR_OX, 0, LIFT.z); vel.set(0, 0, 0); Backrooms.enter(); }, leaveBR: function () { const E = Elevator; Backrooms.leave(); E.at = 'lobby'; E.dest = 'lobby'; E.state = 'idle'; E.ox = 0; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'lobby' ? 1 : 0; rig.position.set(LIFT.back + 1.4, 0, LIFT.z); vel.set(0, 0, 0); }, solids: solids, ab: function () { return [abilityT, abilityCool]; } }; } catch (e) { /* ignore */ }
   renderer.setAnimationLoop(function (now) {
     const dt = last ? Math.min((now - last) / 1000, 1 / 30) : 1 / 60;
     last = now;
@@ -17567,6 +17641,7 @@ function makeVote(env) {
     if (playing) {
       AiMon.update(dt, t);
       Grab.update(dt);
+      NeckTilt.update(dt);
       Punch.update(dt);
       Escape.update(dt);
       Rip.update(dt, t);
