@@ -484,10 +484,10 @@ window.PX_LOAD = (function () {
 
   /* ---- monsters: the monster (always owned) and the stalker (free). The one you pick is saved in this browser; other players see it through the pose (bit 32 of the small fraction in slot 32). ---- */
   const Monsters = (function () {
-    const LIST = [{ id: 'monster', name: 'THE MONSTER', def: true }, { id: 'stalker', name: 'THE STALKER', def: false }, { id: 'wendigo', name: 'THE WENDIGO', def: false }, { id: 'shy', name: 'THE SHY GUY', def: false }];
-    const own = { monster: true, stalker: false, wendigo: false, shy: false };           // the monster is always yours; the others are bought in the shop
+    const LIST = [{ id: 'monster', name: 'THE MONSTER', def: true }, { id: 'stalker', name: 'THE STALKER', def: false }, { id: 'wendigo', name: 'THE WENDIGO', def: false }, { id: 'shy', name: 'THE SHY GUY', def: false }, { id: 'spider', name: 'THE LONGLEGS', def: false }];
+    const own = { monster: true, stalker: false, wendigo: false, shy: false, spider: false };           // the monster is always yours; the others are bought in the shop
     let cur = 'monster';
-    try { const sv = localStorage.getItem('protex_monster'); if (sv === 'stalker' || sv === 'wendigo' || sv === 'shy') cur = sv; } catch (e) { /* storage is optional */ }
+    try { const sv = localStorage.getItem('protex_monster'); if (sv === 'stalker' || sv === 'wendigo' || sv === 'shy' || sv === 'spider') cur = sv; } catch (e) { /* storage is optional */ }
     const subs = [];
     const SK = [{ id: 'krampus', name: 'KRAMPUS', mon: 'stalker' }];              // the monster skins: each is for one monster
     const skOwn = { krampus: false };
@@ -520,6 +520,7 @@ window.PX_LOAD = (function () {
       isStalker: function () { return cur === 'stalker'; },
       isWendigo: function () { return cur === 'wendigo'; },
       isShy: function () { return cur === 'shy'; },
+      isSpider: function () { return cur === 'spider'; },
       owned: function (id) { return !!own[id]; },
       setOwned: function (id, v) {
         if (id === 'monster' || !(id in own)) return;
@@ -536,7 +537,9 @@ window.PX_LOAD = (function () {
       code: function () { return cur === 'stalker' ? 32 : (cur === 'wendigo' ? 64 : (cur === 'shy' ? 96 : 0)); },           // (the shy guy is both bits at once)
       stalkerOf: function (v) { return (Math.round((v - Math.floor(v)) * 100) & 96) === 32; },
       wendigoOf: function (v) { return (Math.round((v - Math.floor(v)) * 100) & 96) === 64; },
-      shyOf: function (v) { return (Math.round((v - Math.floor(v)) * 100) & 96) === 96; }
+      shyOf: function (v) { return (Math.round((v - Math.floor(v)) * 100) & 96) === 96; },
+      spiderCode: function () { return cur === 'spider' ? 67108864 : 0; },                                          // bit 26 of the pose flags (the longlegs has no code of its own in the fraction of slot 32, which is full)
+      spiderOf: function (flags) { return (flags & 67108864) !== 0; }
     };
   })();
 
@@ -4372,7 +4375,7 @@ window.PX_LOAD = (function () {
     // the big touch screen on the west wall, south of the lift: two tabs, SHOP and INVENTORY (drawn in a 512 x 305 layout on a canvas twice as big, so it stays sharp)
     const termT = c.makeTex(1024, 610, function () {}, { dynamic: true });
     // what each thing in the shop costs (the wallet holds whether you bought it). Tobxz pays nothing.
-    const PRICE = { cane: { chips: 150, pep: 20 }, hat: { chips: 150 }, suit: { chips: 175 }, santa: { chips: 100, pep: 30 }, stalker: { shards: 15 }, wendigo: { shards: 30 }, shy: { shards: 40 }, krampus: { pep: 200 }, cat: { shards: 5, chips: 50 }, bear: { shards: 15 } };
+    const PRICE = { cane: { chips: 150, pep: 20 }, hat: { chips: 150 }, suit: { chips: 175 }, santa: { chips: 100, pep: 30 }, stalker: { shards: 15 }, wendigo: { shards: 30 }, shy: { shards: 40 }, spider: { shards: 45 }, krampus: { pep: 200 }, cat: { shards: 5, chips: 50 }, bear: { shards: 15 } };
     const CUR = { chips: ['NEUROCHIPS', 'CHIPS'], shards: ['CORE SHARDS', 'SHARDS'], pep: ['PEPPERMINTS', 'PEPPERMINTS'] };
     function isTobxz() { try { return String((MP.net.id && MP.net.code) ? MP.net.name : MP.ui.name).trim().toLowerCase() === 'tobxz'; } catch (e) { return false; } }          // (in a game it is the name the server gave: it is never given twice)
     function priceOf(id) { return isTobxz() ? {} : (PRICE[id] || {}); }
@@ -4380,7 +4383,7 @@ window.PX_LOAD = (function () {
     function canPay(id) { return id in PRICE && !WAL[id] && !missing(id); }
     function priceText(id) { const p = priceOf(id), a = []; for (const k in p) a.push(p[k] + ' ' + CUR[k][1]); return a.length ? a.join(' + ') : 'FREE'; }
     function owns(id) { return !!WAL[id]; }
-    function syncOwned() { Cosmetics.setBought('cane', WAL.cane === 1); Cosmetics.setBought('hat', WAL.hat === 1); Cosmetics.setBought('suit', WAL.suit === 1); Cosmetics.setBought('santa', WAL.santa === 1); Monsters.setOwned('stalker', WAL.stalker === 1); Monsters.setOwned('wendigo', WAL.wendigo === 1); Monsters.setOwned('shy', WAL.shy === 1); Monsters.setSkinOwned('krampus', WAL.krampus === 1); Survivors.setOwned('cat', WAL.cat === 1); Survivors.setOwned('bear', WAL.bear === 1); }
+    function syncOwned() { Cosmetics.setBought('cane', WAL.cane === 1); Cosmetics.setBought('hat', WAL.hat === 1); Cosmetics.setBought('suit', WAL.suit === 1); Cosmetics.setBought('santa', WAL.santa === 1); Monsters.setOwned('stalker', WAL.stalker === 1); Monsters.setOwned('wendigo', WAL.wendigo === 1); Monsters.setOwned('shy', WAL.shy === 1); Monsters.setOwned('spider', WAL.spider === 1); Monsters.setSkinOwned('krampus', WAL.krampus === 1); Survivors.setOwned('cat', WAL.cat === 1); Survivors.setOwned('bear', WAL.bear === 1); }
     function buyItem(id) {
       if (!canPay(id)) return false;
       const p = priceOf(id); for (const k in p) WAL[k] -= p[k];
@@ -4432,10 +4435,11 @@ window.PX_LOAD = (function () {
         } else if (term.ssub === 2 || term.ssub === 3) {                           // MONSTERS and SURVIVORS: what is not yours yet (the monster and the fox are always yours)
           const items = term.ssub === 2 ? Monsters.list.filter(function (it) { return !it.def; }) : Survivors.list.filter(function (it) { return it.id !== 'fox'; });
           const have = term.ssub === 2 ? Monsters : Survivors;
+          const tight = items.length > 3;                                      // (four rows: a little tighter, so the last one is still on the screen)
           items.forEach(function (it, i) {
-            const y0 = 164 + i * 46;
-            if (have.owned(it.id)) { tabBtn(8, y0, 496, 40, it.name + '   OWNED', false, 'none_' + it.id, 15); term.regions.pop(); }
-            else tabBtn(8, y0, 496, 40, it.name + '  ' + priceText(it.id) + '  BUY', false, 'buy_' + it.id, 14);
+            const y0 = 164 + i * (tight ? 34 : 46), rh = tight ? 30 : 40;
+            if (have.owned(it.id)) { tabBtn(8, y0, 496, rh, it.name + '   OWNED', false, 'none_' + it.id, tight ? 14 : 15); term.regions.pop(); }
+            else tabBtn(8, y0, 496, rh, it.name + '  ' + priceText(it.id) + '  BUY', false, 'buy_' + it.id, tight ? 13 : 14);
           });
           if (performance.now() - (term.noFunds || -1e9) < 2500) { x.fillStyle = '#ff6a52'; x.textAlign = 'right'; x.font = '400 15px ' + FONT_M; x.fillText(term.noMsg || 'NOT ENOUGH', 500, 124); x.textAlign = 'left'; }
         } else {                                                                   // (nothing is for sale in these yet)
@@ -4481,10 +4485,10 @@ window.PX_LOAD = (function () {
         } else if (term.sub === 2) {
           const mine = Monsters.list.filter(function (it) { return Monsters.owned(it.id); });
           x.fillText('OWNED : ' + mine.length, 16, 190);
-          const sm = mine.length > 3;                                            // (four rows are tighter still)
+          const sm = mine.length > 3, sm2 = mine.length > 4;                    // (four rows are tighter still, and five the tightest)
           mine.forEach(function (it, i) {                                       // (the rows are a little tighter than the survivors')
             const on = Monsters.current() === it.id;
-            tabBtn(8, sm ? 199 + i * 26 : 200 + i * 35, 496, sm ? 23 : 31, it.name + '   ' + (it.def ? 'DEFAULT' : 'BOUGHT') + '   ' + (on ? 'SELECTED' : 'SELECT'), on, 'mpick_' + it.id, sm ? 13 : 15);
+            tabBtn(8, sm2 ? 199 + i * 21 : (sm ? 199 + i * 26 : 200 + i * 35), 496, sm2 ? 19 : (sm ? 23 : 31), it.name + '   ' + (it.def ? 'DEFAULT' : 'BOUGHT') + '   ' + (on ? 'SELECTED' : 'SELECT'), on, 'mpick_' + it.id, sm2 ? 12 : (sm ? 13 : 15));
           });
         } else if (term.sub === 3) {
           const mine = Survivors.list.filter(function (it) { return Survivors.owned(it.id); });
@@ -4554,7 +4558,7 @@ window.PX_LOAD = (function () {
       term.mesh = plane(termT, WW, WH, -12.895, by, bz, Math.PI / 2, 0xf0f0f0);
     }
     /* ---- ATM (east wall, south of the mirror): shows how many NEUROCHIPS, CORE SHARDS and PEPPERMINTS you hold ---- */
-    const WAL = { chips: 0, shards: 0, pep: 0, xp: 0, lvl: 1, g: 0, cane: 0, hat: 0, suit: 0, santa: 0, stalker: 0, wendigo: 0, shy: 0, krampus: 0, cat: 0, bear: 0 };            // g: 1 once the starting gift has been given                         // what the player holds (kept on this device)
+    const WAL = { chips: 0, shards: 0, pep: 0, xp: 0, lvl: 1, g: 0, cane: 0, hat: 0, suit: 0, santa: 0, stalker: 0, wendigo: 0, shy: 0, spider: 0, krampus: 0, cat: 0, bear: 0 };            // g: 1 once the starting gift has been given                         // what the player holds (kept on this device)
     let walSeq = 0;                                                              // counts every save, so the newest copy wins when two copies differ
     function walGrant() { if (WAL.g < 1) { WAL.g = 1; WAL.chips += 250; WAL.shards += 3; saveWal(); } }     // everybody starts with 250 Neurochips and 3 Core Shards (once, also for a wallet saved before this)
     function walTake(o) { if (!o || !(o.seq >= walSeq)) return false; for (const k in WAL) if (isFinite(o[k]) && o[k] >= 0) WAL[k] = Math.floor(o[k]); walSeq = o.seq; syncOwned(); walGrant(); return true; }
@@ -4565,7 +4569,7 @@ window.PX_LOAD = (function () {
     function idb(fn) { try { const rq = indexedDB.open('protex', 1); rq.onupgradeneeded = function () { rq.result.createObjectStore('kv'); }; rq.onsuccess = function () { try { fn(rq.result); } catch (e) { /* ignore */ } }; } catch (e) { /* no storage */ } }
     function saveWal() {
       walSeq++;
-      const o = { chips: WAL.chips, shards: WAL.shards, pep: WAL.pep, xp: WAL.xp, lvl: WAL.lvl, g: WAL.g, cane: WAL.cane, hat: WAL.hat, suit: WAL.suit, santa: WAL.santa, stalker: WAL.stalker, wendigo: WAL.wendigo, shy: WAL.shy, krampus: WAL.krampus, cat: WAL.cat, bear: WAL.bear, seq: walSeq };
+      const o = { chips: WAL.chips, shards: WAL.shards, pep: WAL.pep, xp: WAL.xp, lvl: WAL.lvl, g: WAL.g, cane: WAL.cane, hat: WAL.hat, suit: WAL.suit, santa: WAL.santa, stalker: WAL.stalker, wendigo: WAL.wendigo, shy: WAL.shy, spider: WAL.spider, krampus: WAL.krampus, cat: WAL.cat, bear: WAL.bear, seq: walSeq };
       try { localStorage.setItem('protex_wallet', JSON.stringify(o)); } catch (e) { /* no storage */ }
       idb(function (db) { db.transaction('kv', 'readwrite').objectStore('kv').put(o, 'wallet'); });
     }
@@ -7553,7 +7557,231 @@ window.PX_LOAD = (function () {
       if (on) { av.monH.visible = false; av.tbody.visible = false; av.bib.visible = false; av.neck.material = av.shyS.skin; }
       av.hs.forEach(function (h) { limb(h.arm, on, h.mesh, av.shyS); });
     }
-    return { fillHead: fillHead, fillBody: fillBody, animate: animate, limb: limb, avatar: avatar, makeSet: makeSet, skin: function (S) { return S.skin; } };
+    return { fillHead: fillHead, fillBody: fillBody, animate: animate, limb: limb, avatar: avatar, makeSet: makeSet, pawOff: pawOff, skin: function (S) { return S.skin; } };
+  })();
+  /* ---- THE LONGLEGS: a tall, thin, spider-like horror (modelling only: it has no ability yet). A twisted, sinewy reddish-brown torso hangs between four very long jointed legs that
+     rise to a sharp elbow high above the shoulders and come down to a long thin point on the floor; a cluster of thin arm-like limbs folds at the top of the torso; the head is small and
+     pointed, hangs forward with six dark eyes in two clusters and a sharp beak. Everything is faceted (low poly) and in one mottled brown and tan skin with red patches.
+     Your own arms are long, thin and angular with a spur at each elbow. Only how it looks (the same pieces are used for your own body and for the one other players see). ---- */
+  const SpiderLook = (function () {
+    const V = THREE.Vector3, ICO = new THREE.IcosahedronGeometry(1, 1).toNonIndexed(), CONE = new THREE.ConeGeometry(1, 1, 5, 1);
+    const LEG_D = 0.40;                       // how far the point of a leg hangs below the shoulder line, in body units (the legs are stretched or squashed to reach the floor)
+    let KIT = null;
+    function tex(w, h, draw) { const e = makeTex(w, h, draw); e.tex.wrapS = e.tex.wrapT = THREE.RepeatWrapping; return e.tex; }
+    function kit() {
+      if (KIT) return KIT;
+      // mottled brown and tan skin with reddish patches, dark spots and fine dark red veins (every mark is drawn nine times so that the texture tiles without a seam)
+      function skinTex(seed, base, tan, red, dark) {
+        return tex(256, 256, function (c, w, h) {
+          const r = mkRand(seed);
+          function wrap(fn) { for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) fn(dx * w, dy * h); }
+          c.fillStyle = base; c.fillRect(0, 0, w, h);
+          const blots = [];
+          for (let i = 0; i < 110; i++) { const t = r(); blots.push({ x: r() * w, y: r() * h, a: 8 + r() * 28, b: 5 + r() * 20, q: r() * 3.14, col: t < 0.42 ? tan + (0.1 + r() * 0.18).toFixed(2) + ')' : (t < 0.76 ? red + (0.14 + r() * 0.22).toFixed(2) + ')' : dark + (0.14 + r() * 0.2).toFixed(2) + ')') }); }
+          blots.forEach(function (b) { c.fillStyle = b.col; wrap(function (ox, oy) { c.beginPath(); c.ellipse(b.x + ox, b.y + oy, b.a, b.b, b.q, 0, 6.2832); c.fill(); }); });
+          const dots = [];
+          for (let i = 0; i < 900; i++) dots.push({ x: r() * w, y: r() * h, s: 0.8 + r() * 1.8, col: r() < 0.5 ? tan + '0.3)' : dark + '0.36)' });
+          dots.forEach(function (d) { c.fillStyle = d.col; wrap(function (ox, oy) { c.fillRect(d.x + ox, d.y + oy, d.s, d.s); }); });
+          const veins = [];
+          for (let i = 0; i < 30; i++) { let x = r() * w, y = r() * h, a = r() * 6.28; const pts = [[x, y]]; for (let k = 0; k < 7; k++) { a += (r() - 0.5) * 1.4; x += Math.cos(a) * (6 + r() * 10); y += Math.sin(a) * (6 + r() * 10); pts.push([x, y]); } veins.push(pts); }
+          c.strokeStyle = red + '0.55)'; c.lineWidth = 1.1;
+          veins.forEach(function (pts) { wrap(function (ox, oy) { c.beginPath(); c.moveTo(pts[0][0] + ox, pts[0][1] + oy); for (let k = 1; k < pts.length; k++) c.lineTo(pts[k][0] + ox, pts[k][1] + oy); c.stroke(); }); });
+        });
+      }
+      const skinT = skinTex(8841, '#4a3025', 'rgba(150,112,86,', 'rgba(128,40,30,', 'rgba(24,12,9,');           // the torso and the head: dark reddish brown
+      const hideT = skinTex(8842, '#54402f', 'rgba(170,142,98,', 'rgba(120,48,34,', 'rgba(26,18,12,');          // the legs and arms: mottled tan brown with a little red
+      KIT = {
+        skin: new THREE.MeshLambertMaterial({ map: skinT, color: 0xffffff, emissive: 0x2c1d17, emissiveMap: skinT }),
+        hide: new THREE.MeshLambertMaterial({ map: hideT, color: 0xffffff, emissive: 0x2e241a, emissiveMap: hideT }),
+        eye: new THREE.MeshBasicMaterial({ color: 0x060203 }),
+        glint: new THREE.MeshBasicMaterial({ color: 0x6a2418 })
+      };
+      return KIT;
+    }
+    // a pile of triangles that becomes one mesh (a non-indexed mesh has one normal per face, which is what gives the faceted look)
+    function Acc() { this.p = []; this.t = []; }
+    function pt(A, v, u, w) { A.p.push(v.x, v.y, v.z); A.t.push(u, w); }
+    // a faceted spike from a to b: radius r0 at a and r1 at b (0 makes a point), n sides
+    function spike(A, a, b, r0, r1, n, vs) {
+      const d = new V().subVectors(b, a), len = d.length();
+      if (len < 1e-6) return;
+      d.multiplyScalar(1 / len);
+      const p1 = new V(0, 1, 0); if (Math.abs(d.y) > 0.9) p1.set(1, 0, 0);
+      p1.cross(d).normalize();
+      const p2 = new V().crossVectors(d, p1), v = len * (vs || 3);
+      function ring(k, r, base) { const f = k / n * 6.2832 + 0.3; return new V(base.x + (Math.cos(f) * p1.x + Math.sin(f) * p2.x) * r, base.y + (Math.cos(f) * p1.y + Math.sin(f) * p2.y) * r, base.z + (Math.cos(f) * p1.z + Math.sin(f) * p2.z) * r); }
+      for (let k = 0; k < n; k++) {
+        const a0 = ring(k, r0, a), a1 = ring(k + 1, r0, a), b0 = ring(k, r1, b), b1 = ring(k + 1, r1, b), u0 = k / n * 2, u1 = (k + 1) / n * 2;
+        pt(A, a0, u0, 0); pt(A, a1, u1, 0); pt(A, b0, u0, v);
+        pt(A, a1, u1, 0); pt(A, b1, u1, v); pt(A, b0, u0, v);
+      }
+    }
+    // a faceted lump (a squashed ball with 80 faces), turned about the up axis by ry
+    function knob(A, cx, cy, cz, rx, ry, rz, ang) {
+      const pa = ICO.attributes.position, c = ang ? Math.cos(ang) : 1, s = ang ? Math.sin(ang) : 0;
+      for (let i = 0; i < pa.count; i++) {
+        const ux = pa.getX(i), uy = pa.getY(i), uz = pa.getZ(i), x = ux * rx, z = uz * rz;
+        A.p.push(cx + x * c + z * s, cy + uy * ry, cz - x * s + z * c); A.t.push(Math.atan2(uz, ux) / 6.2832 + 0.5, uy * 0.5 + 0.5);
+      }
+    }
+    function toMesh(A, mat) {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(A.p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(A.t, 2));
+      g.computeVertexNormals();
+      return new THREE.Mesh(g, mat);
+    }
+    function v3(x, y, z) { return new V(x, y, z); }
+
+    // ---- the torso: one thin sinewy tube that twists as it goes down (its flat oval cross-section turns about one and a quarter times, and three strands run along it), widest at the shoulders,
+    // narrow at the waist, a small swelling low down, ending in a point ----
+    const WID = [0.03, 0.043, 0.037, 0.029, 0.022, 0.019, 0.02, 0.024, 0.027, 0.022, 0.011, 0.0], TOP = 0.0, LEN = 0.31;
+    function widthAt(u) { const f = Math.min(WID.length - 1.0001, Math.max(0, u * (WID.length - 1))), i = Math.floor(f), q = f - i, s = q * q * (3 - 2 * q); return WID[i] + (WID[i + 1] - WID[i]) * s; }
+    function spineAt(u) { return { x: 0.02 * Math.sin(u * 5.2), y: TOP - LEN * u, z: 0.016 + 0.045 * Math.sin(u * 3.9) - 0.016 * u }; }
+    function torsoGeo() {
+      const N = 60, M = 14, pos = [], uv = [], idx = [];
+      for (let i = 0; i <= N; i++) {
+        const u = i / N, sp = spineAt(u), w = widthAt(u), th = u * 7.6, ct = Math.cos(th), st = Math.sin(th);
+        for (let j = 0; j <= M; j++) {
+          const a = j / M * 6.2832, strand = 1 + 0.17 * Math.cos(3 * a + th * 0.5), ex = Math.cos(a) * w * 1.3 * strand, ez = Math.sin(a) * w * 0.8 * strand;
+          pos.push(sp.x + ex * ct - ez * st, sp.y, sp.z + ex * st + ez * ct); uv.push(j / M * 2, u * 3);
+        }
+      }
+      for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { const a = i * (M + 1) + j, b = a + M + 1; idx.push(a, a + 1, b, a + 1, b + 1, b); }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+      return g;
+    }
+
+    // ---- the four legs: a front pair and a back pair, each leg rises from the shoulder to a sharp elbow high above it, then runs far out and down in one long thin piece, and ends in a point at
+    // the floor. Points are measured from the root of the leg (x is for the right hand side, the left one is mirrored). ----
+    const LEGS = [
+      { f: -1, root: [0.06, 0, -0.03], a: [0.19, 0.23, -0.07], b: [0.38, -0.02, -0.15], c: [0.405, -0.22, -0.19], d: [0.37, -LEG_D, -0.22] },
+      { f: 1, root: [0.06, 0, 0.04], a: [0.22, 0.18, 0.08], b: [0.44, -0.05, 0.17], c: [0.47, -0.24, 0.2], d: [0.44, -LEG_D, 0.24] }
+    ];
+    function legMesh(s, d) {
+      const A = new Acc(), R = v3(0, 0, 0), P = v3(s * d.a[0], d.a[1], d.a[2]), Q = v3(s * d.b[0], d.b[1], d.b[2]), U = v3(s * d.c[0], d.c[1], d.c[2]), T = v3(s * d.d[0], d.d[1], d.d[2]);
+      spike(A, R, P, 0.027, 0.023, 4, 2);                                  // the upper leg: a thick angular blade, up and out to the peak
+      spike(A, P, Q, 0.023, 0.02, 4, 2);                                   // down and out from the peak
+      spike(A, Q, U, 0.02, 0.0145, 4, 2);                                  // bowed out, then
+      spike(A, U, T, 0.0145, 0, 4, 2);                                     // the foot: a long point
+      knob(A, 0, 0, 0, 0.034, 0.028, 0.034, 0.2);                          // the root, where the leg joins the shoulder
+      knob(A, P.x, P.y, P.z, 0.026, 0.024, 0.026, 0.5); knob(A, Q.x, Q.y, Q.z, 0.022, 0.021, 0.022, 0.9); knob(A, U.x, U.y, U.z, 0.0165, 0.016, 0.0165, 0.3);      // faceted joints that close the gaps where the pieces meet
+      const ex = v3(P.x - R.x, P.y - R.y, P.z - R.z).normalize();
+      spike(A, P, v3(P.x + ex.x * 0.05, P.y + ex.y * 0.05, P.z + ex.z * 0.05), 0.0235, 0, 4, 2);       // the sharp corner at the peak
+      return toMesh(A, kit().hide);
+    }
+
+    // ---- the head: small and pointed, hanging forward (the face is towards -z), a sharp beak with two fangs beside it, six dark eyes in two clusters and a few spikes ----
+    function fillHead(g) {
+      const K = kit(), A = new Acc(), E = new Acc(), G = new Acc();
+      knob(A, 0, 0.004, 0.034, 0.05, 0.05, 0.074, 0);                        // the skull
+      knob(A, 0, -0.014, -0.03, 0.036, 0.04, 0.046, 0);                      // the face, narrowing down to the beak
+      spike(A, v3(0, -0.01, -0.05), v3(0, -0.105, -0.15), 0.03, 0, 4, 2);    // the beak: a long sharp spike down at the front
+      [-1, 1].forEach(function (s) {
+        spike(A, v3(s * 0.038, 0.032, -0.01), v3(s * 0.072, 0.092, 0.0), 0.011, 0, 4, 2);             // a small horn on each side of the head
+        spike(A, v3(s * 0.04, 0.02, 0.07), v3(s * 0.062, 0.04, 0.125), 0.009, 0, 4, 2);               // and one at the back
+        spike(A, v3(s * 0.022, -0.03, -0.068), v3(s * 0.014, -0.084, -0.122), 0.008, 0, 4, 2);        // a fang beside the beak
+        [[0.026, 0.028, -0.054, 0.0088], [0.039, 0.016, -0.043, 0.0068], [0.02, 0.043, -0.046, 0.006]].forEach(function (e) {     // the eyes: three on each side
+          knob(E, s * e[0], e[1], e[2], e[3], e[3], e[3], 0);
+          knob(G, s * e[0] * 0.94, e[1] + e[3] * 0.4, e[2] - e[3] * 0.8, e[3] * 0.26, e[3] * 0.26, e[3] * 0.26, 0);                  // a dim red glint in each
+        });
+      });
+      g.add(toMesh(A, K.skin)); g.add(toMesh(E, K.eye)); g.add(toMesh(G, K.glint));
+      g.userData.spd = { t: undefined };
+    }
+    function animateHead(g, t, seed) {                                         // a slow creeping sway, and every few seconds the head snaps to one side and settles
+      if (!g.userData.spd) return;
+      const ph = (t * 0.27 + seed * 0.31) % 1, snap = ph < 0.05 ? (1 - ph / 0.05) : 0, sg = (Math.floor(t * 0.27 + seed * 0.31) % 2) ? 1 : -1;
+      g.rotation.z = Math.sin(t * 0.8 + seed) * 0.04 + sg * 0.22 * snap;
+      g.rotation.x = Math.sin(t * 0.6 + seed * 2) * 0.035 + 0.05 * snap;
+      g.rotation.y = Math.sin(t * 0.37 + seed * 1.3) * 0.05;
+    }
+
+    // ---- the body: the group sits so that the shoulder line is 3 units below its top (like the other monsters) ----
+    function fillBody(g) {
+      const K = kit(), A = new Acc(), legs = new THREE.Group(), piv = [];
+      g.position.set(0, -0.07, 0.03);
+      g.add(new THREE.Mesh(torsoGeo(), K.skin));
+      spike(A, v3(-0.15, -0.03, 0), v3(0.15, -0.03, 0), 0.012, 0.012, 5, 3);            // the thin shoulder line (the arms hang from its ends)
+      [-1, 1].forEach(function (s) {
+        spike(A, v3(s * 0.15, -0.03, 0), v3(s * 0.168, 0.03, 0.012), 0.012, 0, 4, 3);     // a thorn on each shoulder
+      });
+      for (let i = 0; i < 7; i++) {                                                      // the ridge of thorns down the back
+        const u = 0.1 + i * 0.12, sp = spineAt(u), w = widthAt(u), l = 0.03 - i * 0.003;
+        spike(A, v3(sp.x, sp.y, sp.z + w * 0.7), v3(sp.x, sp.y - l * 0.45, sp.z + w * 0.7 + l), 0.006, 0, 3, 3);
+      }
+      for (let k = 0; k < 4; k++) {                                                      // the cluster of thin arm-like limbs folded at the top of the torso
+        const s = k % 2 ? 1 : -1, row = k >> 1, rt = v3(s * 0.034, -0.012 - row * 0.032, -0.03 - row * 0.004), md = v3(s * (0.07 + row * 0.01), 0.025 - row * 0.012, -0.095 - row * 0.02), tp = v3(s * (0.045 + row * 0.01), -0.07 - row * 0.02, -0.14 - row * 0.02);
+        spike(A, rt, md, 0.0085, 0.0055, 4, 3); spike(A, md, tp, 0.0055, 0, 4, 3); knob(A, md.x, md.y, md.z, 0.0085, 0.0085, 0.0085, 0.3);
+      }
+      g.add(toMesh(A, K.skin));
+      legs.position.set(0, -0.03, 0); g.add(legs);
+      [-1, 1].forEach(function (s) {
+        LEGS.forEach(function (d) {
+          const p = new THREE.Group(); p.position.set(s * d.root[0], d.root[1], d.root[2]); p.add(legMesh(s, d)); p.userData.s = s; p.userData.f = d.f; legs.add(p); piv.push(p);
+        });
+      });
+      g.userData.spd = { legs: legs, piv: piv, sy: 1, t: undefined };
+    }
+    // the legs are stretched or squashed so that the points reach the floor: headAbove is how high the head is above the ground
+    function reach(g, K, headAbove) {
+      const u = g.userData.spd;
+      if (!u) return;
+      const want = Math.max(0.4, Math.min(1.6, (headAbove - 0.12 - 0.1 * K) / (K * LEG_D)));
+      u.sy += (want - u.sy) * 0.2;
+      u.legs.scale.set(1, u.sy, 1);
+    }
+    function animateBody(g, t, seed) {                                         // the legs twitch a little and the whole body sways
+      const u = g.userData.spd;
+      if (!u) return;
+      u.piv.forEach(function (p, i) {
+        p.rotation.z = p.userData.s * (0.03 * Math.sin(t * 0.9 + seed + i * 1.9) + 0.012 * Math.sin(t * 7.3 + i * 3.1 + seed));
+        p.rotation.x = 0.025 * Math.sin(t * 1.3 + seed * 1.7 + i * 2.3);
+      });
+      g.rotation.z = Math.sin(t * 0.5 + seed) * 0.03;
+    }
+
+    // ---- your own arms: long and thin in the same skin, a spur at each elbow and barbs along the forearm; the hand is a plain thin one (the arm keeps what it had to put back) ----
+    function limb(arm, on, hnd) {
+      const u = arm.userData;
+      if (on && !u.spdOn) {
+        const K = kit();
+        u.spdOn = true; u.spdO = [u.upper.material, u.fore.material, u.shoulder.material, u.elbow.material, u.wrist.material]; u.spdF = u.sf;
+        u.upper.material = u.fore.material = u.wrist.material = u.shoulder.material = u.elbow.material = K.hide;
+        u.sf = 0.5;
+        u.spdP = [];
+        if (hnd && hnd.userData.mat) hnd.traverse(function (o) { if (o.isMesh && o.material === hnd.userData.mat) { u.spdP.push(o); o.material = K.hide; } });
+        ShyLook.pawOff(hnd, true);
+        if (!u.spx) { u.spx = { spur: new THREE.Mesh(CONE, K.hide), barbs: [new THREE.Mesh(CONE, K.hide), new THREE.Mesh(CONE, K.hide)] }; arm.add(u.spx.spur); u.spx.barbs.forEach(function (b) { arm.add(b); }); }
+        u.spx.spur.visible = true; u.spx.barbs.forEach(function (b) { b.visible = true; });
+      } else if (!on && u.spdOn) {
+        u.spdOn = false; u.upper.material = u.spdO[0]; u.fore.material = u.spdO[1]; u.shoulder.material = u.spdO[2]; u.elbow.material = u.spdO[3]; u.wrist.material = u.spdO[4]; u.sf = u.spdF === undefined ? 1 : u.spdF;
+        const pm = hnd && hnd.userData.mat; (u.spdP || []).forEach(function (o) { o.material = pm || o.material; }); u.spdP = [];
+        ShyLook.pawOff(hnd, false);
+        if (u.spx) { u.spx.spur.visible = false; u.spx.barbs.forEach(function (b) { b.visible = false; }); }
+      }
+    }
+    const fA = new V(), fB = new V(), fC = new V(), fO = new V(), fD = new V();
+    function fit(u, a, e, w, K) {
+      const x = u.spx;
+      if (!x) return;
+      fC.copy(a).add(w).multiplyScalar(0.5); fO.copy(e).sub(fC); if (fO.lengthSq() < 1e-6) fO.set(0, 0, 1); fO.normalize();          // outward: where the elbow bends
+      placeLimb(x.spur, fA.copy(e).addScaledVector(fO, -0.004 * K), fB.copy(e).addScaledVector(fO, 0.12 * K), 0.02 * K);
+      fD.copy(w).sub(e);
+      x.barbs.forEach(function (b, i) {
+        const q = 0.38 + i * 0.28;
+        fA.copy(e).addScaledVector(fD, q); fB.copy(fA).addScaledVector(fO, 0.045 * K); fB.y += 0.03 * K;
+        placeLimb(b, fA, fB, 0.009 * K);
+      });
+    }
+    // another player's avatar: the head and body are made the first time it is the longlegs
+    function avatar(av, on) {
+      if (on && !av.spdH) { av.spdH = new THREE.Group(); fillHead(av.spdH); av.head.add(av.spdH); av.spdB = new THREE.Group(); fillBody(av.spdB); av.body.add(av.spdB); }
+      if (av.spdH) { av.spdH.visible = on; av.spdB.visible = on; }
+      if (on) { av.monH.visible = false; av.tbody.visible = false; av.bib.visible = false; av.neck.material = kit().skin; }
+      av.hs.forEach(function (h) { limb(h.arm, on, h.mesh); });
+    }
+    return { fillHead: fillHead, fillBody: fillBody, animateHead: animateHead, animateBody: animateBody, reach: reach, limb: limb, fit: fit, avatar: avatar, skin: function () { return kit().skin; }, LEG_D: LEG_D };
   })();
   const headG = new THREE.Group();
   const foxHeadG = new THREE.Group(); fillFoxHead(foxHeadG, shirtMat, Survivors.cssFor('fox')); headG.add(foxHeadG);
@@ -7570,6 +7798,9 @@ window.PX_LOAD = (function () {
   const shyHeadG = new THREE.Group(); shyHeadG.visible = false; headG.add(shyHeadG);
   const shyBodyG = new THREE.Group(); shyBodyG.visible = false; bodyG.add(shyBodyG);
   let shyBuilt = false, shyS = null;
+  const spdHeadG = new THREE.Group(); spdHeadG.visible = false; headG.add(spdHeadG);
+  const spdBodyG = new THREE.Group(); spdBodyG.visible = false; bodyG.add(spdBodyG);
+  let spdBuilt = false;
   let wdgBuilt = false;
   headG.traverse(function (o) { o.layers.set(HEAD_LAYER); });
   headG.scale.setScalar(1.25);   // head size
@@ -7611,8 +7842,8 @@ window.PX_LOAD = (function () {
       shirtMat.color.setHex(0x0c0c0f); shirtMat.emissive.setHex(0x060608);
       hands.forEach(function (h) { h.mat.color.setHex(0x09090b); h.mat.emissive.setHex(0x040405); });
       neckM.material = shirtMat;
-      tailG.visible = false; foxHeadG.visible = false; catHeadG.visible = false; bearHeadG.visible = false; monHeadG.visible = !Monsters.isStalker() && !Monsters.isWendigo() && !Monsters.isShy();
-      hands.forEach(function (h) { setMonFingers(h.mesh, true, Monsters.isShy() ? 'shy' : Monsters.isWendigo()); });
+      tailG.visible = false; foxHeadG.visible = false; catHeadG.visible = false; bearHeadG.visible = false; monHeadG.visible = !Monsters.isStalker() && !Monsters.isWendigo() && !Monsters.isShy() && !Monsters.isSpider();
+      hands.forEach(function (h) { setMonFingers(h.mesh, true, (Monsters.isShy() || Monsters.isSpider()) ? 'shy' : Monsters.isWendigo()); });
     } else {
       applyBodyColor(CONFIG.bodyColor);
       FoxLook.bellyPaint(bellyM, Survivors.cssFor('bear'));
@@ -7629,14 +7860,18 @@ window.PX_LOAD = (function () {
     const shy = Mon.mon && Monsters.isShy();                      // the shy guy: a tall stooped shroud, a pointed cowl and a cracked porcelain mask
     if (shy && !shyBuilt) { shyBuilt = true; shyS = ShyLook.makeSet(); ShyLook.fillHead(shyHeadG, shyS); ShyLook.fillBody(shyBodyG, shyS); shyHeadG.traverse(function (o) { o.layers.set(HEAD_LAYER); }); }
     shyHeadG.visible = shy; shyBodyG.visible = shy;
-    wdgHeadG.visible = wdg; wdgBodyG.visible = wdg; foxBody.body.visible = !stk && !wdg && !shy; bibMesh.visible = !stk && !wdg && !shy;
-    hands.forEach(function (h) { MonLook.limb(h.arm, false, h.mesh); ShyLook.limb(h.arm, false, h.mesh); });                          // (the scales come off first, so the other monsters' arms save the plain fur as the one to put back)
+    const spd = Mon.mon && Monsters.isSpider();                   // the longlegs: a thin twisted body between four very long legs, a small pointed head with six eyes (no ability yet)
+    if (spd && !spdBuilt) { spdBuilt = true; SpiderLook.fillHead(spdHeadG); SpiderLook.fillBody(spdBodyG); spdHeadG.traverse(function (o) { o.layers.set(HEAD_LAYER); }); }
+    spdHeadG.visible = spd; spdBodyG.visible = spd;
+    wdgHeadG.visible = wdg; wdgBodyG.visible = wdg; foxBody.body.visible = !stk && !wdg && !shy && !spd; bibMesh.visible = !stk && !wdg && !shy && !spd;
+    hands.forEach(function (h) { MonLook.limb(h.arm, false, h.mesh); ShyLook.limb(h.arm, false, h.mesh); SpiderLook.limb(h.arm, false, h.mesh); });                          // (the scales come off first, so the other monsters' arms save the plain fur as the one to put back)
     Stalker.neck(neckM, stk, stkSk);
     if (stk) { const hc = stkSk ? Stalker.KFUR : Stalker.SKIN; hands.forEach(function (h) { h.mat.color.setHex(hc); h.mat.emissive.setHex(hc).multiplyScalar(0.3); }); }
     if (!wdg) hands.forEach(function (h) { Wendigo.limb(h.mesh, h.arm, false); });         // (the wendigo's arms are put back before the stalker's are set, and set after it)
     stalkerSync();
-    { const dm = Mon.mon && !stk && !wdg && !shy; MonLook.body(foxBody.body, bibMesh, dm); bibMesh.visible = !stk && !wdg && !shy && !dm; if (dm) neckM.material = MonLook.skin(); hands.forEach(function (h) { MonLook.limb(h.arm, dm, h.mesh); }); }      // (the default monster: body, neck, arms and paws in the face's skin, no pale chest patch)
+    { const dm = Mon.mon && !stk && !wdg && !shy && !spd; MonLook.body(foxBody.body, bibMesh, dm); bibMesh.visible = !stk && !wdg && !shy && !spd && !dm; if (dm) neckM.material = MonLook.skin(); hands.forEach(function (h) { MonLook.limb(h.arm, dm, h.mesh); }); }      // (the default monster: body, neck, arms and paws in the face's skin, no pale chest patch)
     if (shy) { hands.forEach(function (h) { ShyLook.limb(h.arm, true, h.mesh, shyS); }); neckM.material = shyS.skin; }
+    if (spd) { hands.forEach(function (h) { SpiderLook.limb(h.arm, true, h.mesh); }); neckM.material = SpiderLook.skin(); }
     if (wdg) { hands.forEach(function (h) { Wendigo.limb(h.mesh, h.arm, true); h.mat.color.setHex(Wendigo.SKIN); h.mat.emissive.setHex(Wendigo.SKIN).multiplyScalar(0.3); }); neckM.material = Wendigo.neckMat(); }
   }
   // which paw is the human hand and which is the spike (the right one is mirrored: its scale is negative); checked every frame because the controllers say which side they are late
@@ -7657,6 +7892,7 @@ window.PX_LOAD = (function () {
     if (Monsters.isStalker()) h = h.replace('monster: RAGE', 'monster: PHANTOM TELEPORT');
     if (Monsters.isWendigo()) h = h.replace('monster: RAGE', 'monster: HUNTER, or while holding a fox: BECOME THEM and again to burst out');
     if (Monsters.isShy()) h = h.replace('monster: RAGE', 'monster: VIOLENT VISUAL (only while someone is looking at your face)');
+    if (Monsters.isSpider()) h = h.replace('monster: RAGE', 'monster: no ability yet');
     el.innerHTML = h;
   }
   Monsters.on(function () { applyLocalForm(); deskKeysSync(); });
@@ -9195,11 +9431,11 @@ window.PX_LOAD = (function () {
         }
       };
       // switch a remote player between the fox look and the monster look
-      function setLook(av, mon, cat, stk, wdg, sk, shy, bear) {
-        cat = !!cat; bear = !!bear && !cat; stk = !!(mon && stk); wdg = !!(mon && wdg && !stk); shy = !!(mon && shy && !stk && !wdg); sk = stk ? (sk || '') : '';
+      function setLook(av, mon, cat, stk, wdg, sk, shy, bear, spd) {
+        cat = !!cat; bear = !!bear && !cat; stk = !!(mon && stk); wdg = !!(mon && wdg && !stk); shy = !!(mon && shy && !stk && !wdg); spd = !!(mon && spd && !stk && !wdg && !shy); sk = stk ? (sk || '') : '';
         const lk = (av.dc || '') + '|' + (av.cf || '');
-        if (av.mon === mon && av.cat === cat && !!av.bear === bear && av.lcol === lk && av.stk === stk && av.wdg === wdg && av.shy === shy && (av.sk || '') === sk) return;
-        av.mon = mon; av.cat = cat; av.bear = bear; av.lcol = lk; av.stk = stk; av.wdg = wdg; av.shy = shy; av.sk = sk;
+        if (av.mon === mon && av.cat === cat && !!av.bear === bear && av.lcol === lk && av.stk === stk && av.wdg === wdg && av.shy === shy && !!av.spd === spd && (av.sk || '') === sk) return;
+        av.mon = mon; av.cat = cat; av.bear = bear; av.lcol = lk; av.stk = stk; av.wdg = wdg; av.shy = shy; av.spd = spd; av.sk = sk;
         const fc = avatarFur(av);
         if (cat && (!av.catH || av.catC !== fc)) { if (av.catH) clearGroup(av.catH); else { av.catH = new THREE.Group(); av.head.add(av.catH); } FoxLook.catHead(av.catH, fc); av.catC = fc; av.catH.visible = !mon && cat; }
         if (bear && (!av.bearH || av.bearC !== fc)) { if (av.bearH) clearGroup(av.bearH); else { av.bearH = new THREE.Group(); av.head.add(av.bearH); } FoxLook.bearHead(av.bearH, fc); av.bearC = fc; }
@@ -9219,13 +9455,14 @@ window.PX_LOAD = (function () {
           av.bib.material = bear ? av.bellyM : creamMat; av.neck.material = bear ? av.fur : creamMat;
           av.hs.forEach(function (h) { setMonFingers(h.mesh, false); });
         }
-        av.hs.forEach(function (h) { MonLook.limb(h.arm, false, h.mesh); ShyLook.limb(h.arm, false, h.mesh); });                       // (scales off first, so the other monsters' arms save the plain fur)
+        av.hs.forEach(function (h) { MonLook.limb(h.arm, false, h.mesh); ShyLook.limb(h.arm, false, h.mesh); SpiderLook.limb(h.arm, false, h.mesh); });                       // (scales off first, so the other monsters' arms save the plain fur)
         Wendigo.pre(av, wdg);
         Stalker.avatar(av, stk, sk);
         Wendigo.avatar(av, wdg);
         ShyLook.avatar(av, shy);
-        if (mon) av.hs.forEach(function (h) { setMonFingers(h.mesh, true, shy ? 'shy' : wdg); });
-        { const dm = mon && !stk && !wdg && !shy; MonLook.body(av.tbody, av.bib, dm); if (dm) { av.bib.visible = false; av.neck.material = MonLook.skin(); } av.hs.forEach(function (h) { MonLook.limb(h.arm, dm, h.mesh); }); }      // (the default monster: body, neck, arms and paws in the face's skin, no pale chest patch)
+        SpiderLook.avatar(av, spd);
+        if (mon) av.hs.forEach(function (h) { setMonFingers(h.mesh, true, (shy || spd) ? 'shy' : wdg); });
+        { const dm = mon && !stk && !wdg && !shy && !spd; MonLook.body(av.tbody, av.bib, dm); if (dm) { av.bib.visible = false; av.neck.material = MonLook.skin(); } av.hs.forEach(function (h) { MonLook.limb(h.arm, dm, h.mesh); }); }      // (the default monster: body, neck, arms and paws in the face's skin, no pale chest patch)
       }
       // another player's monster took a step (its pose flag bit 256 flipped): a thump, quieter and duller the further away it is
       function remoteStep(av, s) {
@@ -9293,11 +9530,11 @@ window.PX_LOAD = (function () {
       }
       function pose(av, s, t) {
         av.png = !!((s[29] | 0) & 4194304);                                                    // (bit 22: this survivor stood still for 20 s and is pinged for 5 s: monsters see it through the walls)
-        setLook(av, !!((s[29] | 0) & 32), Survivors.catOf(av.dis ? av.disV : s[32]), Monsters.stalkerOf(s[32]), Monsters.wendigoOf(s[32]), Monsters.skinOf(s[29] | 0), Monsters.shyOf(s[32]), av.dis ? (av.disS & 16777216) !== 0 : ((s[29] | 0) & 16777216) !== 0);
+        setLook(av, !!((s[29] | 0) & 32), Survivors.catOf(av.dis ? av.disV : s[32]), Monsters.stalkerOf(s[32]), Monsters.wendigoOf(s[32]), Monsters.skinOf(s[29] | 0), Monsters.shyOf(s[32]), av.dis ? (av.disS & 16777216) !== 0 : ((s[29] | 0) & 16777216) !== 0, Monsters.spiderOf(s[29] | 0));
         if (av.mon && !((s[29] | 0) & 200)) remoteStep(av, s); else av.pf = undefined;
         if (av.mon && av.shy && ((s[29] | 0) & 8388608)) shyRemote(av, s); else av.shyT0 = 0;
         av.k += ((av.mon ? MON_SIZE : 1) - av.k) * 0.15;
-        if (av.mon) { if (av.stk) animateStalkerHead(av.stkH, t, av.g.id); else if (av.wdg) Wendigo.animate(av.wdgH, t, av.g.id); else if (av.shy) ShyLook.animate(av.shyH, t, av.g.id, !!((s[29] | 0) & 32768)); else animateMonHead(av.monH, t, av.g.id); }
+        if (av.mon) { if (av.stk) animateStalkerHead(av.stkH, t, av.g.id); else if (av.wdg) Wendigo.animate(av.wdgH, t, av.g.id); else if (av.shy) ShyLook.animate(av.shyH, t, av.g.id, !!((s[29] | 0) & 32768)); else if (av.spd) { SpiderLook.animateHead(av.spdH, t, av.g.id); SpiderLook.animateBody(av.spdB, t, av.g.id); } else animateMonHead(av.monH, t, av.g.id); }
         // falling over and getting up change the head's height by a metre or more in one update: ease the whole avatar through it (0.6 s) instead of popping
         {
           const lie = ((s[29] | 0) & 192) ? 1 : 0;
@@ -9353,6 +9590,9 @@ window.PX_LOAD = (function () {
             const rsy = r.sy < 1 ? 1 : 1, rl = r.sy < 1 ? Math.min(0.7, r.lean) : 0;   // (full size, leaning back at most 40 degrees: what is left of it under the floor is the hips)
             if (av.sy === undefined) { av.sy = rsy; av.dr = r.drop; av.ln = rl; } else { av.sy += (rsy - av.sy) * ds; av.dr += (r.drop - av.dr) * ds; av.ln += (rl - av.ln) * ds; }
             sy = av.sy; drp = av.dr; lean = av.ln;
+          } else if (av.spd && av.spdB) {                                         // the longlegs: its legs are stretched or squashed so that their points reach the floor
+            if (t - (av.gT === undefined ? -9 : av.gT) > 0.25) { av.gT = t; av.gy = groundUnder(s[0], s[1], s[2]); av.hs[0].gy = av.hs[1].gy = av.gy; }
+            SpiderLook.reach(av.spdB, K, s[1] - av.gy);
           }
           av.body.position.set(P.x - fx * 0.09, P.y - 0.12 - drp, P.z - fz * 0.09); av.body.scale.set(K, K * sy, K); av.body.rotation.y = yaw; av.body.rotation.x = s[22] - lean; av.body.rotation.z = 0;
         }
@@ -9569,7 +9809,7 @@ window.PX_LOAD = (function () {
         flags |= 6;
       }
       for (const q of [10, 17]) if (!s[q + 3] && !s[q] && !s[q + 1] && !s[q + 2]) s[q + 3] = 1;   // a hand that is not tracked still sends a valid rotation
-      s[21] = bodyYaw; s[22] = bodyLean; s[29] = flags | Rip.flags() | Rip.pullFlag() | Grab.thrownFlag() | SuitBling.code() | SantaBling.code() | Monsters.skinCode() | StillPing.code() | Survivors.flag() | Escape.flag();   // (Rip: arms or head torn off, bleeding out; and which limb we are pulling: bits 13-14)
+      s[21] = bodyYaw; s[22] = bodyLean; s[29] = flags | Rip.flags() | Rip.pullFlag() | Grab.thrownFlag() | SuitBling.code() | SantaBling.code() | Monsters.skinCode() | Monsters.spiderCode() | StillPing.code() | Survivors.flag() | Escape.flag();   // (Rip: arms or head torn off, bleeding out; and which limb we are pulling: bits 13-14)
       const gT = Grab.targetId();
       s[30] = Heal.id() || gT || Punch.targetId() || Grab.hitId(); s[31] = Heal.id() ? Heal.code() : (!gT && !Punch.targetId() && Grab.hitId()) ? 5000 + Grab.hitSeq() : ((gT && Rip.code() && Rip.id() === gT) ? Rip.code() : ((gT && Punch.targetId() === gT) ? 20000 : 0) + (gT ? Grab.hand() : Punch.hand()) + 2 * ((gT && Punch.targetId() !== gT) ? 0 : Punch.seq())); s[32] = Grab.throwSeq() + 1000 * Carry.code() + (Mon.mon && Monsters.isShy() ? 96 : CaneBling.code() + Survivors.code() + MedkitBling.code() + (Mon.mon ? Monsters.code() : 0) + HatBling.code()) / 100;   // (and the pieces we carry, above 1000) the monster's grab: which player is held, in which paw, and the number of the throw that is happening (0 = none)
       { const dg = Hall.disguiseId(), db = Hall.disguiseBot(); if (dg && !s[30]) { s[30] = dg; s[31] = 9000 + dg; } else if (db && !s[30]) s[31] = 9100 + db - 1; }       // (a wendigo wearing somebody else's body: a player, or an NPC)
@@ -15088,7 +15328,7 @@ function makeVote(env) {
     headG.scale.setScalar(1.25 * Mon.k);
     const sb = (Mon.mon && Monsters.isStalker()) ? Stalker.room(Mon.k, headL.y - groundOffset()) : null;   // a stalker's body has to fit between the head and the floor
     bodyG.scale.set(Mon.k, Mon.k * (sb ? sb.sy : 1), Mon.k);
-    if (Mon.mon) { if (Monsters.isStalker()) animateStalkerHead(stkHeadG, performance.now() / 1000, 7.3); else if (Monsters.isWendigo()) Wendigo.animate(wdgHeadG, performance.now() / 1000, 7.3); else if (Monsters.isShy()) ShyLook.animate(shyHeadG, performance.now() / 1000, 7.3, rageT > 0); else animateMonHead(monHeadG, performance.now() / 1000, 7.3); }
+    if (Mon.mon) { if (Monsters.isStalker()) animateStalkerHead(stkHeadG, performance.now() / 1000, 7.3); else if (Monsters.isWendigo()) Wendigo.animate(wdgHeadG, performance.now() / 1000, 7.3); else if (Monsters.isShy()) ShyLook.animate(shyHeadG, performance.now() / 1000, 7.3, rageT > 0); else if (Monsters.isSpider()) { SpiderLook.animateHead(spdHeadG, performance.now() / 1000, 7.3); SpiderLook.animateBody(spdBodyG, performance.now() / 1000, 7.3); SpiderLook.reach(spdBodyG, Mon.k, headL.y - groundOffset()); } else animateMonHead(monHeadG, performance.now() / 1000, 7.3); }
     headG.quaternion.setFromRotationMatrix(camMat());
     bodyG.position.set(headL.x, headL.y - 0.12 - (sb ? sb.drop : 0), headL.z).addScaledVector(bFwd, -0.09);
     bodyG.rotation.order = 'YXZ';
@@ -15121,14 +15361,14 @@ function makeVote(env) {
     const sf = u.sf || 1;
     placeLimb(u.upper, a, e, 0.062 * K * sf);
     placeLimb(u.fore, e, w, 0.05 * K * sf);
-    u.shoulder.scale.setScalar(0.066 * K * (u.shyOn ? 0.6 : 1)); u.elbow.scale.setScalar(0.05 * K); u.wrist.scale.setScalar(0.04 * K * (u.shyOn ? 0.8 : 1));
+    u.shoulder.scale.setScalar(0.066 * K * (u.shyOn || u.spdOn ? 0.6 : 1)); u.elbow.scale.setScalar(0.05 * K * (u.spdOn ? 0.8 : 1)); u.wrist.scale.setScalar(0.04 * K * (u.shyOn || u.spdOn ? 0.8 : 1));
     u.shoulder.position.copy(a); u.elbow.position.copy(e); u.wrist.position.copy(w);
     if (u.band) {                                                                  // the bandage round the upper arm, where it was put back on
       const on = !!u.bandOn && !u.stkMode; u.band.visible = on;
       if (on) { bandA.copy(e).sub(a); bandB.copy(a).addScaledVector(bandA, 0.02); bandC.copy(a).addScaledVector(bandA, 0.36); placeLimb(u.band, bandB, bandC, 0.062 * K * sf * 1.16); }
     }
     if (u.suitOn && !u.stkMode && !u.wdgMode) SuitBling.fit(u, a, e, w, K * sf);
-    if (u.stkMode) Stalker.fit(u, a, e, w, K, q); else if (u.wdgMode) Wendigo.fit(u, a, e, w, K);
+    if (u.stkMode) Stalker.fit(u, a, e, w, K, q); else if (u.wdgMode) Wendigo.fit(u, a, e, w, K); else if (u.spdOn) SpiderLook.fit(u, a, e, w, K);
   }
   function placeLimb(m, a, b, r) {
     aDir.copy(b).sub(a);
@@ -15554,7 +15794,7 @@ function makeVote(env) {
     const psx = Possess.active();                                                                  // a wendigo wearing a body: the button bursts out of it
     if (yDown && !rageHeld && psx) Possess.burst(yHand);
     else if (yDown && !rageHeld && Mon.mon && isWdg() && !Hold.active && !Rag.state && Possess.canStart()) Possess.start(yHand);       // holding a fox: the button becomes it
-    else if (yDown && !rageHeld && Mon.mon && !stk && !Hold.active && !Rag.state && rageT <= 0 && rageCool <= 0 && (!isShy() || (!ShyWind.active() && ShySeen.ok()))) { if (isShy()) ShyWind.start(); else { rageT = rageDur(); Ambience.shriek(1); } Elevator.buzz(yHand); if (isWdg()) Hunter.start(); }
+    else if (yDown && !rageHeld && Mon.mon && !stk && !Monsters.isSpider() && !Hold.active && !Rag.state && rageT <= 0 && rageCool <= 0 && (!isShy() || (!ShyWind.active() && ShySeen.ok()))) { if (isShy()) ShyWind.start(); else { rageT = rageDur(); Ambience.shriek(1); } Elevator.buzz(yHand); if (isWdg()) Hunter.start(); }
     else if (yDown && !rageHeld && isShy() && !Hold.active && !Rag.state && rageT <= 0 && rageCool <= 0) Elevator.buzz(yHand);                  // (nobody is looking at its face: nothing happens)
     if (yDown && !rageHeld && stk) Phantom.use(yHand);
     rageHeld = yDown;
@@ -16134,6 +16374,7 @@ function makeVote(env) {
       if (Possess.active()) { ab = 'BURST OUT OF ' + Possess.name().toUpperCase(); frac = 1; }
       else if (Mon.mon) {
         if (Monsters.isStalker()) { const pc = Phantom.cool(); if (pc > 0) { ab = 'PHANTOM TELEPORT ' + Math.ceil(pc) + 's'; frac = 1 - pc / Phantom.COOL; } else { ab = 'PHANTOM TELEPORT READY'; frac = 1; } }
+        else if (Monsters.isSpider()) { ab = 'NO ABILITY YET'; frac = 0; }
         else if (ShyWind.active()) { ab = 'SCREAMING ' + ShyWind.left().toFixed(1) + 's'; frac = ShyWind.prog(); }
         else if (rageT > 0) { ab = (isWdg() ? 'HUNTER ' : (isShy() ? 'VIOLENT VISUAL ' : 'RAGE ')) + rageT.toFixed(1) + 's'; frac = rageT / rageDur(); }
         else if (rageCool > 0) { ab = (isWdg() ? 'HUNTER' : (isShy() ? 'VIOLENT VISUAL' : 'RAGE')) + ' RECHARGING ' + Math.ceil(rageCool) + 's'; frac = 1 - rageCool / rageCoolT(); }
@@ -17145,7 +17386,7 @@ function makeVote(env) {
     (function walk(o) { let lit = false; o.traverse(function (q) { if (q.isLight) lit = true; }); if (!lit) LOBBYSIDE.push(o); else o.children.forEach(walk); })(g);
   });
   // test hook: only with ?debug in the address
-  try { if (/[?&]debug\b/.test(location.search)) window.__protex = { Perm: Perm, setAb: function (a, b) { abilityT = a; abilityCool = b; }, Survivors: Survivors, Monsters: Monsters, Stalker: Stalker, Phantom: Phantom, MedkitBling: MedkitBling, StillPing: StillPing, Hunter: Hunter, Cosmetics: Cosmetics, CaneBling: CaneBling, Hall: Hall, HatBling: HatBling, Quests: Quests, Possess: Possess, Escape: Escape, Hold: Hold, AiMon: AiMon, hands: hands, stats: function () { return { flash: shyFlash, glow: abilityGlow, spd: spdM(), thr: thrM(), pun: punM(), arm: armM(), reach: reach, rageT: rageT, rageCool: rageCool, dur: rageDur(), speed: curSpeed(), grav: gravM(), rm: rageM(), cool: rageCoolT() }; }, ShySeen: ShySeen, ShyWind: ShyWind, Ambience: Ambience, ShyLook: ShyLook, shyHeadG: shyHeadG, shyBodyG: shyBodyG, abilityTick: abilityTick, Hunter: Hunter, Wendigo: Wendigo, wdgHeadG: wdgHeadG, wdgBodyG: wdgBodyG, LOBBYSIDE: LOBBYSIDE, HALLV: HALLV, HALLDOOR: HALLDOOR, makeVote: makeVote, Limp: Limp, Rage: { t: function () { return rageT; }, cool: function () { return rageCool; }, m: rageM, set: function (a, b) { rageT = a; rageCool = b; } }, renderer: renderer, FoxLook: FoxLook, MP: MP, hands: hands, rig: rig, camera: camera, scene: scene, THREE: THREE, headL: headL, Desk: Desk, DeskMode: DeskMode, Mon: Mon, Elevator: Elevator, Backrooms: Backrooms, overlay: abilityOverlay, Grab: Grab, Bots: Bots, Hold: Hold, Rag: Rag, Punch: Punch, Prefs: Prefs, Grade: Grade, fog: fog, Ambience: Ambience, Steps: Steps, Gore: Gore, Rip: Rip, Carry: Carry, Headlight: Headlight, Lamp: Lamp, synth: { thud: synthThud, thump: synthThump, shriek: synthShriek, gore: synthGore, scream: synthScream, glass: synthGlass }, VRMenu: VRMenu, Admin: Admin, FishBowl: FishBowl, ModTitle: ModTitle, pushOut: pushOut, Forest: Forest, headG: headG, Settings: Settings, LIFT: LIFT, BR_Y: BR_Y, BR_OX: BR_OX, Poolrooms: Poolrooms, goBR: function () { const E = Elevator; E.at = 'br'; E.dest = 'br'; E.state = 'idle'; E.ox = BR_OX; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'br' ? 1 : 0; rig.position.set(LIFT.back + 1.4 + BR_OX, 0, LIFT.z); vel.set(0, 0, 0); Backrooms.enter(); }, leaveBR: function () { const E = Elevator; Backrooms.leave(); E.at = 'lobby'; E.dest = 'lobby'; E.state = 'idle'; E.ox = 0; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'lobby' ? 1 : 0; rig.position.set(LIFT.back + 1.4, 0, LIFT.z); vel.set(0, 0, 0); }, solids: solids, ab: function () { return [abilityT, abilityCool]; } }; } catch (e) { /* ignore */ }
+  try { if (/[?&]debug\b/.test(location.search)) window.__protex = { Perm: Perm, setAb: function (a, b) { abilityT = a; abilityCool = b; }, Survivors: Survivors, Monsters: Monsters, Stalker: Stalker, Phantom: Phantom, MedkitBling: MedkitBling, StillPing: StillPing, Hunter: Hunter, Cosmetics: Cosmetics, CaneBling: CaneBling, Hall: Hall, HatBling: HatBling, Quests: Quests, Possess: Possess, Escape: Escape, Hold: Hold, AiMon: AiMon, hands: hands, stats: function () { return { flash: shyFlash, glow: abilityGlow, spd: spdM(), thr: thrM(), pun: punM(), arm: armM(), reach: reach, rageT: rageT, rageCool: rageCool, dur: rageDur(), speed: curSpeed(), grav: gravM(), rm: rageM(), cool: rageCoolT() }; }, ShySeen: ShySeen, ShyWind: ShyWind, Ambience: Ambience, ShyLook: ShyLook, shyHeadG: shyHeadG, shyBodyG: shyBodyG, SpiderLook: SpiderLook, spdHeadG: spdHeadG, spdBodyG: spdBodyG, applyLocalForm: applyLocalForm, abilityTick: abilityTick, Hunter: Hunter, Wendigo: Wendigo, wdgHeadG: wdgHeadG, wdgBodyG: wdgBodyG, LOBBYSIDE: LOBBYSIDE, HALLV: HALLV, HALLDOOR: HALLDOOR, makeVote: makeVote, Limp: Limp, Rage: { t: function () { return rageT; }, cool: function () { return rageCool; }, m: rageM, set: function (a, b) { rageT = a; rageCool = b; } }, renderer: renderer, FoxLook: FoxLook, MP: MP, hands: hands, rig: rig, camera: camera, scene: scene, THREE: THREE, headL: headL, Desk: Desk, DeskMode: DeskMode, Mon: Mon, Elevator: Elevator, Backrooms: Backrooms, overlay: abilityOverlay, Grab: Grab, Bots: Bots, Hold: Hold, Rag: Rag, Punch: Punch, Prefs: Prefs, Grade: Grade, fog: fog, Ambience: Ambience, Steps: Steps, Gore: Gore, Rip: Rip, Carry: Carry, Headlight: Headlight, Lamp: Lamp, synth: { thud: synthThud, thump: synthThump, shriek: synthShriek, gore: synthGore, scream: synthScream, glass: synthGlass }, VRMenu: VRMenu, Admin: Admin, FishBowl: FishBowl, ModTitle: ModTitle, pushOut: pushOut, Forest: Forest, headG: headG, Settings: Settings, LIFT: LIFT, BR_Y: BR_Y, BR_OX: BR_OX, Poolrooms: Poolrooms, goBR: function () { const E = Elevator; E.at = 'br'; E.dest = 'br'; E.state = 'idle'; E.ox = BR_OX; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'br' ? 1 : 0; rig.position.set(LIFT.back + 1.4 + BR_OX, 0, LIFT.z); vel.set(0, 0, 0); Backrooms.enter(); }, leaveBR: function () { const E = Elevator; Backrooms.leave(); E.at = 'lobby'; E.dest = 'lobby'; E.state = 'idle'; E.ox = 0; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'lobby' ? 1 : 0; rig.position.set(LIFT.back + 1.4, 0, LIFT.z); vel.set(0, 0, 0); }, solids: solids, ab: function () { return [abilityT, abilityCool]; } }; } catch (e) { /* ignore */ }
   renderer.setAnimationLoop(function (now) {
     const dt = last ? Math.min((now - last) / 1000, 1 / 30) : 1 / 60;
     last = now;
