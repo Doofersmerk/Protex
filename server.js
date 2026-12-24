@@ -290,6 +290,7 @@ function removePlayer(p, reason) {
   const room = p.room;
   if (!room || !room.players.has(p.id)) return;
   clearTimeout(p.ghostTimer);
+  try { caveLeave(room, p); } catch (e) { /* the cave is optional */ }
   room.players.delete(p.id);
   byToken.delete(p.token);
   if (p.conn) { p.conn.player = null; }
@@ -308,9 +309,173 @@ function dropConn(p) {              // socket died: hold the seat for GHOST_MS s
   if (!p.room || !p.room.players.has(p.id)) return;
   if (isAway(p)) { removePlayer(p, 'headset off'); return; }      // a headset that was switched off leaves at once: nobody is coming back to this seat
   p.conn = null;
+  try { caveLeave(p.room, p); } catch (e) { /* the cave is optional */ }
   p.ghostTimer = setTimeout(function () { removePlayer(p, 'timed out'); }, GHOST_MS);
   broadcast(p.room, { t: 'ev', k: 'drop', name: p.name });
   sendRoom(p.room);
+}
+
+/* ------------------------------------------------------------------ the Mines: everything in the cave is shared (v232) */
+// Every pickaxe, bag, ore and map in the Mines, and every rock, is one entry in a list the server keeps for the room. The server does not run the physics:
+// whoever lets a thing go simulates it and says where it is. What the server decides is WHO HOLDS IT: grabs are put in the order they arrive and the first one wins, so a thing
+// in a paw (or on a back) is there on every screen, and taking it from somebody is just a grab. A rock's hit points live here, so two players who hit it together break it once.
+// Wire format (all arrays): item [sid, kind, v, org, keeper, holder, hand, worn, sim, x, y, z, qx, qy, qz, qw, rest, ores]; kind 'p' pickaxe, 'b' bag, 'o' ore, 'm' map; v = tier or ore type.
+const CAVE_ITEMS = 500, CAVE_ROCKS = 300, CAVE_BATCH = 60;
+const SID_RE = /^[0-9]{1,6}\.[0-9]{1,9}$/;
+function cnum(v, lim) { return typeof v === 'number' && isFinite(v) && Math.abs(v) <= lim; }
+function r3(v) { return Math.round(v * 1000) / 1000; }
+function caveOf(room, make) { if (!room.cave && make) room.cave = { items: new Map(), rocks: new Map(), who: new Set(), seeded: false }; return room.cave || null; }
+function caveSend(room, c, obj, exceptId) {
+  const s = JSON.stringify(obj);
+  c.who.forEach(function (id) { if (id === exceptId) return; const q = room.players.get(id); if (q && q.conn) q.conn.send(s); });
+}
+function caveItemWire(it) { return [it.id, it.k, it.v, it.org, it.kp, it.hold, it.hand, it.w, it.sim, r3(it.x), r3(it.y), r3(it.z), it.q[0], it.q[1], it.q[2], it.q[3], it.r, it.o]; }
+function caveOres(o) {                                           // the counts of ores in a bag: up to 24 whole numbers
+  if (!Array.isArray(o) || o.length > 24) return null;
+  const out = [];
+  for (let i = 0; i < o.length; i++) { const n = o[i]; if (!Number.isInteger(n) || n < 0 || n > 9999) return null; out.push(n); }
+  return out;
+}
+function caveQuat(a, i) {
+  const q = [a[i], a[i + 1], a[i + 2], a[i + 3]];
+  if (!q.every(function (v) { return cnum(v, 1.5); })) return null;
+  const l = Math.hypot(q[0], q[1], q[2], q[3]);
+  if (l < 0.5 || l > 1.5) return null;
+  return q.map(function (v) { return r3(v / l); });
+}
+// a new thing, from an 'hi' list or a 'pu' op: [sid, kind, v, x, y, z, qx, qy, qz, qw, hand, worn, ores]; null when it is not valid
+function caveNew(p, a) {
+  if (!Array.isArray(a) || a.length < 13) return null;
+  const sid = a[0], k = a[1], v = a[2], hand = a[10], w = a[11];
+  if (typeof sid !== 'string' || !SID_RE.test(sid) || sid.split('.')[0] !== String(p.id)) return null;
+  if (k !== 'p' && k !== 'b' && k !== 'o' && k !== 'm') return null;
+  if (!Number.isInteger(v) || v < 0 || v > 40 || (hand !== -1 && hand !== 0 && hand !== 1) || (w !== 0 && w !== 1)) return null;
+  if (!cnum(a[3], WORLD) || !cnum(a[4], WORLD) || !cnum(a[5], WORLD)) return null;
+  const q = caveQuat(a, 6); if (!q) return null;
+  const o = k === 'b' ? caveOres(a[12] || []) : null; if (k === 'b' && !o) return null;
+  const held = hand >= 0 || w === 1;
+  return { id: sid, k: k, v: v, org: p.id, kp: k === 'b' ? p.id : 0, hold: held ? p.id : 0, hand: hand, w: w, sim: p.id, x: a[3], y: a[4], z: a[5], q: q, r: 0, o: o };
+}
+function caveHello(p, mine) {
+  const room = p.room;
+  { const c0 = caveOf(room, false); if (c0 && c0.who.has(p.id)) caveLeave(room, p); }      // (a second hello from the same player, after a new connection: what he held before is gone)
+  const c = caveOf(room, true), gen = !c.seeded; c.seeded = true;                           // (the first one in builds the rocks)
+  c.who.add(p.id);
+  const add = [];
+  if (Array.isArray(mine)) mine.slice(0, 6).forEach(function (a) {
+    const it = caveNew(p, a); if (!it || c.items.has(it.id) || c.items.size >= CAVE_ITEMS || it.hold !== p.id) return;
+    c.items.set(it.id, it); add.push(['pu'].concat(a));
+  });
+  const items = [], rocks = [];
+  c.items.forEach(function (it) { items.push(caveItemWire(it)); });
+  c.rocks.forEach(function (r) { rocks.push(r.w); });
+  if (p.conn) p.conn.send({ t: 'cvall', gen: gen, items: items.slice(0, 400), rocks: rocks, who: Array.from(c.who) });
+  add.unshift(['jn', p.id]);
+  caveSend(room, c, { t: 'cv', f: p.id, a: add }, p.id);
+}
+function caveLeave(room, p) {                            // p left the cave (or the connection died): what he held or wore is gone, the rest he let go of is looked after by the player with the lowest id
+  const c = room && room.cave; if (!c || !c.who.has(p.id)) return;
+  c.who.delete(p.id);
+  const out = [['lv', p.id]];
+  c.items.forEach(function (it, id) {
+    if (it.hold === p.id || (it.k === 'b' && it.kp === p.id && !it.hold && it.org === p.id)) { c.items.delete(id); out.push(['rm', id]); }        // (what he held is gone; his own bag he left on the floor goes home with him)
+    else if (it.k === 'b' && it.kp === p.id && !it.hold) it.kp = 0;                                                                        // (a bag he took from somebody and left lying about stays, and goes to whoever picks it up next, ores and all)
+  });
+  let heir = 0; c.who.forEach(function (id) { if (!heir || id < heir) heir = id; });
+  if (!heir) { room.cave = null; return; }
+  const ad = []; c.items.forEach(function (it) { if (it.sim === p.id) { it.sim = heir; ad.push(it.id); } });
+  if (ad.length) out.push(['ad', heir, ad]);
+  caveSend(room, c, { t: 'cv', f: p.id, a: out });
+}
+function caveOps(p, ops) {
+  const room = p.room; if (!room) return;
+  if (ops.length && Array.isArray(ops[0]) && ops[0][0] === 'hi') { caveHello(p, ops[0][1]); return; }
+  const c = caveOf(room, false); if (!c || !c.who.has(p.id)) return;
+  const out = [], all = [];                                       // out: told to the others; all: told to everybody, the sender too
+  for (let n = 0; n < ops.length; n++) {
+    const a = ops[n]; if (!Array.isArray(a) || typeof a[0] !== 'string') continue;
+    switch (a[0]) {
+      case 'by': caveLeave(room, p); return;
+      case 'pu': {                                                // a new thing (a pickaxe taken off the rack, an ore that flew out of a rock...)
+        const it = caveNew(p, a.slice(1)); if (!it || c.items.has(it.id) || c.items.size >= CAVE_ITEMS) break;
+        let mine = 0; c.items.forEach(function (q) { if (q.org === p.id) mine++; }); if (mine > 260) break;
+        c.items.set(it.id, it); out.push(a);
+        break;
+      }
+      case 'gr': {                                                // a grab: the first one that arrives holds it, whoever had it before lets go
+        const it = c.items.get(a[1]); if (!it) { if (typeof a[1] === 'string' && p.conn) p.conn.send({ t: 'cv', f: 0, a: [['rm', a[1]]] }); break; }
+        const hand = a[2] === 1 ? 1 : (a[2] === 0 ? 0 : -1), w = a[3] === 1 ? 1 : 0, exp = Number.isInteger(a[4]) ? a[4] : 0;        // exp: who the grabber saw holding it (0: nobody)
+        if (hand < 0 && !w) break;
+        if (it.hold !== exp && it.hold !== p.id) {                  // somebody else got there first (a grab or a let go that arrived before this one): this grab is lost, and the grabber is told how things stand
+          if (p.conn) p.conn.send({ t: 'cv', f: 0, a: [['rj', it.id, it.hold, it.hand, it.w, it.kp, it.o, r3(it.x), r3(it.y), r3(it.z), it.q[0], it.q[1], it.q[2], it.q[3]]] });
+          break;
+        }
+        it.hold = p.id; it.hand = hand; it.w = w; it.sim = p.id; it.r = 0;
+        if (it.k === 'b') it.kp = p.id;                           // the ores in a bag go with it
+        all.push(['ow', it.id, p.id, hand, w, it.kp, it.o]);
+        break;
+      }
+      case 'dr': {                                                // let go: from here it is simulated by the one who let go
+        const it = c.items.get(a[1]); if (!it || it.hold !== p.id) break;
+        if (!cnum(a[2], WORLD) || !cnum(a[3], WORLD) || !cnum(a[4], WORLD)) break;
+        const q = caveQuat(a, 5); if (!q) break;
+        it.hold = 0; it.hand = -1; it.w = 0; it.sim = p.id; it.r = 0; it.x = a[2]; it.y = a[3]; it.z = a[4]; it.q = q;
+        out.push(['dr', it.id, r3(it.x), r3(it.y), r3(it.z), q[0], q[1], q[2], q[3]]);
+        break;
+      }
+      case 'we': {                                                // a bag let go behind your back: it is on your back
+        const it = c.items.get(a[1]); if (!it || it.hold !== p.id || it.k !== 'b') break;
+        it.hand = -1; it.w = 1; out.push(['we', it.id]);
+        break;
+      }
+      case 'mv': {                                                // where the loose things this player simulates are now: [sid, x, y, z, rest, qx, qy, qz, qw] (no quaternion for an ore)
+        if (!Array.isArray(a[1])) break;
+        const rows = [];
+        a[1].slice(0, CAVE_BATCH).forEach(function (r) {
+          if (!Array.isArray(r)) return;
+          const it = c.items.get(r[0]); if (!it || it.sim !== p.id || it.hold) return;
+          if (!cnum(r[1], WORLD) || !cnum(r[2], WORLD) || !cnum(r[3], WORLD)) return;
+          it.x = r[1]; it.y = r[2]; it.z = r[3]; it.r = r[4] ? 1 : 0;
+          if (r.length >= 9) { const q = caveQuat(r, 5); if (q) it.q = q; }
+          rows.push([it.id, r3(it.x), r3(it.y), r3(it.z), it.r].concat(r.length >= 9 ? it.q : []));
+        });
+        if (rows.length) out.push(['mv', rows]);
+        break;
+      }
+      case 'rm': {                                                // gone: stored in a bag, sold, put back
+        const it = c.items.get(a[1]); if (!it || (it.hold !== p.id && it.sim !== p.id && it.kp !== p.id)) break;
+        c.items.delete(it.id); out.push(['rm', it.id]);
+        break;
+      }
+      case 'bg': {                                                // what is in a bag, from the one whose bag it is now
+        const it = c.items.get(a[1]); if (!it || it.k !== 'b' || it.kp !== p.id) break;
+        const o = caveOres(a[2]); if (!o) break;
+        it.o = o; out.push(['bg', it.id, o]);
+        break;
+      }
+      case 'rp': {                                                // rocks: [id, x, y, z, scale, sx, sy, sz, turn, shape, hp, max]
+        if (!Array.isArray(a[1])) break;
+        const add = [];
+        a[1].slice(0, 50).forEach(function (r) {
+          if (!Array.isArray(r) || r.length < 12 || typeof r[0] !== 'string' || !SID_RE.test(r[0]) || r[0].split('.')[0] !== String(p.id) || c.rocks.has(r[0]) || c.rocks.size >= CAVE_ROCKS) return;
+          for (let i = 1; i < 10; i++) if (!cnum(r[i], WORLD)) return;
+          if (!Number.isInteger(r[9]) || r[9] < 0 || r[9] > 7 || !cnum(r[10], 1000) || !cnum(r[11], 1000) || r[11] < 1) return;
+          const w = r.slice(0, 12).map(function (v, i) { return i === 0 ? v : r3(v); });
+          c.rocks.set(w[0], { id: w[0], hp: w[10], w: w }); add.push(w);
+        });
+        if (add.length) out.push(['rp', add]);
+        break;
+      }
+      case 'rh': {                                                // a hit on a rock: the server keeps the hit points, so a rock two players hit together breaks once
+        const r = c.rocks.get(a[1]); if (!r || !cnum(a[2], 60) || a[2] <= 0) break;
+        r.hp -= a[2];
+        if (r.hp <= 0) { c.rocks.delete(r.id); all.push(['rb', r.id, p.id]); } else { r.w[10] = r.hp; all.push(['rh', r.id, r3(r.hp), p.id]); }
+        break;
+      }
+    }
+  }
+  if (out.length) caveSend(room, c, { t: 'cv', f: p.id, a: out }, p.id);
+  if (all.length) caveSend(room, c, { t: 'cv', f: p.id, a: all });
 }
 
 /* ------------------------------------------------------------------ the lift (one cab per room, run here so every player sees the same one) */
@@ -882,6 +1047,11 @@ function handle(conn, text) {
       if (!p) return;
       const V = p.room.vote, r = V.st.round;
       if (r && r.mode === 'kill' && !r.npcAt && r.ids.indexOf(p.id) >= 0 && Date.now() - r.t0 > 3000 * VOTE_SCALE) V.endRound('npcs', p.id);     // (only for a game that does not report the NPCs to the server)
+      return;
+    }
+    case 'cv': {                                               // the Mines' shared things (see the cave section): a list of operations
+      if (!p || !p.room || !Array.isArray(m.a) || m.a.length > 120) return;
+      caveOps(p, m.a);
       return;
     }
     case 'st': {                                               // a player's pose

@@ -9273,6 +9273,7 @@ window.PX_EARLY = (function () {
         case 'kicked': autoOff = true; leaveLocal(''); setMsg(m.why === 'ban' ? 'YOU WERE BANNED FROM THIS SERVER.' : 'YOU WERE KICKED BY AN ADMIN.', 'err'); break;     // (an admin sent you out: you stay out until you join again yourself)
         case 'vote': case 'round': case 'roundend': case 'gensp': case 'gens': try { Hall.onNet(m); } catch (err) { /* the hall is optional */ } break;
         case 'nb': case 'na': case 'nown': try { Bots.onNet(m); } catch (err) { /* the NPCs are optional */ } break;
+        case 'cv': case 'cvall': try { Mines.net(m); } catch (err) { /* the shared cave is optional */ } break;
         case 'lift': Elevator.netQ.push(m); if (Elevator.netQ.length > 60) Elevator.netQ.shift(); break;   // the server runs the lift; the game applies this on its next frame
         case 'err':
           if (m.code === 'RESUME_FAILED') leaveLocal('Your session expired.');
@@ -13529,6 +13530,8 @@ window.PX_EARLY = (function () {
       let hudDirty = true, saveT = 0;
       function saveSoon() { saveT = 0.5; }
       const bagN = function (i) { const b = save.bags[i]; let n = 0; if (b) for (let t = 0; t < b.o.length; t++) n += b.o[t]; return n; };      // how many ores are in bag i
+      const bagOf = function (it) { return it.fo || save.bags[it.tier] || null; };                 // what is in this bag: a bag from somebody else carries its ores (it.fo); your own are in your save
+      const cntOf = function (b) { let n = 0; if (b) for (let t = 0; t < b.o.length; t++) n += b.o[t]; return n; }, valOf = function (b) { let v = 0; if (b) for (let t = 0; t < b.o.length; t++) v += b.o[t] * ORES[t].p; return v; };
       const bagV = function (i) { const b = save.bags[i]; let v = 0; if (b) for (let t = 0; t < b.o.length; t++) v += b.o[t] * ORES[t].p; return v; };    // what they sell for
 
       /* ---- little pictures made in code ---- */
@@ -13578,10 +13581,11 @@ window.PX_EARLY = (function () {
       const ores = [];                                                                           // { m, t, v, rest, still, age, held: slot or -1 }
       function oreMesh(t) { const m = new THREE.Mesh(oreGeo[t], matG); if (ORES[t].s === 3) { m.userData.glow = true; m.material = matH; } return m; }
       let oreN = 0;
-      function spawnOre(t, x, y, z, vx, vy, vz) {
+      function spawnOre(t, x, y, z, vx, vy, vz, ghost) {
         const m = oreMesh(t); m.position.set(x, y, z); m.rotation.set(R() * 6, R() * 6, R() * 6); root.add(m);
         const o = { m: m, t: t, v: new V3(vx, vy, vz), rest: false, still: 0, age: 0, held: -1, lab: null, id: ++oreN, sh: -1, s0: null }; ores.push(o);
-        if (ores.length > 220) { for (let i = 0; i < ores.length; i++) if (ores[i].held < 0) { dropOre(ores[i]); break; } }
+        if (ores.length > 220) { for (let i = 0; i < ores.length; i++) if (ores[i].held < 0) { shRm(ores[i]); dropOre(ores[i]); break; } }
+        if (!ghost && Sh.live) shQ(['pu'].concat(shWire(o, 'o', -1, 0)));                           // (a new ore is shared at once)
         return o;
       }
       function oreApart(o) {                                                                     // a moving ore is pushed out of every ore it is in, so ores do not lie inside each other (a pile of them spreads out and stacks); 1 when it is resting on another
@@ -13898,6 +13902,7 @@ window.PX_EARLY = (function () {
       const mapCv = cvs(512, 512), mapG = mapCv.getContext('2d'), mapBaseCv = cvs(512, 512), mapBaseG = mapBaseCv.getContext('2d');
       const mapTex = new THREE.CanvasTexture(mapCv), mapBaseTex = new THREE.CanvasTexture(mapBaseCv);
       const paperLit = new THREE.MeshBasicMaterial({ map: mapTex }); paperLit.onBeforeCompile = function () { /* in your paw: not darkened, or you could not read it */ };
+      const paperPlain = new THREE.MeshBasicMaterial({ map: mapBaseTex }); paperPlain.onBeforeCompile = function () { /* a map in somebody else's paw: bright, without your markers */ };
       const paperDim = new THREE.MeshBasicMaterial({ map: mapBaseTex });                           // (lying about or on its peg: the cave's darkness applies, with no markers)
       const MP_ = { ready: false, s: 1, bx: 0, bz: 0, ox: 0, oy: 0 };                              // the map's scale (pixels to a metre) and where the world's corner is on it
       function mapBuild() {
@@ -13946,11 +13951,11 @@ window.PX_EARLY = (function () {
       function dropMap(it) { const i = mapsW.indexOf(it); if (i >= 0) mapsW.splice(i, 1); if (it.g.parent) it.g.parent.remove(it.g); }
       let mapRack = null;
       function bagLab(it) {                                                                        // the label over a bag in a paw: what it is and what is in it
-        const sig = bagN(it.tier) + '/' + bagV(it.tier);
+        const bb = bagOf(it), sig = cntOf(bb) + '/' + valOf(bb);
         if (!it.lab) { it.lab = spriteOf(cvs(320, 128), 0.4, 0.16); root.add(it.lab); it.labSig = ''; }
         it.lab.visible = true;
         if (sig !== it.labSig) {
-          it.labSig = sig; const B = BAGS[it.tier], n = bagN(it.tier), c = labelCanvas(B.n + ' BAG', n + ' / ' + B.cap + '  \u00B7  $' + bagV(it.tier), n >= B.cap ? '#ff9a6a' : '#ffe9b0');
+          it.labSig = sig; const B = BAGS[it.tier], n = cntOf(bb), c = labelCanvas(B.n + ' BAG', n + ' / ' + B.cap + '  \u00B7  $' + valOf(bb), n >= B.cap ? '#ff9a6a' : '#ffe9b0');
           const g = it.lab.material.map.image.getContext('2d'); g.clearRect(0, 0, 320, 128); g.drawImage(c, 0, 0); it.lab.material.map.needsUpdate = true;
         }
       }
@@ -13963,13 +13968,15 @@ window.PX_EARLY = (function () {
         f.setAttribute('aFacet', new THREE.BufferAttribute(fa, 1)); f.computeVertexNormals(); return f;
       });
       const rocks = ROCKCOL, rockPool = [], pend = [];                                                 // pend: when the next ones come back (seconds on the clock)
-      function newRock(x, z) {
+      function newRock(x, z, w) {                                                                // w: a rock somebody else made, [id, x, y, z, scale, sx, sy, sz, turn, shape, hp, max]
         let m = rockPool.pop();
         if (!m) { m = new THREE.Mesh(rockGeos[(R() * 4) | 0], rockMat); }
-        m.geometry = rockGeos[(R() * 4) | 0];
-        const sc = 0.42 + R() * 0.2, gy = groundAt(x, z);
-        m.scale.set(sc * (0.9 + R() * 0.3), sc * (0.85 + R() * 0.25), sc * (0.9 + R() * 0.3)); m.position.set(x, gy + sc * 0.62, z); m.rotation.set(0, R() * 6.28, 0); m.visible = true; root.add(m);
-        const max = 20 + ((R() * 21) | 0), r = { m: m, x: x, y: m.position.y, z: z, r: sc * 1.05, hp: max, max: max, sc: sc, pulse: 0 };
+        let gi, sc, sx, sy, sz, ry, gy, max, hp;
+        if (w) { x = w[1]; z = w[3]; sc = w[4]; sx = w[5]; sy = w[6]; sz = w[7]; ry = w[8]; gi = w[9]; hp = w[10]; max = w[11]; gy = w[2] - sc * 0.62; }
+        else { gi = (R() * 4) | 0; sc = 0.42 + R() * 0.2; gy = groundAt(x, z); sx = sc * (0.9 + R() * 0.3); sy = sc * (0.85 + R() * 0.25); sz = sc * (0.9 + R() * 0.3); ry = R() * 6.28; max = 20 + ((R() * 21) | 0); hp = max; }
+        m.geometry = rockGeos[gi];
+        m.scale.set(sx, sy, sz); m.position.set(x, gy + sc * 0.62, z); m.rotation.set(0, ry, 0); m.visible = true; root.add(m);
+        const r = { m: m, x: x, y: m.position.y, z: z, r: sc * 1.05, hp: hp, max: max, sc: sc, pulse: 0, gi: gi, sx: sx, sy: sy, sz: sz, ry: ry };
         rocks.push(r); return r;
       }
       function dropRock(r) { const i = rocks.indexOf(r); if (i >= 0) rocks.splice(i, 1); if (r.m.parent) r.m.parent.remove(r.m); rockPool.push(r.m); }
@@ -14141,7 +14148,7 @@ window.PX_EARLY = (function () {
       }
       const shredZone = function (p) { const lx = p.x - SH.x, lz = p.z - SH.z; return p.y < 1.25 && p.y > 0.8 && lx > -0.9 && lx < 0.9 && lz > -0.62 && lz < 0.62; };      // inside the funnel, or between its slanted walls and the frame (the whole of the hopper's rim: anything let go there is sold)
       function shredFeed(o) {                                                                    // an ore goes into the hopper: it is paid for now, and slides down to the cutters
-        const pp = o.m.position, P = ORES[o.t].p;
+        const pp = o.m.position, P = ORES[o.t].p; shRm(o);
         save.cash += P; hudDirty = true; persist(); popup(pp.x, 1.4, pp.z, '+$' + P, '#6df08a'); sound(0.35);
         o.sh = 0; o.s0 = pp.clone(); o.rest = true; o.v.set(0, 0, 0); SH.t = Math.max(SH.t, 1.5); SH.n++;
       }
@@ -14369,7 +14376,7 @@ window.PX_EARLY = (function () {
           it.held = slot; it.rest = false; it.rack = false; look(it.g, true); h.mesh.add(it.g); it.g.scale.set(1, 1, 1); it.g.position.copy(PICK_AT); it.g.quaternion.copy(PICK_Q);
           it.g.updateMatrixWorld(true);
         } else if (kind === 'bag') {
-          const fromBack = it.worn; if (it.worn) { it.worn = false; save.worn = -1; persist(); hudDirty = true; }
+          const fromBack = it.worn || it.rw; if (it.worn) { it.worn = false; save.worn = -1; persist(); hudDirty = true; }
           it.held = slot; it.rest = false; it.rack = false; it.pourT = 0; look(it.g, true); h.mesh.add(it.g); it.g.scale.set(1, 1, 1); it.g.position.copy(BAG_AT); it.g.quaternion.set(0, 0, 0, 1); bagLab(it);
           it.hang = fromBack; it.hangT = 0; if (fromBack) hangBag(slot, it, h, 0);                                       // (off your back it hangs upright by its handle until the paw is the right way up)
         } else if (kind === 'map') {
@@ -14380,12 +14387,13 @@ window.PX_EARLY = (function () {
           if (!it.lab) { it.lab = spriteOf(oreLabels[it.t], 0.38, 0.152); root.add(it.lab); }
           it.lab.visible = true;
         }
+        if (Sh.live) shTook(slot, kind, it);
         Elevator.buzz(h); return true;
       }
       function letGo(slot) {
         const c = held[slot], h = handOf(slot); if (!c) return; held[slot] = null;
         if (c.kind === 'ore' && storeOre(slot, c.it)) return;                                    // let go behind your back (or over a bag's mouth): it goes in the bag
-        if (c.kind === 'bag' && !wornBag() && hpos[slot].distanceTo(backPoint(anc)) < WEAR_R) { wear(c.it); if (h) Elevator.buzz(h); sound(0.3); return; }     // let go behind your back: it is on
+        if (c.kind === 'bag' && !c.it.fo && !wornBag() && hpos[slot].distanceTo(backPoint(anc)) < WEAR_R) { wear(c.it); if (Sh.live) shWear(c.it); if (h) Elevator.buzz(h); sound(0.3); return; }     // let go behind your back: it is on
         const it = c.it, obj = c.kind === 'ore' ? it.m : it.g;
         root.attach(obj); obj.scale.set(1, 1, 1); look(obj, false);                               // (attach keeps the world size, which includes the paw's own scale of 1.05: back to 1, or every grab and let go made the thing 5% bigger)
         it.held = -1; it.rest = false; it.still = 0; it.v.copy(hvel[slot]).multiplyScalar(1.1); it.age = 0; it.psi = undefined;
@@ -14393,19 +14401,20 @@ window.PX_EARLY = (function () {
         if (c.kind === 'pick' || c.kind === 'bag' || c.kind === 'map') { it.rack = false; }
         if (c.kind === 'map') it.paper.material = paperDim;
         if (c.kind === 'bag') { it.pourT = 0; persist(); }
+        if (Sh.live) shDrop(c.kind, it);
       }
       function storeOre(slot, o) {                                                               // an ore let go next to the bag on your back, or over the mouth of a bag in the other paw
-        let tier = -1; const w = wornBag(), h = handOf(slot);
-        if (w && hpos[slot].distanceTo(backPoint(anc)) < STORE_R) tier = w.tier;
-        if (tier < 0) { const c2 = held[1 - slot], h2 = handOf(1 - slot); if (c2 && c2.kind === 'bag' && h2 && hpos[slot].distanceTo(mouthOf(c2.it, h2, tw)) < MOUTH_R) tier = c2.it.tier; }
-        if (tier < 0) return false;
-        if (bagN(tier) >= BAGS[tier].cap) { if (h) Elevator.buzz(h); popup(hpos[slot].x, hpos[slot].y + 0.3, hpos[slot].z, 'BAG FULL', '#ff9a6a'); return false; }
-        save.bags[tier].o[o.t]++; persist(); hudDirty = true; dropOre(o);
+        let tier = -1, tgt = null; const w = wornBag(), h = handOf(slot);
+        if (w && hpos[slot].distanceTo(backPoint(anc)) < STORE_R) { tier = w.tier; tgt = bagOf(w); }
+        if (tier < 0) { const c2 = held[1 - slot], h2 = handOf(1 - slot); if (c2 && c2.kind === 'bag' && h2 && hpos[slot].distanceTo(mouthOf(c2.it, h2, tw)) < MOUTH_R) { tier = c2.it.tier; tgt = bagOf(c2.it); } }
+        if (tier < 0 || !tgt) return false;
+        if (cntOf(tgt) >= BAGS[tier].cap) { if (h) Elevator.buzz(h); popup(hpos[slot].x, hpos[slot].y + 0.3, hpos[slot].z, 'BAG FULL', '#ff9a6a'); return false; }
+        tgt.o[o.t]++; persist(); hudDirty = true; shRm(o); dropOre(o);
         if (h) Elevator.buzz(h); sound(0.25); popup(hpos[slot].x, hpos[slot].y + 0.3, hpos[slot].z, '+' + ORES[o.t].n.toUpperCase(), '#ffe9b0');
         return true;
       }
       function pourOne(slot, it, h) {                                                            // one ore falls out of the mouth of a bag that is upside down
-        const b = save.bags[it.tier]; let n = bagN(it.tier); if (!b || n <= 0) return false;
+        const b = bagOf(it); let n = cntOf(b); if (!b || n <= 0) return false;
         let k = (R() * n) | 0, t = 0; for (; t < b.o.length; t++) { if (k < b.o[t]) break; k -= b.o[t]; }
         if (t >= b.o.length) return false;
         b.o[t]--; hudDirty = true; saveSoon();
@@ -14414,10 +14423,12 @@ window.PX_EARLY = (function () {
         sound(0.12); Elevator.buzz(h);
         return true;
       }
+      const wpV = new V3();
+      function wp(obj, out) { if (obj.parent === root) return out.copy(obj.position); obj.updateWorldMatrix(true, false); return obj.getWorldPosition(out); }      // (a thing in somebody's paw or on a back is a child of that paw or body)
       function nearestGrab(slot, p) {
         let best = null, bd = 9;
         const pc = hpos[slot];                                                                   // (an ore on the ground is a little hard to reach: the paw cannot go into the floor, so it also counts from the paw's own middle)
-        for (let i = 0; i < ores.length; i++) { const o = ores[i]; if (o.held >= 0 || o.sh >= 0) continue; const d = Math.min(o.m.position.distanceTo(p), o.m.position.distanceTo(pc)); if (d < 0.27 && d < bd) { bd = d; best = { kind: 'ore', it: o }; } }
+        for (let i = 0; i < ores.length; i++) { const o = ores[i]; if (o.held >= 0 || o.sh >= 0) continue; const op = wp(o.m, wpV), d = Math.min(op.distanceTo(p), op.distanceTo(pc)); if (d < 0.27 && d < bd) { bd = d; best = { kind: 'ore', it: o }; } }
         for (let i = 0; i < picks.length; i++) {
           const k = picks[i]; if (k.held >= 0) continue;
           k.g.updateMatrixWorld(true); tv.set(0, -0.16, 0).applyMatrix4(k.g.matrixWorld); tw.set(0, 0.45, 0).applyMatrix4(k.g.matrixWorld);
@@ -14430,8 +14441,8 @@ window.PX_EARLY = (function () {
         }
         for (let i = 0; i < bagsW.length; i++) {
           const b = bagsW[i]; if (b.held >= 0) continue;
-          if (b.worn) backPoint(tw); else tw.copy(b.g.position);
-          const d = p.distanceTo(tw); if (d < (b.worn ? TAKE_R : 0.3) && d < bd + 0.12) { bd = Math.min(bd, d); best = { kind: 'bag', it: b }; }
+          if (b.worn) backPoint(tw); else wp(b.g, tw);
+          const d = p.distanceTo(tw); if (d < ((b.worn || b.rw) ? TAKE_R : 0.3) && d < bd + 0.12) { bd = Math.min(bd, d); best = { kind: 'bag', it: b }; }
         }
         return best;
       }
@@ -14458,19 +14469,265 @@ window.PX_EARLY = (function () {
         if (it.rack) {
           const i = it.tier, B = BAGS[i];
           if (!save.bags[i]) { const rk = bagRack[i]; rk.flash = 1.2; rk.sig = ''; const h = handOf(slot); if (h) Elevator.buzz(h); popup(rk.x, 0.95, BAG_Z - 0.2, 'BUY IT AT THE TERMINAL', '#ff7a6a'); return false; }
-          let old = null; for (let k = 0; k < bagsW.length; k++) if (bagsW[k].tier === i && !bagsW[k].rack) old = bagsW[k];
-          if (old) { if (old.held >= 0) { const h = handOf(slot); if (h) Elevator.buzz(h); return false; } dropBag(old); if (save.worn === i) { save.worn = -1; persist(); hudDirty = true; } }   // (there is one bag of each kind: the one on your back or on the floor comes to your paw)
+          let old = null; for (let k = 0; k < bagsW.length; k++) if (bagsW[k].tier === i && !bagsW[k].rack && !bagsW[k].fo && !bagsW[k].rh) old = bagsW[k];
+          if (old) { if (old.held >= 0) { const h = handOf(slot); if (h) Elevator.buzz(h); return false; } shRm(old); dropBag(old); if (save.worn === i) { save.worn = -1; persist(); hudDirty = true; } }   // (there is one bag of each kind: the one on your back or on the floor comes to your paw)
           const c = bagItem(i, false); c.g.position.copy(it.g.position); c.g.quaternion.copy(it.g.quaternion); take(slot, 'bag', c); return true;
         }
         return take(slot, 'bag', it);
       }
       function sound(v) { try { Ambience.thud(v); } catch (e) { /* audio is optional */ } }
 
+      /* ---- v232: THE CAVE IS SHARED ----
+         In a room, every pickaxe, bag, ore and map in the cave, and every rock, is one entry in a list the server keeps for the room (server.js: the cave section). The server does not run the physics:
+         whoever lets a thing go simulates it and sends where it is (ten times a second while it moves) and everybody else sees a ghost of it that follows. What the server decides is who HOLDS a thing:
+         grabs are put in the order they arrive and the first one wins, and whoever had it loses it. So what is in a paw is in that paw on every screen, a bag on a back is on that back, and taking one
+         from somebody is a grab like any other. The ores in a bag go with the bag (a bag that is not yours carries its ores in it.fo; yours are in your save and leave it when it is taken).
+         A rock's hit points are counted by the server, so a rock two players hit together breaks once. Alone (no room, no connection) none of this is on and the cave works as it always did. ---- */
+      const Sh = { live: false, ready: false, late: false, wait: 0, n: 0, sock: null, ids: new Map(), rks: new Map(), q: [], rq: [], flush: 0.1, who: new Set(), hostT: 4, gone: 0, tryT: 0 };
+      const shLp = new V3(), shLq = new Q(), shR3 = function (v) { return Math.round(v * 1000) / 1000; }, shZero = function () { return ORES.map(function () { return 0; }); };
+      function shNet() { try { const n = MP.net; return (n && n.id > 0 && n.code && n.ws && n.ws.readyState === 1) ? n : null; } catch (e) { return null; } }
+      function shMe() { try { return MP.net.id | 0; } catch (e) { return 0; } }
+      function shSend(ops) { try { MP.send({ t: 'cv', a: ops }); } catch (e) { /* no connection */ } }
+      function shQ(op, now) { if (!Sh.live) return; Sh.q.push(op); if (now) shFlush(); }
+      function shFlush() {
+        if (!Sh.q.length) return;
+        const ops = Sh.q.splice(0); let cur = [], len = 0;
+        for (let i = 0; i < ops.length; i++) { const l = JSON.stringify(ops[i]).length; if (cur.length && (len + l > 5000 || cur.length >= 100)) { shSend(cur); cur = []; len = 0; } cur.push(ops[i]); len += l; }
+        if (cur.length) shSend(cur);
+      }
+      function shK(kind) { return kind === 'pick' ? 'p' : (kind === 'bag' ? 'b' : (kind === 'map' ? 'm' : 'o')); }
+      function shObj(it) { return it.m || it.g; }
+      function shWire(it, k, hand, w) {                                                          // a thing of mine as [sid, kind, v, x, y, z, qx, qy, qz, qw, hand, worn, ores]; it gets its id here
+        const o = shObj(it), me = shMe(); o.updateWorldMatrix(true, false); o.getWorldPosition(shLp); o.getWorldQuaternion(shLq);
+        it.n = me + '.' + (++Sh.n); it.sk = k; it.sim = true; it.rh = 0; it.rw = false; it.org = me; it.kp = k === 'b' ? me : 0; it.lp = null; it.lr = false; it.mir = '';
+        Sh.ids.set(it.n, it);
+        const a = [it.n, k, k === 'o' ? it.t : (k === 'm' ? 0 : it.tier), shR3(shLp.x), shR3(shLp.y), shR3(shLp.z), shR3(shLq.x), shR3(shLq.y), shR3(shLq.z), shR3(shLq.w), hand, w];
+        if (k === 'b') { const b = bagOf(it); a.push(b ? b.o.slice() : shZero()); } else a.push(null);
+        return a;
+      }
+      function shTook(slot, kind, it) {                                                          // a paw took something: a thing from a rack or the floor, or one out of somebody's paw or off their back
+        if (!it.n || Sh.ids.get(it.n) !== it) shQ(['pu'].concat(shWire(it, shK(kind), slot, 0)), true);
+        else { const exp = it.rh || 0; it.sim = true; it.rh = 0; it.rw = false; shQ(['gr', it.n, slot, 0, exp], true); }       // (exp: who we saw holding it: the server only gives it to us if nobody else got there first)
+      }
+      function shDrop(kind, it) {                                                                // let go: from here on this screen simulates it
+        const o = shObj(it); o.updateWorldMatrix(true, false); o.getWorldPosition(shLp); o.getWorldQuaternion(shLq);
+        it.sim = true; it.lp = null; it.lr = false;
+        if (it.n && Sh.ids.get(it.n) === it) shQ(['dr', it.n, shR3(shLp.x), shR3(shLp.y), shR3(shLp.z), shR3(shLq.x), shR3(shLq.y), shR3(shLq.z), shR3(shLq.w)], true);
+        else shQ(['pu'].concat(shWire(it, shK(kind), -1, 0)), true);
+      }
+      function shWear(it) { if (it.n && Sh.ids.get(it.n) === it) shQ(['we', it.n], true); else shQ(['pu'].concat(shWire(it, 'b', -1, 1)), true); }
+      function shRm(it) { if (it.n && Sh.ids.get(it.n) === it) { if (it.sim !== false || it.held >= 0) shQ(['rm', it.n]); Sh.ids.delete(it.n); } }
+      function shDispose(it) {                                                                   // a thing leaves this screen (no word to the server)
+        if (it.n) Sh.ids.delete(it.n);
+        const o = shObj(it);
+        if (it.sk === 'o') dropOre(it); else if (it.sk === 'b') dropBag(it); else if (it.sk === 'm') dropMap(it); else { const k = picks.indexOf(it); if (k >= 0) picks.splice(k, 1); if (o.parent) o.parent.remove(o); }
+      }
+      function shMake(g) {                                                                       // a thing somebody else made or holds: a ghost of it here
+        if (Sh.ids.has(g.id)) return null;
+        let it;
+        if (g.k === 'p') it = pickItem(g.v, false); else if (g.k === 'b') it = bagItem(g.v, false); else if (g.k === 'm') it = mapItem(false); else it = spawnOre(g.v, g.x, g.y, g.z, 0, 0, 0, true);
+        it.n = g.id; it.sk = g.k; it.sim = false; it.org = g.org; it.kp = g.kp; it.rh = 0; it.rw = false; it.rhand = -1; it.rest = true; it.lr = false;
+        it.tp = new V3(g.x, g.y, g.z); it.tq = new Q(g.q[0], g.q[1], g.q[2], g.q[3]);
+        if (g.k === 'b') it.fo = { o: (g.o || shZero()).slice() };
+        const o = shObj(it); o.position.copy(it.tp); if (g.k !== 'o') o.quaternion.copy(it.tq);
+        Sh.ids.set(g.id, it);
+        if (g.hold) { it.rh = g.hold; it.rhand = g.hand; it.rw = !!g.w; shAttach(it); }
+        return it;
+      }
+      function shAvatar(pid) { try { return MP.Avatars.avatarOf(pid); } catch (e) { return null; } }
+      function shAttach(it) {                                                                    // a ghost goes into the paw (or onto the back) of the player who holds it, the way it sits in your own
+        const av = shAvatar(it.rh), o = shObj(it);
+        if (!av) { o.visible = false; return false; }
+        o.visible = true;
+        if (it.rw) { if (o.parent !== av.body) { av.body.add(o); look(o, false); } o.scale.set(1, 1, 1); o.position.copy(BAG_BACK); o.quaternion.set(0, 0, 0, 1); return true; }
+        const hm = av.hs[it.rhand === 1 ? 1 : 0].mesh;
+        if (o.parent === hm) return true;
+        hm.add(o); look(o, true);
+        if (it.sk === 'p') { o.scale.set(1, 1, 1); o.position.copy(PICK_AT); o.quaternion.copy(PICK_Q); }
+        else if (it.sk === 'b') { o.scale.set(1, 1, 1); o.position.copy(BAG_AT); o.quaternion.set(0, 0, 0, 1); }
+        else if (it.sk === 'm') { o.scale.set(it.rhand === 1 ? -1 : 1, 1, 1); o.position.copy(MAP_AT); o.quaternion.set(0, 0, 0, 1); it.paper.material = paperPlain; }
+        else { o.scale.set(1, 1, 1); o.position.copy(ORE_AT); o.quaternion.set(0, 0, 0, 1); }
+        return true;
+      }
+      function shDetach(it, x, y, z, q) {                                                        // a ghost is let go: it is in the world again, where it was let go
+        const o = shObj(it); it.rh = 0; it.rw = false;
+        root.attach(o); o.scale.set(1, 1, 1); look(o, false); o.visible = true; o.position.set(x, y, z); if (q) o.quaternion.set(q[0], q[1], q[2], q[3]);
+        it.tp.set(x, y, z); if (q) it.tq.set(q[0], q[1], q[2], q[3]);
+        if (it.sk === 'm') it.paper.material = paperDim;
+        if (it.lab) it.lab.visible = false;
+      }
+      function shLose(it) {                                                                      // somebody took what this paw holds (or what is on this back): the paw opens
+        for (let s = 0; s < 2; s++) if (held[s] && held[s].it === it) { held[s] = null; const h = handOf(s); if (h) Elevator.buzz(h); popup(hpos[s].x, hpos[s].y + 0.25, hpos[s].z, 'TAKEN!', '#ff7a6a'); }
+        if (it.worn) { it.worn = false; save.worn = -1; persist(); hudDirty = true; }
+        it.held = -1; if (it.lab) it.lab.visible = false;
+      }
+      function shKeeper(it, kp, o) {                                                             // a bag changes hands: its ores go with it
+        const me = shMe(), prev = it.kp; it.kp = kp;
+        if (kp === me) {
+          if (prev !== me && it.org === me) {                                                    // my own bag came back: its ores go back in my bag
+            const b = save.bags[it.tier]; if (b && o) { const cap = BAGS[it.tier].cap; for (let t = 0; t < o.length && t < b.o.length; t++) { const room = Math.max(0, cap - cntOf(b)); b.o[t] += Math.min(room, o[t]); } persist(); hudDirty = true; }
+            it.fo = null;
+          } else if (prev !== me) it.fo = { o: (o || shZero()).slice() };
+        } else {
+          if (prev === me && it.org === me && save.bags[it.tier]) { save.bags[it.tier].o = shZero(); persist(); hudDirty = true; }    // (mine was taken: what was in it is gone with it)
+          it.fo = { o: (o || shZero()).slice() };
+        }
+        it.labSig = '';
+      }
+      function shOwn(sid, pid, hand, w, kp, o) {                                                 // the server's word on who holds a thing (an answer to every grab)
+        const it = Sh.ids.get(sid); if (!it) return;
+        if (it.sk === 'b') shKeeper(it, kp, o);
+        if (pid === shMe()) { it.rh = 0; it.rw = false; it.sim = true; return; }
+        shLose(it);
+        it.sim = false; it.rh = pid; it.rhand = hand; it.rw = !!w; it.rest = false; if (!it.tp) { it.tp = new V3(); it.tq = new Q(); }
+        shAttach(it);
+      }
+      function shReject(a) {                                                                     // somebody else got there first: the paw opens, and the thing is where the server says it is
+        const it = Sh.ids.get(a[1]); if (!it) return;
+        shLose(it); it.sim = false; it.rest = false; if (!it.tp) { it.tp = new V3(); it.tq = new Q(); }
+        if (it.sk === 'b' && a[6]) { it.kp = a[5]; it.fo = { o: a[6].slice() }; }
+        if (a[2]) { it.rh = a[2]; it.rhand = a[3]; it.rw = !!a[4]; shAttach(it); }
+        else shDetach(it, a[7], a[8], a[9], [a[10], a[11], a[12], a[13]]);
+      }
+      function shGone(sid) { const it = Sh.ids.get(sid); if (!it) return; for (let s = 0; s < 2; s++) if (held[s] && held[s].it === it) held[s] = null; shDispose(it); }
+      function shRockWire(r) { return [r.id, shR3(r.x), shR3(r.y), shR3(r.z), shR3(r.sc), shR3(r.sx), shR3(r.sy), shR3(r.sz), shR3(r.ry), r.gi, shR3(r.hp), shR3(r.max)]; }
+      function shRockPut(r) { if (!Sh.live || !Sh.ready || r.id) return r; r.id = shMe() + '.' + (++Sh.n); Sh.rks.set(r.id, r); Sh.rq.push(r); return r; }
+      function shRocksFlush() { while (Sh.rq.length) shQ(['rp', Sh.rq.splice(0, 30).map(shRockWire)]); }
+      function shRockMake(w) { if (Sh.rks.has(w[0])) return; const r = newRock(0, 0, w); r.id = w[0]; Sh.rks.set(r.id, r); }
+      function shSfx(x, z, v) { const d = Math.hypot(x - rig.position.x, z - rig.position.z), k = Math.max(0, 1 - d / 22); if (k > 0.03) sound(v * k); }
+      function shRockHit(rid, hp, by) { const r = Sh.rks.get(rid); if (!r) return; r.hp = hp; r.pulse = 0.16; if (by !== shMe()) { emit(r.x, r.y + 0.1, r.z, 3, 2.2); shSfx(r.x, r.z, 0.45); } }
+      function shRockBreak(rid, by) {
+        const r = Sh.rks.get(rid); if (!r) return; Sh.rks.delete(rid);
+        emit(r.x, r.y, r.z, 14, 3.4); shSfx(r.x, r.z, 1);
+        if (by === shMe()) { popOres(r); pend.push(clock + 10 + R() * 10); }                    // (the one whose hit broke it gets the ores, and the rock comes back from his side)
+        dropRock(r);
+      }
+      function shAll(m) {                                                                        // the server's whole list for the cave: when we come in (or in again after a lost connection)
+        Sh.ready = true; Sh.late = false; Sh.wait = 0; Sh.who = new Set(m.who || []); Sh.who.add(shMe());
+        for (let i = rocks.length - 1; i >= 0; i--) dropRock(rocks[i]); pend.length = 0; Sh.rks.clear(); Sh.rq.length = 0;
+        const gone = []; Sh.ids.forEach(function (it) { if (it.held < 0 && !it.worn) gone.push(it); }); gone.forEach(shDispose);          // (what I held or wore stays: it was in my hello)
+        (m.items || []).forEach(function (a) { shMake({ id: a[0], k: a[1], v: a[2], org: a[3], kp: a[4], hold: a[5], hand: a[6], w: a[7], sim: a[8], x: a[9], y: a[10], z: a[11], q: [a[12], a[13], a[14], a[15]], r: a[16], o: a[17] }); });
+        (m.rocks || []).forEach(shRockMake);
+        if (m.gen && !rocks.length) { fill(PAD.x, PAD.z, 18, 80); rocks.forEach(function (r) { shRockPut(r); }); shRocksFlush(); }      // (the first one in builds the cave's rocks, and the server remembers them)
+      }
+      function shMoved(rows) {
+        for (let i = 0; i < rows.length; i++) {
+          const r = rows[i], it = Sh.ids.get(r[0]); if (!it || it.sim !== false || it.held >= 0 || it.rh) continue;
+          it.tp.set(r[1], r[2], r[3]); if (r.length >= 9) it.tq.set(r[5], r[6], r[7], r[8]);
+        }
+      }
+      function shOnMsg(m) {
+        if (!Sh.live) return;
+        if (m.t === 'cvall') { shAll(m); return; }
+        if (!Array.isArray(m.a)) return;
+        const me = shMe();
+        for (let i = 0; i < m.a.length; i++) {
+          const a = m.a[i]; if (!Array.isArray(a)) continue;
+          try {
+            switch (a[0]) {
+              case 'pu': shMake({ id: a[1], k: a[2], v: a[3], org: m.f, kp: a[2] === 'b' ? m.f : 0, hold: (a[11] >= 0 || a[12]) ? m.f : 0, hand: a[11], w: a[12], x: a[4], y: a[5], z: a[6], q: [a[7], a[8], a[9], a[10]], o: a[13] }); break;
+              case 'ow': shOwn(a[1], a[2], a[3], a[4], a[5], a[6]); break;
+              case 'rj': shReject(a); break;
+              case 'dr': { const it = Sh.ids.get(a[1]); if (it && it.held < 0 && it.sim !== true) { it.sim = false; shDetach(it, a[2], a[3], a[4], [a[5], a[6], a[7], a[8]]); } break; }
+              case 'we': { const it = Sh.ids.get(a[1]); if (it && it.sim === false && it.rh) { it.rw = true; it.rhand = -1; shAttach(it); } break; }
+              case 'mv': shMoved(a[1]); break;
+              case 'rm': shGone(a[1]); break;
+              case 'bg': { const it = Sh.ids.get(a[1]); if (it && it.sk === 'b' && it.kp !== me) { it.fo = { o: a[2].slice() }; it.labSig = ''; } break; }
+              case 'ad': if (a[1] === me) a[2].forEach(function (sid) { const it = Sh.ids.get(sid); if (it && it.sim === false && !it.rh) { it.sim = true; it.rest = false; it.still = 0; it.age = 0; it.psi = undefined; if (it.v) it.v.set(0, 0, 0); it.lp = null; it.lr = false; } }); break;
+              case 'rp': a[1].forEach(shRockMake); break;
+              case 'rh': shRockHit(a[1], a[2], a[3]); break;
+              case 'rb': shRockBreak(a[1], a[2]); break;
+              case 'jn': Sh.who.add(a[1]); break;
+              case 'lv': Sh.who.delete(a[1]); break;
+            }
+          } catch (e) { /* one bad word must not stop the rest */ }
+        }
+      }
+      function shHello(n) {                                                                      // say we are in the cave (with what is in our paws and on our back), and wait for the server's list
+        Sh.live = true; Sh.ready = false; Sh.sock = n.ws; Sh.wait = 2.5; Sh.flush = 0.1; Sh.q.length = 0; Sh.gone = 0;
+        Sh.ids.forEach(function (it) { it.n = null; }); Sh.ids.clear();
+        const mine = [], wb = wornBag();
+        if (wb) mine.push(shWire(wb, 'b', -1, 1));
+        for (let s = 0; s < 2; s++) { const c = held[s]; if (c) mine.push(shWire(c.it, shK(c.kind), s, 0)); }
+        shSend([['hi', mine]]);
+      }
+      function shStart() { const n = shNet(); if (!n) return false; Sh.who = new Set([n.id]); shHello(n); return true; }
+      function shMergeHome(it) {                                                                 // you walk out holding somebody else's bag: what is in it goes into your own bags (as far as they hold it)
+        if (!it.fo) return;
+        const order = []; for (let t = it.tier; t >= 0; t--) order.push(t); for (let t = it.tier + 1; t < BAGS.length; t++) order.push(t);
+        const o = it.fo.o;
+        for (let k = 0; k < o.length; k++) for (let n = o[k]; n > 0; n--) {
+          let placed = false;
+          for (let j = 0; j < order.length && !placed; j++) { const b = save.bags[order[j]]; if (b && cntOf(b) < BAGS[order[j]].cap) { b.o[k]++; placed = true; } }
+          if (!placed) break;
+        }
+        it.fo.o = shZero(); persist(); hudDirty = true;
+      }
+      function shLeave() {
+        if (Sh.live) {
+          for (let s = 0; s < 2; s++) { const c = held[s]; if (c && c.kind === 'bag' && c.it.fo) shMergeHome(c.it); }
+          shQ(['by']); shFlush();
+        }
+        Sh.live = false; Sh.ready = false; Sh.late = false; Sh.ids.clear(); Sh.rks.clear(); Sh.q.length = 0; Sh.rq.length = 0; Sh.who = new Set();
+      }
+      function shOffline() {                                                                     // the connection is gone: what was shared is plain cave stuff again
+        Sh.live = false; Sh.ready = false;
+        Sh.ids.forEach(function (it) { if (it.rh) { const o = shObj(it); o.getWorldPosition(shLp); shDetach(it, shLp.x, shLp.y, shLp.z, null); } it.sim = true; it.rest = false; it.n = null; });
+        Sh.ids.clear(); Sh.rks.forEach(function (r) { r.id = null; }); Sh.rks.clear(); Sh.q.length = 0; Sh.rq.length = 0;
+      }
+      function shStream() {                                                                      // what this screen simulates: where the loose things are (only the ones that moved), and what is in the bags it keeps
+        const rows = [], me = shMe();
+        Sh.ids.forEach(function (it) {
+          if (it.sim === false || it.held >= 0 || it.rack || it.worn || it.sh >= 0 || it.rh) return;
+          const o = shObj(it), p = o.position, rest = !!it.rest;
+          if (it.lp && it.lr === rest && it.lp.distanceToSquared(p) < 1e-5) return;
+          if (!it.lp) it.lp = new V3(); it.lp.copy(p); it.lr = rest;
+          if (rows.length < 40) rows.push(it.sk === 'o' ? [it.n, shR3(p.x), shR3(p.y), shR3(p.z), rest ? 1 : 0] : [it.n, shR3(p.x), shR3(p.y), shR3(p.z), rest ? 1 : 0, shR3(o.quaternion.x), shR3(o.quaternion.y), shR3(o.quaternion.z), shR3(o.quaternion.w)]);
+        });
+        if (rows.length) shQ(['mv', rows]);
+        Sh.ids.forEach(function (it) {
+          if (it.sk !== 'b' || it.kp !== me || it.sim === false && !it.held) return;
+          const b = bagOf(it); if (!b) return; const sg = b.o.join(',');
+          if (sg !== it.mir) { it.mir = sg; shQ(['bg', it.n, b.o.slice()]); }
+        });
+        shRocksFlush();
+      }
+      function shUpdate(dt) {
+        const n = shNet();
+        if (Sh.live) {
+          if (!n) { Sh.gone += dt; if (Sh.gone > 1.5) shOffline(); }
+          else { Sh.gone = 0; if (n.ws !== Sh.sock) shHello(n); }
+        } else if (n) { Sh.tryT -= dt; if (Sh.tryT <= 0) { Sh.tryT = 3; Sh.who = new Set([n.id]); shHello(n); } }                  // (the connection came after we were in: join in now)
+        if (!Sh.live) return;
+        if (!Sh.ready) { Sh.wait -= dt; if (Sh.wait <= 0 && !Sh.late) { Sh.late = true; if (!rocks.length) fill(PAD.x, PAD.z, 18, 80); } }      // (no answer: the cave is not empty meanwhile; the list replaces it when it comes)
+        const k = 1 - Math.exp(-dt * 14);
+        Sh.ids.forEach(function (it) {
+          if (it.sim !== false || it.held >= 0) return;
+          const o = shObj(it);
+          if (it.rh) { const av = shAvatar(it.rh); if (!av) { o.visible = false; return; } const want = it.rw ? av.body : av.hs[it.rhand === 1 ? 1 : 0].mesh; if (o.parent !== want || !o.visible) shAttach(it); return; }
+          if (o.parent !== root) { root.attach(o); look(o, false); o.scale.set(1, 1, 1); o.visible = true; }
+          o.position.lerp(it.tp, k); if (it.sk !== 'o') o.quaternion.slerp(it.tq, k);
+        });
+        Sh.flush -= dt; if (Sh.flush <= 0) { Sh.flush = 0.1; shStream(); shFlush(); }
+        if (Sh.ready && rocks.length < ROCKS - 4) {                                              // the one with the lowest id tops the rocks up, near a player picked by chance
+          let low = 1e9; Sh.who.forEach(function (id) { if (id < low) low = id; });
+          if (low === shMe()) {
+            Sh.hostT -= dt;
+            if (Sh.hostT <= 0) {
+              Sh.hostT = 4; const ids = Array.from(Sh.who), pick = ids[(R() * ids.length) | 0]; let ax = rig.position.x, az = rig.position.z;
+              if (pick !== shMe()) { const l = MP.Avatars.latest(pick); if (l) { ax = l.x; az = l.z; } }
+              const s = rockSpot(ax, az, 12, 60); if (s) shRockPut(newRock(s.x, s.z));
+            }
+          }
+        }
+      }
+
       /* ---- the mining ---- */
       function hitRock(r, dmg, sp, h) {
         r.hp -= dmg; r.pulse = 0.16;
         emit(r.x, r.y + 0.1, r.z, 3 + ((dmg > 2) ? 3 : 0), 2.2);
         if (h) Elevator.buzz(h); sound(0.45 + Math.min(0.4, sp * 0.06));
+        if (r.id && Sh.live) { shQ(['rh', r.id, dmg]); return; }                                   // (a shared rock: the server counts the hit points and says when it breaks)
         if (r.hp <= 0) breakRock(r);
       }
       function breakRock(r) {
@@ -14594,9 +14851,9 @@ window.PX_EARLY = (function () {
         cash: function () { return save.cash; }, owned: function () { return save.picks.slice(); },
         setCash: function (n) { save.cash = Math.max(0, Math.floor(n)); hudDirty = true; persist(); },
         addCash: function (n) { save.cash = Math.max(0, save.cash + Math.floor(n)); hudDirty = true; persist(); },
-        enter: function () { inside = true; clock = 0; pend.length = 0; hudDirty = true; mapBuild(); fill(PAD.x, PAD.z, 18, 80); if (save.worn >= 0 && save.bags[save.worn] && !wornBag()) wear(bagItem(save.worn, false)); },
+        enter: function () { inside = true; clock = 0; pend.length = 0; hudDirty = true; mapBuild(); if (save.worn >= 0 && save.bags[save.worn] && !wornBag()) wear(bagItem(save.worn, false)); if (!shStart()) fill(PAD.x, PAD.z, 18, 80); },
         leave: function () {
-          inside = false; persist(); for (let s = 0; s < 2; s++) if (held[s]) { const c = held[s]; held[s] = null; if (c.kind === 'ore') dropOre(c.it); else if (c.kind === 'bag') dropBag(c.it); else if (c.kind === 'map') dropMap(c.it); else { const k = picks.indexOf(c.it); if (k >= 0) picks.splice(k, 1); if (c.it.g.parent) c.it.g.parent.remove(c.it.g); } }
+          shLeave(); inside = false; persist(); for (let s = 0; s < 2; s++) if (held[s]) { const c = held[s]; held[s] = null; if (c.kind === 'ore') dropOre(c.it); else if (c.kind === 'bag') dropBag(c.it); else if (c.kind === 'map') dropMap(c.it); else { const k = picks.indexOf(c.it); if (k >= 0) picks.splice(k, 1); if (c.it.g.parent) c.it.g.parent.remove(c.it.g); } }
           for (let i = rocks.length - 1; i >= 0; i--) dropRock(rocks[i]); pend.length = 0;
           for (let i = ores.length - 1; i >= 0; i--) dropOre(ores[i]);
           for (let i = picks.length - 1; i >= 0; i--) if (!picks[i].rack) { root.remove(picks[i].g); picks.splice(i, 1); }
@@ -14608,19 +14865,20 @@ window.PX_EARLY = (function () {
         give: function (slot, tier) { if (held[slot]) letGo(slot); const it = pickItem(tier, false); look(it.g, false); return take(slot, 'pick', it); },
         giveOre: function (slot, t) { if (held[slot]) letGo(slot); const o = spawnOre(t, 0, 0, 0, 0, 0, 0); return take(slot, 'ore', o); },
         release: function (slot) { letGo(slot); },
+        sh: Sh, net: shOnMsg, shMake: shMake, shRockPut: shRockPut,
         giveMap: function (slot) { if (held[slot]) letGo(slot); const it = mapItem(false); look(it.g, false); return take(slot, 'map', it); },
         maps: mapsW, mapRack: function () { return mapRack; }, MAP_COST: MAP_COST, mapRedraw: mapRedraw, mapTex: mapTex, mapBaseTex: mapBaseTex, mapInfo: function () { mapBuild(); return { s: MP_.s, bx: MP_.bx, bz: MP_.bz, ox: MP_.ox, oy: MP_.oy }; },
         hud: hudM, popOres: popOres, roll: roll, newRock: newRock, hit: hitRock, tipOf: function (slot) { return tipP[slot][2]; }, dropRock: dropRock, relocate: function () { relocT = 0; },
         update: function (t, dt) {
           if (!inside) return;
-          clock += dt; if (hudDirty) hudDraw();
+          clock += dt; if (hudDirty) hudDraw(); shUpdate(dt);
           // rocks that were mined come back 10 to 20 s later, near where you are
           if (pend.length) for (let i = pend.length - 1; i >= 0; i--) if (pend[i] <= clock && rocks.length < ROCKS) {
-            const s = rockSpot(rig.position.x, rig.position.z, 14, 70) || rockSpot(PAD.x, PAD.z, 18, 90); if (s) { newRock(s.x, s.z); pend.splice(i, 1); } else pend[i] = clock + 3;
+            const s = rockSpot(rig.position.x, rig.position.z, 14, 70) || rockSpot(PAD.x, PAD.z, 18, 90); if (s) { shRockPut(newRock(s.x, s.z)); pend.splice(i, 1); } else pend[i] = clock + 3;
           }
           relocT -= dt;
           if (relocT <= 0) {                                                                      // a rock you have left far behind turns up near you instead
-            relocT = 2.5; let far = null, fd = 130;
+            relocT = 2.5; let far = null, fd = Sh.live ? 1e9 : 130;
             for (let i = 0; i < rocks.length; i++) { const d = Math.hypot(rocks[i].x - rig.position.x, rocks[i].z - rig.position.z); if (d > fd) { fd = d; far = rocks[i]; } }
             if (far) { const s = rockSpot(rig.position.x, rig.position.z, 20, 70); if (s) { dropRock(far); newRock(s.x, s.z); } }
           }
@@ -14632,6 +14890,7 @@ window.PX_EARLY = (function () {
           for (let i = 0; i < pops.length; i++) { const p = pops[i]; if (p.t <= 0) continue; p.t -= dt; p.s.position.y += dt * 0.5; if (p.t <= 0) p.s.visible = false; }
           for (let i = ores.length - 1; i >= 0; i--) {
             const o = ores[i];
+            if (o.sim === false && o.held < 0) continue;                                          // (somebody else's: it follows what they say)
             if (o.held >= 0) { const hh = handOf(o.held); if (hh && o.lab) { tw.copy(ORE_AT).multiply(hh.mesh.scale).applyQuaternion(hh.mesh.quaternion).add(hh.mesh.position).add(rig.position); o.lab.position.set(tw.x, tw.y + 0.2, tw.z); } continue; }
             if (o.sh >= 0) {                                                                       // being swallowed: down the funnel to the cutters, getting smaller
               o.sh += dt / 0.32; const k = Math.min(1, o.sh), e = k * k;
@@ -14643,10 +14902,10 @@ window.PX_EARLY = (function () {
             if (!o.rest) { const g = fall(o.m, o.v, oreR[o.t], dt) | oreApart(o); o.m.rotation.x += o.v.z * dt * 3; o.m.rotation.z -= o.v.x * dt * 3; if (g && o.v.lengthSq() < 0.05) { o.still += dt; if (o.still > 0.35) { o.rest = true; o.v.set(0, 0, 0); } } else o.still = 0; }
             const pp = o.m.position;
             if (shredZone(pp)) { shredFeed(o); continue; }                                          // in the hopper: sold
-            if (o.age > 400) dropOre(o);
+            if (o.age > 400) { shRm(o); dropOre(o); }
           }
           for (let i = mapsW.length - 1; i >= 0; i--) {                                              // loose maps fall and lie flat (the paper up), and go back to nothing after four minutes
-            const k = mapsW[i]; if (k.held >= 0 || k.rack) continue;
+            const k = mapsW[i]; if (k.held >= 0 || k.rack || k.sim === false) continue;
             k.age += dt;
             if (!k.rest) {
               if (k.psi === undefined) k.psi = tgE.setFromQuaternion(k.g.quaternion, 'YXZ').y;
@@ -14654,14 +14913,14 @@ window.PX_EARLY = (function () {
               const fl = k.g.quaternion.angleTo(k.tq) < 0.02, g = fallS(k, dt);
               if (g && fl && k.v.lengthSq() < 0.1) { k.still += dt; if (k.still > 0.3) settleRest(k); } else k.still = 0;
             }
-            if (k.age > 240) dropMap(k);
+            if (k.age > 240) { shRm(k); dropMap(k); }
           }
           for (let i = picks.length - 1; i >= 0; i--) {
             const k = picks[i];
-            if (k.held >= 0 || k.rack) continue;
+            if (k.held >= 0 || k.rack || k.sim === false) continue;
             k.age += dt;
             if (!k.rest) { const fl = lieFlat(k, dt), g = fallS(k, dt); if (g && fl && k.v.lengthSq() < 0.1) { k.still += dt; if (k.still > 0.3) settleRest(k); } else k.still = 0; }
-            if (k.age > 90) { root.remove(k.g); picks.splice(i, 1); }                           // (one is always on the rack for you)
+            if (k.age > 90) { shRm(k); root.remove(k.g); picks.splice(i, 1); }                           // (one is always on the rack for you)
           }
           shredUpdate(dt);
           for (let i = 0; i < rack.length; i++) { const r = rack[i]; if (r.flash > 0) { r.flash -= dt; if (r.flash <= 0) r.sig = ''; } rackDraw(r, i); }
@@ -14673,10 +14932,10 @@ window.PX_EARLY = (function () {
             const b = bagsW[i];
             if (b.held >= 0) { const hh = handOf(b.held); if (hh) { bagLab(b); tw.copy(BAG_AT).applyQuaternion(hh.mesh.quaternion).add(hh.mesh.position).add(rig.position); b.lab.position.set(tw.x, tw.y + 0.4, tw.z); } continue; }
             if (b.worn) { squashWorn(b, dt); continue; }
-            if (b.rack) continue;
+            if (b.rack || b.sim === false) continue;
             b.age += dt;
             if (!b.rest) { const up = standUp(b, dt), g = fallS(b, dt); if (g && up && b.v.lengthSq() < 0.1) { b.still += dt; if (b.still > 0.3) settleRest(b); } else b.still = 0; }
-            if (b.age > 240) dropBag(b);                                                              // (what is in it stays yours: it is on its pedestal)
+            if (b.age > 240) { shRm(b); dropBag(b); }                                                              // (what is in it stays yours: it is on its pedestal)
           }
           if (saveT > 0) { saveT -= dt; if (saveT <= 0) persist(); }
         },
@@ -14731,7 +14990,8 @@ window.PX_EARLY = (function () {
       active: function () { return inM; },
       enter: function () { go(enterNow); },
       leave: function () { if (inM) go(function () { leaveNow(true); }); },
-      leaveNow: function (back) { leaveNow(back); },                                                // (no fade: for a round that starts, and for the tests)
+      leaveNow: function (back) { leaveNow(back); },
+      net: function (m) { Dig.net(m); },                                                           // (the server's word on the shared cave: see Dig)                                                // (no fade: for a round that starts, and for the tests)
       enterNow: enterNow,
       takeFlag: function () { const f = tp; tp = false; return f; },
       update: function (t, dt) {
