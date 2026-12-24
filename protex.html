@@ -3,7 +3,8 @@
 <link rel="icon" type="image/png" href="/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=DM+Sans:wght@400;500;700&family=Share+Tech+Mono&display=swap">
+<!-- (not render-blocking: a stylesheet in the head holds back every script below it, and the early VR logo script must not wait for a font server; the loading screen waits for this sheet itself) -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=DM+Sans:wght@400;500;700&family=Share+Tech+Mono&display=swap" media="print" onload="this.media='all';window.PX_CSS=1;if(window.PX_CSSDONE)window.PX_CSSDONE()" onerror="window.PX_CSS=1;if(window.PX_CSSDONE)window.PX_CSSDONE()">
 <style>
 /* Layout: the 3D lobby fills the screen; a briefing panel sits bottom-left over a cutaway view of the room until VR starts. One committed look: hazard yellow on near-black concrete. */
 :root {
@@ -229,12 +230,14 @@ window.PX_LOAD = (function () {
       }, wait + 150);
     }
   }
-  function fail(text) { if (finished) return; el.classList.add('fail'); msg.textContent = text; }
+  var failed = false;
+  function fail(text) { if (finished) return; failed = true; el.classList.add('fail'); msg.textContent = text; }
   window.addEventListener('load', function () {
     f.page = true; check();
     if (typeof THREE === 'undefined') fail('Could not load the game. Check your connection and reload');
   });
-  try { (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(function () { f.fonts = true; check(); }); } catch (e) { f.fonts = true; }
+  function fontsGo() { try { (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(function () { f.fonts = true; check(); }); } catch (e) { f.fonts = true; } }
+  window.PX_CSSDONE = fontsGo; if (window.PX_CSS) fontsGo();                      // (the fonts count as ready once their style sheet has come and the fonts it names have loaded)
   setTimeout(function () { if (!f.fonts) { f.fonts = true; check(); } }, 4000);   // never wait on fonts for long
   setTimeout(function () {                                                        // last resort: never trap the player behind the screen
     if (finished) return;
@@ -243,8 +246,92 @@ window.PX_LOAD = (function () {
   return {
     mark: function (k) { f[k] = true; check(); },
     frame: function () { if (!finished && f.frames < NEED_FRAMES) { f.frames++; check(); } },
+    warm: function () { if (!finished) { f.frames = NEED_FRAMES; check(); } },   // (inside a headset the page's own frames may not run: the shaders and textures are done before the script ends, so the frames are not waited for)
+    progress: function () { return Math.min(100, pct()) / 100; },
+    scripted: function () { return f.script; },
+    failed: function () { return failed; },
     error: function () { fail('Something went wrong. Reload the page'); }
   };
+})();
+</script>
+<script>
+/* Early VR start (the official game only). The Meta Horizon Store asks for head-tracked graphics in the headset, or a loading indicator in VR,
+   within 4 seconds of launch (VRC.Quest.Performance.3). The game itself (the three.js library from the network, the 1.5 MB script, the world) takes longer than that,
+   so the VR session is asked for HERE, before any of it, and this little program draws the PROTEX logo and a loading bar in it with plain WebGL (no library).
+   The logo stands still in the room (it does not follow the head). When the game is ready it takes the same session over (PX_EARLY.take()) and its own graphics replace these;
+   if the headset refuses a session that nobody asked for, nothing is lost: the game starts VR when the logo screen is done, as before. */
+window.PX_EARLY = (function () {
+  var E = { state: 'off', session: null, err: '', frames: 0, t0: 0, tFirst: 0 };
+  E.live = function () { return E.state === 'live' && !!E.session; };
+  E.take = function () { if (!E.live()) return null; E.state = 'handed'; return E.session; };
+  if (!/[?&]official\b/.test(location.search) || !navigator.xr || !navigator.xr.requestSession || typeof XRWebGLLayer === 'undefined') return E;
+  var img = document.querySelector('#loading img'), gl = null, prog = null, session = null, layer = null, space = null, floor = false, tex = null, buf = null, U = {}, bad = false, lostT = 0;
+  E.state = 'asking'; E.t0 = performance.now();
+  function mul(a, b) { var o = new Float32Array(16); for (var c = 0; c < 4; c++) for (var r = 0; r < 4; r++) { var t = 0; for (var k = 0; k < 4; k++) t += a[k * 4 + r] * b[c * 4 + k]; o[c * 4 + r] = t; } return o; }
+  function shader(type, src) { var h = gl.createShader(type); gl.shaderSource(h, src); gl.compileShader(h); if (!gl.getShaderParameter(h, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(h)); return h; }
+  function setup() {
+    gl = document.createElement('canvas').getContext('webgl', { xrCompatible: true, alpha: false, antialias: false, depth: false, stencil: false });
+    if (!gl) throw new Error('no webgl');
+    prog = gl.createProgram();
+    gl.attachShader(prog, shader(gl.VERTEX_SHADER, 'attribute vec2 p; uniform mat4 uVP; uniform vec3 uC; uniform vec2 uS; varying vec2 vT; void main() { vT = p + 0.5; gl_Position = uVP * vec4(uC + vec3(p * uS, 0.0), 1.0); }'));
+    gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, 'precision mediump float; varying vec2 vT; uniform sampler2D uTex; uniform vec4 uCol; uniform float uMode; void main() { if (uMode > 0.5) { gl_FragColor = uCol; return; } vec4 c = texture2D(uTex, vec2(vT.x, 1.0 - vT.y)); float r = length(vT - 0.5) * 2.0; gl_FragColor = vec4(c.rgb, 1.0 - smoothstep(0.66, 1.0, r)); }'));
+    gl.linkProgram(prog); if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error('link');
+    gl.useProgram(prog);
+    ['uVP', 'uC', 'uS', 'uTex', 'uCol', 'uMode'].forEach(function (n) { U[n] = gl.getUniformLocation(prog, n); });
+    buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-0.5, -0.5, 0.5, -0.5, -0.5, 0.5, 0.5, 0.5]), gl.STATIC_DRAW);
+    var loc = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  }
+  function logoTex() {
+    if (tex || !img || !img.complete || !img.naturalWidth) return;
+    tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+  }
+  function quad(cx, cy, cz, w, h) { gl.uniform3f(U.uC, cx, cy, cz); gl.uniform2f(U.uS, w, h); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
+  function draw(frame) {
+    var pose = frame.getViewerPose(space); if (!pose) return;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, layer.framebuffer);
+    gl.clearColor(0.14, 0.004, 0.008, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+    logoTex();
+    var L = window.PX_LOAD, p = L && L.progress ? L.progress() : 0, y0 = floor ? 1.55 : 0, W = 1.4, t = performance.now() / 1000;
+    for (var i = 0; i < pose.views.length; i++) {
+      var v = pose.views[i], vp = layer.getViewport(v);
+      gl.viewport(vp.x, vp.y, vp.width, vp.height);
+      gl.uniformMatrix4fv(U.uVP, false, mul(v.projectionMatrix, v.transform.inverse.matrix));
+      if (tex) { gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform1i(U.uTex, 0); gl.uniform1f(U.uMode, 0); quad(0, y0, -2.2, 1.7, 1.7); }
+      gl.uniform1f(U.uMode, 1);
+      gl.uniform4f(U.uCol, 0, 0, 0, 0.55); quad(0, y0 - 1.0, -2.2, W + 0.04, 0.06);
+      var fw = Math.max(0.03, p) * W; gl.uniform4f(U.uCol, 1, 1, 1, 0.92); quad(-W / 2 + fw / 2, y0 - 1.0, -2.2, fw, 0.034);
+      var sx = ((t * 0.7) % 1) * W; gl.uniform4f(U.uCol, 1, 1, 1, 0.35); quad(-W / 2 + sx, y0 - 1.08, -2.2, 0.05, 0.012);   // (a small light that runs along the bar so a slow load still looks alive)
+    }
+  }
+  function loop(time, frame) {
+    if (!session) return;
+    if (session.renderState.baseLayer !== layer) {                          // the game has put its own layer in: this one is finished
+      session = null; setTimeout(function () { try { var x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); } catch (e) { /* ignore */ } }, 1500); return;
+    }
+    session.requestAnimationFrame(loop);
+    if (window.PX_LOAD && PX_LOAD.failed && PX_LOAD.failed() && E.state === 'live') { try { session.end(); } catch (e) { /* ignore */ } return; }   // (the page shows what went wrong)
+    E.frames++; if (!E.tFirst) E.tFirst = performance.now();
+    if (bad) return;
+    try { draw(frame); } catch (e) { bad = true; E.err = String(e && e.message || e).slice(0, 120); try { gl.bindFramebuffer(gl.FRAMEBUFFER, layer.framebuffer); gl.clearColor(0.14, 0.004, 0.008, 1); gl.clear(gl.COLOR_BUFFER_BIT); } catch (e2) { /* ignore */ } }
+  }
+  function go(s) {
+    session = s; E.session = s; E.state = 'live';
+    s.addEventListener('end', function () { if (E.state === 'live') { E.state = 'ended'; E.session = null; } session = null; });
+    try {
+      setup(); layer = new XRWebGLLayer(s, gl); s.updateRenderState({ baseLayer: layer });
+    } catch (e) { E.err = String(e && e.message || e).slice(0, 120); bad = true; if (!layer) { try { layer = new XRWebGLLayer(s, gl); s.updateRenderState({ baseLayer: layer }); } catch (e3) { /* the game will take it as it is */ } } }
+    if (window.PX_LOAD && PX_LOAD.scripted && PX_LOAD.scripted()) PX_LOAD.warm();     // (the game was ready before the headset answered)
+    s.requestReferenceSpace('local-floor').then(function (sp) { floor = true; return sp; }, function () { return s.requestReferenceSpace('local'); })
+      .then(function (sp) { space = sp; if (session) s.requestAnimationFrame(loop); }, function (e) { E.err = 'space ' + (e && e.name); });
+  }
+  try {
+    navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'bounded-floor'] }).then(go, function (e) { E.state = 'refused'; E.err = e && e.name || 'error'; });
+  } catch (e) { E.state = 'refused'; E.err = 'throw'; }
+  return E;
 })();
 </script>
 <canvas id="view" aria-label="PROTEX lobby"></canvas>
@@ -13273,30 +13360,268 @@ window.PX_LOAD = (function () {
       function dropOre(o) { const i = ores.indexOf(o); if (i >= 0) ores.splice(i, 1); if (o.m.parent) o.m.parent.remove(o.m); if (o.lab && o.lab.parent) o.lab.parent.remove(o.lab); }
 
       /* ---- the pickaxes ---- */
-      function makePick(tier) {
-        const g = new THREE.Group(), P = PICKS[tier], wood = [0.55, 0.38, 0.22];
-        const h = new THREE.Mesh(shade(new THREE.CylinderGeometry(0.02, 0.024, 0.58, 7), wood, 0.06), matG); h.position.y = 0.12; g.add(h);
-        const bar = new THREE.Mesh(shade(new THREE.BoxGeometry(0.26, 0.05, 0.055), P.c, 0.05), matG); bar.position.y = 0.41; g.add(bar);
-        [1, -1].forEach(function (s) { const tp = new THREE.Mesh(shade(new THREE.ConeGeometry(0.03, 0.15, 6), P.c, 0.05), matG); tp.rotation.z = -s * Math.PI / 2; tp.position.set(s * 0.2, 0.41, 0); g.add(tp); });
-        const knob = new THREE.Mesh(shade(new THREE.CylinderGeometry(0.03, 0.03, 0.05, 7), wood, 0.06), matG); knob.position.y = -0.16; g.add(knob);
+      /* the building kit for the pickaxes and backpacks: every thing is made of many small shapes merged into one mesh (and one more for the parts that glow) */
+      const ITEMKIT = (function (THREE, R) {
+        const V3 = THREE.Vector3, Q = THREE.Quaternion, M4 = THREE.Matrix4, E = THREE.Euler;
+        const LDIR = new V3(0.4, 0.8, 0.45).normalize();
+        const _q = new Q(), _e = new E(), _p = new V3(), _s = new V3();
+        function T(x, y, z, rx, ry, rz, sx, sy, sz) { _e.set(rx || 0, ry || 0, rz || 0); _q.setFromEuler(_e); return new M4().compose(_p.set(x || 0, y || 0, z || 0), _q, _s.set(sx === undefined ? 1 : sx, sy === undefined ? 1 : sy, sz === undefined ? 1 : sz)); }
+        function hash(a, b) { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); }
+        /* ---- shapes ---- */
+        const Bx = function (w, h, d) { return new THREE.BoxGeometry(w, h, d); };
+        const Cy = function (rt, rb, h, seg) { return new THREE.CylinderGeometry(rt, rb, h, seg || 8); };
+        const Sp = function (r, ws, hs) { return new THREE.SphereGeometry(r, ws || 8, hs || 6); };
+        const Tor = function (Rr, r, rs, ts) { return new THREE.TorusGeometry(Rr, r, rs || 5, ts || 12); };
+        const Lathe = function (pts, seg) { return new THREE.LatheGeometry(pts.map(function (p) { return new THREE.Vector2(p[0], p[1]); }), seg || 10); };
+        function RBox(w, h, d, r, sx, sy, sz) {                                                    // a box with rounded edges: a subdivided box pushed out to a rounded shape
+          const g = new THREE.BoxGeometry(w, h, d, sx || 4, sy || 4, sz || 3), p = g.attributes.position, a = new V3(), q = new V3(), hx = w / 2 - r, hy = h / 2 - r, hz = d / 2 - r;
+          for (let i = 0; i < p.count; i++) {
+            a.fromBufferAttribute(p, i); q.set(Math.max(-hx, Math.min(hx, a.x)), Math.max(-hy, Math.min(hy, a.y)), Math.max(-hz, Math.min(hz, a.z)));
+            a.sub(q); const L = a.length(); if (L > 1e-6) a.multiplyScalar(r / L); p.setXYZ(i, q.x + a.x, q.y + a.y, q.z + a.z);
+          }
+          return g;
+        }
+        function Sweep(path, n, sec, ring, cap) {                                                  // a shape swept along a path: sec(t) -> half sizes [a, b] of the ring's points (ring: [[u, v], ...] unit points); hint axis z
+          const pts = [], nr = ring.length, P = [], hint = new V3(0, 0, 1);
+          for (let i = 0; i <= n; i++) P.push(path(i / n));
+          for (let i = 0; i <= n; i++) {
+            const t0 = P[Math.max(0, i - 1)], t1 = P[Math.min(n, i + 1)], Tn = new V3().subVectors(t1, t0).normalize();
+            let S = new V3().crossVectors(hint, Tn); if (S.lengthSq() < 1e-6) S.set(1, 0, 0); S.normalize(); const U = new V3().crossVectors(Tn, S).normalize(), ab = sec(i / n), row = [];
+            for (let k = 0; k < nr; k++) row.push(P[i].clone().addScaledVector(S, ring[k][0] * ab[0]).addScaledVector(U, ring[k][1] * ab[1]));
+            pts.push(row);
+          }
+          const pos = [], tri = function (a, b, c) { pos.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z); };
+          for (let i = 0; i < n; i++) for (let k = 0; k < nr; k++) { const k2 = (k + 1) % nr; tri(pts[i][k], pts[i + 1][k], pts[i + 1][k2]); tri(pts[i][k], pts[i + 1][k2], pts[i][k2]); }
+          if (cap !== false) for (const e of [0, n]) { const c = P[e]; for (let k = 0; k < nr; k++) { const k2 = (k + 1) % nr; tri(c, pts[e][k], pts[e][k2]); } }
+          const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); return orient(g);
+        }
+        function orient(g) {                                                                       // make the faces point out (a swept shape can come out inside out)
+          const p = g.attributes.position; let c = new V3(), n = p.count; for (let i = 0; i < n; i++) c.x += p.getX(i), c.y += p.getY(i), c.z += p.getZ(i); c.multiplyScalar(1 / n);
+          const a = new V3(), b = new V3(), d = new V3(), nn = new V3(); let s = 0;
+          for (let i = 0; i < n; i += 3) { a.fromBufferAttribute(p, i); b.fromBufferAttribute(p, i + 1); d.fromBufferAttribute(p, i + 2); nn.subVectors(b, a).cross(d.clone().sub(a)); s += nn.dot(a.clone().add(b).add(d).multiplyScalar(1 / 3).sub(c)); }
+          if (s < 0) for (let i = 0; i < n; i += 3) { a.fromBufferAttribute(p, i + 1); b.fromBufferAttribute(p, i + 2); p.setXYZ(i + 1, b.x, b.y, b.z); p.setXYZ(i + 2, a.x, a.y, a.z); }
+          return g;
+        }
+        const HEX = [0, 1, 2, 3, 4, 5].map(function (k) { return [Math.cos(k * Math.PI / 3), Math.sin(k * Math.PI / 3)]; });
+        const OCT = [0, 1, 2, 3, 4, 5, 6, 7].map(function (k) { return [Math.cos(k * Math.PI / 4 + 0.3927), Math.sin(k * Math.PI / 4 + 0.3927)]; });
+        const FLAT = [[1, 1], [1, -1], [-1, -1], [-1, 1]];
+        /* ---- the builder: flat shaded like everything else in the mines, one colour per face; f(x, y, z, nx, ny, nz) can paint the grain, the wear ---- */
+        function Bld() {
+          const pos = [], col = [], a = new V3(), b = new V3(), d = new V3(), n = new V3(), cc = new V3();
+          return {
+            add: function (geo, c, o) {
+              o = o || {}; let g = geo.index ? geo.toNonIndexed() : geo.clone(); if (o.m) g.applyMatrix4(o.m);
+              const p = g.attributes.position, jit = o.j === undefined ? 0.05 : o.j;
+              for (let i = 0; i < p.count; i += 3) {
+                a.fromBufferAttribute(p, i); b.fromBufferAttribute(p, i + 1); d.fromBufferAttribute(p, i + 2); n.subVectors(b, a).cross(d.clone().sub(a)).normalize();
+                cc.copy(a).add(b).add(d).multiplyScalar(1 / 3);
+                let k = (0.6 + 0.55 * Math.max(0, n.dot(LDIR)) + 0.1 * n.y) * (1 + jit * (R() - 0.5) * 2), r = c[0], gg = c[1], bb = c[2];
+                if (o.f) { const m = o.f(cc.x, cc.y, cc.z, n.x, n.y, n.z); if (typeof m === 'number') k *= m; else { r *= m[0]; gg *= m[1]; bb *= m[2]; } }
+                for (let j = 0; j < 3; j++) { const q = i + j; pos.push(p.getX(q), p.getY(q), p.getZ(q)); col.push(r * k, gg * k, bb * k); }
+              }
+            },
+            geo: function () { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); return g; },
+            count: function () { return pos.length / 9; }
+          };
+        }
+        return { V3: V3, Q: Q, M4: M4, T: T, hash: hash, Bx: Bx, Cy: Cy, Sp: Sp, Tor: Tor, Lathe: Lathe, RBox: RBox, Sweep: Sweep, HEX: HEX, OCT: OCT, FLAT: FLAT, Bld: Bld };
+      })(THREE, Math.random);
+      /* the three pickaxes: COBBLE (a stone head lashed on with twine), IRON (a forged head in a riveted socket, leather grip), RUBY (a crimson steel head, gold, glowing gems) */
+      function makePickD(tier, mats) {
+        const K = ITEMKIT, T = K.T, B = K.Bld(), G = K.Bld(), hash = K.hash, R = Math.random;
+        const P = [
+          { wood: [0.6, 0.47, 0.31], wood2: 1.0, wrap: [0.84, 0.74, 0.5], head: [0.64, 0.64, 0.6], metal: [0.6, 0.6, 0.56], acc: [0.84, 0.74, 0.5] },
+          { wood: [0.5, 0.34, 0.2], wood2: 1.0, wrap: [0.2, 0.12, 0.075], head: [0.62, 0.65, 0.7], metal: [0.74, 0.77, 0.82], acc: [0.86, 0.68, 0.3] },
+          { wood: [0.3, 0.17, 0.12], wood2: 1.0, wrap: [0.09, 0.07, 0.085], head: [0.8, 0.09, 0.19], metal: [0.9, 0.92, 0.96], acc: [1.0, 0.8, 0.26] }
+        ][tier];
+        /* the haft: a lathe (swelling in the middle, flared at the butt) painted with grain, rings of darker knots */
+        const HP = [[0, -0.19], [0.021, -0.19], [0.029, -0.176], [0.032, -0.155], [0.027, -0.132], [0.0225, -0.1], [0.02, -0.04], [0.019, 0.05], [0.0205, 0.15], [0.0215, 0.25], [0.02, 0.33], [0.0185, 0.4], [0.017, 0.46], [0, 0.47]];
+        const rAt = function (y) { for (let i = 1; i < HP.length; i++) if (y <= HP[i][1]) { const a = HP[i - 1], b = HP[i], t = (y - a[1]) / (b[1] - a[1] || 1); return a[0] + (b[0] - a[0]) * t; } return 0.017; };
+        const grain = function (x, y, z) { const ring = Math.floor((Math.atan2(z, x) + Math.PI) / (Math.PI * 2) * 12); let k = 0.82 + 0.26 * hash(ring, 1.3) + 0.09 * Math.sin(y * 70 + hash(ring, 2.2) * 6); if (hash(Math.floor(y * 16), ring) > 0.94) k *= 0.68; return tier === 2 ? 0.8 + (k - 0.8) * 0.5 : k; };
+        B.add(K.Lathe(HP, 12), P.wood, { f: grain, j: 0.03 });
+        /* the grip: the lower hand's length wrapped (twine, leather, black leather with gold wire) as a spiral of tilted rings */
+        for (let y = -0.135; y < 0.075; y += 0.0088) {
+          const r = rAt(y) + 0.0035;
+          B.add(K.Tor(r, 0.0052, 4, 12), P.wrap, { m: T(0, y, 0, Math.PI / 2 + 0.2, 0, 0), j: 0.1, f: function () { return 0.85 + 0.3 * R(); } });
+        }
+        if (tier === 1) [-0.14, 0.078].forEach(function (y) { B.add(K.Tor(rAt(y) + 0.005, 0.0048, 4, 12), P.acc, { m: T(0, y, 0, Math.PI / 2), j: 0.05 }); });
+        if (tier === 2) { for (let y = -0.12; y < 0.07; y += 0.04) B.add(K.Tor(rAt(y) + 0.0062, 0.0021, 4, 12), P.acc, { m: T(0, y, 0, Math.PI / 2 + 0.2), j: 0.04 });
+          [0.3, -0.148].forEach(function (y) { B.add(K.Cy(rAt(y) + 0.005, rAt(y) + 0.005, 0.022, 12), P.acc, { m: T(0, y, 0), j: 0.04 }); }); }
+        /* the butt: a cap, and a loop to hang it by */
+        if (tier === 0) { B.add(K.Tor(0.026, 0.0048, 4, 10), P.wrap, { m: T(0, -0.215, 0), j: 0.08 }); B.add(K.Sp(0.0065, 5, 4), P.wrap, { m: T(0, -0.192, 0.0, 0, 0, 0), j: 0.05 }); }
+        if (tier === 1) { B.add(K.Cy(0.0325, 0.0305, 0.02, 12), P.acc, { m: T(0, -0.177, 0), j: 0.04 }); B.add(K.Tor(0.026, 0.0052, 4, 10), P.wrap, { m: T(0, -0.218, 0), j: 0.05 }); B.add(K.Bx(0.012, 0.014, 0.012), P.acc, { m: T(0, -0.192, 0), j: 0.04 }); [0, 1].forEach(function (k) { B.add(K.Sp(0.006, 5, 4), P.acc, { m: T(0, -0.197 - k * 0.0, k ? 0.003 : -0.003) }); }); }
+        if (tier === 2) { B.add(K.Cy(0.0335, 0.031, 0.024, 12), P.acc, { m: T(0, -0.178, 0), j: 0.04 }); G.add(K.Sp(0.011, 6, 5), [1, 0.18, 0.28], { m: T(0, -0.195, 0, 0, 0, 0, 1, 0.8, 1), j: 0.1 });
+          for (let i = 0; i < 4; i++) B.add(K.Tor(0.0105, 0.0024, 4, 8), P.acc, { m: T(0.0, -0.205 - i * 0.0185, 0, 0, i % 2 ? Math.PI / 2 : 0, 0), j: 0.03 }); }
+        /* the head: a bar that curves down to its two points, swept from the middle to each end */
+        const curve = function (s) { return function (t) { return new K.V3(s * 0.285 * t, 0.455 - 0.075 * t * t, 0); }; };
+        const xOf = function (t0, t1, s) { const c = curve(s); return function (t) { return c(t0 + (t1 - t0) * t); }; };
+        [1, -1].forEach(function (s) {
+          if (tier === 0) {                                                                       // a knapped stone: thick, uneven, chipped
+            const g = K.Sweep(curve(s), 9, function (t) { return [0.032 * (1 - Math.pow(t, 1.5)) + 0.004, 0.027 * (1 - Math.pow(t, 1.3)) + 0.004]; }, K.OCT, true), p = g.attributes.position;
+            for (let i = 0; i < p.count; i++) { const k = 1 + 0.16 * (hash(Math.round(p.getX(i) * 400), Math.round(p.getY(i) * 400) + Math.round(p.getZ(i) * 400)) - 0.5); p.setXYZ(i, p.getX(i), 0.455 + (p.getY(i) - 0.455) * k, p.getZ(i) * (2 - k)); }
+            B.add(g, P.head, { j: 0.09, f: function (x, y, z) { const sp = 0.74 + 0.5 * hash(Math.floor(x * 70), Math.floor(y * 70) + Math.floor(z * 70) * 3); return Math.abs(x) > 0.2 ? sp * 1.12 : sp; } });
+          } else {
+            const base = tier === 1 ? [0.5, 0.53, 0.58] : P.head;
+            B.add(K.Sweep(curve(s), 10, function (t) { return [0.027 * (1 - Math.pow(t, 1.4)) + 0.0025, 0.022 * (1 - Math.pow(t, 1.25)) + 0.0025]; }, K.HEX, true), base, { j: 0.06, f: function (x) { const a = Math.abs(x); return a > 0.17 ? 0.95 + Math.min(0.55, (a - 0.17) * 5.5) : 0.9 + 0.1 * hash(Math.floor(x * 90), 3); } });
+            B.add(K.Sweep(xOf(0.1, 0.2, s), 3, function () { return [0.0315, 0.0262]; }, K.HEX, true), P.acc, { j: 0.04 });          // a band round the arm
+            if (tier === 1) B.add(K.Sweep(xOf(0.28, 0.9, s), 7, function (t) { return [0.0266 * (1 - Math.pow(0.28 + 0.62 * t, 1.4)) + 0.0036, 0.0075]; }, K.FLAT, true), [0.82, 0.85, 0.9], { j: 0.05 });   // the ridge along the top
+            if (tier === 2) G.add(K.Sweep(xOf(0.26, 0.96, s), 8, function (t) { return [0.0225 * (1 - Math.pow(0.26 + 0.7 * t, 1.4)) + 0.0014, 0.0098]; }, K.FLAT, true), [1, 0.22, 0.3], { j: 0.08 });   // a glowing vein of ruby in the bar
+          }
+        });
+        /* the socket where the head takes the haft */
+        if (tier === 0) {
+          [-1, 1].forEach(function (s) { B.add(K.Bx(0.05, 0.075, 0.016), P.wood, { m: T(0, 0.438, s * 0.04, s * 0.18), f: grain, j: 0.04 }); });       // the forked top of the haft
+          for (let i = 0; i < 7; i++) B.add(K.Tor(0.044, 0.0052, 4, 12), P.wrap, { m: T(-0.034 + i * 0.0105 + (i > 3 ? 0.02 : 0), 0.455, 0, 0, Math.PI / 2, 0, 1, 0.78, 1), j: 0.1, f: function () { return 0.85 + 0.3 * R(); } });   // twine round the stone
+          for (let i = 0; i < 5; i++) B.add(K.Tor(0.04, 0.0048, 4, 12), P.wrap, { m: T(0, 0.405 + i * 0.0105, 0, Math.PI / 2 + (i % 2 ? 0.45 : -0.45), 0, 0, 1, 1, 1), j: 0.1 });   // criss-cross lashing down the haft
+          B.add(K.Sp(0.011, 5, 4), P.wrap, { m: T(0.0, 0.46, 0.045), j: 0.05 });                                                                     // the knot
+        } else {
+          B.add(K.Lathe([[0.027, 0.392], [0.0385, 0.402], [0.0385, 0.435], [0.0345, 0.462], [0.03, 0.475]], 12), tier === 1 ? [0.46, 0.48, 0.53] : P.acc, { j: 0.04 });   // a flared socket
+          B.add(K.Tor(0.0385, 0.0042, 4, 12), P.acc, { m: T(0, 0.402, 0, Math.PI / 2), j: 0.04 }); B.add(K.Tor(0.037, 0.0042, 4, 12), P.acc, { m: T(0, 0.468, 0, Math.PI / 2), j: 0.04 });
+          [[0.0385, 0.425], [0.0385, 0.447], [-0.0385, 0.425], [-0.0385, 0.447]].forEach(function (q) { B.add(K.Sp(0.0068, 6, 4), P.acc, { m: T(0.0, q[1], q[0], 0, 0, 0, 1, 1, 0.6), j: 0.04 }); });      // rivets
+          if (tier === 2) { [1, -1].forEach(function (s) { G.add(K.Sp(0.0165, 6, 5), [1, 0.16, 0.26], { m: T(0, 0.435, s * 0.043, 0, 0, 0, 0.85, 1.25, 0.55), j: 0.12 }); B.add(K.Tor(0.0185, 0.0036, 4, 10), P.acc, { m: T(0, 0.435, s * 0.04, 0, 0, 0, 0.85, 1.25, 1), j: 0.03 }); }); }
+        }
+        const g = new THREE.Group(), mk = function (b, glow) { if (!b.count()) return; const m = new THREE.Mesh(b.geo(), glow ? mats.h : mats.g); if (glow) m.userData.glow = true; g.add(m); };
+        mk(B, false); mk(G, true); g.userData.tris = B.count() + G.count();
         return g;
       }
+      function makePick(tier) { return makePickD(tier, { g: matG, h: matH }); }
       const picks = [];                                                                          // { g, tier, held: slot or -1, rack: bool, v, rest, age }
       function pickItem(tier, rack) { const g = makePick(tier); root.add(g); const it = { g: g, tier: tier, held: -1, rack: !!rack, v: new V3(), rest: false, age: 0, still: 0 }; picks.push(it); return it; }
 
       /* ---- the backpacks ---- */
-      function makeBag(tier) {
-        const B = BAGS[tier], w = B.sz[0], h = B.sz[1], d = B.sz[2], g = new THREE.Group();
-        const part = function (geo, col, x, y, z, jit) { const m = new THREE.Mesh(shade(geo, col, jit === undefined ? 0.05 : jit), matG); m.position.set(x, y, z); g.add(m); return m; };
-        part(new THREE.BoxGeometry(w, h, d), B.c, 0, 0, 0, 0.07);                                                                   // the bag
-        part(new THREE.BoxGeometry(w * 1.05, h * 0.3, d * 1.12), B.tr, 0, h * 0.35, 0, 0.05);                                       // the flap over its mouth
-        [-1, 1].forEach(function (k) { part(new THREE.BoxGeometry(w * 0.1, h * 0.92, 0.03), B.tr, k * w * 0.27, 0, -d * 0.5 - 0.012, 0.04); });   // the straps, on the side that rests on your back
-        part(new THREE.BoxGeometry(w * 0.2, h * 0.11, 0.035), tier === 0 ? [0.86, 0.72, 0.3] : (tier === 1 ? [0.85, 0.88, 0.92] : [0.95, 0.78, 0.3]), 0, h * 0.28, d * 0.56 + 0.012, 0.03);   // the buckle
-        const hd = new THREE.Mesh(shade(new THREE.TorusGeometry(0.05, 0.013, 5, 12), B.tr, 0.03), matG); hd.position.set(0, h * 0.5 + 0.04, 0); g.add(hd);   // the handle on top: you hold it here
-        if (tier >= 1) [-1, 1].forEach(function (k) { part(new THREE.BoxGeometry(0.022, h * 0.82, 0.022), tier === 1 ? [0.85, 0.88, 0.93] : [0.75, 0.8, 0.86], k * w * 0.32, -h * 0.03, d * 0.5 + 0.008, 0.03); });   // metal ribs
-        if (tier === 2) [-1, 1].forEach(function (k) { part(new THREE.BoxGeometry(0.07, h * 0.5, d * 0.85), B.c, k * (w * 0.5 + 0.034), -h * 0.14, 0, 0.06); });   // side pockets
+      /* the three backpacks: LEATHER (a stitched satchel pack with buckled straps, a bedroll and a bottle pocket), STEEL (a riveted steel-banded pack with latches), TITANIUM (a sleek hard-shell with a honeycomb front, gold trim and glowing strips).
+         Axes: x across, y up, z depth: the front (buckles, pockets) is +z, the padded back with the shoulder straps is -z (it rests on your back). The handle on top is what you hold. */
+      function makeBagD(tier, mats) {
+        const K = ITEMKIT, T = K.T, B = K.Bld(), G = K.Bld(), hash = K.hash, R = Math.random, PI = Math.PI;
+        const D = [{ sz: [0.3, 0.36, 0.14], c: [0.52, 0.31, 0.15], tr: [0.3, 0.17, 0.08] }, { sz: [0.34, 0.41, 0.16], c: [0.62, 0.67, 0.74], tr: [0.32, 0.35, 0.41] }, { sz: [0.38, 0.46, 0.18], c: [0.38, 0.45, 0.55], tr: [0.95, 0.78, 0.3] }][tier];
+        const w = D.sz[0], h = D.sz[1], d = D.sz[2], c = D.c, tr = D.tr;
+        const BRASS = [0.88, 0.7, 0.3], STEEL = [0.78, 0.8, 0.85], CREAM = [0.93, 0.84, 0.6], GOLD = [1.0, 0.8, 0.26], WEB = [0.13, 0.13, 0.15];
+        const add = function (g, col, m, o) { o = o || {}; o.m = m; B.add(g, col, o); };
+        const rivet = function (x, y, z, r, col, sz) { B.add(K.Sp(r || 0.0065, 6, 4), col || BRASS, { m: T(x, y, z, 0, 0, 0, 1, 1, sz || 0.55), j: 0.04 }); };
+        const stitchRect = function (cx, cy, cz, rw, rh, col, nz) {                                  // a row of stitches round a rectangle on a front (or back) face
+          const st = 0.0145, ex = nz * 0.0012;
+          for (let x = -rw / 2 + 0.008; x <= rw / 2 - 0.007; x += st) { B.add(K.Bx(0.0085, 0.0028, 0.0028), col, { m: T(cx + x, cy + rh / 2, cz + ex), j: 0.03 }); B.add(K.Bx(0.0085, 0.0028, 0.0028), col, { m: T(cx + x, cy - rh / 2, cz + ex), j: 0.03 }); }
+          for (let y = -rh / 2 + 0.008; y <= rh / 2 - 0.007; y += st) { B.add(K.Bx(0.0028, 0.0085, 0.0028), col, { m: T(cx + rw / 2, cy + y, cz + ex), j: 0.03 }); B.add(K.Bx(0.0028, 0.0085, 0.0028), col, { m: T(cx - rw / 2, cy + y, cz + ex), j: 0.03 }); }
+        };
+        const buckle = function (x, y, z, sc, col) {                                                 // a belt buckle: a frame and its tongue
+          const s = sc || 1; [[0, 0.018, 0.034, 0.005], [0, -0.018, 0.034, 0.005], [0.0165, 0, 0.005, 0.036], [-0.0165, 0, 0.005, 0.036]].forEach(function (q) { B.add(K.Bx(q[2] * s, q[3] * s, 0.007), col || BRASS, { m: T(x + q[0] * s, y + q[1] * s, z), j: 0.03 }); });
+          B.add(K.Bx(0.004 * s, 0.034 * s, 0.006), col || BRASS, { m: T(x + 0.0, y, z + 0.002), j: 0.03 });
+        };
+        const grainF = function (x, y, z) { return (0.8 + 0.22 * (y / h + 0.5)) * (0.9 + 0.2 * hash(Math.floor(x * 45), Math.floor(y * 45) + Math.floor(z * 45) * 7)); };
+        const brushed = function (x, y, z) { return 0.88 + 0.16 * hash(Math.floor(x * 140) + Math.floor(z * 140), 5); };
+
+        if (tier === 0) {
+          /* ===== LEATHER ===== */
+          add(K.RBox(w, h, d, 0.034, 7, 9, 5), c, null, { f: grainF, j: 0.06 });                                       // the pack
+          add(K.RBox(w * 1.02, h * 0.13, d * 1.03, 0.03, 6, 2, 4), tr, T(0, -h * 0.435, 0), { j: 0.07 });                 // its worn base
+          add(K.RBox(w * 1.04, 0.05, d * 1.07, 0.022, 6, 2, 4), tr, T(0, h * 0.5 + 0.004, 0), { j: 0.05 });               // the top of the lid
+          add(K.RBox(w * 0.99, h * 0.4, 0.028, 0.013, 6, 4, 2), [0.4, 0.23, 0.105], T(0, h * 0.5 - h * 0.2 + 0.005, d * 0.5 + 0.016, -0.05), { j: 0.05, f: grainF });   // the flap over the front
+          stitchRect(0, h * 0.5 - h * 0.2 + 0.003, d * 0.5 + 0.0305, w * 0.92, h * 0.33, CREAM, 1);
+          // buckled straps
+          [-1, 1].forEach(function (s) {
+            const x = s * w * 0.27;
+            add(K.RBox(w * 0.095, h * 0.3, 0.012, 0.004, 2, 4, 2), c, T(x, -h * 0.01, d * 0.5 + 0.044, 0), { j: 0.05 });
+            buckle(x, h * 0.5 - h * 0.4 + 0.0, d * 0.5 + 0.052, 1, BRASS);
+            for (let i = 0; i < 3; i++) B.add(K.Cy(0.0032, 0.0032, 0.004, 6), [0.12, 0.07, 0.04], { m: T(x, -h * 0.07 - i * 0.027, d * 0.5 + 0.0505, PI / 2), j: 0.02 });
+            add(K.Bx(w * 0.12, 0.011, 0.016), tr, T(x, -h * 0.13, d * 0.5 + 0.047), { j: 0.05 });                         // the keeper
+            rivet(x, h * 0.5 - h * 0.37, d * 0.5 + 0.0575, 0.0055); rivet(x, h * 0.5 - h * 0.43, d * 0.5 + 0.0575, 0.0055);
+          });
+          // the front pocket, with its own flap and a brass stud
+          add(K.RBox(w * 0.7, h * 0.27, 0.036, 0.02, 5, 4, 2), c, T(0, -h * 0.25, d * 0.5 + 0.015), { j: 0.05, f: grainF });
+          stitchRect(0, -h * 0.25, d * 0.5 + 0.0335, w * 0.64, h * 0.23, CREAM, 1);
+          add(K.RBox(w * 0.7, h * 0.1, 0.044, 0.016, 5, 2, 2), tr, T(0, -h * 0.17, d * 0.5 + 0.02), { j: 0.05 });
+          B.add(K.Cy(0.011, 0.011, 0.01, 10), BRASS, { m: T(0, -h * 0.2, d * 0.5 + 0.043, PI / 2), j: 0.03 }); B.add(K.Cy(0.0055, 0.0055, 0.014, 8), BRASS, { m: T(0, -h * 0.2, d * 0.5 + 0.045, PI / 2), j: 0.03 });
+          // a patch with two crossed picks
+          B.add(K.Cy(0.027, 0.027, 0.006, 14), [0.2, 0.13, 0.08], { m: T(w * 0.22, h * 0.5 - h * 0.17, d * 0.5 + 0.034, PI / 2), j: 0.04 }); [1, -1].forEach(function (s) { B.add(K.Bx(0.046, 0.0055, 0.004), CREAM, { m: T(w * 0.22, h * 0.5 - h * 0.17, d * 0.5 + 0.0385, 0, 0, s * 0.7), j: 0.03 }); });
+          // a bottle pocket on the left, a carabiner on the right
+          B.add(K.Lathe([[0, -0.09], [0.041, -0.09], [0.0455, -0.08], [0.0445, 0.0], [0.0455, 0.012], [0.0415, 0.016]], 10), tr, { m: T(-w * 0.5 - 0.034, -h * 0.17, 0.0), j: 0.06 });
+          B.add(K.Tor(0.0455, 0.005, 4, 10), c, { m: T(-w * 0.5 - 0.034, -h * 0.17 + 0.013, 0.0, PI / 2), j: 0.04 });
+          B.add(K.Tor(0.019, 0.0036, 4, 10), STEEL, { m: T(w * 0.5 + 0.007, h * 0.12, 0.0, 0, PI / 2, 0, 1, 1.35, 1), j: 0.04 }); add(K.Bx(0.01, 0.03, 0.018), tr, T(w * 0.5 + 0.004, h * 0.2, 0.0), { j: 0.04 });
+          // a bedroll tied under it
+          B.add(K.Cy(0.048, 0.048, w * 0.96, 12), [0.78, 0.7, 0.5], { m: T(0, -h * 0.5 + 0.008, 0.0, 0, 0, PI / 2), j: 0.06, f: function (x, y, z) { return 0.9 + 0.12 * Math.sin(Math.atan2(y + h * 0.5 - 0.008, z) * 3); } });
+          [1, -1].forEach(function (s) { B.add(K.Cy(0.036, 0.036, 0.006, 12), [0.62, 0.55, 0.38], { m: T(s * (w * 0.48 + 0.002), -h * 0.5 + 0.008, 0, 0, 0, PI / 2), j: 0.06 }); B.add(K.Tor(0.0505, 0.0075, 4, 14), tr, { m: T(s * w * 0.3, -h * 0.5 + 0.008, 0, 0, PI / 2, 0), j: 0.06 }); rivet(s * w * 0.3, -h * 0.5 + 0.04, 0.0, 0.005); });
+          // the back: padding in channels, two curved shoulder straps with brass adjusters
+          add(K.RBox(w * 0.84, h * 0.74, 0.02, 0.01, 4, 6, 2), [0.34, 0.2, 0.1], T(0, 0.01, -d * 0.5 - 0.004), { j: 0.05, f: function (x) { return Math.abs(((x * 42) % 1)) < 0.18 ? 0.78 : 1; } });
+          [1, -1].forEach(function (s) {
+            const path = function (t) { return new K.V3(s * (w * 0.22 + 0.028 * Math.sin(t * PI)), h * 0.43 - t * h * 0.86, -d * 0.5 - 0.016 - 0.016 * Math.sin(t * PI)); };
+            B.add(K.Sweep(path, 12, function () { return [0.028, 0.0115]; }, K.FLAT, true), tr, { j: 0.05, f: grainF });
+            B.add(K.Sweep(function (t) { return path(0.06 + 0.7 * t).add(new K.V3(0, 0, -0.0085)); }, 10, function () { return [0.0205, 0.005]; }, K.FLAT, true), [0.6, 0.38, 0.2], { j: 0.06, f: function (x, y, z) { return 0.9 + 0.2 * hash(Math.floor(y * 60), 2); } });
+            buckle(s * (w * 0.22 + 0.002), -h * 0.38, -d * 0.5 - 0.0335, 0.9, BRASS); rivet(s * w * 0.22, h * 0.41, -d * 0.5 - 0.0245, 0.006);
+          });
+          // the handle on top: a thick leather arch on two plates
+          B.add(K.Sweep(function (t) { return new K.V3(-0.052 * Math.cos(PI * t), h * 0.5 + 0.024 + 0.052 * Math.sin(PI * t), 0); }, 14, function () { return [0.0068, 0.0185]; }, K.FLAT, true), tr, { j: 0.05, f: grainF });
+          [-1, 1].forEach(function (s) { add(K.RBox(0.036, 0.008, 0.05, 0.003, 2, 1, 2), c, T(s * 0.052, h * 0.5 + 0.03, 0), { j: 0.04 }); rivet(s * 0.052, h * 0.5 + 0.036, 0.016, 0.0045); rivet(s * 0.052, h * 0.5 + 0.036, -0.016, 0.0045); });
+        }
+
+        if (tier === 1) {
+          /* ===== STEEL ===== */
+          add(K.RBox(w, h, d, 0.016, 7, 9, 5), c, null, { f: brushed, j: 0.04 });                                         // the pack: steel sheet
+          [-1, 1].forEach(function (sx) { [-1, 1].forEach(function (sz) { add(K.Bx(0.024, h * 1.03, 0.024), tr, T(sx * w * 0.5, 0, sz * d * 0.5), { j: 0.04 }); }); });   // four corner rails
+          [-0.3, 0.3].forEach(function (y) { add(K.RBox(w * 1.045, 0.034, d * 1.06, 0.008, 6, 1, 4), tr, T(0, y * h, 0), { j: 0.04 }); });   // two bands round it
+          [-0.3, 0.3].forEach(function (y) { [-1, -0.5, 0, 0.5, 1].forEach(function (x) { B.add(K.Cy(0.0105, 0.0105, 0.01, 6), STEEL, { m: T(x * w * 0.4, y * h, d * 0.53 + 0.003, PI / 2), j: 0.03 }); }); });   // bolt heads
+          // a cross brace on the front, with a plate and a plaque
+          [1, -1].forEach(function (s) { add(K.Bx(0.026, Math.hypot(w * 0.8, h * 0.4) * 0.96, 0.012), [0.4, 0.43, 0.49], T(0, 0, d * 0.5 + 0.011, 0, 0, s * Math.atan2(w * 0.8, h * 0.4) * 0.0 + s * 0.78), { j: 0.04 }); });
+          B.add(K.Cy(0.044, 0.044, 0.012, 12), tr, { m: T(0, 0, d * 0.5 + 0.02, PI / 2), j: 0.04 }); B.add(K.Cy(0.017, 0.017, 0.016, 6), STEEL, { m: T(0, 0, d * 0.5 + 0.028, PI / 2), j: 0.03 });
+          add(K.Bx(w * 0.3, 0.036, 0.008), [0.85, 0.87, 0.9], T(0, -h * 0.4, d * 0.5 + 0.017), { j: 0.03 }); [-1, 1].forEach(function (s) { B.add(K.Cy(0.004, 0.004, 0.006, 6), tr, { m: T(s * w * 0.13, -h * 0.4, d * 0.5 + 0.022, PI / 2) }); });
+          // the hatch and its two latches
+          add(K.RBox(w * 1.06, 0.056, d * 1.08, 0.012, 6, 1, 4), [0.5, 0.54, 0.6], T(0, h * 0.5 + 0.012, 0), { j: 0.04, f: brushed });
+          [-1, 1].forEach(function (s) { add(K.Bx(0.04, 0.046, 0.016), tr, T(s * w * 0.28, h * 0.5 - 0.006, d * 0.5 + 0.052), { j: 0.04 }); add(K.RBox(0.028, 0.04, 0.016, 0.006, 2, 2, 2), [0.86, 0.88, 0.92], T(s * w * 0.28, h * 0.5 - 0.034, d * 0.5 + 0.064), { j: 0.03 }); rivet(s * w * 0.28, h * 0.5 - 0.012, d * 0.5 + 0.0615, 0.005, STEEL, 0.6); });
+          // a hoop handle of steel tube
+          B.add(K.Sweep(function (t) { return new K.V3(-0.054 * Math.cos(PI * t), h * 0.5 + 0.04 + 0.05 * Math.sin(PI * t), 0); }, 14, function () { return [0.0085, 0.0085]; }, K.OCT, true), [0.82, 0.84, 0.88], { j: 0.04 });
+          [-1, 1].forEach(function (s) { add(K.Bx(0.03, 0.014, 0.04), tr, T(s * 0.054, h * 0.5 + 0.045, 0), { j: 0.03 }); B.add(K.Cy(0.007, 0.007, 0.01, 6), STEEL, { m: T(s * 0.054, h * 0.5 + 0.054, 0), j: 0.03 }); });
+          // side: a D ring and a pouch; the back: webbing straps with sliders
+          [-1, 1].forEach(function (s) { B.add(K.Tor(0.016, 0.0034, 4, 10), STEEL, { m: T(s * (w * 0.5 + 0.02), h * 0.1, 0.0, 0, PI / 2, 0, 1, 1.3, 1), j: 0.03 }); add(K.Bx(0.02, 0.026, 0.03), tr, T(s * (w * 0.5 + 0.016), h * 0.17, 0), { j: 0.03 }); });
+          add(K.RBox(w * 0.86, h * 0.78, 0.022, 0.01, 4, 6, 2), [0.18, 0.19, 0.22], T(0, 0.01, -d * 0.5 - 0.006), { j: 0.05 });
+          [1, -1].forEach(function (s) {
+            const path = function (t) { return new K.V3(s * (w * 0.23 + 0.026 * Math.sin(t * PI)), h * 0.44 - t * h * 0.86, -d * 0.5 - 0.02 - 0.015 * Math.sin(t * PI)); };
+            B.add(K.Sweep(path, 12, function () { return [0.026, 0.0095]; }, K.FLAT, true), WEB, { j: 0.05, f: function (x, y) { return 0.85 + 0.2 * ((Math.floor(y * 200)) % 2); } });
+            add(K.Bx(0.056, 0.012, 0.01), STEEL, T(s * w * 0.23, -h * 0.34, -d * 0.5 - 0.034), { j: 0.03 }); add(K.Bx(0.056, 0.01, 0.01), STEEL, T(s * w * 0.23, -h * 0.3, -d * 0.5 - 0.034), { j: 0.03 });
+          });
+          [-1, 1].forEach(function (sx) { [-1, 1].forEach(function (sz) { B.add(K.Cy(0.016, 0.018, 0.01, 8), [0.1, 0.1, 0.11], { m: T(sx * w * 0.38, -h * 0.5 - 0.004, sz * d * 0.32), j: 0.03 }); }); });   // rubber feet
+        }
+
+        if (tier === 2) {
+          /* ===== TITANIUM ===== */
+          add(K.RBox(w, h, d, 0.05, 8, 10, 6), c, null, { f: function (x, y, z) { return 0.9 + 0.14 * hash(Math.floor(x * 90), Math.floor(y * 12)); }, j: 0.03 });   // the hard shell
+          add(K.RBox(w * 1.03, h * 0.3, d * 1.05, 0.04, 7, 3, 5), [0.3, 0.36, 0.45], T(0, h * 0.5 - h * 0.12, 0), { j: 0.03 });  // the lid
+          [-0.06, 0, 0.06].forEach(function (x) { add(K.RBox(0.016, 0.012, d * 0.9, 0.005, 1, 1, 4), [0.22, 0.27, 0.34], T(x * w * 2.2, h * 0.5 + 0.026, 0), { j: 0.03 }); });   // ridges on the lid
+          G.add(K.Bx(w * 0.7, 0.007, 0.004), [1, 0.72, 0.2], { m: T(0, h * 0.5 - h * 0.2, d * 0.5 + 0.0245) });                    // a glowing seam under the lid
+          // the honeycomb front
+          const hexes = [], cols = 4, rows = 6, hr = 0.0275;
+          for (let r = 0; r < rows; r++) for (let q = 0; q < cols; q++) { const x = (q - (cols - 1) / 2) * hr * 1.82 + (r % 2 ? hr * 0.91 : 0) - hr * 0.455, y = -h * 0.04 + (r - (rows - 1) / 2) * hr * 1.58; if (Math.abs(x) < w * 0.4) hexes.push([x, y]); }
+          hexes.forEach(function (p, i) { B.add(K.Cy(hr * 0.93, hr * 0.97, 0.01 + 0.006 * hash(i, 4), 6), [0.3, 0.36, 0.45], { m: T(p[0], p[1], d * 0.5 + 0.008, PI / 2, 0, PI / 6), j: 0.05, f: function () { return 0.85 + 0.35 * hash(i, 9); } }); if (hash(i, 1) > 0.78) G.add(K.Cy(hr * 0.5, hr * 0.5, 0.004, 6), [1, 0.7, 0.18], { m: T(p[0], p[1], d * 0.5 + 0.0195, PI / 2, 0, PI / 6) }); });
+          // gold trim: frame lines, plates, buckles, zip pulls
+          [-1, 1].forEach(function (s) { add(K.Bx(0.007, h * 0.62, 0.006), tr, T(s * w * 0.46, -h * 0.04, d * 0.5 + 0.01), { j: 0.03 }); G.add(K.Bx(0.004, h * 0.5, 0.003), [1, 0.74, 0.2], { m: T(s * w * 0.42, -h * 0.04, d * 0.5 + 0.012) }); });
+          add(K.Bx(w * 0.84, 0.007, 0.006), tr, T(0, -h * 0.33, d * 0.5 + 0.01), { j: 0.03 });
+          [-1, 1].forEach(function (s) {
+            const x = s * w * 0.3; add(K.RBox(0.05, h * 0.3, 0.012, 0.005, 2, 4, 2), WEB, T(x, h * 0.5 - h * 0.34, d * 0.5 + 0.034), { j: 0.04 });
+            buckle(x, h * 0.5 - h * 0.5, d * 0.5 + 0.044, 1.05, GOLD); rivet(x, h * 0.5 - h * 0.28, d * 0.5 + 0.042, 0.0055, GOLD);
+            // the side pocket, zipped
+            add(K.RBox(0.072, h * 0.5, d * 0.88, 0.026, 3, 6, 4), c, T(s * (w * 0.5 + 0.03), -h * 0.14, 0), { j: 0.04 }); add(K.Bx(0.004, h * 0.42, 0.004), tr, T(s * (w * 0.5 + 0.0655), -h * 0.14, d * 0.2), { j: 0.03 });
+            B.add(K.Tor(0.0075, 0.0025, 4, 8), GOLD, { m: T(s * (w * 0.5 + 0.0665), h * 0.07, d * 0.2, 0, PI / 2, 0), j: 0.03 }); G.add(K.Sp(0.0045, 5, 4), [1, 0.72, 0.2], { m: T(s * (w * 0.5 + 0.0585), -h * 0.14 + h * 0.22, d * 0.0) });
+          });
+          G.add(K.Bx(0.005, h * 0.7, 0.004), [1, 0.72, 0.2], { m: T(-w * 0.5 + 0.004, -h * 0.02, d * 0.5 - 0.004) }); G.add(K.Bx(0.005, h * 0.7, 0.004), [1, 0.72, 0.2], { m: T(w * 0.5 - 0.004, -h * 0.02, d * 0.5 - 0.004) });
+          // an emblem: a gold T on a dark plate
+          add(K.RBox(0.07, 0.07, 0.008, 0.012, 2, 2, 1), [0.13, 0.15, 0.19], T(0, -h * 0.38 + 0.0, d * 0.5 + 0.02), { j: 0.03 }); add(K.Bx(0.046, 0.011, 0.005), tr, T(0, -h * 0.38 + 0.015, d * 0.5 + 0.0265), { j: 0.03 }); add(K.Bx(0.011, 0.04, 0.005), tr, T(0, -h * 0.38 - 0.005, d * 0.5 + 0.0265), { j: 0.03 });
+          // the handle: a black grip arch with gold end plates
+          B.add(K.Sweep(function (t) { return new K.V3(-0.056 * Math.cos(PI * t), h * 0.5 + 0.034 + 0.054 * Math.sin(PI * t), 0); }, 14, function () { return [0.0075, 0.02]; }, K.FLAT, true), WEB, { j: 0.04 });
+          [-1, 1].forEach(function (s) { add(K.RBox(0.04, 0.01, 0.054, 0.004, 2, 1, 2), tr, T(s * 0.056, h * 0.5 + 0.04, 0), { j: 0.03 }); rivet(s * 0.056, h * 0.5 + 0.046, 0.017, 0.0048, [0.7, 0.55, 0.2]); rivet(s * 0.056, h * 0.5 + 0.046, -0.017, 0.0048, [0.7, 0.55, 0.2]); });
+          // the back: a padded panel and black straps with gold sliders
+          add(K.RBox(w * 0.86, h * 0.8, 0.022, 0.012, 4, 6, 2), [0.13, 0.14, 0.17], T(0, 0.0, -d * 0.5 - 0.006), { j: 0.04 });
+          [1, -1].forEach(function (s) {
+            const path = function (t) { return new K.V3(s * (w * 0.23 + 0.03 * Math.sin(t * PI)), h * 0.44 - t * h * 0.88, -d * 0.5 - 0.021 - 0.017 * Math.sin(t * PI)); };
+            B.add(K.Sweep(path, 12, function () { return [0.029, 0.0105]; }, K.FLAT, true), WEB, { j: 0.04 });
+            G.add(K.Sweep(function (t) { return path(0.08 + 0.74 * t).add(new K.V3(0, 0, -0.0108)); }, 8, function () { return [0.0016, 0.0016]; }, K.FLAT, true), [1, 0.7, 0.18], {});
+            add(K.Bx(0.062, 0.013, 0.01), GOLD, T(s * w * 0.23, -h * 0.36, -d * 0.5 - 0.037), { j: 0.03 });
+          });
+        }
+
+        const g = new THREE.Group(), mk = function (b, glow) { if (!b.count()) return; const m = new THREE.Mesh(b.geo(), glow ? mats.h : mats.g); if (glow) m.userData.glow = true; g.add(m); };
+        mk(B, false); mk(G, true); g.userData.tris = B.count() + G.count();
         return g;
       }
+      function makeBag(tier) { return makeBagD(tier, { g: matG, h: matH }); }
+      const BAG_FOOT = [0.04, 0.012, 0];                                                       // how far a bag's bedroll or feet stand below its body
       const bagsW = [];                                                                          // { g, tier, held: slot or -1, rack, worn, v, rest, age, still, lab, pourT } (what is in a bag is in save.bags)
       function bagItem(tier, rack) { const g = makeBag(tier); root.add(g); const it = { g: g, tier: tier, held: -1, rack: !!rack, worn: false, v: new V3(), rest: false, age: 0, still: 0, lab: null, labSig: '', pourT: 0 }; bagsW.push(it); return it; }
       function dropBag(it) { const i = bagsW.indexOf(it); if (i >= 0) bagsW.splice(i, 1); if (it.g.parent) it.g.parent.remove(it.g); if (it.lab && it.lab.parent) it.lab.parent.remove(it.lab); }
@@ -13375,7 +13700,7 @@ window.PX_LOAD = (function () {
         const pegM = new THREE.MeshBasicMaterial({ color: 0x2c2f33 }), pegG = new THREE.CylinderGeometry(0.014, 0.014, 0.2, 6); pegG.rotateX(Math.PI / 2);
         const peg = function (x, y) { const m = new THREE.Mesh(pegG, pegM); m.position.set(x, y, HZ1 - 0.1); root.add(m); };
         RACK_X.forEach(function (x, i) {
-          peg(x - 0.17, RACK_Y + 0.365); peg(x + 0.17, RACK_Y + 0.365);
+          peg(x - 0.17, RACK_Y + 0.397); peg(x + 0.17, RACK_Y + 0.397);
           const it = pickItem(i, true); it.g.position.set(x, RACK_Y, RACK_Z); it.home = it.g.position.clone();
           const sign = spriteOf(cvs(320, 128), 0.7, 0.28); sign.position.set(x, 0.62, RACK_Z - 0.05); root.add(sign);
           rack.push({ it: it, sign: sign, x: x, flash: 0, sig: '' });
@@ -13467,11 +13792,12 @@ window.PX_LOAD = (function () {
           const mg = new THREE.CylinderGeometry(0.2, 0.2, 0.7, 12); mg.rotateZ(Math.PI / 2); const mt = new THREE.Mesh(shade(mg, [0.7, 0.72, 0.75], 0.05), mMetal); mt.position.set(0.35, 0.4, -0.6); sb.add(mt);   // the motor behind
           mb(0.34, 0.4, 0.34, -0.2, 0.4, -0.6, RUST);
         }
+        for (let q = 0; q < 7; q++) { const z0 = 0.45 + q * 0.1, zt = Math.max(0.03, 0.17 + (0.6 - (z0 + 0.05)) * 0.266); box(SH.x - 0.64, 0, SH.z + z0, SH.x + 0.34, zt, SH.z + z0 + 0.1); }      // under the chute: steps that follow its slope, so nothing can lie under it (and ore on it lies on the plate)
         box(SH.x - 1.0, 0, SH.z - 0.72, SH.x + 1.34, 0.8, SH.z + 0.45);                              // solid: the frame and the box on its side (the hopper above is open)
         const hint = spriteOf(labelCanvas('SELL ORES', 'drop them in the top', '#9dffb8'), 1.1, 0.44); hint.position.set(SH.x, 1.7, SH.z + 0.2); root.add(hint);
         listOut();
       }
-      const shredZone = function (p) { const lx = p.x - SH.x, lz = p.z - SH.z; return p.y < 1.12 && p.y > 0.86 && lx > -0.7 && lx < 0.7 && lz > -0.45 && lz < 0.45; };      // inside the funnel
+      const shredZone = function (p) { const lx = p.x - SH.x, lz = p.z - SH.z; return p.y < 1.25 && p.y > 0.8 && lx > -0.9 && lx < 0.9 && lz > -0.62 && lz < 0.62; };      // inside the funnel, or between its slanted walls and the frame (the whole of the hopper's rim: anything let go there is sold)
       function shredFeed(o) {                                                                    // an ore goes into the hopper: it is paid for now, and slides down to the cutters
         const pp = o.m.position, P = ORES[o.t].p;
         save.cash += P; hudDirty = true; persist(); popup(pp.x, 1.4, pp.z, '+$' + P, '#6df08a'); sound(0.35);
@@ -13614,7 +13940,17 @@ window.PX_LOAD = (function () {
         if (it.lab) it.lab.visible = false;
         save.worn = it.tier; persist(); hudDirty = true;
       }
-      function mouthOf(it, h, out) { return out.set(0, BAGS[it.tier].sz[1] * 0.5, 0).add(BAG_AT).applyQuaternion(h.mesh.quaternion).add(h.mesh.position).add(rig.position); }
+      function mouthOf(it, h, out) { return out.set(0, BAGS[it.tier].sz[1] * 0.5, 0).applyQuaternion(it.g.quaternion).add(it.g.position).applyQuaternion(h.mesh.quaternion).add(h.mesh.position).add(rig.position); }   // (the middle of the mouth: the bag's own place and turn in the paw)
+      const hqY = new THREE.Quaternion(), hqA = new THREE.Quaternion(), hqB = new THREE.Quaternion(), hqU = new V3(0, 1, 0), hqT = new V3();
+      function hangBag(slot, it, h, dt) {                                                        // a bag taken off your back hangs upright by its handle (the way it sat on your back), whatever way the paw is turned behind you; once the paw is the right way up it turns over to follow the paw (0.35 s)
+        const pq = h.mesh.quaternion, hh = BAGS[it.tier].sz[1] * 0.5 + 0.04;
+        hqY.setFromAxisAngle(hqU, Math.atan2(-bFwd.x, -bFwd.z));
+        if (hqT.set(0, 1, 0).applyQuaternion(pq).y > 0.3) it.hangT += dt / 0.35;
+        const k = Math.min(1, it.hangT);
+        if (k >= 1) { it.hang = false; it.g.quaternion.set(0, 0, 0, 1); it.g.position.copy(BAG_AT); return; }
+        hqA.copy(hqY).slerp(pq, k); hqB.copy(pq).invert().multiply(hqA); it.g.quaternion.copy(hqB);
+        hqT.set(0, -hh, 0).applyQuaternion(hqB); it.g.position.set(BAG_AT.x + hqT.x, BAG_AT.y + hh + hqT.y, BAG_AT.z + hqT.z);   // (the handle stays where the paw holds it)
+      }
       function take(slot, kind, it) {
         const h = handOf(slot); if (!h || held[slot]) return false;
         held[slot] = { kind: kind, it: it };
@@ -13622,8 +13958,9 @@ window.PX_LOAD = (function () {
           it.held = slot; it.rest = false; it.rack = false; look(it.g, true); h.mesh.add(it.g); it.g.scale.set(1, 1, 1); it.g.position.copy(PICK_AT); it.g.quaternion.copy(PICK_Q);
           it.g.updateMatrixWorld(true);
         } else if (kind === 'bag') {
-          if (it.worn) { it.worn = false; save.worn = -1; persist(); hudDirty = true; }
+          const fromBack = it.worn; if (it.worn) { it.worn = false; save.worn = -1; persist(); hudDirty = true; }
           it.held = slot; it.rest = false; it.rack = false; it.pourT = 0; look(it.g, true); h.mesh.add(it.g); it.g.scale.set(1, 1, 1); it.g.position.copy(BAG_AT); it.g.quaternion.set(0, 0, 0, 1); bagLab(it);
+          it.hang = fromBack; it.hangT = 0; if (fromBack) hangBag(slot, it, h, 0);                                       // (off your back it hangs upright by its handle until the paw is the right way up)
         } else {
           it.held = slot; it.rest = false; look(it.m, true); h.mesh.add(it.m); it.m.scale.set(1, 1, 1); it.m.position.copy(ORE_AT); it.m.quaternion.set(0, 0, 0, 1);
           if (!it.lab) { it.lab = spriteOf(oreLabels[it.t], 0.38, 0.152); root.add(it.lab); }
@@ -13744,12 +14081,30 @@ window.PX_LOAD = (function () {
       function fill(ax, az, dmin, dmax) { while (rocks.length < ROCKS) { const s = rockSpot(ax, az, dmin, dmax); if (!s) break; newRock(s.x, s.z); } }
 
       /* ---- the physics of loose things: gravity, the ground, the walls, a little bounce ---- */
+      function itemFix(x, y, z, r) {                                                             // what a thing lying about is pushed off: the cave's ground, roof and walls, the rocks and posts, and the solid boxes of the hall (the shredder, the terminal, the frames): it used to fall through those, and an ore dropped by the shredder ended up under it
+        FX.x = x; FX.y = y; FX.z = z;
+        let hit = fieldFix(x, y, z, r);
+        for (let i = 0; i < own.length; i++) {
+          const b = own[i]; if (b.x1 - b.x0 > 60) continue;                                    // (not the huge safety floor, roof and wall of the world)
+          const px = FX.x, py = FX.y, pz = FX.z;
+          if (px < b.x0 - r || px > b.x1 + r || py < b.y0 - r || py > b.y1 + r || pz < b.z0 - r || pz > b.z1 + r) continue;
+          const cx = Math.max(b.x0, Math.min(b.x1, px)), cy = Math.max(b.y0, Math.min(b.y1, py)), cz = Math.max(b.z0, Math.min(b.z1, pz)), dx = px - cx, dy = py - cy, dz = pz - cz, d2 = dx * dx + dy * dy + dz * dz;
+          if (d2 >= r * r) continue;
+          if (d2 > 1e-10) { const d = Math.sqrt(d2), k = r / d; FX.x = cx + dx * k; FX.y = cy + dy * k; FX.z = cz + dz * k; }
+          else {                                                                                // the middle is inside the box: out by the nearest face
+            const a = [px - b.x0, b.x1 - px, py - b.y0, b.y1 - py, pz - b.z0, b.z1 - pz]; let m = 0; for (let j = 1; j < 6; j++) if (a[j] < a[m]) m = j;
+            if (m === 0) FX.x = b.x0 - r; else if (m === 1) FX.x = b.x1 + r; else if (m === 2) FX.y = b.y0 - r; else if (m === 3) FX.y = b.y1 + r; else if (m === 4) FX.z = b.z0 - r; else FX.z = b.z1 + r;
+          }
+          hit = true;
+        }
+        return hit;
+      }
       function fall(obj, v, r, dt, flat) {
         const p = obj.position, n = Math.max(1, Math.min(8, Math.ceil(v.length() * dt / Math.max(0.03, r * 0.6)))), h = dt / n;       // (a fast one is moved in small steps, so it cannot jump through the floor)
         let g = false;
         for (let k = 0; k < n; k++) {
           v.y -= 9.8 * h; p.addScaledVector(v, h);
-          if (fieldFix(p.x, p.y, p.z, r)) {
+          if (itemFix(p.x, p.y, p.z, r)) {
             const nx = FX.x - p.x, ny = FX.y - p.y, nz = FX.z - p.z, l = Math.hypot(nx, ny, nz) || 1, ux = nx / l, uy = ny / l, uz = nz / l, vn = v.x * ux + v.y * uy + v.z * uz;
             if (vn < 0) { const e = vn < -1.5 ? 0.28 : 0.05; v.x -= (1 + e) * vn * ux; v.y -= (1 + e) * vn * uy; v.z -= (1 + e) * vn * uz; }
             if (uy > 0.5) { v.x *= Math.pow(0.82, 1 / n); v.z *= Math.pow(0.82, 1 / n); g = true; }
@@ -13821,7 +14176,7 @@ window.PX_LOAD = (function () {
             const k = picks[i];
             if (k.held >= 0 || k.rack) continue;
             k.age += dt;
-            if (!k.rest) { const g = fall(k.g, k.v, 0.1, dt); if (g && k.v.lengthSq() < 0.1) { k.still += dt; if (k.still > 0.3) { k.rest = true; k.g.rotation.set(0, k.g.rotation.y, Math.PI / 2); k.g.position.y -= 0.02; } } else k.still = 0; }
+            if (!k.rest) { const g = fall(k.g, k.v, 0.1, dt); if (g && k.v.lengthSq() < 0.1) { k.still += dt; if (k.still > 0.3) { k.rest = true; k.g.rotation.order = 'YXZ'; k.g.rotation.set(Math.PI / 2, k.g.rotation.y, 0); k.g.position.y -= 0.06; } } else k.still = 0; }
             if (k.age > 90) { root.remove(k.g); picks.splice(i, 1); }                           // (one is always on the rack for you)
           }
           shredUpdate(dt);
@@ -13833,7 +14188,7 @@ window.PX_LOAD = (function () {
             if (b.held >= 0) { const hh = handOf(b.held); if (hh) { bagLab(b); tw.copy(BAG_AT).applyQuaternion(hh.mesh.quaternion).add(hh.mesh.position).add(rig.position); b.lab.position.set(tw.x, tw.y + 0.4, tw.z); } continue; }
             if (b.worn || b.rack) continue;
             b.age += dt;
-            if (!b.rest) { const g = fall(b.g, b.v, BAGS[b.tier].sz[1] * 0.5, dt); if (g && b.v.lengthSq() < 0.1) { b.still += dt; if (b.still > 0.3) { b.rest = true; b.g.rotation.set(0, b.g.rotation.y, 0); } } else b.still = 0; }
+            if (!b.rest) { const g = fall(b.g, b.v, BAGS[b.tier].sz[1] * 0.5 + BAG_FOOT[b.tier], dt); if (g && b.v.lengthSq() < 0.1) { b.still += dt; if (b.still > 0.3) { b.rest = true; b.g.rotation.set(0, b.g.rotation.y, 0); } } else b.still = 0; }
             if (b.age > 240) dropBag(b);                                                              // (what is in it stays yours: it is on its pedestal)
           }
           if (saveT > 0) { saveT -= dt; if (saveT <= 0) persist(); }
@@ -13859,7 +14214,8 @@ window.PX_LOAD = (function () {
             if (h.mesh.visible) termPoke(slot, h);
             const hb = held[slot];
             if (hb && hb.kind === 'bag') {                                                         // upside down (160 degrees or more from upright): the ores pour out
-              tv.set(0, 1, 0).applyQuaternion(h.mesh.quaternion);
+              if (hb.it.hang) hangBag(slot, hb.it, h, dt);
+              tv.set(0, 1, 0).applyQuaternion(hb.it.g.quaternion).applyQuaternion(h.mesh.quaternion);
               if (tv.y <= POUR_COS && bagN(hb.it.tier) > 0) { hb.it.pourT -= dt; if (hb.it.pourT <= 0) { hb.it.pourT = 0.09; pourOne(slot, hb.it, h); } } else hb.it.pourT = 0;
             }
           }
@@ -19102,9 +19458,10 @@ function makeVote(env) {
   async function enterVR() {
     Ambience.start();
     try {
-      const session = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'bounded-floor'] });
+      const early = window.PX_EARLY ? window.PX_EARLY.take() : null;                // (the official game asked for the session at launch and has been showing the logo in it: carry on in that one)
+      const session = early || await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'bounded-floor'] });
       renderer.xr.setReferenceSpaceType('local-floor');
-      await renderer.xr.setSession(session);
+      try { await renderer.xr.setSession(session); } catch (e2) { if (early) { try { early.end(); } catch (e3) { /* ignore */ } } throw e2; }
       return true;
     } catch (err) {
       Ambience.stop();
@@ -19308,7 +19665,7 @@ function makeVote(env) {
   try { for (let n = 0; n < 3; n++) { lightState(n); renderer.compile(scene, camera); renderer.compile(scene, menuCam); } lightState(1); } catch (e) { /* shaders then compile on the first frames instead */ }
   // upload every texture now, so none of them hitches the frame in which it first comes into view
   try { const seenT = new Set(); scene.traverse(function (o) { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; ms.forEach(function (m) { const t = m && m.map; if (t && t.image && !seenT.has(t)) { seenT.add(t); renderer.initTexture(t); } }); }); } catch (e) { /* they upload when first drawn instead */ }
-  if (window.PX_LOAD) window.PX_LOAD.mark('script');
+  if (window.PX_LOAD) { window.PX_LOAD.mark('script'); if (window.PX_EARLY && window.PX_EARLY.live()) window.PX_LOAD.warm(); }
   let last = 0, wasPresenting = null, facOff = false, qLast = { x: 0, z: 0, ok: false }, qAcc = 0, qTick = 0, qSec = 0;
   // the parts of the lobby and the hall that the shop room leaves out of its frame (and out of the mirror's): everything above the shop except the two lobby lamps, which keep lighting it
   const LOBBYSIDE = [], lobbyWas = [];
@@ -19317,7 +19674,7 @@ function makeVote(env) {
     (function walk(o) { let lit = false; o.traverse(function (q) { if (q.isLight) lit = true; }); if (!lit) LOBBYSIDE.push(o); else o.children.forEach(walk); })(g);
   });
   // test hook: only with ?debug in the address
-  try { if (/[?&]debug\b/.test(location.search)) window.__protex = { Mines: Mines, stepVR: stepVR, vel: vel, Wrist: typeof Wrist !== 'undefined' ? Wrist : null, Perm: Perm, setAb: function (a, b) { abilityT = a; abilityCool = b; }, Survivors: Survivors, Monsters: Monsters, Stalker: Stalker, Phantom: Phantom, MedkitBling: MedkitBling, StillPing: StillPing, Hunter: Hunter, Cosmetics: Cosmetics, CaneBling: CaneBling, Hall: Hall, HatBling: HatBling, Quests: Quests, Possess: Possess, Escape: Escape, Hold: Hold, AiMon: AiMon, hands: hands, stats: function () { return { flash: shyFlash, glow: abilityGlow, spd: spdM(), thr: thrM(), pun: punM(), arm: armM(), reach: reach, rageT: rageT, rageCool: rageCool, dur: rageDur(), speed: curSpeed(), grav: gravM(), rm: rageM(), cool: rageCoolT() }; }, ShySeen: ShySeen, ShyWind: ShyWind, Ambience: Ambience, ShyLook: ShyLook, shyHeadG: shyHeadG, shyBodyG: shyBodyG, SpiderLook: SpiderLook, NeckTilt: NeckTilt, spdHeadG: spdHeadG, spdBodyG: spdBodyG, applyLocalForm: applyLocalForm, abilityTick: abilityTick, Hunter: Hunter, Wendigo: Wendigo, wdgHeadG: wdgHeadG, wdgBodyG: wdgBodyG, LOBBYSIDE: LOBBYSIDE, HALLV: HALLV, HALLDOOR: HALLDOOR, makeVote: makeVote, Limp: Limp, Rage: { t: function () { return rageT; }, cool: function () { return rageCool; }, m: rageM, set: function (a, b) { rageT = a; rageCool = b; } }, renderer: renderer, FoxLook: FoxLook, MP: MP, hands: hands, rig: rig, camera: camera, scene: scene, THREE: THREE, headL: headL, Desk: Desk, DeskMode: DeskMode, Mon: Mon, Elevator: Elevator, Backrooms: Backrooms, overlay: abilityOverlay, Grab: Grab, Bots: Bots, Hold: Hold, Rag: Rag, Punch: Punch, Prefs: Prefs, Grade: Grade, fog: fog, Ambience: Ambience, Steps: Steps, Gore: Gore, Rip: Rip, Carry: Carry, Headlight: Headlight, Lamp: Lamp, synth: { thud: synthThud, thump: synthThump, shriek: synthShriek, gore: synthGore, scream: synthScream, glass: synthGlass }, VRMenu: VRMenu, Admin: Admin, FishBowl: FishBowl, ModTitle: ModTitle, pushOut: pushOut, Forest: Forest, headG: headG, Settings: Settings, LIFT: LIFT, BR_Y: BR_Y, BR_OX: BR_OX, Poolrooms: Poolrooms, goBR: function () { const E = Elevator; E.at = 'br'; E.dest = 'br'; E.state = 'idle'; E.ox = BR_OX; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'br' ? 1 : 0; rig.position.set(LIFT.back + 1.4 + BR_OX, 0, LIFT.z); vel.set(0, 0, 0); Backrooms.enter(); }, leaveBR: function () { const E = Elevator; Backrooms.leave(); E.at = 'lobby'; E.dest = 'lobby'; E.state = 'idle'; E.ox = 0; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'lobby' ? 1 : 0; rig.position.set(LIFT.back + 1.4, 0, LIFT.z); vel.set(0, 0, 0); }, solids: solids, ab: function () { return [abilityT, abilityCool]; } }; } catch (e) { /* ignore */ }
+  try { if (/[?&]debug\b/.test(location.search)) window.__protex = { Mines: Mines, stepVR: stepVR, vel: vel, Wrist: typeof Wrist !== 'undefined' ? Wrist : null, Perm: Perm, setAb: function (a, b) { abilityT = a; abilityCool = b; }, Survivors: Survivors, Monsters: Monsters, Stalker: Stalker, Phantom: Phantom, MedkitBling: MedkitBling, StillPing: StillPing, Hunter: Hunter, Cosmetics: Cosmetics, CaneBling: CaneBling, Hall: Hall, HatBling: HatBling, Quests: Quests, Possess: Possess, Escape: Escape, Hold: Hold, AiMon: AiMon, hands: hands, stats: function () { return { flash: shyFlash, glow: abilityGlow, spd: spdM(), thr: thrM(), pun: punM(), arm: armM(), reach: reach, rageT: rageT, rageCool: rageCool, dur: rageDur(), speed: curSpeed(), grav: gravM(), rm: rageM(), cool: rageCoolT() }; }, ShySeen: ShySeen, ShyWind: ShyWind, Ambience: Ambience, ShyLook: ShyLook, shyHeadG: shyHeadG, shyBodyG: shyBodyG, SpiderLook: SpiderLook, NeckTilt: NeckTilt, spdHeadG: spdHeadG, spdBodyG: spdBodyG, applyLocalForm: applyLocalForm, abilityTick: abilityTick, Hunter: Hunter, Wendigo: Wendigo, wdgHeadG: wdgHeadG, wdgBodyG: wdgBodyG, LOBBYSIDE: LOBBYSIDE, HALLV: HALLV, HALLDOOR: HALLDOOR, makeVote: makeVote, Limp: Limp, Rage: { t: function () { return rageT; }, cool: function () { return rageCool; }, m: rageM, set: function (a, b) { rageT = a; rageCool = b; } }, renderer: renderer, FoxLook: FoxLook, MP: MP, hands: hands, rig: rig, bodyG: bodyG, camera: camera, scene: scene, THREE: THREE, headL: headL, Desk: Desk, DeskMode: DeskMode, Mon: Mon, Elevator: Elevator, Backrooms: Backrooms, overlay: abilityOverlay, Grab: Grab, Bots: Bots, Hold: Hold, Rag: Rag, Punch: Punch, Prefs: Prefs, Grade: Grade, fog: fog, Ambience: Ambience, Steps: Steps, Gore: Gore, Rip: Rip, Carry: Carry, Headlight: Headlight, Lamp: Lamp, synth: { thud: synthThud, thump: synthThump, shriek: synthShriek, gore: synthGore, scream: synthScream, glass: synthGlass }, VRMenu: VRMenu, Admin: Admin, FishBowl: FishBowl, ModTitle: ModTitle, pushOut: pushOut, Forest: Forest, headG: headG, Settings: Settings, LIFT: LIFT, BR_Y: BR_Y, BR_OX: BR_OX, Poolrooms: Poolrooms, goBR: function () { const E = Elevator; E.at = 'br'; E.dest = 'br'; E.state = 'idle'; E.ox = BR_OX; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'br' ? 1 : 0; rig.position.set(LIFT.back + 1.4 + BR_OX, 0, LIFT.z); vel.set(0, 0, 0); Backrooms.enter(); }, leaveBR: function () { const E = Elevator; Backrooms.leave(); E.at = 'lobby'; E.dest = 'lobby'; E.state = 'idle'; E.ox = 0; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'lobby' ? 1 : 0; rig.position.set(LIFT.back + 1.4, 0, LIFT.z); vel.set(0, 0, 0); }, solids: solids, ab: function () { return [abilityT, abilityCool]; } }; } catch (e) { /* ignore */ }
   renderer.setAnimationLoop(function (now) {
     const dt = last ? Math.min((now - last) / 1000, 1 / 30) : 1 / 60;
     last = now;
