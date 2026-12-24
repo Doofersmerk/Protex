@@ -12334,8 +12334,8 @@ window.PX_LOAD = (function () {
     const CELL = 2, N = 136, MX = -150, MZ = -560, CAVE_H = 5, TUN_H = 3.6, TJ0 = 67;       // the grid: N x N cells of 2 m; its corner; ceiling height; the entrance tunnel runs along rows 67 and 68
     const DX = -162, DZ = -423;                                                                // lobby (x, z) -> Mines (x + DX, z + DZ): the stub tunnel in the lobby and the tunnel here match
     const STUB = { x0: 14, x1: 22.4, z0: -3, z1: 1, h: TUN_H, trig: 18.5 };                    // the short tunnel outside the lobby's east wall
-    const HALL = { i0: 11, i1: 16, j0: 65, j1: 70 };                                           // the shop hall (cells, inclusive): 6 x 6 cells of 2 m, a quarter of the floor it had (it was 12 x 12 cells)
-    const HX0 = MX + HALL.i0 * CELL, HX1 = MX + (HALL.i1 + 1) * CELL, HZ0 = MZ + HALL.j0 * CELL, HZ1 = MZ + (HALL.j1 + 1) * CELL;      // the hall in metres: x -128 .. -116, z -430 .. -418
+    const HALL = { i0: 11, i1: 14, j0: 66, j1: 69 };                                           // the shop hall (cells, inclusive): 4 x 4 cells of 2 m, just big enough for the shredder, the terminal and the tool wall (it was 12 x 12 cells, then 6 x 6)
+    const HX0 = MX + HALL.i0 * CELL, HX1 = MX + (HALL.i1 + 1) * CELL, HZ0 = MZ + HALL.j0 * CELL, HZ1 = MZ + (HALL.j1 + 1) * CELL;      // the hall in metres: x -128 .. -120, z -428 .. -420
     const TZ0 = MZ + TJ0 * CELL, TZ1 = MZ + (TJ0 + 2) * CELL, TZC = (TZ0 + TZ1) / 2;           // the tunnel's z range (-426 .. -422) and its middle
     const TUN_LEN = HALL.i0;                                                                   // the tunnel is 11 cells (22 m) long, from the west end of the grid to the hall
     const DZ_LVL = 0.035;                                                                      // the cave's own light level (the headlight adds to it)
@@ -12601,14 +12601,14 @@ window.PX_LOAD = (function () {
       if (e.i < 6 || e.j < 6 || e.i > N - 6 || e.j > N - 6) continue;
       tunnel({ i: p.i, j: p.j }, e, 130 + k * 2.3, false); disc(e.i, e.j, 2 + R() * 1.6, 0.7, 200 + k);
     }
-    // the hall's and the tunnel's walls stay whole: nothing is dug against them except the way out of the hall (east side, rows 66 to 69)
+    // the hall's and the tunnel's walls stay whole: nothing is dug against them except the way out of the hall (east side, rows 67 and 68, like the way in)
     for (let j = HALL.j0 - 1; j <= HALL.j1 + 1; j++) for (let i = HALL.i0 - 1; i <= HALL.i1 + 1; i++) {
       if (i >= HALL.i0 && i <= HALL.i1 && j >= HALL.j0 && j <= HALL.j1) continue;
-      if ((i < HALL.i0 && j >= TJ0 && j <= TJ0 + 1) || (i === HALL.i1 + 1 && j >= 66 && j <= 69)) continue;
+      if ((i < HALL.i0 && j >= TJ0 && j <= TJ0 + 1) || (i === HALL.i1 + 1 && j >= TJ0 && j <= TJ0 + 1)) continue;
       open[j * N + i] = 0;
     }
     for (let i = 0; i < HALL.i0; i++) { open[(TJ0 - 1) * N + i] = 0; open[(TJ0 + 2) * N + i] = 0; }
-    for (let j = 66; j <= 69; j++) for (let i = HALL.i1 + 1; i <= 21; i++) open[j * N + i] = 1;                 // (the hall is smaller now: a straight way, 8 m wide, runs from its east side to the first chamber)
+    for (let j = TJ0; j <= TJ0 + 1; j++) for (let i = HALL.i1 + 1; i <= 21; i++) open[j * N + i] = 1;           // (the hall is smaller now: a straight way, 4 m wide like the way in, runs from its east side to the first chamber)
     {                                                                                           // keep only what can be walked to from the hall
       const seen = new Uint8Array(N * N), q = [HALL.j0 * N + HALL.i0]; seen[q[0]] = 1;
       for (let h = 0; h < q.length; h++) {
@@ -12671,7 +12671,7 @@ window.PX_LOAD = (function () {
           if (fi < 6 || fj < 6 || fi >= NF - 6 || fj >= NF - 6) continue;
           const nz = 0.22 * (2 * vn(x * 0.21 + 3, z * 0.21 + 11) - 1) + 0.12 * (2 * vn(x * 0.55 + 7, z * 0.55 + 2) - 1);
           let v = a[f] + nz > 0.5;
-          if (x >= HX1 && x < MX + 22 * CELL && z > MZ + 66 * CELL && z < MZ + 70 * CELL) v = true;                 // (the way out of the hall stays the full eight metres wide: the blur would pinch it)
+          if (x >= HX1 && x < MX + 22 * CELL && z > TZ0 && z < TZ1) v = true;                                       // (the way out of the hall stays the full four metres wide: the blur would pinch it)
           if (v && Math.min(dRectH(x, z), dRectT(x, z)) < 1.2 && !open[(fj >> 2) * N + (fi >> 2)]) v = false;   // (nothing grows against the hall's walls)
           mask[f] = v ? 1 : 0;
         }
@@ -13062,7 +13062,7 @@ window.PX_LOAD = (function () {
 
     /* ---- the light: a light level over the whole cave, one pixel per half metre (the Backrooms' dark-zone shader reads it) ---- */
     const lights = [];                                                                           // {x, z, r}: pools of light (the hall's lamps, the tunnel's)
-    for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) lights.push({ x: HX0 + 3 + a * 6, z: HZ0 + 3 + b * 6, r: 8 });
+    for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) lights.push({ x: HX0 + 2 + a * 4, z: HZ0 + 2 + b * 4, r: 7 });
     lights.push({ x: MX + 3, z: TZC, r: 7 }, { x: MX + 10, z: TZC, r: 7 });
     function levelAt(x, z) {
       let k = DZ_LVL;
@@ -13158,10 +13158,10 @@ window.PX_LOAD = (function () {
         { n: 'STEEL', price: 120, cap: 30, c: [0.62, 0.67, 0.74], tr: [0.32, 0.35, 0.41], sz: [0.34, 0.41, 0.16] },
         { n: 'TITANIUM', price: 300, cap: 75, c: [0.38, 0.45, 0.55], tr: [0.95, 0.78, 0.3], sz: [0.38, 0.46, 0.18] }
       ];
-      const SWING = 1.6, ROCKS = 25, PAD = { x: (HX0 + HX1) / 2, z: (HZ0 + HZ1) / 2, r: 0.62 }, WALL_Z = HZ1 - 0.2, RACK_Z = WALL_Z, RACK_X = [HX0 + 2.8, HX0 + 2.05, HX0 + 1.3], RACK_Y = 1.0;
+      const SWING = 1.6, ROCKS = 25, PAD = { x: (HX0 + HX1) / 2, z: (HZ0 + HZ1) / 2, r: 0.62 }, WALL_Z = HZ1 - 0.2, RACK_Z = WALL_Z, RACK_X = [HX0 + 3.5, HX0 + 2.75, HX0 + 2.0], RACK_Y = 1.0;
       const PICK_AT = new V3(0.012, 0.1, -0.03), ORE_AT = new V3(0, 0.07, -0.05);
       const PICK_Q = new Q().setFromAxisAngle(new V3(0, 1, 0), -Math.PI / 2);                          // a pickaxe in a paw is turned 90 degrees to the right about its shaft: the tips of its head point forward and back
-      const BAG_X = [HX0 + 5.34, HX0 + 4.62, HX0 + 3.9], BAG_Z = WALL_Z, BAG_PEG = 1.38;               // the tool wall (south wall): pickaxes rest on pegs, bags hang from hooks; there are no pedestals
+      const BAG_X = [HX0 + 6.04, HX0 + 5.32, HX0 + 4.6], BAG_Z = WALL_Z, BAG_PEG = 1.38;               // the tool wall (south wall): pickaxes rest on pegs, bags hang from hooks; there are no pedestals
       const BAG_AT = new V3(0, -0.12, -0.05);                                                         // a bag is held by the handle on top: where it hangs from the paw, in the paw's own frame
       const BAG_BACK = new V3(0, -0.2, 0.24);                                                         // where the worn bag sits, in the body's frame (z is behind you)
       const TAKE_R = 0.34, WEAR_R = 0.46, STORE_R = 0.38, MOUTH_R = 0.26;                              // how close a paw has to be to the bag on your back to take it, to put a bag on, to drop an ore in; and to a held bag's mouth
@@ -13326,7 +13326,7 @@ window.PX_LOAD = (function () {
 
       /* ---- the tool wall (pickaxes on pegs, bags on hooks; buying is at the terminal) and the ore shredder (it buys the ores) ---- */
       const rack = [], bagRack = [];
-      const SH = { x: (HX0 + HX1) / 2 - 0.2, z: HZ0 + 0.95, run: 0, t: 0, ang: 0, n: 0, chuteT: 0, rumT: 0, rot: [null, null], body: null, lamp: null, halo: null, HY0: 0.8, HY1: 1.2 };      // the shredder: its middle on the floor (it stands against the north wall, its chute toward the room); run is how fast the cutters turn, t how long it keeps running
+      const SH = { x: HX0 + 4.5, z: HZ0 + 0.95, run: 0, t: 0, ang: 0, n: 0, chuteT: 0, rumT: 0, rot: [null, null], body: null, lamp: null, halo: null, HY0: 0.8, HY1: 1.2 };      // the shredder: its middle on the floor (it stands against the north wall, its chute toward the room); run is how fast the cutters turn, t how long it keeps running
       const spk = [], spkGeo = new THREE.OctahedronGeometry(0.014, 0), spkMat = new THREE.MeshBasicMaterial({ color: 0xffb040 }); spkMat.onBeforeCompile = function () { /* glowing: not darkened */ };
       for (let i = 0; i < 40; i++) { const m = new THREE.Mesh(spkGeo, spkMat); m.visible = false; root.add(m); spk.push({ m: m, v: new V3(), t: 0 }); }
       let spkI = 0;
@@ -13336,8 +13336,8 @@ window.PX_LOAD = (function () {
       {
         const wm = function (w, h) { return new THREE.MeshBasicMaterial({ map: plankClone(w, h), color: 0xe0cdb0 }); };
         // the wall: a board of planks on the south wall, pegs for the pickaxes (their heads rest on two pegs), hooks for the bags
-        const board = new THREE.Mesh(new THREE.BoxGeometry(5.1, 1.3, 0.08), new THREE.MeshBasicMaterial({ map: plankClone(5.1, 1.3), color: 0x8c7a62 })); board.position.set(HX0 + 3.3, 1.0, HZ1 - 0.04); root.add(board);
-        [0.355, 1.645].forEach(function (y) { const tr = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.08, 0.12), wm(5.2, 0.08)); tr.position.set(HX0 + 3.3, y, HZ1 - 0.06); root.add(tr); });
+        const board = new THREE.Mesh(new THREE.BoxGeometry(5.1, 1.3, 0.08), new THREE.MeshBasicMaterial({ map: plankClone(5.1, 1.3), color: 0x8c7a62 })); board.position.set(HX0 + 4.0, 1.0, HZ1 - 0.07); root.add(board);
+        [0.355, 1.645].forEach(function (y) { const tr = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.08, 0.12), wm(5.2, 0.08)); tr.position.set(HX0 + 4.0, y, HZ1 - 0.09); root.add(tr); });
         const pegM = new THREE.MeshBasicMaterial({ color: 0x2c2f33 }), pegG = new THREE.CylinderGeometry(0.014, 0.014, 0.2, 6); pegG.rotateX(Math.PI / 2);
         const peg = function (x, y) { const m = new THREE.Mesh(pegG, pegM); m.position.set(x, y, HZ1 - 0.1); root.add(m); };
         RACK_X.forEach(function (x, i) {
@@ -13472,7 +13472,7 @@ window.PX_LOAD = (function () {
       }
 
       /* ---- the shop terminal: the same green screen as the one in the lobby shop, but its own, for buying pickaxes and bags (two tabs) ---- */
-      const TERM_W = 1.6, TERM_H = 1.6 * 305 / 512, TERM_X = HX0 + 0.095, TERM_Y = 1.1, TERM_Z = HZ1 - 2.0;                // on the hall's west wall, just south of the way in
+      const TERM_W = 1.6, TERM_H = 1.6 * 305 / 512, TERM_X = HX0 + 2.15, TERM_Y = 1.1, TERM_Z = HZ0 + 0.2;                // on the hall's north wall, west of the shredder: 1.3 m in from the corner and 0.2 m off the wall (the hall's corners are rounded off and the walls are not quite flat: a screen against the wall or in a corner sank into it)
       const termT = makeTex(1024, 610, function () {}, { dynamic: true });
       const term = { tab: 0, regions: [], flash: '', flashAt: -1e9, msg: '', msgAt: -1e9, sig: '', mesh: null, inv: new THREE.Matrix4(), lock: [false, false] };
       function termDraw() {
@@ -13517,19 +13517,19 @@ window.PX_LOAD = (function () {
           else {
             save.cash -= price; if (isP) save.picks[i] = true; else save.bags[i] = { o: ORES.map(function () { return 0; }) };
             hudDirty = true; persist(); (isP ? rack : bagRack)[i].sig = ''; sound(0.4);
-            popup(TERM_X + 0.35, TERM_Y + TERM_H * 0.5 + 0.2, TERM_Z, '-$' + price, '#ffd060');
+            popup(TERM_X + 0.35, TERM_Y + TERM_H * 0.5 + 0.2, TERM_Z + 0.35, '-$' + price, '#ffd060');
           }
         }
         term.flash = id; term.flashAt = performance.now(); term.sig = '';
       };
       {
         const bz = new THREE.MeshBasicMaterial({ color: 0x14181a }), lg = new THREE.MeshBasicMaterial({ color: 0x2a2f33 });
-        const bezel = new THREE.Mesh(new THREE.BoxGeometry(0.08, TERM_H + 0.16, TERM_W + 0.16), bz); bezel.position.set(HX0 + 0.04, TERM_Y, TERM_Z); root.add(bezel);
-        const ledge = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.04, TERM_W + 0.3), lg); ledge.position.set(HX0 + 0.06, TERM_Y - TERM_H / 2 - 0.1, TERM_Z); root.add(ledge);
+        const bezel = new THREE.Mesh(new THREE.BoxGeometry(TERM_W + 0.16, TERM_H + 0.16, 0.1), bz); bezel.position.set(TERM_X, TERM_Y, TERM_Z - 0.06); root.add(bezel);
+        const ledge = new THREE.Mesh(new THREE.BoxGeometry(TERM_W + 0.3, 0.04, 0.14), lg); ledge.position.set(TERM_X, TERM_Y - TERM_H / 2 - 0.1, TERM_Z - 0.03); root.add(ledge);
         const mat = new THREE.MeshBasicMaterial({ map: termT.tex }); mat.onBeforeCompile = function () { /* a lit screen: not darkened */ };
-        term.mesh = new THREE.Mesh(new THREE.PlaneGeometry(TERM_W, TERM_H), mat); term.mesh.position.set(TERM_X, TERM_Y, TERM_Z); term.mesh.rotation.y = Math.PI / 2; root.add(term.mesh);
+        term.mesh = new THREE.Mesh(new THREE.PlaneGeometry(TERM_W, TERM_H), mat); term.mesh.position.set(TERM_X, TERM_Y, TERM_Z); root.add(term.mesh);
         term.mesh.updateMatrix(); term.inv.copy(term.mesh.matrix).invert();
-        const ps = spriteOf(labelCanvas('SHOP', 'pickaxes and bags', '#9dffb8'), 0.9, 0.36); ps.position.set(HX0 + 0.3, TERM_Y + TERM_H / 2 + 0.38, TERM_Z); root.add(ps);
+        const ps = spriteOf(labelCanvas('SHOP', 'pickaxes and bags', '#9dffb8'), 0.9, 0.36); ps.position.set(TERM_X, TERM_Y + TERM_H / 2 + 0.38, TERM_Z + 0.3); root.add(ps);
         termDraw();
       }
       const tipT = new V3(), locT = new V3();
