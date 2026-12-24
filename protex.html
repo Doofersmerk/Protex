@@ -833,16 +833,19 @@ window.PX_LOAD = (function () {
   const Lamp = {
     on: { value: 0 },                                    // the headlight, 0 (off) to 1 (on), eased
     dzOn: { value: 0 },                                  // 1 while you are in the Backrooms
+    pl: { value: [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()] },   // the Mines: the head lamps of the other players (x, y, z, 1 = lit): a lit pool round each, so they can be seen in the dark
     dzMap: { value: null },                              // the maze's light level (1 = lit, small = dark), one texel every half metre
     dzBox: { value: new THREE.Vector4(0, 0, 1, 1) }      // where that texture lies: x0, z0, 1 / width, 1 / depth
   };
   const LAMP_VERT = '#ifdef USE_INSTANCING\n  vHLw = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;\n#else\n  vHLw = (modelMatrix * vec4(transformed, 1.0)).xyz;\n#endif\n  vHLv = mvPosition.xyz;';
-  const LAMP_DECL = 'uniform float uHLon;\nuniform float uDzOn;\nuniform sampler2D uDzMap;\nuniform vec4 uDzBox;\nvarying vec3 vHLw;\nvarying vec3 vHLv;\n';
+  const LAMP_DECL = 'uniform vec4 uPL[4];\nuniform float uHLon;\nuniform float uDzOn;\nuniform sampler2D uDzMap;\nuniform vec4 uDzBox;\nvarying vec3 vHLw;\nvarying vec3 vHLv;\n';
   const LAMP_GLSL = 'float hlK = 1.0;\n' +
     'if (uDzOn > 0.5) {\n' +
     '  vec2 hlUv = (vHLw.xz - uDzBox.xy) * uDzBox.zw;\n' +
     '  float hlIn = step(0.0, hlUv.x) * step(hlUv.x, 1.0) * step(0.0, hlUv.y) * step(hlUv.y, 1.0);\n' +
     '  hlK = mix(1.0, texture2D(uDzMap, clamp(hlUv, 0.0, 1.0)).r, hlIn);\n' +
+    '  for (int pi = 0; pi < 4; pi++) hlK += uPL[pi].w * (1.0 - smoothstep(1.5, 9.0, distance(vHLw, uPL[pi].xyz))) * 0.85;\n' +
+    '  hlK = min(hlK, 1.0);\n' +
     '}\n' +
     'float hlB = 0.0;\n' +
     'if (uHLon > 0.001) {\n' +
@@ -870,7 +873,7 @@ window.PX_LOAD = (function () {
         const v = shader.vertexShader;
         if (v && v.indexOf('#include <project_vertex>') >= 0 && v.indexOf('void main() {') >= 0 && v.indexOf('vHLw') < 0) {
           shader.uniforms.uHLon = Lamp.on;
-          shader.uniforms.uDzOn = Lamp.dzOn; shader.uniforms.uDzMap = Lamp.dzMap; shader.uniforms.uDzBox = Lamp.dzBox;
+          shader.uniforms.uPL = Lamp.pl; shader.uniforms.uDzOn = Lamp.dzOn; shader.uniforms.uDzMap = Lamp.dzMap; shader.uniforms.uDzBox = Lamp.dzBox;
           shader.vertexShader = v.replace('void main() {', 'varying vec3 vHLw;\nvarying vec3 vHLv;\nvoid main() {').replace('#include <project_vertex>', '#include <project_vertex>\n' + LAMP_VERT);
           shader.fragmentShader = shader.fragmentShader.replace('void main() {', LAMP_DECL + 'void main() {').replace('#include <fog_fragment>', '#include <fog_fragment>\n' + LAMP_GLSL);
         }
@@ -2059,7 +2062,11 @@ window.PX_LOAD = (function () {
           const bar = new THREE.Mesh(new THREE.BoxGeometry(F.ns ? 3.9 : 0.2, 0.14, F.ns ? 0.2 : 3.9), new THREE.MeshLambertMaterial({ color: 0x2a2f32 }));        // the heavy bottom bar and its pull handle go up with the slats
           bar.position.set(F.n.x * 0.13, 0.09 - s.h, F.n.z * 0.13); slatG.add(bar);
           const hb = new THREE.Mesh(new THREE.BoxGeometry(F.ns ? 0.5 : 0.05, 0.05, F.ns ? 0.05 : 0.5), new THREE.MeshLambertMaterial({ color: 0xb0b5b8 }));
-          hb.position.set(F.n.x * 0.235, 0.5 - s.h, F.n.z * 0.235); slatG.add(hb);
+          hb.position.set(F.n.x * 0.2, 0.6 - s.h, F.n.z * 0.2); slatG.add(hb);                                                // (in front of the middle of a slat, held off it by two brackets that reach the slats: it used to hang in the air)
+          [-1, 1].forEach(function (sd) {
+            const br = new THREE.Mesh(new THREE.BoxGeometry(F.ns ? 0.04 : 0.1, 0.05, F.ns ? 0.1 : 0.04), new THREE.MeshLambertMaterial({ color: 0x8a9094 }));
+            br.position.set(F.ns ? sd * 0.19 : F.n.x * 0.16, 0.6 - s.h, F.ns ? F.n.z * 0.16 : sd * 0.19); slatG.add(br);
+          });
           MINEDOOR = { p: 0, grp: slatG, solid: doorSolid, h: s.h, x0: doorSolid.x0, x1: doorSolid.x1, z0: doorSolid.z0, z1: doorSolid.z1,
             set: function (p) { slatG.scale.y = Math.max(0.03, 1 - 0.97 * p); setSolid(doorSolid, MINEDOOR.x0, s.h * 0.97 * p, MINEDOOR.z0, MINEDOOR.x1, s.h, MINEDOOR.z1); } };
           wallSign(F, 0, 3.84, 0.05, 1.92, 0.48, plateTex('MINES', 'ORES  \u00B7  PICKAXES  \u00B7  BAGS'));
@@ -9349,6 +9356,7 @@ window.PX_LOAD = (function () {
         // AI foxes (the Backrooms test bots) are drawn with the same avatar and pose code
         addBot: function (info) { return build(info); },
         poseBot: function (av, s, t) { pose(av, s, t); },
+        heads: function (fn) { map.forEach(function (e) { if (e.av.g.visible && !e.av.mon) fn(e.av.head.position); }); },   // (the heads of the players drawn now, as world points)
         // our own paw twists the neck of the fox we hold (tw in radians) or has snapped it: told to this screen at once (the pose that tells the others takes a round trip)
         neck: function (id, tw, snap) { const e = map.get(id); if (e) neckSet(e.av, tw, snap, performance.now() / 1000, true); },
         neckBot: function (av, tw, snap, dead) { av.snapBot = true; const nn = performance.now() / 1000; if (dead) { if (!av.snap) av.snapDir = (av.nkT || 0) < 0 ? -1 : 1; av.snap = true; av.snapAt = nn; } else { av.snap = false; if (tw !== null) { av.nkT = tw; av.nkSeen = nn; } } },
@@ -12872,7 +12880,7 @@ window.PX_LOAD = (function () {
         const key = a * 512 + b; let i = C.vf.get(key); if (i !== undefined) return i;
         const x = MX + a * 2, z = MZ + b * 2, jk = ss(0.5, 5, Math.min(dRectH(x, z), dRectT(x, z)));
         const xx = x + (hs(a * 7.3 + b * 3.1 + 1) - 0.5) * 0.5 * jk, zz = z + (hs(a * 2.9 + b * 8.7 + 2) - 0.5) * 0.5 * jk;
-        const y = samp(cei, xx, zz) + (hs(a * 5.3 + b * 9.1 + 3) - 0.5) * 0.36 * jk;
+        const y = dRectH(x, z) <= 0 ? CAVE_H : (dRectT(x, z) <= 0 ? TUN_H : samp(cei, xx, zz) + (hs(a * 5.3 + b * 9.1 + 3) - 0.5) * 0.36 * jk);      // (over the hall and the tunnel exactly their own height: the field is blended with the lower cave round their edge, so a vertex on the hall's edge came out under the wooden ceiling and the rock showed through it)
         const k = (0.78 + 0.34 * vn(x * 0.17 + 1, z * 0.17 + 7)) * (0.55 + 0.45 * ss(0, 4, lsd[b * LS + a]));
         i = pushV(C, xx, y, zz, 0.46 * k, 0.43 * k, 0.4 * k, 0, -1, 0, 1);
         C.vf.set('c' + key, i); return i;
@@ -13158,8 +13166,8 @@ window.PX_LOAD = (function () {
         { n: 'STEEL', price: 120, cap: 30, c: [0.62, 0.67, 0.74], tr: [0.32, 0.35, 0.41], sz: [0.34, 0.41, 0.16] },
         { n: 'TITANIUM', price: 300, cap: 75, c: [0.38, 0.45, 0.55], tr: [0.95, 0.78, 0.3], sz: [0.38, 0.46, 0.18] }
       ];
-      const SWING = 1.6, ROCKS = 25, PAD = { x: (HX0 + HX1) / 2, z: (HZ0 + HZ1) / 2, r: 0.62 }, WALL_Z = HZ1 - 0.2, RACK_Z = WALL_Z, RACK_X = [HX0 + 3.5, HX0 + 2.75, HX0 + 2.0], RACK_Y = 1.0;
-      const PICK_AT = new V3(0.012, 0.1, -0.03), ORE_AT = new V3(0, 0.07, -0.05);
+      const SWING = 1.6, ROCKS = 35, PAD = { x: (HX0 + HX1) / 2, z: (HZ0 + HZ1) / 2, r: 0.62 }, WALL_Z = HZ1 - 0.2, RACK_Z = WALL_Z, RACK_X = [HX0 + 3.5, HX0 + 2.75, HX0 + 2.0], RACK_Y = 1.0;
+      const PICK_AT = new V3(0.012, 0.1, -0.03), GRAB_AT = new V3(0, 0.07, -0.05), ORE_AT = new V3(0.075, 0, -0.04);   // GRAB_AT: where the paw takes things from (the same for ore, pickaxe and bag). ORE_AT: where a held ore sits (in the cup of the curled fingers, in front of the palm: the paw's palm faces +x and its fingers point along -z)
       const PICK_Q = new Q().setFromAxisAngle(new V3(0, 1, 0), -Math.PI / 2);                          // a pickaxe in a paw is turned 90 degrees to the right about its shaft: the tips of its head point forward and back
       const BAG_X = [HX0 + 6.04, HX0 + 5.32, HX0 + 4.6], BAG_Z = WALL_Z, BAG_PEG = 1.38;               // the tool wall (south wall): pickaxes rest on pegs, bags hang from hooks; there are no pedestals
       const BAG_AT = new V3(0, -0.12, -0.05);                                                         // a bag is held by the handle on top: where it hangs from the paw, in the paw's own frame
@@ -13211,12 +13219,15 @@ window.PX_LOAD = (function () {
       function look(m, held) { m.traverse(function (o) { if (o.isMesh && o.userData.look !== 0) o.material = (held || o.userData.glow) ? matH : matG; }); }
 
       /* ---- the ores ---- */
+      const ORE_K = 1.2, oreR = [];
       const oreGeo = ORES.map(function (o, i) {
         let g;
         if (o.s === 1) { g = new THREE.OctahedronGeometry(0.06, 0); g.scale(0.9, 1.3, 0.9); }
         else if (o.s === 2) { g = new THREE.TorusGeometry(0.05, 0.02, 5, 9); }
         else if (o.s === 3) g = new THREE.IcosahedronGeometry(0.065, 0);
         else { g = new THREE.DodecahedronGeometry(0.058 + 0.004 * (i % 3), 0); g.scale(1.15, 0.8, 1); }
+        g.scale(ORE_K, ORE_K, ORE_K);                                                          // every ore is 20% bigger than it was
+        g.computeBoundingSphere(); oreR[i] = Math.max(0.05, g.boundingSphere.radius * 0.8);     // (how far its middle stays above the floor: its own size, so a big nugget does not sink into the ground)
         return shade(g, o.c, 0.1);
       });
       const ores = [];                                                                           // { m, t, v, rest, still, age, held: slot or -1 }
@@ -13713,13 +13724,16 @@ window.PX_LOAD = (function () {
 
       /* ---- the physics of loose things: gravity, the ground, the walls, a little bounce ---- */
       function fall(obj, v, r, dt, flat) {
-        v.y -= 9.8 * dt; const p = obj.position; p.addScaledVector(v, dt);
+        const p = obj.position, n = Math.max(1, Math.min(8, Math.ceil(v.length() * dt / Math.max(0.03, r * 0.6)))), h = dt / n;       // (a fast one is moved in small steps, so it cannot jump through the floor)
         let g = false;
-        if (fieldFix(p.x, p.y, p.z, r)) {
-          const nx = FX.x - p.x, ny = FX.y - p.y, nz = FX.z - p.z, l = Math.hypot(nx, ny, nz) || 1, ux = nx / l, uy = ny / l, uz = nz / l, vn = v.x * ux + v.y * uy + v.z * uz;
-          if (vn < 0) { const e = vn < -1.5 ? 0.28 : 0.05; v.x -= (1 + e) * vn * ux; v.y -= (1 + e) * vn * uy; v.z -= (1 + e) * vn * uz; }
-          if (uy > 0.5) { v.x *= 0.82; v.z *= 0.82; g = true; }
-          p.set(FX.x, FX.y, FX.z);
+        for (let k = 0; k < n; k++) {
+          v.y -= 9.8 * h; p.addScaledVector(v, h);
+          if (fieldFix(p.x, p.y, p.z, r)) {
+            const nx = FX.x - p.x, ny = FX.y - p.y, nz = FX.z - p.z, l = Math.hypot(nx, ny, nz) || 1, ux = nx / l, uy = ny / l, uz = nz / l, vn = v.x * ux + v.y * uy + v.z * uz;
+            if (vn < 0) { const e = vn < -1.5 ? 0.28 : 0.05; v.x -= (1 + e) * vn * ux; v.y -= (1 + e) * vn * uy; v.z -= (1 + e) * vn * uz; }
+            if (uy > 0.5) { v.x *= Math.pow(0.82, 1 / n); v.z *= Math.pow(0.82, 1 / n); g = true; }
+            p.set(FX.x, FX.y, FX.z);
+          }
         }
         return g;
       }
@@ -13730,7 +13744,7 @@ window.PX_LOAD = (function () {
         saved: function () { return JSON.parse(JSON.stringify(save)); }, mouth: function (slot) { const c = held[slot], h = handOf(slot); return c && c.kind === 'bag' && h ? mouthOf(c.it, h, new V3()) : null; },
         giveBag: function (slot, tier) { if (held[slot]) letGo(slot); if (!save.bags[tier]) save.bags[tier] = { o: ORES.map(function () { return 0; }) }; hudDirty = true; persist(); const it = bagItem(tier, false); look(it.g, false); return take(slot, 'bag', it); },
         fillBag: function (tier, t, n) { if (!save.bags[tier]) save.bags[tier] = { o: ORES.map(function () { return 0; }) }; const b = save.bags[tier]; n = Math.min(n, BAGS[tier].cap - bagN(tier)); b.o[t] += n; hudDirty = true; persist(); return n; },
-        ORES: ORES, PICKS: PICKS, rocks: rocks, ores: ores, picks: picks, rack: rack, PAD: PAD, SH: SH, spk: spk, shredZone: shredZone, held: held,
+        ORES: ORES, ORE_AT: ORE_AT, ROCKS: ROCKS, PICKS: PICKS, rocks: rocks, ores: ores, picks: picks, rack: rack, PAD: PAD, SH: SH, spk: spk, shredZone: shredZone, held: held,
         cash: function () { return save.cash; }, owned: function () { return save.picks.slice(); },
         setCash: function (n) { save.cash = Math.max(0, Math.floor(n)); hudDirty = true; persist(); },
         addCash: function (n) { save.cash = Math.max(0, save.cash + Math.floor(n)); hudDirty = true; persist(); },
@@ -13770,7 +13784,7 @@ window.PX_LOAD = (function () {
           for (let i = 0; i < pops.length; i++) { const p = pops[i]; if (p.t <= 0) continue; p.t -= dt; p.s.position.y += dt * 0.5; if (p.t <= 0) p.s.visible = false; }
           for (let i = ores.length - 1; i >= 0; i--) {
             const o = ores[i];
-            if (o.held >= 0) { const hh = handOf(o.held); if (hh && o.lab) { tw.copy(ORE_AT).applyQuaternion(hh.mesh.quaternion).add(hh.mesh.position).add(rig.position); o.lab.position.set(tw.x, tw.y + 0.17, tw.z); } continue; }
+            if (o.held >= 0) { const hh = handOf(o.held); if (hh && o.lab) { tw.copy(ORE_AT).multiply(hh.mesh.scale).applyQuaternion(hh.mesh.quaternion).add(hh.mesh.position).add(rig.position); o.lab.position.set(tw.x, tw.y + 0.2, tw.z); } continue; }
             if (o.sh >= 0) {                                                                       // being swallowed: down the funnel to the cutters, getting smaller
               o.sh += dt / 0.32; const k = Math.min(1, o.sh), e = k * k;
               o.m.position.set(o.s0.x + (SH.x - o.s0.x) * e, o.s0.y + (0.85 - o.s0.y) * e, o.s0.z + (SH.z - o.s0.z) * e); o.m.rotation.x += dt * 12; o.m.rotation.z += dt * 9; o.m.scale.setScalar(1 - 0.55 * k);
@@ -13778,7 +13792,7 @@ window.PX_LOAD = (function () {
               continue;
             }
             o.age += dt;
-            if (!o.rest) { const g = fall(o.m, o.v, 0.05, dt); o.m.rotation.x += o.v.z * dt * 3; o.m.rotation.z -= o.v.x * dt * 3; if (g && o.v.lengthSq() < 0.05) { o.still += dt; if (o.still > 0.35) { o.rest = true; o.v.set(0, 0, 0); } } else o.still = 0; }
+            if (!o.rest) { const g = fall(o.m, o.v, oreR[o.t], dt); o.m.rotation.x += o.v.z * dt * 3; o.m.rotation.z -= o.v.x * dt * 3; if (g && o.v.lengthSq() < 0.05) { o.still += dt; if (o.still > 0.35) { o.rest = true; o.v.set(0, 0, 0); } } else o.still = 0; }
             const pp = o.m.position;
             if (shredZone(pp)) { shredFeed(o); continue; }                                          // in the hopper: sold
             if (o.age > 400) dropOre(o);
@@ -13817,7 +13831,7 @@ window.PX_LOAD = (function () {
             else {
               gripT[slot] += dt;
               if (!held[slot] && gripT[slot] < 0.5 && h.mesh.visible && !Hold.active && !Rag.state && !Carry.has(slot) && !CaneBling.has(slot) && !(Grab.holding() && Grab.hand() === slot)) {
-                const pw = hpos[slot].clone().add(tv.copy(ORE_AT).applyQuaternion(h.mesh.quaternion)), g = nearestGrab(slot, pw);
+                const pw = hpos[slot].clone().add(tv.copy(GRAB_AT).applyQuaternion(h.mesh.quaternion)), g = nearestGrab(slot, pw);
                 if (g) { if (g.kind === 'pick') { if (!grabPick(slot, g.it)) gripT[slot] = 9; } else if (g.kind === 'bag') { if (!grabBag(slot, g.it)) gripT[slot] = 9; } else take(slot, 'ore', g.it); }
               }
             }
@@ -13874,6 +13888,9 @@ window.PX_LOAD = (function () {
         }
         if (inM) for (let i = 0; i < chunkList.length; i++) { const C = chunkList[i], ddx = C.cx - hx, ddz = C.cz - hz; C.mesh.visible = ddx * ddx + ddz * ddz < 3600; }       // (the far ones are fog anyway)
         if (inM) Dig.update(t, dt);
+        { const pl = Lamp.pl.value; let n = 0;                                                       // the other players' head lamps (the four nearest)
+          if (inM && MP.Avatars.heads) { const cand = []; MP.Avatars.heads(function (p) { cand.push({ x: p.x, y: p.y + 0.1, z: p.z, d: (p.x - hx) * (p.x - hx) + (p.z - hz) * (p.z - hz) }); }); cand.sort(function (a, b) { return a.d - b.d; }); for (; n < 4 && n < cand.length; n++) pl[n].set(cand[n].x, cand[n].y, cand[n].z, 1); }
+          for (; n < 4; n++) pl[n].set(0, 0, 0, 0); }
         if (inM) {                                                                                  // a net: out of the cave or under the floor: back to the hall
           const px = rig.position.x, pz = rig.position.z, py = rig.position.y + floorY;
           if (px < MX - 1 || px > MX + N * CELL + 1 || pz < MZ - 1 || pz > MZ + N * CELL + 1 || py < -3 || py > 12 || sdfAt(hx, hz) < -0.6) {
@@ -15650,7 +15667,7 @@ window.PX_LOAD = (function () {
       return true;
     }
     function sync() {
-      const want = Cosmetics.shown('cane') && !Mon.mon;
+      const want = Cosmetics.shown('cane') && !Mon.mon && !Mines.active();      // (not in the Mines: a backpack goes on the back there)
       if (want && !cane) { cane = Cosmetics.makeCane(); bodyG.add(cane); place(cane, false); slot = -1; tw = null; }
       else if (!want && cane) { if (cane.parent) cane.parent.remove(cane); cane = null; slot = -1; tw = null; }
     }
