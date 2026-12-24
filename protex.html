@@ -13158,10 +13158,10 @@ window.PX_LOAD = (function () {
         { n: 'STEEL', price: 120, cap: 30, c: [0.62, 0.67, 0.74], tr: [0.32, 0.35, 0.41], sz: [0.34, 0.41, 0.16] },
         { n: 'TITANIUM', price: 300, cap: 75, c: [0.38, 0.45, 0.55], tr: [0.95, 0.78, 0.3], sz: [0.38, 0.46, 0.18] }
       ];
-      const SWING = 1.6, ROCKS = 25, PAD = { x: (HX0 + HX1) / 2, z: (HZ0 + HZ1) / 2, r: 0.62 }, RACK_Z = HZ0 + 1.3, RACK_X = [HX0 + 3, HX0 + 6, HX0 + 9];
+      const SWING = 1.6, ROCKS = 25, PAD = { x: (HX0 + HX1) / 2, z: (HZ0 + HZ1) / 2, r: 0.62 }, WALL_Z = HZ1 - 0.2, RACK_Z = WALL_Z, RACK_X = [HX0 + 2.8, HX0 + 2.05, HX0 + 1.3], RACK_Y = 1.0;
       const PICK_AT = new V3(0.012, 0.1, -0.03), ORE_AT = new V3(0, 0.07, -0.05);
       const PICK_Q = new Q().setFromAxisAngle(new V3(0, 1, 0), -Math.PI / 2);                          // a pickaxe in a paw is turned 90 degrees to the right about its shaft: the tips of its head point forward and back
-      const BAG_X = RACK_X, BAG_Z = HZ1 - 1.3;                                                        // the bags stand on pedestals in a row along the opposite wall from the pickaxe rack
+      const BAG_X = [HX0 + 5.34, HX0 + 4.62, HX0 + 3.9], BAG_Z = WALL_Z, BAG_PEG = 1.38;               // the tool wall (south wall): pickaxes rest on pegs, bags hang from hooks; there are no pedestals
       const BAG_AT = new V3(0, -0.12, -0.05);                                                         // a bag is held by the handle on top: where it hangs from the paw, in the paw's own frame
       const BAG_BACK = new V3(0, -0.2, 0.24);                                                         // where the worn bag sits, in the body's frame (z is behind you)
       const TAKE_R = 0.34, WEAR_R = 0.46, STORE_R = 0.38, MOUTH_R = 0.26;                              // how close a paw has to be to the bag on your back to take it, to put a bag on, to drop an ore in; and to a held bag's mouth
@@ -13184,8 +13184,8 @@ window.PX_LOAD = (function () {
       function labelCanvas(l1, l2, col, bg) {
         const c = cvs(320, 128), g = c.getContext('2d');
         g.clearRect(0, 0, 320, 128); g.fillStyle = bg || 'rgba(8,8,10,0.72)'; roundRect(g, 6, 6, 308, 116, 22); g.fill();
-        g.textAlign = 'center'; g.fillStyle = col || '#ffffff'; g.font = FONT; g.fillText(l1, 160, 58);
-        g.fillStyle = '#e8e8e8'; g.font = 'bold 34px "Barlow Condensed", "Arial Narrow", Arial, sans-serif'; g.fillText(l2, 160, 102);
+        g.textAlign = 'center'; g.fillStyle = col || '#ffffff'; g.font = FONT; g.fillText(l1, 160, 58, 292);
+        g.fillStyle = '#e8e8e8'; g.font = 'bold 34px "Barlow Condensed", "Arial Narrow", Arial, sans-serif'; g.fillText(l2, 160, 102, 292);
         return c;
       }
       function spriteOf(c, w, h) {
@@ -13224,7 +13224,7 @@ window.PX_LOAD = (function () {
       let oreN = 0;
       function spawnOre(t, x, y, z, vx, vy, vz) {
         const m = oreMesh(t); m.position.set(x, y, z); m.rotation.set(R() * 6, R() * 6, R() * 6); root.add(m);
-        const o = { m: m, t: t, v: new V3(vx, vy, vz), rest: false, still: 0, age: 0, held: -1, lab: null, id: ++oreN }; ores.push(o);
+        const o = { m: m, t: t, v: new V3(vx, vy, vz), rest: false, still: 0, age: 0, held: -1, lab: null, id: ++oreN, sh: -1, s0: null }; ores.push(o);
         if (ores.length > 220) { for (let i = 0; i < ores.length; i++) if (ores[i].held < 0) { dropOre(ores[i]); break; } }
         return o;
       }
@@ -13309,7 +13309,7 @@ window.PX_LOAD = (function () {
 
       /* ---- pieces flying off, and the little "+$" ---- */
       const chips = [], chipGeo = shade(new THREE.TetrahedronGeometry(0.035, 0), [0.7, 0.68, 0.64], 0.15);
-      for (let i = 0; i < 48; i++) { const m = new THREE.Mesh(chipGeo, matG); m.visible = false; root.add(m); chips.push({ m: m, v: new V3(), t: 0 }); }
+      for (let i = 0; i < 72; i++) { const m = new THREE.Mesh(chipGeo, matG); m.visible = false; root.add(m); chips.push({ m: m, v: new V3(), t: 0 }); }
       let chipI = 0;
       function emit(x, y, z, n, up, col) {
         for (let i = 0; i < n; i++) {
@@ -13324,30 +13324,138 @@ window.PX_LOAD = (function () {
         p.s.material.map.needsUpdate = true; p.s.position.set(x, y, z); p.s.visible = true; p.t = 1.3;
       }
 
-      /* ---- the shop hall's pickaxe rack and the pad that buys ---- */
+      /* ---- the tool wall (pickaxes on pegs, bags on hooks; buying is at the terminal) and the ore shredder (it buys the ores) ---- */
       const rack = [], bagRack = [];
+      const SH = { x: (HX0 + HX1) / 2 - 0.2, z: HZ0 + 0.95, run: 0, t: 0, ang: 0, n: 0, chuteT: 0, rumT: 0, rot: [null, null], body: null, lamp: null, halo: null, HY0: 0.8, HY1: 1.2 };      // the shredder: its middle on the floor (it stands against the north wall, its chute toward the room); run is how fast the cutters turn, t how long it keeps running
+      const spk = [], spkGeo = new THREE.OctahedronGeometry(0.014, 0), spkMat = new THREE.MeshBasicMaterial({ color: 0xffb040 }); spkMat.onBeforeCompile = function () { /* glowing: not darkened */ };
+      for (let i = 0; i < 40; i++) { const m = new THREE.Mesh(spkGeo, spkMat); m.visible = false; root.add(m); spk.push({ m: m, v: new V3(), t: 0 }); }
+      let spkI = 0;
+      function spark(x, y, z, n) {
+        for (let i = 0; i < n; i++) { const c = spk[spkI++ % spk.length]; c.m.position.set(x + (R() - 0.5) * 0.5, y, z + (R() - 0.5) * 0.3); c.v.set((R() - 0.5) * 2.4, 1.2 + R() * 2, (R() - 0.5) * 1.8 + 0.5); c.t = 0.35 + R() * 0.35; c.m.scale.setScalar(0.8 + R() * 1.4); c.m.visible = true; }
+      }
       {
         const wm = function (w, h) { return new THREE.MeshBasicMaterial({ map: plankClone(w, h), color: 0xe0cdb0 }); };
+        // the wall: a board of planks on the south wall, pegs for the pickaxes (their heads rest on two pegs), hooks for the bags
+        const board = new THREE.Mesh(new THREE.BoxGeometry(5.1, 1.3, 0.08), new THREE.MeshBasicMaterial({ map: plankClone(5.1, 1.3), color: 0x8c7a62 })); board.position.set(HX0 + 3.3, 1.0, HZ1 - 0.04); root.add(board);
+        [0.355, 1.645].forEach(function (y) { const tr = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.08, 0.12), wm(5.2, 0.08)); tr.position.set(HX0 + 3.3, y, HZ1 - 0.06); root.add(tr); });
+        const pegM = new THREE.MeshBasicMaterial({ color: 0x2c2f33 }), pegG = new THREE.CylinderGeometry(0.014, 0.014, 0.2, 6); pegG.rotateX(Math.PI / 2);
+        const peg = function (x, y) { const m = new THREE.Mesh(pegG, pegM); m.position.set(x, y, HZ1 - 0.1); root.add(m); };
         RACK_X.forEach(function (x, i) {
-          const st = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.95, 0.62), wm(2.4, 0.95)); st.position.set(x, 0.475, RACK_Z); root.add(st);
-          const top = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.06, 0.72), wm(0.72, 0.72)); top.position.set(x, 0.98, RACK_Z); root.add(top);
-          box(x - 0.31, 0, RACK_Z - 0.31, x + 0.31, 1.0, RACK_Z + 0.31);
-          const it = pickItem(i, true); it.g.rotation.z = Math.PI / 2; it.g.position.set(x - 0.06, 1.2, RACK_Z); it.home = it.g.position.clone(); it.g.rotation.y = 0;
-          const sign = spriteOf(cvs(320, 128), 0.8, 0.32); sign.position.set(x, 1.78, RACK_Z); root.add(sign);
+          peg(x - 0.17, RACK_Y + 0.365); peg(x + 0.17, RACK_Y + 0.365);
+          const it = pickItem(i, true); it.g.position.set(x, RACK_Y, RACK_Z); it.home = it.g.position.clone();
+          const sign = spriteOf(cvs(320, 128), 0.7, 0.28); sign.position.set(x, 0.62, RACK_Z - 0.05); root.add(sign);
           rack.push({ it: it, sign: sign, x: x, flash: 0, sig: '' });
         });
-        const pad = new THREE.Mesh(new THREE.CylinderGeometry(PAD.r, PAD.r + 0.04, 0.08, 20), new THREE.MeshBasicMaterial({ color: 0x2f9a55 })); pad.position.set(PAD.x, 0.04, PAD.z); root.add(pad);
-        const ring = new THREE.Mesh(new THREE.TorusGeometry(PAD.r - 0.04, 0.025, 6, 28), new THREE.MeshBasicMaterial({ color: 0x9dffb8 })); ring.rotation.x = Math.PI / 2; ring.position.set(PAD.x, 0.09, PAD.z); root.add(ring);
-        const ps = spriteOf(labelCanvas('SELL ORES', 'put them down on the pad', '#9dffb8'), 1.1, 0.44); ps.position.set(PAD.x, 1.3, PAD.z); root.add(ps);
-        BAG_X.forEach(function (x, i) {                                                          // the bags: a second row of pedestals, taking one off buys it
-          const st = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.95, 0.62), wm(2.4, 0.95)); st.position.set(x, 0.475, BAG_Z); root.add(st);
-          const top = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.06, 0.72), wm(0.72, 0.72)); top.position.set(x, 0.98, BAG_Z); root.add(top);
-          box(x - 0.31, 0, BAG_Z - 0.31, x + 0.31, 1.0, BAG_Z + 0.31);
-          const it = bagItem(i, true); it.g.position.set(x, 1.01 + BAGS[i].sz[1] * 0.5, BAG_Z); it.g.rotation.y = Math.PI; it.home = it.g.position.clone();
-          const sign = spriteOf(cvs(320, 128), 0.8, 0.32); sign.position.set(x, 1.82, BAG_Z); root.add(sign);
+        BAG_X.forEach(function (x, i) {
+          peg(x, BAG_PEG);
+          const it = bagItem(i, true); it.g.position.set(x, BAG_PEG - 0.065 - BAGS[i].sz[1] * 0.5, BAG_Z); it.g.rotation.y = Math.PI; it.home = it.g.position.clone();
+          const sign = spriteOf(cvs(320, 128), 0.68, 0.272); sign.position.set(x, 0.62, BAG_Z - 0.05); root.add(sign);
           bagRack.push({ it: it, sign: sign, x: x, flash: 0, sig: '' });
         });
+
+        // ---- the shredder, from the picture: a hopper on a steel frame, two shafts of cutters, a chute out of the front, a control box on the side ----
+        const metalT = makeTex(256, 256, function (x, w, h) {
+          let sd = 90210; const r = function () { sd = (sd * 1664525 + 1013904223) >>> 0; return sd / 4294967296; };
+          x.fillStyle = '#34353a'; x.fillRect(0, 0, w, h);
+          for (let i = 0; i < 40; i++) { x.fillStyle = 'rgba(' + (r() < 0.5 ? '255,255,255' : '0,0,0') + ',' + (0.03 + r() * 0.05).toFixed(3) + ')'; x.fillRect(0, r() * h, w, 1 + r() * 5); }
+          for (let i = 0; i < 3500; i++) { const v = r() < 0.5 ? 255 : 0; x.fillStyle = 'rgba(' + v + ',' + v + ',' + v + ',' + (r() * 0.16).toFixed(3) + ')'; x.fillRect(r() * w, r() * h, 1 + r() * 2, 1 + r() * 2); }
+          for (let i = 0; i < 14; i++) { const cx = r() * w, cy = r() * h, rr = 8 + r() * 26, gr = x.createRadialGradient(cx, cy, 0, cx, cy, rr); gr.addColorStop(0, 'rgba(118,62,32,' + (0.25 + r() * 0.3).toFixed(2) + ')'); gr.addColorStop(1, 'rgba(118,62,32,0)'); x.fillStyle = gr; x.fillRect(cx - rr, cy - rr, rr * 2, rr * 2); }
+          x.strokeStyle = 'rgba(200,200,205,0.25)'; x.lineWidth = 1; for (let i = 0; i < 26; i++) { x.beginPath(); const x0 = r() * w, y0 = r() * h, an = r() * 6.28, l = 6 + r() * 30; x.moveTo(x0, y0); x.lineTo(x0 + Math.cos(an) * l, y0 + Math.sin(an) * l); x.stroke(); }
+        });
+        metalT.tex.wrapS = metalT.tex.wrapT = THREE.RepeatWrapping;
+        const mMetal = new THREE.MeshBasicMaterial({ map: metalT.tex, vertexColors: true });
+        const sg = new THREE.Group(); sg.position.set(SH.x, 0, SH.z); root.add(sg);
+        const sb = new THREE.Group(); sg.add(sb); SH.body = sb;
+        const mb = function (w, h, d, x, y, z, tint, par) {                                          // a metal box (its picture is one tile to the metre)
+          const g = new THREE.BoxGeometry(w, h, d), uv = g.attributes.uv, dm = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
+          for (let f = 0; f < 6; f++) for (let k = 0; k < 4; k++) { const j = f * 4 + k; uv.setXY(j, uv.getX(j) * dm[f][0], uv.getY(j) * dm[f][1]); }
+          const m = new THREE.Mesh(shade(g, tint || [1, 1, 1], 0.05), mMetal); m.position.set(x, y, z); (par || sb).add(m); return m;
+        };
+        const DARK = [0.78, 0.78, 0.8], RUST = [1.1, 0.95, 0.85];
+        [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (k) {                                  // four legs with foot plates and a bolt each
+          mb(0.28, 0.7, 0.28, k[0] * 0.82, 0.4, k[1] * 0.36, RUST); mb(0.46, 0.05, 0.46, k[0] * 0.82, 0.025, k[1] * 0.36, DARK);
+          const bolt = new THREE.Mesh(shade(new THREE.CylinderGeometry(0.02, 0.02, 0.03, 6), [0.7, 0.7, 0.72], 0.1), mMetal); bolt.rotation.x = Math.PI / 2; bolt.position.set(k[0] * 0.82, 0.16, k[1] * 0.36 + (k[1] > 0 ? 0.145 : -0.145)); sb.add(bolt);
+        });
+        mb(1.9, 0.14, 0.2, 0, 0.73, 0.38); mb(1.9, 0.14, 0.2, 0, 0.73, -0.38); mb(0.2, 0.14, 0.76, 0.85, 0.73, 0); mb(0.2, 0.14, 0.76, -0.85, 0.73, 0);   // the frame on top
+        mb(1.5, 0.06, 0.9, 0, 0.25, 0, DARK);                                                         // the plate under the cutters
+        mb(0.05, 0.42, 0.8, 0.78, 0.49, 0, DARK); mb(0.05, 0.42, 0.8, -0.78, 0.49, 0, DARK); mb(1.6, 0.42, 0.05, 0, 0.49, -0.36, [0.55, 0.55, 0.58]);   // sides and back of the chamber
+        // the cutters: two shafts, five discs each with three hooked teeth; the second shaft is offset so they mesh
+        [-1, 1].forEach(function (k, ri) {
+          const rg = new THREE.Group(); rg.position.set(0, 0.47, k * 0.17); sb.add(rg); SH.rot[ri] = rg;
+          const sh = new THREE.Mesh(shade((function () { const g = new THREE.CylinderGeometry(0.07, 0.07, 1.5, 8); g.rotateZ(Math.PI / 2); return g; })(), [0.8, 0.8, 0.82], 0.05), mMetal); rg.add(sh);
+          for (let d = -2; d <= 2; d++) {
+            const xd = d * 0.3 + (ri ? 0.15 : 0) * (d < 2 ? 1 : 0) - (ri ? 0 : 0);
+            const dg = new THREE.CylinderGeometry(0.12, 0.12, 0.11, 10); dg.rotateZ(Math.PI / 2);
+            const dm = new THREE.Mesh(shade(dg, [0.9, 0.9, 0.92], 0.05), mMetal); dm.position.x = xd; rg.add(dm);
+            for (let t = 0; t < 3; t++) {
+              const an = t * 2.0944 + d * 0.5, tg = new THREE.BoxGeometry(0.11, 0.07, 0.06), tm = new THREE.Mesh(shade(tg, [1.05, 1.05, 1.08], 0.05), mMetal);
+              tm.position.set(xd, Math.cos(an) * 0.145, Math.sin(an) * 0.145); tm.rotation.x = -an; tm.rotation.z = 0.2; rg.add(tm);
+            }
+          }
+        });
+        // the hopper: a funnel on top, wide rim, narrow throat over the cutters
+        {
+          const tx = 0.85, tz = 0.6, bx = 0.5, bz = 0.3, hh = SH.HY1 - SH.HY0, P = [[-tx, hh, -tz], [tx, hh, -tz], [tx, hh, tz], [-tx, hh, tz], [-bx, 0, -bz], [bx, 0, -bz], [bx, 0, bz], [-bx, 0, bz]];
+          const fc = [[0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]], pos = [], uv = [];
+          fc.forEach(function (f) {
+            const A = P[f[0]], B = P[f[1]], C = P[f[2]], D = P[f[3]], W = Math.hypot(B[0] - A[0], B[2] - A[2]), L = Math.hypot(D[0] - A[0], D[1] - A[1], D[2] - A[2]);
+            [[A, 0, L], [D, 0, 0], [C, W, 0], [A, 0, L], [C, W, 0], [B, W, L]].forEach(function (q) { pos.push(q[0][0], q[0][1], q[0][2]); uv.push(q[1], q[2]); });
+          });
+          const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+          const hm = new THREE.Mesh(shade(g, [0.92, 0.92, 0.95], 0.04), new THREE.MeshBasicMaterial({ map: metalT.tex, vertexColors: true, side: THREE.DoubleSide })); hm.position.y = SH.HY0; sb.add(hm);
+          mb(1.8, 0.06, 0.07, 0, SH.HY1, tz, DARK); mb(1.8, 0.06, 0.07, 0, SH.HY1, -tz, DARK); mb(0.07, 0.06, 1.3, tx, SH.HY1, 0, DARK); mb(0.07, 0.06, 1.3, -tx, SH.HY1, 0, DARK);   // the lip
+          const sc = cvs(512, 192), sx = sc.getContext('2d');                                       // the sign: ORE SHREDDER between two hazard stripes
+          sx.fillStyle = '#2b2c2e'; sx.fillRect(0, 0, 512, 192);
+          [[0, 96], [416, 512]].forEach(function (rg2) { sx.save(); sx.beginPath(); sx.rect(rg2[0], 0, rg2[1] - rg2[0], 192); sx.clip(); sx.fillStyle = '#c9a02a'; sx.fillRect(rg2[0], 0, rg2[1] - rg2[0], 192); sx.fillStyle = '#1c1c1c'; for (let k = -300; k < 700; k += 44) { sx.beginPath(); sx.moveTo(k, 192); sx.lineTo(k + 22, 192); sx.lineTo(k + 22 + 192, 0); sx.lineTo(k + 192, 0); sx.closePath(); sx.fill(); } sx.restore(); });
+          sx.textAlign = 'center'; sx.fillStyle = '#e0e0d6'; sx.font = 'bold 74px ' + FONT_D; sx.fillText('ORE', 256, 78, 300); sx.font = 'bold 84px ' + FONT_D; sx.fillText('SHREDDER', 256, 160, 300);
+          for (let i = 0; i < 260; i++) { sx.fillStyle = 'rgba(30,30,32,' + (0.15 + Math.random() * 0.4).toFixed(2) + ')'; sx.fillRect(100 + Math.random() * 312, 20 + Math.random() * 160, 1 + Math.random() * 3, 1 + Math.random() * 2); }
+          sx.strokeStyle = '#141414'; sx.lineWidth = 6; sx.strokeRect(3, 3, 506, 186);
+          const slope = Math.atan((tz - bz) / hh), sm = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.3), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc) }));
+          sm.rotation.x = slope; sm.position.set(0, SH.HY0 + hh * 0.5 - 0.005, (tz + bz) / 2 + 0.011); sb.add(sm);
+        }
+        // the chute out of the front, under the cutters
+        { const cm = mb(0.95, 0.04, 1.0, -0.15, 0.15, 0.6, DARK); cm.rotation.x = 0.26; [-1, 1].forEach(function (k) { const w = mb(0.04, 0.12, 1.0, -0.15 + k * 0.475, 0.2, 0.6, DARK); w.rotation.x = 0.26; }); }
+        // the control box on the right: a green lamp and a red button, hazard stripes on its side, thick black cables to the back
+        {
+          mb(0.28, 0.42, 0.26, 1.17, 0.5, 0.05, [0.85, 0.85, 0.88]);
+          const hc = cvs(64, 128), hx = hc.getContext('2d'); hx.fillStyle = '#c9a02a'; hx.fillRect(0, 0, 64, 128); hx.fillStyle = '#1c1c1c'; for (let k = -128; k < 128; k += 32) { hx.beginPath(); hx.moveTo(0, k + 64); hx.lineTo(64, k); hx.lineTo(64, k + 16); hx.lineTo(0, k + 80); hx.closePath(); hx.fill(); }
+          const hz = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.34), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(hc) })); hz.rotation.y = Math.PI / 2; hz.position.set(1.311, 0.5, 0.05); sb.add(hz);
+          const lm = new THREE.MeshBasicMaterial({ color: 0x39e86c }); lm.onBeforeCompile = function () { /* a lit lamp: not darkened */ };
+          const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 8), lm); lamp.position.set(1.17, 0.64, 0.2); sb.add(lamp); SH.lamp = lm;
+          const hc2 = cvs(64, 64), hg = hc2.getContext('2d'), gr = hg.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); hg.fillStyle = gr; hg.fillRect(0, 0, 64, 64);
+          const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(hc2), color: 0x39e86c, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); halo.scale.set(0.26, 0.26, 1); halo.position.set(1.17, 0.64, 0.23); sb.add(halo); SH.halo = halo;
+          const bm = new THREE.MeshBasicMaterial({ color: 0xc8261e }); const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.05, 0.03, 12), bm); btn.rotation.x = Math.PI / 2; btn.position.set(1.17, 0.4, 0.195); sb.add(btn);
+          const cab = new THREE.MeshBasicMaterial({ color: 0x0b0b0c });
+          [[0, 0], [0.07, 0.04], [-0.05, -0.04]].forEach(function (o) {
+            const cu = new THREE.CatmullRomCurve3([new V3(1.17 + o[0], 0.72, -0.02 + o[1]), new V3(1.26 + o[0], 0.88, -0.12), new V3(1.1, 1.0, -0.42 + o[1]), new V3(0.7, 0.9, -0.62), new V3(0.4, 0.6, -0.6 + o[1])]);
+            sb.add(new THREE.Mesh(new THREE.TubeGeometry(cu, 24, 0.022, 6), cab));
+          });
+          const mg = new THREE.CylinderGeometry(0.2, 0.2, 0.7, 12); mg.rotateZ(Math.PI / 2); const mt = new THREE.Mesh(shade(mg, [0.7, 0.72, 0.75], 0.05), mMetal); mt.position.set(0.35, 0.4, -0.6); sb.add(mt);   // the motor behind
+          mb(0.34, 0.4, 0.34, -0.2, 0.4, -0.6, RUST);
+        }
+        box(SH.x - 1.0, 0, SH.z - 0.72, SH.x + 1.34, 0.8, SH.z + 0.45);                              // solid: the frame and the box on its side (the hopper above is open)
+        const hint = spriteOf(labelCanvas('SELL ORES', 'drop them in the top', '#9dffb8'), 1.1, 0.44); hint.position.set(SH.x, 1.7, SH.z + 0.2); root.add(hint);
         listOut();
+      }
+      const shredZone = function (p) { const lx = p.x - SH.x, lz = p.z - SH.z; return p.y < 1.12 && p.y > 0.86 && lx > -0.7 && lx < 0.7 && lz > -0.45 && lz < 0.45; };      // inside the funnel
+      function shredFeed(o) {                                                                    // an ore goes into the hopper: it is paid for now, and slides down to the cutters
+        const pp = o.m.position, P = ORES[o.t].p;
+        save.cash += P; hudDirty = true; persist(); popup(pp.x, 1.4, pp.z, '+$' + P, '#6df08a'); sound(0.35);
+        o.sh = 0; o.s0 = pp.clone(); o.rest = true; o.v.set(0, 0, 0); SH.t = Math.max(SH.t, 1.5); SH.n++;
+      }
+      function shredUpdate(dt) {
+        const on = SH.t > 0; if (on) SH.t -= dt;
+        SH.run += ((on ? 1 : 0) - SH.run) * Math.min(1, dt * (on ? 5 : 1.4)); if (!on && SH.run < 0.003) SH.run = 0;
+        SH.ang += SH.run * 15 * dt; SH.rot[0].rotation.x = SH.ang; SH.rot[1].rotation.x = -SH.ang;
+        const r = SH.run, b = SH.body;
+        b.position.set(Math.sin(clock * 71) * 0.004 * r, Math.sin(clock * 53 + 1) * 0.003 * r, Math.sin(clock * 63 + 2) * 0.003 * r); b.rotation.z = Math.sin(clock * 47) * 0.002 * r;
+        const fl = 0.5 + 0.5 * Math.sin(clock * 22); SH.lamp.color.setRGB(0.22 + r * 0.5 * fl, 0.9, 0.42 + r * 0.45 * fl); SH.halo.material.opacity = 0.28 + r * (0.25 + 0.3 * fl); SH.halo.material.color.copy(SH.lamp.color);
+        if (r > 0.35) {
+          SH.chuteT -= dt; if (SH.chuteT <= 0) { SH.chuteT = 0.09; const k = chips[chipI++ % chips.length]; k.m.position.set(SH.x - 0.15 + (R() - 0.5) * 0.7, 0.1, SH.z + 0.95); k.v.set((R() - 0.5) * 0.6, 0.3 + R() * 0.5, 0.9 + R() * 1.1); k.t = 0.9 + R() * 0.5; k.m.visible = true; k.m.scale.setScalar(0.5 + R() * 0.8); }
+          if (R() < dt * 9) spark(SH.x, 0.88, SH.z, 1);
+          SH.rumT -= dt; if (SH.rumT <= 0) { SH.rumT = 0.16; sound(0.14 * r); }
+        }
+        for (let i = 0; i < spk.length; i++) { const c = spk[i]; if (!c.m.visible) continue; c.t -= dt; if (c.t <= 0) { c.m.visible = false; continue; } c.v.y -= 7 * dt; c.m.position.addScaledVector(c.v, dt); c.m.scale.multiplyScalar(0.97); }
       }
       function rackDraw(r, i) {
         const P = PICKS[i], own = save.picks[i], afford = save.cash >= P.price, sig = [own, afford, r.flash > 0].join();
@@ -13364,7 +13472,7 @@ window.PX_LOAD = (function () {
       }
 
       /* ---- the shop terminal: the same green screen as the one in the lobby shop, but its own, for buying pickaxes and bags (two tabs) ---- */
-      const TERM_W = 1.6, TERM_H = 1.6 * 305 / 512, TERM_X = HX0 + 0.095, TERM_Y = 1.4, TERM_Z = HZ1 - 2.0;                // on the hall's west wall, just south of the way in
+      const TERM_W = 1.6, TERM_H = 1.6 * 305 / 512, TERM_X = HX0 + 0.095, TERM_Y = 1.1, TERM_Z = HZ1 - 2.0;                // on the hall's west wall, just south of the way in
       const termT = makeTex(1024, 610, function () {}, { dynamic: true });
       const term = { tab: 0, regions: [], flash: '', flashAt: -1e9, msg: '', msgAt: -1e9, sig: '', mesh: null, inv: new THREE.Matrix4(), lock: [false, false] };
       function termDraw() {
@@ -13384,7 +13492,7 @@ window.PX_LOAD = (function () {
         x.textAlign = 'right'; x.fillStyle = '#7dff9a'; x.fillText('$' + save.cash.toLocaleString('en-US'), 500, 72);
         x.textAlign = 'left'; x.font = '400 15px ' + FONT_M;
         if (now - term.msgAt < 2500) { x.fillStyle = '#ff6a52'; x.fillText(term.msg, 16, 94); }
-        else { x.fillStyle = '#2aa352'; x.fillText(term.tab === 0 ? 'BUY HERE, THEN TAKE IT FROM THE RACK' : 'BUY HERE, THEN TAKE IT FROM ITS PEDESTAL', 16, 94); }
+        else { x.fillStyle = '#2aa352'; x.fillText(term.tab === 0 ? 'BUY HERE, THEN TAKE IT OFF THE WALL' : 'BUY HERE, THEN TAKE IT OFF ITS HOOK', 16, 94); }
         for (let i = 0; i < 3; i++) {
           const y0 = 106 + i * 66;
           if (term.tab === 0) {
@@ -13523,7 +13631,7 @@ window.PX_LOAD = (function () {
       function nearestGrab(slot, p) {
         let best = null, bd = 9;
         const pc = hpos[slot];                                                                   // (an ore on the ground is a little hard to reach: the paw cannot go into the floor, so it also counts from the paw's own middle)
-        for (let i = 0; i < ores.length; i++) { const o = ores[i]; if (o.held >= 0) continue; const d = Math.min(o.m.position.distanceTo(p), o.m.position.distanceTo(pc)); if (d < 0.27 && d < bd) { bd = d; best = { kind: 'ore', it: o }; } }
+        for (let i = 0; i < ores.length; i++) { const o = ores[i]; if (o.held >= 0 || o.sh >= 0) continue; const d = Math.min(o.m.position.distanceTo(p), o.m.position.distanceTo(pc)); if (d < 0.27 && d < bd) { bd = d; best = { kind: 'ore', it: o }; } }
         for (let i = 0; i < picks.length; i++) {
           const k = picks[i]; if (k.held >= 0) continue;
           k.g.updateMatrixWorld(true); tv.set(0, -0.16, 0).applyMatrix4(k.g.matrixWorld); tw.set(0, 0.45, 0).applyMatrix4(k.g.matrixWorld);
@@ -13543,7 +13651,7 @@ window.PX_LOAD = (function () {
       function grabPick(slot, it) {                                                              // a rack pickaxe is bought on the spot (or taken for nothing if it is yours), a copy stays on the rack
         if (it.rack) {
           const i = it.tier, P = PICKS[i];
-          if (!save.picks[i]) { const rk = rack[i]; rk.flash = 1.2; rk.sig = ''; const h = handOf(slot); if (h) Elevator.buzz(h); popup(rk.x, 1.55, RACK_Z, 'BUY IT AT THE TERMINAL', '#ff7a6a'); return false; }      // (it is bought at the terminal; the rack hands out the ones that are yours)
+          if (!save.picks[i]) { const rk = rack[i]; rk.flash = 1.2; rk.sig = ''; const h = handOf(slot); if (h) Elevator.buzz(h); popup(rk.x, 0.95, RACK_Z - 0.2, 'BUY IT AT THE TERMINAL', '#ff7a6a'); return false; }      // (it is bought at the terminal; the rack hands out the ones that are yours)
           const c = pickItem(i, false); c.g.position.copy(it.g.position); c.g.quaternion.copy(it.g.quaternion); take(slot, 'pick', c); return true;
         }
         return take(slot, 'pick', it);
@@ -13551,7 +13659,7 @@ window.PX_LOAD = (function () {
       function grabBag(slot, it) {                                                               // a bag on a pedestal is bought on the spot (or taken for nothing if it is yours); a copy stays on the pedestal
         if (it.rack) {
           const i = it.tier, B = BAGS[i];
-          if (!save.bags[i]) { const rk = bagRack[i]; rk.flash = 1.2; rk.sig = ''; const h = handOf(slot); if (h) Elevator.buzz(h); popup(rk.x, 1.6, BAG_Z, 'BUY IT AT THE TERMINAL', '#ff7a6a'); return false; }
+          if (!save.bags[i]) { const rk = bagRack[i]; rk.flash = 1.2; rk.sig = ''; const h = handOf(slot); if (h) Elevator.buzz(h); popup(rk.x, 0.95, BAG_Z - 0.2, 'BUY IT AT THE TERMINAL', '#ff7a6a'); return false; }
           let old = null; for (let k = 0; k < bagsW.length; k++) if (bagsW[k].tier === i && !bagsW[k].rack) old = bagsW[k];
           if (old) { if (old.held >= 0) { const h = handOf(slot); if (h) Elevator.buzz(h); return false; } dropBag(old); if (save.worn === i) { save.worn = -1; persist(); hudDirty = true; } }   // (there is one bag of each kind: the one on your back or on the floor comes to your paw)
           const c = bagItem(i, false); c.g.position.copy(it.g.position); c.g.quaternion.copy(it.g.quaternion); take(slot, 'bag', c); return true;
@@ -13622,7 +13730,7 @@ window.PX_LOAD = (function () {
         saved: function () { return JSON.parse(JSON.stringify(save)); }, mouth: function (slot) { const c = held[slot], h = handOf(slot); return c && c.kind === 'bag' && h ? mouthOf(c.it, h, new V3()) : null; },
         giveBag: function (slot, tier) { if (held[slot]) letGo(slot); if (!save.bags[tier]) save.bags[tier] = { o: ORES.map(function () { return 0; }) }; hudDirty = true; persist(); const it = bagItem(tier, false); look(it.g, false); return take(slot, 'bag', it); },
         fillBag: function (tier, t, n) { if (!save.bags[tier]) save.bags[tier] = { o: ORES.map(function () { return 0; }) }; const b = save.bags[tier]; n = Math.min(n, BAGS[tier].cap - bagN(tier)); b.o[t] += n; hudDirty = true; persist(); return n; },
-        ORES: ORES, PICKS: PICKS, rocks: rocks, ores: ores, picks: picks, rack: rack, PAD: PAD, held: held,
+        ORES: ORES, PICKS: PICKS, rocks: rocks, ores: ores, picks: picks, rack: rack, PAD: PAD, SH: SH, spk: spk, shredZone: shredZone, held: held,
         cash: function () { return save.cash; }, owned: function () { return save.picks.slice(); },
         setCash: function (n) { save.cash = Math.max(0, Math.floor(n)); hudDirty = true; persist(); },
         addCash: function (n) { save.cash = Math.max(0, save.cash + Math.floor(n)); hudDirty = true; persist(); },
@@ -13633,7 +13741,7 @@ window.PX_LOAD = (function () {
           for (let i = ores.length - 1; i >= 0; i--) dropOre(ores[i]);
           for (let i = picks.length - 1; i >= 0; i--) if (!picks[i].rack) { root.remove(picks[i].g); picks.splice(i, 1); }
           for (let i = bagsW.length - 1; i >= 0; i--) if (!bagsW[i].rack) dropBag(bagsW[i]);              // (the one on your back comes back with you next time: it is saved)
-          chips.forEach(function (c) { c.m.visible = false; }); pops.forEach(function (p) { p.t = 0; p.s.visible = false; }); hudM.visible = false; tipOk[0] = tipOk[1] = false;
+          chips.forEach(function (c) { c.m.visible = false; }); spk.forEach(function (c) { c.m.visible = false; }); SH.t = 0; SH.run = 0; pops.forEach(function (p) { p.t = 0; p.s.visible = false; }); hudM.visible = false; tipOk[0] = tipOk[1] = false;
         },
         // for the tests: put a pickaxe (tier) or an ore in a paw
         give: function (slot, tier) { if (held[slot]) letGo(slot); const it = pickItem(tier, false); look(it.g, false); return take(slot, 'pick', it); },
@@ -13663,12 +13771,16 @@ window.PX_LOAD = (function () {
           for (let i = ores.length - 1; i >= 0; i--) {
             const o = ores[i];
             if (o.held >= 0) { const hh = handOf(o.held); if (hh && o.lab) { tw.copy(ORE_AT).applyQuaternion(hh.mesh.quaternion).add(hh.mesh.position).add(rig.position); o.lab.position.set(tw.x, tw.y + 0.17, tw.z); } continue; }
+            if (o.sh >= 0) {                                                                       // being swallowed: down the funnel to the cutters, getting smaller
+              o.sh += dt / 0.32; const k = Math.min(1, o.sh), e = k * k;
+              o.m.position.set(o.s0.x + (SH.x - o.s0.x) * e, o.s0.y + (0.85 - o.s0.y) * e, o.s0.z + (SH.z - o.s0.z) * e); o.m.rotation.x += dt * 12; o.m.rotation.z += dt * 9; o.m.scale.setScalar(1 - 0.55 * k);
+              if (k >= 1) { spark(SH.x, 0.85, SH.z, 3); dropOre(o); }
+              continue;
+            }
             o.age += dt;
             if (!o.rest) { const g = fall(o.m, o.v, 0.05, dt); o.m.rotation.x += o.v.z * dt * 3; o.m.rotation.z -= o.v.x * dt * 3; if (g && o.v.lengthSq() < 0.05) { o.still += dt; if (o.still > 0.35) { o.rest = true; o.v.set(0, 0, 0); } } else o.still = 0; }
             const pp = o.m.position;
-            if ((pp.x - PAD.x) * (pp.x - PAD.x) + (pp.z - PAD.z) * (pp.z - PAD.z) < PAD.r * PAD.r && pp.y < 0.6) {          // on the pad: sold
-              const P = ORES[o.t].p; save.cash += P; hudDirty = true; persist(); popup(pp.x, 1.0, pp.z, '+$' + P, '#6df08a'); sound(0.35); dropOre(o); continue;
-            }
+            if (shredZone(pp)) { shredFeed(o); continue; }                                          // in the hopper: sold
             if (o.age > 400) dropOre(o);
           }
           for (let i = picks.length - 1; i >= 0; i--) {
@@ -13678,6 +13790,7 @@ window.PX_LOAD = (function () {
             if (!k.rest) { const g = fall(k.g, k.v, 0.1, dt); if (g && k.v.lengthSq() < 0.1) { k.still += dt; if (k.still > 0.3) { k.rest = true; k.g.rotation.set(0, k.g.rotation.y, Math.PI / 2); k.g.position.y -= 0.02; } } else k.still = 0; }
             if (k.age > 90) { root.remove(k.g); picks.splice(i, 1); }                           // (one is always on the rack for you)
           }
+          shredUpdate(dt);
           for (let i = 0; i < rack.length; i++) { const r = rack[i]; if (r.flash > 0) { r.flash -= dt; if (r.flash <= 0) r.sig = ''; } rackDraw(r, i); }
           for (let i = 0; i < bagRack.length; i++) { const r = bagRack[i]; if (r.flash > 0) { r.flash -= dt; if (r.flash <= 0) r.sig = ''; } bagRackDraw(r, i); }
           { const nw = performance.now(), sg = [term.tab, save.cash, save.picks.join(), save.bags.map(function (b, k) { return b ? bagN(k) : -1; }).join(), nw - term.flashAt < 240, nw - term.msgAt < 2500].join('|'); if (sg !== term.sig) { term.sig = sg; termDraw(); } }
