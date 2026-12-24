@@ -13116,9 +13116,11 @@ window.PX_LOAD = (function () {
       for (let i = 0; i < own.length; i++) solids.push(own[i]);
       Fld.on = true; root.visible = true; inM = true;
       rig.position.x += DX; rig.position.z += DZ;
+      Dig.enter();
       arrive();
     }
     function restore() {
+      Dig.leave();
       fog.color.setHex(SV.fog); scene.background.setHex(SV.bg); fog.density = SV.dens;
       if (SV.map) { Lamp.dzMap.value = SV.map; Lamp.dzBox.value.copy(SV.box); }
       Lamp.dzOn.value = 0;
@@ -13131,6 +13133,389 @@ window.PX_LOAD = (function () {
       if (back) { rig.position.x -= DX; rig.position.z -= DZ; }
       arrive();
     }
+    /* =====================================================================
+       THE DIGGING (v224, stage 2): rocks to mine, three pickaxes, ores that pop out, the money, a pad that buys your ores
+       Everything here is yours alone (the rocks and ores are drawn only on your screen, so nobody steals your rock). The dollars, and which pickaxes you own, are kept on the device.
+       ===================================================================== */
+    const Dig = (function () {
+      const V3 = THREE.Vector3, Q = THREE.Quaternion;
+      const KEY = 'protex_mines_v1', FONT = 'bold 40px "Barlow Condensed", "Arial Narrow", Arial, sans-serif';
+      // price = what it sells for, odds = "1 in N" for each rock that is mined (every ore rolls on its own), s = shape (0 chunk, 1 gem, 2 fossil ring, 3 glowing)
+      const ORES = [
+        { n: 'Stone', p: 1, o: 1.4, c: [0.62, 0.62, 0.6], s: 0 }, { n: 'Coal', p: 3, o: 2, c: [0.17, 0.17, 0.19], s: 0 }, { n: 'Copper', p: 5, o: 5, c: [0.86, 0.5, 0.25], s: 0 },
+        { n: 'Aluminum', p: 8, o: 4.5, c: [0.78, 0.82, 0.86], s: 0 }, { n: 'Iron', p: 15, o: 7.5, c: [0.68, 0.52, 0.45], s: 0 }, { n: 'Lapis', p: 25, o: 15, c: [0.13, 0.26, 0.82], s: 0 },
+        { n: 'Gold', p: 40, o: 25, c: [1.0, 0.8, 0.14], s: 0 }, { n: 'Platinum', p: 55, o: 36, c: [0.88, 0.93, 0.96], s: 0 }, { n: 'Diamond', p: 70, o: 50, c: [0.55, 0.95, 1.0], s: 1 },
+        { n: 'Amethyst', p: 92, o: 80, c: [0.66, 0.3, 0.92], s: 1 }, { n: 'Ruby', p: 150, o: 145, c: [0.92, 0.1, 0.2], s: 1 }, { n: 'Emerald', p: 275, o: 250, c: [0.1, 0.85, 0.35], s: 1 },
+        { n: 'Exotic Ore', p: 400, o: 450, c: [1.0, 0.25, 0.85], s: 1 }, { n: 'Monster Fossil', p: 900, o: 1200, c: [0.9, 0.84, 0.66], s: 2 }, { n: 'Radioactive Ore', p: 1500, o: 3000, c: [0.5, 1.0, 0.12], s: 3 }
+      ];
+      const PICKS = [
+        { n: 'COBBLE', price: 25, dmg: 1, hard: 1, c: [0.62, 0.62, 0.58] }, { n: 'IRON', price: 100, dmg: 3, hard: 1.3, c: [0.82, 0.84, 0.88] }, { n: 'RUBY', price: 250, dmg: 7, hard: 1.65, c: [0.92, 0.12, 0.22] }
+      ];
+      const SWING = 1.6, ROCKS = 25, PAD = { x: (HX0 + HX1) / 2, z: HZ1 - 3.2, r: 0.62 }, RACK_Z = HZ0 + 1.3, RACK_X = [HX0 + 6.5, HX0 + 12, HX0 + 17.5];
+      const PICK_AT = new V3(0.012, 0.1, -0.03), ORE_AT = new V3(0, 0.07, -0.05);                 // where the paw holds a pickaxe's middle, and an ore, in the paw's own frame
+      const R = Math.random;
+      const inN = function (o) { return o >= 1000 ? Math.round(o).toLocaleString('en-US') : String(o); };
+
+      /* ---- what is saved ---- */
+      let save = { cash: 100, picks: [false, false, false] };
+      try { const j = JSON.parse(localStorage.getItem(KEY) || 'null'); if (j && typeof j.cash === 'number' && isFinite(j.cash)) { save.cash = Math.max(0, Math.floor(j.cash)); if (Array.isArray(j.picks)) save.picks = [!!j.picks[0], !!j.picks[1], !!j.picks[2]]; } } catch (e) { /* no storage: it starts at $100 each time */ }
+      function persist() { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) { /* optional */ } }
+      let hudDirty = true;
+
+      /* ---- little pictures made in code ---- */
+      function cvs(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+      function roundRect(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+      function labelCanvas(l1, l2, col, bg) {
+        const c = cvs(320, 128), g = c.getContext('2d');
+        g.clearRect(0, 0, 320, 128); g.fillStyle = bg || 'rgba(8,8,10,0.72)'; roundRect(g, 6, 6, 308, 116, 22); g.fill();
+        g.textAlign = 'center'; g.fillStyle = col || '#ffffff'; g.font = FONT; g.fillText(l1, 160, 58);
+        g.fillStyle = '#e8e8e8'; g.font = 'bold 34px "Barlow Condensed", "Arial Narrow", Arial, sans-serif'; g.fillText(l2, 160, 102);
+        return c;
+      }
+      function spriteOf(c, w, h) {
+        const t = new THREE.CanvasTexture(c), s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false, depthWrite: false, fog: false }));
+        s.scale.set(w, h, 1); s.renderOrder = 998; return s;
+      }
+      const hex = function (c) { return 'rgb(' + Math.round(c[0] * 255) + ',' + Math.round(c[1] * 255) + ',' + Math.round(c[2] * 255) + ')'; };
+      const oreLabels = ORES.map(function (o) { return labelCanvas(o.n.toUpperCase(), '$' + o.p + '  \u00B7  1 in ' + inN(o.o), hex(o.c.map(function (v) { return Math.min(1, 0.45 + v * 0.7); }))); });
+
+      /* ---- materials: the ones you find in the dark, and the ones in your paws (they do not go dark, or you could not see what you hold) ---- */
+      const matG = new THREE.MeshBasicMaterial({ vertexColors: true });
+      const matH = new THREE.MeshBasicMaterial({ vertexColors: true }); matH.onBeforeCompile = function () { /* left out of the darkness and the grading on purpose */ };
+      const LDIR = new V3(0.4, 0.8, 0.45).normalize();
+      function shade(geo, c, jit) {                                                             // flat shaded: one colour per face, brighter the more it faces the light
+        const g = geo.index ? geo.toNonIndexed() : geo, p = g.attributes.position, col = new Float32Array(p.count * 3), a = new V3(), b = new V3(), d = new V3(), n = new V3();
+        for (let i = 0; i < p.count; i += 3) {
+          a.fromBufferAttribute(p, i); b.fromBufferAttribute(p, i + 1); d.fromBufferAttribute(p, i + 2); n.subVectors(b, a).cross(d.sub(a)).normalize();
+          const k = (0.6 + 0.55 * Math.max(0, n.dot(LDIR)) + 0.1 * n.y) * (1 + (jit || 0) * (R() - 0.5) * 2);
+          for (let j = 0; j < 3; j++) { col[(i + j) * 3] = c[0] * k; col[(i + j) * 3 + 1] = c[1] * k; col[(i + j) * 3 + 2] = c[2] * k; }
+        }
+        g.setAttribute('color', new THREE.BufferAttribute(col, 3)); return g;
+      }
+      function look(m, held) { m.traverse(function (o) { if (o.isMesh && o.userData.look !== 0) o.material = (held || o.userData.glow) ? matH : matG; }); }
+
+      /* ---- the ores ---- */
+      const oreGeo = ORES.map(function (o, i) {
+        let g;
+        if (o.s === 1) { g = new THREE.OctahedronGeometry(0.06, 0); g.scale(0.9, 1.3, 0.9); }
+        else if (o.s === 2) { g = new THREE.TorusGeometry(0.05, 0.02, 5, 9); }
+        else if (o.s === 3) g = new THREE.IcosahedronGeometry(0.065, 0);
+        else { g = new THREE.DodecahedronGeometry(0.058 + 0.004 * (i % 3), 0); g.scale(1.15, 0.8, 1); }
+        return shade(g, o.c, 0.1);
+      });
+      const ores = [];                                                                           // { m, t, v, rest, still, age, held: slot or -1 }
+      function oreMesh(t) { const m = new THREE.Mesh(oreGeo[t], matG); if (ORES[t].s === 3) { m.userData.glow = true; m.material = matH; } return m; }
+      let oreN = 0;
+      function spawnOre(t, x, y, z, vx, vy, vz) {
+        const m = oreMesh(t); m.position.set(x, y, z); m.rotation.set(R() * 6, R() * 6, R() * 6); root.add(m);
+        const o = { m: m, t: t, v: new V3(vx, vy, vz), rest: false, still: 0, age: 0, held: -1, lab: null, id: ++oreN }; ores.push(o);
+        if (ores.length > 110) { for (let i = 0; i < ores.length; i++) if (ores[i].held < 0) { dropOre(ores[i]); break; } }
+        return o;
+      }
+      function dropOre(o) { const i = ores.indexOf(o); if (i >= 0) ores.splice(i, 1); if (o.m.parent) o.m.parent.remove(o.m); if (o.lab && o.lab.parent) o.lab.parent.remove(o.lab); }
+
+      /* ---- the pickaxes ---- */
+      function makePick(tier) {
+        const g = new THREE.Group(), P = PICKS[tier], wood = [0.55, 0.38, 0.22];
+        const h = new THREE.Mesh(shade(new THREE.CylinderGeometry(0.02, 0.024, 0.58, 7), wood, 0.06), matG); h.position.y = 0.12; g.add(h);
+        const bar = new THREE.Mesh(shade(new THREE.BoxGeometry(0.26, 0.05, 0.055), P.c, 0.05), matG); bar.position.y = 0.41; g.add(bar);
+        [1, -1].forEach(function (s) { const tp = new THREE.Mesh(shade(new THREE.ConeGeometry(0.03, 0.15, 6), P.c, 0.05), matG); tp.rotation.z = -s * Math.PI / 2; tp.position.set(s * 0.2, 0.41, 0); g.add(tp); });
+        const knob = new THREE.Mesh(shade(new THREE.CylinderGeometry(0.03, 0.03, 0.05, 7), wood, 0.06), matG); knob.position.y = -0.16; g.add(knob);
+        return g;
+      }
+      const picks = [];                                                                          // { g, tier, held: slot or -1, rack: bool, v, rest, age }
+      function pickItem(tier, rack) { const g = makePick(tier); root.add(g); const it = { g: g, tier: tier, held: -1, rack: !!rack, v: new V3(), rest: false, age: 0, still: 0 }; picks.push(it); return it; }
+
+      /* ---- the rocks: chunky grey boulders, 20 to 40 hit points each ---- */
+      const rockGeos = [1, 2, 3, 4].map(function (k) {
+        const g = new THREE.IcosahedronGeometry(1, 1), p = g.attributes.position;
+        for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), h = hs(Math.round(x * 40) * 0.37 + Math.round(y * 40) * 1.13 + Math.round(z * 40) * 2.71 + k * 17), s = 0.8 + 0.4 * h; p.setXYZ(i, x * s, y * s * 0.82, z * s); }
+        const f = shade(g, [0.7, 0.69, 0.66], 0.1), fa = new Float32Array(f.attributes.position.count).fill(1);
+        f.setAttribute('aFacet', new THREE.BufferAttribute(fa, 1)); f.computeVertexNormals(); return f;
+      });
+      const rocks = [], rockPool = [], pend = [];                                                 // pend: when the next ones come back (seconds on the clock)
+      const hpL = (function () { const c = cvs(160, 56), s = spriteOf(c, 0.32, 0.112); s.userData.c = c; s.userData.g = c.getContext('2d'); return s; });
+      function hpDraw(r) {
+        const s = r.lab, g = s.userData.g, f = Math.max(0, r.hp / r.max);
+        g.clearRect(0, 0, 160, 56); g.fillStyle = 'rgba(8,8,10,0.75)'; roundRect(g, 3, 3, 154, 50, 14); g.fill();
+        g.fillStyle = f > 0.5 ? '#79d96b' : (f > 0.25 ? '#e6c040' : '#e0503a'); g.fillRect(14, 36, 132 * f, 10);
+        g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = 'bold 28px Arial'; g.fillText(Math.max(0, Math.ceil(r.hp)) + ' / ' + r.max, 80, 30);
+        s.material.map.needsUpdate = true;
+      }
+      function newRock(x, z) {
+        let m = rockPool.pop();
+        if (!m) { m = new THREE.Mesh(rockGeos[(R() * 4) | 0], rockMat); }
+        m.geometry = rockGeos[(R() * 4) | 0];
+        const sc = 0.42 + R() * 0.2, gy = groundAt(x, z);
+        m.scale.set(sc * (0.9 + R() * 0.3), sc * (0.85 + R() * 0.25), sc * (0.9 + R() * 0.3)); m.position.set(x, gy + sc * 0.62, z); m.rotation.set(0, R() * 6.28, 0); m.visible = true; root.add(m);
+        const max = 20 + ((R() * 21) | 0), r = { m: m, x: x, y: m.position.y, z: z, r: sc * 1.05, hp: max, max: max, sc: sc, pulse: 0, labT: 0, lab: null };
+        rocks.push(r); return r;
+      }
+      function dropRock(r) { const i = rocks.indexOf(r); if (i >= 0) rocks.splice(i, 1); if (r.m.parent) r.m.parent.remove(r.m); rockPool.push(r.m); if (r.lab) r.lab.visible = false; }
+      function rockSpot(ax, az, dmin, dmax) {                                                   // an open place in the cave near (ax, az), away from the hall, other rocks and the tunnel
+        for (let k = 0; k < 90; k++) {
+          const a = R() * 6.2832, d = dmin + R() * (dmax - dmin), x = ax + Math.cos(a) * d, z = az + Math.sin(a) * d;
+          if (x < MX + 8 || x > MX + WW - 8 || z < MZ + 8 || z > MZ + WW - 8) continue;
+          if (sdfAt(x, z) < 1.5 || Math.min(dRectH(x, z), dRectT(x, z)) < 5) continue;
+          const g = groundAt(x, z); if (ceilAt(x, z) - g < 3) continue;
+          if (Math.abs(groundAt(x + 0.5, z) - groundAt(x - 0.5, z)) > 0.3 || Math.abs(groundAt(x, z + 0.5) - groundAt(x, z - 0.5)) > 0.3) continue;
+          let ok = true; for (let i = 0; i < rocks.length; i++) if (Math.hypot(rocks[i].x - x, rocks[i].z - z) < 3) { ok = false; break; }
+          if (ok) return { x: x, z: z };
+        }
+        return null;
+      }
+
+      /* ---- pieces flying off, and the little "+$" ---- */
+      const chips = [], chipGeo = shade(new THREE.TetrahedronGeometry(0.035, 0), [0.7, 0.68, 0.64], 0.15);
+      for (let i = 0; i < 48; i++) { const m = new THREE.Mesh(chipGeo, matG); m.visible = false; root.add(m); chips.push({ m: m, v: new V3(), t: 0 }); }
+      let chipI = 0;
+      function emit(x, y, z, n, up, col) {
+        for (let i = 0; i < n; i++) {
+          const c = chips[chipI++ % chips.length]; c.m.position.set(x + (R() - 0.5) * 0.2, y + (R() - 0.3) * 0.2, z + (R() - 0.5) * 0.2); c.v.set((R() - 0.5) * 2.4, up * (0.4 + R()), (R() - 0.5) * 2.4); c.t = 0.9 + R() * 0.5; c.m.visible = true; c.m.scale.setScalar(0.6 + R() * 0.9);
+        }
+      }
+      const pops = [];
+      function popup(x, y, z, text, col) {
+        let p = pops.find(function (q) { return q.t <= 0; });
+        if (!p) { const c = cvs(256, 80), s = spriteOf(c, 0.5, 0.156); root.add(s); p = { s: s, c: c, t: 0 }; pops.push(p); }
+        const g = p.c.getContext('2d'); g.clearRect(0, 0, 256, 80); g.textAlign = 'center'; g.font = 'bold 54px Arial'; g.lineWidth = 8; g.strokeStyle = 'rgba(0,0,0,0.85)'; g.strokeText(text, 128, 58); g.fillStyle = col || '#6df08a'; g.fillText(text, 128, 58);
+        p.s.material.map.needsUpdate = true; p.s.position.set(x, y, z); p.s.visible = true; p.t = 1.3;
+      }
+
+      /* ---- the shop hall's pickaxe rack and the pad that buys ---- */
+      const rack = [];
+      {
+        const wm = function (w, h) { return new THREE.MeshBasicMaterial({ map: plankClone(w, h), color: 0xe0cdb0 }); };
+        RACK_X.forEach(function (x, i) {
+          const st = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.95, 0.62), wm(2.4, 0.95)); st.position.set(x, 0.475, RACK_Z); root.add(st);
+          const top = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.06, 0.72), wm(0.72, 0.72)); top.position.set(x, 0.98, RACK_Z); root.add(top);
+          box(x - 0.31, 0, RACK_Z - 0.31, x + 0.31, 1.0, RACK_Z + 0.31);
+          const it = pickItem(i, true); it.g.rotation.z = Math.PI / 2; it.g.position.set(x - 0.06, 1.2, RACK_Z); it.home = it.g.position.clone(); it.g.rotation.y = 0;
+          const sign = spriteOf(cvs(320, 128), 0.8, 0.32); sign.position.set(x, 1.78, RACK_Z); root.add(sign);
+          rack.push({ it: it, sign: sign, x: x, flash: 0, sig: '' });
+        });
+        const pad = new THREE.Mesh(new THREE.CylinderGeometry(PAD.r, PAD.r + 0.04, 0.08, 20), new THREE.MeshBasicMaterial({ color: 0x2f9a55 })); pad.position.set(PAD.x, 0.04, PAD.z); root.add(pad);
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(PAD.r - 0.04, 0.025, 6, 28), new THREE.MeshBasicMaterial({ color: 0x9dffb8 })); ring.rotation.x = Math.PI / 2; ring.position.set(PAD.x, 0.09, PAD.z); root.add(ring);
+        const ps = spriteOf(labelCanvas('SELL ORES', 'put them down on the pad', '#9dffb8'), 1.1, 0.44); ps.position.set(PAD.x, 1.3, PAD.z); root.add(ps);
+        listOut();
+      }
+      function rackDraw(r, i) {
+        const P = PICKS[i], own = save.picks[i], afford = save.cash >= P.price, sig = [own, afford, r.flash > 0].join();
+        if (sig === r.sig) return; r.sig = sig;
+        const c = labelCanvas(P.n + ' PICKAXE', own ? 'YOURS \u00B7 TAKE IT' : '$' + P.price + '  \u00B7  ' + P.dmg + ' DMG', own ? '#9dffb8' : (r.flash > 0 ? '#ff6a5a' : '#ffe08a'), r.flash > 0 ? 'rgba(90,10,10,0.85)' : null);
+        const g = r.sign.material.map.image.getContext('2d'); g.clearRect(0, 0, 320, 128); g.drawImage(c, 0, 0); r.sign.material.map.needsUpdate = true;
+      }
+
+      /* ---- your wrist: the money and the pickaxe in your paw ---- */
+      const hudC = cvs(256, 96), hudG = hudC.getContext('2d'), hudT = new THREE.CanvasTexture(hudC);
+      const hudM = new THREE.Mesh(new THREE.PlaneGeometry(0.085, 0.032), new THREE.MeshBasicMaterial({ map: hudT, transparent: true, side: THREE.DoubleSide }));
+      hudM.material.onBeforeCompile = function () { /* always readable */ }; hudM.visible = false; rig.add(hudM);
+      const hq = new Q(), hp3 = new V3(), hOff = new V3(0, -0.012, 0.012);
+      function hudDraw() {
+        hudDirty = false; hudG.clearRect(0, 0, 256, 96); hudG.fillStyle = 'rgba(6,8,6,0.82)'; roundRect(hudG, 3, 3, 250, 90, 16); hudG.fill();
+        hudG.textAlign = 'center'; hudG.fillStyle = '#7dff9a'; hudG.font = 'bold 50px "Barlow Condensed", Arial, sans-serif'; hudG.fillText('$' + save.cash.toLocaleString('en-US'), 128, 52);
+        const best = save.picks[2] ? 2 : (save.picks[1] ? 1 : (save.picks[0] ? 0 : -1));
+        hudG.fillStyle = '#d8d8d8'; hudG.font = 'bold 26px "Barlow Condensed", Arial, sans-serif'; hudG.fillText(best < 0 ? 'NO PICKAXE' : PICKS[best].n + ' PICKAXE', 128, 82);
+        hudT.needsUpdate = true;
+      }
+
+      /* ---- the hands ---- */
+      const hpos = [new V3(), new V3()], hprev = [new V3(), new V3()], hvel = [new V3(), new V3()], hok = [false, false], gripT = [0, 0], cool = [0, 0];
+      const held = [null, null];                                                                 // per paw: { kind: 'pick' | 'ore', it }
+      const tipP = [[new V3(), new V3(), new V3()], [new V3(), new V3(), new V3()]], tipPrev = [[new V3(), new V3(), new V3()], [new V3(), new V3(), new V3()]], tipOk = [false, false];
+      const TIPS = [new V3(0.22, 0.41, 0), new V3(-0.22, 0.41, 0), new V3(0, 0.41, 0)], tv = new V3(), tw = new V3(), tq = new Q();
+      function handOf(slot) { return Grab.handOf(slot); }
+      function take(slot, kind, it) {
+        const h = handOf(slot); if (!h || held[slot]) return false;
+        held[slot] = { kind: kind, it: it };
+        if (kind === 'pick') {
+          it.held = slot; it.rest = false; it.rack = false; look(it.g, true); h.mesh.add(it.g); it.g.position.copy(PICK_AT); it.g.quaternion.set(0, 0, 0, 1);
+          it.g.updateMatrixWorld(true);
+        } else {
+          it.held = slot; it.rest = false; look(it.m, true); h.mesh.add(it.m); it.m.position.copy(ORE_AT); it.m.quaternion.set(0, 0, 0, 1);
+          if (!it.lab) { it.lab = spriteOf(oreLabels[it.t], 0.38, 0.152); root.add(it.lab); }
+          it.lab.visible = true;
+        }
+        Elevator.buzz(h); return true;
+      }
+      function letGo(slot) {
+        const c = held[slot], h = handOf(slot); if (!c) return; held[slot] = null;
+        const it = c.it, obj = c.kind === 'pick' ? it.g : it.m;
+        root.attach(obj); look(obj, false);
+        it.held = -1; it.rest = false; it.still = 0; it.v.copy(hvel[slot]).multiplyScalar(1.1); it.age = 0;
+        if (c.kind === 'ore' && it.lab) it.lab.visible = false;
+        if (c.kind === 'pick') { it.rack = false; }
+      }
+      function nearestGrab(slot, p) {
+        let best = null, bd = 9;
+        const pc = hpos[slot];                                                                   // (an ore on the ground is a little hard to reach: the paw cannot go into the floor, so it also counts from the paw's own middle)
+        for (let i = 0; i < ores.length; i++) { const o = ores[i]; if (o.held >= 0) continue; const d = Math.min(o.m.position.distanceTo(p), o.m.position.distanceTo(pc)); if (d < 0.27 && d < bd) { bd = d; best = { kind: 'ore', it: o }; } }
+        for (let i = 0; i < picks.length; i++) {
+          const k = picks[i]; if (k.held >= 0) continue;
+          k.g.updateMatrixWorld(true); tv.set(0, -0.16, 0).applyMatrix4(k.g.matrixWorld); tw.set(0, 0.45, 0).applyMatrix4(k.g.matrixWorld);
+          const d = segDist(p, tv, tw); if (d < 0.2 && d < bd) { bd = d; best = { kind: 'pick', it: k }; }
+        }
+        return best;
+      }
+      function segDist(p, a, b) {
+        const abx = b.x - a.x, aby = b.y - a.y, abz = b.z - a.z, t = Math.max(0, Math.min(1, ((p.x - a.x) * abx + (p.y - a.y) * aby + (p.z - a.z) * abz) / (abx * abx + aby * aby + abz * abz || 1)));
+        return Math.hypot(p.x - a.x - abx * t, p.y - a.y - aby * t, p.z - a.z - abz * t);
+      }
+      function grabPick(slot, it) {                                                              // a rack pickaxe is bought on the spot (or taken for nothing if it is yours), a copy stays on the rack
+        if (it.rack) {
+          const i = it.tier, P = PICKS[i];
+          if (!save.picks[i]) {
+            if (save.cash < P.price) { const rk = rack[i]; rk.flash = 1.2; rk.sig = ''; const h = handOf(slot); if (h) Elevator.buzz(h); popup(rk.x, 1.55, RACK_Z, 'NEED $' + (P.price - save.cash) + ' MORE', '#ff7a6a'); return false; }
+            save.cash -= P.price; save.picks[i] = true; hudDirty = true; persist(); popup(rack[i].x, 1.55, RACK_Z, '-$' + P.price, '#ffd060');
+          }
+          const c = pickItem(i, false); c.g.position.copy(it.g.position); c.g.quaternion.copy(it.g.quaternion); take(slot, 'pick', c); return true;
+        }
+        return take(slot, 'pick', it);
+      }
+      function sound(v) { try { Ambience.thud(v); } catch (e) { /* audio is optional */ } }
+
+      /* ---- the mining ---- */
+      function hitRock(r, dmg, sp, h) {
+        r.hp -= dmg; r.pulse = 0.16; r.labT = 2.4;
+        if (!r.lab) { r.lab = hpL(); root.add(r.lab); }
+        r.lab.visible = true; r.lab.position.set(r.x, r.y + r.r + 0.35, r.z); hpDraw(r);
+        emit(r.x, r.y + 0.1, r.z, 3 + ((dmg > 2) ? 3 : 0), 2.2);
+        if (h) Elevator.buzz(h); sound(0.45 + Math.min(0.4, sp * 0.06));
+        if (r.hp <= 0) breakRock(r);
+      }
+      function breakRock(r) {
+        emit(r.x, r.y, r.z, 14, 3.4); sound(1);
+        popOres(r); dropRock(r); pend.push(clock + 10 + R() * 10);
+      }
+      function roll() { const out = []; for (let t = 0; t < ORES.length; t++) if (R() < 1 / ORES[t].o) out.push(t); return out; }          // every ore rolls on its own: 1 in N
+      function popOres(r) {
+        const l = roll();
+        l.forEach(function (t) { const a = R() * 6.28, s = 0.5 + R() * 1.1; spawnOre(t, r.x + Math.cos(a) * 0.1, r.y + 0.28, r.z + Math.sin(a) * 0.1, Math.cos(a) * s, 2.4 + R() * 1.4, Math.sin(a) * s); });
+        return l.length;
+      }
+      function swing(slot, h, dt) {
+        const c = held[slot]; if (!c || c.kind !== 'pick') { tipOk[slot] = false; return; }
+        const P = PICKS[c.it.tier], need = SWING * P.hard, tp = tipP[slot], tpp = tipPrev[slot];
+        for (let j = 0; j < 3; j++) tp[j].copy(PICK_AT).add(TIPS[j]).applyQuaternion(h.mesh.quaternion).add(h.mesh.position).add(rig.position);
+        if (tipOk[slot] && dt > 1e-4) {
+          for (let j = 0; j < 3; j++) {
+            tv.subVectors(tp[j], tpp[j]).divideScalar(dt); const sp = tv.length();
+            if (sp < need || cool[slot] > 0) continue;
+            for (let i = 0; i < rocks.length; i++) {
+              const r = rocks[i], dx = r.x - tp[j].x, dy = r.y - tp[j].y, dz = r.z - tp[j].z, d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+              if (d > r.r + 0.05) continue;
+              if ((tv.x * dx + tv.y * dy + tv.z * dz) / (sp * (d || 1)) < 0.2) continue;
+              cool[slot] = 0.22; hitRock(r, P.dmg, sp, h); break;
+            }
+            if (cool[slot] > 0) break;
+          }
+        }
+        for (let j = 0; j < 3; j++) tpp[j].copy(tp[j]);
+        tipOk[slot] = true;
+      }
+
+      let clock = 0, relocT = 0, inside = false, hudHand = null;
+      function fill(ax, az, dmin, dmax) { while (rocks.length < ROCKS) { const s = rockSpot(ax, az, dmin, dmax); if (!s) break; newRock(s.x, s.z); } }
+
+      /* ---- the physics of loose things: gravity, the ground, the walls, a little bounce ---- */
+      function fall(obj, v, r, dt, flat) {
+        v.y -= 9.8 * dt; const p = obj.position; p.addScaledVector(v, dt);
+        let g = false;
+        if (fieldFix(p.x, p.y, p.z, r)) {
+          const nx = FX.x - p.x, ny = FX.y - p.y, nz = FX.z - p.z, l = Math.hypot(nx, ny, nz) || 1, ux = nx / l, uy = ny / l, uz = nz / l, vn = v.x * ux + v.y * uy + v.z * uz;
+          if (vn < 0) { const e = vn < -1.5 ? 0.28 : 0.05; v.x -= (1 + e) * vn * ux; v.y -= (1 + e) * vn * uy; v.z -= (1 + e) * vn * uz; }
+          if (uy > 0.5) { v.x *= 0.82; v.z *= 0.82; g = true; }
+          p.set(FX.x, FX.y, FX.z);
+        }
+        return g;
+      }
+
+      return {
+        ORES: ORES, PICKS: PICKS, rocks: rocks, ores: ores, picks: picks, rack: rack, PAD: PAD, held: held,
+        cash: function () { return save.cash; }, owned: function () { return save.picks.slice(); },
+        setCash: function (n) { save.cash = Math.max(0, Math.floor(n)); hudDirty = true; persist(); },
+        addCash: function (n) { save.cash = Math.max(0, save.cash + Math.floor(n)); hudDirty = true; persist(); },
+        enter: function () { inside = true; clock = 0; pend.length = 0; hudDirty = true; fill(PAD.x, PAD.z, 18, 80); },
+        leave: function () {
+          inside = false; for (let s = 0; s < 2; s++) if (held[s]) { const c = held[s]; held[s] = null; if (c.kind === 'ore') dropOre(c.it); else { const k = picks.indexOf(c.it); if (k >= 0) picks.splice(k, 1); if (c.it.g.parent) c.it.g.parent.remove(c.it.g); } }
+          for (let i = rocks.length - 1; i >= 0; i--) dropRock(rocks[i]); pend.length = 0;
+          for (let i = ores.length - 1; i >= 0; i--) dropOre(ores[i]);
+          for (let i = picks.length - 1; i >= 0; i--) if (!picks[i].rack) { root.remove(picks[i].g); picks.splice(i, 1); }
+          chips.forEach(function (c) { c.m.visible = false; }); pops.forEach(function (p) { p.t = 0; p.s.visible = false; }); hudM.visible = false; tipOk[0] = tipOk[1] = false;
+        },
+        // for the tests: put a pickaxe (tier) or an ore in a paw
+        give: function (slot, tier) { if (held[slot]) letGo(slot); const it = pickItem(tier, false); look(it.g, false); return take(slot, 'pick', it); },
+        giveOre: function (slot, t) { if (held[slot]) letGo(slot); const o = spawnOre(t, 0, 0, 0, 0, 0, 0); return take(slot, 'ore', o); },
+        release: function (slot) { letGo(slot); },
+        hud: hudM, popOres: popOres, roll: roll, newRock: newRock, hit: hitRock, tipOf: function (slot) { return tipP[slot][2]; }, dropRock: dropRock, relocate: function () { relocT = 0; },
+        update: function (t, dt) {
+          if (!inside) return;
+          clock += dt; if (hudDirty) hudDraw();
+          // rocks that were mined come back 10 to 20 s later, near where you are
+          if (pend.length) for (let i = pend.length - 1; i >= 0; i--) if (pend[i] <= clock && rocks.length < ROCKS) {
+            const s = rockSpot(rig.position.x, rig.position.z, 14, 70) || rockSpot(PAD.x, PAD.z, 18, 90); if (s) { newRock(s.x, s.z); pend.splice(i, 1); } else pend[i] = clock + 3;
+          }
+          relocT -= dt;
+          if (relocT <= 0) {                                                                      // a rock you have left far behind turns up near you instead
+            relocT = 2.5; let far = null, fd = 130;
+            for (let i = 0; i < rocks.length; i++) { const d = Math.hypot(rocks[i].x - rig.position.x, rocks[i].z - rig.position.z); if (d > fd) { fd = d; far = rocks[i]; } }
+            if (far) { const s = rockSpot(rig.position.x, rig.position.z, 20, 70); if (s) { dropRock(far); newRock(s.x, s.z); } }
+          }
+          for (let i = 0; i < rocks.length; i++) {
+            const r = rocks[i];
+            if (r.pulse > 0) { r.pulse = Math.max(0, r.pulse - dt); const k = 1 + 0.12 * Math.sin(r.pulse / 0.16 * Math.PI); r.m.scale.set(r.sc * k * 1.0, r.sc * (2 - k) * 0.9, r.sc * k); }
+            if (r.labT > 0) { r.labT -= dt; if (r.labT <= 0 && r.lab) r.lab.visible = false; }
+          }
+          for (let i = 0; i < chips.length; i++) { const c = chips[i]; if (!c.m.visible) continue; c.t -= dt; if (c.t <= 0) { c.m.visible = false; continue; } fall(c.m, c.v, 0.03, dt); c.m.rotation.x += dt * 6; c.m.rotation.z += dt * 4; if (c.t < 0.3) c.m.scale.multiplyScalar(0.93); }
+          for (let i = 0; i < pops.length; i++) { const p = pops[i]; if (p.t <= 0) continue; p.t -= dt; p.s.position.y += dt * 0.5; if (p.t <= 0) p.s.visible = false; }
+          for (let i = ores.length - 1; i >= 0; i--) {
+            const o = ores[i];
+            if (o.held >= 0) { const hh = handOf(o.held); if (hh && o.lab) { tw.copy(ORE_AT).applyQuaternion(hh.mesh.quaternion).add(hh.mesh.position).add(rig.position); o.lab.position.set(tw.x, tw.y + 0.17, tw.z); } continue; }
+            o.age += dt;
+            if (!o.rest) { const g = fall(o.m, o.v, 0.05, dt); o.m.rotation.x += o.v.z * dt * 3; o.m.rotation.z -= o.v.x * dt * 3; if (g && o.v.lengthSq() < 0.05) { o.still += dt; if (o.still > 0.35) { o.rest = true; o.v.set(0, 0, 0); } } else o.still = 0; }
+            const pp = o.m.position;
+            if ((pp.x - PAD.x) * (pp.x - PAD.x) + (pp.z - PAD.z) * (pp.z - PAD.z) < PAD.r * PAD.r && pp.y < 0.6) {          // on the pad: sold
+              const P = ORES[o.t].p; save.cash += P; hudDirty = true; persist(); popup(pp.x, 1.0, pp.z, '+$' + P, '#6df08a'); sound(0.35); dropOre(o); continue;
+            }
+            if (o.age > 400) dropOre(o);
+          }
+          for (let i = picks.length - 1; i >= 0; i--) {
+            const k = picks[i];
+            if (k.held >= 0 || k.rack) continue;
+            k.age += dt;
+            if (!k.rest) { const g = fall(k.g, k.v, 0.1, dt); if (g && k.v.lengthSq() < 0.1) { k.still += dt; if (k.still > 0.3) { k.rest = true; k.g.rotation.set(0, k.g.rotation.y, Math.PI / 2); k.g.position.y -= 0.02; } } else k.still = 0; }
+            if (k.age > 90) { root.remove(k.g); picks.splice(i, 1); }                           // (one is always on the rack for you)
+          }
+          for (let i = 0; i < rack.length; i++) { const r = rack[i]; if (r.flash > 0) { r.flash -= dt; if (r.flash <= 0) r.sig = ''; } rackDraw(r, i); }
+        },
+        vrStep: function (dt) {
+          if (!inside) return;
+          for (let i = 0; i < hands.length; i++) {
+            const h = hands[i], slot = Grab.slotOf(h), gp = h.src && h.src.gamepad;
+            hpos[slot].copy(h.mesh.position).add(rig.position);
+            if (hok[slot] && dt > 1e-4) { tv.subVectors(hpos[slot], hprev[slot]).divideScalar(dt); hvel[slot].lerp(tv, 0.5); }
+            hprev[slot].copy(hpos[slot]); hok[slot] = true;
+            cool[slot] -= dt;
+            const sq = !!(gp && gp.buttons && gp.buttons[1] && gp.buttons[1].pressed);
+            if (!sq) { gripT[slot] = 0; if (held[slot]) letGo(slot); }
+            else {
+              gripT[slot] += dt;
+              if (!held[slot] && gripT[slot] < 0.5 && h.mesh.visible && !Hold.active && !Rag.state && !Carry.has(slot) && !CaneBling.has(slot) && !(Grab.holding() && Grab.hand() === slot)) {
+                const pw = hpos[slot].clone().add(tv.copy(ORE_AT).applyQuaternion(h.mesh.quaternion)), g = nearestGrab(slot, pw);
+                if (g) { if (g.kind === 'pick') { if (!grabPick(slot, g.it)) gripT[slot] = 9; } else take(slot, 'ore', g.it); }
+              }
+            }
+            swing(slot, h, dt);
+          }
+          const lh = Wrist.hand(0);
+          if (lh && lh.mesh.visible && !VRMenu.isOpen()) {
+            Wrist.frame(lh, hp3, hq); hudM.position.copy(hp3).add(tv.copy(hOff).applyQuaternion(hq)); hudM.quaternion.copy(hq); hudM.visible = true;
+          } else hudM.visible = false;
+        },
+        holding: function (slot) { return !!held[slot]; }
+      };
+    })();
+
     function go(fn) { if (fade.dir) return; fade.dir = 1; fade.cb = fn; fadeM.visible = true; }
     root.visible = true;                                                                           // visible at load so its shaders compile with the rest
 
@@ -13166,6 +13551,7 @@ window.PX_LOAD = (function () {
           else if (inM && hx < MX + 3.5 && hz > TZ0 && hz < TZ1) go(function () { leaveNow(true); });
         }
         if (inM) for (let i = 0; i < chunkList.length; i++) { const C = chunkList[i], ddx = C.cx - hx, ddz = C.cz - hz; C.mesh.visible = ddx * ddx + ddz * ddz < 3600; }       // (the far ones are fog anyway)
+        if (inM) Dig.update(t, dt);
         if (inM) {                                                                                  // a net: out of the cave or under the floor: back to the hall
           const px = rig.position.x, pz = rig.position.z, py = rig.position.y + floorY;
           if (px < MX - 1 || px > MX + N * CELL + 1 || pz < MZ - 1 || pz > MZ + N * CELL + 1 || py < -3 || py > 12 || sdfAt(hx, hz) < -0.6) {
@@ -13173,6 +13559,8 @@ window.PX_LOAD = (function () {
           }
         }
       },
+      vrStep: function (dt) { if (inM) Dig.vrStep(dt); },
+      dig: Dig,
       reset: function () {
         if (inM) restore();
         inM = false; tp = false; fade.a = 0; fade.dir = 0; fade.cb = null; fadeM.visible = false; root.visible = false;
@@ -17177,6 +17565,7 @@ function makeVote(env) {
     Rip.vrStep(dt);
     Carry.vrStep(dt);
     CaneBling.vrStep(dt);
+    Mines.vrStep(dt);
     Turn.step(dt);
     Ambience.music(Backrooms.active() || Poolrooms.active() || Forest.active() || Mines.active() ? 0 : Math.max(0, Math.min(1, (rig.position.y + 6) / 3)));
     Ambience.buzz(Backrooms.active() ? 1 : (Poolrooms.active() ? 0.4 : 0)); Ambience.wind(Forest.active() ? 1 : 0);
