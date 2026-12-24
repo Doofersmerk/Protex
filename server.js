@@ -42,7 +42,7 @@ const IDLE_MS = 45000;           // a socket silent for this long is closed
 const MAX_FRAME = 8192;          // biggest message we accept, in bytes
 const MAX_SPEED = 40;            // metres per second a head may move before the server clamps it
 const MAX_REACH = 2.2;           // metres a hand may be from the head
-const WORLD = 400;               // everything must be within +-WORLD metres (the Poolrooms reach x = 353)
+const WORLD = 700;               // everything must be within +-WORLD metres (the Poolrooms reach x = 353; the Mines' hall and cave lie between z = -288 and z = -560)
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // no I, O, 0 or 1: easy to read out loud
 const COLORS = ['#d9672a', '#3f8fd9', '#58b85c', '#c25bd0', '#e0b52a', '#d94a4a', '#38b8b0', '#9a9aa6'];
 

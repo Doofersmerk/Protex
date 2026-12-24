@@ -12775,6 +12775,12 @@ window.PX_LOAD = (function () {
 
     /* ---- collision from the fields: the ground, the ceiling and the walls are surfaces that a sphere is pushed off (pushOut calls this while somebody is in the Mines) ---- */
     const FX = { on: false, x: 0, y: 0, z: 0 };
+    const ROCK_RC = 0.85, ROCK_TOP = 0.857;                                                    // a rock's block: 0.85 of its radius across, its top 0.857 of its radius above its middle
+    const ROCKCOL = [];                                                                         // the rocks lying in the cave (the Dig module keeps its rocks in this very list): balls to bump into
+    const POSTCOL = new Map();                                                                  // the timber posts of the frames in the passages: upright rods {x, z, y0, y1}, in a grid of 4 m cells
+    const POST_R = 0.14;                                                                        // (a post is 0.22 m square: a rod of 0.14 m covers it, turned any way)
+    function postCell(x, z) { return (Math.floor((x - MX) / 4) + 2) * 128 + Math.floor((z - MZ) / 4) + 2; }
+    function addPost(x, z, y0, y1) { const k = postCell(x, z); let a = POSTCOL.get(k); if (!a) POSTCOL.set(k, a = []); a.push({ x: x, z: z, y0: y0, y1: y1 }); }
     const E = 0.3, WALL_IN = 0.12;                                                              // (the walls stand a little inside the drawn outline, where the rough rock comes in from)
     function floorFix(r) {
       const x = FX.x, z = FX.z, h = samp(gnd, x, z), hx = (samp(gnd, x + E, z) - samp(gnd, x - E, z)) / (2 * E), hz = (samp(gnd, x, z + E) - samp(gnd, x, z - E)) / (2 * E);
@@ -12797,6 +12803,30 @@ window.PX_LOAD = (function () {
         if (d < r) {
           const gx = (samp(sdf, wx + E, wz) - samp(sdf, wx - E, wz)), gz = (samp(sdf, wx, wz + E) - samp(sdf, wx, wz - E)), gl = Math.hypot(gx, gz);
           if (gl > 0.05) { const p = (r - d) / gl; FX.x += gx * p; FX.z += gz * p; hit = true; if (floorFix(r)) hit = true; }
+        }
+      }
+      for (let i = 0; i < ROCKCOL.length; i++) {                                                // the rocks: an upright block each (like a wall, so the body cannot ride up a round rock), flat on top (the paws can climb it)
+        const k = ROCKCOL[i], dx = FX.x - k.x, dz = FX.z - k.z, dh2 = dx * dx + dz * dz, Rc = k.r * ROCK_RC, top = k.y + k.r * ROCK_TOP;
+        if (dh2 >= (Rc + r) * (Rc + r) || FX.y >= top + r) continue;
+        const dh = Math.sqrt(dh2);
+        if (dh <= Rc) {                                                                         // over or in the block: out by the top, or (inside) by the nearer way
+          const up = top - FX.y + r, side = Rc - dh + r;
+          if (FX.y >= top || up <= side || dh < 1e-4) FX.y = top + r; else { FX.x += dx / dh * side; FX.z += dz / dh * side; }
+          hit = true;
+        } else if (FX.y <= top) { const p = (Rc + r - dh) / dh; FX.x += dx * p; FX.z += dz * p; hit = true; }       // beside it: straight out
+        else { const ex = dh - Rc, ey = FX.y - top, d = Math.hypot(ex, ey); if (d < r) { const p = (r - d) / d; FX.x += dx / dh * ex * p; FX.z += dz / dh * ex * p; FX.y += ey * p; hit = true; } }   // past its rim
+      }
+      if (POSTCOL.size) {                                                                       // the timber posts: upright rods
+        const ci = Math.floor((FX.x - MX) / 4) + 2, cj = Math.floor((FX.z - MZ) / 4) + 2;
+        for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+          const list = POSTCOL.get((ci + a) * 128 + cj + b); if (!list) continue;
+          for (let i = 0; i < list.length; i++) {
+            const k = list[i]; if (FX.y < k.y0 - r || FX.y > k.y1 + r) continue;
+            const dx = FX.x - k.x, dz = FX.z - k.z, rr = POST_R + r, d2 = dx * dx + dz * dz;
+            if (d2 >= rr * rr) continue;
+            if (d2 < 1e-8) { FX.x += rr; hit = true; continue; }
+            const d = Math.sqrt(d2), p = (rr - d) / d; FX.x += dx * p; FX.z += dz * p; hit = true;
+          }
         }
       }
       return hit;
@@ -13061,7 +13091,7 @@ window.PX_LOAD = (function () {
       let n = 0, nb = 0;
       items.forEach(function (it) {
         q.setFromAxisAngle(up, it.ang);
-        it.ps.forEach(function (pp) { const g0 = samp(gnd, pp[0], pp[1]) - 0.1, h = it.c - 0.1 - g0; p3.set(pp[0], g0 + h / 2, pp[1]); s3.set(0.22, h, 0.22); m4.compose(p3, q, s3); imP.setMatrixAt(n++, m4); });
+        it.ps.forEach(function (pp) { const g0 = samp(gnd, pp[0], pp[1]) - 0.1, h = it.c - 0.1 - g0; addPost(pp[0], pp[1], g0, g0 + h); p3.set(pp[0], g0 + h / 2, pp[1]); s3.set(0.22, h, 0.22); m4.compose(p3, q, s3); imP.setMatrixAt(n++, m4); });
         p3.set(it.x, it.c - 0.3, it.z); s3.set(4.4, 0.26, 0.26); m4.compose(p3, q, s3); imB.setMatrixAt(nb++, m4);
       });
       imP.count = n; imB.count = nb; imP.frustumCulled = imB.frustumCulled = false; root.add(imP, imB); paths.frames = items.length;
@@ -13102,6 +13132,7 @@ window.PX_LOAD = (function () {
       for (let x = 15.5; x < STUB.x1; x += 3) {                                                    // timber frames
         [STUB.z0 + 0.12, STUB.z1 - 0.12].forEach(function (z) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.22, STUB.h, 0.22), timberPostMat); p.position.set(x, STUB.h / 2, z); stubG.add(p); });
         const b = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.26, W), timberBeamMat); b.position.set(x, STUB.h - 0.15, (STUB.z0 + STUB.z1) / 2); stubG.add(b);
+        [STUB.z0 + 0.12, STUB.z1 - 0.12].forEach(function (z) { addSolid(x - 0.11, 0, z - 0.11, x + 0.11, STUB.h, z + 0.11); });                 // (the posts are solid)
       }
       addSolid(STUB.x0, 0, STUB.z0 - 0.6, STUB.x1 + 0.4, STUB.h, STUB.z0);
       addSolid(STUB.x0, 0, STUB.z1, STUB.x1 + 0.4, STUB.h, STUB.z1 + 0.6);
@@ -13286,25 +13317,17 @@ window.PX_LOAD = (function () {
         const f = shade(g, [0.7, 0.69, 0.66], 0.1), fa = new Float32Array(f.attributes.position.count).fill(1);
         f.setAttribute('aFacet', new THREE.BufferAttribute(fa, 1)); f.computeVertexNormals(); return f;
       });
-      const rocks = [], rockPool = [], pend = [];                                                 // pend: when the next ones come back (seconds on the clock)
-      const hpL = (function () { const c = cvs(160, 56), s = spriteOf(c, 0.32, 0.112); s.userData.c = c; s.userData.g = c.getContext('2d'); return s; });
-      function hpDraw(r) {
-        const s = r.lab, g = s.userData.g, f = Math.max(0, r.hp / r.max);
-        g.clearRect(0, 0, 160, 56); g.fillStyle = 'rgba(8,8,10,0.75)'; roundRect(g, 3, 3, 154, 50, 14); g.fill();
-        g.fillStyle = f > 0.5 ? '#79d96b' : (f > 0.25 ? '#e6c040' : '#e0503a'); g.fillRect(14, 36, 132 * f, 10);
-        g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = 'bold 28px Arial'; g.fillText(Math.max(0, Math.ceil(r.hp)) + ' / ' + r.max, 80, 30);
-        s.material.map.needsUpdate = true;
-      }
+      const rocks = ROCKCOL, rockPool = [], pend = [];                                                 // pend: when the next ones come back (seconds on the clock)
       function newRock(x, z) {
         let m = rockPool.pop();
         if (!m) { m = new THREE.Mesh(rockGeos[(R() * 4) | 0], rockMat); }
         m.geometry = rockGeos[(R() * 4) | 0];
         const sc = 0.42 + R() * 0.2, gy = groundAt(x, z);
         m.scale.set(sc * (0.9 + R() * 0.3), sc * (0.85 + R() * 0.25), sc * (0.9 + R() * 0.3)); m.position.set(x, gy + sc * 0.62, z); m.rotation.set(0, R() * 6.28, 0); m.visible = true; root.add(m);
-        const max = 20 + ((R() * 21) | 0), r = { m: m, x: x, y: m.position.y, z: z, r: sc * 1.05, hp: max, max: max, sc: sc, pulse: 0, labT: 0, lab: null };
+        const max = 20 + ((R() * 21) | 0), r = { m: m, x: x, y: m.position.y, z: z, r: sc * 1.05, hp: max, max: max, sc: sc, pulse: 0 };
         rocks.push(r); return r;
       }
-      function dropRock(r) { const i = rocks.indexOf(r); if (i >= 0) rocks.splice(i, 1); if (r.m.parent) r.m.parent.remove(r.m); rockPool.push(r.m); if (r.lab) r.lab.visible = false; }
+      function dropRock(r) { const i = rocks.indexOf(r); if (i >= 0) rocks.splice(i, 1); if (r.m.parent) r.m.parent.remove(r.m); rockPool.push(r.m); }
       function rockSpot(ax, az, dmin, dmax) {                                                   // an open place in the cave near (ax, az), away from the hall, other rocks and the tunnel
         for (let k = 0; k < 90; k++) {
           const a = R() * 6.2832, d = dmin + R() * (dmax - dmin), x = ax + Math.cos(a) * d, z = az + Math.sin(a) * d;
@@ -13587,7 +13610,7 @@ window.PX_LOAD = (function () {
       }
       function wornBag() { for (let i = 0; i < bagsW.length; i++) if (bagsW[i].worn) return bagsW[i]; return null; }
       function wear(it) {
-        it.held = -1; it.rack = false; it.worn = true; it.rest = false; it.v.set(0, 0, 0); look(it.g, false); bodyG.add(it.g); it.g.position.copy(BAG_BACK); it.g.quaternion.set(0, 0, 0, 1);
+        it.held = -1; it.rack = false; it.worn = true; it.rest = false; it.v.set(0, 0, 0); look(it.g, false); bodyG.add(it.g); it.g.scale.set(1, 1, 1); it.g.position.copy(BAG_BACK); it.g.quaternion.set(0, 0, 0, 1);
         if (it.lab) it.lab.visible = false;
         save.worn = it.tier; persist(); hudDirty = true;
       }
@@ -13596,13 +13619,13 @@ window.PX_LOAD = (function () {
         const h = handOf(slot); if (!h || held[slot]) return false;
         held[slot] = { kind: kind, it: it };
         if (kind === 'pick') {
-          it.held = slot; it.rest = false; it.rack = false; look(it.g, true); h.mesh.add(it.g); it.g.position.copy(PICK_AT); it.g.quaternion.copy(PICK_Q);
+          it.held = slot; it.rest = false; it.rack = false; look(it.g, true); h.mesh.add(it.g); it.g.scale.set(1, 1, 1); it.g.position.copy(PICK_AT); it.g.quaternion.copy(PICK_Q);
           it.g.updateMatrixWorld(true);
         } else if (kind === 'bag') {
           if (it.worn) { it.worn = false; save.worn = -1; persist(); hudDirty = true; }
-          it.held = slot; it.rest = false; it.rack = false; it.pourT = 0; look(it.g, true); h.mesh.add(it.g); it.g.position.copy(BAG_AT); it.g.quaternion.set(0, 0, 0, 1); bagLab(it);
+          it.held = slot; it.rest = false; it.rack = false; it.pourT = 0; look(it.g, true); h.mesh.add(it.g); it.g.scale.set(1, 1, 1); it.g.position.copy(BAG_AT); it.g.quaternion.set(0, 0, 0, 1); bagLab(it);
         } else {
-          it.held = slot; it.rest = false; look(it.m, true); h.mesh.add(it.m); it.m.position.copy(ORE_AT); it.m.quaternion.set(0, 0, 0, 1);
+          it.held = slot; it.rest = false; look(it.m, true); h.mesh.add(it.m); it.m.scale.set(1, 1, 1); it.m.position.copy(ORE_AT); it.m.quaternion.set(0, 0, 0, 1);
           if (!it.lab) { it.lab = spriteOf(oreLabels[it.t], 0.38, 0.152); root.add(it.lab); }
           it.lab.visible = true;
         }
@@ -13613,7 +13636,7 @@ window.PX_LOAD = (function () {
         if (c.kind === 'ore' && storeOre(slot, c.it)) return;                                    // let go behind your back (or over a bag's mouth): it goes in the bag
         if (c.kind === 'bag' && !wornBag() && hpos[slot].distanceTo(backPoint(anc)) < WEAR_R) { wear(c.it); if (h) Elevator.buzz(h); sound(0.3); return; }     // let go behind your back: it is on
         const it = c.it, obj = c.kind === 'pick' ? it.g : (c.kind === 'bag' ? it.g : it.m);
-        root.attach(obj); look(obj, false);
+        root.attach(obj); obj.scale.set(1, 1, 1); look(obj, false);                               // (attach keeps the world size, which includes the paw's own scale of 1.05: back to 1, or every grab and let go made the thing 5% bigger)
         it.held = -1; it.rest = false; it.still = 0; it.v.copy(hvel[slot]).multiplyScalar(1.1); it.age = 0;
         if ((c.kind === 'ore' || c.kind === 'bag') && it.lab) it.lab.visible = false;
         if (c.kind === 'pick' || c.kind === 'bag') { it.rack = false; }
@@ -13681,9 +13704,7 @@ window.PX_LOAD = (function () {
 
       /* ---- the mining ---- */
       function hitRock(r, dmg, sp, h) {
-        r.hp -= dmg; r.pulse = 0.16; r.labT = 2.4;
-        if (!r.lab) { r.lab = hpL(); root.add(r.lab); }
-        r.lab.visible = true; r.lab.position.set(r.x, r.y + r.r + 0.35, r.z); hpDraw(r);
+        r.hp -= dmg; r.pulse = 0.16;
         emit(r.x, r.y + 0.1, r.z, 3 + ((dmg > 2) ? 3 : 0), 2.2);
         if (h) Elevator.buzz(h); sound(0.45 + Math.min(0.4, sp * 0.06));
         if (r.hp <= 0) breakRock(r);
@@ -13778,7 +13799,6 @@ window.PX_LOAD = (function () {
           for (let i = 0; i < rocks.length; i++) {
             const r = rocks[i];
             if (r.pulse > 0) { r.pulse = Math.max(0, r.pulse - dt); const k = 1 + 0.12 * Math.sin(r.pulse / 0.16 * Math.PI); r.m.scale.set(r.sc * k * 1.0, r.sc * (2 - k) * 0.9, r.sc * k); }
-            if (r.labT > 0) { r.labT -= dt; if (r.labT <= 0 && r.lab) r.lab.visible = false; }
           }
           for (let i = 0; i < chips.length; i++) { const c = chips[i]; if (!c.m.visible) continue; c.t -= dt; if (c.t <= 0) { c.m.visible = false; continue; } fall(c.m, c.v, 0.03, dt); c.m.rotation.x += dt * 6; c.m.rotation.z += dt * 4; if (c.t < 0.3) c.m.scale.multiplyScalar(0.93); }
           for (let i = 0; i < pops.length; i++) { const p = pops[i]; if (p.t <= 0) continue; p.t -= dt; p.s.position.y += dt * 0.5; if (p.t <= 0) p.s.visible = false; }
@@ -13908,6 +13928,7 @@ window.PX_LOAD = (function () {
       geom: { CELL: CELL, N: N, MX: MX, MZ: MZ, DX: DX, DZ: DZ, HX0: HX0, HX1: HX1, HZ0: HZ0, HZ1: HZ1, TZ0: TZ0, TZ1: TZ1, TZC: TZC, CAVE_H: CAVE_H, STUB: STUB },
       isOpen: isOpen, cellAt: function (x, z) { return { i: Math.floor((x - MX) / CELL), j: Math.floor((z - MZ) / CELL) }; },
       inHall: inHall, levelAt: levelAt, own: own, root: root, stubG: stubG,
+      ROCK: { rc: ROCK_RC, top: ROCK_TOP }, posts: function () { const out = []; POSTCOL.forEach(function (a) { a.forEach(function (q) { out.push(q); }); }); return out; }, POST_R: POST_R,
       sdfAt: sdfAt, groundAt: groundAt, ceilAt: ceilAt, fix: function (x, y, z, r) { return fieldFix(x, y, z, r) ? { x: FX.x, y: FX.y, z: FX.z } : null; },
       boulders: boulders, pillars: pillars, chunks: chunkList, FS: FS, NF: NF
     };
