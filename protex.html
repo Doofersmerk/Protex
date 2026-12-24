@@ -12961,6 +12961,186 @@ window.PX_EARLY = (function () {
     const timberBeamMat = new THREE.MeshBasicMaterial({ map: timberTex, color: 0xd8c8b8 });
     const timberPostTex = timberTex.clone(); timberPostTex.needsUpdate = true; timberPostTex.center.set(0.5, 0.5); timberPostTex.rotation = Math.PI / 2;
     const timberPostMat = new THREE.MeshBasicMaterial({ map: timberPostTex, color: 0xd8c8b8 });
+    /* ---- the timber kit (v229): hewn posts and beams, chamfered edges, stone footings, iron bands, braces, bolts. Everything is merged into a few meshes that share one
+       picture (the wood, iron, stone and end grain together), and the light and shade of every face is baked into its vertex colours (nothing in the Mines has a light, so a
+       plain box looks like a flat brown stick). A set is a pile of chunks 48 m across, so the ones behind you are not drawn. ---- */
+    const TK = (function () {
+      const AW = 256, AH = 256, atl = cnv(AW, AH), ax = atl.getContext('2d');
+      ax.fillStyle = '#3a2816'; ax.fillRect(0, 0, AW, AH);
+      ax.drawImage(timberTex.image, 0, 0);                                                     // the wood: rows 0 .. 127
+      {   // iron: rows 136 .. 167; stone: rows 172 .. 203; end grain: columns 0 .. 31, rows 208 .. 239
+        const im = ax.createImageData(AW, 32);
+        for (let y = 0; y < 32; y++) for (let x = 0; x < AW; x++) {
+          const n = vn(x * 0.11, y * 0.2) * 0.5 + vn(x * 0.4, y * 0.5) * 0.3 + hs(x * 3.7 + y * 9.1) * 0.2, rust = vn(x * 0.05 + 7, y * 0.12 + 3), o = (y * AW + x) * 4;
+          let r = 40 + n * 44, g = 42 + n * 44, bl = 48 + n * 46;
+          if (rust > 0.56) { const w = Math.min(0.75, (rust - 0.56) * 3); r += (122 - r) * w; g += (64 - g) * w; bl += (34 - bl) * w; }
+          im.data[o] = r; im.data[o + 1] = g; im.data[o + 2] = bl; im.data[o + 3] = 255;
+        }
+        ax.putImageData(im, 0, 136);
+        const st = ax.createImageData(AW, 32);
+        for (let y = 0; y < 32; y++) for (let x = 0; x < AW; x++) {
+          const n = vn(x * 0.07, y * 0.15) * 0.45 + vn(x * 0.3, y * 0.4) * 0.35 + hs(x * 5.3 + y * 2.9) * 0.2, cr = Math.abs(vn(x * 0.09 + 20, y * 0.2 + 5) - 0.5), v = 76 + n * 84, o = (y * AW + x) * 4;
+          const k = cr < 0.025 ? 0.6 : 1;
+          st.data[o] = v * k; st.data[o + 1] = v * 0.96 * k; st.data[o + 2] = v * 0.88 * k; st.data[o + 3] = 255;
+        }
+        ax.putImageData(st, 0, 172);
+        const eg = ax.createImageData(32, 32);
+        for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) {
+          const dx = x - 15.5, dy = y - 15.5, r = Math.hypot(dx, dy) / 16, ring = Math.sin(r * 9 + vn(x * 0.3, y * 0.3) * 2.2);
+          let k = 0.84 + 0.16 * ring - (r < 0.09 ? 0.26 : 0); if (Math.abs(Math.atan2(dy, dx) - 0.9) < 0.05 && r > 0.2) k *= 0.55;
+          const o = (y * 32 + x) * 4; eg.data[o] = 128 * k * WOOD_DARK; eg.data[o + 1] = 91 * k * WOOD_DARK; eg.data[o + 2] = 57 * k * WOOD_DARK; eg.data[o + 3] = 255;
+        }
+        ax.putImageData(eg, 0, 208);
+      }
+      const atlas = tex(atl), mat = new THREE.MeshBasicMaterial({ map: atlas, vertexColors: true }); mat.userData.timberKit = true;
+      const VW = 1 - 6 / AH, VWS = 112 / AH, VIR = 1 - 152 / AH, VST = 1 - 188 / AH, EGU = 16 / AW, EGV = 1 - 224 / AH, EGR = 0.045;
+      const WOODC = [0.96, 0.88, 0.8], IRONC = [1.0, 1.0, 1.05], STONEC = [0.72, 0.7, 0.64];
+      function Bld() { return { p: [], u: [], c: [], i: [], n: 0 }; }
+      function set() {
+        const chunks = new Map(), done = [];
+        return {
+          at: function (x, z) { const k = Math.floor(x / 48) * 4096 + Math.floor(z / 48); let c = chunks.get(k); if (!c || c.n > 60000) { if (c) done.push(c); chunks.set(k, c = Bld()); } return c; },
+          flush: function (parent) {
+            chunks.forEach(function (c) { done.push(c); }); chunks.clear(); let tris = 0, meshes = 0;
+            done.forEach(function (c) {
+              if (!c.n) return;
+              const g = new THREE.BufferGeometry();
+              g.setAttribute('position', new THREE.Float32BufferAttribute(c.p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(c.u, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(c.c, 3));
+              g.setIndex(c.n > 65000 ? new THREE.Uint32BufferAttribute(c.i, 1) : new THREE.Uint16BufferAttribute(c.i, 1)); g.computeBoundingSphere();
+              const m = new THREE.Mesh(g, mat); parent.add(m); tris += c.i.length / 3; meshes++;
+            });
+            done.length = 0; return { tris: tris, meshes: meshes };
+          }
+        };
+      }
+      // one flat face: four corners, their pictures, the colour, a function of the height for the dirt, and a point inside the thing (to turn the face outwards)
+      function face(b, P, UV, col, gr, cx, cy, cz) {
+        const ex = P[1][0] - P[0][0], ey = P[1][1] - P[0][1], ez = P[1][2] - P[0][2], fx = P[2][0] - P[0][0], fy = P[2][1] - P[0][1], fz = P[2][2] - P[0][2];
+        let nx = ey * fz - ez * fy, ny = ez * fx - ex * fz, nz = ex * fy - ey * fx; const nl = Math.hypot(nx, ny, nz) || 1; nx /= nl; ny /= nl; nz /= nl;
+        const flip = nx * ((P[0][0] + P[2][0]) / 2 - cx) + ny * ((P[0][1] + P[2][1]) / 2 - cy) + nz * ((P[0][2] + P[2][2]) / 2 - cz) < 0;
+        if (flip) { nx = -nx; ny = -ny; nz = -nz; }
+        const sh = Math.max(0.4, Math.min(1.1, 0.76 + 0.22 * ny + 0.07 * nx + 0.05 * nz)), a0 = b.n;
+        for (let k = 0; k < 4; k++) { const p = P[k], g = gr ? gr(p[1]) : 1; b.p.push(p[0], p[1], p[2]); b.u.push(UV[k][0], UV[k][1]); b.c.push(col[0] * sh * g, col[1] * sh * g, col[2] * sh * g); }
+        b.n += 4;
+        if (flip) b.i.push(a0, a0 + 2, a0 + 1, a0, a0 + 3, a0 + 2); else b.i.push(a0, a0 + 1, a0 + 2, a0, a0 + 2, a0 + 3);
+      }
+      function palette(mat, tone) { const c = mat === 'iron' ? IRONC : (mat === 'stone' ? STONEC : WOODC); return [c[0] * tone, c[1] * tone, c[2] * tone]; }
+      // a picture coordinate for a point s metres along and q (0 .. 1) across, in the right band
+      function puv(mat, s, q, u0) {
+        if (mat === 'iron') return [u0 + s * 1.3, VIR + (q - 0.5) * 0.04];
+        if (mat === 'stone') return [u0 + s * 0.8, VST + (q - 0.5) * 0.04];
+        return [u0 + s * 0.8, VW - q * VWS];
+      }
+      const SQ = [[1, 0], [1, 1], [0, 1], [0, 0]];
+      // a hewn member from a to e (points), square section w0 -> w1 (flat to flat), the corners cut by ch, jit = how crooked the hewing is, bowS / bowR = a belly at the middle
+      function prism(b, a, e, w0, w1, ch, o) {
+        o = o || {}; const R = o.R || Math.random, mat = o.mat || 'wood', tone = o.tone || 1, rings = o.rings || 3, jit = o.jit || 0, u0 = R();
+        let tx = e[0] - a[0], ty = e[1] - a[1], tz = e[2] - a[2]; const L = Math.hypot(tx, ty, tz) || 1; tx /= L; ty /= L; tz /= L;
+        let rx = 0, ry = 1, rz = 0; if (Math.abs(ty) > 0.9) { rx = 1; ry = 0; }
+        let sx = ry * tz - rz * ty, sy = rz * tx - rx * tz, sz = rx * ty - ry * tx; const sl = Math.hypot(sx, sy, sz) || 1; sx /= sl; sy /= sl; sz /= sl;
+        const qx = ty * sz - tz * sy, qy = tz * sx - tx * sz, qz = tx * sy - ty * sx;
+        const col = o.col || palette(mat, tone), ring = [], cen = [];
+        for (let k = 0; k < rings; k++) {
+          const tk = k / (rings - 1), h = (w0 + (w1 - w0) * tk) / 2, bs = (o.bowS || 0) * Math.sin(Math.PI * tk), br = (o.bowR || 0) * Math.sin(Math.PI * tk);
+          const cx = a[0] + tx * L * tk + sx * bs + qx * br, cy = a[1] + ty * L * tk + sy * bs + qy * br, cz = a[2] + tz * L * tk + sz * bs + qz * br; cen.push([cx, cy, cz]);
+          const c = Math.min(ch, h * 0.7), sp = [[h, -h + c], [h, h - c], [h - c, h], [-h + c, h], [-h, h - c], [-h, -h + c], [-h + c, -h], [h - c, -h]], pts = [];
+          for (let q = 0; q < 8; q++) { const ds = sp[q][0] + (R() - 0.5) * 2 * jit, dr = sp[q][1] + (R() - 0.5) * 2 * jit; pts.push([cx + sx * ds + qx * dr, cy + sy * ds + qy * dr, cz + sz * ds + qz * dr, sp[q][0], sp[q][1]]); }
+          ring.push(pts);
+        }
+        const along = L / (rings - 1), mid = [(cen[0][0] + cen[rings - 1][0]) / 2, (cen[0][1] + cen[rings - 1][1]) / 2, (cen[0][2] + cen[rings - 1][2]) / 2];
+        for (let k = 0; k < rings - 1; k++) for (let q = 0; q < 8; q++) {
+          const q1 = (q + 1) % 8, P = [ring[k][q], ring[k][q1], ring[k + 1][q1], ring[k + 1][q]], s0 = k * along, s1 = (k + 1) * along, v0 = q / 8, v1 = (q + 1) / 8;
+          const A0 = puv(mat, s0, v0, u0), A1 = puv(mat, s0, v1, u0), A2 = puv(mat, s1, v1, u0), A3 = puv(mat, s1, v0, u0);
+          face(b, P, [A0, A1, A2, A3], col, o.gr, (cen[k][0] + cen[k + 1][0]) / 2, (cen[k][1] + cen[k + 1][1]) / 2, (cen[k][2] + cen[k + 1][2]) / 2);
+        }
+        [o.capA ? 0 : -1, o.capB ? rings - 1 : -1].forEach(function (k) {
+          if (k < 0) return; const r = ring[k], h = (w0 + (w1 - w0) * k / (rings - 1)) / 2;
+          for (let f = 0; f < 3; f++) {
+            const idx = f === 0 ? [0, 1, 2, 3] : (f === 1 ? [0, 3, 4, 5] : [0, 5, 6, 7]), P = idx.map(function (i) { return r[i]; });
+            const UV = P.map(function (p) { return mat === 'wood' ? [EGU + (p[3] / h) * EGR, EGV + (p[4] / h) * EGR] : puv(mat, 0, 0.5, u0); });
+            face(b, P, UV, col, o.gr, mid[0], mid[1], mid[2]);
+          }
+        });
+      }
+      // a block: centre c, the axes X, Y, Z (unit vectors) and the half sizes
+      function blk(b, c, X, Y, Z, hx, hy, hz, o) {
+        o = o || {}; const R = o.R || Math.random, mat = o.mat || 'wood', col = o.col || palette(mat, o.tone || 1), u0 = R(), A = [X, Y, Z], H = [hx, hy, hz];
+        for (let n = 0; n < 3; n++) for (let sg = -1; sg <= 1; sg += 2) {
+          const t1 = (n + 1) % 3, t2 = (n + 2) % 3, P = [], UV = [];
+          for (let k = 0; k < 4; k++) {
+            const s1 = SQ[k][0] * 2 - 1, s2 = SQ[k][1] * 2 - 1;
+            P.push([c[0] + A[n][0] * H[n] * sg + A[t1][0] * H[t1] * s1 + A[t2][0] * H[t2] * s2, c[1] + A[n][1] * H[n] * sg + A[t1][1] * H[t1] * s1 + A[t2][1] * H[t2] * s2, c[2] + A[n][2] * H[n] * sg + A[t1][2] * H[t1] * s1 + A[t2][2] * H[t2] * s2]);
+            UV.push(puv(mat, (SQ[k][0]) * H[t1] * 2, Math.min(1, SQ[k][1] * H[t2] * 2 / 0.5), u0));
+          }
+          face(b, P, UV, col, o.gr, c[0], c[1], c[2]);
+        }
+      }
+      return { set: set, prism: prism, blk: blk, face: face, mat: mat, K: { VW: VW, VWS: VWS, VIR: VIR, EGU: EGU, EGV: EGV, EGR: EGR } };
+    })();
+    const VW = TK.K.VW, VWS = TK.K.VWS, VIR = TK.K.VIR, EGU = TK.K.EGU, EGV = TK.K.EGV, EGR = TK.K.EGR;
+
+    // a timber frame: two hewn posts on stone footings with iron bands, a beam across them on two cap blocks, iron straps, knee braces and bolts.
+    // (x, z) its middle, ang the turn of the beam (the beam runs along (cos ang, 0, -sin ang)), c the ceiling above, groundAt(x, z) the floor under a post
+    function timberFrame(B, x, z, ang, c, R, groundAt, o) {
+      o = o || {};
+      const hsp = o.span || 1.9, hl = o.half || 2.2, ux = Math.cos(ang), uz = -Math.sin(ang), wx = Math.sin(ang), wz = Math.cos(ang), by = c - 0.3, tone = 0.88 + R() * 0.24;
+      const kp = TK.prism, kb = TK.blk, Y = [0, 1, 0], U = [ux, 0, uz], W = [wx, 0, wz], plain = R() < 0.14;
+      const dirt = function (g0) { return function (y) { return 0.6 + 0.4 * Math.min(1, Math.max(0, (y - g0) / 1.3)); }; };
+      for (let k = 0; k < 2; k++) {
+        const sg = k ? 1 : -1, px = x + ux * hsp * sg, pz = z + uz * hsp * sg, g0 = groundAt(px, pz), top = c - 0.55, lx = (R() - 0.5) * 0.04, lz = (R() - 0.5) * 0.04, gr = dirt(g0), pt = tone * (0.92 + R() * 0.16);
+        const yaw = R() * 3.14, cy = Math.cos(yaw), sy = Math.sin(yaw);
+        kb(B, [px, g0 + 0.07, pz], [cy, 0, -sy], Y, [sy, 0, cy], 0.27 + R() * 0.05, 0.065, 0.24 + R() * 0.05, { R: R, mat: 'stone', tone: 0.85 + R() * 0.25 });            // the stone it stands on
+        kp(B, [px, g0, pz], [px + lx, top, pz + lz], 0.27, 0.21, 0.04, { R: R, tone: pt, jit: 0.01, gr: gr });                                                            // the post
+        [g0 + 0.5 + R() * 0.12, top - 0.18].forEach(function (yb) {                                                                                                         // two iron bands
+          const f = (yb - g0) / (top - g0), w = 0.27 - 0.06 * f + 0.03;
+          kp(B, [px + lx * f, yb - 0.035, pz + lz * f], [px + lx * f, yb + 0.035, pz + lz * f], w, w, 0.045, { R: R, mat: 'iron', tone: 0.85 + R() * 0.3, rings: 2, capB: true, gr: gr });
+        });
+        kb(B, [px + lx, top + 0.06, pz + lz], U, Y, W, 0.2, 0.06, 0.17, { R: R, tone: pt * 0.95 });                                                                          // the cap block under the beam
+        if (!plain) {
+          const d = -sg, lo = [px + ux * d * 0.14, c - 1.1, pz + uz * d * 0.14], hi = [px + ux * d * 0.7, c - 0.47, pz + uz * d * 0.7];
+          kp(B, lo, hi, 0.11, 0.11, 0.02, { R: R, tone: pt, jit: 0.004, rings: 2 });                                                                                         // the knee brace
+          kb(B, [lo[0] + ux * d * 0.05 + wx * 0.075, lo[1] + 0.04, lo[2] + uz * d * 0.05 + wz * 0.075], U, Y, W, 0.025, 0.025, 0.014, { R: R, mat: 'iron', tone: 1 });        // a bolt in its foot
+        }
+        [-1, 1].forEach(function (side) {                                                                                                                                    // iron straps round the beam
+          const cx = px + ux * side * 0.27, cz = pz + uz * side * 0.27;
+          kp(B, [cx - ux * 0.03, by, cz - uz * 0.03], [cx + ux * 0.03, by, cz + uz * 0.03], 0.31, 0.31, 0.05, { R: R, mat: 'iron', tone: 0.85 + R() * 0.3, rings: 2 });
+        });
+      }
+      kp(B, [x - ux * hl, by, z - uz * hl], [x + ux * hl, by, z + uz * hl], 0.27, 0.27, 0.045, { R: R, tone: tone, jit: 0.008, bowR: -0.012, rings: 4, capA: true, capB: true });      // the beam
+    }
+
+    // a wooden crate (slats on four corner posts, with a diagonal brace on each side and slats on the lid) and a barrel (bulging staves, iron hoops, a lid)
+    function crate(B, x, z, y0, s, yaw, R) {
+      const kb = TK.blk, kp = TK.prism, cs = Math.cos(yaw), sn = Math.sin(yaw), X = [cs, 0, -sn], Y = [0, 1, 0], Z = [sn, 0, cs], h = s / 2, t = 0.9 + R() * 0.2;
+      const at = function (a, yy, c) { return [x + X[0] * a + Z[0] * c, y0 + yy, z + X[2] * a + Z[2] * c]; };
+      kb(B, at(0, h, 0), X, Y, Z, h - 0.02, h - 0.02, h - 0.02, { R: R, tone: 0.5 });                                                                                  // the dark inside
+      [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(function (c) { kb(B, at(c[0] * (h - 0.035), h, c[1] * (h - 0.035)), X, Y, Z, 0.04, h, 0.04, { R: R, tone: t }); });      // the four corner posts
+      for (let side = 0; side < 4; side++) {
+        const ax = side % 2 ? 1 : 0, sg = side < 2 ? 1 : -1, nrm = ax ? [Z, X] : [X, Z];
+        for (let k = 0; k < 3; k++) {
+          const yy = s * (0.16 + 0.34 * k), a = ax ? sg * (h - 0.012) : 0, c = ax ? 0 : sg * (h - 0.012), sl = h - 0.085;
+          kb(B, at(a, yy, c), ax ? X : X, Y, Z, ax ? 0.014 : sl, s * 0.09, ax ? sl : 0.014, { R: R, tone: t * (0.9 + R() * 0.2) });                                         // three slats
+        }
+        const bx = ax ? sg * (h + 0.004) : 0, bz = ax ? 0 : sg * (h + 0.004), lo = at(ax ? bx : -(h - 0.1), 0.1, ax ? -(h - 0.1) : bz), hi = at(ax ? bx : (h - 0.1), s - 0.1, ax ? (h - 0.1) : bz);
+        kp(B, lo, hi, 0.06, 0.06, 0.012, { R: R, tone: t, rings: 2 });                                                                                                   // the diagonal brace
+      }
+      for (let k = 0; k < 4; k++) kb(B, at(0, s + 0.015, -h + 0.1 + k * (s - 0.2) / 3), X, Y, Z, h, 0.015, 0.075, { R: R, tone: t * (0.9 + R() * 0.2) });                    // the lid's slats
+    }
+    function barrel(B, x, z, y0, h, r, R) {
+      const SIDES = 12, N = 7, t = 0.85 + R() * 0.25, wood = [0.96 * t, 0.88 * t, 0.8 * t], rad = function (k) { const u = k / (N - 1) * 2 - 1; return r * (1 - 0.15 * u * u); };
+      const ringAt = function (k, extra, rot) { const pts = [], rr = rad(k) + extra; for (let q = 0; q < SIDES; q++) { const a = (q / SIDES) * Math.PI * 2 + rot; pts.push([x + Math.cos(a) * rr, y0 + h * k / (N - 1), z + Math.sin(a) * rr]); } return pts; };
+      const ring = []; for (let k = 0; k < N; k++) ring.push(ringAt(k, 0, 0));
+      for (let k = 0; k < N - 1; k++) for (let q = 0; q < SIDES; q++) {
+        const q1 = (q + 1) % SIDES, u0 = q * 0.21, du = 0.21;
+        const gr = function (yy) { return 0.65 + 0.35 * Math.min(1, (yy - y0) / 0.5); };
+        TK.face(B, [ring[k][q], ring[k][q1], ring[k + 1][q1], ring[k + 1][q]], [[u0 + k * 0.35 * 0.0, VW - 0.02], [u0 + du, VW - 0.02], [u0 + du, VW - VWS * 0.9], [u0, VW - VWS * 0.9]].map(function (p, i) { return [(i < 2 ? k : k + 1) * h / (N - 1) * 0.8, VW - (i === 0 || i === 3 ? (q % 4) * VWS / 4 : ((q % 4) + 1) * VWS / 4)]; }), wood, gr, x, y0 + h / 2, z);
+      }
+      const top = ring[N - 1]; for (let f = 0; f < 4; f++) { const a = f * 3; TK.face(B, [[x, y0 + h, z], top[a % SIDES], top[(a + 1) % SIDES], top[(a + 2) % SIDES]], [[EGU, EGV], [EGU + EGR, EGV], [EGU + EGR, EGV + EGR], [EGU, EGV + EGR]], wood, null, x, y0 + h / 2, z); }
+      [0.5, 1.5, 3.5, 5.5].forEach(function (k) {                                                                                                                         // iron hoops
+        const kk = Math.min(N - 1, k), ra = ringAt(kk, 0.012, 0), rb = ringAt(kk, 0.012, 0), hh = 0.035;
+        for (let q = 0; q < SIDES; q++) { const q1 = (q + 1) % SIDES, lo = ra[q].slice(), lo1 = ra[q1].slice(), hi = ra[q].slice(), hi1 = ra[q1].slice(); lo[1] -= hh; lo1[1] -= hh; hi[1] += hh; hi1[1] += hh; TK.face(B, [lo, lo1, hi1, hi], [[0.1, VIR], [0.2, VIR], [0.2, VIR + 0.02], [0.1, VIR + 0.02]], [1.0, 1.0, 1.05], null, x, y0 + h / 2, z); }
+      });
+    }
 
     // chunks of 16 m: the floor, the walls, the ceiling and the loose rock of each, in one mesh, so the ones out of view cost nothing
     const CHS = 16, NCH = Math.ceil(WW / CHS), chunks = new Array(NCH * NCH);
@@ -13165,6 +13345,61 @@ window.PX_EARLY = (function () {
         g.computeBoundingSphere(); root.add(new THREE.Mesh(g, hallWallMat));
       }
     }
+    {   // the hall's timber (v229): three cross beams, wall plates and knee braces up in the roof, a tie rail round the walls, posts in the corners and either side of both doorways,
+        // a header over each doorway, a baseboard all round, and the tool wall's frame with its bolts and brackets
+      const HS = TK.set(), R = mkRand(4242), B = HS.at(HX0, HZ0), kp = TK.prism, kb = TK.blk, Y = [0, 1, 0], XA = [1, 0, 0], ZA = [0, 0, 1], cy = CAVE_H - 0.03;
+      const tone = function () { return 0.88 + R() * 0.24; };
+      // the roof: beams north to south, plates along the four walls, braces from the north and south walls down to each beam
+      [HX0 + 1.33, HX0 + 4, HX0 + 6.67].forEach(function (x) {
+        kp(B, [x, cy - 0.17, HZ0 - 0.05], [x, cy - 0.17, HZ1 + 0.05], 0.34, 0.34, 0.05, { R: R, tone: tone(), jit: 0.008, bowR: -0.014, rings: 6, capA: true, capB: true });
+        [HZ0, HZ1].forEach(function (zw) {
+          const sg = zw === HZ0 ? 1 : -1;
+          kp(B, [x, cy - 1.05, zw + sg * 0.1], [x, cy - 0.4, zw + sg * 0.75], 0.13, 0.13, 0.025, { R: R, tone: tone(), jit: 0.004, rings: 2 });
+          kb(B, [x, cy - 1.05, zw + sg * 0.1 + sg * 0.04], XA, Y, ZA, 0.1, 0.1, 0.04, { R: R, tone: tone() });
+        });
+        [HZ0 + 0.55, HZ1 - 0.55, (HZ0 + HZ1) / 2].forEach(function (z) {                                                    // iron straps round each beam
+          kp(B, [x, cy - 0.17, z - 0.03], [x, cy - 0.17, z + 0.03], 0.38, 0.38, 0.06, { R: R, mat: 'iron', tone: 0.9 + R() * 0.2, rings: 2 });
+        });
+      });
+      kp(B, [HX0 - 0.05, cy - 0.11, HZ0 + 0.1], [HX1 + 0.05, cy - 0.11, HZ0 + 0.1], 0.22, 0.22, 0.04, { R: R, tone: tone(), jit: 0.006, rings: 5 });
+      kp(B, [HX0 - 0.05, cy - 0.11, HZ1 - 0.1], [HX1 + 0.05, cy - 0.11, HZ1 - 0.1], 0.22, 0.22, 0.04, { R: R, tone: tone(), jit: 0.006, rings: 5 });
+      kp(B, [HX0 + 0.1, cy - 0.11, HZ0 - 0.05], [HX0 + 0.1, cy - 0.11, HZ1 + 0.05], 0.22, 0.22, 0.04, { R: R, tone: tone(), jit: 0.006, rings: 5 });
+      kp(B, [HX1 - 0.1, cy - 0.11, HZ0 - 0.05], [HX1 - 0.1, cy - 0.11, HZ1 + 0.05], 0.22, 0.22, 0.04, { R: R, tone: tone(), jit: 0.006, rings: 5 });
+      // the tie rail at head height along the north and south walls (the west and east walls are not flat: a rail or a board there would float or sink)
+      const RY = 2.75, RW = 0.14;
+      kp(B, [HX0 + 0.3, RY, HZ0 + 0.07], [HX1 - 0.3, RY, HZ0 + 0.07], RW, RW, 0.03, { R: R, tone: tone(), jit: 0.004, rings: 5 });
+      kp(B, [HX0 + 0.3, RY, HZ1 - 0.07], [HX1 - 0.3, RY, HZ1 - 0.07], RW, RW, 0.03, { R: R, tone: tone(), jit: 0.004, rings: 5 });
+      // posts: the four corners, and both sides of both doorways (each is a solid box, 0.3 m square)
+      const postAt = function (px, pz, top, hasBand) {
+        const t = tone(), lean = (R() - 0.5) * 0.02, yaw = R() * 3.14, cs = Math.cos(yaw), sn = Math.sin(yaw);
+        kb(B, [px, 0.07, pz], [cs, 0, -sn], Y, [sn, 0, cs], 0.3, 0.06, 0.3, { R: R, mat: 'stone', tone: 0.85 + R() * 0.25 });
+        kp(B, [px, 0.01, pz], [px + lean, top, pz], 0.3, 0.27, 0.045, { R: R, tone: t, jit: 0.006, rings: 4, gr: function (y) { return 0.7 + 0.3 * Math.min(1, y / 1.2); } });
+        [0.55, 3.2].forEach(function (yb) { kp(B, [px, yb - 0.04, pz], [px, yb + 0.04, pz], 0.34, 0.34, 0.05, { R: R, mat: 'iron', tone: 0.9 + R() * 0.2, rings: 2, capB: true }); });
+        kb(B, [px, top + 0.06, pz], XA, Y, ZA, 0.22, 0.06, 0.22, { R: R, tone: t * 0.95 });
+        box(px - 0.15, 0, pz - 0.15, px + 0.15, 5, pz + 0.15);
+      };
+      [[HX0 + 0.19, HZ0 + 0.19], [HX1 - 0.19, HZ0 + 0.19], [HX0 + 0.19, HZ1 - 0.19], [HX1 - 0.19, HZ1 - 0.19]].forEach(function (p) { postAt(p[0], p[1], cy - 0.32, true); });
+      [HX0 + 0.19, HX1 - 0.19].forEach(function (x) {
+        [TZ0 - 0.2, TZ1 + 0.2].forEach(function (z) { postAt(x, z, 3.55, true); });
+        kp(B, [x, 3.78, TZ0 - 0.6], [x, 3.78, TZ1 + 0.6], 0.36, 0.36, 0.05, { R: R, tone: tone(), jit: 0.008, bowR: -0.012, rings: 5, capA: true, capB: true });                // the header
+        [TZ0 - 0.2, TZ1 + 0.2].forEach(function (z) { const sg = z < TZC ? 1 : -1; kp(B, [x, 2.9, z + sg * 0.15], [x, 3.62, z + sg * 0.85], 0.12, 0.12, 0.02, { R: R, tone: tone(), jit: 0.004, rings: 2 }); });
+        [TZ0 - 0.45, TZ1 + 0.45].forEach(function (z) { kp(B, [x, 3.78, z - 0.03], [x, 3.78, z + 0.03], 0.4, 0.4, 0.06, { R: R, mat: 'iron', tone: 0.9 + R() * 0.2, rings: 2 }); });
+      });
+      // a baseboard along the north and south walls; things lying about stop at it
+      const bb = function (x0, z0, x1, z1) {
+        const lx = x1 - x0, lz = z1 - z0, L = Math.hypot(lx, lz), ux = lx / L, uz = lz / L, nx = -uz, nz = ux, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;      // (the room is on the n side)
+        kb(B, [cx, 0.115, cz], [ux, 0, uz], Y, [nx, 0, nz], L / 2, 0.105, 0.025, { R: R, tone: 1.2 + R() * 0.15 });
+        kb(B, [cx + nx * 0.012, 0.228, cz + nz * 0.012], [ux, 0, uz], Y, [nx, 0, nz], L / 2, 0.012, 0.037, { R: R, tone: 1.3 });
+        const hx = Math.abs(ux) * L / 2 + Math.abs(nx) * 0.03, hz = Math.abs(uz) * L / 2 + Math.abs(nz) * 0.03;
+        ibox.push({ x0: cx - hx, y0: 0, z0: cz - hz, x1: cx + hx, y1: 0.215, z1: cz + hz });
+      };
+      bb(HX0 + 0.36, HZ0 + 0.03, HX1 - 0.36, HZ0 + 0.03); bb(HX1 - 0.36, HZ1 - 0.03, HX0 + 0.36, HZ1 - 0.03);
+      // a stack of crates in the north-east corner, a barrel in the south-east one (solid for the player and for the things lying about)
+      crate(B, HX1 - 0.95, HZ0 + 0.95, 0.01, 0.8, 0.25, R); box(HX1 - 0.95 - 0.5, 0, HZ0 + 0.95 - 0.5, HX1 - 0.95 + 0.5, 0.82, HZ0 + 0.95 + 0.5);
+      crate(B, HX1 - 0.9, HZ0 + 0.93, 0.81, 0.54, 0.7, R); box(HX1 - 0.9 - 0.38, 0.8, HZ0 + 0.93 - 0.38, HX1 - 0.9 + 0.38, 1.37, HZ0 + 0.93 + 0.38);
+      barrel(B, HX1 - 0.78, HZ1 - 0.78, 0.01, 0.9, 0.31, R); box(HX1 - 0.78 - 0.31, 0, HZ1 - 0.78 - 0.31, HX1 - 0.78 + 0.31, 0.92, HZ1 - 0.78 + 0.31);
+      HS.flush(root);
+    }
     {   // timber frames along the passages: two posts and a beam each (nothing to bump into: the posts stand where the passage is widest)
       const fr = paths.filter(function (p, k) { return k % 2 === 0; }).slice(0, 260), items = [];
       fr.forEach(function (p) {
@@ -13174,14 +13409,12 @@ window.PX_EARLY = (function () {
         if (ps.some(function (q) { return samp(sdf, q[0], q[1]) < 0.5; })) return;
         items.push({ x: x, z: z, ang: ang, c: c, ps: ps });
       });
-      const post = new THREE.BoxGeometry(1, 1, 1), imP = new THREE.InstancedMesh(post, timberPostMat, items.length * 2), imB = new THREE.InstancedMesh(post, timberBeamMat, items.length), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s3 = new V3(), p3 = new V3(), up = new V3(0, 1, 0);
-      let n = 0, nb = 0;
-      items.forEach(function (it) {
-        q.setFromAxisAngle(up, it.ang);
-        it.ps.forEach(function (pp) { const g0 = samp(gnd, pp[0], pp[1]) - 0.1, h = it.c - 0.1 - g0; addPost(pp[0], pp[1], g0, g0 + h); p3.set(pp[0], g0 + h / 2, pp[1]); s3.set(0.22, h, 0.22); m4.compose(p3, q, s3); imP.setMatrixAt(n++, m4); });
-        p3.set(it.x, it.c - 0.3, it.z); s3.set(4.4, 0.26, 0.26); m4.compose(p3, q, s3); imB.setMatrixAt(nb++, m4);
+      const S = TK.set();
+      items.forEach(function (it, idx) {
+        timberFrame(S.at(it.x, it.z), it.x, it.z, it.ang, it.c, mkRand(7001 + idx * 37), function (px, pz) { return samp(gnd, px, pz) - 0.1; });
+        it.ps.forEach(function (pp) { const g0 = samp(gnd, pp[0], pp[1]) - 0.1, h = it.c - 0.1 - g0; addPost(pp[0], pp[1], g0, g0 + h); });
       });
-      imP.count = n; imB.count = nb; imP.frustumCulled = imB.frustumCulled = false; root.add(imP, imB); paths.frames = items.length;
+      paths.frames = items.length; paths.frameMesh = S.flush(root);
     }
     const buildMs = (typeof performance !== 'undefined' ? performance.now() - t0 : 0);
 
@@ -13214,13 +13447,14 @@ window.PX_EARLY = (function () {
       stubG.add(wallQ(STUB.x0, STUB.z0, STUB.x1, STUB.z0, 0, STUB.h), wallQ(STUB.x0, STUB.z1, STUB.x1, STUB.z1, 0, STUB.h));
       const fl = new THREE.Mesh(new THREE.PlaneGeometry(L, W), new THREE.MeshBasicMaterial({ map: dirtTex.clone(), color: 0x7a7468 })); fl.material.map.needsUpdate = true; fl.material.map.repeat.set(L / 4, W / 4);
       fl.rotation.x = -Math.PI / 2; fl.position.set((STUB.x0 + STUB.x1) / 2, 0.005, (STUB.z0 + STUB.z1) / 2); stubG.add(fl);
-      const cl = new THREE.Mesh(new THREE.PlaneGeometry(L, W), new THREE.MeshBasicMaterial({ color: 0x3a2e22 })); cl.rotation.x = Math.PI / 2; cl.position.set((STUB.x0 + STUB.x1) / 2, STUB.h, (STUB.z0 + STUB.z1) / 2); stubG.add(cl);
+      const cl = new THREE.Mesh(new THREE.PlaneGeometry(L, W), new THREE.MeshBasicMaterial({ map: plankClone(L, W), color: 0x6a5c4a })); cl.rotation.x = Math.PI / 2; cl.position.set((STUB.x0 + STUB.x1) / 2, STUB.h, (STUB.z0 + STUB.z1) / 2); stubG.add(cl);
       const cap = new THREE.Mesh(new THREE.PlaneGeometry(W, STUB.h), new THREE.MeshBasicMaterial({ color: 0x090706 })); cap.rotation.y = -Math.PI / 2; cap.position.set(STUB.x1 - 0.05, STUB.h / 2, (STUB.z0 + STUB.z1) / 2); stubG.add(cap);
+      const SS = TK.set();
       for (let x = 15.5; x < STUB.x1; x += 3) {                                                    // timber frames
-        [STUB.z0 + 0.12, STUB.z1 - 0.12].forEach(function (z) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.22, STUB.h, 0.22), timberPostMat); p.position.set(x, STUB.h / 2, z); stubG.add(p); });
-        const b = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.26, W), timberBeamMat); b.position.set(x, STUB.h - 0.15, (STUB.z0 + STUB.z1) / 2); stubG.add(b);
+        timberFrame(SS.at(x, 0), x, (STUB.z0 + STUB.z1) / 2, -Math.PI / 2, STUB.h, mkRand(9100 + Math.round(x * 10)), function () { return 0.005; }, { span: (W - 0.24) / 2, half: W / 2 + 0.04 });
         [STUB.z0 + 0.12, STUB.z1 - 0.12].forEach(function (z) { addSolid(x - 0.11, 0, z - 0.11, x + 0.11, STUB.h, z + 0.11); });                 // (the posts are solid)
       }
+      SS.flush(stubG);
       addSolid(STUB.x0, 0, STUB.z0 - 0.6, STUB.x1 + 0.4, STUB.h, STUB.z0);
       addSolid(STUB.x0, 0, STUB.z1, STUB.x1 + 0.4, STUB.h, STUB.z1 + 0.6);
       addSolid(STUB.x0, STUB.h, STUB.z0 - 0.6, STUB.x1 + 0.4, STUB.h + 0.6, STUB.z1 + 0.6);
@@ -13729,7 +13963,20 @@ window.PX_EARLY = (function () {
         const peg = function (x, y) { const m = new THREE.Mesh(pegG, pegM); m.position.set(x, y, HZ1 - 0.1); root.add(m); };
         const bagPegG = new THREE.CylinderGeometry(0.014, 0.014, 0.34, 6); bagPegG.rotateX(Math.PI / 2);
         const bagPeg = function (x, y) { const m = new THREE.Mesh(bagPegG, pegM); m.position.set(x, y, HZ1 - 0.17); root.add(m); };         // (a longer hook: the bags hang 7 cm out from the board)
-        ibox.push({ x0: HX0 + 1.4, y0: 0.31, z0: HZ1 - 0.15, x1: HX0 + 6.6, y1: 1.69, z1: HZ1 + 0.3 });                  // the tool board and its rails: things lying about stop at them
+        ibox.push({ x0: HX0 + 1.4, y0: 0.31, z0: HZ1 - 0.165, x1: HX0 + 6.6, y1: 1.69, z1: HZ1 + 0.3 });                  // the tool board and its rails: things lying about stop at them
+        {   // the board's frame (v229): a stile at each end, a batten down the middle, iron brackets at the corners and bolts along both rails
+          const BS = TK.set(), BR = mkRand(515), BB = BS.at(HX0, HZ1), zf = HZ1 - 0.165, tn = function () { return 0.9 + BR() * 0.2; }, Y = [0, 1, 0], XA = [1, 0, 0], ZA = [0, 0, 1];
+          [HX0 + 1.4, HX0 + 6.6].forEach(function (x) { TK.prism(BB, [x, 0.31, HZ1 - 0.09], [x, 1.69, HZ1 - 0.09], 0.12, 0.12, 0.02, { R: BR, tone: tn(), jit: 0.003, rings: 3, capA: true, capB: true }); });
+          TK.blk(BB, [HX0 + 4.0, 1.0, HZ1 - 0.095], XA, Y, ZA, 0.045, 0.64, 0.025, { R: BR, tone: tn() });
+          [[HX0 + 1.4, 0.355, 1], [HX0 + 6.6, 0.355, -1], [HX0 + 1.4, 1.645, 1], [HX0 + 6.6, 1.645, -1]].forEach(function (k) {
+            const sx = k[2], vy = k[1] < 1 ? 1 : -1;
+            TK.blk(BB, [k[0] + sx * 0.085, k[1], zf + 0.007], XA, Y, ZA, 0.13, 0.03, 0.007, { R: BR, mat: 'iron', tone: tn() });
+            TK.blk(BB, [k[0], k[1] + vy * 0.085, zf + 0.007], XA, Y, ZA, 0.03, 0.13, 0.007, { R: BR, mat: 'iron', tone: tn() });
+            [[sx * 0.14, 0], [sx * 0.04, 0], [0, vy * 0.14]].forEach(function (d) { TK.blk(BB, [k[0] + d[0], k[1] + d[1], zf - 0.002], XA, Y, ZA, 0.014, 0.014, 0.01, { R: BR, mat: 'iron', tone: tn() }); });
+          });
+          for (let i = 0; i < 9; i++) [0.355, 1.645].forEach(function (y) { TK.blk(BB, [HX0 + 1.9 + i * 0.6, y, zf - 0.002], XA, Y, ZA, 0.013, 0.013, 0.01, { R: BR, mat: 'iron', tone: tn() }); });
+          BS.flush(root);
+        }
         RACK_X.forEach(function (x, i) {
           peg(x - 0.17, RACK_Y + 0.397); peg(x + 0.17, RACK_Y + 0.397);
           const it = pickItem(i, true); it.g.position.set(x, RACK_Y, RACK_Z); it.home = it.g.position.clone();
