@@ -919,13 +919,14 @@ window.PX_EARLY = (function () {
      looked up in a small texture laid over the maze. Surfaces are multiplied by (the zone's light level + the beam's share of what is missing from it). */
   const Lamp = {
     on: { value: 0 },                                    // the headlight, 0 (off) to 1 (on), eased
-    dzOn: { value: 0 },                                  // 1 while you are in the Backrooms
+    dzOn: { value: 0 },                                  // 1 while you are in the Backrooms or the Mines
+    gain: { value: 1 },                                  // how much brighter than the Backrooms' own look the dark zone is drawn (1.07 in the Mines: v230, asked for 7% more light)
     pl: { value: [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()] },   // the Mines: the head lamps of the other players (x, y, z, 1 = lit): a lit pool round each, so they can be seen in the dark
     dzMap: { value: null },                              // the maze's light level (1 = lit, small = dark), one texel every half metre
     dzBox: { value: new THREE.Vector4(0, 0, 1, 1) }      // where that texture lies: x0, z0, 1 / width, 1 / depth
   };
   const LAMP_VERT = '#ifdef USE_INSTANCING\n  vHLw = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;\n#else\n  vHLw = (modelMatrix * vec4(transformed, 1.0)).xyz;\n#endif\n  vHLv = mvPosition.xyz;';
-  const LAMP_DECL = 'uniform vec4 uPL[4];\nuniform float uHLon;\nuniform float uDzOn;\nuniform sampler2D uDzMap;\nuniform vec4 uDzBox;\nvarying vec3 vHLw;\nvarying vec3 vHLv;\n';
+  const LAMP_DECL = 'uniform vec4 uPL[4];\nuniform float uHLon;\nuniform float uDzOn;\nuniform float uDzGain;\nuniform sampler2D uDzMap;\nuniform vec4 uDzBox;\nvarying vec3 vHLw;\nvarying vec3 vHLv;\n';
   const LAMP_GLSL = 'float hlK = 1.0;\n' +
     'if (uDzOn > 0.5) {\n' +
     '  vec2 hlUv = (vHLw.xz - uDzBox.xy) * uDzBox.zw;\n' +
@@ -941,7 +942,7 @@ window.PX_EARLY = (function () {
     '  hlB = uHLon * smoothstep(0.82, 0.96, hlC) * (1.0 - smoothstep(3.0, 20.0, hlD));\n' +
     '}\n' +
     'gl_FragColor.rgb *= hlK + hlB * max(1.0 - hlK, 0.3);\n' +
-    'if (uDzOn > 0.5) gl_FragColor.rgb *= 0.85;\n';
+    'if (uDzOn > 0.5) gl_FragColor.rgb *= 0.85 * uDzGain;\n';
   const GRADE_GLSL = 'if (uSat != 1.0 || uCon != 1.0) {\n' +
     '  float gradeL = dot(gl_FragColor.rgb, vec3(0.2126, 0.7152, 0.0722));\n' +
     '  vec3 gradeC = mix(vec3(gradeL), gl_FragColor.rgb, uSat);\n' +
@@ -960,7 +961,7 @@ window.PX_EARLY = (function () {
         const v = shader.vertexShader;
         if (v && v.indexOf('#include <project_vertex>') >= 0 && v.indexOf('void main() {') >= 0 && v.indexOf('vHLw') < 0) {
           shader.uniforms.uHLon = Lamp.on;
-          shader.uniforms.uPL = Lamp.pl; shader.uniforms.uDzOn = Lamp.dzOn; shader.uniforms.uDzMap = Lamp.dzMap; shader.uniforms.uDzBox = Lamp.dzBox;
+          shader.uniforms.uPL = Lamp.pl; shader.uniforms.uDzOn = Lamp.dzOn; shader.uniforms.uDzGain = Lamp.gain; shader.uniforms.uDzMap = Lamp.dzMap; shader.uniforms.uDzBox = Lamp.dzBox;
           shader.vertexShader = v.replace('void main() {', 'varying vec3 vHLw;\nvarying vec3 vHLv;\nvoid main() {').replace('#include <project_vertex>', '#include <project_vertex>\n' + LAMP_VERT);
           shader.fragmentShader = shader.fragmentShader.replace('void main() {', LAMP_DECL + 'void main() {').replace('#include <fog_fragment>', '#include <fog_fragment>\n' + LAMP_GLSL);
         }
@@ -11162,7 +11163,7 @@ window.PX_EARLY = (function () {
         if (inBR) return;
         ST.fog = fog.color.getHex(); ST.bg = scene.background.getHex(); ST.dens = fog.density;
         fog.color.setHex(0x8c8536); scene.background.setHex(0x8c8536); fog.density = 0.026;
-        listIn(); Lamp.dzOn.value = 1;
+        listIn(); Lamp.dzOn.value = 1; Lamp.gain.value = 1;
         try { Bots.place(); } catch (e) { /* (not built yet at load) */ }
         root.visible = true; inBR = true;
         arrive();
@@ -12435,6 +12436,7 @@ window.PX_EARLY = (function () {
     const TUN_LEN = HALL.i0;                                                                   // the tunnel is 11 cells (22 m) long, from the west end of the grid to the hall
     const DZ_LVL = 0.035;                                                                      // the cave's own light level (the headlight adds to it)
     const LOOK = { fog: 0x03050a, dens: 0.026 };
+    const MINES_GAIN = 1.07;                                                                   // (v230) everything in the Mines is drawn 7% brighter: the dark zone's last multiplier (0.85) times this
     const own = [], ibox = [];                                                                 // own: solid for the player and for things lying about; ibox: for things lying about only (the tool board, the terminal)
     function box(x0, y0, z0, x1, y1, z1) { const s = addSolid(x0, y0, z0, x1, y1, z1); own.push(s); return s; }
     const root = new THREE.Group(); scene.add(root);
@@ -13473,7 +13475,7 @@ window.PX_EARLY = (function () {
     function enterNow() {
       if (inM) return;
       SV.fog = fog.color.getHex(); SV.bg = scene.background.getHex(); SV.dens = fog.density; SV.map = Lamp.dzMap.value; SV.box.copy(Lamp.dzBox.value);
-      look(LOOK.fog, LOOK.dens); Lamp.dzMap.value = dzTex; Lamp.dzBox.value.set(MX, MZ, 1 / (N * CELL), 1 / (N * CELL)); Lamp.dzOn.value = 1;
+      look(LOOK.fog, LOOK.dens); Lamp.dzMap.value = dzTex; Lamp.dzBox.value.set(MX, MZ, 1 / (N * CELL), 1 / (N * CELL)); Lamp.dzOn.value = 1; Lamp.gain.value = MINES_GAIN;
       for (let i = 0; i < own.length; i++) solids.push(own[i]);
       Fld.on = true; root.visible = true; inM = true;
       rig.position.x += DX; rig.position.z += DZ;
@@ -13484,7 +13486,7 @@ window.PX_EARLY = (function () {
       Dig.leave();
       fog.color.setHex(SV.fog); scene.background.setHex(SV.bg); fog.density = SV.dens;
       if (SV.map) { Lamp.dzMap.value = SV.map; Lamp.dzBox.value.copy(SV.box); }
-      Lamp.dzOn.value = 0;
+      Lamp.dzOn.value = 0; Lamp.gain.value = 1;
       listOut();
       Fld.on = false; inM = false;
     }
@@ -13735,7 +13737,7 @@ window.PX_EARLY = (function () {
       function makePick(tier) { return makePickD(tier, { g: matG, h: matH }); }
       const picks = [];                                                                          // { g, tier, held: slot or -1, rack: bool, v, rest, age }
       const HULLS = {};
-      function hullOf(key, g) {                                                                  // the 26 farthest points of an item (the farthest in each of the 26 directions of a cube: its corners, edges and faces), in its own frame, made once from its real geometry; a pickaxe or a bag lying about is stopped by these, so no part of it goes into a wall, a box or the floor
+      function hullOf(key, g) {                                                                  // the 26 farthest points of an item (and, since v230, 70 more spread over its shape) (the farthest in each of the 26 directions of a cube: its corners, edges and faces), in its own frame, made once from its real geometry; a pickaxe or a bag lying about is stopped by these, so no part of it goes into a wall, a box or the floor
         if (HULLS[key]) return HULLS[key];
         g.updateMatrixWorld(true);
         const inv = new THREE.Matrix4().copy(g.matrixWorld).invert(), vs = [], v = new V3(), out = [];
@@ -13745,6 +13747,17 @@ window.PX_EARLY = (function () {
           const l = Math.hypot(dx, dy, dz); let best = -1e9, bi = 0;
           for (let i = 0; i < vs.length; i += 3) { const d = (vs[i] * dx + vs[i + 1] * dy + vs[i + 2] * dz) / l; if (d > best) { best = d; bi = i; } }
           out.push(new V3(vs[bi], vs[bi + 1], vs[bi + 2]));
+        }
+        {   // (v230) 70 more points spread over the whole shape (each the point farthest from the ones chosen so far): a pickaxe lying across the edge of a crate has its haft over the box and only its head over the air, and the 26 farthest points alone would miss the haft and let it sink a few centimetres into the top
+          const all = vs.length / 3, st = Math.max(1, Math.floor(all / 2500)), n = Math.ceil(all / st), px = new Float32Array(n), py = new Float32Array(n), pz = new Float32Array(n), dmin = new Float32Array(n).fill(1e9);   // (every few-th vertex: about 2500 of them, so the loading stays quick)
+          for (let i = 0; i < n; i++) { px[i] = vs[i * st * 3]; py[i] = vs[i * st * 3 + 1]; pz[i] = vs[i * st * 3 + 2]; }
+          for (let k = 0; k < out.length; k++) { const ox = out[k].x, oy = out[k].y, oz = out[k].z; for (let i = 0; i < n; i++) { const dx = px[i] - ox, dy = py[i] - oy, dz = pz[i] - oz, d = dx * dx + dy * dy + dz * dz; if (d < dmin[i]) dmin[i] = d; } }
+          for (let k = 0; k < 70; k++) {
+            let bi2 = 0, bd = -1; for (let i = 0; i < n; i++) if (dmin[i] > bd) { bd = dmin[i]; bi2 = i; }
+            if (bd < 1e-6) break;
+            const ox = px[bi2], oy = py[bi2], oz = pz[bi2]; out.push(new V3(ox, oy, oz));
+            for (let i = 0; i < n; i++) { const dx = px[i] - ox, dy = py[i] - oy, dz = pz[i] - oz, d = dx * dx + dy * dy + dz * dz; if (d < dmin[i]) dmin[i] = d; }
+          }
         }
         return (HULLS[key] = out);
       }
