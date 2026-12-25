@@ -1528,3 +1528,9 @@ Each ore used to be a plain chunk, gem or ring in its own colour. Now each one i
 - The two white eyes are 0.0475 apart (they were 0.05: x = +-0.02375 instead of +-0.025 in the head's own space), and the dot and its glow are 3% smaller: dot radius 0.000576 -> 0.00055872, glow 0.0018 -> 0.001746. (The face surface sits well behind the eyes, so no depth change was needed.)
 - Tests: `pw_dark` is 41 checks (the eye size and the new spacing are checked).
 - Regression (v244): `syn.js` 0 bad blocks; pw_dark 41.
+
+## (v245) Darkness: the mist round his body is gone
+
+- The cloud of black smoke that went out from him during the change and the thin wisps that stayed round him afterwards are removed completely. The smoke shader, its 44-quad geometry, its mesh and every place that switched it on or off are deleted from the Sen look module, so the owner of a Darkness body also has one draw call less. What is left of the effect is the black body (the black spreading from the chest, the head, the hair and the cape breaking away) and the two white eyes. Nothing in the server or in `SenDark` changed.
+- Tests: `pw_dark` is 43 checks. The old smoke checks became "no smoke mesh or smoke shader on the body" and a picture check (on a white background every pixel is white or black, at three different times of the shader clock). Both new checks fail on the v244 file (it has 1 smoke mesh and about 20,000 in-between pixels), and "no ripple" fails there too because that test no longer hides the smoke.
+- Regression (v245): `syn.js` 0 bad blocks; pw_dark 43, pw_dark2 19, pw_sen 41, pw_senbear 16.
