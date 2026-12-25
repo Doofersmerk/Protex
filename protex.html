@@ -8383,7 +8383,7 @@ window.PX_EARLY = (function () {
       const UP_T = 3.0, DOWN_T = 1.5, FLAG = 134217728;
       const ease = function (x) { return x * x * (3 - 2 * x); }, clamp = function (x) { return x < 0 ? 0 : (x > 1 ? 1 : x); };
       const VERT_PARS = 'varying vec3 vDkW; varying vec3 vDkL; uniform float uDkP; uniform float uDkT;';
-      const VERT_MAIN = 'vDkL = position;\n transformed += objectNormal * (uDkP * uDkP * 0.0035 * sin(dot(position, vec3(41.0, 57.0, 33.0)) + uDkT * 2.1));\n vDkW = (modelMatrix * vec4(transformed, 1.0)).xyz;';
+      const VERT_MAIN = 'vDkL = position;\n vDkW = (modelMatrix * vec4(transformed, 1.0)).xyz;';       // (v240: no ripple on the surface any more, it made the arms swell and shrink)
       const FRAG_PARS = [
         'uniform float uDkP; uniform float uDkT; uniform float uDkR; uniform float uDkH; uniform float uDkF; uniform float uDkK; uniform mat4 uDkM; varying vec3 vDkW; varying vec3 vDkL;',
         'float dkHash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }',
@@ -8464,7 +8464,7 @@ window.PX_EARLY = (function () {
         return (SMG = g);
       }
       let EYG = null;
-      function eyeGeos() { return EYG || (EYG = { dot: new THREE.SphereGeometry(0.00144, 12, 8), halo: new THREE.SphereGeometry(0.0045, 12, 8) }); }
+      function eyeGeos() { return EYG || (EYG = { dot: new THREE.SphereGeometry(0.000576, 12, 8), halo: new THREE.SphereGeometry(0.0018, 12, 8) }); }
       function haloMat() { return new THREE.ShaderMaterial({ uniforms: {}, vertexShader: 'varying vec3 vN; varying vec3 vV; void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }', fragmentShader: 'varying vec3 vN; varying vec3 vV; void main() { float a = pow(max(dot(normalize(vN), normalize(vV)), 0.0), 3.0) * 0.55; gl_FragColor = vec4(0.82, 0.90, 1.0, a); }', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }); }
       function owner(spec) {                                                                    // spec: { frame: the body, head: the head group, roots: function () -> the things to turn black, layer: optional }
         return { spec: spec, U: { P: { value: 0 }, T: { value: 0 }, R: { value: -1 }, H: { value: 0 }, F: { value: 0 }, M: { value: new THREE.Matrix4() } }, p: 0, T: Math.random() * 50, act: false, map: null, swapped: [], smoke: null, eyes: null };
