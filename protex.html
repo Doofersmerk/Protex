@@ -8842,7 +8842,7 @@ window.PX_EARLY = (function () {
 
   // the monster's grey chest patch, and the switch between the fox look and the monster look (own body, arms, paws and the head others see)
   function applyLocalForm() {
-    try { SenDark.reset(); SenFly.reset(); } catch (e) { /* (not made yet while the game starts) */ }
+    try { SenDark.reset(); SenFly.reset(); SenSlots.reset(); } catch (e) { /* (not made yet while the game starts) */ }
     if (Mon.mon) {
       shirtMat.color.setHex(0x0c0c0f); shirtMat.emissive.setHex(0x060608);
       hands.forEach(function (h) { h.mat.color.setHex(0x09090b); h.mat.emissive.setHex(0x040405); });
@@ -10281,6 +10281,18 @@ window.PX_EARLY = (function () {
         neckBot: function (av, tw, snap, dead) { av.snapBot = true; const nn = performance.now() / 1000; if (dead) { if (!av.snap) av.snapDir = (av.nkT || 0) < 0 ? -1 : 1; av.snap = true; av.snapAt = nn; } else { av.snap = false; if (tw !== null) { av.nkT = tw; av.nkSeen = nn; } } },
         // foxes that can be grabbed or punched: visible, not monsters, heard from recently (a knocked-out fox can be grabbed too; a dead one cannot).
         // A wendigo wearing a body looks like a fox but is a monster: it is not a target (slot 31 says it is wearing somebody, and the monster flag is off).
+        // (v252) everybody Sen sees as a figure: the players who are on screen and online, not monsters, not the dead; a knocked-out one counts and a pose may be up to 8 s old (the hunt's list is stricter: 3 s)
+        sightList: function (out) {
+          const now = performance.now() / 1000;
+          map.forEach(function (e, id) {
+            const b = e.buf, av = e.av;
+            if (!b.length || !av.g.visible || av.mon || (e.info && e.info.online === false) || now - b[b.length - 1].t > 8) return;
+            const fl = b[b.length - 1].s[29] | 0, wc = b[b.length - 1].s[31] | 0;
+            if (fl & 128) return;
+            if (wc > 9000 && wc < 9200 && !(fl & 32)) return;
+            out.push({ kind: 'p', id: id, key: 'p' + id, head: av.head.position, av: av });
+          });
+        },
         targets: function (out, forPunch) {
           const now = performance.now() / 1000;
           map.forEach(function (e, id) {
@@ -10597,6 +10609,7 @@ window.PX_EARLY = (function () {
         return g;
       }
       function pose(av, s, t) {
+        if (!av.tagOff) av.tag.visible = !((s[29] | 0) & 32) || !!av.dis;                                 // (v252: a monster has no name tag; a wendigo wearing a body shows the name of the body)
         av.png = !!((s[29] | 0) & 4194304);                                                    // (bit 22: this survivor stood still for 20 s and is pinged for 5 s: monsters see it through the walls)
         setLook(av, !!((s[29] | 0) & 32), Survivors.catOf(av.dis ? av.disV : s[32]), Monsters.stalkerOf(s[32]), Monsters.wendigoOf(s[32]), Monsters.skinOf(s[29] | 0), Monsters.shyOf(s[32]), av.dis ? (av.disS & 16777216) !== 0 : ((s[29] | 0) & 16777216) !== 0, Monsters.spiderOf(s[29] | 0), Monsters.senOf(s[29] | 0, s[32]));
         if (av.sen) SenLook.darkRemote(av, ((s[29] | 0) & 134217728) !== 0, t); else if (av.dk && av.dk.act) SenLook.dark.end(av.dk);   // (v239: Sen turning into Darkness)
@@ -17622,7 +17635,7 @@ window.PX_EARLY = (function () {
         if (!(Backrooms.active() || Poolrooms.active() || Forest.active())) { if (av) av.g.visible = false; return; }
         headLocal(headL);
         const hx = rig.position.x + headL.x, hy2 = rig.position.y + headL.y, hz = rig.position.z + headL.z;
-        if (!av) { av = MP.Avatars.addBot({ name: 'MONSTER', color: '#7a2a2a' }); av.tag.visible = false; av.g.visible = false; }
+        if (!av) { av = MP.Avatars.addBot({ name: 'MONSTER', color: '#7a2a2a' }); av.tag.visible = false; av.tagOff = true; av.g.visible = false; }
         sync();
         if (mode === 'off') { setMode('wait', GRACE_T); av.g.visible = false; }
         dt = Math.min(dt, 0.1);
@@ -20152,9 +20165,17 @@ function makeVote(env) {
     if (on && abilityT > 0) { abilityT = 0; abilityCool = Survivors.isCat() ? 0 : CHARACTER.ability.cooldown; }
     applyLocalForm(); if (on) Ambience.shriek(1); else Ambience.growl(false);
   }
+  // (v252) in the lobby and in the mines nobody may change INTO a monster with the button except Tobxz (the owner of Sen). Rounds decide the form themselves (Hall.lockForm), the Backrooms, the Pool rooms and the Forest are as free as before, and changing back to a fox is always allowed.
+  const FORM_FREE = /[?&]debug\b/.test(location.search) && !/[?&]gate\b/.test(location.search);     // (a test page, ?debug, is not held by the lock unless it adds &gate)
+  function formGate() {
+    if (FORM_FREE || Mon.mon || Hall.inRound() || Backrooms.active() || Poolrooms.active() || Forest.active()) return false;
+    return !Monsters.owned('sen');
+  }
   function monTick(dt, xDown, xHand) {
+    const gate = formGate();
     if (xDown && !formHeld && Hall.lockForm()) Hall.denyForm();
-    if (xDown && !formHeld && !Hall.lockForm() && !Hold.active && !Rag.state && !Rip.hurt() && !Possess.active()) {   // (a fox with a limb torn off cannot change form)
+    else if (xDown && !formHeld && gate) Hall.say('ONLY TOBXZ CAN TRANSFORM IN THE LOBBY AND THE MINES', 2.5);
+    if (xDown && !formHeld && !gate && !Hall.lockForm() && !Hold.active && !Rag.state && !Rip.hurt() && !Possess.active()) {   // (a fox with a limb torn off cannot change form)
       Mon.mon = !Mon.mon; Mon.target = Mon.mon ? MON_SIZE : 1;
       if (!Mon.mon && rageT > 0) { rageT = 0; rageCool = rageCoolT(); }          // changing back ends the rage (its cooldown starts)
       if (Mon.mon && abilityT > 0) { abilityT = 0; abilityCool = Survivors.isCat() ? 0 : CHARACTER.ability.cooldown; }   // the sprint switches off when you transform (it is back when you change back)
@@ -20223,6 +20244,11 @@ function makeVote(env) {
     const OP_Y = 0.6, OP_W = 0.5;
     const MAT = new THREE.MeshBasicMaterial({ color: 0xfff3a0, transparent: true, opacity: OP_Y, depthTest: false, depthWrite: false, fog: false });
     MAT.stencilWrite = true; MAT.stencilRef = 1; MAT.stencilFunc = THREE.NotEqualStencilFunc; MAT.stencilZPass = THREE.ReplaceStencilOp;   // (with no stencil buffer these do nothing: the parts of a figure then just blend over each other)
+    // the stencil is cleared by a flat, invisible one-triangle mesh that is drawn just before the figures: whatever the headset's frame left in the stencil buffer, the figures start from nothing every frame
+    const CLR = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ transparent: true, colorWrite: false, depthWrite: false, depthTest: false, fog: false }));
+    CLR.geometry.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 0, 0, 0, 0, 0, 0], 3));
+    CLR.frustumCulled = false; CLR.renderOrder = 996; CLR.visible = false; CLR.userData.sightClear = true; scene.add(CLR);
+    CLR.onBeforeRender = function (r) { try { r.state.buffers.stencil.setMask(0xff); r.clearStencil(); CLR.userData.cleared = (CLR.userData.cleared | 0) + 1; } catch (e) { /* no stencil buffer: nothing to clear */ } };
     const list = []; let painted = [];
     function paint(g, on) {
       g.traverse(function (o) {
@@ -20232,7 +20258,7 @@ function makeVote(env) {
       });
     }
     return {
-      MAT: MAT,
+      MAT: MAT, CLR: CLR,
       tick: function (dt) {
         const on = Mon.mon && Monsters.isSen();
         if (!on && !painted.length) return;
@@ -20240,7 +20266,7 @@ function makeVote(env) {
         if (on) {
           const p = SenDark.p();                                            // 0 as Sen, 1 as Darkness (it follows the change both ways)
           MAT.color.copy(cY).lerp(cW, p); MAT.opacity = OP_Y + (OP_W - OP_Y) * p;
-          list.length = 0; MP.Avatars.targets(list); Bots.targets(list);
+          list.length = 0; MP.Avatars.sightList(list); Bots.targets(list);
           for (let i = 0; i < list.length; i++) {
             const tg = list[i];
             if (tg.av && tg.av.png) continue;                               // (standing still: that one is the red ping with the bullseye, see Hunter)
@@ -20249,7 +20275,7 @@ function makeVote(env) {
           }
         }
         for (let i = 0; i < painted.length; i++) if (gs.indexOf(painted[i]) < 0) paint(painted[i], false);       // (gone, or no longer Sen: its own look comes back)
-        painted = gs;
+        painted = gs; CLR.visible = gs.length > 0;
       },
       painted: function () { return painted.length; }
     };
@@ -20296,8 +20322,8 @@ function makeVote(env) {
             const ax = gp.axes || [], x = ax.length >= 4 ? (ax[2] || 0) : (ax[0] || 0), y = ax.length >= 4 ? (ax[3] || 0) : (ax[1] || 0);
             const m = Math.hypot(x, y);
             if (m > DEAD) { const s = Math.min(1, (m - DEAD) / (1 - DEAD)) / m; inp.mx = x * s; inp.mz = -y * s; }
-            if (sq && !holding(i)) inp.up -= 1;
-          } else if (h.side === 'right') { if (sq && !holding(i)) inp.up += 1; }
+            if (sq && !holding(i) && SenSlots.flightHand(h, i)) inp.up -= 1;
+          } else if (h.side === 'right') { if (sq && !holding(i) && SenSlots.flightHand(h, i)) inp.up += 1; }
         }
         return inp;
       },
@@ -20392,9 +20418,67 @@ function makeVote(env) {
     };
   })();
   // Y (sprint ability): starts on a fresh press when it is ready, counts down, then the cooldown; also the heartbeat and the red frame. Shared by both modes.
+  // ---- SEN'S TWO ABILITY SLOTS (v251): while Sen is Darkness the top trigger (the index finger one) of each hand cycles THAT hand between its abilities, one hand at a time: FLIGHT and ERASE (erase is not made yet: the slot is there and does nothing). Left and right are separate, so you can have flight on one and erase on the other, or the same on both. A small label by the paw says what it is now. What a hand's slot means: the grip of a hand set to FLIGHT works the height of the flight (left grip down, right grip up, as before); the grip of a hand set to ERASE is kept for erase and does nothing for the flight yet. Both start on FLIGHT, so nothing changes until you cycle. Outside Darkness every hand works the flight like before and the trigger does nothing. A grip held together with the trigger is a fist (a punch), so that is not a cycle.
+  const SenSlots = (function () {
+    const NAMES = ['FLIGHT', 'ERASE'], NOTE = ['', 'COMING SOON'], COL = ['#bfe8ff', '#ffa8a8'];
+    const slot = [0, 0], prev = [false, false], shown = [0, 0], lab = [null, null];
+    let wasA = false;
+    function active() { return Mon.mon && Monsters.isSen() && SenDark.active(); }
+    function kOf(h, i) { return h.side === 'right' ? 1 : (h.side === 'left' ? 0 : i); }
+    function mkLabel() {
+      const c = document.createElement('canvas'); c.width = 256; c.height = 80;
+      const tex = new THREE.CanvasTexture(c);
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, fog: false }));
+      s.scale.set(0.26, 0.081, 1); s.renderOrder = 1000; s.visible = false; s.frustumCulled = false; rig.add(s);
+      return { s: s, c: c, tex: tex, k: -1 };
+    }
+    function paint(l, k) {
+      const x = l.c.getContext('2d'), w = l.c.width, h = l.c.height;
+      x.clearRect(0, 0, w, h);
+      x.fillStyle = 'rgba(0,0,0,0.62)'; x.beginPath(); if (x.roundRect) x.roundRect(4, 4, w - 8, h - 8, 14); else x.rect(4, 4, w - 8, h - 8); x.fill();
+      x.strokeStyle = COL[slot[k]]; x.lineWidth = 3; x.stroke();
+      x.fillStyle = COL[slot[k]]; x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.font = 'bold 34px monospace'; x.fillText((k === 0 ? 'L  ' : 'R  ') + NAMES[slot[k]], w / 2, NOTE[slot[k]] ? 30 : 40);
+      if (NOTE[slot[k]]) { x.font = 'bold 20px monospace'; x.fillStyle = 'rgba(255,255,255,0.8)'; x.fillText(NOTE[slot[k]], w / 2, 58); }
+      l.tex.needsUpdate = true; l.k = slot[k];
+    }
+    function hideAll() { for (let k = 0; k < 2; k++) { shown[k] = 0; if (lab[k]) lab[k].s.visible = false; } }
+    return {
+      NAMES: NAMES,
+      slot: function (k) { return slot[k]; },
+      name: function (k) { return NAMES[slot[k]]; },
+      label: function (k) { return lab[k] ? lab[k].s : null; },
+      // does the grip of this hand work the flight's height? (outside Darkness both do)
+      flightHand: function (h, i) { return !active() || slot[kOf(h, i)] === 0; },
+      reset: function () { slot[0] = slot[1] = 0; prev[0] = prev[1] = false; wasA = false; hideAll(); },
+      tick: function (dt) {
+        const a = active();
+        if (!a) { if (wasA) { wasA = false; hideAll(); } prev[0] = prev[1] = false; return; }
+        if (!wasA) { wasA = true; shown[0] = shown[1] = 3; }                      // (Darkness begins: both labels show for 3 s)
+        for (let i = 0; i < hands.length && i < 2; i++) {
+          const h = hands[i], gp = h.src && h.src.gamepad, k = kOf(h, i);
+          const b0 = gp && gp.buttons && gp.buttons[0], b1 = gp && gp.buttons && gp.buttons[1];
+          const t = !!(b0 && (b0.pressed || (b0.value || 0) > 0.6)), sq = !!(b1 && (b1.pressed || (b1.value || 0) > 0.5));
+          const busy = Hold.active || Rag.state || (Grab.holding() && Grab.hand() === i) || Carry.has(i);
+          if (t && !prev[k] && !sq && !busy) { slot[k] = (slot[k] + 1) % NAMES.length; shown[k] = 2.5; Elevator.buzz(h); }
+          prev[k] = t;
+        }
+        for (let i = 0; i < hands.length && i < 2; i++) {
+          const h = hands[i], k = kOf(h, i);
+          if (shown[k] > 0) shown[k] -= Math.min(dt, 0.1);
+          const on = shown[k] > 0 && h.mesh.visible !== false;
+          if (on && !lab[k]) lab[k] = mkLabel();
+          const l = lab[k]; if (!l) continue;
+          if (on) { if (l.k !== slot[k]) paint(l, k); l.s.position.copy(h.mesh.position); l.s.position.y += 0.15; }
+          l.s.visible = on;
+        }
+      }
+    };
+  })();
   function abilityTick(dt, yDown, yHand) {
     SenFly.tick(dt);
     SenDark.tick(dt, yDown, yHand);
+    SenSlots.tick(dt);                                                                 // (v251) the trigger of each hand cycles its slot while he is Darkness
     const stk = Mon.mon && Monsters.isStalker();                                                // the stalker has no rage: its ability is the phantom teleport
     if (stk && (rageT > 0 || rageCool > 0)) { rageT = 0; rageCool = 0; }
     if (rageT > 0) { rageT = Math.max(0, rageT - dt); if (rageT <= 0) rageCool = rageCoolT(); }
@@ -22019,7 +22103,7 @@ function makeVote(env) {
     (function walk(o) { let lit = false; o.traverse(function (q) { if (q.isLight) lit = true; }); if (!lit) LOBBYSIDE.push(o); else o.children.forEach(walk); })(g);
   });
   // test hook: only with ?debug in the address
-  try { if (/[?&]debug\b/.test(location.search)) window.__protex = { Facility: Facility, Mines: Mines, stepVR: stepVR, vel: vel, Wrist: typeof Wrist !== 'undefined' ? Wrist : null, Perm: Perm, setAb: function (a, b) { abilityT = a; abilityCool = b; }, Survivors: Survivors, Monsters: Monsters, SenLook: SenLook, SenDark: SenDark, SenFly: SenFly, SenSight: SenSight, DarkSound: DarkSound, Stalker: Stalker, Phantom: Phantom, MedkitBling: MedkitBling, StillPing: StillPing, Hunter: Hunter, Cosmetics: Cosmetics, CaneBling: CaneBling, Hall: Hall, HatBling: HatBling, Quests: Quests, Possess: Possess, Escape: Escape, Hold: Hold, AiMon: AiMon, hands: hands, stats: function () { return { flash: shyFlash, glow: abilityGlow, spd: spdM(), thr: thrM(), pun: punM(), arm: armM(), reach: reach, rageT: rageT, rageCool: rageCool, dur: rageDur(), speed: curSpeed(), grav: gravM(), rm: rageM(), cool: rageCoolT() }; }, ShySeen: ShySeen, ShyWind: ShyWind, Ambience: Ambience, ShyLook: ShyLook, shyHeadG: shyHeadG, shyBodyG: shyBodyG, SpiderLook: SpiderLook, NeckTilt: NeckTilt, spdHeadG: spdHeadG, spdBodyG: spdBodyG, applyLocalForm: applyLocalForm, abilityTick: abilityTick, Hunter: Hunter, Wendigo: Wendigo, wdgHeadG: wdgHeadG, wdgBodyG: wdgBodyG, LOBBYSIDE: LOBBYSIDE, HALLV: HALLV, HALLDOOR: HALLDOOR, makeVote: makeVote, Limp: Limp, Rage: { t: function () { return rageT; }, cool: function () { return rageCool; }, m: rageM, set: function (a, b) { rageT = a; rageCool = b; } }, renderer: renderer, FoxLook: FoxLook, MP: MP, hands: hands, rig: rig, bodyG: bodyG, camera: camera, scene: scene, THREE: THREE, headL: headL, Desk: Desk, DeskMode: DeskMode, Mon: Mon, Elevator: Elevator, Backrooms: Backrooms, overlay: abilityOverlay, Grab: Grab, Bots: Bots, Hold: Hold, Rag: Rag, Punch: Punch, Prefs: Prefs, Grade: Grade, fog: fog, Ambience: Ambience, Steps: Steps, Gore: Gore, Rip: Rip, Carry: Carry, Headlight: Headlight, Lamp: Lamp, synth: { thud: synthThud, thump: synthThump, shriek: synthShriek, gore: synthGore, scream: synthScream, glass: synthGlass }, VRMenu: VRMenu, Admin: Admin, FishBowl: FishBowl, ModTitle: ModTitle, pushOut: pushOut, Forest: Forest, headG: headG, Settings: Settings, LIFT: LIFT, BR_Y: BR_Y, BR_OX: BR_OX, Poolrooms: Poolrooms, goBR: function () { const E = Elevator; E.at = 'br'; E.dest = 'br'; E.state = 'idle'; E.ox = BR_OX; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'br' ? 1 : 0; rig.position.set(LIFT.back + 1.4 + BR_OX, 0, LIFT.z); vel.set(0, 0, 0); Backrooms.enter(); }, leaveBR: function () { const E = Elevator; Backrooms.leave(); E.at = 'lobby'; E.dest = 'lobby'; E.state = 'idle'; E.ox = 0; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'lobby' ? 1 : 0; rig.position.set(LIFT.back + 1.4, 0, LIFT.z); vel.set(0, 0, 0); }, solids: solids, ab: function () { return [abilityT, abilityCool]; } }; } catch (e) { /* ignore */ }
+  try { if (/[?&]debug\b/.test(location.search)) window.__protex = { Facility: Facility, Mines: Mines, stepVR: stepVR, vel: vel, Wrist: typeof Wrist !== 'undefined' ? Wrist : null, Perm: Perm, setAb: function (a, b) { abilityT = a; abilityCool = b; }, Survivors: Survivors, Monsters: Monsters, SenLook: SenLook, SenDark: SenDark, SenFly: SenFly, SenSlots: SenSlots, SenSight: SenSight, DarkSound: DarkSound, Stalker: Stalker, Phantom: Phantom, MedkitBling: MedkitBling, StillPing: StillPing, Hunter: Hunter, Cosmetics: Cosmetics, CaneBling: CaneBling, Hall: Hall, HatBling: HatBling, Quests: Quests, Possess: Possess, Escape: Escape, Hold: Hold, AiMon: AiMon, hands: hands, stats: function () { return { flash: shyFlash, glow: abilityGlow, spd: spdM(), thr: thrM(), pun: punM(), arm: armM(), reach: reach, rageT: rageT, rageCool: rageCool, dur: rageDur(), speed: curSpeed(), grav: gravM(), rm: rageM(), cool: rageCoolT() }; }, ShySeen: ShySeen, ShyWind: ShyWind, Ambience: Ambience, ShyLook: ShyLook, shyHeadG: shyHeadG, shyBodyG: shyBodyG, SpiderLook: SpiderLook, NeckTilt: NeckTilt, spdHeadG: spdHeadG, spdBodyG: spdBodyG, applyLocalForm: applyLocalForm, abilityTick: abilityTick, Hunter: Hunter, Wendigo: Wendigo, wdgHeadG: wdgHeadG, wdgBodyG: wdgBodyG, LOBBYSIDE: LOBBYSIDE, HALLV: HALLV, HALLDOOR: HALLDOOR, makeVote: makeVote, Limp: Limp, Rage: { t: function () { return rageT; }, cool: function () { return rageCool; }, m: rageM, set: function (a, b) { rageT = a; rageCool = b; } }, renderer: renderer, FoxLook: FoxLook, MP: MP, hands: hands, rig: rig, bodyG: bodyG, camera: camera, scene: scene, THREE: THREE, headL: headL, Desk: Desk, DeskMode: DeskMode, Mon: Mon, Elevator: Elevator, Backrooms: Backrooms, overlay: abilityOverlay, Grab: Grab, Bots: Bots, Hold: Hold, Rag: Rag, Punch: Punch, Prefs: Prefs, Grade: Grade, fog: fog, Ambience: Ambience, Steps: Steps, Gore: Gore, Rip: Rip, Carry: Carry, Headlight: Headlight, Lamp: Lamp, synth: { thud: synthThud, thump: synthThump, shriek: synthShriek, gore: synthGore, scream: synthScream, glass: synthGlass }, VRMenu: VRMenu, Admin: Admin, FishBowl: FishBowl, ModTitle: ModTitle, pushOut: pushOut, Forest: Forest, headG: headG, Settings: Settings, LIFT: LIFT, BR_Y: BR_Y, BR_OX: BR_OX, Poolrooms: Poolrooms, goBR: function () { const E = Elevator; E.at = 'br'; E.dest = 'br'; E.state = 'idle'; E.ox = BR_OX; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'br' ? 1 : 0; rig.position.set(LIFT.back + 1.4 + BR_OX, 0, LIFT.z); vel.set(0, 0, 0); Backrooms.enter(); }, leaveBR: function () { const E = Elevator; Backrooms.leave(); E.at = 'lobby'; E.dest = 'lobby'; E.state = 'idle'; E.ox = 0; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'lobby' ? 1 : 0; rig.position.set(LIFT.back + 1.4, 0, LIFT.z); vel.set(0, 0, 0); }, solids: solids, ab: function () { return [abilityT, abilityCool]; } }; } catch (e) { /* ignore */ }
   renderer.setAnimationLoop(function (now) {
     const dt = last ? Math.min((now - last) / 1000, 1 / 30) : 1 / 60;
     last = now;
