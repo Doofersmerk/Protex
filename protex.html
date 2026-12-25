@@ -9830,10 +9830,10 @@ window.PX_EARLY = (function () {
       flash: '', flashAt: 0,   // the key or button that was just pressed
       ver: 0                   // bumped whenever something visible changes, so textures and the page redraw
     };
-    function dirty() { ui.ver++; }
+    function dirty() { ui.ver++; senSync(); }                    // (the VR keyboard types into ui.name too: Sen follows the callsign)
     function setMsg(text, kind) { ui.msg = text; ui.msgKind = kind || ''; ui.msgAt = performance.now(); dirty(); }
     function pushLog(text) { ui.log.push(text); if (ui.log.length > 3) ui.log.shift(); dirty(); }
-    function saveName() { try { localStorage.setItem('protex_name', ui.name); } catch (e) { /* ignore */ } }
+    function saveName() { try { localStorage.setItem('protex_name', ui.name); } catch (e) { /* ignore */ } try { senSync(); } catch (e) { /* Sen is optional */ } }
 
     /* ---------------- the connection ---------------- */
     const net = {
@@ -9843,6 +9843,11 @@ window.PX_EARLY = (function () {
       tries: 0, retryAt: 0, wantRoom: false, pending: null, lastPing: 0, serverOk: false
     };
     function inRoom() { return !!net.code && net.id > 0; }
+    // v238: Sen is for Tobxz. The server says he is yours when the verified Tobxz joins a room (and the device remembers that), and a callsign of Tobxz is enough on this device too: nobody else can join a room under that
+    // name (the server keeps it for the device that owns it), so he is also there in your lobby and offline, not only while you are in a room.
+    function senKnown() { try { if (localStorage.getItem('protex_sen') === '1') return true; } catch (e) { /* storage is optional */ } return String(ui.name || '').trim().toLowerCase() === 'tobxz'; }
+    function senSync() { try { Monsters.setOwned('sen', net.senOk === true || senKnown()); } catch (e) { /* Sen is optional */ } }
+    senSync();
     function isHost() { return inRoom() && net.hostId === net.id; }
     function serverUrl() {
       try { const q = new URLSearchParams(location.search).get('server'); if (q) return q.replace(/^http/, 'ws'); } catch (e) { /* ignore */ }
@@ -9916,7 +9921,7 @@ window.PX_EARLY = (function () {
 
     function leaveLocal(why) {
       try { Hall.netLost(); } catch (err) { /* ignore */ }
-      net.wantRoom = false; net.code = ''; net.id = 0; net.token = ''; net.players = []; net.phase = 'lobby'; net.hostId = 0; net.admin = false; try { Monsters.setOwned('sen', false); } catch (err) { /* optional */ }
+      net.wantRoom = false; net.code = ''; net.id = 0; net.token = ''; net.players = []; net.phase = 'lobby'; net.hostId = 0; net.admin = false; net.senOk = false; senSync();
       try { Admin.reset(); } catch (err) { /* the admin menu is optional */ }
       try { FishBowl.reset(); } catch (err) { /* the bowl is optional */ }
       try { ModTitle.reset(); } catch (err) { /* the title is optional */ }
@@ -9940,7 +9945,7 @@ window.PX_EARLY = (function () {
         case 'joined':
           net.id = m.id; net.name = m.real || m.name || ''; net.token = m.token; net.code = m.code; net.slot = m.slot; net.color = m.color; net.wantRoom = true; net.tries = 0; net.furSent = undefined; net.admin = m.admin === true;
           try { Admin.syncJoined(m.dis === true); } catch (err) { /* the admin menu is optional */ }
-          try { Monsters.setOwned('sen', m.admin === true && m.sen === true); } catch (err) { /* Sen is optional (v238: the server says he is yours only when you are the verified Tobxz) */ }
+          net.senOk = m.admin === true && m.sen === true; if (net.senOk) { try { localStorage.setItem('protex_sen', '1'); } catch (err) { /* storage is optional */ } } senSync();   // (v238: the server says he is yours when you are the verified Tobxz; the device remembers it)
           try { if (m.admin === true && m.gift && Mines.dig) Mines.dig.gift(m.gift); } catch (err) { /* a gift is optional (v237: the server sends it only to the verified Tobxz) */ }
           try { FishBowl.set(m.admin === true && m.bowl === true); if (m.admin === true && !m.bowl && FishBowl.pref()) MP.send({ t: 'adm', k: 'bowl', on: true }); } catch (err) { /* the bowl is optional */ }
           try { ModTitle.set(m.admin === true && m.title === true); if (m.admin === true && !m.title && ModTitle.pref()) MP.send({ t: 'adm', k: 'title', on: true }); } catch (err) { /* the title is optional */ }
@@ -11094,7 +11099,7 @@ window.PX_EARLY = (function () {
       if (!root) return { update: function () {} };
       const nameIn = el('mpName'), codeIn = el('mpCode');
       nameIn.value = ui.name;
-      nameIn.addEventListener('input', function () { ui.name = nameIn.value; dirty(); });
+      nameIn.addEventListener('input', function () { ui.name = nameIn.value; senSync(); dirty(); });
       codeIn.addEventListener('input', function () { ui.code = codeIn.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4); codeIn.value = ui.code; dirty(); });
       el('mpHost').addEventListener('click', function () { Act.host(); });
       el('mpJoin').addEventListener('click', function () { Act.join(); });
