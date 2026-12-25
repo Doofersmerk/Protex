@@ -10092,7 +10092,8 @@ window.PX_EARLY = (function () {
           break;
         }
         case 'rtc': try { Voice.onRtc(m); } catch (err) { /* voice is optional */ } break;
-        case 'er': try { SenErase.onErase(m.id | 0, m.by | 0, m.bot === undefined ? -1 : (m.bot | 0)); } catch (err) { /* erase is optional */ } break;       // (v253) Darkness erased somebody
+        case 'er': try { SenErase.onErase(m.id | 0, m.by | 0, m.bot === undefined ? -1 : (m.bot | 0), m.vl | 0); } catch (err) { /* erase is optional */ } break;
+        case 'vl': try { VoiceLine.play(m.n | 0); } catch (err) { /* the voice line is optional */ } break;       // (v256) the server rolled a Darkness voice line       // (v253) Darkness erased somebody
         case 'snap':
           for (const id in m.p) if (+id !== net.id) Avatars.push(+id, m.p[id]);
           break;
@@ -20244,9 +20245,9 @@ function makeVote(env) {
       tick: function (dt) {
         const dark = (Mon.mon && Monsters.isSen() && SenDark.code() !== 0) || MP.Avatars.anyDark();
         want = dark;
-        if (!el && !failed && Ambience.ctx() && (MP.inRoom() || dark || (Mon.mon && Monsters.isSen()))) make();      // (loaded ahead in a room, so it can start at once)
+        if (!el && !failed && Ambience.ctx() && (MP.inRoom() || dark || (Mon.mon && Monsters.isSen()))) { make(); VoiceLine.load(); }      // (loaded ahead in a room, so it can start at once)
         if (dark) {
-          if (!lastWant) { done = false; nextTry = 0; }                           // Sen starts to change: the track starts from its beginning
+          if (!lastWant) { done = false; nextTry = 0; if (!MP.inRoom()) VoiceLine.play(VoiceLine.rollTransform()); }      // (v256) playing alone: the 1 in 3 for "You all know the truth." is rolled here (in a room the server does it)                           // Sen starts to change: the track starts from its beginning
           if (playing && el && el.ended) { playing = false; done = true; }         // (the track is a little longer than the 3 minutes)
           if (!playing && !done && performance.now() >= nextTry) { nextTry = performance.now() + 1000; begin(); }   // (tried again every second until the audio is ready and the browser lets it play)
         } else if (lastWant) end();                                              // Sen turned back (or left): a 1 s fade
@@ -20255,6 +20256,55 @@ function makeVote(env) {
       state: function () { return { want: want, playing: playing, gain: g ? +g.gain.value.toFixed(3) : -1, time: el ? +el.currentTime.toFixed(2) : -1, paused: el ? el.paused : null, ready: el ? el.readyState : -1, failed: failed, dur: el && isFinite(el.duration) ? +el.duration.toFixed(1) : -1, made: !!el }; },
       audio: function () { return el; },
       OUT: OUT, IN: IN
+    };
+  })();
+  // ---- DARKNESS VOICE LINES (v256): three spoken lines (cut from the video the owner sent) that play ON TOP of the Darkness music, for everybody in the room, wherever they are. They share ONE voice channel: while a line is speaking, any other line is simply skipped (never two voices at once, never queued). The music keeps playing underneath. Line 1 "Aren't you tired of fighting? Let me help you." (1 in 4) and line 2 "You can't outrun the emptiness.." (1 in 3) can play when somebody is killed by Erase; line 3 "You all know the truth." (1 in 3) can play when Sen turns into Darkness. The server rolls the dice (so the whole room hears the same line); playing alone the game rolls them here.
+  const VoiceLine = (function () {
+    const FILES = ['', 'voice1.mp3', 'voice2.mp3', 'voice3.mp3'], LEVEL = 1;
+    const els = [null, null, null, null];
+    let g = null, failed = false, busyUntil = 0, cur = 0, played = 0, lastN = 0, skipped = 0;
+    function make() {
+      const ac = Ambience.ctx(), bus = Ambience.sfxOut();
+      if (g) return true;
+      if (failed || !ac || !bus) return false;
+      try {
+        g = ac.createGain(); g.gain.value = LEVEL; g.connect(bus);
+        for (let n = 1; n <= 3; n++) {
+          const el = new Audio(); el.preload = 'auto'; el.loop = false; el.src = FILES[n];
+          el.addEventListener('error', function () { els[n] = null; });
+          const src = ac.createMediaElementSource(el); src.connect(g);
+          els[n] = el;
+          try { el.load(); } catch (e) { /* ignore */ }
+        }
+      } catch (err) { failed = true; g = null; return false; }
+      return true;
+    }
+    function busy() {
+      if (!cur) return false;
+      const el = els[cur];
+      if (!el || el.ended || el.paused || performance.now() > busyUntil) { cur = 0; return false; }
+      return true;
+    }
+    return {
+      load: function () { make(); },
+      // one voice at a time: returns true if the line started, false if it was skipped (another line is speaking, or the sound is not ready)
+      play: function (n) {
+        n = n | 0; if (n < 1 || n > 3) return false;
+        lastN = n;
+        if (busy()) { skipped++; return false; }
+        if (!make()) return false;
+        const el = els[n]; if (!el) return false;
+        const ac = Ambience.ctx(); if (ac && ac.state === 'suspended') { try { ac.resume(); } catch (e) { /* ignore */ } }
+        try { el.currentTime = 0; } catch (e) { /* ignore */ }
+        cur = n; busyUntil = performance.now() + ((isFinite(el.duration) && el.duration > 0 ? el.duration : 4.5) + 0.6) * 1000; played++;
+        try { const pr = el.play(); if (pr && pr.catch) pr.catch(function () { if (cur === n) cur = 0; }); } catch (e) { cur = 0; return false; }
+        return true;
+      },
+      roll: function () { const r = Math.random(); return r < 1 / 4 ? 1 : r < 1 / 4 + 1 / 3 ? 2 : 0; },      // an erase kill: line 1 (1 in 4) / line 2 (1 in 3)
+      rollTransform: function () { return Math.random() < 1 / 3 ? 3 : 0; },                                                                                            // turning into Darkness: line 3 (1 in 3)
+      busy: busy,
+      state: function () { return { cur: cur, busy: busy(), played: played, skipped: skipped, last: lastN, failed: failed, gain: g ? +g.gain.value.toFixed(2) : -1, ready: els.map(function (e) { return e ? e.readyState : -1; }), dur: els.map(function (e) { return e && isFinite(e.duration) ? +e.duration.toFixed(2) : -1; }) }; },
+      audio: function (n) { return els[n] || null; }
     };
   })();
   // ---- SEN SEES PEOPLE (v247): while you are Sen every survivor (players and the NPC foxes) shows through the walls as a flat light yellow figure at 60% opacity, always, like the wendigo's hunt but yellow and without the bullseye. As Darkness the colour turns to white at 50% (it follows the change, SenDark.p()). The figure is drawn over everything with no depth test, so a person behind a wall is a yellow shape; each pixel of one figure is drawn once (stencil) so the arms over the body do not make darker patches. A survivor who was pinged for standing still keeps the red ping with the bullseye (Hunter), and every mesh gets its own look back when it stops being shown. (Meshes that are already see-through, like the bruise patches whose opacity the hurt level drives, are left alone: they would write their own opacity into the shared material.)
@@ -20505,7 +20555,8 @@ function makeVote(env) {
 
   // ---- ERASE (v253): the ability in a hand slot. As Darkness with ERASE in a hand, a quick click of the ability button (Y) erases the survivor you are looking at (within 35 m, through walls, like the outline shows them): the player is out at once (as if killed) and a flat, black silhouette of the body is left lying on the floor for 15 s, then it fades for 2 s. No particles, no sound, no blood. The one in your sights is drawn red instead of yellow/white while ERASE is in a hand. With nobody in your sights the click is a flight click as before (if a hand still has FLIGHT). The server hands the erase to the room ({ t: 'er', id }, only from somebody whose flags say Darkness, 35 m, one every half second), every screen makes the silhouette from that player's avatar (each part flattened onto the floor as a long shadow, with a faint smear pushed away from the eraser), the erased player's own game kills them, and their avatar is not drawn for 4.8 s.
   const SenErase = (function () {
-    const RANGE = 35, CONE = 9 * Math.PI / 180, COOL = 1, KEEP = 15, FADE = 2, MAXS = 6, SHADOW = 0, SMEAR_N = 4, SMEAR_STEP = 0.045, SMEAR_A = 0.2;
+    const RANGE = 35, CONE = 9 * Math.PI / 180, COOL = 1, KEEP = 15, FADE = 2, MAXS = 6, SHADOW = 0.8, SMEAR_N = 4, SMEAR_STEP = 0.045, SMEAR_A = 0.2;
+    const LINE1_MS = 4200;                                                           // (v256) line 1 is 4.13 s long: when it comes up the erase happens after it (the server waits the same time)
     const sils = []; let cool = 0, aimed = null, ref = 1;
     const ev = new THREE.Vector3(), ed = new THREE.Vector3(), tp = new THREE.Vector3(), fwd = new THREE.Vector3(), rgt = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
     const sd = new THREE.Vector3(), qq = new THREE.Quaternion(), mP = new THREE.Matrix4(), mN = new THREE.Matrix4(), mR = new THREE.Matrix4(), mF = new THREE.Matrix4(), mT = new THREE.Matrix4();
@@ -20536,13 +20587,13 @@ function makeVote(env) {
       if (fwd.lengthSq() < 1e-4) fwd.set(0, 0, -1);
       fwd.normalize(); rgt.set(-fwd.z, 0, fwd.x);                                  // (to its right)
       mP.makeTranslation(hp.x, y0, hp.z); mN.makeTranslation(-hp.x, -y0, -hp.z);
-      // the body is pressed flat right where it stood: every point goes straight down onto the floor (SHADOW > 0 would slant it along the floor by that times its height, towards the back right: it is 0, the shape stays under the body)
-      sd.set(rgt.x * 0.7 - fwd.x * 0.7, 0, rgt.z * 0.7 - fwd.z * 0.7).normalize();
+      // the shadow falls AWAY from whoever erased it, like a shadow cast by a light at the eraser: the feet stay where they were and every point goes flat onto the floor, shifted along the floor by SHADOW times its height, away from the eraser (behind the victim = the whole shadow lies in front of the victim)
+      sd.copy(fwd);
+      if (from) { const dx = hp.x - from.x, dz = hp.z - from.z, l = Math.hypot(dx, dz); if (l > 0.05) sd.set(dx / l, 0, dz / l); }
       mF.set(1, sd.x * SHADOW, 0, 0, 0, 0.002, 0, 0, 0, sd.z * SHADOW, 1, 0, 0, 0, 0, 1);
       mT.copy(mP).multiply(mF).multiply(mN);
-      // the smear: a few fainter copies pushed away from whoever erased it
-      let px = sd.x, pz = sd.z;
-      if (from) { const dx = hp.x - from.x, dz = hp.z - from.z, l = Math.hypot(dx, dz); if (l > 0.05) { px = dx / l; pz = dz / l; } }
+      // the smear: a few fainter copies carry it on the same way
+      const px = sd.x, pz = sd.z;
       ref = (ref % 250) + 2;
       const mat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 1, depthWrite: false, fog: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
       mat.stencilWrite = true; mat.stencilRef = ref; mat.stencilFunc = THREE.NotEqualStencilFunc; mat.stencilZPass = THREE.ReplaceStencilOp;     // (each pixel of the shape is drawn once: the parts do not darken each other while it fades)
@@ -20586,11 +20637,18 @@ function makeVote(env) {
         cool = COOL; Elevator.buzz(h);
         let sent = false;
         try { sent = MP.inRoom() && !!MP.send(t.kind === 'b' ? { t: 'er', bot: t.bot.i } : { t: 'er', id: t.id }); } catch (e) { /* no connection */ }
-        if (!sent) this.onErase(t.kind === 'b' ? 0 : t.id, MP.net.id | 0, t.kind === 'b' ? t.bot.i : -1);       // (playing alone: nobody to tell, it happens here)
+        if (!sent) {                                                                    // (playing alone: nobody to tell, it happens here)
+          const id0 = t.kind === 'b' ? 0 : t.id, me = MP.net.id | 0, bot0 = t.kind === 'b' ? t.bot.i : -1, vl = VoiceLine.roll();
+          if (vl === 1) {                                                               // (v256) "Aren't you tired of fighting? Let me help you.": the erase waits until the line has been said
+            VoiceLine.play(1); cool = LINE1_MS / 1000 + COOL;
+            setTimeout(function () { try { SenErase.onErase(id0, me, bot0, 0); } catch (e) { /* optional */ } }, LINE1_MS);
+          } else this.onErase(id0, me, bot0, vl);
+        }
         return true;
       },
       // the room says somebody was erased
-      onErase: function (id, by, bot) {
+      onErase: function (id, by, bot, vl) {
+        if (vl) VoiceLine.play(vl);                                                    // (v256) the voice line the server rolled for this kill
         const mine = by === (MP.net.id | 0);
         let from = null;
         if (mine) from = camera.getWorldPosition(new THREE.Vector3()); else { const e = MP.Avatars.info(by); if (e && e.av) from = e.av.head.position; }
@@ -22248,7 +22306,7 @@ function makeVote(env) {
     (function walk(o) { let lit = false; o.traverse(function (q) { if (q.isLight) lit = true; }); if (!lit) LOBBYSIDE.push(o); else o.children.forEach(walk); })(g);
   });
   // test hook: only with ?debug in the address
-  try { if (/[?&]debug\b/.test(location.search)) window.__protex = { Facility: Facility, Mines: Mines, stepVR: stepVR, vel: vel, Wrist: typeof Wrist !== 'undefined' ? Wrist : null, Perm: Perm, setAb: function (a, b) { abilityT = a; abilityCool = b; }, Survivors: Survivors, Monsters: Monsters, SenLook: SenLook, SenDark: SenDark, SenFly: SenFly, SenSlots: SenSlots, SenErase: SenErase, SenSight: SenSight, DarkSound: DarkSound, Stalker: Stalker, Phantom: Phantom, MedkitBling: MedkitBling, StillPing: StillPing, Hunter: Hunter, Cosmetics: Cosmetics, CaneBling: CaneBling, Hall: Hall, HatBling: HatBling, Quests: Quests, Possess: Possess, Escape: Escape, Hold: Hold, AiMon: AiMon, hands: hands, stats: function () { return { flash: shyFlash, glow: abilityGlow, spd: spdM(), thr: thrM(), pun: punM(), arm: armM(), reach: reach, rageT: rageT, rageCool: rageCool, dur: rageDur(), speed: curSpeed(), grav: gravM(), rm: rageM(), cool: rageCoolT() }; }, ShySeen: ShySeen, ShyWind: ShyWind, Ambience: Ambience, ShyLook: ShyLook, shyHeadG: shyHeadG, shyBodyG: shyBodyG, SpiderLook: SpiderLook, NeckTilt: NeckTilt, spdHeadG: spdHeadG, spdBodyG: spdBodyG, applyLocalForm: applyLocalForm, abilityTick: abilityTick, Hunter: Hunter, Wendigo: Wendigo, wdgHeadG: wdgHeadG, wdgBodyG: wdgBodyG, LOBBYSIDE: LOBBYSIDE, HALLV: HALLV, HALLDOOR: HALLDOOR, makeVote: makeVote, Limp: Limp, Rage: { t: function () { return rageT; }, cool: function () { return rageCool; }, m: rageM, set: function (a, b) { rageT = a; rageCool = b; } }, renderer: renderer, FoxLook: FoxLook, MP: MP, hands: hands, rig: rig, bodyG: bodyG, camera: camera, scene: scene, THREE: THREE, headL: headL, Desk: Desk, DeskMode: DeskMode, Mon: Mon, Elevator: Elevator, Backrooms: Backrooms, overlay: abilityOverlay, Grab: Grab, Bots: Bots, Hold: Hold, Rag: Rag, Punch: Punch, Prefs: Prefs, Grade: Grade, fog: fog, Ambience: Ambience, Steps: Steps, Gore: Gore, Rip: Rip, Carry: Carry, Headlight: Headlight, Lamp: Lamp, synth: { thud: synthThud, thump: synthThump, shriek: synthShriek, gore: synthGore, scream: synthScream, glass: synthGlass }, VRMenu: VRMenu, Admin: Admin, FishBowl: FishBowl, ModTitle: ModTitle, pushOut: pushOut, Forest: Forest, headG: headG, Settings: Settings, LIFT: LIFT, BR_Y: BR_Y, BR_OX: BR_OX, Poolrooms: Poolrooms, goBR: function () { const E = Elevator; E.at = 'br'; E.dest = 'br'; E.state = 'idle'; E.ox = BR_OX; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'br' ? 1 : 0; rig.position.set(LIFT.back + 1.4 + BR_OX, 0, LIFT.z); vel.set(0, 0, 0); Backrooms.enter(); }, leaveBR: function () { const E = Elevator; Backrooms.leave(); E.at = 'lobby'; E.dest = 'lobby'; E.state = 'idle'; E.ox = 0; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'lobby' ? 1 : 0; rig.position.set(LIFT.back + 1.4, 0, LIFT.z); vel.set(0, 0, 0); }, solids: solids, ab: function () { return [abilityT, abilityCool]; } }; } catch (e) { /* ignore */ }
+  try { if (/[?&]debug\b/.test(location.search)) window.__protex = { Facility: Facility, Mines: Mines, stepVR: stepVR, vel: vel, Wrist: typeof Wrist !== 'undefined' ? Wrist : null, Perm: Perm, setAb: function (a, b) { abilityT = a; abilityCool = b; }, Survivors: Survivors, Monsters: Monsters, SenLook: SenLook, SenDark: SenDark, SenFly: SenFly, SenSlots: SenSlots, SenErase: SenErase, SenSight: SenSight, DarkSound: DarkSound, VoiceLine: VoiceLine, Stalker: Stalker, Phantom: Phantom, MedkitBling: MedkitBling, StillPing: StillPing, Hunter: Hunter, Cosmetics: Cosmetics, CaneBling: CaneBling, Hall: Hall, HatBling: HatBling, Quests: Quests, Possess: Possess, Escape: Escape, Hold: Hold, AiMon: AiMon, hands: hands, stats: function () { return { flash: shyFlash, glow: abilityGlow, spd: spdM(), thr: thrM(), pun: punM(), arm: armM(), reach: reach, rageT: rageT, rageCool: rageCool, dur: rageDur(), speed: curSpeed(), grav: gravM(), rm: rageM(), cool: rageCoolT() }; }, ShySeen: ShySeen, ShyWind: ShyWind, Ambience: Ambience, ShyLook: ShyLook, shyHeadG: shyHeadG, shyBodyG: shyBodyG, SpiderLook: SpiderLook, NeckTilt: NeckTilt, spdHeadG: spdHeadG, spdBodyG: spdBodyG, applyLocalForm: applyLocalForm, abilityTick: abilityTick, Hunter: Hunter, Wendigo: Wendigo, wdgHeadG: wdgHeadG, wdgBodyG: wdgBodyG, LOBBYSIDE: LOBBYSIDE, HALLV: HALLV, HALLDOOR: HALLDOOR, makeVote: makeVote, Limp: Limp, Rage: { t: function () { return rageT; }, cool: function () { return rageCool; }, m: rageM, set: function (a, b) { rageT = a; rageCool = b; } }, renderer: renderer, FoxLook: FoxLook, MP: MP, hands: hands, rig: rig, bodyG: bodyG, camera: camera, scene: scene, THREE: THREE, headL: headL, Desk: Desk, DeskMode: DeskMode, Mon: Mon, Elevator: Elevator, Backrooms: Backrooms, overlay: abilityOverlay, Grab: Grab, Bots: Bots, Hold: Hold, Rag: Rag, Punch: Punch, Prefs: Prefs, Grade: Grade, fog: fog, Ambience: Ambience, Steps: Steps, Gore: Gore, Rip: Rip, Carry: Carry, Headlight: Headlight, Lamp: Lamp, synth: { thud: synthThud, thump: synthThump, shriek: synthShriek, gore: synthGore, scream: synthScream, glass: synthGlass }, VRMenu: VRMenu, Admin: Admin, FishBowl: FishBowl, ModTitle: ModTitle, pushOut: pushOut, Forest: Forest, headG: headG, Settings: Settings, LIFT: LIFT, BR_Y: BR_Y, BR_OX: BR_OX, Poolrooms: Poolrooms, goBR: function () { const E = Elevator; E.at = 'br'; E.dest = 'br'; E.state = 'idle'; E.ox = BR_OX; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'br' ? 1 : 0; rig.position.set(LIFT.back + 1.4 + BR_OX, 0, LIFT.z); vel.set(0, 0, 0); Backrooms.enter(); }, leaveBR: function () { const E = Elevator; Backrooms.leave(); E.at = 'lobby'; E.dest = 'lobby'; E.state = 'idle'; E.ox = 0; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'lobby' ? 1 : 0; rig.position.set(LIFT.back + 1.4, 0, LIFT.z); vel.set(0, 0, 0); }, solids: solids, ab: function () { return [abilityT, abilityCool]; } }; } catch (e) { /* ignore */ }
   renderer.setAnimationLoop(function (now) {
     const dt = last ? Math.min((now - last) / 1000, 1 / 30) : 1 / 60;
     last = now;

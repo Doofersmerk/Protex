@@ -760,6 +760,12 @@ function num(v, lim) { return typeof v === 'number' && isFinite(v) && Math.abs(v
 // v239 shipped with the limit at 2^27 - 1 and Darkness (2^27) made the server drop every update. Keep this high; the client reads the flags with `| 0`, so 30 bits is the most that is safe to use.
 const FLAG_MAX = 1073741823;
 const STATE_LEN = 33;
+// (v256) Darkness voice lines, rolled here so the whole room hears the same one: an erase kill plays line 1 with a 1 in 4 chance and line 2 with a 1 in 3 chance (never both); turning into Darkness plays line 3 with a 1 in 3 chance
+const VOICE1_MS = 4200;                                                // line 1 ("Aren't you tired of fighting?") is 4.13 s long
+function voiceRoll() {
+  const r = Math.random();
+  return r < 1 / 4 ? 1 : r < 1 / 4 + 1 / 3 ? 2 : 0;                    // the two can never come together (one voice at a time), so line 1 is exactly 1 in 4 and line 2 exactly 1 in 3
+}
 // state array: [0..2] head pos, [3..6] head quat, [7..9] left pos, [10..13] left quat, [14..16] right pos, [17..20] right quat,
 //              [21] body yaw, [22] lean, [23..25] left curl, [26..28] right curl, [29] flags, [30..32] reserved
 function validState(a, prev, dt) {
@@ -993,20 +999,33 @@ function handle(conn, text) {
       if (r && r.ids.indexOf(p.id) >= 0) { (r.out = r.out || {})[p.id] = true; voteStep(p.room); }
       return;
     }
-    case 'er': {                                               // (v253) Darkness erases a survivor: only from somebody whose flags say Darkness (bit 27), within 35 m, never a monster or a dead one, one every half second; the whole room is told
+    case 'er': {                                               // (v253) Darkness erases a survivor: only from somebody whose flags say Darkness (bit 27), within 35 m, never a monster or a dead one, one every half second; the whole room is told (and draws the shadow). (v256) The room's dice also pick a voice line; when it is line 1 ("Aren't you tired of fighting? Let me help you.") the erase waits until the line has been said
       if (!p || !p.room || !p.state) return;
-      if (Number.isInteger(m.bot) && m.bot >= 0 && m.bot < 64 && !Number.isInteger(m.id)) {      // an NPC fox (the server does not know where they stand: the game checks the 35 m)
-        const nw = Date.now();
-        if (!((p.state[29] | 0) & 134217728) || (p.erAt && nw - p.erAt < 500)) return;
-        p.erAt = nw; broadcast(p.room, { t: 'er', bot: m.bot, by: p.id });
+      const isBot = Number.isInteger(m.bot) && m.bot >= 0 && m.bot < 64 && !Number.isInteger(m.id);      // an NPC fox (the server does not know where they stand: the game checks the 35 m)
+      if (!isBot && !Number.isInteger(m.id)) return;
+      const now = Date.now(), room = p.room;
+      if (!((p.state[29] | 0) & 134217728) || (p.erAt && now - p.erAt < 500)) return;
+      let q = null;
+      if (!isBot) {
+        q = room.players.get(m.id);
+        if (!q || q === p || !q.state || ((q.state[29] | 0) & (128 | 32))) return;
+        if (Math.hypot(p.state[0] - q.state[0], p.state[1] - q.state[1], p.state[2] - q.state[2]) > 37) return;
+      }
+      p.erAt = now;
+      const msg = isBot ? { t: 'er', bot: m.bot, by: p.id } : { t: 'er', id: q.id, by: p.id };
+      const vl = voiceRoll();
+      if (vl === 1) {                                          // the line starts now, the erase lands when it ends (nobody can erase again before that)
+        p.erAt = now + VOICE1_MS;
+        broadcast(room, { t: 'vl', n: 1, by: p.id });
+        setTimeout(function () {
+          if (p.room !== room || room.players.get(p.id) !== p) return;                     // the eraser left
+          if (q && (room.players.get(q.id) !== q || !q.state || ((q.state[29] | 0) & (128 | 32)))) return;       // the survivor left, died or became a monster meanwhile
+          broadcast(room, msg);
+        }, VOICE1_MS);
         return;
       }
-      if (!Number.isInteger(m.id)) return;
-      const q = p.room.players.get(m.id), now = Date.now();
-      if (!q || q === p || !q.state || !((p.state[29] | 0) & 134217728) || ((q.state[29] | 0) & (128 | 32)) || (p.erAt && now - p.erAt < 500)) return;
-      if (Math.hypot(p.state[0] - q.state[0], p.state[1] - q.state[1], p.state[2] - q.state[2]) > 37) return;
-      p.erAt = now;
-      broadcast(p.room, { t: 'er', id: q.id, by: p.id });
+      if (vl) msg.vl = vl;
+      broadcast(room, msg);
       return;
     }
     case 'lift':                                               // a lift button was pressed: the server decides what the cab does
@@ -1084,7 +1103,9 @@ function handle(conn, text) {
       const now = Date.now();
       const s = validState(m.s, p.state, (now - p.stateAt) / 1000);
       if (!s) { conn.strikes++; return; }
+      const wasDark = !p.state || ((p.state[29] | 0) & 134217728);                      // (v256) the moment the flags say Darkness: a 1 in 3 chance of the voice line "You all know the truth."
       p.state = s; p.stateAt = now; p.dirty = true;
+      if (!wasDark && ((s[29] | 0) & 134217728) && p.room && Math.random() < 1 / 3) broadcast(p.room, { t: 'vl', n: 3 });
       return;
     }
   }
@@ -1127,6 +1148,9 @@ const STATIC = {
   '/icon-512.png': ['icon-512.png', 'image/png'],
   '/icon-512-maskable.png': ['icon-512-maskable.png', 'image/png'],
   '/darkness.mp3': ['darkness.mp3', 'audio/mpeg'],                 // (v250) the sound everyone hears while Sen is Darkness
+  '/voice1.mp3': ['voice1.mp3', 'audio/mpeg'],                     // (v256) Darkness voice lines: 1 "Aren't you tired of fighting?" / 2 "You can't outrun the emptiness.." (erase kills) / 3 "You all know the truth." (turning into Darkness)
+  '/voice2.mp3': ['voice2.mp3', 'audio/mpeg'],
+  '/voice3.mp3': ['voice3.mp3', 'audio/mpeg'],
   '/privacy': ['privacy.html', 'text/html; charset=utf-8'],
   '/.well-known/assetlinks.json': ['assetlinks.json', 'application/json', 'no-cache']
 };
