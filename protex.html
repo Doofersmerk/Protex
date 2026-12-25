@@ -609,6 +609,11 @@ window.PX_EARLY = (function () {
       isShy: function () { return cur === 'shy'; },
       isSpider: function () { return cur === 'spider'; },
       isSen: function () { return cur === 'sen'; },
+      rect: function (n, i) {                                                                       // where row i of n goes on the inventory screen (512 x 305): up to five in one column, six in two columns of three
+        if (n > 5) return { x: 8 + (i % 2) * 252, y: 200 + Math.floor(i / 2) * 34, w: 244, h: 30, f: 11 };
+        const sm = n > 3, sm2 = n > 4;
+        return { x: 8, y: sm2 ? 199 + i * 21 : (sm ? 199 + i * 26 : 200 + i * 35), w: 496, h: sm2 ? 19 : (sm ? 23 : 31), f: sm2 ? 12 : (sm ? 13 : 15) };
+      },
       owned: function (id) { return !!own[id]; },
       setOwned: function (id, v) {
         if (id === 'monster' || !(id in own)) return;
@@ -4591,10 +4596,9 @@ window.PX_EARLY = (function () {
         } else if (term.sub === 2) {
           const mine = Monsters.list.filter(function (it) { return Monsters.owned(it.id); });
           x.fillText('OWNED : ' + mine.length, 16, 190);
-          const sm = mine.length > 3, sm2 = mine.length > 4;                    // (four rows are tighter still, and five the tightest)
-          mine.forEach(function (it, i) {                                       // (the rows are a little tighter than the survivors')
-            const on = Monsters.current() === it.id;
-            tabBtn(8, sm2 ? 199 + i * 21 : (sm ? 199 + i * 26 : 200 + i * 35), 496, sm2 ? 19 : (sm ? 23 : 31), it.name + '   ' + (it.def ? 'DEFAULT' : (it.mod ? 'TOBXZ ONLY' : 'BOUGHT')) + '   ' + (on ? 'SELECTED' : 'SELECT'), on, 'mpick_' + it.id, sm2 ? 12 : (sm ? 13 : 15));
+          mine.forEach(function (it, i) {                                       // (four rows are tighter, five the tightest, six go in two columns: the sixth used to be off the bottom of the screen)
+            const on = Monsters.current() === it.id, r = Monsters.rect(mine.length, i);
+            tabBtn(r.x, r.y, r.w, r.h, it.name + '   ' + (it.def ? 'DEFAULT' : (it.mod ? 'TOBXZ ONLY' : 'BOUGHT')) + '   ' + (on ? 'SELECTED' : 'SELECT'), on, 'mpick_' + it.id, r.f);
           });
         } else if (term.sub === 3) {
           const mine = Survivors.list.filter(function (it) { return Survivors.owned(it.id); });
@@ -8348,6 +8352,7 @@ window.PX_EARLY = (function () {
         const S = armOn(u, arm); S.cf.visible = true; S.pl.visible = true;
         handOn(hnd, true);
       } else if (!on && u.senOn) {
+        DK.unswap(arm); DK.unswap(hnd && hnd.userData && hnd.userData.senHand);                // (the Darkness's own materials come off first)
         u.senOn = false; u.sf = u.senSf; u.upper.material = u.senO[0]; u.fore.material = u.senO[1]; u.shoulder.material = u.senO[2]; u.elbow.material = u.senO[3]; u.wrist.material = u.senO[4];
         u.upper.geometry = u.senGeo[0]; u.fore.geometry = u.senGeo[1];
         if (u.senMus) { u.senMus.cf.visible = false; u.senMus.pl.visible = false; }
@@ -8364,12 +8369,173 @@ window.PX_EARLY = (function () {
       else if (U.senHid) { U.senHid.forEach(function (o) { o.visible = true; }); U.senHid = null; }
     }
     function avatar(av, on) {                                                                 // another player's avatar: the head and body are made the first time it is Sen
+      if (!on && av.dk) DK.end(av.dk);
       if (on && !av.senH) { av.senH = new THREE.Group(); fillHead(av.senH); av.head.add(av.senH); av.senB = new THREE.Group(); fillBody(av.senB); av.body.add(av.senB); }
       if (av.senH) { av.senH.visible = on; av.senB.visible = on; }
       if (on) { av.monH.visible = false; av.tbody.visible = false; av.bib.visible = false; av.neck.material = kit().neckP; }
       av.hs.forEach(function (h) { limb(h.arm, on, h.mesh); });
     }
-    return { fillHead: fillHead, fillBody: fillBody, limb: limb, fit: fit, avatar: avatar, skin: function () { return kit().neckP; }, kit: kit, built: built };
+    // ============================== SEN -> DARKNESS (v239) ==============================
+    // One number, the progress p (0..1: 3 seconds of holding the ability button), drives the whole change; letting go runs it back (1.5 s). Per owner (another player's avatar, or you) the materials in use are cloned
+    // and patched with a dissolve in body space that spreads from the chest (the suit, shoulders, arms and hands go black, the cape and then the hair break away), the head goes black from the neck up, two small white
+    // dots appear for eyes, and a single billboard-smoke draw call (44 quads) makes the wave of smoke round him and the thin wisps that stay. Nothing is built until the first time it is used.
+    const DK = (function () {
+      const UP_T = 3.0, DOWN_T = 1.5, FLAG = 134217728;
+      const ease = function (x) { return x * x * (3 - 2 * x); }, clamp = function (x) { return x < 0 ? 0 : (x > 1 ? 1 : x); };
+      const VERT_PARS = 'varying vec3 vDkW; varying vec3 vDkL; uniform float uDkP; uniform float uDkT;';
+      const VERT_MAIN = 'vDkL = position;\n transformed += objectNormal * (uDkP * uDkP * 0.0035 * sin(dot(position, vec3(41.0, 57.0, 33.0)) + uDkT * 2.1));\n vDkW = (modelMatrix * vec4(transformed, 1.0)).xyz;';
+      const FRAG_PARS = [
+        'uniform float uDkP; uniform float uDkT; uniform float uDkR; uniform float uDkH; uniform float uDkF; uniform float uDkK; uniform mat4 uDkM; varying vec3 vDkW; varying vec3 vDkL;',
+        'float dkHash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }',
+        'float dkN(vec3 x) { vec3 i = floor(x); vec3 f = fract(x); f = f * f * (3.0 - 2.0 * f);',
+        '  return mix(mix(mix(dkHash(i), dkHash(i + vec3(1.0, 0.0, 0.0)), f.x), mix(dkHash(i + vec3(0.0, 1.0, 0.0)), dkHash(i + vec3(1.0, 1.0, 0.0)), f.x), f.y),',
+        '             mix(mix(dkHash(i + vec3(0.0, 0.0, 1.0)), dkHash(i + vec3(1.0, 0.0, 1.0)), f.x), mix(dkHash(i + vec3(0.0, 1.0, 1.0)), dkHash(i + vec3(1.0, 1.0, 1.0)), f.x), f.y), f.z); }'
+      ].join('\n');
+      // uDkK: 0 the body, 1 skin and face, 2 hair, 3 cape. m = how black this bit is (0..1)
+      const FRAG_MAIN = [
+        'if (uDkP > 0.001) {',
+        '  vec3 lp = (uDkM * vec4(vDkW, 1.0)).xyz;',
+        '  float nz = dkN(lp * 15.0 + vec3(0.0, uDkT * 0.5, 0.0)) * 0.62 + dkN(lp * 38.0 - vec3(0.0, 0.0, uDkT * 0.35)) * 0.38;',
+        '  float m = 0.0;',
+        '  float hy = (vDkL.y + 0.082) / 0.20;',
+        '  if (uDkK > 0.5 && uDkK < 1.5) { float g = hy + (nz - 0.5) * 0.5; float f = mix(-0.45, 1.65, uDkH); m = 1.0 - smoothstep(f - 0.2, f, g); }',
+        '  else if (uDkK > 1.5 && uDkK < 2.5) { float g = hy + (nz - 0.5) * 0.5; float f = mix(-0.45, 1.9, clamp(uDkH * 1.4, 0.0, 1.0)); m = 1.0 - smoothstep(f - 0.2, f, g); }',
+        '  else { float d = length((lp - vec3(0.0, -0.14, 0.0)) * vec3(1.0, 0.85, 1.0)) + (nz - 0.5) * 0.28; m = 1.0 - smoothstep(uDkR - 0.10, uDkR, d); }',
+        '  float cell = dkN(lp * 11.0 + vec3(floor(uDkT * 13.0) * 3.17, 0.0, 0.0));',
+        '  float near = 1.0 - smoothstep(0.18, 0.46, length(lp - vec3(0.0, -0.14, 0.0)));',
+        '  m = max(m, step(1.0 - 0.30 * uDkF, cell) * near * step(0.01, uDkF) * (1.0 - step(0.5, uDkK)));',
+        '  float dim = 1.0 - uDkF * 0.5 * step(0.5, dkHash(vec3(floor(uDkT * 17.0), 3.0, 7.0)));',
+        '  if (uDkK > 1.5 && uDkK < 2.5 && m > 0.5 + (nz - 0.5) * 0.5) discard;',
+        '  if (uDkK > 2.5 && m > 0.55 + (nz - 0.5) * 0.6) discard;',
+        '  gl_FragColor.rgb = mix(gl_FragColor.rgb * dim, vec3(0.0), m);',
+        '}'
+      ].join('\n');
+      const SMK_V = [
+        'attribute vec4 aS; attribute vec2 aQ; uniform float uT; uniform float uW; uniform float uWA; uniform float uIA; uniform vec3 uCen; varying vec2 vQ; varying float vA;',
+        'void main() {',
+        '  float th = aS.x * 6.2831853; float cp = 2.0 * aS.y - 1.0; float sp = sqrt(1.0 - cp * cp);',
+        '  vec3 d = vec3(sp * cos(th), cp * 1.05, sp * sin(th));',
+        '  vec3 c; float size; float alpha;',
+        '  if (aS.w < 0.5) {',
+        '    float rr = uW * (0.78 + 0.22 * aS.z);',
+        '    c = uCen + d * rr + vec3(sin(uT * 1.3 + aS.x * 20.0), cos(uT * 1.1 + aS.y * 20.0) * 0.5, sin(uT * 0.9 + aS.z * 20.0)) * 0.03 * uW;',
+        '    size = 0.07 + 0.07 * aS.z + 0.08 * uW; alpha = uWA * (0.55 + 0.40 * aS.y);',
+        '  } else {',
+        '    float life = fract(uT * (0.11 + 0.07 * aS.z) + aS.x);',
+        '    c = uCen + vec3(d.x * 0.26, -0.40 + d.y * 0.22 + life * 0.62, d.z * 0.16) + vec3(sin(uT * 0.8 + aS.y * 30.0) * 0.04, 0.0, cos(uT * 0.7 + aS.x * 30.0) * 0.04);',
+        '    size = 0.07 + 0.09 * life + 0.04 * aS.z; alpha = uIA * sin(3.14159 * life) * (0.45 + 0.55 * aS.y);',
+        '  }',
+        '  vec4 mv = modelViewMatrix * vec4(c, 1.0);',
+        '  vec4 mvC = modelViewMatrix * vec4(uCen, 1.0);',
+        '  float sc = length(modelMatrix[0].xyz);',
+        '  float lat = length(mv.xy / max(0.05, -mv.z) - mvC.xy / max(0.05, -mvC.z)) * max(0.05, -mvC.z) / sc;',
+        '  alpha *= mix(1.0, mix(0.10, 1.0, smoothstep(0.16, 0.46, lat)), step(mvC.z + 0.06 * sc, mv.z));',
+        '  mv.xy += aQ * size * sc;',
+        '  alpha *= smoothstep(0.25, 0.80, length(mv.xyz));',
+        '  vQ = aQ; vA = alpha;',
+        '  gl_Position = projectionMatrix * mv;',
+        '}'
+      ].join('\n');
+      const SMK_F = 'varying vec2 vQ; varying float vA; void main() { float r = length(vQ); float a = (1.0 - smoothstep(0.20, 1.0, r)) * vA; if (a < 0.004) discard; gl_FragColor = vec4(0.0, 0.0, 0.0, a); }';
+
+      function patch(mat, kind, U) {
+        mat.onBeforeCompile = function (sh) {
+          sh.uniforms.uDkP = U.P; sh.uniforms.uDkT = U.T; sh.uniforms.uDkR = U.R; sh.uniforms.uDkH = U.H; sh.uniforms.uDkF = U.F; sh.uniforms.uDkM = U.M; sh.uniforms.uDkK = { value: kind };
+          sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + VERT_PARS).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + VERT_MAIN);
+          sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + FRAG_PARS).replace('#include <dithering_fragment>', FRAG_MAIN + '\n#include <dithering_fragment>');
+        };
+        mat.customProgramCacheKey = function () { return 'senDark'; };                         // (every clone shares the compiled program of its kind)
+        mat.needsUpdate = true;
+      }
+      function kindOf(mat, K) { return (mat === K.face || mat === K.skinV || mat === K.eye) ? 1 : ((mat === K.hair || mat === K.hairD) ? 2 : ((mat === K.capeO || mat === K.capeI) ? 3 : 0)); }
+      let SMG = null;
+      function smokeGeo() {
+        if (SMG) return SMG;
+        const N = 44, pos = new Float32Array(N * 12), aS = new Float32Array(N * 16), aQ = new Float32Array(N * 8), idx = new Uint16Array(N * 6), C = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+        let sd = 12345; const rnd = function () { sd = (sd * 1664525 + 1013904223) >>> 0; return sd / 4294967296; };
+        for (let i = 0; i < N; i++) {
+          const s0 = rnd(), s1 = rnd(), s2 = rnd(), kd = i < 30 ? 0 : 1;
+          for (let k = 0; k < 4; k++) { const v = i * 4 + k; aS.set([s0, s1, s2, kd], v * 4); aQ.set(C[k], v * 2); }
+          idx.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3], i * 6);
+        }
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aS', new THREE.BufferAttribute(aS, 4)); g.setAttribute('aQ', new THREE.BufferAttribute(aQ, 2)); g.setIndex(new THREE.BufferAttribute(idx, 1));
+        g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0, 0), 10);
+        return (SMG = g);
+      }
+      let EYG = null;
+      function eyeGeos() { return EYG || (EYG = { dot: new THREE.SphereGeometry(0.0024, 12, 8), halo: new THREE.SphereGeometry(0.0075, 12, 8) }); }
+      function haloMat() { return new THREE.ShaderMaterial({ uniforms: {}, vertexShader: 'varying vec3 vN; varying vec3 vV; void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }', fragmentShader: 'varying vec3 vN; varying vec3 vV; void main() { float a = pow(max(dot(normalize(vN), normalize(vV)), 0.0), 3.0) * 0.55; gl_FragColor = vec4(0.82, 0.90, 1.0, a); }', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }); }
+      function owner(spec) {                                                                    // spec: { frame: the body, head: the head group, roots: function () -> the things to turn black, layer: optional }
+        return { spec: spec, U: { P: { value: 0 }, T: { value: 0 }, R: { value: -1 }, H: { value: 0 }, F: { value: 0 }, M: { value: new THREE.Matrix4() } }, p: 0, T: Math.random() * 50, act: false, map: null, swapped: [], smoke: null, eyes: null };
+      }
+      function fx(o) {
+        if (!o.smoke) {
+          o.smoke = new THREE.Mesh(smokeGeo(), new THREE.ShaderMaterial({ uniforms: { uT: { value: 0 }, uW: { value: 0.1 }, uWA: { value: 0 }, uIA: { value: 0 }, uCen: { value: new THREE.Vector3(0, -0.15, 0) } }, vertexShader: SMK_V, fragmentShader: SMK_F, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+          o.smoke.frustumCulled = false; o.smoke.renderOrder = 6; o.smoke.visible = false; o.spec.frame.add(o.smoke);
+        }
+        if (!o.eyes) {
+          const G = eyeGeos(), g = new THREE.Group(), dm = new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false }), hm = haloMat();
+          [-1, 1].forEach(function (s) { const e = new THREE.Group(); e.position.set(s * 0.025, 0.0105, -0.0352); const d = new THREE.Mesh(G.dot, dm), h = new THREE.Mesh(G.halo, hm); d.scale.z = 0.55; h.scale.z = 0.5; h.renderOrder = 7; e.add(d); e.add(h); g.add(e); });
+          g.scale.setScalar(HEAD_K); g.visible = false; o.eyes = g; o.spec.head.add(g);
+          if (o.spec.layer !== undefined) g.traverse(function (x) { x.layers.set(o.spec.layer); });
+        }
+      }
+      function begin(o) {
+        o.act = true; o.map = new Map(); o.swapped = [];
+        const K = kit();
+        o.spec.roots().forEach(function (r) {
+          if (r) r.traverse(function (m) {
+            if (!m.isMesh || !m.visible || !m.material || !m.material.isMeshLambertMaterial || m.userData.dkO) return;
+            let c = o.map.get(m.material); if (!c) { c = m.material.clone(); patch(c, kindOf(m.material, K), o.U); o.map.set(m.material, c); }
+            m.userData.dkO = m.material; m.material = c; o.swapped.push(m);
+          });
+        });
+        fx(o); o.smoke.visible = true; o.eyes.visible = false;
+      }
+      function end(o) {
+        if (!o || !o.act) { if (o) o.p = 0; return; }
+        o.act = false; o.p = 0;
+        o.swapped.forEach(function (m) { if (m.userData.dkO) { m.material = m.userData.dkO; m.userData.dkO = null; } });
+        o.swapped.length = 0; o.map.forEach(function (c) { c.dispose(); }); o.map.clear();
+        if (o.smoke) o.smoke.visible = false; if (o.eyes) o.eyes.visible = false;
+        o.U.P.value = 0;
+      }
+      function unswap(root) { if (root) root.traverse(function (m) { if (m.userData && m.userData.dkO) { m.material = m.userData.dkO; m.userData.dkO = null; } }); }
+      function apply(o) {
+        const P = o.p, U = o.U, fr = o.spec.frame;
+        U.P.value = P; U.T.value = o.T % 600;
+        U.F.value = clamp(P / 0.05) * (1 - ease(clamp((P - 0.16) / 0.14)));                    // stage 1: the suit flickers and small black patches show on the chest and arms
+        U.R.value = -0.1 + 1.6 * Math.pow(clamp((P - 0.12) / 0.62), 1.25);                               // stage 2: the black spreads out from the chest over the suit, shoulders, arms and hands
+        U.H.value = clamp((P - 0.48) / 0.30);                                                   // stage 3: the head, from the neck up (the hair breaks away first)
+        fr.updateWorldMatrix(true, false); U.M.value.copy(fr.matrixWorld).invert();
+        const sm = o.smoke.material.uniforms;                                                    // stage 5 and 6: the wave of smoke goes out and comes back in, thin wisps stay
+        sm.uT.value = o.T % 600;
+        sm.uW.value = 0.10 + 0.40 * ease(clamp((P - 0.52) / 0.32)) - 0.20 * ease(clamp((P - 0.86) / 0.14));
+        sm.uWA.value = ease(clamp((P - 0.52) / 0.12)) * (1 - 0.9 * ease(clamp((P - 0.86) / 0.14)));
+        sm.uIA.value = ease(clamp((P - 0.80) / 0.20)) * 0.85;
+        const ey = ease(clamp((P - 0.70) / 0.20));                                               // stage 4: two small white dots slowly appear
+        const s = ey < 1 ? ey * (0.78 + 0.22 * Math.sin(o.T * 41) * Math.sin(o.T * 17)) : 1;
+        o.eyes.visible = s > 0.02; o.eyes.scale.setScalar(Math.max(0.0001, s) * HEAD_K);
+      }
+      function step(o, dt, up) {                                                                 // advance the progress (up: the button is held, or it is the Darkness)
+        o.p = clamp(o.p + dt * (up ? 1 / UP_T : -1 / DOWN_T)); o.T += dt;
+        if (o.p > 0 && !o.act) begin(o);
+        if (o.act) { if (o.p <= 0) end(o); else apply(o); }
+        return o.p;
+      }
+      function set(o, p) { o.p = clamp(p); if (o.p > 0 && !o.act) begin(o); if (o.act) { if (o.p <= 0) end(o); else apply(o); } return o.p; }
+      return { owner: owner, step: step, set: set, end: end, unswap: unswap, FLAG: FLAG, UP_T: UP_T, DOWN_T: DOWN_T };
+    })();
+    // another player's Sen: the flag bit says the button is held / it is the Darkness; this screen runs the same change at the same speed
+    function darkRemote(av, up, t) {
+      if (!av.senH) return;
+      if (!av.dk) av.dk = DK.owner({ frame: av.body, head: av.senH, roots: function () { return [av.senH, av.senB, av.neck, av.hs[0].arm, av.hs[1].arm, av.hs[0].mesh.userData.senHand, av.hs[1].mesh.userData.senHand]; } });
+      const dt = av.dkT === undefined ? 0 : Math.max(0, Math.min(0.1, t - av.dkT)); av.dkT = t;
+      if (!up && av.dk.p <= 0 && !av.dk.act) return;
+      DK.step(av.dk, dt, up);
+    }
+    return { fillHead: fillHead, fillBody: fillBody, limb: limb, fit: fit, avatar: avatar, skin: function () { return kit().neckP; }, kit: kit, built: built, dark: DK, darkRemote: darkRemote };
   })();
   /* ---- THE SNAPPER: a tall, thin, spider-like horror (its one ability is the neck whip, see NeckTilt). A twisted, sinewy reddish-brown torso hangs between four very long jointed legs that
      rise to a sharp elbow high above the shoulders and come down to a long thin point on the floor; a cluster of thin arm-like limbs folds at the top of the torso; the head is small and
@@ -8726,6 +8892,7 @@ window.PX_EARLY = (function () {
 
   // the monster's grey chest patch, and the switch between the fox look and the monster look (own body, arms, paws and the head others see)
   function applyLocalForm() {
+    try { SenDark.reset(); } catch (e) { /* (not made yet while the game starts) */ }
     if (Mon.mon) {
       shirtMat.color.setHex(0x0c0c0f); shirtMat.emissive.setHex(0x060608);
       hands.forEach(function (h) { h.mat.color.setHex(0x09090b); h.mat.emissive.setHex(0x040405); });
@@ -8785,7 +8952,7 @@ window.PX_EARLY = (function () {
     if (Monsters.isWendigo()) h = h.replace('monster: RAGE', 'monster: HUNTER, or while holding a fox: BECOME THEM and again to burst out');
     if (Monsters.isShy()) h = h.replace('monster: RAGE', 'monster: VIOLENT VISUAL (only while someone is looking at your face)');
     if (Monsters.isSpider()) h = h.replace('monster: RAGE', 'monster: NECK SNAP (tilt your head 50 degrees to the right: the nearest fox in front of you dies)');
-    if (Monsters.isSen()) h = h.replace('monster: RAGE', 'monster: (no ability yet)');
+    if (Monsters.isSen()) h = h.replace('monster: RAGE', 'monster: HOLD FOR DARKNESS');
     el.innerHTML = h;
   }
   Monsters.on(function () { applyLocalForm(); deskKeysSync(); });
@@ -10467,6 +10634,7 @@ window.PX_EARLY = (function () {
       function pose(av, s, t) {
         av.png = !!((s[29] | 0) & 4194304);                                                    // (bit 22: this survivor stood still for 20 s and is pinged for 5 s: monsters see it through the walls)
         setLook(av, !!((s[29] | 0) & 32), Survivors.catOf(av.dis ? av.disV : s[32]), Monsters.stalkerOf(s[32]), Monsters.wendigoOf(s[32]), Monsters.skinOf(s[29] | 0), Monsters.shyOf(s[32]), av.dis ? (av.disS & 16777216) !== 0 : ((s[29] | 0) & 16777216) !== 0, Monsters.spiderOf(s[29] | 0), Monsters.senOf(s[29] | 0, s[32]));
+        if (av.sen) SenLook.darkRemote(av, ((s[29] | 0) & 134217728) !== 0, t); else if (av.dk && av.dk.act) SenLook.dark.end(av.dk);   // (v239: Sen turning into Darkness)
         if (av.mon && !((s[29] | 0) & 200)) remoteStep(av, s); else av.pf = undefined;
         if (av.mon && av.shy && ((s[29] | 0) & 8388608)) shyRemote(av, s); else av.shyT0 = 0;
         av.k += ((av.mon ? MON_SIZE : 1) - av.k) * 0.15;
@@ -10757,7 +10925,7 @@ window.PX_EARLY = (function () {
       s[0] = rp.x + headL.x; s[1] = rp.y + headL.y; s[2] = rp.z + headL.z;
       if (Rag.state && !Hold.active) s[1] = rp.y + groundOffset() + 0.3;   // knocked out: lying on the ground (in a headset the virtual ground is floorY above the rig's origin); held in a monster's paw: hanging from it
       s[3] = myQ.x; s[4] = myQ.y; s[5] = myQ.z; s[6] = myQ.w;
-      let flags = (abilityT > 0 && !Survivors.isCat() ? 1 : 0) | (away ? 8 : 0) | ((Backrooms.takeFlag() | Poolrooms.takeFlag() | Forest.takeFlag() | Mines.takeFlag() | Hall.takeFlag() | Phantom.takeFlag()) ? 16 : 0) | (Mon.mon ? 32 : 0) | (rageT > 0 ? 32768 : 0) | (Steps.parity() ? 256 : 0) | ShyWind.code() | (Rag.state === 1 ? 64 : 0) | (Rag.state === 2 ? 128 : 0);   // bit 6/7: knocked out / dead.  bit 4: just teleported (the server lets this one jump); bit 5: you are the monster
+      let flags = (abilityT > 0 && !Survivors.isCat() ? 1 : 0) | (away ? 8 : 0) | ((Backrooms.takeFlag() | Poolrooms.takeFlag() | Forest.takeFlag() | Mines.takeFlag() | Hall.takeFlag() | Phantom.takeFlag()) ? 16 : 0) | (Mon.mon ? 32 : 0) | (rageT > 0 ? 32768 : 0) | SenDark.code() | (Steps.parity() ? 256 : 0) | ShyWind.code() | (Rag.state === 1 ? 64 : 0) | (Rag.state === 2 ? 128 : 0);   // bit 6/7: knocked out / dead.  bit 4: just teleported (the server lets this one jump); bit 5: you are the monster
       for (let i = 0; i < hands.length; i++) {
         const h = hands[i];
         const left = h.side === 'left' || (!h.side && h.i === 0);
@@ -20033,8 +20201,45 @@ function makeVote(env) {
     if (Math.abs(Mon.target - Mon.k) < 0.002) Mon.k = Mon.target;
     reach = CONFIG.reach * Mon.k * armM();
   }
+  // ---- SEN'S ABILITY (v239): hold the ability button for 3 seconds and he turns into Darkness. The look is SenLook.dark (a progress p from 0 to 1: 3 s up while you hold, 1.5 s back down when you let go); this is the button, the timers and the lock on your feet ----
+  const SenDark = (function () {
+    const DUR = 30, COOL = 20;                                                                   // seconds as Darkness (press the button again to turn back sooner), and seconds of rest before the next one
+    let o = null, state = 0, left = 0, cool = 0, held = false;                                  // state: 0 nothing, 1 holding the button (the change runs), 2 it is the Darkness
+    function own() { return o || (o = SenLook.dark.owner({ frame: bodyG, head: senHeadG, layer: HEAD_LAYER, roots: function () { return [senBodyG, senHeadG, neckM, hands[0].arm, hands[1].arm, hands[0].mesh.userData.senHand, hands[1].mesh.userData.senHand]; } })); }
+    function can() { return Mon.mon && Monsters.isSen() && !Hold.active && !Rag.state && !Possess.active() && !ShyWind.active(); }
+    function reset() { state = 0; left = 0; held = false; if (o) SenLook.dark.end(o); }
+    return {
+      tick: function (dt, yDown, yHand) {
+        if (!Mon.mon || !Monsters.isSen()) { if (state || (o && (o.act || o.p > 0))) reset(); held = yDown; return; }
+        if (!can()) { if (state === 2) cool = COOL; state = 0; left = 0; }
+        else if (state === 0) { if (yDown && !held && cool <= 0) { state = 1; Elevator.buzz(yHand); } }
+        else if (state === 1) { if (!yDown) state = 0; else if (o && o.p >= 1) { state = 2; left = DUR; Elevator.buzz(yHand); } }
+        else { left -= dt; if ((yDown && !held) || left <= 0) { state = 0; cool = COOL; Elevator.buzz(yHand); } }
+        held = yDown;
+        if (state === 0 && cool > 0 && (!o || o.p <= 0)) cool = Math.max(0, cool - dt);
+        if (state || (o && (o.act || o.p > 0))) SenLook.dark.step(own(), dt, state > 0);
+      },
+      reset: reset,
+      charging: function () { return state === 1; },                                           // the change is running: you stand still
+      active: function () { return state > 0; },
+      on: function () { return state === 2; },
+      p: function () { return o ? o.p : 0; },
+      cool: function () { return cool; },
+      left: function () { return left; },
+      code: function () { return state > 0 ? 134217728 : 0; },                                 // bit 27 of the pose flags: the others run the same change on their screens
+      owner: own,
+      hud: function () {
+        if (state === 1) return ['DARKNESS ' + Math.round((o ? o.p : 0) * 100) + '%', o ? o.p : 0];
+        if (state === 2) return ['DARKNESS ' + Math.max(0, left).toFixed(1) + 's', Math.max(0, left) / DUR];
+        if (cool > 0) return ['DARKNESS RECHARGING ' + Math.ceil(cool) + 's', 1 - cool / COOL];
+        return ['DARKNESS READY', 1];
+      },
+      DUR: DUR, COOL: COOL
+    };
+  })();
   // Y (sprint ability): starts on a fresh press when it is ready, counts down, then the cooldown; also the heartbeat and the red frame. Shared by both modes.
   function abilityTick(dt, yDown, yHand) {
+    SenDark.tick(dt, yDown, yHand);
     const stk = Mon.mon && Monsters.isStalker();                                                // the stalker has no rage: its ability is the phantom teleport
     if (stk && (rageT > 0 || rageCool > 0)) { rageT = 0; rageCool = 0; }
     if (rageT > 0) { rageT = Math.max(0, rageT - dt); if (rageT <= 0) rageCool = rageCoolT(); }
@@ -20172,7 +20377,7 @@ function makeVote(env) {
         setTouch(h, false); h.air = (h.air || 0) + dt;
       }
     }
-    if (Hold.active || Rag.state || ShyWind.active() || Admin.isFrozen()) n = 0;   // restrained, knocked out, screaming its windup or frozen by an admin: no pushing off things
+    if (Hold.active || Rag.state || ShyWind.active() || Admin.isFrozen() || SenDark.charging()) n = 0;   // restrained, knocked out, screaming its windup or frozen by an admin: no pushing off things
     if (n > 0) {
       disp.multiplyScalar(curSpeed() / n);   // the fox moves 20% further per push than the base speed (80% while the ability is on)
       if (disp.length() > 0.5 * curSpeed()) disp.setLength(0.5 * curSpeed());
@@ -20189,7 +20394,7 @@ function makeVote(env) {
       vel.y -= GRAV * gravMul * gravM() * dt;
       const drag = Math.exp(-0.12 * dt);
       vel.x *= drag; vel.z *= drag;
-      if (ShyWind.active()) { vel.x = 0; vel.z = 0; }                           // (the shy guy stands still while it screams; gravity still pulls)
+      if (ShyWind.active() || SenDark.charging()) { vel.x = 0; vel.z = 0; }                           // (the shy guy stands still while it screams; gravity still pulls)
       if (vrGrounded) {
         const fr = Math.exp(-3 * 1.05 * (abilityT > 0 && !Survivors.isCat() ? 1.15 : 1) * dt);   // ground friction: 5% stickier than before, and 15% more on top while the speed ability is on (was 7 originally, which felt too sticky)
         vel.x *= fr; vel.z *= fr;
@@ -20492,13 +20697,13 @@ function makeVote(env) {
       let wx = -sy * fw + cy * sd, wz = -cy * fw - sy * sd;
       const wl = Math.hypot(wx, wz);
       if (wl > 1) { wx /= wl; wz /= wl; }
-      const top = WALK * (abilityT > 0 && !Survivors.isCat() ? SPRINT_MUL : 1) * spdM() * (1 + (k - 1) * 0.4) * Rip.moveMul();   // the sprint ability is a big boost; the monster is a little quicker
+      const top = (SenDark.charging() ? 0 : 1) * WALK * (abilityT > 0 && !Survivors.isCat() ? SPRINT_MUL : 1) * spdM() * (1 + (k - 1) * 0.4) * Rip.moveMul();   // the sprint ability is a big boost; the monster is a little quicker
       if (grounded || wl > 0.01) {
         const a = Math.min(1, (grounded ? 12 : 3) * dt);
         wv.x += (wx * top - wv.x) * a; wv.z += (wz * top - wv.z) * a;
       }
       // jump, and climb a ledge: hold Space against something whose top is lower than about 1.9 body heights above where you last stood
-      if (dis && (K.Space || L.Space) && grounded) { vy = JUMP * Math.sqrt(k) * (rageT > 0 ? Math.sqrt(spdM()) : 1) * (Rip.canClimb() ? 1 : 0.8); grounded = false; }
+      if (dis && (K.Space || L.Space) && grounded && !SenDark.charging()) { vy = JUMP * Math.sqrt(k) * (rageT > 0 ? Math.sqrt(spdM()) : 1) * (Rip.canClimb() ? 1 : 0.8); grounded = false; }
       if (K.Space && wl > 0.1 && Rip.canClimb()) {   // (climbing needs an arm)
         const px = rig.position.x + (wx / wl) * 0.34 * k, pz = rig.position.z + (wz / wl) * 0.34 * k;
         const ref = Math.min(groundY, rig.position.y);
@@ -20626,7 +20831,7 @@ function makeVote(env) {
       if (Possess.active()) { ab = 'BURST OUT OF ' + Possess.name().toUpperCase(); frac = 1; }
       else if (Mon.mon) {
         if (Grab.neckFrac() > 0.04) { const nf = Grab.neckFrac(); ab = 'NECK TWIST ' + Math.round(nf * 100) + '%'; frac = nf; }
-        else if (Monsters.isSen()) { ab = 'NO ABILITY YET'; frac = 0; }
+        else if (Monsters.isSen()) { const sd = SenDark.hud(); ab = sd[0]; frac = sd[1]; }
         else if (Monsters.isStalker()) { const pc = Phantom.cool(); if (pc > 0) { ab = 'PHANTOM TELEPORT ' + Math.ceil(pc) + 's'; frac = 1 - pc / Phantom.COOL; } else { ab = 'PHANTOM TELEPORT READY'; frac = 1; } }
         else if (Monsters.isSpider()) { const nc = NeckTilt.cool(); if (nc > 0) { ab = 'NECK SNAP RECHARGING ' + Math.ceil(nc) + 's'; frac = 1 - nc / NeckTilt.COOL; } else { ab = 'NECK SNAP READY'; frac = 1; } }
         else if (ShyWind.active()) { ab = 'SCREAMING ' + ShyWind.left().toFixed(1) + 's'; frac = ShyWind.prog(); }
@@ -21644,7 +21849,7 @@ function makeVote(env) {
     (function walk(o) { let lit = false; o.traverse(function (q) { if (q.isLight) lit = true; }); if (!lit) LOBBYSIDE.push(o); else o.children.forEach(walk); })(g);
   });
   // test hook: only with ?debug in the address
-  try { if (/[?&]debug\b/.test(location.search)) window.__protex = { Facility: Facility, Mines: Mines, stepVR: stepVR, vel: vel, Wrist: typeof Wrist !== 'undefined' ? Wrist : null, Perm: Perm, setAb: function (a, b) { abilityT = a; abilityCool = b; }, Survivors: Survivors, Monsters: Monsters, SenLook: SenLook, Stalker: Stalker, Phantom: Phantom, MedkitBling: MedkitBling, StillPing: StillPing, Hunter: Hunter, Cosmetics: Cosmetics, CaneBling: CaneBling, Hall: Hall, HatBling: HatBling, Quests: Quests, Possess: Possess, Escape: Escape, Hold: Hold, AiMon: AiMon, hands: hands, stats: function () { return { flash: shyFlash, glow: abilityGlow, spd: spdM(), thr: thrM(), pun: punM(), arm: armM(), reach: reach, rageT: rageT, rageCool: rageCool, dur: rageDur(), speed: curSpeed(), grav: gravM(), rm: rageM(), cool: rageCoolT() }; }, ShySeen: ShySeen, ShyWind: ShyWind, Ambience: Ambience, ShyLook: ShyLook, shyHeadG: shyHeadG, shyBodyG: shyBodyG, SpiderLook: SpiderLook, NeckTilt: NeckTilt, spdHeadG: spdHeadG, spdBodyG: spdBodyG, applyLocalForm: applyLocalForm, abilityTick: abilityTick, Hunter: Hunter, Wendigo: Wendigo, wdgHeadG: wdgHeadG, wdgBodyG: wdgBodyG, LOBBYSIDE: LOBBYSIDE, HALLV: HALLV, HALLDOOR: HALLDOOR, makeVote: makeVote, Limp: Limp, Rage: { t: function () { return rageT; }, cool: function () { return rageCool; }, m: rageM, set: function (a, b) { rageT = a; rageCool = b; } }, renderer: renderer, FoxLook: FoxLook, MP: MP, hands: hands, rig: rig, bodyG: bodyG, camera: camera, scene: scene, THREE: THREE, headL: headL, Desk: Desk, DeskMode: DeskMode, Mon: Mon, Elevator: Elevator, Backrooms: Backrooms, overlay: abilityOverlay, Grab: Grab, Bots: Bots, Hold: Hold, Rag: Rag, Punch: Punch, Prefs: Prefs, Grade: Grade, fog: fog, Ambience: Ambience, Steps: Steps, Gore: Gore, Rip: Rip, Carry: Carry, Headlight: Headlight, Lamp: Lamp, synth: { thud: synthThud, thump: synthThump, shriek: synthShriek, gore: synthGore, scream: synthScream, glass: synthGlass }, VRMenu: VRMenu, Admin: Admin, FishBowl: FishBowl, ModTitle: ModTitle, pushOut: pushOut, Forest: Forest, headG: headG, Settings: Settings, LIFT: LIFT, BR_Y: BR_Y, BR_OX: BR_OX, Poolrooms: Poolrooms, goBR: function () { const E = Elevator; E.at = 'br'; E.dest = 'br'; E.state = 'idle'; E.ox = BR_OX; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'br' ? 1 : 0; rig.position.set(LIFT.back + 1.4 + BR_OX, 0, LIFT.z); vel.set(0, 0, 0); Backrooms.enter(); }, leaveBR: function () { const E = Elevator; Backrooms.leave(); E.at = 'lobby'; E.dest = 'lobby'; E.state = 'idle'; E.ox = 0; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'lobby' ? 1 : 0; rig.position.set(LIFT.back + 1.4, 0, LIFT.z); vel.set(0, 0, 0); }, solids: solids, ab: function () { return [abilityT, abilityCool]; } }; } catch (e) { /* ignore */ }
+  try { if (/[?&]debug\b/.test(location.search)) window.__protex = { Facility: Facility, Mines: Mines, stepVR: stepVR, vel: vel, Wrist: typeof Wrist !== 'undefined' ? Wrist : null, Perm: Perm, setAb: function (a, b) { abilityT = a; abilityCool = b; }, Survivors: Survivors, Monsters: Monsters, SenLook: SenLook, SenDark: SenDark, Stalker: Stalker, Phantom: Phantom, MedkitBling: MedkitBling, StillPing: StillPing, Hunter: Hunter, Cosmetics: Cosmetics, CaneBling: CaneBling, Hall: Hall, HatBling: HatBling, Quests: Quests, Possess: Possess, Escape: Escape, Hold: Hold, AiMon: AiMon, hands: hands, stats: function () { return { flash: shyFlash, glow: abilityGlow, spd: spdM(), thr: thrM(), pun: punM(), arm: armM(), reach: reach, rageT: rageT, rageCool: rageCool, dur: rageDur(), speed: curSpeed(), grav: gravM(), rm: rageM(), cool: rageCoolT() }; }, ShySeen: ShySeen, ShyWind: ShyWind, Ambience: Ambience, ShyLook: ShyLook, shyHeadG: shyHeadG, shyBodyG: shyBodyG, SpiderLook: SpiderLook, NeckTilt: NeckTilt, spdHeadG: spdHeadG, spdBodyG: spdBodyG, applyLocalForm: applyLocalForm, abilityTick: abilityTick, Hunter: Hunter, Wendigo: Wendigo, wdgHeadG: wdgHeadG, wdgBodyG: wdgBodyG, LOBBYSIDE: LOBBYSIDE, HALLV: HALLV, HALLDOOR: HALLDOOR, makeVote: makeVote, Limp: Limp, Rage: { t: function () { return rageT; }, cool: function () { return rageCool; }, m: rageM, set: function (a, b) { rageT = a; rageCool = b; } }, renderer: renderer, FoxLook: FoxLook, MP: MP, hands: hands, rig: rig, bodyG: bodyG, camera: camera, scene: scene, THREE: THREE, headL: headL, Desk: Desk, DeskMode: DeskMode, Mon: Mon, Elevator: Elevator, Backrooms: Backrooms, overlay: abilityOverlay, Grab: Grab, Bots: Bots, Hold: Hold, Rag: Rag, Punch: Punch, Prefs: Prefs, Grade: Grade, fog: fog, Ambience: Ambience, Steps: Steps, Gore: Gore, Rip: Rip, Carry: Carry, Headlight: Headlight, Lamp: Lamp, synth: { thud: synthThud, thump: synthThump, shriek: synthShriek, gore: synthGore, scream: synthScream, glass: synthGlass }, VRMenu: VRMenu, Admin: Admin, FishBowl: FishBowl, ModTitle: ModTitle, pushOut: pushOut, Forest: Forest, headG: headG, Settings: Settings, LIFT: LIFT, BR_Y: BR_Y, BR_OX: BR_OX, Poolrooms: Poolrooms, goBR: function () { const E = Elevator; E.at = 'br'; E.dest = 'br'; E.state = 'idle'; E.ox = BR_OX; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'br' ? 1 : 0; rig.position.set(LIFT.back + 1.4 + BR_OX, 0, LIFT.z); vel.set(0, 0, 0); Backrooms.enter(); }, leaveBR: function () { const E = Elevator; Backrooms.leave(); E.at = 'lobby'; E.dest = 'lobby'; E.state = 'idle'; E.ox = 0; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'lobby' ? 1 : 0; rig.position.set(LIFT.back + 1.4, 0, LIFT.z); vel.set(0, 0, 0); }, solids: solids, ab: function () { return [abilityT, abilityCool]; } }; } catch (e) { /* ignore */ }
   renderer.setAnimationLoop(function (now) {
     const dt = last ? Math.min((now - last) / 1000, 1 / 30) : 1 / 60;
     last = now;
