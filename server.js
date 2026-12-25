@@ -755,6 +755,9 @@ setInterval(function () { rooms.forEach(voteStep); }, 250);
 
 /* ------------------------------------------------------------------ state validation */
 function num(v, lim) { return typeof v === 'number' && isFinite(v) && Math.abs(v) <= lim; }
+// the pose flags in slot 29 are a bit field and the game keeps adding bits (bit 26 is the snapper, bit 27 is Sen's Darkness, v239). A pose with a flag above this limit is thrown away whole, so the player freezes on everybody else's screen:
+// v239 shipped with the limit at 2^27 - 1 and Darkness (2^27) made the server drop every update. Keep this high; the client reads the flags with `| 0`, so 30 bits is the most that is safe to use.
+const FLAG_MAX = 1073741823;
 const STATE_LEN = 33;
 // state array: [0..2] head pos, [3..6] head quat, [7..9] left pos, [10..13] left quat, [14..16] right pos, [17..20] right quat,
 //              [21] body yaw, [22] lean, [23..25] left curl, [26..28] right curl, [29] flags, [30..32] reserved
@@ -763,7 +766,7 @@ function validState(a, prev, dt) {
   const s = new Array(STATE_LEN);
   for (let i = 0; i < STATE_LEN; i++) {
     const v = a[i];
-    if (!num(v, i < 21 ? WORLD : (i === 29 ? 134217727 : (i >= 29 ? 100000 : 1000)))) return null;   // (slots 29..32 are flags and codes: the flags in slot 29 use up to 27 bits (bit 26 is the snapper), a tear code up to about 4200)
+    if (!num(v, i < 21 ? WORLD : (i === 29 ? FLAG_MAX : (i >= 29 ? 100000 : 1000)))) return null;   // (slots 29..32 are flags and codes: the flags in slot 29 may use up to 30 bits (FLAG_MAX), a tear code up to about 4200)
     s[i] = Math.round(v * 1000) / 1000;
   }
   for (const q of [3, 10, 17]) {                              // normalise quaternions, reject zero ones

@@ -8464,7 +8464,7 @@ window.PX_EARLY = (function () {
         return (SMG = g);
       }
       let EYG = null;
-      function eyeGeos() { return EYG || (EYG = { dot: new THREE.SphereGeometry(0.0024, 12, 8), halo: new THREE.SphereGeometry(0.0075, 12, 8) }); }
+      function eyeGeos() { return EYG || (EYG = { dot: new THREE.SphereGeometry(0.00144, 12, 8), halo: new THREE.SphereGeometry(0.0045, 12, 8) }); }
       function haloMat() { return new THREE.ShaderMaterial({ uniforms: {}, vertexShader: 'varying vec3 vN; varying vec3 vV; void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }', fragmentShader: 'varying vec3 vN; varying vec3 vV; void main() { float a = pow(max(dot(normalize(vN), normalize(vV)), 0.0), 3.0) * 0.55; gl_FragColor = vec4(0.82, 0.90, 1.0, a); }', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }); }
       function owner(spec) {                                                                    // spec: { frame: the body, head: the head group, roots: function () -> the things to turn black, layer: optional }
         return { spec: spec, U: { P: { value: 0 }, T: { value: 0 }, R: { value: -1 }, H: { value: 0 }, F: { value: 0 }, M: { value: new THREE.Matrix4() } }, p: 0, T: Math.random() * 50, act: false, map: null, swapped: [], smoke: null, eyes: null };
@@ -20204,6 +20204,7 @@ function makeVote(env) {
   // ---- SEN'S ABILITY (v239): hold the ability button for 3 seconds and he turns into Darkness. The look is SenLook.dark (a progress p from 0 to 1: 3 s up while you hold, 1.5 s back down when you let go); this is the button, the timers and the lock on your feet ----
   const SenDark = (function () {
     const DUR = 30, COOL = 20;                                                                   // seconds as Darkness (press the button again to turn back sooner), and seconds of rest before the next one
+    const LOCK = false;                                                                          // (v240) true = you stand still while the change runs (v239 did that, and it felt like a freeze); false = you keep walking and swinging
     let o = null, state = 0, left = 0, cool = 0, held = false;                                  // state: 0 nothing, 1 holding the button (the change runs), 2 it is the Darkness
     function own() { return o || (o = SenLook.dark.owner({ frame: bodyG, head: senHeadG, layer: HEAD_LAYER, roots: function () { return [senBodyG, senHeadG, neckM, hands[0].arm, hands[1].arm, hands[0].mesh.userData.senHand, hands[1].mesh.userData.senHand]; } })); }
     function can() { return Mon.mon && Monsters.isSen() && !Hold.active && !Rag.state && !Possess.active() && !ShyWind.active(); }
@@ -20220,7 +20221,8 @@ function makeVote(env) {
         if (state || (o && (o.act || o.p > 0))) SenLook.dark.step(own(), dt, state > 0);
       },
       reset: reset,
-      charging: function () { return state === 1; },                                           // the change is running: you stand still
+      charging: function () { return state === 1; },                                           // the change is running (the button is held)
+      locks: function () { return LOCK && state === 1; },                                      // ... and your feet are held (only if LOCK is on)
       active: function () { return state > 0; },
       on: function () { return state === 2; },
       p: function () { return o ? o.p : 0; },
@@ -20377,7 +20379,7 @@ function makeVote(env) {
         setTouch(h, false); h.air = (h.air || 0) + dt;
       }
     }
-    if (Hold.active || Rag.state || ShyWind.active() || Admin.isFrozen() || SenDark.charging()) n = 0;   // restrained, knocked out, screaming its windup or frozen by an admin: no pushing off things
+    if (Hold.active || Rag.state || ShyWind.active() || Admin.isFrozen() || SenDark.locks()) n = 0;   // restrained, knocked out, screaming its windup or frozen by an admin: no pushing off things
     if (n > 0) {
       disp.multiplyScalar(curSpeed() / n);   // the fox moves 20% further per push than the base speed (80% while the ability is on)
       if (disp.length() > 0.5 * curSpeed()) disp.setLength(0.5 * curSpeed());
@@ -20394,7 +20396,7 @@ function makeVote(env) {
       vel.y -= GRAV * gravMul * gravM() * dt;
       const drag = Math.exp(-0.12 * dt);
       vel.x *= drag; vel.z *= drag;
-      if (ShyWind.active() || SenDark.charging()) { vel.x = 0; vel.z = 0; }                           // (the shy guy stands still while it screams; gravity still pulls)
+      if (ShyWind.active() || SenDark.locks()) { vel.x = 0; vel.z = 0; }                           // (the shy guy stands still while it screams; gravity still pulls)
       if (vrGrounded) {
         const fr = Math.exp(-3 * 1.05 * (abilityT > 0 && !Survivors.isCat() ? 1.15 : 1) * dt);   // ground friction: 5% stickier than before, and 15% more on top while the speed ability is on (was 7 originally, which felt too sticky)
         vel.x *= fr; vel.z *= fr;
@@ -20697,13 +20699,13 @@ function makeVote(env) {
       let wx = -sy * fw + cy * sd, wz = -cy * fw - sy * sd;
       const wl = Math.hypot(wx, wz);
       if (wl > 1) { wx /= wl; wz /= wl; }
-      const top = (SenDark.charging() ? 0 : 1) * WALK * (abilityT > 0 && !Survivors.isCat() ? SPRINT_MUL : 1) * spdM() * (1 + (k - 1) * 0.4) * Rip.moveMul();   // the sprint ability is a big boost; the monster is a little quicker
+      const top = (SenDark.locks() ? 0 : 1) * WALK * (abilityT > 0 && !Survivors.isCat() ? SPRINT_MUL : 1) * spdM() * (1 + (k - 1) * 0.4) * Rip.moveMul();   // the sprint ability is a big boost; the monster is a little quicker
       if (grounded || wl > 0.01) {
         const a = Math.min(1, (grounded ? 12 : 3) * dt);
         wv.x += (wx * top - wv.x) * a; wv.z += (wz * top - wv.z) * a;
       }
       // jump, and climb a ledge: hold Space against something whose top is lower than about 1.9 body heights above where you last stood
-      if (dis && (K.Space || L.Space) && grounded && !SenDark.charging()) { vy = JUMP * Math.sqrt(k) * (rageT > 0 ? Math.sqrt(spdM()) : 1) * (Rip.canClimb() ? 1 : 0.8); grounded = false; }
+      if (dis && (K.Space || L.Space) && grounded && !SenDark.locks()) { vy = JUMP * Math.sqrt(k) * (rageT > 0 ? Math.sqrt(spdM()) : 1) * (Rip.canClimb() ? 1 : 0.8); grounded = false; }
       if (K.Space && wl > 0.1 && Rip.canClimb()) {   // (climbing needs an arm)
         const px = rig.position.x + (wx / wl) * 0.34 * k, pz = rig.position.z + (wz / wl) * 0.34 * k;
         const ref = Math.min(groundY, rig.position.y);
