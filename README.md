@@ -1555,3 +1555,10 @@ Each ore used to be a plain chunk, gem or ring in its own colour. Now each one i
 - Everything gets its own material and draw order back when a figure is no longer shown, when you stop being Sen or when the player leaves.
 - Code: `SenSight` (new, before `SenFly`), called from `abilityTick` before `Hunter.tick`; `SenSight` is in the `?debug` hook.
 - Tests: new `pw_sight` (19 checks): two real clients, B behind the north wall; materials, colour (1, 0.95, 0.63) and opacity 0.6; no depth test; no bullseye; the colour at the middle of the change; white at 0.5 as Darkness; back to yellow; the red ping wins and the yellow returns after it; everything restored as a human; B leaving; and pixels (386 pixels of the figure appear through the wall, yellow up by 0.219 in red minus blue, white with no colour shift as Darkness; 0 pixels differ again after he is human). Regression on this build: pw_dark 45, pw_dark2 20, pw_sen 41, pw_senbear 16, pw_fly 40, pw_spider 67, pw_admin 73; `syn.js` blocks 3 bad 0.
+
+## (v248) A new version resets everyone
+
+- Every run of the server now has its own id (`BOOT`, sent in the `hello` message when a socket opens). When a page that is already open meets a **different** id (the server restarted because a new version was put up, or it was reset), it reloads itself: the seat token is dropped and it comes back on the newest page in the menu with no room (the rooms went with the old server anyway). It happens in the lobby, in a room and in the menu alike.
+- A dropped connection to the **same** server does not reload anything; the seat comes back as before.
+- Server change: one constant and one field in `hello`. `makeVote` is untouched in both files.
+- Tests: new `pw_reload` (11 checks): a host and a menu-only client; a dropped socket to the same server reloads nothing and gets the seat back; the server is killed and started again: both pages reload by themselves, are in the menu with no old token, see the same new id, do not keep reloading, and a new room can be hosted. Regression: pw_share 46, pw_safety 16, pw_minesmp 8, pw_dark2 20, pw_aionline 24, pw_sight 19.

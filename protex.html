@@ -9953,7 +9953,7 @@ window.PX_EARLY = (function () {
 
     /* ---------------- the connection ---------------- */
     const net = {
-      ws: null, status: 'offline',          // offline | connecting | online | reconnecting
+      boot: '', ws: null, status: 'offline',          // offline | connecting | online | reconnecting
       id: 0, token: '', code: '', phase: 'lobby', hostId: 0, slot: 0, color: '#d9672a', admin: false,
       players: [], max: 8, ping: 0,
       tries: 0, retryAt: 0, wantRoom: false, pending: null, lastPing: 0, serverOk: false
@@ -10048,9 +10048,23 @@ window.PX_EARLY = (function () {
       dirty();
     }
 
+    let reloading = false;
+    function newServer() {                          // (v248) reset for everyone: the rooms went with the old server, so the page reloads at once and comes back on the newest version (the menu, no room)
+      if (reloading) return;
+      reloading = true;
+      try { sessionStorage.removeItem('protex_token'); } catch (e) { /* ignore */ }
+      try { setMsg('THE GAME WAS UPDATED. RELOADING...', 'warn'); } catch (e) { /* ignore */ }
+      setTimeout(function () { try { location.reload(); } catch (e) { /* ignore */ } }, 400);
+    }
     function onMessage(m) {
       switch (m.t) {
-        case 'hello': net.max = m.max || net.max; break;
+        case 'hello':
+          net.max = m.max || net.max;
+          if (m.boot) {                                                       // (v248) the server has restarted (a new version was put up, or it was reset): everyone starts over on the new page
+            if (net.boot && net.boot !== m.boot) newServer();
+            net.boot = m.boot;
+          }
+          break;
         case 'pong': {
           const rtt = performance.now() - m.c;
           net.ping = net.ping ? net.ping * 0.6 + rtt * 0.4 : rtt;

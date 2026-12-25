@@ -28,6 +28,7 @@ const fs = require('fs');
 const path = require('path');
 
 const PORT = +process.env.PORT || 8080;
+const BOOT = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);   // (v248) one id for this run of the server: every deploy or restart is a new one, and the page reloads itself when it sees the id change
 const BIND = process.env.HOST || '0.0.0.0';
 const MAX_PLAYERS = Math.max(2, Math.min(16, +process.env.MAX_PLAYERS || 8));
 const MAX_ROOMS = +process.env.MAX_ROOMS || 200;
@@ -1274,7 +1275,7 @@ server.on('upgrade', function (req, socket) {
     const p = conn.player;
     if (p && p.conn === conn) dropConn(p);
   };
-  conn.send({ t: 'hello', max: MAX_PLAYERS, tick: TICK_HZ, now: Date.now() });
+  conn.send({ t: 'hello', max: MAX_PLAYERS, tick: TICK_HZ, now: Date.now(), boot: BOOT });
 });
 
 server.listen(PORT, BIND, function () {
