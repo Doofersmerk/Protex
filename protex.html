@@ -10092,7 +10092,7 @@ window.PX_EARLY = (function () {
           break;
         }
         case 'rtc': try { Voice.onRtc(m); } catch (err) { /* voice is optional */ } break;
-        case 'er': try { SenErase.onErase(m.id | 0, m.by | 0); } catch (err) { /* erase is optional */ } break;       // (v253) Darkness erased somebody
+        case 'er': try { SenErase.onErase(m.id | 0, m.by | 0, m.bot === undefined ? -1 : (m.bot | 0)); } catch (err) { /* erase is optional */ } break;       // (v253) Darkness erased somebody
         case 'snap':
           for (const id in m.p) if (+id !== net.id) Avatars.push(+id, m.p[id]);
           break;
@@ -16718,7 +16718,7 @@ window.PX_EARLY = (function () {
       setRound: function (map, mode) {
         rmode = mode || ''; rmap = map || ''; role = 0;
         setMap(rmap || 'br');
-        for (let i = 0; i < list.length; i++) { const b = list[i]; b.placed = false; b.dead = 0; b.snap = false; b.rag = 0; b.hits = 0; b.la = b.ra = b.hd = false; b.bl = b.br = false; b.bleed = 0; b.held = false; b.fall = false; b.thrown = 0; b.vx = 0; b.vy = 0; b.vz = 0; b.stun = 0; b.y = EYE; b.got = false; b.lock = 0; b.mh = 0; b.rh = 0; b.act = 0; b.sp = 0; }
+        for (let i = 0; i < list.length; i++) { const b = list[i]; b.erased = false; b.placed = false; b.dead = 0; b.snap = false; b.rag = 0; b.hits = 0; b.la = b.ra = b.hd = false; b.bl = b.br = false; b.bleed = 0; b.held = false; b.fall = false; b.thrown = 0; b.vx = 0; b.vy = 0; b.vz = 0; b.stun = 0; b.y = EYE; b.got = false; b.lock = 0; b.mh = 0; b.rh = 0; b.act = 0; b.sp = 0; }
         if (rmode === 'npc') this.place();
       },
       spot: function (minD, maxD) { return spawnPoint(minD, maxD); },
@@ -16726,6 +16726,15 @@ window.PX_EARLY = (function () {
       over: function (x, z, m) { return overPit(x, z, m); },                   // over a pit (or, in the pool rooms, a hot tub's water) with m to spare
       // for the AI monster: the AI foxes that are alive, on their feet and not in anybody's hands; and the kill
       victims: function () { const o = []; for (let i = 0; i < list.length; i++) { const b = list[i]; if (b.placed && b.dead <= 0 && !b.held && !b.fall && !b.spear && b.rag <= 0) o.push(b); } return o; },
+      // (v254) Darkness erased this fox: dead at once on the screen that runs the NPCs (the others hear of it in the state), and it is not drawn while it is dead; mine = the erase came from this screen (when the NPCs are only on this screen the others' erases do not touch them). Returns the avatar to make the shadow from, or null.
+      erase: function (i, mine, by) {
+        const b = list[i];
+        if (!b || b.dead > 0 || b.erased || !botsOn()) return null;
+        if (role === 0 && !mine) return null;
+        if (role !== 2) { b.hits = Rag.max; b.dead = 5; b.rag = 0; b.bleed = 0; b.snap = false; b.held = false; b.spear = false; b.fall = false; b.thrown = 0; b.act = by | 0 || actor(); }
+        b.erased = true; b.erMin = performance.now() / 1000 + 1.5;
+        return b.av;
+      },
       slay: function (b, dx, dz) { if (b.dead > 0 || b.held) return false; b.hits = Rag.max - 1; hitBot(b, dx, dz); return true; },
       deadCount: function () { let n = 0; for (let i = 0; i < list.length; i++) if (list[i].dead > 0) n++; return n; },
       // the first time the maze is entered (its walls are in the physics list then): put each fox on a free spot at its own distance from the arrival point
@@ -16741,7 +16750,9 @@ window.PX_EARLY = (function () {
       update: function (dt, t) {
         const on = botsOn();
         for (let i = 0; i < list.length; i++) {
-          const b = list[i], vis = on && (role !== 2 || b.got) && !MP.Avatars.isWornBot(i);
+          const b = list[i];
+          if (b.erased && b.dead <= 0 && performance.now() / 1000 > b.erMin) b.erased = false;       // (back again: it was not erased for good)
+          const vis = on && (role !== 2 || b.got) && !MP.Avatars.isWornBot(i) && !b.erased;
           if (b.av.g.visible !== vis) b.av.g.visible = vis;
           if (!on) { if (b.held && role !== 2) { b.held = false; b.fall = true; b.vy = 0; } continue; }
           if (role === 2) { if (b.got) { repStep(b, Math.min(dt, 0.1)); poseBot(b, t); } continue; }
@@ -20283,7 +20294,7 @@ function makeVote(env) {
             const tg = list[i];
             if (tg.av && tg.av.png) continue;                               // (standing still: that one is the red ping with the bullseye, see Hunter)
             const g = tg.av ? tg.av.g : (tg.bot && tg.bot.av ? tg.bot.av.g : null);
-            if (g) { gs.push(g); paint(g, true, tg.av && tg.av === SenErase.aimed() ? TMAT : MAT); }
+            if (g) { gs.push(g); const tav = tg.av || (tg.bot && tg.bot.av); paint(g, true, tav && tav === SenErase.aimed() ? TMAT : MAT); }
           }
         }
         for (let i = 0; i < painted.length; i++) if (gs.indexOf(painted[i]) < 0) paint(painted[i], false);       // (gone, or no longer Sen: its own look comes back)
@@ -20494,18 +20505,19 @@ function makeVote(env) {
 
   // ---- ERASE (v253): the ability in a hand slot. As Darkness with ERASE in a hand, a quick click of the ability button (Y) erases the survivor you are looking at (within 35 m, through walls, like the outline shows them): the player is out at once (as if killed) and a flat, black silhouette of the body is left lying on the floor for 15 s, then it fades for 2 s. No particles, no sound, no blood. The one in your sights is drawn red instead of yellow/white while ERASE is in a hand. With nobody in your sights the click is a flight click as before (if a hand still has FLIGHT). The server hands the erase to the room ({ t: 'er', id }, only from somebody whose flags say Darkness, 35 m, one every half second), every screen makes the silhouette from that player's avatar (each part flattened onto the floor as a long shadow, with a faint smear pushed away from the eraser), the erased player's own game kills them, and their avatar is not drawn for 4.8 s.
   const SenErase = (function () {
-    const RANGE = 35, CONE = 9 * Math.PI / 180, COOL = 1, KEEP = 15, FADE = 2, MAXS = 6, SHADOW = 0.9, SMEAR_N = 4, SMEAR_STEP = 0.045, SMEAR_A = 0.2;
+    const RANGE = 35, CONE = 9 * Math.PI / 180, COOL = 1, KEEP = 15, FADE = 2, MAXS = 6, SHADOW = 0, SMEAR_N = 4, SMEAR_STEP = 0.045, SMEAR_A = 0.2;
     const sils = []; let cool = 0, aimed = null, ref = 1;
     const ev = new THREE.Vector3(), ed = new THREE.Vector3(), tp = new THREE.Vector3(), fwd = new THREE.Vector3(), rgt = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
     const sd = new THREE.Vector3(), qq = new THREE.Quaternion(), mP = new THREE.Matrix4(), mN = new THREE.Matrix4(), mR = new THREE.Matrix4(), mF = new THREE.Matrix4(), mT = new THREE.Matrix4();
     const list = [];
     function aim() {
       camera.getWorldPosition(ev); camera.getWorldDirection(ed);
-      list.length = 0; MP.Avatars.sightList(list);
+      list.length = 0; MP.Avatars.sightList(list); Bots.targets(list);                  // (players and the NPC foxes)
       let best = null, bs = 1e9;
       for (let i = 0; i < list.length; i++) {
         const tg = list[i];
-        if (!tg.av || tg.kind !== 'p') continue;
+        if (tg.kind === 'p' ? !tg.av : !(tg.bot && tg.bot.av)) continue;
+        if (tg.kind === 'b') tg.av = tg.bot.av;
         tp.set(tg.head.x, tg.head.y - 0.3, tg.head.z).sub(ev);                    // (the middle of the body, seen from the eye)
         const d = tp.length();
         if (d > RANGE || d < 0.05) continue;
@@ -20524,7 +20536,7 @@ function makeVote(env) {
       if (fwd.lengthSq() < 1e-4) fwd.set(0, 0, -1);
       fwd.normalize(); rgt.set(-fwd.z, 0, fwd.x);                                  // (to its right)
       mP.makeTranslation(hp.x, y0, hp.z); mN.makeTranslation(-hp.x, -y0, -hp.z);
-      // a shadow cast by a low light from the front left: every point goes flat onto the floor, shifted along the floor by SHADOW times its height, towards the back right. The body is stretched into a long shape lying down, and the arms (in front, to the sides) keep standing out from the body line instead of vanishing into it.
+      // the body is pressed flat right where it stood: every point goes straight down onto the floor (SHADOW > 0 would slant it along the floor by that times its height, towards the back right: it is 0, the shape stays under the body)
       sd.set(rgt.x * 0.7 - fwd.x * 0.7, 0, rgt.z * 0.7 - fwd.z * 0.7).normalize();
       mF.set(1, sd.x * SHADOW, 0, 0, 0, 0.002, 0, 0, 0, sd.z * SHADOW, 1, 0, 0, 0, 0, 1);
       mT.copy(mP).multiply(mF).multiply(mN);
@@ -20572,16 +20584,24 @@ function makeVote(env) {
         Elevator.buzz(h);
         if (cool > 0) return true;
         cool = COOL; Elevator.buzz(h);
-        try { MP.send({ t: 'er', id: t.id }); } catch (e) { /* no connection */ }
+        let sent = false;
+        try { sent = MP.inRoom() && !!MP.send(t.kind === 'b' ? { t: 'er', bot: t.bot.i } : { t: 'er', id: t.id }); } catch (e) { /* no connection */ }
+        if (!sent) this.onErase(t.kind === 'b' ? 0 : t.id, MP.net.id | 0, t.kind === 'b' ? t.bot.i : -1);       // (playing alone: nobody to tell, it happens here)
         return true;
       },
       // the room says somebody was erased
-      onErase: function (id, by) {
+      onErase: function (id, by, bot) {
+        const mine = by === (MP.net.id | 0);
+        let from = null;
+        if (mine) from = camera.getWorldPosition(new THREE.Vector3()); else { const e = MP.Avatars.info(by); if (e && e.av) from = e.av.head.position; }
+        if (bot >= 0) {                                                                // an NPC fox: it dies (on the screen that runs them) and every screen draws the shadow
+          const bav = Bots.erase(bot, mine, by);
+          if (bav) spawn(bav, from);
+          return;
+        }
         if (id === MP.net.id) { Punch.erased(); return; }
         const i = MP.Avatars.info(id);
         if (!i || !i.av) return;
-        let from = null;
-        if (by === MP.net.id) from = camera.getWorldPosition(new THREE.Vector3()); else { const e = MP.Avatars.info(by); if (e && e.av) from = e.av.head.position; }
         spawn(i.av, from); i.av.erUntil = performance.now() / 1000 + 4.8; i.av.g.visible = false;
       },
       reset: function () { cool = 0; aimed = null; },

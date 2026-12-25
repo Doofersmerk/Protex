@@ -994,7 +994,14 @@ function handle(conn, text) {
       return;
     }
     case 'er': {                                               // (v253) Darkness erases a survivor: only from somebody whose flags say Darkness (bit 27), within 35 m, never a monster or a dead one, one every half second; the whole room is told
-      if (!p || !p.room || !p.state || !Number.isInteger(m.id)) return;
+      if (!p || !p.room || !p.state) return;
+      if (Number.isInteger(m.bot) && m.bot >= 0 && m.bot < 64 && !Number.isInteger(m.id)) {      // an NPC fox (the server does not know where they stand: the game checks the 35 m)
+        const nw = Date.now();
+        if (!((p.state[29] | 0) & 134217728) || (p.erAt && nw - p.erAt < 500)) return;
+        p.erAt = nw; broadcast(p.room, { t: 'er', bot: m.bot, by: p.id });
+        return;
+      }
+      if (!Number.isInteger(m.id)) return;
       const q = p.room.players.get(m.id), now = Date.now();
       if (!q || q === p || !q.state || !((p.state[29] | 0) & 134217728) || ((q.state[29] | 0) & (128 | 32)) || (p.erAt && now - p.erAt < 500)) return;
       if (Math.hypot(p.state[0] - q.state[0], p.state[1] - q.state[1], p.state[2] - q.state[2]) > 37) return;
