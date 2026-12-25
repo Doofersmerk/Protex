@@ -13581,8 +13581,10 @@ window.PX_EARLY = (function () {
         function aim(g, dir, x, y, z) { const q = new Q().setFromUnitVectors(YV, dir.clone().normalize()); g.applyMatrix4(new M4().compose(new V3(x, y, z), q, new V3(1, 1, 1))); return g; }
         function fib(n, yMin, yMax) { const out = []; for (let i = 0; i < n; i++) { const y = yMin + (yMax - yMin) * (i + 0.5) / n, r = Math.sqrt(1 - y * y), a = i * 2.39996; out.push(new V3(Math.cos(a) * r, y, Math.sin(a) * r)); } return out; }
         /* paint: one colour per face (flat), lit from LDIR; o.fn(centre, normal, faceNo) may give another colour; o.gloss adds bright facets, o.alt alternates facets, o.jit adds noise */
+        const GNZ = noise(rng(77), 5);
         function paint(g, base, o) {
           o = o || {}; g = ni(g); const p = g.attributes.position, n = p.count, col = new Float32Array(n * 3), a = new V3(), b = new V3(), d = new V3(), nm = new V3(), ce = new V3(), rnd = o.rnd || Math.random;
+          const grain = o.grain == null ? 0.05 : o.grain, ao = o.ao == null ? 0.14 : o.ao; let y0 = 1e9, y1 = -1e9; for (let i = 0; i < n; i++) { const y = p.getY(i); if (y < y0) y0 = y; if (y > y1) y1 = y; }
           for (let i = 0; i < n; i += 3) {
             a.fromBufferAttribute(p, i); b.fromBufferAttribute(p, i + 1); d.fromBufferAttribute(p, i + 2); nm.subVectors(b, a).cross(d.sub(a)); if (nm.lengthSq() < 1e-14) { nm.set(0, 1, 0); } else nm.normalize();
             ce.copy(a).add(b).add(d.add(a)).multiplyScalar(1 / 3);
@@ -13590,6 +13592,8 @@ window.PX_EARLY = (function () {
             let k = (o.k || 1) * (0.6 + 0.55 * Math.max(0, nm.dot(LDIR)) + 0.1 * nm.y);
             if (o.alt) k *= 1 + o.alt * (((i / 3) & 1) ? 1 : -1);
             if (o.jit) k *= 1 + o.jit * (rnd() - 0.5) * 2;
+            if (grain) k *= 1 + grain * GNZ(ce.x * 5, ce.y * 5, ce.z * 5);
+            if (ao && y1 - y0 > 1e-6) k *= 1 - ao + ao * Math.max(0, Math.min(1, (ce.y - y0) / (y1 - y0)));
             if (o.gloss) k *= 1 + o.gloss * Math.pow(Math.max(0, nm.dot(HDIR)), 5);
             for (let j = 0; j < 3; j++) { col[(i + j) * 3] = Math.min(1.4, c[0] * k); col[(i + j) * 3 + 1] = Math.min(1.4, c[1] * k); col[(i + j) * 3 + 2] = Math.min(1.4, c[2] * k); }
           }
@@ -13651,160 +13655,191 @@ window.PX_EARLY = (function () {
         const out = [];
         function mk(i, seed, f) { const rnd = rng(seed), parts = []; f(rnd, parts, noise(rnd, 2.2)); out[i] = fit(merge(parts), TARGET[i]); }
 
-        /* 0 STONE: a lumpy cobble with chipped faces, a crack, little mica flecks, patches of moss, and pebbles at its foot */
+        const lerp3 = mix, clamp01 = function (t) { return Math.max(0, Math.min(1, t)); };
+        const dodeca = function (rnd, f, sx, sy, sz, amp) { const g = new THREE.DodecahedronGeometry(1, 0), v = new V3(); return each(g, function (p) { v.copy(p).normalize(); const k = 1 + amp * f(v.x * 1.8, v.y * 1.8, v.z * 1.8); p.multiplyScalar(k); p.x *= sx; p.y *= sy; p.z *= sz; }); };
+        const flake = function (r, h) { return new THREE.CylinderGeometry(r, r, h, 5, 1); };
+        /* 0 STONE: a lumpy cobble with strata, a crack, mica flecks, moss and lichen, and pebbles at its foot */
         mk(0, 101, function (rnd, P, f) {
-          const g = chip(chip(chip(lump(1, 0.2, f, 1.6, 1.15, 0.8, 1), new V3(0.7, 0.5, 0.2), 0.78), new V3(-0.5, 0.8, -0.3), 0.7), new V3(0.1, -1, 0.5), 0.6);
-          const n2 = noise(rnd, 2.6), n3 = noise(rnd, 1.7), moss = [0.3, 0.5, 0.2], dark = [0.42, 0.42, 0.41], tan = [0.72, 0.66, 0.55], base = [0.63, 0.63, 0.61];
-          P.push(paint(g, base, { rnd: rnd, jit: 0.07, fn: function (c, n) { const v = n2(c.x * 1.7, c.y * 1.7, c.z * 1.7), w = n3(c.x * 2, c.y * 2, c.z * 2); if (Math.abs(w) < 0.045) return [0.3, 0.3, 0.3]; if (n.y > 0.55 && v > 0.42) return moss; if (v < -0.4) return dark; if (v > 0.55) return tan; return null; } }));
-          [[0.85, -0.45, 0.35, 0.26], [-0.7, -0.5, 0.45, 0.2], [0.25, -0.52, -0.8, 0.22], [-0.3, -0.58, -0.7, 0.14]].forEach(function (s, i) { P.push(paint(put(lump(0, 0.18, f, 2, 1, 0.8, 1, true), s[0], s[1], s[2], i, i * 2, 0, s[3]), i === 1 ? tan : dark, { rnd: rnd, jit: 0.08 })); });
-          P.push(paint(put(lump(0, 0.12, f, 2, 1, 0.45, 1, true), -0.1, 0.62, 0.15, 0, 0.5, 0, 0.36), moss, { rnd: rnd, jit: 0.1 }));
-          for (let i = 0; i < 6; i++) { const d = new V3(rnd() - 0.5, rnd() * 0.6 - 0.1, rnd() - 0.5).normalize(); P.push(paint(put(lump(0, 0, f, 1, 1, 1, 1, true), d.x * 1.02, d.y * 0.76 + 0.02, d.z * 0.98, rnd() * 6, rnd() * 6, 0, 0.07), [0.93, 0.93, 0.88], { rnd: rnd, gloss: 2 })); }
+          const g = chip(chip(chip(lump(2, 0.2, f, 1.6, 1.15, 0.8, 1), new V3(0.7, 0.5, 0.2), 0.78), new V3(-0.5, 0.8, -0.3), 0.7), new V3(0.1, -1, 0.5), 0.6);
+          const n2 = noise(rnd, 2.6), n3 = noise(rnd, 1.7), n4 = noise(rnd, 5), moss = [0.3, 0.5, 0.2], dark = [0.42, 0.42, 0.41], tan = [0.72, 0.66, 0.55], base = [0.63, 0.63, 0.61];
+          P.push(paint(g, base, { rnd: rnd, jit: 0.05, grain: 0.07, fn: function (c, n) {
+            const v = n2(c.x * 1.7, c.y * 1.7, c.z * 1.7), w = n3(c.x * 2, c.y * 2, c.z * 2), l = n4(c.x * 3, c.y * 3, c.z * 3), band = Math.sin(c.y * 8 + v * 2.5);
+            if (Math.abs(w) < 0.04) return [0.28, 0.28, 0.28]; if (n.y > 0.5 && v > 0.4) return moss; if (n.y > 0.1 && l > 0.6) return [0.85, 0.65, 0.2];
+            if (band > 0.8) return [0.5, 0.49, 0.48]; if (band < -0.85) return [0.74, 0.72, 0.68]; if (v < -0.4) return dark; if (v > 0.55) return tan; return null; } }));
+          [[0.85, -0.45, 0.35, 0.26], [-0.7, -0.5, 0.45, 0.2], [0.25, -0.52, -0.8, 0.22], [-0.3, -0.58, -0.7, 0.14], [0.95, -0.55, -0.35, 0.13]].forEach(function (s, i) { P.push(paint(put(lump(0, 0.18, f, 2, 1, 0.8, 1, true), s[0], s[1], s[2], i, i * 2, 0, s[3]), i === 1 ? tan : (i % 2 ? [0.5, 0.5, 0.5] : dark), { rnd: rnd, jit: 0.08 })); });
+          P.push(paint(put(lump(1, 0.12, f, 2, 1, 0.45, 1, true), -0.1, 0.62, 0.15, 0, 0.5, 0, 0.36), moss, { rnd: rnd, jit: 0.1 }));
+          P.push(paint(put(lump(0, 0.12, f, 2, 1, 0.5, 1, true), 0.5, 0.5, -0.25, 0, 1.5, 0, 0.2), moss, { rnd: rnd, jit: 0.1 }));
+          for (let i = 0; i < 6; i++) { const d = new V3(rnd() - 0.5, rnd() * 0.7 - 0.1, rnd() - 0.5).normalize(); P.push(paint(put(flake(0.06, 0.02), d.x * 1.0, d.y * 0.76 + 0.02, d.z * 0.97, 0, 0, 0).applyMatrix4(new M4().makeRotationFromQuaternion(new Q().setFromUnitVectors(YV, d))), [0.95, 0.95, 0.9], { rnd: rnd, gloss: 2.4, grain: 0 })); }
         });
-        /* 1 COAL: a nest of jet-black splinters with shiny faces, leaning out of a crumbly black base with brown seams */
+        /* 1 COAL: a pile of angular black lumps with shiny faces and pale seams, with splinters standing up out of it */
         mk(1, 202, function (rnd, P, f) {
-          const ink = [0.17, 0.17, 0.22], shine = [0.55, 0.6, 0.78], brown = [0.3, 0.2, 0.12];
-          P.push(paint(put(lump(1, 0.25, f, 2.2, 1, 1, 1), 0, -0.5, 0, 0, 0.4, 0, 1.0, 0.5, 0.95), [0.22, 0.2, 0.19], { rnd: rnd, jit: 0.12, fn: function (c, n, i) { return (i % 5 === 0) ? brown : null; } }));
-          fib(5, 0.0, 0.9).forEach(function (d, i) {
-            const len = 1.1 + rnd() * 0.6, w = 0.44 + rnd() * 0.16, parts = crystal(5, w, w * 0.8, len * 0.5, len * 0.5, 0.02, rnd);
-            const dir = new V3(d.x * 1.1, 0.75 + rnd() * 0.55, d.z * 1.1);
-            parts.forEach(function (g) { each(g, function (p) { p.x += (rnd() - 0.5) * 0.08; p.z += (rnd() - 0.5) * 0.08; }); P.push(paint(aim(g, dir, d.x * 0.45, -0.35, d.z * 0.45), ink, { rnd: rnd, gloss: 3, alt: 0.2, jit: 0.1, fn: function (c, n, k) { return (k % 5 === 0) ? shine : (k % 7 === 0 ? brown : null); } })); });
+          const ink = [0.17, 0.17, 0.22], shine = [0.55, 0.6, 0.78], brown = [0.3, 0.2, 0.12], n2 = noise(rnd, 3);
+          const lumps = [[0, -0.1, 0, 0.78, 1, 0.85, 1.05], [0.78, -0.35, 0.3, 0.55, 0.9, 1, 0.8], [-0.7, -0.3, 0.4, 0.58, 1, 0.8, 1], [0.1, -0.32, -0.75, 0.55, 1.1, 0.8, 0.9], [-0.55, -0.4, -0.55, 0.38, 1, 1, 1], [0.55, -0.45, -0.55, 0.34, 1, 0.9, 1]];
+          lumps.forEach(function (l, i) {
+            const g = chip(chip(dodeca(rnd, f, l[4], l[5], l[6], 0.2), new V3(0.3, 1, 0.2), 0.7), new V3(-0.6, 0.3, 0.7), 0.72); put(g, l[0], l[1], l[2], rnd() * 3, rnd() * 3, rnd() * 3, l[3]);
+            P.push(paint(g, ink, { rnd: rnd, gloss: 3, alt: 0.15, jit: 0.1, fn: function (c, n, k) { const v = n2(c.x * 3, c.y * 3, c.z * 3); if (Math.abs(v) < 0.07) return [0.42, 0.42, 0.48]; return (k % 5 === 0) ? shine : (k % 9 === 0 ? brown : null); } }));
           });
-          for (let i = 0; i < 5; i++) { const a = i * 1.3 + 0.4; P.push(paint(put(lump(0, 0.2, f, 2, 1, 0.8, 1, true), Math.cos(a) * 0.85, -0.7, Math.sin(a) * 0.8, i, a, 0, 0.17 + (i % 2) * 0.06), ink, { rnd: rnd, gloss: 2, jit: 0.1 })); }
+          fib(4, 0.1, 0.8).forEach(function (d, i) {
+            const len = 0.9 + rnd() * 0.5, w = 0.3 + rnd() * 0.1, parts = crystal(5, w, w * 0.8, len * 0.5, len * 0.5, 0.02, rnd), dir = new V3(d.x * 0.7, 1.2 + rnd() * 0.4, d.z * 0.7);
+            parts.forEach(function (g) { P.push(paint(aim(g, dir, d.x * 0.35, 0.15, d.z * 0.35), ink, { rnd: rnd, gloss: 3, alt: 0.2, jit: 0.1, fn: function (c, n, k) { return (k % 4 === 0) ? shine : null; } })); });
+          });
+          for (let i = 0; i < 6; i++) { const a = i * 1.1 + 0.4; P.push(paint(put(lump(0, 0.2, f, 2, 1, 0.8, 1, true), Math.cos(a) * 1.0, -0.62, Math.sin(a) * 0.95, i, a, 0, 0.12 + (i % 2) * 0.05), ink, { rnd: rnd, gloss: 2, jit: 0.1 })); }
         });
-        /* 2 COPPER: a knobbly nugget of fused beads, going green in the cracks where it has weathered */
+        /* 2 COPPER: a knobbly nugget of fused beads in three sizes, orange and shining, with green malachite where it has weathered */
         mk(2, 303, function (rnd, P, f) {
-          const cu = [0.9, 0.52, 0.25], pat = [0.22, 0.68, 0.58], n2 = noise(rnd, 3);
+          const cu = [0.92, 0.54, 0.26], mal = [0.1, 0.55, 0.38], turq = [0.22, 0.7, 0.62], n2 = noise(rnd, 3);
           const balls = [[0, 0, 0, 0.62], [0.55, 0.12, 0.2, 0.44], [-0.5, -0.12, 0.3, 0.46], [0.1, 0.4, -0.5, 0.42], [-0.25, 0.5, 0.3, 0.34], [0.4, -0.38, -0.3, 0.38], [-0.55, 0.1, -0.35, 0.32]];
           balls.forEach(function (b, i) {
-            P.push(paint(put(lump(1, 0.09, f, 2, 1, 1, 1, true), b[0], b[1], b[2], i, i * 2, 0, b[3]), cu, { rnd: rnd, jit: 0.07, gloss: 1.4, fn: function (c, n) { const v = n2(c.x * 2.4, c.y * 2.4, c.z * 2.4); return (v > 0.5 && n.y < 0.5) ? pat : (v < -0.55 ? [0.6, 0.28, 0.13] : null); } }));
+            P.push(paint(put(lump(1, 0.09, f, 2, 1, 1, 1, true), b[0], b[1], b[2], i, i * 2, 0, b[3]), cu, { rnd: rnd, jit: 0.06, gloss: 1.8, fn: function (c, n) { const v = n2(c.x * 2.4, c.y * 2.4, c.z * 2.4); if (v > 0.45 && n.y < 0.6) return mal; if (v > 0.3 && n.y < 0.3) return turq; return (v < -0.5 ? [0.6, 0.28, 0.13] : null); } }));
           });
-          for (let i = 0; i < 6; i++) { const d = new V3(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).normalize(); P.push(paint(put(lump(0, 0.1, f, 2, 1, 1, 1, true), d.x * 0.92, d.y * 0.82, d.z * 0.88, rnd() * 6, rnd() * 6, 0, 0.17), i % 3 === 0 ? pat : [0.96, 0.62, 0.32], { rnd: rnd, jit: 0.06, gloss: 1.6 })); }
+          for (let i = 0; i < 9; i++) { const d = new V3(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).normalize(); P.push(paint(put(lump(0, 0.08, f, 2, 1, 1, 1), d.x * 0.95, d.y * 0.85, d.z * 0.9, rnd() * 6, rnd() * 6, 0, 0.17 - (i % 3) * 0.03), i % 4 === 0 ? mal : [0.98, 0.64, 0.34], { rnd: rnd, jit: 0.06, gloss: 2 })); }
+          for (let i = 0; i < 8; i++) { const d = new V3(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).normalize(); P.push(paint(put(lump(0, 0, f, 1, 1, 1, 1, true), d.x * 1.05, d.y * 0.92, d.z * 1.0, rnd() * 6, rnd() * 6, 0, 0.07), [1, 0.7, 0.4], { rnd: rnd, gloss: 2.4 })); }
         });
-        /* 3 ALUMINUM: a cast ingot with a stamped plate and grooves, dented, with bauxite crust at its corners */
+        /* 3 ALUMINUM: a cast ingot with a stamped plate that says AL, a base flange, dents, and rust-red bauxite crust with round pea-like grains */
         mk(3, 404, function (rnd, P, f) {
           const ag = [0.78, 0.83, 0.88], hi = [0.94, 0.97, 1], crust = [0.62, 0.3, 0.2];
-          const body = put(put(new THREE.CylinderGeometry(0.8, 1, 0.7, 4, 1), 0, 0, 0, 0, PI / 4, 0), 0, 0, 0, 0, 0, 0, 1.5, 1, 0.8);
-          P.push(paint(body, ag, { rnd: rnd, jit: 0.04, gloss: 1.1, fn: function (c, n) { return n.y > 0.8 ? hi : null; } }));
-          P.push(paint(put(put(new THREE.CylinderGeometry(1.06, 1.1, 0.14, 4, 1), 0, -0.4, 0, 0, PI / 4, 0), 0, 0, 0, 0, 0, 0, 1.5, 1, 0.8), [0.66, 0.72, 0.8], { rnd: rnd, gloss: 0.8 }));
-          P.push(paint(put(put(new THREE.CylinderGeometry(0.56, 0.62, 0.1, 4, 1), 0, 0.4, 0, 0, PI / 4, 0), 0, 0, 0, 0, 0, 0, 1.5, 1, 0.8), [0.62, 0.69, 0.78], { rnd: rnd, gloss: 0.8 }));
-          [[0.62, 0.34, 0.07], [0.34, 0.14, 0.09]].forEach(function (b, k) { P.push(paint(put(new THREE.BoxGeometry(b[0] * 1.5, 0.05 + k * 0.03, b[1] * 1.8), 0, 0.47 + k * 0.04, 0), k ? hi : [0.7, 0.76, 0.84], { rnd: rnd, gloss: 1.2 })); });
-          P.push(paint(put(new THREE.BoxGeometry(0.1, 0.05, 0.1), 0.6, 0.5, 0.02), hi, { rnd: rnd, gloss: 1 })); P.push(paint(put(new THREE.BoxGeometry(0.1, 0.05, 0.1), -0.6, 0.5, -0.02), hi, { rnd: rnd, gloss: 1 }));
-          P.push(paint(put(new THREE.BoxGeometry(0.1, 0.06, 0.5), 0.9, 0.3, 0.2, 0, 0.2, 0), [0.55, 0.6, 0.68], { rnd: rnd }));
-          [[-1.15, -0.32, 0.5], [1.15, -0.3, -0.45], [1.0, -0.3, 0.6], [-1.05, -0.3, -0.5], [0.2, -0.38, 0.85]].forEach(function (s, i) { P.push(paint(put(lump(0, 0.2, f, 2, 1, 0.7, 1, true), s[0], s[1], s[2], i, i, 0, 0.3 - i * 0.02), crust, { rnd: rnd, jit: 0.12 })); });
+          const sc = function (g) { return put(put(g, 0, 0, 0, 0, PI / 4, 0), 0, 0, 0, 0, 0, 0, 1.5, 1, 0.8); };
+          P.push(paint(sc(new THREE.CylinderGeometry(0.8, 1, 0.7, 4, 1)), ag, { rnd: rnd, jit: 0.04, gloss: 1.1, fn: function (c, n) { return n.y > 0.8 ? hi : null; } }));
+          P.push(paint(sc(put(new THREE.CylinderGeometry(1.06, 1.1, 0.14, 4, 1), 0, -0.4, 0)), [0.66, 0.72, 0.8], { rnd: rnd, gloss: 0.8 }));
+          P.push(paint(sc(put(new THREE.CylinderGeometry(0.56, 0.62, 0.1, 4, 1), 0, 0.4, 0)), [0.62, 0.69, 0.78], { rnd: rnd, gloss: 0.8 }));
+          P.push(paint(put(new THREE.BoxGeometry(0.98, 0.04, 0.5), 0, 0.47, 0), [0.58, 0.64, 0.73], { rnd: rnd, gloss: 1 }));
+          const bar = function (x, z, w, d, rot) { P.push(paint(put(new THREE.BoxGeometry(w, 0.05, d), x, 0.51, z, 0, rot || 0, 0), hi, { rnd: rnd, gloss: 1.6, grain: 0 })); };
+          bar(-0.3, 0.0, 0.07, 0.34, 0.32); bar(-0.14, 0.0, 0.07, 0.34, -0.32); bar(-0.22, 0.04, 0.17, 0.05, 0); bar(0.2, 0.0, 0.07, 0.34, 0); bar(0.3, 0.14, 0.2, 0.06, 0);
+          [[-1.15, -0.32, 0.5], [1.15, -0.3, -0.45], [1.0, -0.3, 0.6], [-1.05, -0.3, -0.5], [0.2, -0.38, 0.85], [-0.3, -0.36, -0.82]].forEach(function (s, i) { P.push(paint(put(lump(1, 0.2, f, 2, 1, 0.7, 1, true), s[0], s[1], s[2], i, i, 0, 0.3 - i * 0.015), crust, { rnd: rnd, jit: 0.12 })); });
+          for (let i = 0; i < 9; i++) { const a = rnd() * 6.28, rr = 0.8 + rnd() * 0.45; P.push(paint(put(lump(0, 0, f, 1, 1, 1, 1, true), Math.cos(a) * rr, -0.45 + rnd() * 0.1, Math.sin(a) * rr * 0.8, rnd() * 6, rnd() * 6, 0, 0.09), [0.72, 0.4, 0.28], { rnd: rnd, gloss: 1.5 })); }
           P.push(paint(put(new THREE.BoxGeometry(0.5, 0.04, 0.06), 0.5, 0.2, 0.7, 0, 0, 0.2), [0.48, 0.54, 0.62], { rnd: rnd }));
         });
-        /* 4 IRON: rusty slabs fanned out from one corner like a pack of cards, flaking, with a rivet-bright edge and little hematite chips */
+        /* 4 IRON: rusty slabs fanned out from one corner like a pack of cards, flaking, with bright hematite chips and a couple of bolts */
         mk(4, 505, function (rnd, P, f) {
-          const rust = [0.62, 0.3, 0.17], metal = [0.4, 0.4, 0.45], orange = [0.82, 0.46, 0.2], n2 = noise(rnd, 3);
-          const cols = [rust, metal, orange, [0.5, 0.24, 0.14], metal];
+          const rust = [0.62, 0.3, 0.17], metal = [0.4, 0.4, 0.45], orange = [0.82, 0.46, 0.2], n2 = noise(rnd, 3), cols = [rust, metal, orange, [0.5, 0.24, 0.14], metal];
           for (let i = 0; i < 5; i++) {
-            const g = new THREE.BoxGeometry(1.5, 0.22, 0.95, 3, 1, 2); each(g, function (p) { p.x += 0.75; p.x += (rnd() - 0.5) * 0.08; p.z += (rnd() - 0.5) * 0.1; p.y += (rnd() - 0.5) * 0.04; });
+            const g = new THREE.BoxGeometry(1.5, 0.22, 0.95, 4, 1, 3); each(g, function (p) { p.x += 0.75; p.x += (rnd() - 0.5) * 0.09; p.z += (rnd() - 0.5) * 0.12; p.y += (rnd() - 0.5) * 0.05; });
             put(g, 0, -0.42 + i * 0.25, 0, 0.06 * (i - 2), -0.5 + i * 0.22, 0.04 * (2 - i), 1 - i * 0.05, 1, 1 - i * 0.04); put(g, -0.5, 0, 0);
             const c0 = cols[i];
-            P.push(paint(g, c0, { rnd: rnd, jit: 0.09, gloss: c0 === metal ? 1.8 : 0.4, fn: function (c, n) { const v = n2(c.x * 3, c.y * 3, c.z * 3); if (n.y > 0.6 && v > 0.3) return c0 === metal ? [0.58, 0.3, 0.18] : [0.28, 0.28, 0.32]; if (n.y < 0.35 && v < -0.1) return [0.36, 0.17, 0.1]; return null; } }));
+            P.push(paint(g, c0, { rnd: rnd, jit: 0.09, gloss: c0 === metal ? 1.8 : 0.4, grain: 0.09, fn: function (c, n) { const v = n2(c.x * 3, c.y * 3, c.z * 3); if (n.y > 0.6 && v > 0.3) return c0 === metal ? [0.58, 0.3, 0.18] : [0.28, 0.28, 0.32]; if (n.y < 0.35 && v < -0.1) return [0.36, 0.17, 0.1]; return null; } }));
           }
-          for (let i = 0; i < 4; i++) P.push(paint(put(new THREE.BoxGeometry(0.2, 0.05, 0.14), 0.3 + rnd() * 0.5, 0.82 + (i % 2) * 0.1 - 0.1, (rnd() - 0.5) * 0.7, rnd() * 2, rnd() * 3, 0), [0.7, 0.72, 0.78], { rnd: rnd, gloss: 2 }));
+          for (let i = 0; i < 6; i++) P.push(paint(put(new THREE.BoxGeometry(0.2, 0.05, 0.14), 0.3 + rnd() * 0.5, 0.82 + (i % 2) * 0.1 - 0.1, (rnd() - 0.5) * 0.7, rnd() * 2, rnd() * 3, 0), [0.7, 0.72, 0.78], { rnd: rnd, gloss: 2, grain: 0 }));
+          [[-0.3, 0.7, 0.2], [0.5, 0.1, 0.4]].forEach(function (b, i) { P.push(paint(put(new THREE.CylinderGeometry(0.1, 0.1, 0.07, 6, 1), b[0], b[1], b[2], 0.1, i, 0), [0.45, 0.4, 0.38], { rnd: rnd, gloss: 1.4 })); });
         });
-        /* 5 LAPIS: a polished egg of deep blue with pale calcite veins, darker clouds, and flecks of gold pyrite */
+        /* 5 LAPIS: a polished egg of deep blue with pale calcite veins, thin gold veins, darker clouds, and flat flecks of gold pyrite */
         mk(5, 606, function (rnd, P, f) {
-          const n2 = noise(rnd, 2.4), n3 = noise(rnd, 4.5);
-          P.push(paint(lump(2, 0.05, f, 1.4, 1.1, 0.85, 0.95), [0.12, 0.25, 0.8], { rnd: rnd, jit: 0.03, gloss: 1.2, fn: function (c) { const v = n2(c.x * 2.2, c.y * 2.2, c.z * 2.2); if (Math.abs(v) < 0.05) return [0.8, 0.86, 0.97]; if (Math.abs(v - 0.3) < 0.08) return [0.34, 0.5, 0.92]; const w = n3(c.x * 2.2, c.y * 2.2, c.z * 2.2); if (w > 0.4) return [0.06, 0.13, 0.5]; if (w < -0.45) return [0.2, 0.36, 0.9]; return null; } }));
-          for (let i = 0; i < 16; i++) { const d = new V3(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).normalize(), s = 0.07 + rnd() * 0.06; P.push(paint(put(lump(0, 0.1, f, 2, 1, 1, 1, true), d.x * 1.06, d.y * 0.84, d.z * 0.94, rnd() * 6, rnd() * 6, 0, s), [1, 0.82, 0.22], { rnd: rnd, jit: 0.1, gloss: 2.5 })); }
+          const n2 = noise(rnd, 2.4), n3 = noise(rnd, 4.5), n4 = noise(rnd, 2.9);
+          P.push(paint(lump(2, 0.06, f, 1.4, 1.1, 0.85, 0.95), [0.12, 0.25, 0.8], { rnd: rnd, jit: 0.025, gloss: 1.3, grain: 0.05, fn: function (c) { const v = n2(c.x * 1.6, c.y * 1.6, c.z * 1.6); if (Math.abs(v) < 0.05) return [0.8, 0.86, 0.97]; const w = n3(c.x * 1.8, c.y * 1.8, c.z * 1.8); if (w > 0.35) return [0.06, 0.13, 0.5]; if (w < -0.4) return [0.2, 0.36, 0.9]; return null; } }));
+          for (let i = 0; i < 8; i++) { const d = new V3(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).normalize(), s = 0.07 + rnd() * 0.05; P.push(paint(put(flake(1, 0.3), d.x * 1.04, d.y * 0.83, d.z * 0.93, 0, 0, 0, s, s, s).applyMatrix4(new M4().makeTranslation(0, 0, 0)), [1, 0.82, 0.22], { rnd: rnd, jit: 0.1, gloss: 2.5, grain: 0, ao: 0 }).applyMatrix4(new M4().identity())); }
         });
-        /* 6 GOLD: a heavy hammered nugget of lumps with flat bright facets, sitting on a bed of white quartz points */
+        /* 6 GOLD: a heavy hammered nugget of lumps with flat bright facets, loose flakes and sparkles, on a bed of clear quartz points */
         mk(6, 707, function (rnd, P, f) {
           const au = [1, 0.8, 0.14], deep = [0.95, 0.56, 0.08], n2 = noise(rnd, 3);
           P.push(paint(put(lump(1, 0.1, f, 2, 1.7, 1, 1), 0, -0.64, 0, 0, 0.3, 0, 0.62, 0.22, 0.55), [0.4, 0.38, 0.36], { rnd: rnd, jit: 0.1 }));
-          for (let i = 0; i < 6; i++) { const a = i / 6 * PI * 2 + 0.3, parts = crystal(5, 0.14 + rnd() * 0.05, 0.12, 0.2 + rnd() * 0.2, 0.2 + rnd() * 0.12, 0.01, rnd), d = new V3(Math.cos(a) * 0.6, 1.2, Math.sin(a) * 0.6); parts.forEach(function (g) { P.push(paint(aim(g, d, Math.cos(a) * 0.82, -0.62, Math.sin(a) * 0.66), [0.93, 0.95, 0.98], { rnd: rnd, gloss: 2, alt: 0.1 })); }); }
-          const nug = function (g) { return paint(chip(chip(g, new V3(0.3, 1, 0.2), 0.75), new V3(-0.8, 0.4, 0.2), 0.78), au, { rnd: rnd, jit: 0.06, gloss: 2.6, fn: function (c) { return n2(c.x * 2.6, c.y * 2.6, c.z * 2.6) > 0.35 ? deep : null; } }); };
-          P.push(nug(put(lump(1, 0.24, f, 2.2, 1, 1, 1), -0.05, 0.1, 0, 0, 0, 0, 0.78, 0.6, 0.68)));
+          for (let i = 0; i < 7; i++) { const a = i / 7 * PI * 2 + 0.3, parts = crystal(6, 0.15 + rnd() * 0.05, 0.13, 0.22 + rnd() * 0.2, 0.2 + rnd() * 0.12, 0.01, rnd), d = new V3(Math.cos(a) * 0.6, 1.2, Math.sin(a) * 0.6); parts.forEach(function (g) { P.push(paint(aim(g, d, Math.cos(a) * 0.85, -0.62, Math.sin(a) * 0.68), [0.9, 0.95, 1], { rnd: rnd, gloss: 2.2, alt: 0.1 })); }); }
+          const nug = function (g) { return paint(chip(chip(g, new V3(0.3, 1, 0.2), 0.75), new V3(-0.8, 0.4, 0.2), 0.78), au, { rnd: rnd, jit: 0.06, gloss: 2.8, grain: 0.07, fn: function (c) { const v = n2(c.x * 2.6, c.y * 2.6, c.z * 2.6); return v > 0.35 ? deep : (v < -0.5 ? [1, 0.9, 0.4] : null); } }); };
+          P.push(nug(put(lump(2, 0.24, f, 2.2, 1, 1, 1), -0.05, 0.1, 0, 0, 0, 0, 0.78, 0.6, 0.68)));
           P.push(nug(put(lump(1, 0.22, f, 2.4, 1, 1, 1), 0.62, -0.02, 0.15, 0, 1, 0, 0.46, 0.4, 0.4)));
-          P.push(nug(put(lump(0, 0.2, f, 2.4, 1, 1, 1, true), -0.58, 0.22, 0.3, 1, 0, 0, 0.32, 0.28, 0.32)));
-          P.push(nug(put(lump(0, 0.2, f, 2.4, 1, 1, 1, true), 0.12, 0.58, -0.15, 0, 2, 0, 0.3, 0.24, 0.3)));
+          P.push(nug(put(lump(1, 0.2, f, 2.4, 1, 1, 1, true), -0.58, 0.22, 0.3, 1, 0, 0, 0.32, 0.28, 0.32)));
+          P.push(nug(put(lump(1, 0.2, f, 2.4, 1, 1, 1, true), 0.12, 0.58, -0.15, 0, 2, 0, 0.3, 0.24, 0.3)));
           P.push(nug(put(lump(0, 0.2, f, 2.4, 1, 1, 1, true), -0.3, 0.45, -0.4, 1, 2, 0, 0.24, 0.2, 0.24)));
+          for (let i = 0; i < 7; i++) { const a = rnd() * 6.28, rr = 0.9 + rnd() * 0.3; P.push(paint(put(flake(0.09, 0.018), Math.cos(a) * rr, -0.45 + rnd() * 0.15, Math.sin(a) * rr * 0.8, rnd() * 0.6, rnd() * 3, rnd() * 0.6), au, { rnd: rnd, gloss: 3, grain: 0 })); }
         });
-        /* 7 PLATINUM: a cluster of bright cubic crystals, stepped like terraces, in steel white */
+        /* 7 PLATINUM: a cluster of bright cubic crystals, each stepped in terraces like a hopper crystal, in steel white */
         mk(7, 808, function (rnd, P, f) {
-          const pt = [0.88, 0.93, 0.97], st = [0.56, 0.62, 0.7];
-          const cube = function (s, x, y, z, rx, ry, rz, c) {
-            P.push(paint(put(new THREE.BoxGeometry(s, s, s), x, y, z, rx, ry, rz), c, { rnd: rnd, gloss: 1.8, alt: 0.06, jit: 0.03 }));
-            P.push(paint(put(new THREE.BoxGeometry(s * 0.62, s * 0.1, s * 0.62), 0, s * 0.5, 0), c === pt ? [0.97, 0.99, 1] : [0.72, 0.78, 0.85], { rnd: rnd, gloss: 1.5 }).applyMatrix4(new M4().compose(new V3(x, y, z), new Q().setFromEuler(new EU(rx, ry, rz)), new V3(1, 1, 1))));
+          const pt = [0.86, 0.91, 0.97], st = [0.46, 0.53, 0.64];
+          const cube = function (s, x, y, z, rx, ry, rz, c, steps) {
+            const m = new M4().compose(new V3(x, y, z), new Q().setFromEuler(new EU(rx, ry, rz)), new V3(1, 1, 1));
+            P.push(paint(new THREE.BoxGeometry(s, s, s).applyMatrix4(m), c, { rnd: rnd, gloss: 1.4, alt: 0.14, jit: 0.04, grain: 0.03 }));
+            for (let k = 0; k < steps; k++) { const w = s * (0.78 - k * 0.2), h = s * 0.06, cc = k % 2 ? [0.97, 0.99, 1] : (c === pt ? [0.74, 0.8, 0.88] : [0.8, 0.85, 0.92]);
+              P.push(paint(new THREE.BoxGeometry(w, h, w).applyMatrix4(new M4().makeTranslation(0, s * 0.5 + h * (k + 0.5), 0)).applyMatrix4(m), cc, { rnd: rnd, gloss: 2, grain: 0 }));
+              if (s > 0.45) { P.push(paint(new THREE.BoxGeometry(w, w, h).applyMatrix4(new M4().makeTranslation(0, 0, s * 0.5 + h * (k + 0.5))).applyMatrix4(m), cc, { rnd: rnd, gloss: 2, grain: 0 })); P.push(paint(new THREE.BoxGeometry(h, w, w).applyMatrix4(new M4().makeTranslation(s * 0.5 + h * (k + 0.5), 0, 0)).applyMatrix4(m), cc, { rnd: rnd, gloss: 2, grain: 0 })); } }
           };
-          cube(1.0, 0, 0, 0, 0.1, 0.35, 0.05, pt); cube(0.6, 0.78, -0.25, 0.2, 0.3, 0.9, 0.2, st); cube(0.5, -0.7, -0.3, -0.35, 0.2, 0.2, -0.3, pt); cube(0.42, 0.15, 0.62, 0.55, 0.5, 0.7, 0.1, st); cube(0.3, -0.35, 0.55, -0.6, 0.1, 0.5, 0.4, pt); cube(0.26, 0.5, 0.5, 0.3, 0.9, 0.2, 0.5, st);
+          cube(1.0, 0, 0, 0, 0.1, 0.35, 0.05, pt, 3); cube(0.6, 0.82, -0.25, 0.2, 0.3, 0.9, 0.2, st, 2); cube(0.5, -0.75, -0.3, -0.35, 0.2, 0.2, -0.3, pt, 2); cube(0.42, 0.15, 0.7, 0.55, 0.5, 0.7, 0.1, st, 1); cube(0.3, -0.4, 0.6, -0.6, 0.1, 0.5, 0.4, pt, 1); cube(0.26, 0.55, 0.55, 0.3, 0.9, 0.2, 0.5, st, 1);
         });
-        /* 8 DIAMOND: a brilliant cut, upright, icy, with sharp facets that flash, and two little sparkles beside it */
+        /* 8 DIAMOND: an upright brilliant cut with more facets and a hint of rainbow fire, beside a rough frosted crystal, and three sparkles */
         mk(8, 909, function (rnd, P) {
-          const g = gem(10, [[-1.0, 0, 0], [-0.45, 0.5, 0], [0, 0.96, 0.5], [0.1, 1.0, 0.5], [0.28, 0.82, 0], [0.5, 0.58, 0.5], [0.52, 0.0, 0]]);
-          const cols = [[0.88, 1, 1], [0.5, 0.92, 1], [0.32, 0.78, 0.98], [0.72, 0.97, 1]];
-          P.push(paint(g, cols[0], { rnd: rnd, gloss: 3.2, k: 1.05, fn: function (c, n, i) { return cols[(i * 5 + (i >> 3)) % 4]; } }));
-          [[1.05, 0.85, 0.2, 0.25], [-1.0, 0.4, -0.2, 0.17]].forEach(function (s) {
-            const a = new THREE.OctahedronGeometry(1, 0).scale(0.12 * s[3] / 0.3, 0.5 * s[3] / 0.3, 0.02), b = new THREE.OctahedronGeometry(1, 0).scale(0.5 * s[3] / 0.3, 0.12 * s[3] / 0.3, 0.02);
-            [a, b].forEach(function (g2) { P.push(paint(put(g2, s[0], s[1], s[2], 0, 0.4, 0), [1, 1, 1], { rnd: rnd, k: 1.3 })); });
+          const g = gem(12, [[-1.05, 0, 0], [-0.62, 0.42, 0], [-0.24, 0.8, 0.5], [0.0, 1.0, 0], [0.08, 1.0, 0], [0.3, 0.84, 0.5], [0.5, 0.6, 0], [0.56, 0.32, 0.5], [0.58, 0.0, 0]]);
+          const cols = [[0.7, 0.95, 1], [0.35, 0.82, 1], [0.24, 0.66, 0.95], [0.6, 0.92, 1], [0.98, 0.7, 0.9], [1, 0.92, 0.6], [0.6, 0.72, 1]];
+          P.push(paint(g, cols[0], { rnd: rnd, gloss: 1.6, k: 0.92, grain: 0.02, fn: function (c, n, i) { return cols[(i * 5 + (i >> 3) + (i >> 5)) % 7]; } }));
+          P.push(paint(put(new THREE.OctahedronGeometry(1, 0), -1.15, -0.45, 0.35, 0.3, 0.5, 0.2, 0.34, 0.5, 0.34), [0.72, 0.82, 0.88], { rnd: rnd, gloss: 1.4, alt: 0.1, jit: 0.06 }));
+          P.push(paint(put(new THREE.OctahedronGeometry(1, 0), -0.9, -0.62, -0.25, 0.1, 0.2, 0.4, 0.22, 0.3, 0.22), [0.68, 0.78, 0.86], { rnd: rnd, gloss: 1.4, alt: 0.1, jit: 0.06 }));
+          [[1.05, 0.85, 0.2, 0.25], [-0.55, 1.1, -0.1, 0.17], [1.15, -0.2, 0.3, 0.14]].forEach(function (s) {
+            const a = new THREE.OctahedronGeometry(1, 0).scale(0.12 * s[3] / 0.3, 0.5 * s[3] / 0.3, 0.02), b2 = new THREE.OctahedronGeometry(1, 0).scale(0.5 * s[3] / 0.3, 0.12 * s[3] / 0.3, 0.02);
+            [a, b2].forEach(function (g2) { P.push(paint(put(g2, s[0], s[1], s[2], 0, 0.4, 0), [1, 1, 1], { rnd: rnd, k: 1.3, grain: 0, ao: 0 })); });
           });
         });
-        /* 9 AMETHYST: a geode fan: purple points of different heights growing out of a grey-violet rock */
+        /* 9 AMETHYST: a geode fan: ten purple points of different heights (white at the root, deep purple, pale tips) out of a grey-violet rock covered in tiny druzy crystals */
         mk(9, 1010, function (rnd, P, f) {
-          P.push(paint(put(lump(1, 0.2, f, 2, 1, 1, 1), 0, -0.55, 0, 0, 0.2, 0, 0.95, 0.42, 0.85), [0.36, 0.3, 0.42], { rnd: rnd, jit: 0.1, fn: function (c, n) { return n.y < 0 ? [0.25, 0.21, 0.3] : null; } }));
-          const dirs = [[0, 0, 1.5, 0.3], [0.45, 0.4, 1.1, 0.26], [-0.5, 0.2, 1.3, 0.27], [0.15, -0.55, 1.0, 0.24], [-0.2, 0.55, 0.9, 0.22], [0.7, -0.3, 0.8, 0.2], [-0.72, -0.28, 0.75, 0.2], [0.05, 0.1, 0.6, 0.16]];
+          P.push(paint(put(lump(2, 0.2, f, 2, 1, 1, 1), 0, -0.55, 0, 0, 0.2, 0, 0.95, 0.42, 0.85), [0.36, 0.3, 0.42], { rnd: rnd, jit: 0.1, fn: function (c, n) { return n.y < 0 ? [0.25, 0.21, 0.3] : null; } }));
+          for (let i = 0; i < 26; i++) { const a = rnd() * 6.28, rr = 0.25 + rnd() * 0.65, y = -0.34 - rr * 0.05; P.push(paint(aim(new THREE.ConeGeometry(0.055, 0.15 + rnd() * 0.08, 4, 1, true).translate(0, 0.07, 0), new V3(Math.cos(a) * 0.5, 1, Math.sin(a) * 0.5), Math.cos(a) * rr, y, Math.sin(a) * rr * 0.85), [0.7, 0.5, 0.95], { rnd: rnd, gloss: 2.5, grain: 0, ao: 0.05 })); }
+          const dirs = [[0, 0, 1.5, 0.3], [0.45, 0.4, 1.1, 0.26], [-0.5, 0.2, 1.3, 0.27], [0.15, -0.55, 1.0, 0.24], [-0.2, 0.55, 0.9, 0.22], [0.7, -0.3, 0.8, 0.2], [-0.72, -0.28, 0.75, 0.2], [0.05, 0.1, 0.6, 0.16], [0.35, 0.7, 0.55, 0.15], [-0.6, -0.6, 0.5, 0.14]];
           dirs.forEach(function (s) {
             const tilt = new V3(s[0], 1.5, s[1]), len = s[2], w = s[3], parts = crystal(6, w, w, len * 0.62, len * 0.38, 0.02, rnd);
-            parts.forEach(function (g) { P.push(paint(aim(g, tilt, s[0] * 0.55, -0.45, s[1] * 0.55), [0.62, 0.3, 0.92], { rnd: rnd, gloss: 2.2, alt: 0.12, fn: function (c) { const t = Math.max(0, Math.min(1, c.y / (len + 0.4))); return mix([0.34, 0.14, 0.58], [0.84, 0.6, 1], t); } })); });
+            parts.forEach(function (g) { P.push(paint(aim(g, tilt, s[0] * 0.55, -0.45, s[1] * 0.55), [0.62, 0.3, 0.92], { rnd: rnd, gloss: 2.4, alt: 0.12, grain: 0.04, fn: function (c) { const t = clamp01(c.y / (len + 0.4)); if (t < 0.1) return [0.82, 0.76, 0.9]; return mix([0.34, 0.14, 0.58], [0.84, 0.6, 1], t); } })); });
           });
         });
-        /* 10 RUBY: one fat six-sided crystal, pointed at both ends and tilted, a baby beside it, on a block of veined white marble */
+        /* 10 RUBY: a fat six-sided crystal, pointed at both ends and tilted, a second one leaning on it, babies and chips, on veined white marble with gold mica */
         mk(10, 1111, function (rnd, P, f) {
-          P.push(paint(put(lump(1, 0.14, f, 2, 1, 1, 1), 0.1, -0.7, 0, 0, 0.5, 0, 1, 0.38, 0.8), [0.88, 0.86, 0.84], { rnd: rnd, jit: 0.07, fn: function (c) { return (Math.abs(c.x * 0.6 + c.z * 0.9) % 0.5) < 0.05 ? [0.5, 0.48, 0.52] : null; } }));
-          const body = new THREE.CylinderGeometry(0.55, 0.55, 0.95, 6, 1, true).translate(0, 0.475, 0), up = new THREE.CylinderGeometry(0.0001, 0.55, 0.55, 6, 1, true).translate(0, 1.225, 0), low = new THREE.CylinderGeometry(0.0001, 0.55, 0.45, 6, 1, true).rotateX(PI).translate(0, -0.225, 0);
-          [body, up, low].forEach(function (g) { P.push(paint(put(g, 0, -0.1, 0, 0.35, 0.3, -0.45), [0.92, 0.1, 0.2], { rnd: rnd, gloss: 2.6, alt: 0.18, fn: function (c, n, i) { return (i % 5 === 0) ? [1, 0.4, 0.45] : ((i % 4 === 1) ? [0.62, 0.03, 0.12] : null); } })); });
-          crystal(6, 0.24, 0.24, 0.4, 0.26, 0.02, rnd).forEach(function (g) { P.push(paint(put(g, 0.8, -0.62, 0.35, -0.4, 0.5, 0.5), [0.78, 0.05, 0.15], { rnd: rnd, gloss: 2, alt: 0.14 })); });
-          for (let i = 0; i < 3; i++) P.push(paint(put(lump(0, 0.1, f, 2, 1, 1, 1, true), -0.7 + i * 0.35, -0.55, 0.7 - i * 0.15, i, i, 0, 0.12), [0.85, 0.1, 0.2], { rnd: rnd, gloss: 2.4 }));
+          P.push(paint(put(lump(2, 0.14, f, 2, 1, 1, 1), 0.1, -0.7, 0, 0, 0.5, 0, 1, 0.38, 0.8), [0.88, 0.86, 0.84], { rnd: rnd, jit: 0.06, fn: function (c) { const t = Math.abs(c.x * 0.6 + c.z * 0.9) % 0.5; return t < 0.05 ? [0.5, 0.48, 0.52] : (t > 0.46 ? [0.7, 0.66, 0.6] : null); } }));
+          const rub = function (r, h, tipH, lowH, x, y, z, rx, ry, rz, c) {
+            const body = new THREE.CylinderGeometry(r, r, h, 6, 1, true).translate(0, h / 2, 0), up = new THREE.CylinderGeometry(0.0001, r, tipH, 6, 1, true).translate(0, h + tipH / 2, 0), low = new THREE.CylinderGeometry(0.0001, r, lowH, 6, 1, true).rotateX(PI).translate(0, -lowH / 2, 0);
+            [body, up, low].forEach(function (g) { P.push(paint(put(g, x, y, z, rx, ry, rz), c, { rnd: rnd, gloss: 2.8, alt: 0.18, fn: function (cc, n, i) { return (i % 5 === 0) ? [1, 0.4, 0.45] : ((i % 4 === 1) ? [0.62, 0.03, 0.12] : null); } })); });
+          };
+          rub(0.55, 0.95, 0.55, 0.45, 0, -0.1, 0, 0.35, 0.3, -0.45, [0.92, 0.1, 0.2]);
+          rub(0.3, 0.5, 0.3, 0.25, 0.85, -0.45, 0.3, -0.5, 0.5, 0.6, [0.8, 0.05, 0.16]);
+          rub(0.16, 0.25, 0.16, 0.12, -0.75, -0.55, 0.6, 0.6, 1, -0.6, [0.88, 0.08, 0.18]);
+          for (let i = 0; i < 5; i++) P.push(paint(put(lump(0, 0.1, f, 2, 1, 1, 1, true), -0.7 + i * 0.3, -0.52, 0.75 - i * 0.12, i, i, 0, 0.1), i % 2 ? [0.85, 0.1, 0.2] : [0.95, 0.35, 0.4], { rnd: rnd, gloss: 2.4 }));
+          for (let i = 0; i < 6; i++) { const d = new V3(rnd() - 0.5, rnd() * 0.4, rnd() - 0.5).normalize(); P.push(paint(put(flake(0.05, 0.015), d.x * 0.95 + 0.1, -0.55 + d.y * 0.1, d.z * 0.7, rnd(), rnd(), rnd()), [0.95, 0.8, 0.35], { rnd: rnd, gloss: 2.5, grain: 0 })); }
         });
-        /* 11 EMERALD: three flat-topped green columns with a stepped cut top, striped along their length, rooted in dark shale */
+        /* 11 EMERALD: five flat-topped green columns with a stepped cut top, striped along their length, rooted in dark shale with small crystals */
         mk(11, 1212, function (rnd, P, f) {
-          P.push(paint(put(lump(1, 0.22, f, 2.2, 1, 1, 1), 0, -0.9, 0, 0, 0.9, 0, 0.95, 0.35, 0.8), [0.2, 0.26, 0.24], { rnd: rnd, jit: 0.1 }));
+          P.push(paint(put(lump(2, 0.22, f, 2.2, 1, 1, 1), 0, -0.9, 0, 0, 0.9, 0, 0.95, 0.35, 0.8), [0.2, 0.26, 0.24], { rnd: rnd, jit: 0.1 }));
           const col = function (r, h, x, z, rx, rz) {
             const body = new THREE.CylinderGeometry(r, r * 1.02, h, 6, 1, true).translate(0, h / 2, 0), bev = new THREE.CylinderGeometry(r * 0.72, r, r * 0.34, 6, 1, true).translate(0, h + r * 0.17, 0), top = new THREE.CylinderGeometry(r * 0.5, r * 0.72, r * 0.2, 6, 1, false).translate(0, h + r * 0.44, 0);
-            [body, bev, top].forEach(function (g, k) { P.push(paint(put(g, x, -0.7, z, rx, 0.4, rz), [0.1, 0.85, 0.35], { rnd: rnd, gloss: 1.8, alt: k ? 0.1 : 0.0, fn: function (c, n, i) { if (k === 0) return (Math.floor((c.y) * 9) & 1) ? [0.06, 0.62, 0.25] : [0.2, 0.95, 0.5]; return k === 1 ? [0.55, 1, 0.7] : [0.8, 1, 0.9]; } })); });
+            [body, bev, top].forEach(function (g, k) { P.push(paint(put(g, x, -0.7, z, rx, 0.4, rz), [0.1, 0.85, 0.35], { rnd: rnd, gloss: 2, alt: k ? 0.1 : 0.0, fn: function (c, n, i) { if (k === 0) { const b = Math.floor(c.y * 9); if (i % 11 === 0) return [0.04, 0.35, 0.15]; return (b & 1) ? [0.06, 0.62, 0.25] : [0.2, 0.95, 0.5]; } return k === 1 ? [0.55, 1, 0.7] : [0.8, 1, 0.9]; } })); });
           };
-          col(0.46, 1.6, -0.12, 0, 0.04, -0.05); col(0.32, 0.95, 0.7, 0.2, 0.1, 0.22); col(0.2, 0.55, -0.6, -0.4, -0.3, -0.15);
+          col(0.46, 1.6, -0.12, 0, 0.04, -0.05); col(0.32, 0.95, 0.7, 0.2, 0.1, 0.22); col(0.2, 0.55, -0.6, -0.4, -0.3, -0.15); col(0.24, 0.7, 0.3, -0.6, -0.25, 0.1); col(0.14, 0.35, -0.55, 0.45, 0.3, -0.2);
+          for (let i = 0; i < 5; i++) { const a = rnd() * 6.28; crystal(6, 0.07, 0.07, 0.1, 0.08, 0.01, rnd).forEach(function (g) { P.push(paint(aim(g, new V3(0, 1, 0), Math.cos(a) * 0.85, -0.78, Math.sin(a) * 0.7), [0.2, 0.9, 0.5], { rnd: rnd, gloss: 2, ao: 0 })); }); }
         });
-        /* 12 EXOTIC: a pink star with crystal horns that fade to cyan, circled by a ring and a few loose shards */
+        /* 12 EXOTIC: a pink star with twisted crystal horns that fade to cyan, circled by a ring and loose shards */
         mk(12, 1313, function (rnd, P, f) {
           P.push(paint(put(lump(1, 0.08, f, 2, 1, 1, 1), 0, 0, 0, 0, 0, 0, 0.62), [1, 0.25, 0.85], { rnd: rnd, gloss: 1.8, jit: 0.05, fn: function (c, n, i) { return (i % 4 === 0) ? [0.7, 0.2, 1] : null; } }));
-          fib(10, -1, 1).forEach(function (d, i) {
-            const len = i % 3 === 0 ? 0.95 : 0.7, g = new THREE.CylinderGeometry(0.01, 0.17, len, 5, 1, true).translate(0, len / 2, 0);
-            P.push(paint(aim(g, d, d.x * 0.45, d.y * 0.45, d.z * 0.45), [1, 0.3, 0.9], { rnd: rnd, gloss: 2.4, alt: 0.1, fn: function (c) { const t = Math.max(0, Math.min(1, (c.length() - 0.4) / 0.9)); return mix([1, 0.25, 0.85], [0.45, 1, 1], t); } }));
+          fib(9, -1, 1).forEach(function (d, i) {
+            const len = i % 3 === 0 ? 1.0 : 0.72, r0 = 0.17, tw = (i % 2 ? 1 : -1) * 2.2;
+            const g = taper(5, 4, function (t) { const ph = tw * t, N = new V3(Math.cos(ph), 0, Math.sin(ph)), B = new V3(-Math.sin(ph), 0, Math.cos(ph)); return { c: new V3(0, t * len, 0), T: YV, N: N, B: B, r: r0 * (1 - t) + 0.012 }; });
+            P.push(paint(outward(aim(g, d, d.x * 0.45, d.y * 0.45, d.z * 0.45)), [1, 0.3, 0.9], { rnd: rnd, gloss: 2.6, alt: 0.12, fn: function (c) { const t = clamp01((c.length() - 0.4) / 0.9); return mix([1, 0.25, 0.85], [0.45, 1, 1], t); } }));
           });
           P.push(paint(put(new THREE.TorusGeometry(1.0, 0.04, 3, 12), 0, 0, 0, 1.2, 0.3, 0), [0.4, 0.95, 1], { rnd: rnd, gloss: 1.5 }));
-          for (let i = 0; i < 5; i++) { const a = i / 5 * PI * 2, g = put(new THREE.OctahedronGeometry(1, 0), 0, 0, 0, 0, 0, 0, 0.09, 0.15, 0.09); put(g, Math.cos(a), 0, Math.sin(a), 0, a, 0); g.applyMatrix4(new M4().makeRotationX(1.2)); P.push(paint(g, [1, 0.85, 1], { rnd: rnd, gloss: 2 })); }
+          P.push(paint(put(new THREE.TorusGeometry(1.2, 0.025, 3, 12), 0, 0, 0, 0.5, 0.2, 0.8), [1, 0.6, 1], { rnd: rnd, gloss: 1.5 }));
+          for (let i = 0; i < 6; i++) { const a = i / 6 * PI * 2, g = put(new THREE.OctahedronGeometry(1, 0), 0, 0, 0, 0, 0, 0, 0.09, 0.15, 0.09); put(g, Math.cos(a) * 1.0, 0, Math.sin(a) * 1.0, 0, a, 0); g.applyMatrix4(new M4().makeRotationX(1.2)); P.push(paint(g, i % 2 ? [1, 0.85, 1] : [0.6, 1, 1], { rnd: rnd, gloss: 2, grain: 0 })); }
+          for (let i = 0; i < 3; i++) { const a = i * 2.1 + 0.5, g = put(new THREE.OctahedronGeometry(1, 0), 0, 0, 0, 0, 0, 0, 0.06, 0.1, 0.06); put(g, Math.cos(a) * 1.2, 0, Math.sin(a) * 1.2, 0, a, 0); g.applyMatrix4(new M4().makeRotationX(0.5).multiply(new M4().makeRotationZ(0.8))); P.push(paint(g, [1, 0.7, 1], { rnd: rnd, gloss: 2, grain: 0 })); }
         });
-        /* 13 MONSTER FOSSIL: a curved fang and a small one, a vertebra and a rib, all in cream bone, half in a dark slab of rock */
+        /* 13 MONSTER FOSSIL: a big curved fang with growth rings and cracks, a small fang, an ammonite shell with its ribs, and a rib bone, all in cream bone half buried in a dark slab */
         mk(13, 1414, function (rnd, P, f) {
           const bone = [0.92, 0.86, 0.68], crack = [0.35, 0.26, 0.15], n2 = noise(rnd, 3);
-          P.push(paint(put(lump(1, 0.12, f, 2, 1, 1, 1), 0, -0.62, 0, 0, 0.2, 0, 1.05, 0.34, 0.85), [0.42, 0.34, 0.26], { rnd: rnd, jit: 0.1, fn: function (c) { return n2(c.x * 2, c.y * 2, c.z * 2) > 0.5 ? [0.3, 0.24, 0.19] : null; } }));
+          P.push(paint(put(lump(2, 0.12, f, 2, 1, 1, 1), 0, -0.62, 0, 0, 0.2, 0, 1.05, 0.34, 0.85), [0.42, 0.34, 0.26], { rnd: rnd, jit: 0.1, fn: function (c) { return n2(c.x * 2, c.y * 2, c.z * 2) > 0.5 ? [0.3, 0.24, 0.19] : null; } }));
           const fang = function (R, sweep, r0, x, z, ry, tilt, rings, sides) {
             const g = taper(sides, rings, function (t) { const a = sweep * t, c = new V3(R * (1 - Math.cos(a)), R * Math.sin(a), 0), T = new V3(Math.sin(a), Math.cos(a), 0), N = new V3(Math.cos(a), -Math.sin(a), 0); return { c: c, T: T, N: N, B: new V3(0, 0, 1), r: r0 * Math.pow(1 - t, 0.85) + 0.012 }; });
-            P.push(paint(outward(put(g, x, -0.55, z, tilt, ry, 0)), bone, { rnd: rnd, gloss: 1, alt: 0.05, jit: 0.04, fn: function (c) { if (Math.floor(c.y * 7 + c.x * 2) % 3 === 0) return [0.8, 0.72, 0.52]; return n2(c.x * 4, c.y * 4, c.z * 4) > 0.55 ? crack : null; } }));
+            P.push(paint(outward(put(g, x, -0.55, z, tilt, ry, 0)), bone, { rnd: rnd, gloss: 1, alt: 0.05, jit: 0.04, fn: function (c) { if (Math.floor(c.y * 8 + c.x * 2) % 3 === 0) return [0.8, 0.72, 0.52]; return n2(c.x * 4, c.y * 4, c.z * 4) > 0.55 ? crack : null; } }));
           };
-          fang(1.4, 1.15, 0.34, -0.45, 0, 0.3, 0.12, 6, 6); fang(0.9, 1.0, 0.2, 0.5, 0.35, 2.2, -0.1, 4, 6);
-          P.push(paint(put(new THREE.TorusGeometry(0.27, 0.13, 4, 8), 0.55, -0.42, -0.4, 1.4, 0.3, 0), bone, { rnd: rnd, gloss: 0.8, jit: 0.04 }));
-          P.push(paint(put(new THREE.CylinderGeometry(0.1, 0.12, 0.7, 5, 1, false), -0.7, -0.4, 0.45, 1.5, 0.7, 0.2), [0.85, 0.78, 0.6], { rnd: rnd, gloss: 0.5 }));
+          fang(1.4, 1.15, 0.34, -0.55, -0.1, 0.3, 0.12, 7, 7); fang(0.7, 1.0, 0.16, 0.2, -0.55, 2.4, -0.1, 4, 6);
+          const spi = taper(5, 20, function (t) { const th = (1 - t) * 3.3 * PI, rho = 0.55 * Math.exp(-0.3 * th), c = new V3(rho * Math.cos(th), 0, rho * Math.sin(th)), T = new V3(-Math.sin(th), 0, Math.cos(th)), N = new V3(Math.cos(th), 0, Math.sin(th)); return { c: c, T: T, N: N, B: YV, r: 0.03 + 0.17 * Math.pow(1 - t, 0.9) * (1 - t * 0.2) }; });
+          P.push(paint(outward(put(spi, 0.5, -0.32, 0.25, 0.35, 0.4, 0.1, 1.0)), bone, { rnd: rnd, gloss: 1.2, alt: 0.12, jit: 0.04, fn: function (c, n, i) { return (i % 3 === 0) ? [0.76, 0.68, 0.48] : (n2(c.x * 4, c.y * 4, c.z * 4) > 0.6 ? crack : null); } }));
+          P.push(paint(put(new THREE.CylinderGeometry(0.1, 0.12, 0.7, 5, 1, false), -0.72, -0.4, 0.5, 1.5, 0.7, 0.2), [0.85, 0.78, 0.6], { rnd: rnd, gloss: 0.5 }));
+          P.push(paint(put(new THREE.CylinderGeometry(0.14, 0.14, 0.2, 7, 1, false), -0.3, -0.42, 0.75, 1.5, 0, 0.3), bone, { rnd: rnd, gloss: 0.8 }));
         });
-        /* 14 RADIOACTIVE: a cracked dark rock with glowing lime crystals bursting out of it, a pool of ooze, and loose glowing bits */
+        /* 14 RADIOACTIVE: a cracked dark rock with glowing lime veins and crystals bursting out of it, a pool of ooze with bubbles, and loose glowing bits */
         mk(14, 1515, function (rnd, P, f) {
           const n2 = noise(rnd, 3);
-          P.push(paint(put(lump(1, 0.28, f, 2.2, 1, 1, 1), 0, 0, 0, 0, 0.3, 0, 0.78, 0.72, 0.78), [0.2, 0.22, 0.2], { rnd: rnd, jit: 0.1, fn: function (c) { const v = n2(c.x * 2.5, c.y * 2.5, c.z * 2.5); return Math.abs(v) < 0.07 ? [0.55, 1, 0.12] : null; } }));
+          P.push(paint(put(lump(2, 0.28, f, 2.2, 1, 1, 1), 0, 0, 0, 0, 0.3, 0, 0.78, 0.72, 0.78), [0.2, 0.22, 0.2], { rnd: rnd, jit: 0.1, fn: function (c) { const v = n2(c.x * 2.5, c.y * 2.5, c.z * 2.5); return Math.abs(v) < 0.07 ? [0.55, 1, 0.12] : (Math.abs(v - 0.4) < 0.04 ? [0.4, 0.8, 0.15] : null); } }));
           P.push(paint(put(lump(1, 0.14, f, 2, 1, 1, 1, true), 0.05, -0.68, 0, 0, 0, 0, 0.95, 0.1, 0.9), [0.4, 0.92, 0.12], { rnd: rnd, jit: 0.08 }));
-          fib(6, -0.25, 1).forEach(function (d) {
+          fib(7, -0.25, 1).forEach(function (d) {
             const len = 0.55 + rnd() * 0.45, r = 0.15 + rnd() * 0.07, parts = crystal(6, r, r, len * 0.55, len * 0.45, 0.01, rnd);
-            parts.forEach(function (g) { P.push(paint(aim(g, d, d.x * 0.35, d.y * 0.3, d.z * 0.35), [0.55, 1, 0.1], { rnd: rnd, gloss: 1.5, alt: 0.12, fn: function (c) { const t = Math.max(0, Math.min(1, c.length() / 1.3)); return mix([0.4, 0.9, 0.08], [0.9, 1, 0.45], t); } })); });
+            parts.forEach(function (g) { P.push(paint(aim(g, d, d.x * 0.35, d.y * 0.3, d.z * 0.35), [0.55, 1, 0.1], { rnd: rnd, gloss: 1.6, alt: 0.12, fn: function (c) { const t = clamp01(c.length() / 1.3); return mix([0.4, 0.9, 0.08], [0.9, 1, 0.45], t); } })); });
           });
-          for (let i = 0; i < 4; i++) { const a = i / 4 * PI * 2 + 0.5; P.push(paint(put(new THREE.OctahedronGeometry(1, 0), Math.cos(a) * 1.15, 0.2 + (i % 2) * 0.5 - 0.2, Math.sin(a) * 1.15, i, a, 0, 0.11, 0.16, 0.11), [0.8, 1, 0.3], { rnd: rnd, gloss: 1.5 })); }
+          for (let i = 0; i < 4; i++) { const a = i / 4 * PI * 2 + 0.5; P.push(paint(put(new THREE.OctahedronGeometry(1, 0), Math.cos(a) * 1.15, 0.2 + (i % 2) * 0.5 - 0.2, Math.sin(a) * 1.15, i, a, 0, 0.11, 0.16, 0.11), [0.8, 1, 0.3], { rnd: rnd, gloss: 1.5, grain: 0 })); }
+          [[0.65, -0.52, 0.55, 0.13], [-0.75, -0.55, 0.3, 0.1], [0.2, -0.5, -0.8, 0.12], [-0.4, -0.6, -0.65, 0.08]].forEach(function (b) { P.push(paint(put(new THREE.IcosahedronGeometry(1, 0), b[0], b[1], b[2], 0, 0, 0, b[3]), [0.7, 1, 0.35], { rnd: rnd, gloss: 2, grain: 0, ao: 0 })); });
         });
         return out;
       }
 
-      const ORE_SIZE = [0.088, 0.098, 0.09, 0.09, 0.09, 0.082, 0.09, 0.09, 0.095, 0.1, 0.095, 0.1, 0.105, 0.105, 0.1], oreR = [];        // (how big each one is: its radius in metres)
+      const ORE_SIZE = [0.09, 0.1, 0.092, 0.092, 0.092, 0.085, 0.095, 0.092, 0.1, 0.105, 0.098, 0.105, 0.11, 0.11, 0.105], oreR = [];        // (how big each one is: its radius in metres)
       const oreGeo = buildOreGeos(THREE, ORE_SIZE);
       oreGeo.forEach(function (g, i) { g.computeBoundingSphere(); oreR[i] = Math.max(0.05, g.boundingSphere.radius * 0.8); });       // (how far its middle stays above the floor)
       const ores = [];                                                                           // { m, t, v, rest, still, age, held: slot or -1 }
