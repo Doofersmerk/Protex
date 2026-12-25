@@ -222,6 +222,8 @@ function isAdmin(p) {
 // v237: a gift of Mines cash for the verified Tobxz (the name AND the device that owns it, the same check as the admin menu): the game adds it once per device (it remembers the id)
 const GIFTS = { tobxz: { id: 'tobxz-99k', cash: 99000 } };
 function giftFor(p) { const g = GIFTS[String((p && (p.real || p.name)) || '').toLowerCase()]; return g && isAdmin(p) ? { id: g.id, cash: g.cash } : null; }
+// v238: Sen, the monster that only Tobxz can play: told to the client in `joined` for the verified Tobxz (name + the device that owns it), nobody else (not the other moderators either)
+function senFor(p) { return isAdmin(p) && String((p && (p.real || p.name)) || '').toLowerCase() === 'tobxz'; }
 function bowlWanted(p) { return !!(p && p.bowl === true && isAdmin(p)); }
 function hasBowl(p) { return bowlWanted(p) && !p.disguised; }
 // the MODERATOR title (a picture above the name of a moderator, i.e. an admin, in the other players' view): same rules as the bowl.
@@ -277,7 +279,7 @@ function addPlayer(room, conn, name, dev) {
 function welcome(p) {
   const adm = isAdmin(p);
   if (adm && !ADMIN_DEVS.length) console.log('ADMIN online:', p.real, 'device', p.dev, '(set ADMIN_DEVS to this to pin the admin menu to this device)');
-  p.conn.send({ t: 'joined', id: p.id, token: p.token, name: p.name, code: p.room.code, color: p.color, slot: p.slot, admin: adm || undefined, gift: (adm && giftFor(p)) || undefined, dis: p.disguised || undefined, real: p.disguised ? p.real : undefined, bowl: bowlWanted(p) || undefined, title: titleWanted(p) || undefined });
+  p.conn.send({ t: 'joined', id: p.id, token: p.token, name: p.name, code: p.room.code, color: p.color, slot: p.slot, admin: adm || undefined, gift: (adm && giftFor(p)) || undefined, sen: (adm && senFor(p)) || undefined, dis: p.disguised || undefined, real: p.disguised ? p.real : undefined, bowl: bowlWanted(p) || undefined, title: titleWanted(p) || undefined });
   if (p.frozen) p.conn.send({ t: 'freeze', on: true });
   p.conn.send(roomInfo(p.room));
   // everyone's last known state, so a newcomer sees the others at once
