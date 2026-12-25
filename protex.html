@@ -8841,7 +8841,7 @@ window.PX_EARLY = (function () {
 
   // the monster's grey chest patch, and the switch between the fox look and the monster look (own body, arms, paws and the head others see)
   function applyLocalForm() {
-    try { SenDark.reset(); } catch (e) { /* (not made yet while the game starts) */ }
+    try { SenDark.reset(); SenFly.reset(); } catch (e) { /* (not made yet while the game starts) */ }
     if (Mon.mon) {
       shirtMat.color.setHex(0x0c0c0f); shirtMat.emissive.setHex(0x060608);
       hands.forEach(function (h) { h.mat.color.setHex(0x09090b); h.mat.emissive.setHex(0x040405); });
@@ -20150,34 +20150,121 @@ function makeVote(env) {
     if (Math.abs(Mon.target - Mon.k) < 0.002) Mon.k = Mon.target;
     reach = CONFIG.reach * Mon.k * armM();
   }
-  // ---- SEN'S ABILITY (v239, timing v242): hold the ability button for 1 second and he starts to turn into Darkness; the change then takes 2 seconds and finishes by itself (you can let go). The look is SenLook.dark (a progress p from 0 to 1: 2 s up, 1.5 s back down); this is the button, the timers and the (switched off) lock on your feet ----
+  // ---- SEN'S FLIGHT (v246): a quick CLICK on the ability button (Y) starts flying and another click lands. Left stick = fly toward where you look, right grip = up, left grip = down, nothing pressed = you hover. It works as Sen and as Darkness. (Holding the button for 1 second is still the change into Darkness and back, see SenDark.) Walls, floors and ceilings still stop your body, because the same body spheres run after the flight step.
+  const SenFly = (function () {
+    const SPEED = 10, VSPEED = 6;                                                                // metres per second sideways and up or down: pretty fast (walking is about 3 to 7)
+    const ACCEL = 6, BRAKE = 10;                                                                 // how quickly the speed follows the stick (per second), and how quickly it stops when you let go: the hover is there in about a third of a second
+    const BOB_A = 0.015, BOB_W = 2.1;                                                            // the hover: a slow float of 1.5 cm up and down, so you can feel you are not frozen
+    const DEAD = 0.15;                                                                           // thumbstick dead zone
+    const TOP_Y = 150, EDGE = 650;                                                               // the highest the rig may go, and how far from the middle of the world (the server refuses anything beyond 700)
+    let on = false, ft = 0, ended = false, lfx = 0, lfz = -1;
+    const fq = new THREE.Quaternion(), fv = new THREE.Vector3(), fw = { x: 0, z: -1 };
+    const inp = { mx: 0, mz: 0, up: 0 };
+    function can() { return Mon.mon && Monsters.isSen() && !Hold.active && !Rag.state && !Possess.active() && !ShyWind.active() && !Elevator.carrying; }
+    function end() { if (on) { on = false; ended = true; } }
+    function holding(i) { return !!((Grab.holding() && Grab.hand() === i) || Carry.has(i)); }   // a grip that is holding someone (or a torn-off piece) is not a height button
+    function clamp(p, v) {
+      if (p.y > TOP_Y) { p.y = TOP_Y; if (v.y > 0) v.y = 0; }
+      if (p.x > EDGE) { p.x = EDGE; if (v.x > 0) v.x = 0; } else if (p.x < -EDGE) { p.x = -EDGE; if (v.x < 0) v.x = 0; }
+      if (p.z > EDGE) { p.z = EDGE; if (v.z > 0) v.z = 0; } else if (p.z < -EDGE) { p.z = -EDGE; if (v.z < 0) v.z = 0; }
+    }
+    return {
+      SPEED: SPEED, VSPEED: VSPEED,
+      on: function () { return on; },
+      can: can,
+      time: function () { return ft; },
+      toggle: function (hand) {
+        if (on) { end(); Elevator.buzz(hand); }
+        else if (can()) { on = true; ft = 0; ended = false; Elevator.buzz(hand); }
+        return on;
+      },
+      reset: end,
+      tick: function (dt) { if (!on) return; if (!can() || Admin.isFrozen()) { end(); return; } ft += Math.min(dt, 0.1); },
+      justEnded: function () { const e = ended; ended = false; return e; },                      // (true once after the flight stopped: the caller takes most of the sideways speed off and any upward speed)
+      // the left stick and both grips of the headset: { mx: right, mz: forward, up: -1..1 }
+      vrInput: function () {
+        inp.mx = 0; inp.mz = 0; inp.up = 0;
+        for (let i = 0; i < hands.length; i++) {
+          const h = hands[i], gp = h.src && h.src.gamepad;
+          if (!gp) continue;
+          const b = gp.buttons && gp.buttons[1], sq = !!(b && (b.pressed || (b.value || 0) > 0.5));
+          if (h.side === 'left') {
+            const ax = gp.axes || [], x = ax.length >= 4 ? (ax[2] || 0) : (ax[0] || 0), y = ax.length >= 4 ? (ax[3] || 0) : (ax[1] || 0);
+            const m = Math.hypot(x, y);
+            if (m > DEAD) { const s = Math.min(1, (m - DEAD) / (1 - DEAD)) / m; inp.mx = x * s; inp.mz = -y * s; }
+            if (sq && !holding(i)) inp.up -= 1;
+          } else if (h.side === 'right') { if (sq && !holding(i)) inp.up += 1; }
+        }
+        return inp;
+      },
+      // where you look, flattened to the ground (looking almost straight up or down keeps the last direction)
+      vrForward: function (out) {
+        const cam = renderer.xr.getCamera(camera);
+        fq.setFromRotationMatrix(cam.matrix);
+        fv.set(0, 0, -1).applyQuaternion(fq);
+        const l = Math.hypot(fv.x, fv.z);
+        if (l > 0.15) { lfx = fv.x / l; lfz = fv.z / l; }
+        out.x = lfx; out.z = lfz;
+        return out;
+      },
+      // v: the velocity (changed in place): it follows the stick, and with nothing pressed it stops and floats. mx right, mz forward, up -1..1, (fx, fz) the forward direction on the ground
+      velocity: function (v, dt, mx, mz, up, fx, fz) {
+        let tx = fx * mz - fz * mx, tz = fz * mz + fx * mx;
+        const l = Math.hypot(tx, tz);
+        if (l > 1) { tx /= l; tz /= l; }
+        tx *= SPEED; tz *= SPEED;
+        const ih = l < 0.001, iv = Math.abs(up) < 0.001;
+        const ty = iv ? Math.cos(ft * BOB_W) * BOB_A * BOB_W : up * VSPEED;
+        const kh = 1 - Math.exp(-(ih ? BRAKE : ACCEL) * dt), kv = 1 - Math.exp(-(iv ? BRAKE : ACCEL) * dt);
+        v.x += (tx - v.x) * kh; v.z += (tz - v.z) * kh; v.y += (ty - v.y) * kv;
+        return v;
+      },
+      // the headset step: the speed follows the stick and grips and the rig moves (the body spheres of stepVR then keep you out of the scenery)
+      vrMove: function (dt) {
+        const i = this.vrInput(), f = this.vrForward(fw);
+        this.velocity(vel, dt, i.mx, i.mz, i.up, f.x, f.z);
+        rig.position.addScaledVector(vel, dt);
+        clamp(rig.position, vel);
+      },
+      clamp: clamp
+    };
+  })();
+  // ---- SEN'S ABILITY (v239, timing v242): hold the ability button for 1 second and he starts to turn into Darkness; the change then takes 2 seconds and finishes by itself (you can let go). The look is SenLook.dark (a progress p from 0 to 1: 2 s up, 1.5 s back down); this is the button, the timers and the (switched off) lock on your feet ---- (v246: a quick click on the button is the flight, see SenFly; the 1 s hold stays the change, and turning back is the same 1 s hold now)
   const SenDark = (function () {
     const DUR = 75, COOL = 5;                                                                    // seconds as Darkness (press the button again to turn back sooner), and seconds of rest before the next one (v243: it was 30 and 20)
+    const CLICK = 0.4;                                                                           // (v246) a press that comes up before this many seconds is a click: it starts or ends the flight (SenFly); between this and HOLD nothing happens
     const HOLD = 1;                                                                              // (v242) seconds the button has to be held before the change starts
     const LOCK = false;                                                                          // (v240) true = you stand still while the change runs (v239 did that, and it felt like a freeze); false = you keep walking and swinging
-    let o = null, state = 0, left = 0, cool = 0, held = false, arm = 0;                         // state: 0 nothing (arm > 0: the button has been held that many seconds so far), 1 the change runs by itself, 2 it is the Darkness
+    let o = null, state = 0, left = 0, cool = 0, held = false, arm = 0, pt = 0, pl = false;   // pt: seconds this press has been held; pl: this press has already acted (or can no longer be a click)                         // state: 0 nothing (arm > 0: the button has been held that many seconds so far), 1 the change runs by itself, 2 it is the Darkness
     function own() { return o || (o = SenLook.dark.owner({ frame: bodyG, head: senHeadG, layer: HEAD_LAYER, roots: function () { return [senBodyG, senHeadG, neckM, hands[0].arm, hands[1].arm, hands[0].mesh.userData.senHand, hands[1].mesh.userData.senHand]; } })); }
     function can() { return Mon.mon && Monsters.isSen() && !Hold.active && !Rag.state && !Possess.active() && !ShyWind.active(); }
-    function reset() { state = 0; left = 0; held = false; arm = 0; if (o) SenLook.dark.end(o); }
+    function reset() { state = 0; left = 0; held = false; arm = 0; pt = 0; pl = false; if (o) SenLook.dark.end(o); }
     return {
       tick: function (dt, yDown, yHand) {
-        if (!Mon.mon || !Monsters.isSen()) { if (state || arm || (o && (o.act || o.p > 0))) reset(); held = yDown; return; }
-        if (!can()) { if (state === 2) cool = COOL; state = 0; left = 0; arm = 0; }
+        if (!Mon.mon || !Monsters.isSen()) { if (state || arm || pt || (o && (o.act || o.p > 0))) reset(); held = yDown; return; }
+        const fall = !yDown && held;                                                               // the button has just come up
+        if (yDown && !held) { pt = 0; pl = false; }                                                // a fresh press
+        if (yDown) pt += dt;
+        if (!can()) { if (state === 2) cool = COOL; state = 0; left = 0; arm = 0; pl = true; }
         else if (state === 0) {
-          if (!yDown || cool > 0) arm = 0;                                                         // (let go before the second is up: nothing happened, no rest)
-          else if (arm > 0) arm += dt;                                                             // (a fresh press began the count; it goes on while the button is held)
-          else if (!held) { arm = dt; Elevator.buzz(yHand); }                                      // a fresh press: the count begins, a short buzz says it was seen
-          if (arm >= HOLD) { arm = 0; state = 1; Elevator.buzz(yHand); }                           // held for a second: the change starts and runs by itself
+          arm = (yDown && !pl && cool <= 0) ? pt : 0;                                              // (the count for the change: let go before the second is up and nothing happens, no rest)
+          if (arm >= HOLD) { arm = 0; pl = true; state = 1; Elevator.buzz(yHand); }                // held for a second: the change starts and runs by itself
         }
         else if (state === 1) { if (o && o.p >= 1) { state = 2; left = DUR; Elevator.buzz(yHand); } }
-        else { left -= dt; if ((yDown && !held) || left <= 0) { state = 0; cool = COOL; Elevator.buzz(yHand); } }
+        else {
+          left -= dt;
+          arm = (yDown && !pl) ? pt : 0;                                                           // (turning back is the same 1 s hold; a button still held from the change does not count)
+          if (arm >= HOLD || left <= 0) { state = 0; cool = COOL; arm = 0; pl = true; Elevator.buzz(yHand); }
+        }
+        if (yDown && pt >= HOLD) pl = true;                                                        // a long hold has had its say: it is never a click
+        if (fall && pt < CLICK && !pl) SenFly.toggle(yHand);                                       // (v246) a quick click: take off, or land
         held = yDown;
         if (state === 0 && cool > 0 && (!o || o.p <= 0)) cool = Math.max(0, cool - dt);
         if (state || (o && (o.act || o.p > 0))) SenLook.dark.step(own(), dt, state > 0);
       },
       reset: reset,
       charging: function () { return state === 1; },                                           // the change is running (it started after the 1 s hold and does not need the button any more)
-      arming: function () { return state === 0 && arm > 0; },                                  // the button is being held and the second is not up yet
+      arming: function () { return state === 0 && arm >= CLICK; },                                  // the button is being held and the second is not up yet
       armed: function () { return arm; },
       locks: function () { return LOCK && state === 1; },                                      // ... and your feet are held (only if LOCK is on)
       active: function () { return state > 0; },
@@ -20189,16 +20276,20 @@ function makeVote(env) {
       owner: own,
       hud: function () {
         if (state === 1) return ['DARKNESS ' + Math.round((o ? o.p : 0) * 100) + '%', o ? o.p : 0];
-        if (state === 2) return ['DARKNESS ' + Math.max(0, left).toFixed(1) + 's', Math.max(0, left) / DUR];
-        if (arm > 0) return ['DARKNESS HOLD ' + Math.round(Math.min(1, arm / HOLD) * 100) + '%', Math.min(1, arm / HOLD)];
+        if (state === 2) {
+          if (arm >= CLICK) return ['DARKNESS BACK ' + Math.round(Math.min(1, arm / HOLD) * 100) + '%', Math.min(1, arm / HOLD)];
+          return ['DARKNESS ' + Math.max(0, left).toFixed(1) + 's', Math.max(0, left) / DUR];
+        }
+        if (arm >= CLICK) return ['DARKNESS HOLD ' + Math.round(Math.min(1, arm / HOLD) * 100) + '%', Math.min(1, arm / HOLD)];
         if (cool > 0) return ['DARKNESS RECHARGING ' + Math.ceil(cool) + 's', 1 - cool / COOL];
         return ['DARKNESS READY', 1];
       },
-      DUR: DUR, COOL: COOL, HOLD: HOLD
+      DUR: DUR, COOL: COOL, HOLD: HOLD, CLICK: CLICK
     };
   })();
   // Y (sprint ability): starts on a fresh press when it is ready, counts down, then the cooldown; also the heartbeat and the red frame. Shared by both modes.
   function abilityTick(dt, yDown, yHand) {
+    SenFly.tick(dt);
     SenDark.tick(dt, yDown, yHand);
     const stk = Mon.mon && Monsters.isStalker();                                                // the stalker has no rage: its ability is the phantom teleport
     if (stk && (rageT > 0 || rageCool > 0)) { rageT = 0; rageCool = 0; }
@@ -20337,6 +20428,9 @@ function makeVote(env) {
         setTouch(h, false); h.air = (h.air || 0) + dt;
       }
     }
+    const flyNow = SenFly.on() && !Hold.active && !Rag.state && !Admin.isFrozen();                  // (v246) Sen is flying
+    if (flyNow) n = 0;                                                                              // flying: the paws do not push off things
+    if (SenFly.justEnded()) { vel.x *= 0.4; vel.z *= 0.4; if (vel.y > 0) vel.y = 0; }               // (landing: most of the speed goes, you do not shoot off upward)
     if (Hold.active || Rag.state || ShyWind.active() || Admin.isFrozen() || SenDark.locks()) n = 0;   // restrained, knocked out, screaming its windup or frozen by an admin: no pushing off things
     if (n > 0) {
       disp.multiplyScalar(curSpeed() / n);   // the fox moves 20% further per push than the base speed (80% while the ability is on)
@@ -20350,6 +20444,8 @@ function makeVote(env) {
       vel.lerp(velEst, 0.6);
     } else if (Hold.active) {
       vel.set(0, 0, 0);   // restrained: held at the holder's paw (see Grab)
+    } else if (flyNow) {
+      SenFly.vrMove(dt);   // (v246) the left stick flies you where you look, the right grip lifts, the left grip lowers, nothing pressed = hover; no gravity
     } else {
       vel.y -= GRAV * gravMul * gravM() * dt;
       const drag = Math.exp(-0.12 * dt);
@@ -20446,7 +20542,7 @@ function makeVote(env) {
     let yaw = 0, pitch = 0, vy = 0, grounded = false, groundY = 0;   // groundY: where your feet last stood on something (a ledge is judged from there, so jumping does not stretch the limit)
     let locked = false, lockFailed = false, paused = false;
     let phase = 0, moveAmt = 0, stepIdx = -1;
-    const wv = new V3();                            // horizontal velocity
+    const flyV = new V3(), wv = new V3();                            // horizontal velocity
     const ext = new V3();                           // extra velocity from being thrown (it fades)
     let xTear = false;                              // X was pressed to tear off an arm (not to change form): it is ignored for the form until it is let go
     let gArm = false, gT = 0;                       // G was pressed: grab the fox you are aiming at (it keeps trying for a moment, so a slightly early press still works)
@@ -20657,21 +20753,29 @@ function makeVote(env) {
       let wx = -sy * fw + cy * sd, wz = -cy * fw - sy * sd;
       const wl = Math.hypot(wx, wz);
       if (wl > 1) { wx /= wl; wz /= wl; }
+      const fly = SenFly.on() && dis > 0;
+      if (SenFly.justEnded()) { wv.x *= 0.4; wv.z *= 0.4; if (vy > 0) vy = 0; }
+      if (fly) {                                                                       // (v246) flight: W A S D fly where you look, Space goes up, Shift goes down, nothing pressed = hover
+        flyV.set(wv.x, vy, wv.z);
+        SenFly.velocity(flyV, dt, sd, fw, ((K.Space || L.Space) ? 1 : 0) - ((K.ShiftLeft || K.ShiftRight) ? 1 : 0), -sy, -cy);
+        wv.x = flyV.x; wv.z = flyV.z; vy = flyV.y; ext.set(0, 0, 0);
+      }
       const top = (SenDark.locks() ? 0 : 1) * WALK * (abilityT > 0 && !Survivors.isCat() ? SPRINT_MUL : 1) * spdM() * (1 + (k - 1) * 0.4) * Rip.moveMul();   // the sprint ability is a big boost; the monster is a little quicker
-      if (grounded || wl > 0.01) {
+      if (!fly && (grounded || wl > 0.01)) {
         const a = Math.min(1, (grounded ? 12 : 3) * dt);
         wv.x += (wx * top - wv.x) * a; wv.z += (wz * top - wv.z) * a;
       }
       // jump, and climb a ledge: hold Space against something whose top is lower than about 1.9 body heights above where you last stood
-      if (dis && (K.Space || L.Space) && grounded && !SenDark.locks()) { vy = JUMP * Math.sqrt(k) * (rageT > 0 ? Math.sqrt(spdM()) : 1) * (Rip.canClimb() ? 1 : 0.8); grounded = false; }
-      if (K.Space && wl > 0.1 && Rip.canClimb()) {   // (climbing needs an arm)
+      if (!fly && dis && (K.Space || L.Space) && grounded && !SenDark.locks()) { vy = JUMP * Math.sqrt(k) * (rageT > 0 ? Math.sqrt(spdM()) : 1) * (Rip.canClimb() ? 1 : 0.8); grounded = false; }
+      if (!fly && K.Space && wl > 0.1 && Rip.canClimb()) {   // (climbing needs an arm)
         const px = rig.position.x + (wx / wl) * 0.34 * k, pz = rig.position.z + (wz / wl) * 0.34 * k;
         const ref = Math.min(groundY, rig.position.y);
         if (inSolid(px, rig.position.y + 0.15 * k, pz) && !inSolid(px, ref + 1.9 * k, pz)) vy = Math.max(vy, 3.0 * Math.sqrt(k));
       }
-      if (Elevator.carrying) vy = 0; else vy = Math.max(-30, vy - GRAV * gravMul * gravM() * dt);
+      if (fly) { /* flying: no gravity */ } else if (Elevator.carrying) vy = 0; else vy = Math.max(-30, vy - GRAV * gravMul * gravM() * dt);
       if (ext.x || ext.z) { const ef = Math.exp(-(grounded ? 6 : 0.25) * dt); ext.x *= ef; ext.z *= ef; if (Math.hypot(ext.x, ext.z) < 0.05) ext.set(0, 0, 0); }
       rig.position.x += (wv.x + ext.x) * dt; rig.position.z += (wv.z + ext.z) * dt; rig.position.y += vy * dt;
+      if (fly) { flyV.set(wv.x, vy, wv.z); SenFly.clamp(rig.position, flyV); wv.x = flyV.x; vy = flyV.y; wv.z = flyV.z; }
       // body: feet, chest and head keep you out of the scenery and standing on things
       const eye = Desk.eye * k;
       grounded = false;
@@ -20791,7 +20895,7 @@ function makeVote(env) {
       if (Possess.active()) { ab = 'BURST OUT OF ' + Possess.name().toUpperCase(); frac = 1; }
       else if (Mon.mon) {
         if (Grab.neckFrac() > 0.04) { const nf = Grab.neckFrac(); ab = 'NECK TWIST ' + Math.round(nf * 100) + '%'; frac = nf; }
-        else if (Monsters.isSen()) { const sd = SenDark.hud(); ab = sd[0]; frac = sd[1]; }
+        else if (Monsters.isSen()) { const sd = SenDark.hud(); ab = sd[0] + (SenFly.on() ? '  -  FLYING' : ''); frac = sd[1]; }
         else if (Monsters.isStalker()) { const pc = Phantom.cool(); if (pc > 0) { ab = 'PHANTOM TELEPORT ' + Math.ceil(pc) + 's'; frac = 1 - pc / Phantom.COOL; } else { ab = 'PHANTOM TELEPORT READY'; frac = 1; } }
         else if (Monsters.isSpider()) { const nc = NeckTilt.cool(); if (nc > 0) { ab = 'NECK SNAP RECHARGING ' + Math.ceil(nc) + 's'; frac = 1 - nc / NeckTilt.COOL; } else { ab = 'NECK SNAP READY'; frac = 1; } }
         else if (ShyWind.active()) { ab = 'SCREAMING ' + ShyWind.left().toFixed(1) + 's'; frac = ShyWind.prog(); }
@@ -20850,7 +20954,7 @@ function makeVote(env) {
     cvs.addEventListener('contextmenu', function (e) { if (Desk.on) e.preventDefault(); });
 
     /* ---- the keyboard ---- */
-    const GAME = { KeyG: 1, KeyC: 1, KeyR: 1, KeyW: 1, KeyA: 1, KeyS: 1, KeyD: 1, Space: 1, KeyQ: 1, KeyF: 1, KeyX: 1, KeyE: 1, KeyV: 1, KeyZ: 1, KeyT: 1, KeyP: 1, KeyB: 1, ArrowUp: 1, ArrowDown: 1, ArrowLeft: 1, ArrowRight: 1 };
+    const GAME = { ShiftLeft: 1, ShiftRight: 1, KeyG: 1, KeyC: 1, KeyR: 1, KeyW: 1, KeyA: 1, KeyS: 1, KeyD: 1, Space: 1, KeyQ: 1, KeyF: 1, KeyX: 1, KeyE: 1, KeyV: 1, KeyZ: 1, KeyT: 1, KeyP: 1, KeyB: 1, ArrowUp: 1, ArrowDown: 1, ArrowLeft: 1, ArrowRight: 1 };
     window.addEventListener('keydown', function (e) {
       if (!Desk.on) return;
       if (e.code === 'Escape' && Settings.isOpen()) { Settings.set(false, true); return; }
@@ -21809,7 +21913,7 @@ function makeVote(env) {
     (function walk(o) { let lit = false; o.traverse(function (q) { if (q.isLight) lit = true; }); if (!lit) LOBBYSIDE.push(o); else o.children.forEach(walk); })(g);
   });
   // test hook: only with ?debug in the address
-  try { if (/[?&]debug\b/.test(location.search)) window.__protex = { Facility: Facility, Mines: Mines, stepVR: stepVR, vel: vel, Wrist: typeof Wrist !== 'undefined' ? Wrist : null, Perm: Perm, setAb: function (a, b) { abilityT = a; abilityCool = b; }, Survivors: Survivors, Monsters: Monsters, SenLook: SenLook, SenDark: SenDark, Stalker: Stalker, Phantom: Phantom, MedkitBling: MedkitBling, StillPing: StillPing, Hunter: Hunter, Cosmetics: Cosmetics, CaneBling: CaneBling, Hall: Hall, HatBling: HatBling, Quests: Quests, Possess: Possess, Escape: Escape, Hold: Hold, AiMon: AiMon, hands: hands, stats: function () { return { flash: shyFlash, glow: abilityGlow, spd: spdM(), thr: thrM(), pun: punM(), arm: armM(), reach: reach, rageT: rageT, rageCool: rageCool, dur: rageDur(), speed: curSpeed(), grav: gravM(), rm: rageM(), cool: rageCoolT() }; }, ShySeen: ShySeen, ShyWind: ShyWind, Ambience: Ambience, ShyLook: ShyLook, shyHeadG: shyHeadG, shyBodyG: shyBodyG, SpiderLook: SpiderLook, NeckTilt: NeckTilt, spdHeadG: spdHeadG, spdBodyG: spdBodyG, applyLocalForm: applyLocalForm, abilityTick: abilityTick, Hunter: Hunter, Wendigo: Wendigo, wdgHeadG: wdgHeadG, wdgBodyG: wdgBodyG, LOBBYSIDE: LOBBYSIDE, HALLV: HALLV, HALLDOOR: HALLDOOR, makeVote: makeVote, Limp: Limp, Rage: { t: function () { return rageT; }, cool: function () { return rageCool; }, m: rageM, set: function (a, b) { rageT = a; rageCool = b; } }, renderer: renderer, FoxLook: FoxLook, MP: MP, hands: hands, rig: rig, bodyG: bodyG, camera: camera, scene: scene, THREE: THREE, headL: headL, Desk: Desk, DeskMode: DeskMode, Mon: Mon, Elevator: Elevator, Backrooms: Backrooms, overlay: abilityOverlay, Grab: Grab, Bots: Bots, Hold: Hold, Rag: Rag, Punch: Punch, Prefs: Prefs, Grade: Grade, fog: fog, Ambience: Ambience, Steps: Steps, Gore: Gore, Rip: Rip, Carry: Carry, Headlight: Headlight, Lamp: Lamp, synth: { thud: synthThud, thump: synthThump, shriek: synthShriek, gore: synthGore, scream: synthScream, glass: synthGlass }, VRMenu: VRMenu, Admin: Admin, FishBowl: FishBowl, ModTitle: ModTitle, pushOut: pushOut, Forest: Forest, headG: headG, Settings: Settings, LIFT: LIFT, BR_Y: BR_Y, BR_OX: BR_OX, Poolrooms: Poolrooms, goBR: function () { const E = Elevator; E.at = 'br'; E.dest = 'br'; E.state = 'idle'; E.ox = BR_OX; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'br' ? 1 : 0; rig.position.set(LIFT.back + 1.4 + BR_OX, 0, LIFT.z); vel.set(0, 0, 0); Backrooms.enter(); }, leaveBR: function () { const E = Elevator; Backrooms.leave(); E.at = 'lobby'; E.dest = 'lobby'; E.state = 'idle'; E.ox = 0; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'lobby' ? 1 : 0; rig.position.set(LIFT.back + 1.4, 0, LIFT.z); vel.set(0, 0, 0); }, solids: solids, ab: function () { return [abilityT, abilityCool]; } }; } catch (e) { /* ignore */ }
+  try { if (/[?&]debug\b/.test(location.search)) window.__protex = { Facility: Facility, Mines: Mines, stepVR: stepVR, vel: vel, Wrist: typeof Wrist !== 'undefined' ? Wrist : null, Perm: Perm, setAb: function (a, b) { abilityT = a; abilityCool = b; }, Survivors: Survivors, Monsters: Monsters, SenLook: SenLook, SenDark: SenDark, SenFly: SenFly, Stalker: Stalker, Phantom: Phantom, MedkitBling: MedkitBling, StillPing: StillPing, Hunter: Hunter, Cosmetics: Cosmetics, CaneBling: CaneBling, Hall: Hall, HatBling: HatBling, Quests: Quests, Possess: Possess, Escape: Escape, Hold: Hold, AiMon: AiMon, hands: hands, stats: function () { return { flash: shyFlash, glow: abilityGlow, spd: spdM(), thr: thrM(), pun: punM(), arm: armM(), reach: reach, rageT: rageT, rageCool: rageCool, dur: rageDur(), speed: curSpeed(), grav: gravM(), rm: rageM(), cool: rageCoolT() }; }, ShySeen: ShySeen, ShyWind: ShyWind, Ambience: Ambience, ShyLook: ShyLook, shyHeadG: shyHeadG, shyBodyG: shyBodyG, SpiderLook: SpiderLook, NeckTilt: NeckTilt, spdHeadG: spdHeadG, spdBodyG: spdBodyG, applyLocalForm: applyLocalForm, abilityTick: abilityTick, Hunter: Hunter, Wendigo: Wendigo, wdgHeadG: wdgHeadG, wdgBodyG: wdgBodyG, LOBBYSIDE: LOBBYSIDE, HALLV: HALLV, HALLDOOR: HALLDOOR, makeVote: makeVote, Limp: Limp, Rage: { t: function () { return rageT; }, cool: function () { return rageCool; }, m: rageM, set: function (a, b) { rageT = a; rageCool = b; } }, renderer: renderer, FoxLook: FoxLook, MP: MP, hands: hands, rig: rig, bodyG: bodyG, camera: camera, scene: scene, THREE: THREE, headL: headL, Desk: Desk, DeskMode: DeskMode, Mon: Mon, Elevator: Elevator, Backrooms: Backrooms, overlay: abilityOverlay, Grab: Grab, Bots: Bots, Hold: Hold, Rag: Rag, Punch: Punch, Prefs: Prefs, Grade: Grade, fog: fog, Ambience: Ambience, Steps: Steps, Gore: Gore, Rip: Rip, Carry: Carry, Headlight: Headlight, Lamp: Lamp, synth: { thud: synthThud, thump: synthThump, shriek: synthShriek, gore: synthGore, scream: synthScream, glass: synthGlass }, VRMenu: VRMenu, Admin: Admin, FishBowl: FishBowl, ModTitle: ModTitle, pushOut: pushOut, Forest: Forest, headG: headG, Settings: Settings, LIFT: LIFT, BR_Y: BR_Y, BR_OX: BR_OX, Poolrooms: Poolrooms, goBR: function () { const E = Elevator; E.at = 'br'; E.dest = 'br'; E.state = 'idle'; E.ox = BR_OX; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'br' ? 1 : 0; rig.position.set(LIFT.back + 1.4 + BR_OX, 0, LIFT.z); vel.set(0, 0, 0); Backrooms.enter(); }, leaveBR: function () { const E = Elevator; Backrooms.leave(); E.at = 'lobby'; E.dest = 'lobby'; E.state = 'idle'; E.ox = 0; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'lobby' ? 1 : 0; rig.position.set(LIFT.back + 1.4, 0, LIFT.z); vel.set(0, 0, 0); }, solids: solids, ab: function () { return [abilityT, abilityCool]; } }; } catch (e) { /* ignore */ }
   renderer.setAnimationLoop(function (now) {
     const dt = last ? Math.min((now - last) / 1000, 1 / 30) : 1 / 60;
     last = now;
