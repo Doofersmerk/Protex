@@ -993,6 +993,15 @@ function handle(conn, text) {
       if (r && r.ids.indexOf(p.id) >= 0) { (r.out = r.out || {})[p.id] = true; voteStep(p.room); }
       return;
     }
+    case 'er': {                                               // (v253) Darkness erases a survivor: only from somebody whose flags say Darkness (bit 27), within 35 m, never a monster or a dead one, one every half second; the whole room is told
+      if (!p || !p.room || !p.state || !Number.isInteger(m.id)) return;
+      const q = p.room.players.get(m.id), now = Date.now();
+      if (!q || q === p || !q.state || !((p.state[29] | 0) & 134217728) || ((q.state[29] | 0) & (128 | 32)) || (p.erAt && now - p.erAt < 500)) return;
+      if (Math.hypot(p.state[0] - q.state[0], p.state[1] - q.state[1], p.state[2] - q.state[2]) > 37) return;
+      p.erAt = now;
+      broadcast(p.room, { t: 'er', id: q.id, by: p.id });
+      return;
+    }
     case 'lift':                                               // a lift button was pressed: the server decides what the cab does
       if (p && !inRound(p)) liftRequest(p.room, p, m.dest);
       return;
