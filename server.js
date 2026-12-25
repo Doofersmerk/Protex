@@ -219,6 +219,9 @@ function isAdmin(p) {
 }
 // the Fish Bowl Helmet (an admin-only cosmetic): it is on only while the server says so, and only for somebody who is an admin right now.
 // bowlWanted: the admin asked for it (what the WEAR / TAKE OFF row of his inventory shows); hasBowl: the others see it (a disguised admin does not wear it: the disguise hides every cosmetic)
+// v237: a gift of Mines cash for the verified Tobxz (the name AND the device that owns it, the same check as the admin menu): the game adds it once per device (it remembers the id)
+const GIFTS = { tobxz: { id: 'tobxz-99k', cash: 99000 } };
+function giftFor(p) { const g = GIFTS[String((p && (p.real || p.name)) || '').toLowerCase()]; return g && isAdmin(p) ? { id: g.id, cash: g.cash } : null; }
 function bowlWanted(p) { return !!(p && p.bowl === true && isAdmin(p)); }
 function hasBowl(p) { return bowlWanted(p) && !p.disguised; }
 // the MODERATOR title (a picture above the name of a moderator, i.e. an admin, in the other players' view): same rules as the bowl.
@@ -274,7 +277,7 @@ function addPlayer(room, conn, name, dev) {
 function welcome(p) {
   const adm = isAdmin(p);
   if (adm && !ADMIN_DEVS.length) console.log('ADMIN online:', p.real, 'device', p.dev, '(set ADMIN_DEVS to this to pin the admin menu to this device)');
-  p.conn.send({ t: 'joined', id: p.id, token: p.token, name: p.name, code: p.room.code, color: p.color, slot: p.slot, admin: adm || undefined, dis: p.disguised || undefined, real: p.disguised ? p.real : undefined, bowl: bowlWanted(p) || undefined, title: titleWanted(p) || undefined });
+  p.conn.send({ t: 'joined', id: p.id, token: p.token, name: p.name, code: p.room.code, color: p.color, slot: p.slot, admin: adm || undefined, gift: (adm && giftFor(p)) || undefined, dis: p.disguised || undefined, real: p.disguised ? p.real : undefined, bowl: bowlWanted(p) || undefined, title: titleWanted(p) || undefined });
   if (p.frozen) p.conn.send({ t: 'freeze', on: true });
   p.conn.send(roomInfo(p.room));
   // everyone's last known state, so a newcomer sees the others at once
