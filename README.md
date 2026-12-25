@@ -1413,3 +1413,25 @@ The leaderboard on the east wall of the shop (across from the lift) used to be a
 - **Short of cash:** nothing is sold or taken and the screen says "NOT ENOUGH, NEED $x MORE". If the wallet is not there yet nothing is taken either ("THE WALLET IS NOT READY YET"). The line under the heading shows your level, XP and NEUROCHIPS and updates on its own.
 - **Tests.** New `pw_buy` (15 checks: the five packs, $1 short, exactly enough, each pack takes its price and gives exactly its XP or chips, level ups and Core Shards, the wallet storage, the redraw, the other tabs, no wallet, no page errors). `pw_bag` now expects five tabs and has three more checks with a real paw touching the BUY tab and its buttons (a long touch buys once).
 - Regression (v233, run on the final file): `syn.js` 0 bad blocks; pw_buy 15, pw_bag 44, pw_share 46, pw_dig 53, pw_quest 15, pw_title 50, pw_wornsafe 10, pw_bagup 20, and from the run just before the last popup move (the only later change) pw_termlb 22, pw_map 21, pw_mines 32, pw_mines2 17, pw_minesmp 8: all pass.
+
+## (v234) Every ore redesigned: fifteen little models, none alike
+
+Each ore used to be a plain chunk, gem or ring in its own colour. Now each one is a small model of several parts, built once when the game loads (`buildOreGeos`, in the Dig module), one shared geometry per kind, flat shaded with one colour per face like the rest of the game, 100 to 400 triangles each (about 4,000 for all fifteen), 8 to 11 cm in radius like before. The shapes are the same for everybody (the shapes use a fixed seed, not chance).
+- **Stone:** lumpy cobble with chipped flat faces, a dark crack, a few mica flecks, a patch of moss on top and pebbles at its foot.
+- **Coal:** a nest of jet-black splinters leaning out of a crumbly base, with shiny faces and brown seams.
+- **Copper:** a knobbly nugget of fused beads, orange with green patina in the crevices.
+- **Aluminum:** a cast ingot with a base flange, a stamped plate with raised blocks, dents, and rust-red bauxite crust at the corners.
+- **Iron:** five rusty and gunmetal slabs fanned out from one corner like a pack of cards, with flaking and little bright hematite chips.
+- **Lapis:** a polished deep-blue egg with pale calcite veins, darker clouds and sixteen flecks of gold pyrite.
+- **Gold:** a hammered nugget of five lumps with flat bright facets, on a bed of white quartz points.
+- **Platinum:** a cluster of six steel-white cubes, each with a stepped terrace on top.
+- **Diamond:** an upright brilliant cut (ten sides, crown and pavilion facets that flash), with two sparkles beside it.
+- **Amethyst:** a geode fan: eight purple points of different heights, dark at the root and pale at the tips, on grey-violet rock.
+- **Ruby:** one fat six-sided crystal, pointed at both ends and tilted, a baby crystal and chips, on veined white marble.
+- **Emerald:** three flat-topped green columns with a stepped cut top and stripes along them, rooted in dark shale.
+- **Exotic Ore:** a pink star with ten horns that fade to cyan, circled by a ring and five loose shards.
+- **Monster Fossil:** a curved fang and a smaller one, a vertebra and a rib in cream bone with growth rings and cracks, half in a dark slab.
+- **Radioactive Ore:** a cracked dark rock with lime veins, glowing crystals bursting out, a pool of ooze and loose glowing bits (it still glows in the dark).
+- Prices, odds, labels and colours of the names are unchanged. Floor contact still uses 0.8 of each model's radius, so none sinks more than 2.5 cm into a floor.
+- **Test.** New `pw_ores` (10 checks: fifteen models, no broken numbers, triangle and size limits, floor sink limit, no two alike, held, dropped and at rest, glow, no page errors).
+- Regression (v234, run on the final file): `syn.js` 0 bad blocks; pw_ores 10, pw_dig 53, pw_soak 23, pw_gain 9, pw_clip 27, pw_bag 44, pw_share 46, pw_mines 32, pw_hitbox 8, pw_grind 20, pw_wornsafe 10, pw_bagup 20, pw_buy 15, pw_map 21: all pass. (The ore model test drops ores in a spread, since a pile of fifteen dropped on one spot can leave one balanced on the others, as before.)
