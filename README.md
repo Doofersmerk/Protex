@@ -1562,3 +1562,8 @@ Each ore used to be a plain chunk, gem or ring in its own colour. Now each one i
 - A dropped connection to the **same** server does not reload anything; the seat comes back as before.
 - Server change: one constant and one field in `hello`. `makeVote` is untouched in both files.
 - Tests: new `pw_reload` (11 checks): a host and a menu-only client; a dropped socket to the same server reloads nothing and gets the seat back; the server is killed and started again: both pages reload by themselves, are in the menu with no old token, see the same new id, do not keep reloading, and a new room can be hosted. Regression: pw_share 46, pw_safety 16, pw_minesmp 8, pw_dark2 20, pw_aionline 24, pw_sight 19.
+
+## (v249) Darkness lasts 3 minutes
+
+- Darkness now lasts **180 seconds** (it was 75), counted from the moment the change is done. The wrist display counts the seconds left. You can still turn back **whenever you like** with the 1 s hold on the ability button (the 5 s rest starts then); left alone it turns back by itself after 3 minutes.
+- Tests: `pw_dark` updated to the new length (45: `DUR` 180, the display counts 179.x-180.0 s, still Darkness after 179 s and back by itself 1.5 s later) and `pw_dark2` 20 unchanged.

@@ -20282,7 +20282,7 @@ function makeVote(env) {
   })();
   // ---- SEN'S ABILITY (v239, timing v242): hold the ability button for 1 second and he starts to turn into Darkness; the change then takes 2 seconds and finishes by itself (you can let go). The look is SenLook.dark (a progress p from 0 to 1: 2 s up, 1.5 s back down); this is the button, the timers and the (switched off) lock on your feet ---- (v246: a quick click on the button is the flight, see SenFly; the 1 s hold stays the change, and turning back is the same 1 s hold now)
   const SenDark = (function () {
-    const DUR = 75, COOL = 5;                                                                    // seconds as Darkness (press the button again to turn back sooner), and seconds of rest before the next one (v243: it was 30 and 20)
+    const DUR = 180, COOL = 5;                                                                    // seconds as Darkness (v249: 3 minutes; hold the button for 1 s to turn back whenever you like), and seconds of rest before the next one (v243: it was 30 and 20)
     const CLICK = 0.4;                                                                           // (v246) a press that comes up before this many seconds is a click: it starts or ends the flight (SenFly); between this and HOLD nothing happens
     const HOLD = 1;                                                                              // (v242) seconds the button has to be held before the change starts
     const LOCK = false;                                                                          // (v240) true = you stand still while the change runs (v239 did that, and it felt like a freeze); false = you keep walking and swinging
