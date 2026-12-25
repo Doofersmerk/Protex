@@ -1522,3 +1522,9 @@ Each ore used to be a plain chunk, gem or ring in its own colour. Now each one i
 
 - `SenDark`: `DUR = 75` (it was 30) seconds as Darkness, `COOL = 5` (it was 20) seconds of rest. The rest still starts when he is back to Sen (after the 1.5 s of turning back), and a change that was cancelled early still has no rest. Everything else is as in v242 (hold 1 s, the change takes 2 s, press again to turn back).
 - Tests: `pw_dark` follows the new numbers (the wrist display counts down from 75.0 s, the rest is 5 s, left alone it lasts 75 s, turns back by itself and rests 5 s) and has a check for the two constants.- Regression (v243): `syn.js` 0 bad blocks; pw_dark 40, pw_dark2 19; run on the v242 build just before: pw_sen 41, pw_senbear 16.
+
+## (v244) Darkness: the white eyes 5% closer together and 3% smaller
+
+- The two white eyes are 0.0475 apart (they were 0.05: x = +-0.02375 instead of +-0.025 in the head's own space), and the dot and its glow are 3% smaller: dot radius 0.000576 -> 0.00055872, glow 0.0018 -> 0.001746. (The face surface sits well behind the eyes, so no depth change was needed.)
+- Tests: `pw_dark` is 41 checks (the eye size and the new spacing are checked).
+- Regression (v244): `syn.js` 0 bad blocks; pw_dark 41.

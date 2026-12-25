@@ -8464,7 +8464,7 @@ window.PX_EARLY = (function () {
         return (SMG = g);
       }
       let EYG = null;
-      function eyeGeos() { return EYG || (EYG = { dot: new THREE.SphereGeometry(0.000576, 12, 8), halo: new THREE.SphereGeometry(0.0018, 12, 8) }); }
+      function eyeGeos() { return EYG || (EYG = { dot: new THREE.SphereGeometry(0.00055872, 12, 8), halo: new THREE.SphereGeometry(0.001746, 12, 8) }); }
       function haloMat() { return new THREE.ShaderMaterial({ uniforms: {}, vertexShader: 'varying vec3 vN; varying vec3 vV; void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }', fragmentShader: 'varying vec3 vN; varying vec3 vV; void main() { float a = pow(max(dot(normalize(vN), normalize(vV)), 0.0), 3.0) * 0.55; gl_FragColor = vec4(0.82, 0.90, 1.0, a); }', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }); }
       function owner(spec) {                                                                    // spec: { frame: the body, head: the head group, roots: function () -> the things to turn black, layer: optional }
         return { spec: spec, U: { P: { value: 0 }, T: { value: 0 }, R: { value: -1 }, H: { value: 0 }, F: { value: 0 }, M: { value: new THREE.Matrix4() } }, p: 0, T: Math.random() * 50, act: false, map: null, swapped: [], smoke: null, eyes: null };
@@ -8476,7 +8476,7 @@ window.PX_EARLY = (function () {
         }
         if (!o.eyes) {
           const G = eyeGeos(), g = new THREE.Group(), dm = new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false }), hm = haloMat();
-          [-1, 1].forEach(function (s) { const e = new THREE.Group(); e.position.set(s * 0.025, 0.0105, -0.0352); const d = new THREE.Mesh(G.dot, dm), h = new THREE.Mesh(G.halo, hm); d.scale.z = 0.55; h.scale.z = 0.5; h.renderOrder = 7; e.add(d); e.add(h); g.add(e); });
+          [-1, 1].forEach(function (s) { const e = new THREE.Group(); e.position.set(s * 0.02375, 0.0105, -0.0352); const d = new THREE.Mesh(G.dot, dm), h = new THREE.Mesh(G.halo, hm); d.scale.z = 0.55; h.scale.z = 0.5; h.renderOrder = 7; e.add(d); e.add(h); g.add(e); });
           g.scale.setScalar(HEAD_K); g.visible = false; o.eyes = g; o.spec.head.add(g);
           if (o.spec.layer !== undefined) g.traverse(function (x) { x.layers.set(o.spec.layer); });
         }
