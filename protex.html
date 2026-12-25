@@ -10467,6 +10467,7 @@ window.PX_EARLY = (function () {
             let k = 0;
             if (c !== a && c.t > a.t) k = Math.max(0, Math.min(1, (rt - a.t) / (c.t - a.t)));
             if (k > 0 && Phantom.isBlink(a.s, c.s)) k = 0;               // a phantom teleport: it stays where it was until the new place is due, then it is there (no sliding across the room)
+            else if (k > 0 && c.t - a.t < 2 && Math.hypot(c.s[0] - a.s[0], c.s[2] - a.s[2]) + Math.abs(c.s[1] - a.s[1]) * 0.5 > 3.5 + 14 * (c.t - a.t)) k = 0;     // (v257b) any other jump (a respawn, the lift, the mines door): the same, so nobody is seen sliding across the map to the spawn
             const sa = a.s, sc = c.s;
             for (let i = 0; i < 33; i++) sm[i] = sa[i] + (sc[i] - sa[i]) * k;
             for (const q of [3, 10, 17]) {                        // quaternions: lerp the shortest way and renormalise
@@ -10492,8 +10493,9 @@ window.PX_EARLY = (function () {
             const av = e.av;
             if (av.erUntil) {                                                                  // (v257) erased: the body stays hidden until the player is really back: dead (flag 128) and then alive again (the respawn), not for a fixed time (it used to show up lying there for a moment and then go to the spawn)
               const tn = performance.now() / 1000;
-              if (flags & 128) av.erDead = true;
-              if ((av.erDead && !(flags & 128)) || tn > av.erUntil || (!av.erDead && tn > av.erT0 + 8)) { av.erUntil = 0; av.erDead = false; }
+              const fe = sa[29] | 0;                                                        // (the pose that is on the screen now: its position and its flags belong together)
+              if (fe & 128) av.erDead = true;
+              if ((av.erDead && !(fe & 128)) || tn > av.erUntil || (!av.erDead && tn > av.erT0 + 8)) { av.erUntil = 0; av.erDead = false; }
             }
             av.g.visible = !(flags & 8) && !wornIds.has(wid) && !Safety.blocked(wid) && !av.erUntil;    // bit 3: that player left VR; a body a wendigo is wearing is not drawn
             if (!av.g.visible) return;
@@ -11374,6 +11376,16 @@ window.PX_EARLY = (function () {
       let wakeAt = 0;
       function update(t) {
         pump(t);
+        if (peers.size && t >= (update.wd || 0)) {                                   // (v258) a link that never comes up (a lost offer or answer, a stuck set-up) or that stays broken is dropped, so the next roster (every 4 s) makes it again: it used to be kept for ever, and those two could never hear each other
+          update.wd = t + 1;
+          const nowMs = performance.now();
+          peers.forEach(function (P, id) {
+            const st = P.pc.connectionState;
+            if (st === 'connected') { P.bad = 0; return; }
+            if (st === 'disconnected' || st === 'failed' || st === 'closed') { if (!P.bad) P.bad = nowMs; if (nowMs - P.bad > 8000 || st !== 'disconnected') drop(id); return; }
+            if (nowMs - P.at > 15000) drop(id);                                      // (still "new" or "connecting" after 15 s)
+          });
+        }
         if (ctx && peers.size && ctx.state !== 'running' && ctx.state !== 'closed' && t >= wakeAt) { wakeAt = t + 1; try { const r = ctx.resume(); if (r && r.catch) r.catch(function () {}); } catch (e) { /* ignore */ } }      // (the voices cut out: bring them back at once)
         if (!ctx || !peers.size) {
           // a voice link that never came up is tried again after a while (the lower id calls)
@@ -19630,6 +19642,7 @@ function makeVote(env) {
       disguiseId: function () { return Possess.active() ? Possess.id() : 0; },
       disguiseBot: function () { return Possess.active() && Possess.id() === 0 ? Possess.bot() + 1 : 0; },
       takeFlag: function () { const f = tpF; tpF = false; return f; },
+      markTp: function () { tpF = true; },                                              // (v258) the next pose says "just teleported": the server lets it jump instead of dragging the body there at 40 m/s
       onDeath: function () {
         if (!round) return 0;
         leaveRound();                                          // (dead in a round, whatever the mode: back to the lobby)
@@ -19663,6 +19676,7 @@ function makeVote(env) {
   function respawn() {
     rig.position.set(SPAWN.x, SPAWN.y - floorY, SPAWN.z);
     vel.set(0, 0, 0);
+    try { Hall.markTp(); } catch (e) { /* optional */ }                                // (v258) a respawn is a teleport: without the flag the server clamped the head to 40 m/s and everybody saw the body dragged across the map to the spawn
   }
   function restart() {
     respawn();
