@@ -1445,3 +1445,15 @@ Each ore used to be a plain chunk, gem or ring in its own colour. Now each one i
 - Triangle counts rose from 130-390 to 230-720 each (Gold 720, Exotic 701, Amethyst 628 are the largest). With the shared cave's item cap of 500 that is a worst case of a few hundred thousand triangles, but a normal cave holds tens of ores; if the Quest ever stutters in a very full cave, the first thing to trim is Gold, Exotic and Amethyst. Sizes rose by up to 1 cm (radius 8.5 to 11 cm). Prices, odds, labels and the glow are unchanged.
 - **Test:** `pw_ores` limits widened to 100 to 800 triangles and radius 8 to 11.5 cm; nothing else changed.
 - Regression (v235, run on the final file): `syn.js` 0 bad blocks; pw_ores 10, pw_dig 53, pw_buy 15, pw_bag 44, pw_share 46, pw_soak 23, pw_gain 9, pw_clip 27, pw_mines 32, pw_hitbox 8, pw_grind 20, pw_wornsafe 10, pw_bagup 20, pw_map 21: all pass. Not obtained: a picture of the new ores in the real cave lighting (only the lab contact sheets).
+
+## (v236) The Godly Ore
+
+- A 16th ore, the **Godly Ore**: sells for **$25,000**, found in **1 in 950,000** rocks (every ore still rolls on its own for each rock mined). Its label reads "$25,000 · 1 in 950,000" (the price now has a thousands separator on every ore label, so the Radioactive Ore reads "$1,500").
+- Model: a double-pointed gem of white gold with pastel facets, a gold halo floating over it, eight light rays (long and short) around its middle, four four-point sparkles and six gold bits drifting about; 336 triangles, radius 11.5 cm (the biggest ore). It glows like the Radioactive Ore (unlit, so it is bright in the dark cave).
+- Finding one: when a rock gives a Godly Ore the miner gets a big gold "GODLY ORE!!!" sign over the rock (three seconds, about twice the size of the normal popups), a burst of sparks and three thuds. Only the miner sees the sign (other players in the shared cave see the ore itself).
+- Old saves: bags saved with fifteen ore counts load with zero Godly Ores (the loader fills missing counts with 0). The server needed no change (ore types up to 40 and up to 24 counts per bag were already allowed).
+- Debug/test hooks only: `Dig.setRand(f)` swaps the dice (`R` is now a `let`), `Dig.pops` exposes the popups.
+- Tests: new `pw_god` (12 checks: price, odds, 16th ore, only one flagged, model size, held and glowing, sells for exactly $25,000 at the shredder, with every die at zero all sixteen drop and the Godly Ore gets one big sign that lasts about three seconds and then goes, no big sign without a godly ore, 3,000 normal rolls give only real ore types, bag takes it, no page errors); `pw_ores` now expects sixteen models (10 checks).
+- Regression (v236, run on the final file): `syn.js` 0 bad blocks; pw_god 12, pw_ores 10, pw_dig 53, pw_buy 15, pw_bag 44, pw_share 46, pw_soak 23, pw_gain 9, pw_clip 27, pw_mines 32, pw_hitbox 8, pw_grind 20, pw_wornsafe 10, pw_bagup 20, pw_map 21, pw_mines2 17: all pass.
+- At one in 950,000 per rock a player will almost never see one by mining; the debug hook `Mines.dig.giveOre(slot, 15)` hands one over for testing.
+
