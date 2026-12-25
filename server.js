@@ -1110,6 +1110,7 @@ const STATIC = {
   '/icon-192.png': ['icon-192.png', 'image/png'],
   '/icon-512.png': ['icon-512.png', 'image/png'],
   '/icon-512-maskable.png': ['icon-512-maskable.png', 'image/png'],
+  '/darkness.mp3': ['darkness.mp3', 'audio/mpeg'],                 // (v250) the sound everyone hears while Sen is Darkness
   '/privacy': ['privacy.html', 'text/html; charset=utf-8'],
   '/.well-known/assetlinks.json': ['assetlinks.json', 'application/json', 'no-cache']
 };
@@ -1250,7 +1251,17 @@ const server = http.createServer(function (req, res) {
     let body = null;
     try { body = fs.readFileSync(path.join(__dirname, asset[0])); } catch (e) { body = null; }
     if (body) {
-      res.writeHead(200, { 'Content-Type': asset[1], 'Cache-Control': asset[2] || 'public, max-age=3600' });
+      const hdr = { 'Content-Type': asset[1], 'Cache-Control': asset[2] || 'public, max-age=3600', 'Accept-Ranges': 'bytes' };
+      const rg = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
+      if (rg && (rg[1] || rg[2])) {                              // (v250) the sound is streamed, so the player may ask for a part of the file
+        const a = rg[1] ? +rg[1] : Math.max(0, body.length - +rg[2]), z = Math.min(rg[1] && rg[2] ? +rg[2] : body.length - 1, body.length - 1);
+        if (a > z) { res.writeHead(416, { 'Content-Range': 'bytes */' + body.length }); return res.end(); }
+        hdr['Content-Range'] = 'bytes ' + a + '-' + z + '/' + body.length; hdr['Content-Length'] = z - a + 1;
+        res.writeHead(206, hdr);
+        return res.end(body.subarray(a, z + 1));
+      }
+      hdr['Content-Length'] = body.length;
+      res.writeHead(200, hdr);
       return res.end(body);
     }
   }

@@ -1567,3 +1567,11 @@ Each ore used to be a plain chunk, gem or ring in its own colour. Now each one i
 
 - Darkness now lasts **180 seconds** (it was 75), counted from the moment the change is done. The wrist display counts the seconds left. You can still turn back **whenever you like** with the 1 s hold on the ability button (the 5 s rest starts then); left alone it turns back by itself after 3 minutes.
 - Tests: `pw_dark` updated to the new length (45: `DUR` 180, the display counts 179.x-180.0 s, still Darkness after 179 s and back by itself 1.5 s later) and `pw_dark2` 20 unchanged.
+
+## (v250) The Darkness sound (everyone hears it)
+
+- A 3 minute 2 second track (`darkness.mp3`, from the audio the owner supplied, mixed to about -19 LUFS, 64 kbit/s, 1.4 MB) plays **for everyone in the room, wherever they are on the map** (no distance, no direction), **from the moment Sen starts turning into Darkness**. It fades in over 0.25 s, plays once (the track is a little longer than the 3 minutes, it does not loop), and **fades out over 1 s** when Sen turns back, changes form, leaves the room, or his poses stop coming for 6 s (a dropped connection).
+- It plays through the game's sound-effects bus, so each player's SFX slider sets how loud it is for them (at the default 100% it is the file's own level). It is streamed from `/darkness.mp3` by an audio element that feeds the game's audio context (not decoded into memory), and each player loads it ahead of time once they are in a room.
+- Who is Darkness comes from the flag every player already sends (bit 27), so there is no new message. `MP.Avatars.anyDark()` reads it. `DarkSound` (new, next to `SenSight`) is ticked from `abilityTick`.
+- Server: `/darkness.mp3` is served like the icons (new route), now with `Accept-Ranges` and `Range` requests (206/416) so the browser can stream it.
+- Tests: new `pw_dsound` (24 checks): the file and its ranges; B has the track loaded and silent; B hears it after A starts to change, from its beginning, at gain 1 on the SFX bus; it keeps playing after A lets go; a 1 s hold turns A back and the gain goes 1 -> 0.4 -> 0 in about 1.2 s with no jump; a second change starts it again from 0; the track ends by itself and does not restart; A leaving stops it for B. Regression: pw_dark2 20, pw_sight 19, pw_reload 11 (see the chain below if any is red).
