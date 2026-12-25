@@ -1509,3 +1509,11 @@ Each ore used to be a plain chunk, gem or ring in its own colour. Now each one i
 - **White eyes 60% smaller again**: the dot radius 0.00144 -> 0.000576, the soft glow round it 0.0045 -> 0.0018 (86% smaller than the first version, 0.0040 and 0.0125).
 - Tests: `pw_dark` grew to 33 checks: a new check draws the black figure into a render target with the shader clock at three different times and counts the pixels that differ (0 now; the v240 file with the ripple fails it), and the eye size check follows the new radius.
 - Regression (v241): `syn.js` 0 bad blocks; pw_dark 33, pw_dark2 18 (the server is unchanged since v240).
+
+## (v242) Darkness: hold the button for 1 second, then the change takes 2 seconds
+
+- **The button**: you hold the ability button for **1 second** first (the wrist display counts `DARKNESS HOLD NN%`; a short buzz says the press was seen and another one says the second is up). Only then does the change start. It **takes 2 seconds** (v239 to v241: 3 s of holding) and **finishes by itself**, you can let go of the button. Press to Darkness is still 3 s in all.
+- Letting go before the second is up does nothing: no change, no flag, no rest. Two short presses do not add up. During the 20 s rest holding the button starts nothing. Changing form or being grabbed while the second is counted drops the count.
+- **What the others see**: the pose flag (bit 27) is on only from the moment the change starts, not while the second is counted, and `SenLook.dark.UP_T` is 2 s on every screen, so everyone runs the same change at the same speed. The 30 s as Darkness, pressing again to turn back (a plain press, 1.5 s back), the 20 s rest and the free feet are as before.
+- Code: `SenDark` got `HOLD = 1` and the counter `arm` (`arming()`, `armed()`, `HOLD`); `SenLook` `DK.UP_T = 2.0`.
+- Tests: `pw_dark` is 39 checks now (the button section is rewritten for the hold: half a second counts but sends nothing, let go early = nothing and no rest, two short presses, 0.9 s is not enough, 1 s starts it, letting go after the start does not stop it, 2 s from the start it is Darkness, holding all the way works, the rest blocks it, a form change drops the count); `pw_dark2` is 19 (new: nothing is sent and B sees nothing while the second is counted; the flag sweep now waits for each flag instead of a fixed 140 ms, which was too short on a slow page).
