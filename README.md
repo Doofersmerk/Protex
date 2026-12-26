@@ -1850,3 +1850,9 @@ Each ore used to be a plain chunk, gem or ring in its own colour. Now each one i
 - **Voice:** he listens only to your own mic.
 - **Multiplayer:** others see him and can pet him (`pet` / `pp` messages, validated by the server).
 - Settings are in the `BRAMBLE` block in `protex.html`.
+
+## v281: longer arms, Shy Guy detail
+
+- Every player body has 15% longer arms (`LONG_ARM` in `protex.html`): foxes, cat, bear, Stalker, Wendigo, Shy Guy, Snapper and Sen. The Monster and Bramble are unchanged.
+- Shy Guy: veins, wrinkles, eyelids, tear tracks and falling tears, cracked lips, gums, a second row of teeth, tongue, spit strands, ribs, collarbones, spine spurs, veined arms, knuckles and nails.
+- Bramble keeps clear of the arm in the bend of the elbow when he climbs.

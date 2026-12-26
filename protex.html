@@ -454,6 +454,7 @@ window.PX_EARLY = (function () {
   // THE WENDIGO: 1.2x speed and 5% longer arms all the time; its ability is HUNTER (the same button and timers as the rage): everyone is pinged for 5 s, and for 15 s it runs 1.6x, throws 3x and punches much harder
   const HUNTER = { dur: 15, cool: 60, spd: 1.6, thr: 3, pun: 4, ping: 5 }, WDG_SPD = 1.2, WDG_ARM = 1.05;
   // THE SHY GUY: 15% longer arms and 70% slower than the normal monster, and it cannot punch until its ability is on. VIOLENT VISUAL can only start while someone is looking at its face (see ShySeen). It lasts 60 s (10 s cooldown): 2.3x the normal monster's speed, 70% more gravity, and the usual rage bonus doubled (1.5x becomes 2x: reach, grab range, throws, punches)
+  const LONG_ARM = 1.15;                                                              // (v280) player arms are 15% longer (not THE MONSTER's, not Bramble's)
   const SHY = { dur: 60, cool: 10, spd: 2.3, base: 0.30, arm: 1.15, mul: 2, grav: 3.5 };
   function isWdg() { return !!Mon.mon && Monsters.isWendigo(); }
   function isShy() { return !!Mon.mon && Monsters.isShy(); }
@@ -463,7 +464,8 @@ window.PX_EARLY = (function () {
   function spdM() { return isWdg() ? (rageT > 0 ? HUNTER.spd : WDG_SPD) : (isShy() ? (rageT > 0 ? SHY.spd : SHY.base) : rageM()); }   // how much faster it moves
   function thrM() { return rageT > 0 ? (isWdg() ? HUNTER.thr : (isShy() ? SHY.mul : RAGE.mul)) : 1; }            // how much harder it throws
   function punM() { return rageT > 0 ? (isWdg() ? HUNTER.pun : (isShy() ? SHY.mul : RAGE.mul)) : 1; }            // how much harder it punches
-  function armM() { return isWdg() ? WDG_ARM : (isShy() ? SHY.arm : 1); }                                         // arm length
+  function plainMon() { return Mon.mon && Monsters.current() === 'monster'; }                                       // (v280) THE MONSTER keeps its own arms; every other player body has LONG_ARM longer ones
+  function armM() { return (isWdg() ? WDG_ARM : (isShy() ? SHY.arm : 1)) * (plainMon() ? 1 : LONG_ARM); }          // arm length
   function gravM() { return isShy() && rageT > 0 ? SHY.grav : 1; }                                                // more gravity while the shy guy's ability is on
   function godM() { try { return Mines.godSpeed(); } catch (e) { return 1; } }                                    // (v273) 1.4x with the God pickaxe in a paw (the mines)
   function curSpeed() { return (abilityT > 0 && !Survivors.isCat() ? CHARACTER.ability.speed : CHARACTER.speed) * spdM() * godM(); }
@@ -7991,7 +7993,8 @@ window.PX_EARLY = (function () {
         cracks.forEach(function (k) { c.lineWidth = k.w * mul; c.beginPath(); c.moveTo(k.pts[0][0], k.pts[0][1]); for (let i = 1; i < k.pts.length; i++) c.lineTo(k.pts[i][0], k.pts[i][1]); c.stroke(); });
         c.shadowBlur = 0;
       }
-      const crust = tex(256, 256, function (c, w, h) {
+      const crust = tex(1024, 1024, function (c) {
+        const w = 256, h = 256; c.scale(4, 4);                                                                       // (drawn in the old 256 units, four times as sharp)
         const r = mkRand(5522);
         c.fillStyle = '#c3c2bd'; c.fillRect(0, 0, w, h);                                                                                          // light gray skin
         for (let i = 0; i < 150; i++) { c.fillStyle = r() < 0.5 ? 'rgba(70,68,64,' + (0.05 + r() * 0.1).toFixed(2) + ')' : 'rgba(236,235,230,' + (0.06 + r() * 0.1).toFixed(2) + ')'; c.beginPath(); c.arc(r() * w, r() * h, 4 + r() * 18, 0, 6.2832); c.fill(); }   // darker and paler blotches
@@ -8009,6 +8012,20 @@ window.PX_EARLY = (function () {
           }
         });
       });
+      {                                                                                       // over it: bruised patches, a web of blue-gray veins that branch, pores and freckles
+        const c = crust.image.getContext('2d'), r = mkRand(5533);
+        for (let i = 0; i < 90; i++) { const x = r() * 256, y = r() * 256, rr = 6 + r() * 20, g = c.createRadialGradient(x, y, 1, x, y, rr), col = ['108,84,108', '84,96,112', '132,100,92', '96,104,88'][i % 4];
+          g.addColorStop(0, 'rgba(' + col + ',' + (0.1 + r() * 0.14).toFixed(2) + ')'); g.addColorStop(1, 'rgba(' + col + ',0)'); c.fillStyle = g; c.fillRect(x - rr, y - rr, rr * 2, rr * 2); }
+        c.lineCap = 'round';
+        const vein = function (x, y, a, wd, n, depth) {
+          for (let k = 0; k < n; k++) { a += (r() - 0.5) * 0.9; const l = 3 + r() * 5, nx = x + Math.cos(a) * l, ny = y + Math.sin(a) * l;
+            c.strokeStyle = 'rgba(66,78,104,' + Math.min(0.5, 0.14 + wd * 0.22).toFixed(2) + ')'; c.lineWidth = wd; c.beginPath(); c.moveTo(x, y); c.lineTo(nx, ny); c.stroke(); x = nx; y = ny; wd *= 0.93;
+            if (depth > 0 && r() < 0.28) vein(x, y, a + (r() < 0.5 ? -1 : 1) * (0.6 + r() * 0.7), wd * 0.7, Math.floor(n * 0.55), depth - 1); }
+        };
+        for (let i = 0; i < 46; i++) vein(r() * 256, r() * 256, r() * 6.283, 0.7 + r() * 1.1, 6 + Math.floor(r() * 9), 2);
+        for (let i = 0; i < 9000; i++) { c.fillStyle = r() < 0.6 ? 'rgba(58,52,48,' + (0.1 + r() * 0.3).toFixed(2) + ')' : 'rgba(250,248,240,' + (0.12 + r() * 0.3).toFixed(2) + ')'; const d = 0.25 + r() * r() * 1.1; c.fillRect(r() * 256, r() * 256, d, d); }
+        crust.needsUpdate = true;
+      }
       return (TX = { crust: crust });
     }
     // one set of materials for one shy guy (its glow follows its own ability)
@@ -8020,10 +8037,83 @@ window.PX_EARLY = (function () {
         eye: new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false }),
         tooth: new THREE.MeshLambertMaterial({ color: 0xeee2a4, emissive: 0x3c3720 }),
         hot: new THREE.MeshBasicMaterial({ color: 0x120d0c, fog: false }),
+        vein: new THREE.MeshLambertMaterial({ color: 0x747b8c, emissive: 0x08090c }),
+        fold: new THREE.MeshLambertMaterial({ color: 0x8a8781, emissive: 0x070707 }),
+        wet: new THREE.MeshPhongMaterial({ color: 0x46505c, emissive: 0x0a0e14, specular: 0xbccbe0, shininess: 90 }),
+        gum: new THREE.MeshPhongMaterial({ color: 0x5c171c, emissive: 0x160405, specular: 0x6a4040, shininess: 40 }),
+        lip: new THREE.MeshPhongMaterial({ color: 0x5e4448, emissive: 0x0d0708, specular: 0x403030, shininess: 30 }),
+        tongue: new THREE.MeshPhongMaterial({ color: 0x6a2a32, emissive: 0x120507, specular: 0x805050, shininess: 55 }),
+        nail: new THREE.MeshPhongMaterial({ color: 0x8b8064, emissive: 0x0e0c08, specular: 0x777060, shininess: 50 }),
+        glint: new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false }),
         body: null, r: 0
       };
     }
     function put(g, mat, geo, sx, sy, sz, x, y, z, rx, ry, rz) { const m = new THREE.Mesh(geo, mat); m.scale.set(sx, sy, sz); m.position.set(x, y, z); if (rx || ry || rz) m.rotation.set(rx || 0, ry || 0, rz || 0); g.add(m); return m; }
+    // ---- the fine detail: many small shapes merged into one mesh per material, so that it costs the headset very little ----
+    function Bag() { const m = new Map(); return {
+      add: function (mat, geo, mx) { let a = m.get(mat); if (!a) m.set(mat, a = []); const g = geo.index ? geo.toNonIndexed() : geo.clone(); if (mx) g.applyMatrix4(mx); a.push(g); },
+      into: function (parent) { const out = []; m.forEach(function (list, mat) {
+        let n = 0; list.forEach(function (g) { n += g.attributes.position.count; });
+        const P = new Float32Array(n * 3), N = new Float32Array(n * 3), U = new Float32Array(n * 2); let o = 0;
+        list.forEach(function (g) { P.set(g.attributes.position.array, o * 3); N.set(g.attributes.normal.array, o * 3); if (g.attributes.uv) U.set(g.attributes.uv.array, o * 2); o += g.attributes.position.count; g.dispose(); });
+        const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.BufferAttribute(P, 3)); bg.setAttribute('normal', new THREE.BufferAttribute(N, 3)); bg.setAttribute('uv', new THREE.BufferAttribute(U, 2)); bg.computeBoundingSphere();
+        const mesh = new THREE.Mesh(bg, mat); parent.add(mesh); out.push(mesh); }); return out; } }; }
+    function M(x, y, z, sx, sy, sz, rx, ry, rz) { return new THREE.Matrix4().compose(new V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx || 0, ry || 0, rz || 0)), new V(sx, sy, sz)); }
+    function tube(pts, r, taper, closed) {                                                   // a thin ridge along the points; it thins towards its far end
+      const cv = new THREE.CatmullRomCurve3(pts, !!closed), n = Math.max(4, pts.length * 3), g = new THREE.TubeGeometry(cv, n, r, 5, !!closed), pos = g.attributes.position;
+      if (taper) for (let i = 0; i <= n; i++) { const c = cv.getPointAt(i / n), k = 1 - taper * i / n; for (let j = 0; j <= 5; j++) { const q = i * 6 + j; pos.setXYZ(q, c.x + (pos.getX(q) - c.x) * k, c.y + (pos.getY(q) - c.y) * k, c.z + (pos.getZ(q) - c.z) * k); } }
+      return g;
+    }
+    // where the front of the face is at (x, y): the nearest of the skull and the lumps on it
+    const FACE = [[0, 0.012, 0.045, 0.062, 0.08, 0.085], [0, -0.05, 0.012, 0.042, 0.036, 0.05], [0.026, 0.042, -0.026, 0.029, 0.012, 0.025], [-0.026, 0.042, -0.026, 0.029, 0.012, 0.025], [0.034, -0.016, -0.028, 0.013, 0.022, 0.014], [-0.034, -0.016, -0.028, 0.013, 0.022, 0.014], [0.025, 0.02, -0.036, 0.0165, 0.0135, 0.012], [-0.025, 0.02, -0.036, 0.0165, 0.0135, 0.012]];
+    function face(x, y, lift) { let z = 0.045; FACE.forEach(function (e) { const a = (x - e[0]) / e[3], b = (y - e[1]) / e[4], d = 1 - a * a - b * b; if (d > 0) z = Math.min(z, e[2] - e[5] * Math.sqrt(d)); }); return new V(x, y, z - (lift === undefined ? 0.0006 : lift)); }
+    function skullPt(th, ph, k) { return new V(Math.sin(ph) * Math.sin(th) * 0.062 * k, 0.012 + Math.cos(ph) * 0.08 * k, 0.045 + Math.sin(ph) * Math.cos(th) * 0.085 * k); }
+    function fineHead(g, J, S) {
+      const B = Bag(), r = mkRand(5577);
+      const path = function (xy, lift) { return xy.map(function (q) { return face(q[0], q[1], lift); }); };
+      // veins crawling over the skull from the temples, the crown and the back
+      const crawl = function (th, ph, dth, dph, n, rad, depth) {
+        const pts = [skullPt(th, ph, 1.004)];
+        for (let i = 0; i < n; i++) { dth += (r() - 0.5) * 0.16; dph += (r() - 0.5) * 0.16; th += dth; ph += dph; pts.push(skullPt(th, ph, 1.004));
+          if (depth > 0 && i === (n >> 1)) crawl(th, ph, dth + (r() < 0.5 ? 0.2 : -0.2), dph - 0.08, n - 2, rad * 0.65, depth - 1); }
+        B.add(S.vein, tube(pts, rad, 0.75));
+      };
+      [-1, 1].forEach(function (sd) { crawl(sd * 1.95, 1.5, sd * 0.02, -0.19, 7, 0.0014, 1); crawl(sd * 1.6, 1.35, -sd * 0.12, -0.16, 6, 0.0011, 1); crawl(sd * 0.7, 1.9, sd * 0.14, -0.14, 6, 0.001, 0); crawl(sd * 0.35, 0.95, -sd * 0.04, -0.14, 6, 0.0009, 1); });
+      // forehead folds, the creases between the brows, crow's feet, the lines from the nose to the mouth, and bags under the eyes
+      [[0.078, 0.019], [0.069, 0.027], [0.0605, 0.03]].forEach(function (q, i) { B.add(S.fold, tube(path([[-q[1], q[0] - 0.003], [-q[1] * 0.5, q[0] + 0.001], [0, q[0] - 0.0015], [q[1] * 0.5, q[0] + 0.0012], [q[1], q[0] - 0.003]]), 0.0007 + i * 0.0001)); });
+      [-1, 1].forEach(function (sd) {
+        B.add(S.fold, tube(path([[sd * 0.004, 0.055], [sd * 0.007, 0.042], [sd * 0.006, 0.03]]), 0.0008, 0.6));
+        for (let i = 0; i < 3; i++) B.add(S.fold, tube(path([[sd * 0.038, 0.02 - i * 0.004], [sd * 0.045, 0.022 - i * 0.008], [sd * 0.051, 0.025 - i * 0.012]]), 0.0006, 0.8));
+        B.add(S.fold, tube(path([[sd * 0.011, -0.012], [sd * 0.022, -0.027], [sd * 0.035, -0.043], [sd * 0.043, -0.058]]), 0.0011, 0.6));
+        B.add(S.skin, tube(path([[sd * 0.012, 0.006], [sd * 0.025, 0.0015], [sd * 0.039, 0.009]], 0.0018), 0.0022, 0.3));
+        B.add(S.fold, tube(path([[sd * 0.012, -0.001], [sd * 0.026, -0.006], [sd * 0.04, 0.002]]), 0.0007, 0.5));
+        // the eyelids: a swollen rim above and below each eye, and a catch of light in it
+        const up = [], lo = [];
+        for (let i = 0; i <= 6; i++) { const a = i / 6 * Math.PI; up.push(new V(sd * 0.025 + Math.cos(a) * 0.0135, 0.02 + Math.sin(a) * 0.0105, -0.047 - Math.sin(a) * 0.0025)); lo.push(new V(sd * 0.025 + Math.cos(a) * 0.013, 0.02 - Math.sin(a) * 0.0092, -0.047 - Math.sin(a) * 0.0018)); }
+        B.add(S.skin, tube(up, 0.0028)); B.add(S.lip, tube(lo, 0.0016));
+        B.add(S.glint, SPH, M(sd * 0.025 - 0.0035, 0.0228, -0.0527, 0.0017, 0.0017, 0.0008));
+        // the tear tracks: wet lines from the inner and outer corner down the hollow cheek, with beads in them
+        const t1 = path([[sd * 0.02, 0.011], [sd * 0.024, -0.006], [sd * 0.0215, -0.022], [sd * 0.031, -0.036], [sd * 0.041, -0.052], [sd * 0.041, -0.063]], 0.0012);
+        const t2 = path([[sd * 0.033, 0.011], [sd * 0.04, -0.004], [sd * 0.042, -0.022], [sd * 0.038, -0.035]], 0.0012);
+        B.add(S.wet, tube(t1, 0.0015, 0.45)); B.add(S.wet, tube(t2, 0.0011, 0.55));
+        [t1[1], t1[3], t1[5], t2[3]].forEach(function (q) { B.add(S.wet, SPH, M(q.x, q.y, q.z - 0.0006, 0.0026, 0.0034, 0.0022)); });
+        // the cheekbone and the edge of the ear hole
+        B.add(S.skin, tube(path([[sd * 0.022, -0.006], [sd * 0.036, -0.001], [sd * 0.05, 0.006]], 0.001), 0.0042, 0.45));
+        B.add(S.rock, SPH, M(sd * 0.0665, -0.002, 0.03, 0.004, 0.009, 0.006));
+      });
+      B.into(g);
+      // the jaw: a tongue with a groove down it, a lower gum, the tendons under the chin, folds
+      const BJ = Bag();
+      const jp = function (x, y, z) { return new V(x, y + 0.035, z - 0.028); };
+      BJ.add(S.tongue, SPH, M(0, -0.061 + 0.035, -0.012 - 0.028, 0.017, 0.0055, 0.028, -0.12));
+      BJ.add(S.tongue, SPH, M(0, -0.063 + 0.035, -0.034 - 0.028, 0.0115, 0.0042, 0.012, -0.2));
+      BJ.add(S.gum, tube([jp(0, -0.0555, -0.012), jp(0.0006, -0.0552, -0.028), jp(0, -0.0598, -0.042)], 0.0009, 0.5));
+      BJ.add(S.fold, tube([jp(-0.014, -0.082, -0.03), jp(0, -0.079, -0.0345), jp(0.014, -0.082, -0.03)], 0.0007));
+      [-1, 1].forEach(function (sd) { BJ.add(S.vein, tube([jp(sd * 0.04, -0.045, 0.005), jp(sd * 0.031, -0.067, -0.014), jp(sd * 0.014, -0.086, -0.022), jp(sd * 0.004, -0.098, -0.016)], 0.0011, 0.6)); });
+      BJ.into(J);
+    }
+    // the lips and gums are rings that stretch with the mouth
+    function ring(wob, rad, seed) { const r = mkRand(seed), pts = []; for (let i = 0; i < 28; i++) { const a = i / 28 * 6.2832, k = 1 + (r() - 0.5) * wob; pts.push(new V(Math.cos(a) * k, Math.sin(a) * k, 0)); } return tube(pts, rad, 0, true); }
     // the head: small, bald, a heavy brow over deep sunken sockets with a glowing eye in each, hollow cheeks, a wide dark cracked mouth with a glowing slit in it
     function fillHead(g, S) {
       put(g, S.skin, SPH, 0.062, 0.08, 0.085, 0, 0.012, 0.045);                              // the bare skull
@@ -8035,7 +8125,7 @@ window.PX_EARLY = (function () {
       [-1, 1].forEach(function (s) {
         put(g, S.rock, SPH, 0.0165, 0.0135, 0.012, s * 0.025, 0.02, -0.036);                  // the sunken socket
         put(g, S.skin, SPH, 0.029, 0.011, 0.024, s * 0.026, 0.042, -0.026, 0.3, 0, s * -0.22);  // the heavy brow over it, bent down towards the nose
-        put(g, S.rock, SPH, 0.013, 0.022, 0.014, s * 0.034, -0.016, -0.028, 0, 0, s * 0.3);    // a hollow cheek
+        put(g, S.fold, SPH, 0.013, 0.022, 0.014, s * 0.034, -0.016, -0.028, 0, 0, s * 0.3);    // a hollow cheek
         put(g, S.rock, SPH, 0.0028, 0.0045, 0.003, s * 0.0075, -0.014, -0.0425);            // a nostril
         put(g, S.skin, SPH, 0.012, 0.03, 0.02, s * 0.058, 0.0, 0.032);                      // the ear ridge
       });
@@ -8045,7 +8135,13 @@ window.PX_EARLY = (function () {
       const teeth = [], tr = mkRand(5540);                                                    // the teeth: a ring of uneven yellow teeth set into the edge of the mouth, all pointing in (animate keeps them on the edge as the mouth opens)
       for (let i = 0; i < 12; i++) teeth.push({ m: put(g, S.tooth, CONE, 0.005, 0.008, 0.005, 0, 0, 0), a: (i + (tr() - 0.5) * 0.7) / 12 * 6.2832, len: 0.0105 + tr() * 0.008, jit: tr() });
       for (let i = 0; i < 7; i++) { const a = i * 2.4 + 0.4; put(g, S.rock, SPH, 0.011 + (i % 3) * 0.004, 0.007, 0.011, Math.sin(a) * 0.03, 0.065 - (i % 3) * 0.03, 0.04 + Math.cos(a) * 0.045, 0.3, a, 0); }   // lumps of crust on the skull
-      g.userData.shy = { S: S, eyes: eyes, mouth: mouth, J: J, cav: cav, teeth: teeth, o: 0, ov: 0, r: 0, t: undefined };
+      fineHead(g, J, S);
+      const lips = new THREE.Mesh(ring(0.16, 0.085, 5561), S.lip), gums = new THREE.Mesh(ring(0.12, 0.13, 5562), S.gum); g.add(lips); g.add(gums);
+      const inner = [], ir = mkRand(5563);                                                    // a second, smaller row of teeth behind the first
+      for (let i = 0; i < 16; i++) inner.push({ m: put(g, S.tooth, CONE, 0.003, 0.006, 0.003, 0, 0, 0), a: (i + 0.5 + (ir() - 0.5) * 0.6) / 16 * 6.2832, len: 0.006 + ir() * 0.006 });
+      const spit = []; for (let i = 0; i < 5; i++) spit.push(put(g, S.wet, BOX, 0.0007, 0.01, 0.0007, 0, 0, 0));    // strands of spit across the open mouth
+      const drops = [-1, 1].map(function (s) { return put(g, S.wet, SPH, 0.0028, 0.0042, 0.0028, s * 0.041, -0.063, -0.03); });   // tears that swell at the end of each track and fall
+      g.userData.shy = { S: S, eyes: eyes, mouth: mouth, J: J, cav: cav, teeth: teeth, lips: lips, gums: gums, inner: inner, spit: spit, drops: drops, o: 0, ov: 0, r: 0, t: undefined };
     }
     // the body: shoulders and a hump, a narrow ribcage, and one long smooth tapering shape instead of legs, in one skin with a ridge of knobs down the back
     function spineGeo() {
@@ -8063,7 +8159,9 @@ window.PX_EARLY = (function () {
     function fillBody(g, S) {
       g.position.set(0, -0.07, 0.03);
       g.add(new THREE.Mesh(spineGeo(), S.skin));
-      put(g, S.skin, SPH, 0.15, 0.02, 0.034, 0, -0.03, 0.016);                              // the thin shoulder line (the arms hang from its ends)
+      put(g, S.skin, SPH, 0.15, 0.027, 0.04, 0, -0.033, 0.018);
+      put(g, S.skin, SPH, 0.034, 0.03, 0.032, 0, 0.02, 0.058);                               // the root of the neck (it closes the top of the trunk)
+      [-1, 1].forEach(function (s) { put(g, S.skin, SPH, 0.072, 0.026, 0.034, s * 0.05, -0.02, 0.024, 0, 0, s * -0.3); });   // the slope of the shoulders                              // the thin shoulder line (the arms hang from its ends)
       [-1, 1].forEach(function (s) {
         put(g, S.skin, SPH, 0.019, 0.017, 0.019, s * 0.15, -0.03, 0.0);                        // the shoulder knobs
         put(g, S.skin, SPH, 0.026, 0.05, 0.012, s * 0.05, -0.045, 0.075, 0.3, 0, s * 0.4);    // the shoulder blades, standing out of the hunched back
@@ -8075,13 +8173,40 @@ window.PX_EARLY = (function () {
       }
       for (let i = 0; i < 6; i++) {                                                          // the ribs: dark gaps between thin ridges, round the front of the chest
         const u = 0.14 + i * 0.055, p = cv.getPoint(u), w = widthAt(u);
-        put(g, S.rock, SPH, w * 0.9, 0.0045, w * 0.55, 0, p.y, p.z - w * 0.4);
+        put(g, S.fold, SPH, w * 0.8, 0.0035, w * 0.5, 0, p.y - 0.004, p.z - w * 0.38);
       }
       { const p = cv.getPoint(0.97);                                                         // the hips: a bony pelvis, so the trunk ends like a body and not like a sheet
         put(g, S.skin, SPH, 0.062, 0.03, 0.045, 0, p.y + 0.018, p.z);
         [-1, 1].forEach(function (s2) { put(g, S.skin, SPH, 0.017, 0.02, 0.02, s2 * 0.052, p.y + 0.03, p.z - 0.005); });                  // the points of the hip bones
       }
+      fineBody(g, S);
       S.body = g;
+    }
+    // ribs, breastbone, collarbones, neck cords, spine spurs, belly folds and veins
+    function fineBody(g, S) {
+      const B = Bag(), cv = curve(), r = mkRand(5588), Tn = new V();
+      const pt = function (u, a, lift) { const p = cv.getPoint(u), w = widthAt(u) * (lift || 1.02); cv.getTangent(u, Tn); const ny = -Tn.z, nz = Tn.y, k = Math.hypot(ny, nz) || 1, s = Math.sin(a) * w * 0.85; return new V(p.x + Math.cos(a) * w, p.y + ny / k * s, p.z + nz / k * s); };
+      const F = Math.sin(Math.PI / 2) > 0 && pt(0.3, Math.PI / 2).z < cv.getPoint(0.3).z ? Math.PI / 2 : -Math.PI / 2;    // (the angle that faces forward)
+      const arc = function (u, a0, a1, du, lift, n) { const out = []; n = n || 7; for (let i = 0; i <= n; i++) { const k = i / n; out.push(pt(u + du * k, a0 + (a1 - a0) * k, lift)); } return out; };
+      [-1, 1].forEach(function (sd) {
+        for (let i = 0; i < 6; i++) B.add(S.skin, tube(arc(0.13 + i * 0.055, F + sd * 0.14, F + sd * 1.7, 0.045, 1.025), 0.0028 - i * 0.0002, 0.65));    // the ribs
+        for (let i = 0; i < 5; i++) B.add(S.fold, tube(arc(0.157 + i * 0.055, F + sd * 0.2, F + sd * 1.5, 0.042, 1.01), 0.0016, 0.5));
+        B.add(S.skin, tube([new V(sd * 0.006, -0.047, -0.008), new V(sd * 0.05, -0.036, -0.018), new V(sd * 0.1, -0.024, -0.008), new V(sd * 0.15, -0.026, 0.0)], 0.0062, 0.35));   // the collarbones
+        B.add(S.skin, tube([new V(sd * 0.012, 0.03, 0.04), new V(sd * 0.04, 0.0, 0.048), new V(sd * 0.09, -0.012, 0.026), new V(sd * 0.148, -0.024, 0.006)], 0.008, 0.5));       // shoulder muscle
+        B.add(S.skin, tube([new V(sd * 0.026, 0.028, 0.035), new V(sd * 0.018, -0.005, 0.0), new V(sd * 0.008, -0.044, -0.006)], 0.0046, 0.2));                                  // neck cords
+        B.add(S.vein, tube([new V(sd * 0.031, 0.02, 0.028), new V(sd * 0.036, -0.012, -0.004), new V(sd * 0.055, -0.042, -0.012), new V(sd * 0.062, -0.075, -0.008)], 0.0018, 0.7));
+        B.add(S.skin, tube(arc(0.82, F + sd * 0.2, F + sd * 1.6, 0.1, 1.04), 0.005, 0.5));                                                                                     // hip bones
+      });
+      B.add(S.skin, tube([pt(0.07, F, 1.05), pt(0.2, F, 1.09), pt(0.32, F, 1.08), pt(0.43, F, 1.04)], 0.0048, 0.5));                                                            // breastbone
+      for (let i = 0; i < 4; i++) B.add(S.fold, tube(arc(0.55 + i * 0.065, F - 0.75 + r() * 0.2, F + 0.75 - r() * 0.2, (r() - 0.5) * 0.04, 1.015), 0.0013));                  // folds of loose skin
+      B.add(S.rock, SPH, M(0, pt(0.72, F, 0.98).y, pt(0.72, F, 0.98).z, 0.007, 0.009, 0.004));                                                                                  // navel
+      for (let i = 0; i < 16; i++) { const u = 0.05 + i * 0.056, q = pt(u, -F, 1.0), sz = 0.0075 * (1 - i * 0.035); B.add(S.skin, CONE, M(0, q.y + 0.003, q.z + sz * 0.7, sz * 0.8, sz * 2.2, sz * 0.8, 1.9, 0, 0)); B.add(S.skin, SPH, M(0, q.y, q.z, sz * 1.2, sz * 0.8, sz * 0.8)); }   // spurs down the spine
+      for (let v = 0; v < 16; v++) {                                                          // veins wandering over the trunk
+        let u = 0.04 + r() * 0.75, a = r() * 6.2832, da = (r() - 0.5) * 0.4; const pts = [pt(u, a, 1.03)];
+        for (let i = 0; i < 6; i++) { u = Math.min(0.95, u + 0.012 + r() * 0.025); da += (r() - 0.5) * 0.25; a += da; pts.push(pt(u, a, 1.03)); }
+        B.add(S.vein, tube(pts, 0.0008 + r() * 0.0008, 0.8));
+      }
+      B.into(g);
     }
     // a slow hunched sway; when its ability is on the eyes swell, the mouth opens a little and the head shakes
     function animate(g, t, seed, raged) {
@@ -8107,10 +8232,54 @@ window.PX_EARLY = (function () {
           q.m.visible = ow > 0.03; if (!q.m.visible) return;
           const ca = Math.cos(q.a), sa = Math.sin(q.a), px = rx * ca, py = ry * sa, l = Math.hypot(ca / rx, sa / ry) || 1, dx = -ca / rx / l, dy = -sa / ry / l, len = q.len * (1 + 1.3 * ow) * (0.8 + 0.4 * q.jit);
           q.m.position.set(px + dx * len * 0.5, cy + py + dy * len * 0.5, zc); q.m.rotation.set(0, 0, Math.atan2(-dx, dy)); q.m.scale.set(0.0078 * (1 + 0.5 * ow), len, 0.0078 * (1 + 0.5 * ow));
+        });
+        const front = u.cav.position.z - u.cav.scale.z;
+        u.lips.position.set(0, cy, Math.min(-0.0488, front + 0.002)); u.lips.scale.set(u.cav.scale.x * 0.99, u.cav.scale.y * 1.02, 0.026 + 0.01 * ow);
+        u.gums.visible = ow > 0.03; u.gums.position.set(0, cy, zc + 0.002); u.gums.scale.set(rx * 0.98, ry * 0.98, 0.03);
+        u.inner.forEach(function (q) {
+          q.m.visible = ow > 0.12; if (!q.m.visible) return;
+          const ca = Math.cos(q.a), sa = Math.sin(q.a), l = Math.hypot(ca / rx, sa / ry) || 1, dx = -ca / rx / l, dy = -sa / ry / l, len = q.len * (1 + ow);
+          q.m.position.set(rx * 0.8 * ca + dx * len * 0.5, cy + ry * 0.8 * sa + dy * len * 0.5, zc + 0.008); q.m.rotation.set(0, 0, Math.atan2(-dx, dy)); q.m.scale.set(0.0042 * (1 + 0.4 * ow), len, 0.0042 * (1 + 0.4 * ow));
+        });
+        u.spit.forEach(function (m, i) {
+          m.visible = ow > 0.35; if (!m.visible) return;
+          const k = (i - 2) / 2.6, x = rx * k * 0.95, half = ry * Math.sqrt(Math.max(0, 1 - k * k)) * 0.93, sway = Math.sin(t * 9 + i * 2.1) * 0.0012;
+          m.position.set(x + sway, cy, zc - 0.002); m.scale.set(0.0006 + (i % 2) * 0.0004, half * 2, 0.0006); m.rotation.z = Math.sin(t * 3 + i) * 0.05 + (i % 2 ? 0.09 : -0.07);
         }); }
+      u.drops.forEach(function (m, i) {                                                        // a tear swells, lets go and falls
+        const c = ((t + i * 1.3 + seed) % 2.6) / 2.6, grow = Math.min(1, c / 0.65), fall = Math.max(0, c - 0.65) * 2.6;
+        m.position.set((i ? 1 : -1) * 0.041, -0.063 - 0.4 * fall * fall, -0.031 - 0.004 * grow); m.scale.set(0.001 + 0.0021 * grow, 0.0013 + 0.0033 * grow + 0.003 * Math.min(1, fall * 3), 0.001 + 0.0021 * grow); m.visible = fall < 0.45;
+      });
       g.rotation.x = 0.12 - 0.14 * Math.max(0, Math.min(1.2, u.o)) + Math.sin(t * 0.7 + seed) * 0.03 + Math.sin(t * 43 + seed) * 0.012 * r;
       g.rotation.z = Math.sin(t * 0.45 + seed * 2) * 0.05 + Math.sin(t * 37 + seed * 3) * 0.02 * r;
       g.rotation.y = Math.sin(t * 0.33 + seed * 1.3) * 0.05;
+    }
+    // the fine detail of an arm and a hand, made the first time: veins and cords along both bones (in the limb's own unit shape, so they stretch with it), knuckles, long grimy nails, the cords on the back of the hand
+    function fineArm(u, hnd, S) {
+      const made = [];
+      [u.upper, u.fore].forEach(function (limbM, k) {
+        const B = Bag(), r = mkRand(5601 + k * 7);
+        const at = function (a, y, lift) { const rad = (1 - 0.2 * (y + 0.5)) * lift; return new V(Math.cos(a) * rad, y, Math.sin(a) * rad); };
+        for (let v = 0; v < 5; v++) { let a = v * 1.26 + r(), y = -0.5; const pts = [at(a, y, 1.0)]; for (let i = 0; i < 8; i++) { y += 0.125; a += (r() - 0.5) * 0.9; pts.push(at(a, Math.min(0.5, y), 1.04)); } B.add(S.vein, tube(pts, 0.075 + r() * 0.05, 0.5)); }
+        for (let v = 0; v < 3; v++) { const a = v * 2.1 + 0.5; B.add(S.skin, tube([at(a, -0.5, 0.92), at(a + 0.15, -0.15, 1.02), at(a + 0.25, 0.2, 0.98), at(a + 0.3, 0.5, 0.9)], 0.2, 0.55)); }   // cords under the skin
+        B.into(limbM).forEach(function (m) { made.push(m); });
+      });
+      if (hnd && hnd.userData.fingers) {
+        const f = hnd.userData.fingers;
+        [f.pointer, f.pinky, f.thumb].forEach(function (fg) {
+          const j = fg.userData.j, tip = j && j.children[1]; if (!tip) return;
+          const l1 = -j.position.z, l2 = -tip.position.z, rr = (tip.geometry.parameters && tip.geometry.parameters.radius || 0.017) / 0.95;
+          const k1 = new THREE.Mesh(SPH, S.skin); k1.scale.set(rr * 1.18, rr * 1.15, rr * 0.4); fg.add(k1); made.push(k1);
+          const k2 = new THREE.Mesh(SPH, S.skin); k2.scale.set(rr * 1.12, rr * 1.1, rr * 0.34); k2.position.z = -l1; fg.add(k2); made.push(k2);
+          const nail = new THREE.Mesh(CONE, S.nail); nail.scale.set(rr * 0.7, rr * 1.7, rr * 0.4); nail.rotation.x = -Math.PI / 2 - 0.12; nail.position.set(0, 0, -l2 - rr * 1.3); j.add(nail); made.push(nail);
+          const bed = new THREE.Mesh(SPH, S.fold); bed.scale.set(rr * 0.8, rr * 0.6, rr * 0.3); bed.position.z = -l2 * 0.93; j.add(bed); made.push(bed);
+        });
+        const B = Bag();
+        [[0.032, 0.03], [0.0, -0.002], [-0.03, -0.032]].forEach(function (q) { B.add(S.skin, tube([new V(-0.02, q[0] * 0.25, 0.04), new V(-0.0265, q[0] * 0.6, 0.0), new V(-0.02, q[1], -0.048)], 0.0042, 0.35)); });
+        B.add(S.vein, tube([new V(-0.022, 0.006, 0.045), new V(-0.0285, -0.008, 0.015), new V(-0.0275, 0.012, -0.01), new V(-0.022, 0.016, -0.04)], 0.0017, 0.6));
+        B.into(hnd).forEach(function (m) { made.push(m); });
+      }
+      return made;
     }
     // the arms: long, thin and charred, in the same cracked skin; the paws too (the arm keeps what it had to put back)
     function limb(arm, on, hnd, S) {
@@ -8122,7 +8291,10 @@ window.PX_EARLY = (function () {
         u.shyP = [];
         if (hnd && hnd.userData.mat) hnd.traverse(function (o) { if (o.isMesh && o.material === hnd.userData.mat) { u.shyP.push(o); o.material = S.skin; } });
         pawOff(hnd, true);
+        if (!u.shyX) u.shyX = fineArm(u, hnd, S);
+        u.shyX.forEach(function (m) { m.visible = true; });
       } else if (!on && u.shyOn) {
+        (u.shyX || []).forEach(function (m) { m.visible = false; });
         u.shyOn = false; u.upper.material = u.shyO[0]; u.fore.material = u.shyO[1]; u.shoulder.material = u.shyO[2]; u.elbow.material = u.shyO[3]; u.wrist.material = u.shyO[4]; u.sf = u.shyF === undefined ? 1 : u.shyF;
         const pm = hnd && hnd.userData.mat; (u.shyP || []).forEach(function (o) { o.material = pm || o.material; }); u.shyP = [];
         pawOff(hnd, false);
@@ -9803,7 +9975,7 @@ window.PX_EARLY = (function () {
       if (mirror) m.scale.x = -1;                                          // (built as a left hand: the right one is mirrored)
       return m;
     }
-    const ARM_UP = 0.32, ARM_LO = 0.28, PAW_L = 0.13;                    // the upper arm, the forearm and how far the toes reach past the wrist (m)
+    const ARM_UP = 0.32 * LONG_ARM, ARM_LO = 0.28 * LONG_ARM, PAW_L = 0.13;                    // the upper arm, the forearm and how far the toes reach past the wrist (m)
     function makeArm(fur, kind) {
       // what flew off: the torn end is the group's origin and the upper arm hangs down its own -y; the forearm and paw are a child group hinged at the elbow (they swing when the arm is thrown)
       const g = new THREE.Group();
@@ -11269,7 +11441,7 @@ window.PX_EARLY = (function () {
               tmpV3.copy(av.sh[i]).add(tmpV2).multiplyScalar(0.5); tmpV3.y -= 0.1 * K;
               Limp.init(a, tmpV3, tmpV2);
             }
-            Limp.step(a, av.sh[i], 0.36 * K, K, Math.min(0.1, Math.max(0, t - (av.lmT === undefined ? t : av.lmT))));
+            Limp.step(a, av.sh[i], 0.36 * K * (av.mon && !(av.wdg || av.shy || av.stk || av.spd || av.sen) ? 1 : LONG_ARM), K, Math.min(0.1, Math.max(0, t - (av.lmT === undefined ? t : av.lmT))));
             Limp.paw(a, tmpV2, tmpQ2);
             h.mesh.position.lerp(tmpV2, lm.w); h.mesh.quaternion.slerp(tmpQ2, lm.w);
             cu.pointer += (0.3 - cu.pointer) * lm.w; cu.pinky += (0.3 - cu.pinky) * lm.w; cu.thumb += (0.25 - cu.thumb) * lm.w;     // the fingers go slack
@@ -11281,7 +11453,7 @@ window.PX_EARLY = (function () {
           const pdA = av.plP0 ? av.plP.distanceTo(av.plP0) : 0, onA = pulled && av.plW > 0.2 && pdA > 0.01, fA = Math.min(1, pdA / (av.plS || 0.35));
           if (onA) { pullSepV.copy(h.mesh.position).sub(av.sh[i]); if (pullSepV.lengthSq() > 1e-6) { pullSepV.normalize().multiplyScalar(0.14 * Math.pow(Math.min(1, pdA / 0.34), 1.3)); pullSepOn = true; } }
           h.arm.userData.bandOn = !lost && !!(fl & (131072 << i));
-          poseArmM = av.wdg ? WDG_ARM : (av.shy ? SHY.arm : 1);
+          poseArmM = (av.wdg ? WDG_ARM : (av.shy ? SHY.arm : 1)) * (av.mon && !(av.wdg || av.shy || av.stk || av.spd || av.sen) ? 1 : LONG_ARM);
           poseArm(h, h.mesh.position, side, av.body.position, rx, rz, fx, fz, K, limpE, limpW, av.sh[i]);
           pullSepOn = false;
           { const E = h.arm.userData.shoulder.position; stretchTendons(av, i, av.sh[i], E, fA, onA, true); bD.copy(h.mesh.position).sub(E).normalize(); pullBlood(av, i, E, bD, fA, onA, t); }
@@ -21168,7 +21340,12 @@ window.PX_EARLY = (function () {
       on.copy(UP).addScaledVector(ou, -UP.dot(ou)); const m = on.length(), wu = sstep(0.15, 0.5, m);                            // (out = up, when the arm is lying flat; away from the body when it hangs)
       tv.copy(FR.bR).multiplyScalar(s ? 1 : -1); tv.addScaledVector(ou, -tv.dot(ou)); if (tv.lengthSq() < 1e-6) tv.set(0, 0, 1); tv.normalize();
       on.multiplyScalar(wu / (m || 1)).addScaledVector(tv, 1 - wu); on.normalize();
-      oc.addScaledVector(on, (0.05 + 0.012 * bl) * K + 0.06 * scale + 0.004);
+      const need = (0.05 + 0.012 * bl) * K + 0.06 * scale + 0.004;
+      oc.addScaledVector(on, need);
+      for (let n = 0; n < 2; n++) for (let g = 0; g < 2; g++) {                                                  // (in the bend of the elbow the other bone is close: he keeps as far from it too)
+        const a = g ? E : H, b = g ? S : E, dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, u = cl(((oc.x - a.x) * dx + (oc.y - a.y) * dy + (oc.z - a.z) * dz) / (dx * dx + dy * dy + dz * dz || 1), 0, 1);
+        tv.set(oc.x - a.x - dx * u, oc.y - a.y - dy * u, oc.z - a.z - dz * u); const d = tv.length(), min = need * 0.93; if (d < min && d > 1e-5) oc.addScaledVector(tv, (min - d) / d);
+      }
       return lf + lu;
     }
     function segDist(p, a, b) {                                                      // distance from p to the segment a-b
