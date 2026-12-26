@@ -13498,7 +13498,7 @@ window.PX_EARLY = (function () {
      ===================================================================== */
   const Mines = (function () {
     const V3 = THREE.Vector3;
-    const CELL = 2, N = 136, MX = -150, MZ = -560, CAVE_H = 5, TUN_H = 3.6, TJ0 = 67;       // the grid: N x N cells of 2 m; its corner; ceiling height; the entrance tunnel runs along rows 67 and 68
+    const CELL = 2, NG = 136, N = 208, MX = -150, MZ = -560, CAVE_H = 5, TUN_H = 3.6, TJ0 = 67;       // the grid: N x N cells of 2 m (the main cave is made on the first NG x NG of them, the rest is rock that holds the separate ice cave); its corner; ceiling height; the entrance tunnel runs along rows 67 and 68
     const DX = -162, DZ = -423;                                                                // lobby (x, z) -> Mines (x + DX, z + DZ): the stub tunnel in the lobby and the tunnel here match
     const STUB = { x0: 14, x1: 22.4, z0: -3, z1: 1, h: TUN_H, trig: 18.5 };                    // the short tunnel outside the lobby's east wall
     const HALL = { i0: 11, i1: 14, j0: 66, j1: 69 };                                           // the shop hall (cells, inclusive): 4 x 4 cells of 2 m, just big enough for the shredder, the terminal and the tool wall (it was 12 x 12 cells, then 6 x 6)
@@ -13715,10 +13715,11 @@ window.PX_EARLY = (function () {
     const R = mkRand(20261224);
     const open = new Uint8Array(N * N);
     const isOpen = function (i, j) { return i >= 0 && j >= 0 && i < N && j < N && open[j * N + i] === 1; };
+    let LIM = NG;                                                                               // how far the plan may be drawn: the main cave's own grid, and later (the ice cave) the whole one
     function disc(ci, cj, rad, wob, seed) {
       const r = Math.ceil(rad + wob + 1);
       for (let j = Math.floor(cj) - r; j <= Math.floor(cj) + r; j++) for (let i = Math.floor(ci) - r; i <= Math.floor(ci) + r; i++) {
-        if (i < 2 || j < 2 || i >= N - 2 || j >= N - 2) continue;
+        if (i < 2 || j < 2 || i >= LIM - 2 || j >= LIM - 2) continue;
         const d = Math.hypot(i - ci, j - cj), rr = rad + wob * (vn(i * 0.45 + seed, j * 0.45 + seed * 1.7) - 0.5) * 2;
         if (d <= rr) open[j * N + i] = 1;
       }
@@ -13737,12 +13738,12 @@ window.PX_EARLY = (function () {
     for (let j = TJ0; j <= TJ0 + 1; j++) for (let i = 0; i < HALL.i0; i++) open[j * N + i] = 1;
     const ch = [{ i: 20, j: 67.5, r: 1 }, { i: 31, j: 67, r: 5 }];                              // chambers: seven huge caverns first, then the rest
     for (let tries = 0; tries < 900 && ch.length < 9; tries++) {
-      const r = 9.5 + R() * 4, i = 38 + R() * (N - 38 - r - 4), j = r + 5 + R() * (N - 2 * r - 10);
+      const r = 9.5 + R() * 4, i = 38 + R() * (NG - 38 - r - 4), j = r + 5 + R() * (NG - 2 * r - 10);
       let ok = true; for (let k = 1; k < ch.length; k++) { const o = ch[k]; if (Math.hypot(o.i - i, o.j - j) < o.r + r + 4) { ok = false; break; } }
       if (ok) ch.push({ i: i, j: j, r: r, big: true });
     }
     for (let tries = 0; tries < 4000 && ch.length < 70; tries++) {
-      const r = 4 + R() * 4.5 + (R() < 0.16 ? 4 : 0), i = 30 + R() * (N - 38 - r), j = r + 5 + R() * (N - 2 * r - 10);
+      const r = 4 + R() * 4.5 + (R() < 0.16 ? 4 : 0), i = 30 + R() * (NG - 38 - r), j = r + 5 + R() * (NG - 2 * r - 10);
       let ok = true; for (let k = 1; k < ch.length; k++) { const o = ch[k]; if (Math.hypot(o.i - i, o.j - j) < o.r + r + 3.5) { ok = false; break; } }
       if (ok) ch.push({ i: i, j: j, r: r });
     }
@@ -13766,7 +13767,7 @@ window.PX_EARLY = (function () {
     for (let k = 0; k < 22 && paths.length; k++) {                                              // dead ends and small side caves, off the passages
       const p = paths[Math.floor(R() * paths.length)], sgn = R() < 0.5 ? -1 : 1, L = 7 + R() * 9;
       const e = { i: p.i - p.az * sgn * L, j: p.j + p.ax * sgn * L };
-      if (e.i < 6 || e.j < 6 || e.i > N - 6 || e.j > N - 6) continue;
+      if (e.i < 6 || e.j < 6 || e.i > NG - 6 || e.j > NG - 6) continue;
       tunnel({ i: p.i, j: p.j }, e, 130 + k * 2.3, false); disc(e.i, e.j, 2 + R() * 1.6, 0.7, 200 + k);
     }
     // the hall's and the tunnel's walls stay whole: nothing is dug against them except the way out of the hall (east side, rows 67 and 68, like the way in)
@@ -13777,13 +13778,15 @@ window.PX_EARLY = (function () {
     }
     for (let i = 0; i < HALL.i0; i++) { open[(TJ0 - 1) * N + i] = 0; open[(TJ0 + 2) * N + i] = 0; }
     for (let j = TJ0; j <= TJ0 + 1; j++) for (let i = HALL.i1 + 1; i <= 21; i++) open[j * N + i] = 1;           // (the hall is smaller now: a straight way, 4 m wide like the way in, runs from its east side to the first chamber)
-    /* ---- (v277) THE ICE CAVE'S PLAN. A small cave of its own, in the big block of solid rock in the south-west corner (a long walk from the hall, and nowhere near the bench). It is drawn on the same grid with the same discs and passages as
-       the main cave, so it is just as jagged, but its passages are narrow and its chambers big, and its ceiling is 1.7 times higher. The way in is a straight passage out of the west wall of a main-cave chamber; the gate stands in it,
-       and the shop is a room cut into the rock beside the first chamber. It uses its own wobble seeds and none of the main cave's random numbers, so nothing else in the cave changes. If the plan does not fit (the main cave has
-       changed), the ice cave is simply left out. ---- */
+    /* ---- (v277, v278) THE ICE CAVE'S PLAN. The ice cave is a SEPARATE cave: it is not joined to the main cave at all. In the main cave there is only its gate, at the end of a short straight passage that leaves a chamber in the south-west
+       (the gate is a doorway of frost: under level 50 it is shut, at level 50 you walk into it and come out of the other gate, inside the ice cave). The cave itself is drawn on the rows of the grid below the main cave's (rows NG and
+       up, which are solid rock: it is not on the mine map and nothing of the main cave is near it). It is made with the same discs and passages as the main cave, so it is just as jagged, but its passages are narrow and its chambers
+       big (up to 27 m wide), and its ceiling is 1.7 times higher. It is about twice as long and as wide as the first ice cave was. It uses its own wobble seeds and none of the main cave's random numbers, so nothing else in the cave
+       changes. If the plan does not fit (the main cave has changed), the ice cave is simply left out. ---- */
     const ICE_H = 1.7, ICE_LIT = 0.62;
-    const ICE = { ok: false, zone: new Uint8Array(N * N), carved: new Uint8Array(N * N), lockX: 0, gx: 0, gz: 0, dx: -1, dz: 0, hw: 1.6, x: 0, z: 0, r: 0, ch: [], tn: [], shop: null, ox: 0, oz: 0, why: '' };
+    const ICE = { ok: false, zone: new Uint8Array(N * N), carved: new Uint8Array(N * N), cave: new Uint8Array(N * N), lockX: 0, gx: 0, gz: 0, ex: 0, ez: 0, dx: -1, dz: 0, hw: 1.6, x: 0, z: 0, r: 0, ch: [], tn: [], shop: null, ox: 0, oz: 0, seed: -1, why: '' };
     (function carveIce() {
+      LIM = N;                                                                                   // (from here on the whole grid can be drawn on)
       const before = open.slice(), W = [[46, 121.5], [44, 121.5]]; ICE.old = before;
       for (let k = 0; k < 2; k++) if (!before[Math.floor(W[k][1]) * N + Math.floor(W[k][0])]) { ICE.why = 'anchor'; return; }       // the chamber the gate opens out of must be there
       const tun = function (a, b, sd, r0, r1, wm) {
@@ -13795,41 +13798,63 @@ window.PX_EARLY = (function () {
         ICE.tn.push([a.i, a.j, b.i, b.j]);
       };
       const room = function (i, j, r, wob, sd) { disc(i, j, r, wob, sd); ICE.ch.push({ i: i, j: j, r: r }); };
-      tun({ i: 47, j: 121.5 }, { i: 33.5, j: 122.5 }, 501, 1.2, 1.3, 0);                          // the way in: straight, 5 m wide
-      room(31.5, 123.5, 3.0, 0.6, 61);                                                            // the first chamber (the shop is cut into the rock south of it)
-      room(16.5, 122.5, 8.6, 2.4, 62);                                                            // the big chamber
-      room(8, 111.5, 4.2, 1.2, 63);                                                               // a middle-sized one in the north-west
-      room(6.5, 102.5, 2.3, 0.6, 64);                                                             // a nook at the end
-      tun({ i: 29.5, j: 123.3 }, { i: 24, j: 122.5 }, 511, 0.85, 1.1, 1.0);                         // narrow ways between them
-      tun({ i: 14.5, j: 114.8 }, { i: 9.5, j: 113.5 }, 512, 0.8, 1.0, 2.2);
-      tun({ i: 7.5, j: 107.8 }, { i: 6.5, j: 104.4 }, 513, 0.8, 1.0, 1.0);
-      tun({ i: 21, j: 129.8 }, { i: 29.6, j: 125.2 }, 514, 0.8, 1.0, 2.0);
-      let bad = false;                                                                           // every new cell is open now: none may come within 3 cells of the old cave, except along the way in
+      tun({ i: 47, j: 121.5 }, { i: 37.2, j: 122.2 }, 501, 1.2, 1.3, 0);                          // (main cave) the way to the gate: straight, 5 m wide, and a dead end a little way behind the gate
+      const alc = open.slice();                                                                  // (the alcove cells are the ones that are open now and were not)
+      const AI = 112, AJ = 156;                                                                  // the cave: its arrival chamber (the exit gate is on its east side; the shop is cut into the rock south of it)
+      const rm = function (i, j, r, wob, sd) { room(i, j, r, wob, sd); return { i: i, j: j, r: r }; };
+      const link = function (a, b, sd, r0, r1, wm) {                                              // a short, wide passage from inside one chamber to inside the other (so the two are always joined)
+        const dx = b.i - a.i, dj = b.j - a.j, L = Math.hypot(dx, dj) || 1, ux = dx / L, uj = dj / L;
+        tun({ i: a.i + ux * a.r * 0.45, j: a.j + uj * a.r * 0.45 }, { i: b.i - ux * b.r * 0.45, j: b.j - uj * b.r * 0.45 }, sd, r0, r1, wm);
+      };
+      const cA = rm(AI, AJ, 5.5, 1.5, 61);
+      tun({ i: AI + 3, j: AJ }, { i: 122.6, j: AJ + 0.4 }, 502, 1.2, 1.3, 0);                      // the way to the exit gate: straight, 5 m wide, 22 m long
+      const cB = rm(82, 160, 13, 3.0, 62);                                                       // the great chamber (the ice heart)
+      const cC = rm(46, 153, 10.5, 2.5, 63);                                                     // a big one in the north-west
+      const cD = rm(19, 163, 7.5, 2.0, 64);                                                      // one at the far west
+      const cE = rm(78, 190, 10, 2.5, 65);                                                       // a big one in the south
+      const cH = rm(40, 190, 10, 2.5, 66);                                                       // (new) a big one in the south-west
+      const cF = rm(108, 188, 8, 2.0, 67);                                                       // (new) a big one in the south-east
+      const cG = rm(30, 144.5, 3.4, 0.9, 68);                                                    // a nook in the north
+      link(cA, cB, 511, 1.7, 2.15, 1.0);                                                          // short, wide ways between them (the cave is not stringy: nothing is a long thin tunnel)
+      link(cB, cC, 512, 1.7, 2.15, 1.2);
+      link(cC, cD, 513, 1.7, 2.15, 1.0);
+      link(cC, cG, 514, 1.3, 1.6, 0.8);                                                         // (the one narrow neck: to the nook)
+      link(cB, cE, 515, 1.8, 2.2, 1.0);
+      link(cE, cH, 516, 1.8, 2.2, 1.2);
+      link(cE, cF, 517, 1.8, 2.2, 1.2);
+      link(cD, cH, 518, 1.7, 2.15, 1.6);
+      link(cC, cH, 519, 1.7, 2.15, 2.0);
+      tun({ i: 106.5, j: 159 }, { i: 102.5, j: 183 }, 520, 1.7, 2.15, 1.5);                            // from the arrival chamber down to the south-east one, round the west side of the shop
+      let bad = false;                                                                           // every new cell is open now: no cave cell may be near the main cave's rows, and none of the passage's may come within 3 cells of the old cave, except along the way in
       for (let c = 0; c < N * N && !bad; c++) {
         if (!open[c] || before[c]) continue; ICE.carved[c] = 1;
-        const ci = c % N, cj = (c / N) | 0; if (ci >= 36) continue;
+        const ci = c % N, cj = (c / N) | 0;
+        if (!alc[c]) { if (cj < NG + 4) { bad = true; ICE.why = 'cave cell too near the main cave ' + ci + ',' + cj; } continue; }
+        if (ci >= 36) continue;
         for (let b = -3; b <= 3 && !bad; b++) for (let a = -3; a <= 3; a++) { const x = ci + a, y = cj + b; if (x >= 0 && y >= 0 && x < N && y < N && before[y * N + x] && a * a + b * b <= 9) { bad = true; ICE.why = 'breach ' + ci + ',' + cj + ' near ' + x + ',' + y; break; } }
       }
       if (bad) { open.set(before); ICE.carved.fill(0); ICE.ch.length = 0; ICE.tn.length = 0; return; }
-      for (let c = 0; c < N * N; c++) if (ICE.carved[c]) {                                       // the zone: the new cells and two cells round them
-        const ci = c % N, cj = (c / N) | 0;
+      for (let c = 0; c < N * N; c++) if (ICE.carved[c]) {                                       // the zone: the new cells and two cells round them (the cave's cells are marked too)
+        const ci = c % N, cj = (c / N) | 0; if (cj >= NG) ICE.cave[c] = 1;
         for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) { const x = ci + a, y = cj + b; if (x >= 0 && y >= 0 && x < N && y < N) ICE.zone[y * N + x] = 1; }
       }
-      ICE.lockX = MX + 39 * CELL; ICE.gx = ICE.lockX; ICE.gz = MZ + 122.6 * CELL;
-      ICE.x = MX + 18.5 * CELL; ICE.z = MZ + 120.5 * CELL; ICE.r = 40;
-      ICE.shop = { x0: -90, x1: -82, z0: -302, z1: -295, dx0: -87.7, dx1: -84.3, dz0: -308, dz1: -302 };      // the shop room (8 m wide, 7 deep) and the door through the rock to it
-      for (let j = Math.floor((ICE.shop.z0 - MZ) / CELL) - 2; j <= Math.floor((ICE.shop.z1 - MZ) / CELL) + 2; j++) for (let i = Math.floor((ICE.shop.x0 - MX) / CELL) - 2; i <= Math.floor((ICE.shop.x1 - MX) / CELL) + 2; i++) if (i >= 0 && j >= 0 && i < N && j < N) ICE.zone[j * N + i] = 1;
-      ICE.heart = { x: MX + 16.5 * CELL, z: MZ + 122.5 * CELL };                                  // the middle of the big chamber (the ice heart hangs there)
+      ICE.lockX = MX + 39 * CELL; ICE.gx = ICE.lockX; ICE.gz = MZ + 122.6 * CELL;                // the gate in the main cave
+      ICE.ex = MX + 119 * CELL; ICE.ez = MZ + (AJ + 0.2) * CELL;                                  // the gate in the ice cave (it leads back)
+      ICE.x = MX + 64 * CELL; ICE.z = MZ + 172 * CELL; ICE.r = 130;
+      ICE.shop = { x0: MX + AI * CELL - 4, x1: MX + AI * CELL + 4, z0: MZ + AJ * CELL + 17, z1: MZ + AJ * CELL + 24, dx0: MX + AI * CELL - 2.2, dx1: MX + AI * CELL + 2.2, dz0: MZ + AJ * CELL + 8.5, dz1: MZ + AJ * CELL + 17 };      // the shop room (8 m wide, 7 deep) and the door (4.4 m wide) through the rock to it
+      for (let j = Math.floor((ICE.shop.z0 - MZ) / CELL) - 2; j <= Math.floor((ICE.shop.z1 - MZ) / CELL) + 2; j++) for (let i = Math.floor((ICE.shop.x0 - MX) / CELL) - 2; i <= Math.floor((ICE.shop.x1 - MX) / CELL) + 2; i++) if (i >= 0 && j >= 0 && i < N && j < N) { ICE.zone[j * N + i] = 1; ICE.cave[j * N + i] = 1; }
+      ICE.heart = { x: MX + 82 * CELL, z: MZ + 160 * CELL };                                      // the middle of the great chamber (the ice heart hangs there)
+      ICE.seed = AJ * N + AI;                                                                     // a cell inside (the walk from the hall does not reach the cave: the cave counts as joined through this one)
       ICE.ok = true;
     })();
-    function iceK(x, z) {                                                                       // 1 in the ice cave, 0 outside, a smooth ramp along the way in
+    function iceK(x, z) {                                                                       // 1 in the ice cave, a smooth ramp along the way to the gate in the main cave, 0 elsewhere
       if (!ICE.ok) return 0;
       const fi = (x - MX) / CELL - 0.5, fj = (z - MZ) / CELL - 0.5, i = Math.floor(fi), j = Math.floor(fj), u = fi - i, v = fj - j, Z = ICE.zone;
       const g = function (a, b) { return a >= 0 && b >= 0 && a < N && b < N ? Z[b * N + a] : 0; };
       const k = g(i, j) * (1 - u) * (1 - v) + g(i + 1, j) * u * (1 - v) + g(i, j + 1) * (1 - u) * v + g(i + 1, j + 1) * u * v;
-      return k * ss(ICE.lockX + 7, ICE.lockX - 1, x);
+      return z < MZ + NG * CELL ? k * ss(ICE.lockX + 16, ICE.lockX + 1, x) : k;
     }
-    function inIce(x, z) { return ICE.ok && x < ICE.lockX && iceK(x, z) > 0.5; }               // in the ice cave: past the gate
+    function inIce(x, z) { return ICE.ok && z > MZ + NG * CELL && iceK(x, z) > 0.5; }           // in the ice cave itself (the passage to the gate in the main cave is not)
     function iceNew(x, z) { if (!ICE.ok || !ICE.old) return false; const i = Math.floor((x - MX) / CELL), j = Math.floor((z - MZ) / CELL); return i >= 0 && j >= 0 && i < N && j < N && ICE.zone[j * N + i] === 1 && !ICE.old[j * N + i]; }      // (a place that was solid rock before the ice cave: the decorations of the old cave stay exactly as they were, and none go in here)
     function iceZ(x, z) { if (!ICE.ok) return false; const i = Math.floor((x - MX) / CELL), j = Math.floor((z - MZ) / CELL); return i >= 0 && j >= 0 && i < N && j < N && ICE.zone[j * N + i] === 1; }      // (the cells the ice cave is drawn on, and two cells round them: for the places the cave's random decorations leave alone)
     function inShopBox(x, z, m) { const s = ICE.shop; m = m || 0; return !!s && x > s.x0 - m && x < s.x1 + m && z > s.z0 - m && z < s.z1 + m; }
@@ -13841,6 +13866,7 @@ window.PX_EARLY = (function () {
     }
     {                                                                                           // keep only what can be walked to from the hall
       const seen = new Uint8Array(N * N), q = [HALL.j0 * N + HALL.i0]; seen[q[0]] = 1;
+      if (ICE.ok && ICE.seed >= 0 && open[ICE.seed]) { q.push(ICE.seed); seen[ICE.seed] = 1; }                // (the separate ice cave is not joined to the hall: it is walked to from its own gate)
       for (let h = 0; h < q.length; h++) {
         const c = q[h], ci = c % N, cj = (c - ci) / N;
         [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function (d) { const ni = ci + d[0], nj = cj + d[1]; if (isOpen(ni, nj) && !seen[nj * N + ni]) { seen[nj * N + ni] = 1; q.push(nj * N + ni); } });
@@ -13848,7 +13874,7 @@ window.PX_EARLY = (function () {
       for (let c = 0; c < N * N; c++) if (open[c] && !seen[c]) open[c] = 0;
     }
     let openCount = 0; for (let c = 0; c < N * N; c++) if (open[c]) openCount++;
-    const WW = N * CELL;                                                                        // 272 m: the side of the whole cave
+    const WW = N * CELL, WWG = NG * CELL;                                                       // 416 m: the side of the whole grid; 272 m: the side of the main cave's part of it (all the main cave's random placing stays inside that, so it comes out as it always did)
     const inHall = function (x, z) { return x > HX0 - 0.1 && x < HX1 + 0.1 && z > HZ0 - 0.1 && z < HZ1 + 0.1; };
     const ci2x = function (i) { return MX + (i + 0.5) * CELL; }, cj2z = function (j) { return MZ + (j + 0.5) * CELL; };
 
@@ -13934,6 +13960,7 @@ window.PX_EARLY = (function () {
         const seen = new Uint8Array(NF * NF), q = new Int32Array(NF * NF); let qh = 0, qt = 0;
         const s0 = Math.floor(((HX0 + HX1) / 2 - MX) / FS) + Math.floor(((HZ0 + HZ1) / 2 - MZ) / FS) * NF;
         seen[s0] = 1; q[qt++] = s0;
+        if (ICE.ok) { const ic = Math.floor((ci2x(ICE.seed % N) - MX) / FS) + Math.floor((cj2z((ICE.seed / N) | 0) - MZ) / FS) * NF; if (mask[ic] && !seen[ic]) { seen[ic] = 1; q[qt++] = ic; } }       // (and the ice cave, from the middle of its arrival chamber)
         while (qh < qt) {
           const c = q[qh++], ci = c % NF;
           if (ci > 0 && mask[c - 1] && !seen[c - 1]) { seen[c - 1] = 1; q[qt++] = c - 1; }
@@ -13971,7 +13998,7 @@ window.PX_EARLY = (function () {
       }
       // 5. boulders (they are bumps in the ground too, so they are solid), then the ground and the ceiling
       for (let tries = 0; tries < 1200 && boulders.length < 70; tries++) {
-        const x = MX + 12 + R() * (WW - 24), z = MZ + 12 + R() * (WW - 24);
+        const x = MX + 12 + R() * (WWG - 24), z = MZ + 12 + R() * (WWG - 24);
         if (samp(sdf, x, z) < 1.8 || Math.min(dRectH(x, z), dRectT(x, z)) < 10 || iceNew(x, z)) continue;       // (v277: none in the ice cave: it was rock here before, so the random numbers go on as they did)
         let ok = true; for (let k = 0; k < boulders.length; k++) if (Math.hypot(x - boulders[k].x, z - boulders[k].z) < 5) { ok = false; break; }
         if (ok) boulders.push({ x: x, z: z, rb: 0.55 + R() * 0.8, hb: 0.3 + R() * 0.5, ry: R() * 6.28 });
@@ -14119,14 +14146,26 @@ window.PX_EARLY = (function () {
       '      float gd = length(fract(gq) - 0.5 - (vec3(fract(gc * 7.7), fract(gc * 13.1), fract(gc * 3.3)) - 0.5) * 0.5);\n' +
       '      ice += vec3(0.9, 0.97, 1.0) * step(0.93, gc) * smoothstep(0.2, 0.0, gd) * (0.5 + 0.5 * sin(T * 2.5 + gc * 300.0)) * 1.6;\n' +
       '      res = ice * (0.82 + 0.45 * lit) + vec3(0.02, 0.07, 0.14);\n' +
+      '      float sc = smoothstep(0.78, 0.9, 0.5 + 0.25 * sin(P.x * 0.7 + sin(P.z * 0.6) * 2.0) + 0.25 * sin(P.z * 0.8 - P.x * 0.35 + sin(P.x * 0.5) * 1.5));\n' +
+      '      res = mix(res, vec3(0.93, 0.97, 1.0) * (0.95 + 0.3 * lit) * 1.5, sc * 0.55);\n' +
       '    } else {\n' +
-      '      vec3 frost = mix(vec3(0.36, 0.58, 0.86), vec3(0.74, 0.90, 1.0), smoothstep(0.1, 0.55, lum * 1.8 + 0.18 * sin(P.x * 1.9 + P.z * 2.3 + P.y * 1.1)));\n' +
+      '      vec3 frost = mix(vec3(0.2, 0.33, 0.56), vec3(0.52, 0.7, 0.92), smoothstep(0.1, 0.6, lum * 1.8 + 0.18 * sin(P.x * 1.9 + P.z * 2.3 + P.y * 1.1)));\n' +
       '      float vs = sin((P.x + P.z) * 5.5 + sin(P.y * 1.3 + P.x * 0.8) * 2.0);\n' +
-      '      frost += vec3(0.25, 0.35, 0.45) * smoothstep(0.6, 1.0, vs) * 0.5;\n' +
+      '      frost += vec3(0.25, 0.35, 0.45) * smoothstep(0.6, 1.0, vs) * 0.4;\n' +
       '      vec3 wq = P * 14.0; float gw = fract(sin(dot(floor(wq), vec3(31.7, 11.3, 57.1))) * 7919.7);\n' +
       '      float wd = length(fract(wq) - 0.5 - (vec3(fract(gw * 7.7), fract(gw * 13.1), fract(gw * 3.3)) - 0.5) * 0.5);\n' +
       '      frost += vec3(0.9, 0.97, 1.0) * step(0.94, gw) * smoothstep(0.2, 0.0, wd) * (0.5 + 0.5 * sin(T * 2.8 + gw * 300.0)) * 1.5;\n' +
-      '      res = mix(diffuseColor.rgb * vec3(0.6, 0.8, 1.1), frost, 0.82) * (0.85 + 0.35 * lit);\n' +
+      '      res = mix(diffuseColor.rgb * vec3(0.5, 0.7, 1.0), frost, 0.7) * (0.78 + 0.4 * lit);\n' +
+      '      float sx = P.x + P.z * 0.7;\n' +
+      '      float sn = 0.5 + 0.22 * sin(sx * 0.83 + sin(P.z * 0.57 + P.y * 0.4) * 2.1) + 0.2 * sin(P.z * 0.97 - P.y * 0.66 + sin(P.x * 0.41) * 1.7) + 0.12 * sin(sx * 2.3 + P.y * 1.9 + sin(P.z * 1.7) * 1.4) + 0.08 * sin(P.y * 3.1 + sx * 3.3);\n' +
+      '      float stk = smoothstep(0.55, 0.9, sin(sx * 3.7 + sin(P.y * 0.6 + P.z * 1.1) * 1.3)) * smoothstep(0.5, 5.5, P.y);\n' +
+      '      float cov = sn + 0.75 * wN.y + 0.34 * (1.0 - smoothstep(0.3, 4.6, P.y)) + 0.22 * stk - 0.34;\n' +
+      '      float sp = smoothstep(0.5, 0.58, cov);\n' +
+      '      float se = smoothstep(0.5, 0.58, cov) * (1.0 - smoothstep(0.58, 0.7, cov));\n' +
+      '      vec3 sw = vec3(0.94, 0.98, 1.0) * (0.9 + 0.1 * lit + 0.06 * fract(sin(dot(floor(P * 21.0), vec3(12.9, 78.2, 37.7))) * 43758.5));\n' +
+      '      sw = mix(sw, vec3(0.62, 0.8, 1.0), se * 0.55 + 0.18 * (1.0 - smoothstep(0.58, 1.1, cov)));\n' +
+      '      sw += vec3(0.85, 0.95, 1.0) * step(0.965, gw) * smoothstep(0.2, 0.0, wd) * (0.5 + 0.5 * sin(T * 2.9 + gw * 300.0)) * 1.2;\n' +
+      '      res = mix(res, sw * 1.55, sp);\n' +
       '    }\n' +
       '    diffuseColor.rgb = mix(diffuseColor.rgb, res, iF);\n' +
       '  }\n' +
@@ -14482,19 +14521,19 @@ window.PX_EARLY = (function () {
     {
       let nSt = 0, nMi = 0, nRu = 0;
       for (let tries = 0; tries < 9000 && nSt < 760; tries++) {                                 // stalactites
-        const x = MX + 6 + R() * (WW - 12), z = MZ + 6 + R() * (WW - 12);
+        const x = MX + 6 + R() * (WWG - 12), z = MZ + 6 + R() * (WWG - 12);
         if (samp(sdf, x, z) < 0.7 || Math.min(dRectH(x, z), dRectT(x, z)) < 5 || iceNew(x, z)) continue;
         const c = samp(cei, x, z), v = 0.36 + R() * 0.2; nSt++;
         addCone(x, c + 0.35, z, 0.35 + 0.3 + R() * R() * 2.2, 0.13 + R() * 0.26, false, v, v * 0.96, v * 0.9);
       }
       for (let tries = 0; tries < 9000 && nMi < 380; tries++) {                                 // stalagmites
-        const x = MX + 6 + R() * (WW - 12), z = MZ + 6 + R() * (WW - 12);
+        const x = MX + 6 + R() * (WWG - 12), z = MZ + 6 + R() * (WWG - 12);
         if (samp(sdf, x, z) < 0.9 || Math.min(dRectH(x, z), dRectT(x, z)) < 5 || iceNew(x, z)) continue;
         const v = 0.34 + R() * 0.2; nMi++;
         addCone(x, samp(gnd, x, z) - 0.2, z, 0.3 + 0.2 + R() * R() * 1.2, 0.12 + R() * 0.28, true, v, v * 0.95, v * 0.88);
       }
       for (let tries = 0; tries < 12000 && nRu < 1500; tries++) {                               // rubble and pebbles, thicker by the walls
-        const x = MX + 6 + R() * (WW - 12), z = MZ + 6 + R() * (WW - 12), s = samp(sdf, x, z);
+        const x = MX + 6 + R() * (WWG - 12), z = MZ + 6 + R() * (WWG - 12), s = samp(sdf, x, z);
         if (s < 0.25 || Math.min(dRectH(x, z), dRectT(x, z)) < 2.5 || iceNew(x, z) || R() > 0.14 + 0.86 * (1 - ss(0, 3.2, s))) continue;
         const sz = 0.06 + R() * R() * 0.38, v = 0.34 + R() * 0.2; nRu++;
         addRock(x, samp(gnd, x, z) + sz * 0.1, z, sz * (0.8 + R() * 0.6), sz * (0.55 + R() * 0.4), sz * (0.8 + R() * 0.6), R() * 6.28, v, v * 0.94, v * 0.86);
@@ -14600,7 +14639,7 @@ window.PX_EARLY = (function () {
             const ci = cells[n] % N, cj = (cells[n] / N) | 0; let bs = 0;
             for (let dx = -3; dx <= 3; dx += 0.5) for (let dz = -3; dz <= 3; dz += 0.5) {
               const x = ci2x(ci) + dx, z = cj2z(cj) + dz;
-              if (x < MX + 8 || x > MX + WW - 8 || z < MZ + 8 || z > MZ + WW - 8) continue;
+              if (x < MX + 8 || x > MX + WWG - 8 || z < MZ + 8 || z > MZ + WWG - 8) continue;
               const sd = sdfAt(x, z); if (sd < need || sd <= bs) continue;
               if (ceilAt(x, z) - groundAt(x, z) < 3.4) continue;
               if (Math.abs(groundAt(x + 1.3, z) - groundAt(x - 1.3, z)) > 0.2 || Math.abs(groundAt(x, z + 1.3) - groundAt(x, z - 1.3)) > 0.2) continue;
@@ -14748,7 +14787,7 @@ window.PX_EARLY = (function () {
         { n: 'VOID', price: 650, dmg: 60, hard: 1, c: [0.55, 0.18, 0.95], note: 'ONE HIT  -  1.2x LUCK, LESS JUNK  -  25% DARK' },          // (v265) a rock has 20 to 40 hit points: 60 breaks every one of them with one swing (v277: an ice stone has 175 to 200, so the Void needs 3 or 4 swings there; the server takes hits of up to 250)
         { n: 'GOD', price: 0, dmg: 225, hard: 1, c: [1.0, 0.85, 0.35], god: true, note: 'ONE HIT  -  5x TOKEN LUCK  -  1.4x SPEED' }          // (v273) not for sale: made on the crafting bench from the three chalices and the God Fragment, kept no matter what
       ];
-      const SHOP_PICKS = 4, GOD_DMG = 225, GOD_TOKEN = 5, GOD_SPEED = 1.4, COL0 = 17, ICE0 = 21, isCol = function (t) { return t >= COL0 && t < COL0 + 4; }, isIce = function (t) { return t >= ICE0; }, ICE_LUCK = 2.5, ICE_ROCKS = 16, ICE_HP0 = 175, ICE_HP1 = 200, BENCH = { x: 0, z: 0, y: 0, ok: false, W: 0.95, TOP: 0.95, sl: [], placed: [null, null, null, null], fl: [], t: -1, fx: null };      // (v273) the pickaxes in the shop; the God Pickaxe's blow (a rock has 20 to 40 hit points; the server takes up to 60), its luck for the PROTEX ore, its speed; the first collectable and a test for them
+      const SHOP_PICKS = 4, GOD_DMG = 225, GOD_TOKEN = 5, GOD_SPEED = 1.4, COL0 = 17, ICE0 = 21, isCol = function (t) { return t >= COL0 && t < COL0 + 4; }, isIce = function (t) { return t >= ICE0; }, ICE_LUCK = 2.5, ICE_ROCKS = 40, ICE_HP0 = 175, ICE_HP1 = 200, BENCH = { x: 0, z: 0, y: 0, ok: false, W: 0.95, TOP: 0.95, sl: [], placed: [null, null, null, null], fl: [], t: -1, fx: null };      // (v273) the pickaxes in the shop; the God Pickaxe's blow (a rock has 20 to 40 hit points; the server takes up to 60), its luck for the PROTEX ore, its speed; the first collectable and a test for them
       // the backpacks: price, how many ores they hold, colours, size (w, h, d)
       const BAGS = [
         { n: 'LEATHER', price: 50, cap: 15, c: [0.52, 0.31, 0.15], tr: [0.3, 0.17, 0.08], sz: [0.3, 0.36, 0.14] },
@@ -15406,6 +15445,23 @@ window.PX_EARLY = (function () {
             }
             const full = merge(P.concat(X.map(function (g) { return g.attributes.color ? g : null; }).filter(Boolean)));
             full.translate(-bc.x, -bc.y, -bc.z); const sc2 = TARGET[i] / R; full.scale(sc2, sc2, sc2); full.computeBoundingSphere(); full.userData.hitR = TARGET[i] * (R / Math.max(0.5, base.boundingSphere.radius)); out[i] = full;
+            /* (v278) the same ore with little pieces of ice stuck on it (chunks of broken ice and short fat crystals, set on the real surface like the frost): an ore from the ice cave sometimes comes out like this (oreMesh) */
+            {
+              const rn2 = rng(L.seed * 53 + 11), Y = [], nP = 4 + (r >> 2) + ((rn2() * 2) | 0), icol = function () { return mix([0.6, 0.88, 1.0], o.c, 0.04 + rn2() * 0.06); };
+              const rd2 = function () { const y = -0.1 + 1.1 * rn2(), a = rn2() * PI * 2, q = Math.sqrt(1 - y * y); return new V3(Math.cos(a) * q, y, Math.sin(a) * q); };
+              for (let k = 0, made = 0; k < nP * 4 && made < nP; k++) {
+                const h = onSurf(bc, R, rd2(), new V3((rn2() - 0.5) * R * 0.8, (rn2() - 0.5) * R * 0.8, (rn2() - 0.5) * R * 0.8)); if (!h || h.p.y < bc.y - R * 0.5) continue; made++;
+                const sc = R * (0.12 + rn2() * 0.1), col = icol();
+                Y.push(paint(aim(put(lump(0, 0.24, f, 2.6, 1, 0.78, 0.92, true), 0, 0, 0, rn2() * 6, rn2() * 6, rn2() * 6, sc, sc * 0.85, sc), h.n, h.p.x + h.n.x * sc * 0.3, h.p.y + h.n.y * sc * 0.3, h.p.z + h.n.z * sc * 0.3), col, { rnd: rn2, gloss: 2.8, k: 1.28, grain: 0, ao: 0.04, alt: 0.1 }));
+                if (rn2() < 0.55) {
+                  const up = h.n.clone().multiplyScalar(0.7).addScaledVector(rd2(), 0.5).normalize(), ln = R * (0.24 + rn2() * 0.22);
+                  crystal(6, R * 0.075, R * 0.045, ln * 0.55, ln * 0.45, R * 0.005, rn2).forEach(function (g) { Y.push(paint(aim(g, up, h.p.x - h.n.x * R * 0.03, h.p.y - h.n.y * R * 0.03, h.p.z - h.n.z * R * 0.03), icol(), { rnd: rn2, gloss: 2.8, k: 1.25, grain: 0, ao: 0.04, alt: 0.1 })); });
+                }
+              }
+              const full2 = merge(P.concat(X, Y).filter(function (g) { return g && g.attributes.color; }));
+              full2.translate(-bc.x, -bc.y, -bc.z); full2.scale(sc2, sc2, sc2); full2.computeBoundingSphere(); full2.userData.hitR = full.userData.hitR;
+              (out.iced = out.iced || [])[i] = full2;
+            }
           }
         }
         return out;
@@ -15430,7 +15486,7 @@ window.PX_EARLY = (function () {
         if (!GLOWM[key]) { const m = new THREE.SpriteMaterial({ map: starTex(), color: fx[0], transparent: true, opacity: fx[1], blending: THREE.AdditiveBlending, depthWrite: false, fog: false }); m.onBeforeCompile = function () { /* glowing: not darkened */ }; GLOWM[key] = m; }
         const s = new THREE.Sprite(GLOWM[key]); s.scale.set(fx[2] * 1.25, fx[2] * 1.25, 1); s.name = 'icestar'; return s;
       }
-      function oreMesh(t) { const m = new THREE.Mesh(oreGeo[t], matG); if (ORES[t].s === 3) { m.userData.glow = true; m.material = matH; } if (ORES[t].protex) m.rotation.order = 'YXZ'; if (ORES[t].fx) { const fx = ORES[t].fx; m.add(glowSprite('icefx' + t, fx[0], fx[1], fx[2], 'icefx')); m.add(starSprite(t)); } return m; }          // (the ticket turns about the up axis first, so it can lie flat; v277: the rare ice ores have a glow that beats)
+      function oreMesh(t) { const m = new THREE.Mesh(ORES[t].ice && oreGeo.iced && oreGeo.iced[t] && Math.random() < 0.4 ? oreGeo.iced[t] : oreGeo[t], matG); if (ORES[t].s === 3) { m.userData.glow = true; m.material = matH; } if (ORES[t].protex) m.rotation.order = 'YXZ'; if (ORES[t].fx) { const fx = ORES[t].fx; m.add(glowSprite('icefx' + t, fx[0], fx[1], fx[2], 'icefx')); m.add(starSprite(t)); } return m; }          // (the ticket turns about the up axis first, so it can lie flat; v277: the rare ice ores have a glow that beats)
       let oreN = 0;
       function spawnOre(t, x, y, z, vx, vy, vz, ghost) {
         const m = oreMesh(t); m.position.set(x, y, z); m.rotation.set(R() * 6, R() * 6, R() * 6); root.add(m);
@@ -15491,7 +15547,7 @@ window.PX_EARLY = (function () {
         if (!o || o.mut || ORES[o.t].protex || ORES[o.t].col || !DFX[o.t]) return; k = k | 0; if (k < 1 || k > 3) return; o.mut = k; o.dark = k === 1;
         const sp = k === 1 ? DFX[o.t] : MSPEC[k], r = oreR[o.t], sk = k * 100 + o.t;
         if (!dkShell[sk]) { dkShell[sk] = new THREE.MeshBasicMaterial(sp.add ? { color: sp.sh, transparent: true, opacity: sp.shO, blending: THREE.AdditiveBlending, depthWrite: false } : { color: sp.sh, transparent: true, opacity: k === 1 ? 0.68 : sp.shO, depthWrite: false }); dkShell[sk].onBeforeCompile = function () { /* the game's darkness is left out: it is dark enough */ }; }
-        const sh = new THREE.Mesh(oreGeo[o.t], dkShell[sk]); sh.scale.setScalar(k === 1 ? 1.16 : sp.sc); sh.userData.look = 0; sh.name = 'darkshell'; o.m.add(sh);
+        const sh = new THREE.Mesh(o.m.geometry, dkShell[sk]); sh.scale.setScalar(k === 1 ? 1.16 : sp.sc); sh.userData.look = 0; sh.name = 'darkshell'; o.m.add(sh);
         const gl = glowSprite(k === 1 ? 'darkOre' + o.t : 'mutOre' + k + '_' + o.t, sp.gl, k === 1 ? 0.55 : sp.glO, r * (k === 1 ? 6.5 : sp.glS), 'darkglow'); o.m.add(gl);
         const g = new THREE.Group(); g.name = 'darkfx'; o.m.add(g); const items = [];
         const add = function (geo, mat, kind, i, n, spd, sz) { const m = new THREE.Mesh(geo, mat); m.userData.look = 0; g.add(m); items.push({ m: m, k: kind, i: i, n: n, sp: spd, sz: sz, ph: dkHash(o.t * 7 + i, n + 1) }); return m; };
@@ -16215,7 +16271,7 @@ window.PX_EARLY = (function () {
       function mapBuild() {
         if (MP_.ready) return; MP_.ready = true;
         let i0 = N, i1 = -1, j0 = N, j1 = -1;
-        for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) if (isOpen(i, j)) { if (i < i0) i0 = i; if (i > i1) i1 = i; if (j < j0) j0 = j; if (j > j1) j1 = j; }
+        for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) if (isOpen(i, j) && !ICE.cave[j * N + i]) { if (i < i0) i0 = i; if (i > i1) i1 = i; if (j < j0) j0 = j; if (j > j1) j1 = j; }       // (v278: the ice cave is a separate cave: it is not on this map, only its gate is)
         let x0 = MX + i0 * CELL, x1 = MX + (i1 + 1) * CELL, z0 = MZ + j0 * CELL, z1 = MZ + (j1 + 1) * CELL;
         x0 = Math.min(x0, HX0 - 18); x1 = Math.max(x1, HX1); z0 = Math.min(z0, HZ0); z1 = Math.max(z1, HZ1);                    // (the hall and the tunnel to the lobby are on it too)
         const AW = 480, AH = 410, s = Math.min(AW / (x1 - x0), AH / (z1 - z0));
@@ -16227,17 +16283,17 @@ window.PX_EARLY = (function () {
         g.textAlign = 'right'; g.fillText('N \u2191', 494, 30);
         g.fillStyle = '#17352a'; g.fillRect(MP_.ox - 4, MP_.oy - 4, (x1 - x0) * s + 8, (z1 - z0) * s + 8);
         g.fillStyle = '#3fa877';
-        for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (isOpen(i, j)) g.fillRect(px(MX + i * CELL), py(MZ + j * CELL), CELL * s + 0.7, CELL * s + 0.7);
+        for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (isOpen(i, j) && !ICE.cave[j * N + i]) g.fillRect(px(MX + i * CELL), py(MZ + j * CELL), CELL * s + 0.7, CELL * s + 0.7);
         g.fillStyle = '#3fa877'; g.fillRect(px(HX0 - 18), py(TZ0), 18 * s + 0.7, (TZ1 - TZ0) * s + 0.7);                           // the tunnel to the lobby
         g.fillStyle = '#e0b52a'; g.fillRect(px(HX0), py(HZ0), (HX1 - HX0) * s, (HZ1 - HZ0) * s);                                    // the hall
         g.fillStyle = '#04110a'; g.font = '700 15px "Barlow Condensed", Arial, sans-serif'; g.textAlign = 'center'; g.fillText('HALL', px((HX0 + HX1) / 2), py((HZ0 + HZ1) / 2));
         g.fillStyle = '#9dffb8'; g.textAlign = 'left'; g.fillText('LOBBY \u2190', px(HX0 - 18), py(TZ0) - 9);
         if (BENCH.ok) { const bx2 = px(BENCH.x), bz2 = py(BENCH.z); g.fillStyle = '#ffd34a'; g.beginPath(); g.moveTo(bx2, bz2 - 7); g.lineTo(bx2 + 6, bz2); g.lineTo(bx2, bz2 + 7); g.lineTo(bx2 - 6, bz2); g.closePath(); g.fill(); g.font = '700 13px "Barlow Condensed", Arial, sans-serif'; g.textAlign = 'center'; g.fillText('BENCH', bx2, bz2 - 12); }          // (v273)
-        if (ICE.ok) {                                                                                                                                                // (v277) the ice cave: pale blue cells, the shop, the gate with its level, the name
-          g.fillStyle = '#9fe3ff'; for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (ICE.carved[j * N + i] && MX + i * CELL < ICE.lockX) g.fillRect(px(MX + i * CELL), py(MZ + j * CELL), CELL * s + 0.7, CELL * s + 0.7);
-          const S = ICE.shop; g.fillStyle = '#cdf3ff'; g.fillRect(px(S.x0), py(S.z0), (S.x1 - S.x0) * s, (S.z1 - S.z0) * s); g.fillRect(px(S.dx0), py(S.dz0), (S.dx1 - S.dx0) * s, (S.dz1 - S.dz0) * s);
-          g.fillStyle = '#ffffff'; g.fillRect(px(ICE.lockX) - 1, py(ICE.gz - 2), 3, 4 * s);
-          g.fillStyle = '#e8fbff'; g.font = '700 14px "Barlow Condensed", Arial, sans-serif'; g.textAlign = 'center'; g.fillText('ICE CAVE  LV ' + ICE_LVL, px(ICE.heart.x), py(ICE.heart.z - 6)); g.fillText('SHOP', px((S.x0 + S.x1) / 2), py((S.z0 + S.z1) / 2));
+        if (ICE.ok) {                                                                                                                                                // (v278) only the ice cave's gate is on the map: the passage to it in pale blue, the gate, its name and level
+          g.fillStyle = '#9fe3ff'; for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (ICE.carved[j * N + i] && !ICE.cave[j * N + i] && MX + i * CELL < ICE.lockX + 14) g.fillRect(px(MX + i * CELL), py(MZ + j * CELL), CELL * s + 0.7, CELL * s + 0.7);
+          g.fillStyle = '#ffffff'; g.fillRect(px(ICE.lockX) - 1.5, py(ICE.gz - 2.6), 3, 5.2 * s);
+          g.fillStyle = '#9fe3ff'; g.beginPath(); g.arc(px(ICE.lockX - 3.2), py(ICE.gz), 6, 0, 6.2832); g.fill(); g.strokeStyle = '#ffffff'; g.lineWidth = 1.6; g.stroke();          // (a pale blue spot with a white ring behind the tick: the way to the ice cave)
+          g.fillStyle = '#e8fbff'; g.font = '700 14px "Barlow Condensed", Arial, sans-serif'; g.textAlign = 'center'; g.fillText('ICE CAVE GATE  LV ' + ICE_LVL, px(ICE.lockX + 6), py(ICE.gz + 6));
         }
         const bar = 50 * s; g.fillStyle = '#9dffb8'; g.fillRect(18, 482, bar, 4); g.fillRect(18, 478, 2, 12); g.fillRect(18 + bar - 2, 478, 2, 12); g.fillText('50 M', 26 + bar, 484);
         g.textAlign = 'right'; g.fillStyle = '#3fa877'; g.fillText('YOU', 440, 484); g.fillStyle = '#ffd23c'; g.beginPath(); g.moveTo(452, 476); g.lineTo(458, 490); g.lineTo(452, 486); g.lineTo(446, 490); g.closePath(); g.fill();
@@ -16248,9 +16304,10 @@ window.PX_EARLY = (function () {
         mapBuild(); const g = mapG; g.drawImage(mapBaseCv, 0, 0);
         const px = function (x) { return MP_.ox + (x - MP_.bx) * MP_.s; }, py = function (z) { return MP_.oy + (z - MP_.bz) * MP_.s; };
         try { if (MP.Avatars.heads) MP.Avatars.heads(function (p) { const x = px(p.x), y = py(p.z); if (x < 4 || x > 508 || y < 40 || y > 470) return; g.fillStyle = '#2a6cff'; g.strokeStyle = '#ffffff'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 6, 0, 6.2832); g.fill(); g.stroke(); }); } catch (e) { /* the others are optional */ }
-        headLocal(mapHv); const hx = mapHv.x + rig.position.x, hz = mapHv.z + rig.position.z, ang = Math.atan2(bFwd.x, -bFwd.z);
+        headLocal(mapHv); let hx = mapHv.x + rig.position.x, hz = mapHv.z + rig.position.z; const ang = Math.atan2(bFwd.x, -bFwd.z), inIceNow = inIce(hx, hz); if (inIceNow) { hx = ICE.lockX + 1.2; hz = ICE.gz; }       // (in the ice cave you are at its gate, as far as this map goes)
         g.save(); g.translate(Math.max(8, Math.min(504, px(hx))), Math.max(44, Math.min(470, py(hz)))); g.rotate(ang);
         g.fillStyle = '#ffd23c'; g.strokeStyle = '#000000'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(0, -12); g.lineTo(8, 10); g.lineTo(0, 5); g.lineTo(-8, 10); g.closePath(); g.fill(); g.stroke(); g.restore();
+        if (inIceNow) { g.fillStyle = '#9fe3ff'; g.font = '700 22px "Barlow Condensed", Arial, sans-serif'; g.textAlign = 'center'; g.fillText('YOU ARE IN THE ICE CAVE (A SEPARATE CAVE)', 256, 458); }
         mapTex.needsUpdate = true;
       }
       function makeMap() {                                                                           // the card stands up from its bottom dowel (the origin: where the paw holds it); the paper faces +z (v268: 65% of the old size)
@@ -16360,8 +16417,11 @@ window.PX_EARLY = (function () {
         for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), h = hs(Math.round(x * 30) * 0.57 + Math.round(y * 30) * 1.33 + Math.round(z * 30) * 2.11 + k * 31), s2 = 0.62 + 0.75 * h * h; p.setXYZ(i, x * s2, y * s2 * (y > 0 ? 1.15 : 0.7), z * s2); }
         L.push(icShade(g, [0.3, 0.52, 0.84], 0.16, rs));
         const cap = new THREE.IcosahedronGeometry(1, 1), cp = cap.attributes.position;
-        for (let i = 0; i < cp.count; i++) { const x = cp.getX(i), y = cp.getY(i), z = cp.getZ(i), h = 0.85 + 0.3 * hs(Math.round(x * 20) * 0.7 + Math.round(y * 20) * 1.3 + Math.round(z * 20) * 2.3 + k * 13); cp.setXYZ(i, x * h * 0.72, Math.max(y, -0.25) * h * 0.3, z * h * 0.72); }
-        cap.translate(0, 0.86, 0); L.push(icShade(cap, [0.95, 0.98, 1.0], 0.04, rs));
+        for (let i = 0; i < cp.count; i++) { const x = cp.getX(i), y = cp.getY(i), z = cp.getZ(i), h = 0.85 + 0.3 * hs(Math.round(x * 20) * 0.7 + Math.round(y * 20) * 1.3 + Math.round(z * 20) * 2.3 + k * 13); cp.setXYZ(i, x * h * 0.98, Math.max(y, -0.25) * h * 0.46, z * h * 0.98); }
+        cap.translate(0, 0.8, 0); L.push(icShade(cap, [0.96, 0.99, 1.0], 0.04, rs));
+        const skirt = new THREE.IcosahedronGeometry(1, 1), kp = skirt.attributes.position;           // (v278) snow banked round the foot of the stone too
+        for (let i = 0; i < kp.count; i++) { const x = kp.getX(i), y = kp.getY(i), z = kp.getZ(i), h = 0.85 + 0.3 * hs(Math.round(x * 20) * 0.9 + Math.round(y * 20) * 1.7 + Math.round(z * 20) * 2.9 + k * 7); kp.setXYZ(i, x * h * 1.3, Math.max(y, -0.1) * h * 0.2, z * h * 1.3); }
+        skirt.translate(0, -0.5, 0); L.push(icShade(skirt, [0.94, 0.98, 1.0], 0.04, rs));
         for (let i = 0; i < 6; i++) {
           const a = rs() * 6.28, el = 0.4 + rs() * 0.9; dv.set(Math.cos(a) * Math.cos(el), Math.sin(el), Math.sin(a) * Math.cos(el)).normalize();
           const h = 0.25 + rs() * 0.4, r = 0.1 + rs() * 0.08, body = new THREE.CylinderGeometry(r * 0.7, r, h, 6, 1), tip = new THREE.ConeGeometry(r * 0.7, h * 0.45, 6);
@@ -16388,7 +16448,7 @@ window.PX_EARLY = (function () {
       function rockSpot(ax, az, dmin, dmax) {                                                   // an open place in the cave near (ax, az), away from the hall, other rocks and the tunnel
         for (let k = 0; k < 90; k++) {
           const a = R() * 6.2832, d = dmin + R() * (dmax - dmin), x = ax + Math.cos(a) * d, z = az + Math.sin(a) * d;
-          if (x < MX + 8 || x > MX + WW - 8 || z < MZ + 8 || z > MZ + WW - 8) continue;
+          if (x < MX + 8 || x > MX + WWG - 8 || z < MZ + 8 || z > MZ + WWG - 8) continue;
           if (sdfAt(x, z) < 1.5 || Math.min(dRectH(x, z), dRectT(x, z)) < 5 || (BENCH.ok && Math.hypot(x - BENCH.x, z - BENCH.z) < 5) || inIce(x, z)) continue;
           const g = groundAt(x, z); if (ceilAt(x, z) - g < 3) continue;
           if (Math.abs(groundAt(x + 0.5, z) - groundAt(x - 0.5, z)) > 0.3 || Math.abs(groundAt(x, z + 0.5) - groundAt(x, z - 0.5)) > 0.3) continue;
@@ -16400,15 +16460,15 @@ window.PX_EARLY = (function () {
 
       const iceBox = function () {                                                              // where the ice cave lies (the cells that were carved for it), for picking places
         const b = { x0: 1e9, x1: -1e9, z0: 1e9, z1: -1e9 }; if (!ICE.ok) return b;
-        for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) if (ICE.carved[j * N + i]) { const x = MX + i * CELL, z = MZ + j * CELL; if (x < b.x0) b.x0 = x; if (x + CELL > b.x1) b.x1 = x + CELL; if (z < b.z0) b.z0 = z; if (z + CELL > b.z1) b.z1 = z + CELL; }
-        b.x1 = Math.min(b.x1, ICE.lockX - 0.3); b.x0 += 1; return b;
+        for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) if (ICE.carved[j * N + i] && ICE.cave[j * N + i]) { const x = MX + i * CELL, z = MZ + j * CELL; if (x < b.x0) b.x0 = x; if (x + CELL > b.x1) b.x1 = x + CELL; if (z < b.z0) b.z0 = z; if (z + CELL > b.z1) b.z1 = z + CELL; }
+        b.x0 += 1; return b;
       };
       const iceBB = iceBox();
       function iceSpot() {                                                                       // (v277) a place for an ice stone: open ground in the ice cave (2.2 m or more from any wall), 3 m or more from the other ice stones, and away from the gate, the heart and the shop
         if (!ICE.ok) return null; let best = null, bd = 0;
-        for (let k = 0, n = 0; k < 600 && n < 25; k++) {
+        for (let k = 0, n = 0; k < 1500 && n < 70; k++) {
           const x = iceBB.x0 + R() * (iceBB.x1 - iceBB.x0), z = iceBB.z0 + R() * (iceBB.z1 - iceBB.z0);
-          if (!inIce(x, z) || sdfAt(x, z) < 2.2 || inShopBox(x, z, 1.5) || inDoorBox(x, z, 1.5) || Math.hypot(x - ICE.gx, z - ICE.gz) < 7 || Math.hypot(x - ICE.heart.x, z - ICE.heart.z) < 6.5) continue;
+          if (!inIce(x, z) || sdfAt(x, z) < 2.2 || inShopBox(x, z, 1.5) || inDoorBox(x, z, 1.5) || Math.hypot(x - ICE.ex, z - ICE.ez) < 8 || Math.hypot(x - ICE.heart.x, z - ICE.heart.z) < 9) continue;
           const g = groundAt(x, z); if (ceilAt(x, z) - g < 3) continue;
           if (Math.abs(groundAt(x + 0.5, z) - groundAt(x - 0.5, z)) > 0.3 || Math.abs(groundAt(x, z + 0.5) - groundAt(x, z - 0.5)) > 0.3) continue;
           n++; let md = 1e9; for (let i = 0; i < rocks.length; i++) if (rocks[i].ice) { const dd = Math.hypot(rocks[i].x - x, rocks[i].z - z); if (dd < md) md = dd; }
@@ -16419,7 +16479,7 @@ window.PX_EARLY = (function () {
       function evenSpot() {                                                                      // (v271) a place for a rock anywhere in the cave: of 40 open places the one that is farthest from the other rocks, so 60 rocks end up spread evenly
         let best = null, bd = 0;
         for (let k = 0, n = 0; k < 400 && n < 40; k++) {
-          const x = MX + 8 + R() * (WW - 16), z = MZ + 8 + R() * (WW - 16);
+          const x = MX + 8 + R() * (WWG - 16), z = MZ + 8 + R() * (WWG - 16);
           if (sdfAt(x, z) < 1.5 || Math.min(dRectH(x, z), dRectT(x, z)) < 5 || (BENCH.ok && Math.hypot(x - BENCH.x, z - BENCH.z) < 5) || inIce(x, z)) continue;
           const g = groundAt(x, z); if (ceilAt(x, z) - g < 3) continue;
           if (Math.abs(groundAt(x + 0.5, z) - groundAt(x - 0.5, z)) > 0.3 || Math.abs(groundAt(x, z + 0.5) - groundAt(x, z - 0.5)) > 0.3) continue;
@@ -17268,26 +17328,46 @@ window.PX_EARLY = (function () {
         g.fillStyle = '#9fe8ff'; g.font = 'bold 40px "Barlow Condensed", "Arial Narrow", Arial, sans-serif'; g.fillText(open ? '2.5x LUCK  \u00B7  NEW ORES  \u00B7  \u2744' : 'YOU ARE LEVEL ' + lvl, 256, 222, 470);
         ICEC.sign.material.map.needsUpdate = true;
       };
-      const ICEG = new THREE.Group();                                                            // everything the ice cave is made of that is not the rock itself: switched off as a whole when you are nowhere near it
-      root.add(ICEG);
+      const icePortalMat = function (exit) {                                                     // the doorway of light: a slow whirl of light, brightest in the middle and fading toward the rim (the sheet is wider than the opening, so the rim is in the rock)
+        return noDark(new THREE.ShaderMaterial({
+          uniforms: { uT: ICET, uOp: { value: 1 }, uC1: { value: new THREE.Color(exit ? 0x2fe0c0 : 0x3a9cff) }, uC2: { value: new THREE.Color(exit ? 0xd8fff4 : 0xd8f2ff) } },
+          transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+          vertexShader: 'varying vec2 vUv;\nvoid main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+          fragmentShader: 'uniform float uT; uniform float uOp; uniform vec3 uC1; uniform vec3 uC2; varying vec2 vUv;\n' +
+            'float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\n' +
+            'float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1.0, 0.0)), f.x), mix(h(i + vec2(0.0, 1.0)), h(i + vec2(1.0, 1.0)), f.x), f.y); }\n' +
+            'void main(){ vec2 p = (vUv - 0.5) * vec2(1.0, 1.55); float r = length(p * vec2(1.3, 1.0)); float a = atan(p.y, p.x);\n' +
+            '  float sw = n(vec2(a * 2.2 + uT * 0.35, r * 6.0 - uT * 1.4)) + 0.6 * n(vec2(a * 4.0 - uT * 0.5, r * 11.0 - uT * 2.3));\n' +
+            '  float edge = smoothstep(0.74, 0.36, r), core = smoothstep(0.5, 0.0, r), ln = 0.5 + 0.5 * sin(r * 40.0 - uT * 5.0 + sw * 4.0);\n' +
+            '  vec3 col = mix(uC1, uC2, clamp(0.3 + 0.6 * core + 0.25 * ln * ln, 0.0, 1.0));\n' +
+            '  gl_FragColor = vec4(col, (0.26 + 0.34 * sw + 0.5 * core) * edge * uOp); }'
+        }));
+      };
+      const ICEG = new THREE.Group();                                                            // everything the ice cave is made of that is not the rock itself: switched off as a whole when you are not in it
+      const ICEGM = new THREE.Group();                                                           // the same for the main cave's gate (the lamps, the sign, the frost sheet and the doorway): switched off when you are far from it
+      const ICEGC = new THREE.Group();                                                           // the crystals, icicles and spires in pieces (each piece is switched on or off by itself)
+      root.add(ICEG); root.add(ICEGM); root.add(ICEGC);
       function iceBuild() {
         if (!ICE.ok) return;
         const rn = mkRand(7717), LO = [], LG = [], ib = iceBox(); ICE.dec = []; ICEC.bb = ib;
-        /* where the way in is: the middle of the passage along the gate line, and how wide it is there */
-        (function () {
-          const x = ICE.lockX + 0.12; let best = -9, bz = ICE.gz;
-          for (let z = ICE.gz - 6; z <= ICE.gz + 6; z += 0.1) { const s = sdfAt(x, z); if (s > best) { best = s; bz = z; } }
+        /* where the ways in are: the middle of each passage along its gate line, how wide it is there and how high */
+        const gateLine = function (gx, gz, side) {
+          const x = gx + side * 0.12; let best = -9, bz = gz;
+          for (let z = gz - 6; z <= gz + 6; z += 0.1) { const s = sdfAt(x, z); if (s > best) { best = s; bz = z; } }
           let lo = bz, hi = bz; while (sdfAt(x, lo - 0.1) > 0.3 && lo > bz - 8) lo -= 0.1; while (sdfAt(x, hi + 0.1) > 0.3 && hi < bz + 8) hi += 0.1;
-          ICE.gz = bz; ICE.gx = ICE.lockX; ICEC.gw = [lo, hi]; ICEC.bw = hi - lo;
-          let y0 = 1e9, y1 = -1e9; for (let z = lo; z <= hi; z += 0.25) { y0 = Math.min(y0, groundAt(x, z)); y1 = Math.max(y1, ceilAt(x, z)); } ICEC.by0 = y0; ICEC.by1 = y1;
-        })();
+          let y0 = 1e9, y1 = -1e9; for (let z = lo; z <= hi; z += 0.25) { y0 = Math.min(y0, groundAt(x, z)); y1 = Math.max(y1, ceilAt(x, z)); }
+          return { x: gx, z: bz, lo: lo, hi: hi, w: hi - lo, y0: y0, y1: y1 };
+        };
+        const G1 = gateLine(ICE.lockX, ICE.gz, 1), G2 = gateLine(ICE.ex, ICE.ez, -1);            // G1: the gate in the main cave; G2: the gate in the ice cave
+        ICE.gz = G1.z; ICE.gx = ICE.lockX; ICEC.gw = [G1.lo, G1.hi]; ICEC.bw = G1.w; ICEC.by0 = G1.y0; ICEC.by1 = G1.y1;
+        ICE.ez = G2.z; ICEC.ew = [G2.lo, G2.hi]; ICEC.xw = G2.w; ICEC.xy0 = G2.y0; ICEC.xy1 = G2.y1;
         const nrm = function (x, z) { const gx = sdfAt(x + 0.3, z) - sdfAt(x - 0.3, z), gz = sdfAt(x, z + 0.3) - sdfAt(x, z - 0.3), l = Math.hypot(gx, gz) || 1; return [gx / l, gz / l]; };
         const spot = function (smin, smax, clear, gateFree) {                                    // a place in the ice cave: open ground between smin and smax metres from a wall, with this much room overhead
           for (let k = 0; k < 400; k++) {
             const x = ib.x0 + rn() * (ib.x1 - ib.x0), z = ib.z0 + rn() * (ib.z1 - ib.z0);
             if (!inIce(x, z)) continue; const sd = sdfAt(x, z); if (sd < smin || sd > smax) continue;
             if (ceilAt(x, z) - groundAt(x, z) < clear || inShopBox(x, z, 0.8) || inDoorBox(x, z, 0.8)) continue;
-            if (Math.hypot(x - ICE.gx, z - ICE.gz) < (gateFree || 4.5) || Math.hypot(x - ICE.heart.x, z - ICE.heart.z) < 4.2) continue;
+            if (Math.hypot(x - ICE.ex, z - ICE.ez) < (gateFree || 4.5) || Math.hypot(x - ICE.heart.x, z - ICE.heart.z) < 5.2) continue;
             return { x: x, z: z, sd: sd };
           }
           return null;
@@ -17307,50 +17387,12 @@ window.PX_EARLY = (function () {
           const g = new THREE.ConeGeometry(r, len, 5); g.rotateX(Math.PI); g.translate(x, y - len / 2, z); LG.push(icShade(g, c || [0.66, 0.88, 1.0], 0.1, rn));
           ICE.dec.push({ t: 'icl', x: x, y: y - len, z: z, r: r, h: len, up: false, top: y });
         };
-        const glow = function (key, hexc, op, sc, x, y, z) { const s = glowSprite(key, hexc, op, sc, key); s.position.set(x, y, z); ICEG.add(s); return s; };
+        let grp = ICEG;                                                                          // (where the things made next are put: the cave's group, or the main gate's)
+        const glow = function (key, hexc, op, sc, x, y, z) { const s = glowSprite(key, hexc, op, sc, key); s.position.set(x, y, z); grp.add(s); return s; };
 
-        /* crystals standing along the walls: small clusters everywhere, tall spires in the big rooms */
-        for (let k = 0, n = 0; k < 900 && n < 84; k++) {
-          const s = spot(0.55, 1.7, 2.4); if (!s) continue; n++;
-          const nn = nrm(s.x, s.z), cnt = 3 + ((rn() * 5) | 0);
-          for (let i = 0; i < cnt; i++) {
-            const cx = s.x + (rn() - 0.5) * 1.1, cz = s.z + (rn() - 0.5) * 1.1; if (!inIce(cx, cz) || sdfAt(cx, cz) < 0.45) continue;
-            const room = ceilAt(cx, cz) - groundAt(cx, cz), h = Math.min(room * 0.3, 0.3 + rn() * (rn() < 0.22 ? 1.9 : 0.9)), r = 0.07 + h * 0.07 + rn() * 0.04, lean = 0.05 + rn() * 0.22;
-            cry(cx, groundAt(cx, cz) - 0.06, cz, h, r, nn[0] * lean + (rn() - 0.5) * 0.1, nn[1] * lean + (rn() - 0.5) * 0.1);
-          }
-        }
-        for (let k = 0, n = 0; k < 600 && n < 15; k++) {
-          const s = spot(0.95, 1.9, 7.5); if (!s) continue; n++;
-          const nn = nrm(s.x, s.z), room = ceilAt(s.x, s.z) - groundAt(s.x, s.z), h = Math.min(room * 0.34, 2.4 + rn() * 2.2) / 1.42 * 1.2, r = 0.2 + rn() * 0.18, g0 = groundAt(s.x, s.z), c = n % 4 === 0 ? [0.78, 0.66, 1.0] : (n % 3 === 0 ? [0.6, 0.95, 0.98] : [0.55, 0.82, 1.0]);
-          cry(s.x, g0 - 0.08, s.z, h, r, nn[0] * 0.07, nn[1] * 0.07, c);
-          for (let i = 0; i < 3; i++) { const a = rn() * 6.28, d = r + 0.15 + rn() * 0.3, cx = s.x + Math.cos(a) * d, cz = s.z + Math.sin(a) * d; if (sdfAt(cx, cz) < 0.5) continue; cry(cx, groundAt(cx, cz) - 0.06, cz, h * (0.25 + rn() * 0.3), r * 0.55, nn[0] * 0.14, nn[1] * 0.14, c); }
-          const sp = glow(n % 4 === 0 ? 'icespireV' : 'icespire', n % 4 === 0 ? 0xb59bff : 0x7fd8ff, 0.2, 3.6, s.x, g0 + h * 0.7, s.z); sp.userData.spire = true;
-        }
-        /* icicles hanging from the roof: clusters, single ones, and a few great ones in the big rooms */
-        for (let k = 0, n = 0; k < 900 && n < 64; k++) {
-          const s = spot(0.4, 6, 2.2); if (!s) continue; n++;
-          const cnt = 3 + ((rn() * 4) | 0);
-          for (let i = 0; i < cnt; i++) {
-            const cx = s.x + (rn() - 0.5) * 1.4, cz = s.z + (rn() - 0.5) * 1.4; if (!inIce(cx, cz) || sdfAt(cx, cz) < 0.3) continue;
-            const c = ceilAt(cx, cz), g = groundAt(cx, cz); if (c - g < 2.2) continue; const len = Math.min((c - g) * 0.4, 0.3 + rn() * rn() * 2.6);
-            icl(cx, c + 0.05, cz, len, 0.04 + len * 0.04 + rn() * 0.02);
-          }
-        }
-        for (let k = 0, n = 0; k < 900 && n < 150; k++) {
-          const s = spot(0.35, 99, 2.0); if (!s) continue; n++;
-          const c = ceilAt(s.x, s.z), g = groundAt(s.x, s.z); if (c - g < 2.2) continue; const len = Math.min((c - g) * 0.4, 0.25 + rn() * rn() * 1.9);
-          icl(s.x, c + 0.05, s.z, len, 0.035 + len * 0.045 + rn() * 0.02);
-        }
-        for (let k = 0, n = 0; k < 600 && n < 16; k++) {
-          const s = spot(1.0, 99, 8.5); if (!s) continue; n++;
-          const c = ceilAt(s.x, s.z), g = groundAt(s.x, s.z), len = Math.min((c - g) * 0.4, 2.2 + rn() * 3.0), r = 0.2 + rn() * 0.2;
-          icl(s.x, c + 0.08, s.z, len, r, [0.7, 0.9, 1.0]);
-          const ci = new THREE.ConeGeometry(r * 0.4, len * 0.9, 5); ci.rotateX(Math.PI); ci.translate(s.x, c + 0.08 - len * 0.45, s.z); LO.push(icShade(ci, [0.85, 0.97, 1], 0.05, rn));
-          glow('icehang', 0x9fe0ff, 0.2, 2.6, s.x, c - len, s.z);
-        }
         /* snow drifts against the walls (smooth: every point has its own shade) */
-        const mound = function (x, z, r, hy, wz, rot, col, list, key) {
-          const g = new THREE.IcosahedronGeometry(1, 2), p = g.attributes.position, cl = new Float32Array(p.count * 3), nv = new V3(), ca = Math.cos(rot), sa = Math.sin(rot), sx = r, sy = r * hy, sz = r * wz, gy = groundAt(x, z);
+        const mound = function (x, z, r, hy, wz, rot, col, list, key, yb) {                       // (yb: the height it sits at; the ground there when it is left out)
+          const g = new THREE.IcosahedronGeometry(1, 2), p = g.attributes.position, cl = new Float32Array(p.count * 3), nv = new V3(), ca = Math.cos(rot), sa = Math.sin(rot), sx = r, sy = r * hy, sz = r * wz, gy = yb === undefined ? groundAt(x, z) : yb - 0.01;
           for (let i = 0; i < p.count; i++) {
             let ux = p.getX(i), uy = p.getY(i), uz = p.getZ(i); const l = Math.hypot(ux, uy, uz); ux /= l; uy /= l; uz /= l;
             const h = 0.88 + 0.24 * hs(Math.round(ux * 5) * 0.57 + Math.round(uy * 5) * 1.33 + Math.round(uz * 5) * 2.11 + key * 7.1);
@@ -17362,13 +17404,59 @@ window.PX_EARLY = (function () {
           }
           g.setAttribute('color', new THREE.BufferAttribute(cl, 3)); g.deleteAttribute('normal'); g.deleteAttribute('uv'); list.push(g);
         };
-        for (let k = 0, n = 0; k < 700 && n < 70; k++) {
+        /* crystals standing along the walls: small clusters everywhere, tall spires in the big rooms */
+        for (let k = 0, n = 0; k < 3600 && n < 340; k++) {
+          const s = spot(0.55, 1.7, 2.4); if (!s) continue; n++;
+          const nn = nrm(s.x, s.z), cnt = 3 + ((rn() * 5) | 0);
+          if (rn() < 0.4) mound(s.x, s.z, 0.4 + rn() * 0.4, 0.2 + rn() * 0.1, 0.7 + rn() * 0.3, rn() * 6.28, [0.9, 0.95, 1.0], LO, 100 + n);       // (v278: snow banked round it)
+          for (let i = 0; i < cnt; i++) {
+            const cx = s.x + (rn() - 0.5) * 1.1, cz = s.z + (rn() - 0.5) * 1.1; if (!inIce(cx, cz) || sdfAt(cx, cz) < 0.45) continue;
+            const room = ceilAt(cx, cz) - groundAt(cx, cz), h = Math.min(room * 0.3, 0.3 + rn() * (rn() < 0.22 ? 1.9 : 0.9)), r = 0.07 + h * 0.07 + rn() * 0.04, lean = 0.05 + rn() * 0.22;
+            cry(cx, groundAt(cx, cz) - 0.06, cz, h, r, nn[0] * lean + (rn() - 0.5) * 0.1, nn[1] * lean + (rn() - 0.5) * 0.1);
+          }
+        }
+        for (let k = 0, n = 0; k < 2400 && n < 60; k++) {
+          const s = spot(0.95, 1.9, 7.5); if (!s) continue; n++;
+          const nn = nrm(s.x, s.z), room = ceilAt(s.x, s.z) - groundAt(s.x, s.z), h = Math.min(room * 0.34, 2.4 + rn() * 2.2) / 1.42 * 1.2, r = 0.2 + rn() * 0.18, g0 = groundAt(s.x, s.z), c = n % 4 === 0 ? [0.78, 0.66, 1.0] : (n % 3 === 0 ? [0.6, 0.95, 0.98] : [0.55, 0.82, 1.0]);
+          cry(s.x, g0 - 0.08, s.z, h, r, nn[0] * 0.07, nn[1] * 0.07, c);
+          for (let i = 0; i < 3; i++) { const a = rn() * 6.28, d = r + 0.15 + rn() * 0.3, cx = s.x + Math.cos(a) * d, cz = s.z + Math.sin(a) * d; if (sdfAt(cx, cz) < 0.5) continue; cry(cx, groundAt(cx, cz) - 0.06, cz, h * (0.25 + rn() * 0.3), r * 0.55, nn[0] * 0.14, nn[1] * 0.14, c); }
+          const sp = glow(n % 4 === 0 ? 'icespireV' : 'icespire', n % 4 === 0 ? 0xb59bff : 0x7fd8ff, 0.2, 3.6, s.x, g0 + h * 0.7, s.z); sp.userData.spire = true;
+        }
+        /* icicles hanging from the roof: clusters, single ones, and a few great ones in the big rooms */
+        for (let k = 0, n = 0; k < 3200 && n < 250; k++) {
+          const s = spot(0.4, 6, 2.2); if (!s) continue; n++;
+          const cnt = 3 + ((rn() * 4) | 0);
+          for (let i = 0; i < cnt; i++) {
+            const cx = s.x + (rn() - 0.5) * 1.4, cz = s.z + (rn() - 0.5) * 1.4; if (!inIce(cx, cz) || sdfAt(cx, cz) < 0.3) continue;
+            const c = ceilAt(cx, cz), g = groundAt(cx, cz); if (c - g < 2.2) continue; const len = Math.min((c - g) * 0.4, 0.3 + rn() * rn() * 2.6);
+            icl(cx, c + 0.05, cz, len, 0.04 + len * 0.04 + rn() * 0.02);
+          }
+        }
+        for (let k = 0, n = 0; k < 3600 && n < 560; k++) {
+          const s = spot(0.35, 99, 2.0); if (!s) continue; n++;
+          const c = ceilAt(s.x, s.z), g = groundAt(s.x, s.z); if (c - g < 2.2) continue; const len = Math.min((c - g) * 0.4, 0.25 + rn() * rn() * 1.9);
+          icl(s.x, c + 0.05, s.z, len, 0.035 + len * 0.045 + rn() * 0.02);
+        }
+        for (let k = 0, n = 0; k < 2400 && n < 64; k++) {
+          const s = spot(1.0, 99, 8.5); if (!s) continue; n++;
+          const c = ceilAt(s.x, s.z), g = groundAt(s.x, s.z), len = Math.min((c - g) * 0.4, 2.2 + rn() * 3.0), r = 0.2 + rn() * 0.2;
+          icl(s.x, c + 0.08, s.z, len, r, [0.7, 0.9, 1.0]);
+          const ci = new THREE.ConeGeometry(r * 0.4, len * 0.9, 5); ci.rotateX(Math.PI); ci.translate(s.x, c + 0.08 - len * 0.45, s.z); LO.push(icShade(ci, [0.85, 0.97, 1], 0.05, rn));
+          glow('icehang', 0x9fe0ff, 0.2, 2.6, s.x, c - len, s.z);
+        }
+        for (let k = 0, n = 0; k < 2800 && n < 280; k++) {
           const s = spot(0.5, 1.4, 2.4, 3); if (!s) continue; n++;
           const r = 0.5 + rn() * 1.0; mound(s.x, s.z, r, 0.2 + rn() * 0.12, 0.7 + rn() * 0.5, rn() * 6.28, [0.96, 0.985, 1.0], LO, n);
           ICE.dec.push({ t: 'snow', x: s.x, y: groundAt(s.x, s.z), z: s.z, r: r, h: r * 0.32, up: true });
         }
+        /* (v278) long banks of snow along the foot of the walls, and snow banked round the crystal gardens (above); the walls, the roof and the slopes are also snow-covered in patches (see ICE_GLSL) */
+        for (let k = 0, n = 0; k < 3200 && n < 170; k++) {
+          const s = spot(0.4, 1.1, 2.6, 3); if (!s) continue; const nn = nrm(s.x, s.z); n++;
+          const r = 1.0 + rn() * 1.6; mound(s.x, s.z, r, 0.2 + rn() * 0.1, 0.32 + rn() * 0.2, Math.atan2(-nn[0], -nn[1]), [0.97, 0.99, 1.0], LO, 700 + n);
+          ICE.dec.push({ t: 'snow', x: s.x, y: groundAt(s.x, s.z), z: s.z, r: r, h: r * 0.3, up: true });
+        }
         /* frozen waterfalls down the tall walls: a curtain of long icicles, a glow behind it and a mound at its foot */
-        for (let k = 0, n = 0; k < 900 && n < 14; k++) {
+        for (let k = 0, n = 0; k < 3600 && n < 50; k++) {
           const s = spot(0.33, 0.55, 6.5, 6); if (!s) continue;
           const nn = nrm(s.x, s.z), tx = -nn[1], tz = nn[0], cols = 7 + ((rn() * 5) | 0); let okc = 0, fine = true;
           for (let i = 0; i < cols; i++) { const u = (i - (cols - 1) / 2) * 0.24, cx = s.x + tx * u, cz = s.z + tz * u; if (sdfAt(cx, cz) < 0.26 || sdfAt(cx, cz) > 0.9) { fine = false; break; } }
@@ -17383,36 +17471,54 @@ window.PX_EARLY = (function () {
           glow('icefall', 0x8fdcff, 0.22, 3.4, s.x + nn[0] * 0.5, groundAt(s.x, s.z) + (ceilAt(s.x, s.z) - groundAt(s.x, s.z)) * 0.5, s.z + nn[1] * 0.5);
         }
 
-        /* the gate: banks of crystals either side of the way in, icicles over it, lamps, and the sign */
-        {
-          const gx = ICE.lockX, gz = ICE.gz, lo = ICEC.gw[0], hi = ICEC.gw[1], gy = groundAt(gx, gz), gc = ceilAt(gx, gz);
+        /* the two gates: banks of crystals either side of the way in, icicles over it, lamps, a sign, and the doorway itself (a sheet of frost until you are level 50 in the main cave's gate; then, and always in the ice cave's gate, a swirling doorway of light that takes you through) */
+        const mkGate = function (G, gx, side, exit) {
+          grp = exit ? ICEG : ICEGM;
+          const gz = G.z, lo = G.lo, hi = G.hi, gy = groundAt(gx, gz), gc = ceilAt(gx, gz);
           [[lo, 1], [hi, -1]].forEach(function (e) {
             for (let k = 0; k < 11; k++) {
-              const x = gx + 0.4 + (rn() - 0.3) * 4.4, z = e[0] + e[1] * (0.2 + rn() * 0.3), h = Math.max(0.3, 0.7 + rn() * 1.9 * (1 - (x - gx) / 7)), r = 0.12 + rn() * 0.1;
+              const x = gx + side * (0.4 + (rn() - 0.3) * 4.4), z = e[0] + e[1] * (0.2 + rn() * 0.3), h = Math.max(0.3, 0.7 + rn() * 1.9 * (1 - side * (x - gx) / 7)), r = 0.12 + rn() * 0.1;
               if (sdfAt(x, z) < 0.42) continue; cry(x, groundAt(x, z) - 0.06, z, h, r, 0, -e[1] * Math.min(0.2, (sdfAt(x, z) - 0.2) / (h * 1.4)));
             }
           });
-          for (let k = 0; k < 22; k++) { const x = gx + 0.3 + rn() * 2.2, z = lo + 0.5 + rn() * (hi - lo - 1.0); icl(x, ceilAt(x, z) + 0.05, z, 0.5 + rn() * 1.5, 0.05 + rn() * 0.06); }
+          for (let k = 0; k < 22; k++) { const x = gx + side * (0.3 + rn() * 2.2), z = lo + 0.5 + rn() * (hi - lo - 1.0); icl(x, ceilAt(x, z) + 0.05, z, 0.5 + rn() * 1.5, 0.05 + rn() * 0.06); }
           [[lo + 0.5, 1], [hi - 0.5, -1]].forEach(function (e, i) {                              // two lamps on short posts
-            const x = gx + 1.1, z = e[0], g = groundAt(x, z);
+            const x = gx + side * 1.1, z = e[0], g = groundAt(x, z);
             const post = new THREE.CylinderGeometry(0.035, 0.05, 1.5, 6); post.translate(x, g + 0.75, z); LO.push(icShade(post, [0.55, 0.72, 0.9], 0.05, rn));
-            const lamp = new THREE.Mesh(new THREE.OctahedronGeometry(0.17, 0), iceLampM); lamp.scale.set(1, 1.5, 1); lamp.position.set(x, g + 1.72, z); ICEG.add(lamp);
-            const gl = glow('icelamp', 0x9fe6ff, 0.55, 1.9, x, g + 1.72, z); gl.userData.lamp = i; ICEC.lamps.push(gl); ICE.dec.push({ t: 'lamp', x: x, y: g, z: z, r: 0.2, h: 1.9, up: true });
+            const lamp = new THREE.Mesh(new THREE.OctahedronGeometry(0.17, 0), iceLampM); lamp.scale.set(1, 1.5, 1); lamp.position.set(x, g + 1.72, z); grp.add(lamp);
+            const gl = glow('icelamp', 0x9fe6ff, 0.55, 1.9, x, g + 1.72, z); gl.userData.lamp = i + (exit ? 2 : 0); ICEC.lamps.push(gl); ICE.dec.push({ t: 'lamp', x: x, y: g, z: z, r: 0.2, h: 1.9, up: true });
           });
-          glow('icegate', 0x8fe0ff, 0.34, 6.5, gx + 0.6, gy + 1.8, gz);
-          ICEC.signC = cvs(512, 256); ICEC.sign = spriteOf(ICEC.signC, 2.1, 1.05); noDark(ICEC.sign.material); ICEC.sign.position.set(gx + 1.35, Math.min(gc - 1.0, gy + 3.35), gz); ICEG.add(ICEC.sign); iceSignDraw(0);
-          /* the sheet of frost across the way in */
-          const fc = cvs(256, 512), fg = fc.getContext('2d'), fr = mkRand(1717);
-          const gd = fg.createLinearGradient(0, 0, 0, 512); gd.addColorStop(0, 'rgba(170,225,255,0.62)'); gd.addColorStop(0.5, 'rgba(120,190,245,0.5)'); gd.addColorStop(1, 'rgba(200,240,255,0.7)'); fg.fillStyle = gd; fg.fillRect(0, 0, 256, 512);
-          fg.strokeStyle = 'rgba(235,250,255,0.55)'; fg.lineWidth = 1.5;
-          for (let i = 0; i < 70; i++) { const x0 = fr() * 256, y0 = fr() * 512, a = fr() * 6.28, L = 20 + fr() * 70; fg.beginPath(); fg.moveTo(x0, y0); fg.lineTo(x0 + Math.cos(a) * L, y0 + Math.sin(a) * L); for (let b = 1; b < 4; b++) { const bx = x0 + Math.cos(a) * L * b / 4, by = y0 + Math.sin(a) * L * b / 4; fg.moveTo(bx, by); fg.lineTo(bx + Math.cos(a + 0.9) * L * 0.2, by + Math.sin(a + 0.9) * L * 0.2); fg.moveTo(bx, by); fg.lineTo(bx + Math.cos(a - 0.9) * L * 0.2, by + Math.sin(a - 0.9) * L * 0.2); } fg.stroke(); }
-          fg.translate(128, 256); fg.strokeStyle = 'rgba(255,255,255,0.9)'; fg.lineWidth = 5; fg.shadowColor = '#8fe0ff'; fg.shadowBlur = 14;
-          for (let a = 0; a < 6; a++) { fg.save(); fg.rotate(a * Math.PI / 3); fg.beginPath(); fg.moveTo(0, 0); fg.lineTo(0, -72); for (let b = 1; b <= 3; b++) { fg.moveTo(0, -b * 20); fg.lineTo(14 + 0, -b * 20 - 14); fg.moveTo(0, -b * 20); fg.lineTo(-14, -b * 20 - 14); } fg.stroke(); fg.restore(); }
-          const ft = new THREE.CanvasTexture(fc), bw = ICEC.bw + 1.6, bh = ICEC.by1 - ICEC.by0 + 1.2;
-          const bm = noDark(new THREE.MeshBasicMaterial({ map: ft, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide, fog: true }));
-          ICEC.bar = new THREE.Mesh(new THREE.PlaneGeometry(bw, bh), bm); ICEC.bar.rotation.y = Math.PI / 2; ICEC.bar.position.set(gx + 0.12, (ICEC.by0 + ICEC.by1) / 2, (lo + hi) / 2); ICEC.bar.renderOrder = 5; ICEG.add(ICEC.bar);
-          ICEC.barGlow = glow('icebar', 0xa8e8ff, 0.3, Math.max(bw, bh) * 0.9, gx - 0.3, gy + 1.8, gz);
-        }
+          glow('icegate', exit ? 0x9fffe8 : 0x8fe0ff, 0.34, 6.5, gx + side * 0.6, gy + 1.8, gz);
+          if (exit) {
+            const sc = cvs(512, 256), sg = sc.getContext('2d');
+            sg.fillStyle = 'rgba(5,22,38,0.86)'; roundRect(sg, 6, 6, 500, 244, 30); sg.fill(); sg.strokeStyle = '#8fdcff'; sg.lineWidth = 5; roundRect(sg, 10, 10, 492, 236, 26); sg.stroke();
+            sg.textAlign = 'center'; sg.fillStyle = '#d8f6ff'; sg.font = 'bold 84px "Barlow Condensed", "Arial Narrow", Arial, sans-serif'; sg.fillText('\u2744 THE MINES \u2744', 256, 100, 470);
+            sg.fillStyle = '#7dffb0'; sg.font = 'bold 60px "Barlow Condensed", "Arial Narrow", Arial, sans-serif'; sg.fillText('WALK THROUGH TO GO BACK', 256, 172, 470);
+            sg.fillStyle = '#9fe8ff'; sg.font = 'bold 40px "Barlow Condensed", "Arial Narrow", Arial, sans-serif'; sg.fillText('THE ICE CAVE IS A SEPARATE CAVE', 256, 224, 470);
+            const sp = spriteOf(sc, 2.1, 1.05); noDark(sp.material); sp.position.set(gx + side * 1.35, Math.min(gc - 1.0, gy + 3.35), gz); grp.add(sp); ICEC.xsign = sp;
+          } else {
+            ICEC.signC = cvs(512, 256); ICEC.sign = spriteOf(ICEC.signC, 2.1, 1.05); noDark(ICEC.sign.material); ICEC.sign.position.set(gx + side * 1.35, Math.min(gc - 1.0, gy + 3.35), gz); grp.add(ICEC.sign); iceSignDraw(0);
+          }
+          const bw = G.w + 1.6, bh = G.y1 - G.y0 + 1.2;
+          if (!exit) {
+            /* the sheet of frost across the way in */
+  const fc = cvs(256, 512), fg = fc.getContext('2d'), fr = mkRand(1717);
+  const gd = fg.createLinearGradient(0, 0, 0, 512); gd.addColorStop(0, 'rgba(170,225,255,0.62)'); gd.addColorStop(0.5, 'rgba(120,190,245,0.5)'); gd.addColorStop(1, 'rgba(200,240,255,0.7)'); fg.fillStyle = gd; fg.fillRect(0, 0, 256, 512);
+  fg.strokeStyle = 'rgba(235,250,255,0.55)'; fg.lineWidth = 1.5;
+  for (let i = 0; i < 70; i++) { const x0 = fr() * 256, y0 = fr() * 512, a = fr() * 6.28, L = 20 + fr() * 70; fg.beginPath(); fg.moveTo(x0, y0); fg.lineTo(x0 + Math.cos(a) * L, y0 + Math.sin(a) * L); for (let b = 1; b < 4; b++) { const bx = x0 + Math.cos(a) * L * b / 4, by = y0 + Math.sin(a) * L * b / 4; fg.moveTo(bx, by); fg.lineTo(bx + Math.cos(a + 0.9) * L * 0.2, by + Math.sin(a + 0.9) * L * 0.2); fg.moveTo(bx, by); fg.lineTo(bx + Math.cos(a - 0.9) * L * 0.2, by + Math.sin(a - 0.9) * L * 0.2); } fg.stroke(); }
+  fg.translate(128, 256); fg.strokeStyle = 'rgba(255,255,255,0.9)'; fg.lineWidth = 5; fg.shadowColor = '#8fe0ff'; fg.shadowBlur = 14;
+  for (let a = 0; a < 6; a++) { fg.save(); fg.rotate(a * Math.PI / 3); fg.beginPath(); fg.moveTo(0, 0); fg.lineTo(0, -72); for (let b = 1; b <= 3; b++) { fg.moveTo(0, -b * 20); fg.lineTo(14 + 0, -b * 20 - 14); fg.moveTo(0, -b * 20); fg.lineTo(-14, -b * 20 - 14); } fg.stroke(); fg.restore(); }
+  const ft = new THREE.CanvasTexture(fc);
+  const bm = noDark(new THREE.MeshBasicMaterial({ map: ft, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide, fog: true }));
+  ICEC.bar = new THREE.Mesh(new THREE.PlaneGeometry(bw, bh), bm); ICEC.bar.rotation.y = Math.PI / 2; ICEC.bar.position.set(gx + 0.12, (G.y0 + G.y1) / 2, (lo + hi) / 2); ICEC.bar.renderOrder = 5; grp.add(ICEC.bar);
+  ICEC.barGlow = glow('icebar', 0xa8e8ff, 0.3, Math.max(bw, bh) * 0.9, gx - 0.3, gy + 1.8, gz);
+          }
+          /* the doorway of light */
+          const pm = icePortalMat(exit), pg = new THREE.PlaneGeometry(bw, bh), por = new THREE.Mesh(pg, pm); por.rotation.y = Math.PI / 2; por.position.set(gx + side * 0.12, (G.y0 + G.y1) / 2, (lo + hi) / 2); por.renderOrder = 6; por.visible = exit; grp.add(por);
+          if (exit) { ICEC.xpor = por; ICEC.xgate = G; } else { ICEC.por = por; ICEC.gate = G; }
+          grp = ICEG;
+        };
+        mkGate(G1, ICE.lockX, 1, false); mkGate(G2, ICE.ex, -1, true);
 
         /* the shop room: the corners, the door, lamps on chains, a rug, and the blue terminal on the back wall */
         {
@@ -17445,7 +17551,7 @@ window.PX_EARLY = (function () {
         ICEC.chunks = [];                                                                           // the crystals, icicles and spires in pieces of about 14 m, so what is behind you (or far away) is not drawn
         [[LO, matH, 0], [LG, iceGlass, 4]].forEach(function (L) {
           const B = {}; L[0].forEach(function (g) { g.computeBoundingSphere(); const c = g.boundingSphere.center, k = Math.floor(c.x / 14) + ',' + Math.floor(c.z / 14); (B[k] = B[k] || []).push(g); });
-          Object.keys(B).forEach(function (k) { const m = new THREE.Mesh(iceMerge(B[k]), L[1]); m.geometry.computeBoundingSphere(); if (L[2]) m.renderOrder = L[2]; ICEG.add(m); ICEC.chunks.push(m); });
+          Object.keys(B).forEach(function (k) { const m = new THREE.Mesh(iceMerge(B[k]), L[1]); m.geometry.computeBoundingSphere(); if (L[2]) m.renderOrder = L[2]; ICEGC.add(m); ICEC.chunks.push(m); });
         });
 
         /* the big chamber: a snowflake in the floor, the ice heart over it, rings and shards turning round the heart, a pale beam up to the roof, an aurora under the roof, and mist on the floor */
@@ -17467,10 +17573,10 @@ window.PX_EARLY = (function () {
           }
           eg.fillStyle = 'rgba(235,250,255,0.9)'; eg.beginPath(); eg.arc(0, 0, 18, 0, 6.2832); eg.fill();
           const et = new THREE.CanvasTexture(ec); et.center.set(0.5, 0.5); ICEC.embT = et;
-          const emb = new THREE.Mesh(mkEmb(5.6), noDark(new THREE.MeshBasicMaterial({ map: et, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }))); emb.renderOrder = 2; emb.position.set(hx, 0, hz);
+          const emb = new THREE.Mesh(mkEmb(7.4), noDark(new THREE.MeshBasicMaterial({ map: et, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }))); emb.renderOrder = 2; emb.position.set(hx, 0, hz);
           ICEG.add(emb); ICEC.emb = emb;
-          ICE.dec.push({ t: 'emb', x: hx, y: hg, z: hz, r: 5.6, h: 0.05, up: true, flat: true });
-          const H = new THREE.Group(); H.position.set(hx, hg + 3.6, hz); ICEG.add(H); ICEC.heart = H;
+          ICE.dec.push({ t: 'emb', x: hx, y: hg, z: hz, r: 7.4, h: 0.05, up: true, flat: true });
+          const H = new THREE.Group(); H.position.set(hx, hg + 3.6, hz); H.scale.setScalar(1.3); ICEG.add(H); ICEC.heart = H;
           const hv = function (geo, col, mat, jit) { const m = new THREE.Mesh(icShade(geo, col, jit || 0.05, rn), mat); H.add(m); return m; };
           const shell = new THREE.OctahedronGeometry(1.0, 0); shell.scale(0.78, 1.35, 0.78); hv(shell, [0.5, 0.82, 1.0], iceGlass, 0.07);
           const core = new THREE.OctahedronGeometry(0.55, 0); core.scale(0.78, 1.35, 0.78); hv(core, [0.88, 0.98, 1.0], matH, 0.05);
@@ -17481,15 +17587,15 @@ window.PX_EARLY = (function () {
           const hl = glowSprite('iceheart', 0x8fe8ff, 0.55, 9, 'iceheart'); H.add(hl); ICEC.hglow = hl; const hl2 = glowSprite('iceheart2', 0x6fa8ff, 0.16, 26, 'iceheart2'); H.add(hl2);
           const bm = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.4, hc - hg - 3.6 - 0.2, 14, 1, true), iceAdd(0x9fe0ff, 0.09)); bm.position.set(hx, (hg + 3.6 + hc - 0.2) / 2 + 0.2, hz); ICEG.add(bm); ICEC.beam = bm;
           [[0x58ffd0, -5, 3.0, 22], [0x6fb4ff, 5, 2.2, 26], [0xb48cff, 0, -5, 24]].forEach(function (a, i) { const s = glowSprite('iceaur' + i, a[0], 0.14, a[3], 'iceaur'); s.position.set(hx + a[1], hc - 2.4, hz + a[2]); ICEG.add(s); ICEC.aur.push({ s: s, x: hx + a[1], z: hz + a[2], y: hc - 2.4, i: i }); });
-          for (let k = 0, n = 0; k < 400 && n < 12; k++) {
+          for (let k = 0, n = 0; k < 1200 && n < 40; k++) {
             const s = spot(1.5, 99, 3, 6); if (!s) continue; n++;
             const m = glowSprite('icemist', 0xcfeaff, 0.1, 7 + rn() * 4, 'icemist'); m.position.set(s.x, groundAt(s.x, s.z) + 0.45, s.z); ICEG.add(m); ICEC.mist.push({ s: m, x: s.x, z: s.z, ph: rn() * 6 });
           }
         }
         /* sparkles that twinkle (every one has its own beat), and the snow that falls where you are (all of it worked out on the graphics chip) */
         {
-          const NS = 900, pos = new Float32Array(NS * 3), ph = new Float32Array(NS), sz = new Float32Array(NS), col = new Float32Array(NS * 3);
-          for (let i = 0, n = 0; i < 4000 && n < NS; i++) {
+          const NS = 3000, pos = new Float32Array(NS * 3), ph = new Float32Array(NS), sz = new Float32Array(NS), col = new Float32Array(NS * 3);
+          for (let i = 0, n = 0; i < 13000 && n < NS; i++) {
             const s = spot(0.25, 99, 2.0, 1.5); if (!s) continue; const g = groundAt(s.x, s.z), c = ceilAt(s.x, s.z), t = rn(), y = g + 0.12 + (c - g - 0.4) * t * t * (rn() < 0.7 ? 0.55 : 1);
             pos[n * 3] = s.x; pos[n * 3 + 1] = y; pos[n * 3 + 2] = s.z; ph[n] = rn(); sz[n] = 0.07 + rn() * 0.16; const cc = icePal[(rn() * icePal.length) | 0]; col[n * 3] = cc[0]; col[n * 3 + 1] = cc[1]; col[n * 3 + 2] = cc[2]; n++;
           }
@@ -17554,20 +17660,33 @@ window.PX_EARLY = (function () {
         iceHead(); const hy = iceHv.y + rig.position.y;
         popup(nx + bFwd.x * 1.3, hy + 0.05, nz + bFwd.z * 1.3, 'ICE CAVE: LEVEL ' + ICE_LVL + ' ONLY  (YOU ARE ' + iceLvl + ')', '#9fe8ff', true);
       }
+      function iceGo(toCave, say) {                                                              // (v278) through a gate: a quick fade, then you stand 3.4 m in front of the other gate (the ice cave is a separate cave: this is the only way in and out). say: your level dropped below 50 inside, so you are sent out with a word
+        if (fade.dir) return;
+        go(function () {
+          const nx = toCave ? ICE.ex - 3.4 : ICE.lockX + 3.4, nz = toCave ? ICE.ez : ICE.gz; iceHead();
+          rig.position.x = nx - iceHv.x; rig.position.z = nz - iceHv.z; rig.position.y = groundAt(nx, nz) - floorY; arrive();
+          if (toCave) sound(0.45);
+          else if (say) { sound(0.4); iceHead(); popup(nx + bFwd.x * 1.3, iceHv.y + rig.position.y + 0.05, nz + bFwd.z * 1.3, 'ICE CAVE: LEVEL ' + ICE_LVL + ' ONLY  (YOU ARE ' + iceLvl + ')', '#9fe8ff', true); }
+        });
+      }
       function iceUpdate(dt) {                                                                   // the lock, the sign, the frost sheet, the fog, the banner and the wrist panel, the things that turn and drift, the snow, and the beat of the glowing ores
         for (let t = ICE0; t < ORES.length; t++) { const fx = ORES[t].fx; if (!fx) continue; const m = GLOWM['icefx' + t]; if (m) m.opacity = fx[1] * (0.7 + 0.3 * Math.sin(clock * fx[3] + t)); const sm = GLOWM['icestar' + t]; if (sm) { sm.rotation = clock * (0.3 + 0.1 * (t % 3)) * (t % 2 ? 1 : -1) + t; sm.opacity = Math.min(1, fx[1] * 1.7) * (0.5 + 0.5 * Math.sin(clock * fx[3] * 1.3 + t * 2.1)); } }
         iceOreFx();
         if (!ICE.ok || !ICEC.ready) return;
-        ICET.value = clock; iceHead(); const hx = iceHv.x + rig.position.x, hy = iceHv.y + rig.position.y, hz = iceHv.z + rig.position.z, k = iceK(hx, hz), near = Math.hypot(hx - ICE.x, hz - ICE.z) < 75, now = inIce(hx, hz);
-        if (ICEC.chunks) {                                                                         // the crystals, icicles and spires are drawn only when you are in the ice cave or within 55 m of its gate (the rock all round hides them from anywhere else), and then only the pieces within 100 m
-          const bb = ICEC.bb, here = hx > bb.x0 - 10 && hx < bb.x1 + 10 && hz > bb.z0 - 10 && hz < bb.z1 + 10 || Math.hypot(hx - ICE.gx, hz - ICE.gz) < 55; ICEG.visible = here;
-          for (let q = 0; q < ICEC.chunks.length; q++) { const m = ICEC.chunks[q], c = m.geometry.boundingSphere.center; m.visible = here && Math.hypot(c.x - hx, c.z - hz) < 100 + m.geometry.boundingSphere.radius; }
+        ICET.value = clock; iceHead(); const hx = iceHv.x + rig.position.x, hy = iceHv.y + rig.position.y, hz = iceHv.z + rig.position.z, k = iceK(hx, hz), now = inIce(hx, hz), bbx = ICEC.bb, near = !!bbx && hx > bbx.x0 - 10 && hx < bbx.x1 + 10 && hz > bbx.z0 - 10 && hz < bbx.z1 + 10, nearG = Math.hypot(hx - ICE.gx, hz - ICE.gz) < 55;
+        ICEG.visible = near; ICEGM.visible = nearG;                                                  // (the cave's things are drawn only when you are in the cave, the main gate's only when you are within 55 m of it: the rock all round hides them from anywhere else)
+        if (ICEC.chunks) {                                                                         // the crystals, icicles and spires are in pieces of about 14 m: a piece is drawn only when it is in the cave you are in (or at the gate you are near) and within 100 m
+          const cz0 = MZ + NG * CELL;
+          for (let q = 0; q < ICEC.chunks.length; q++) { const m = ICEC.chunks[q], c = m.geometry.boundingSphere.center; m.visible = (c.z > cz0 ? near : nearG) && Math.hypot(c.x - hx, c.z - hz) < 85 + m.geometry.boundingSphere.radius; }
         }
         if (clock - iceLvlAt > (Math.abs(hx - ICE.lockX) < 14 && Math.abs(hz - ICE.gz) < 14 ? 0.03 : 0.4)) { iceLvlAt = clock; iceLvl = iceLevel(); }                // (the level is looked at often near the gate, now and then elsewhere)
         const open = iceLvl >= ICE_LVL; iceCool -= dt;
-        if (!open && hx < ICE.lockX + 0.12 && iceZ(hx, hz)) iceBounce(ICE.lockX + 2.6, ICE.gz, iceCool <= 0);
+        if (hx < ICE.lockX + 0.12 && hx > ICE.lockX - 7 && hz > ICEC.gw[0] - 0.6 && hz < ICEC.gw[1] + 0.6) { if (open) iceGo(true); else iceBounce(ICE.lockX + 2.6, ICE.gz, iceCool <= 0); }       // (the gate in the main cave: shut under level 50; at level 50 it takes you into the ice cave)
+        else if (hx > ICE.ex - 0.12 && hx < ICE.ex + 7 && hz > ICEC.ew[0] - 0.6 && hz < ICEC.ew[1] + 0.6) iceGo(false);                        // (the gate in the ice cave takes you back)
+        else if (now && !open && iceCool <= 0) { iceCool = 3; iceGo(false, true); }                                                              // (a level drop inside the cave: out at the first gate, with a word)
         const target = open ? 0 : 1; iceBarK += (target - iceBarK) * Math.min(1, dt * 2.4); if (Math.abs(iceBarK - target) < 0.01) iceBarK = target;
         if (ICEC.bar) { ICEC.bar.visible = iceBarK > 0.01; ICEC.bar.material.opacity = 0.85 * iceBarK * (0.92 + 0.08 * Math.sin(clock * 2.1)); ICEC.barGlow.visible = iceBarK > 0.01; ICEC.barGlow.material.opacity = 0.3 * iceBarK; }
+        if (ICEC.por) { ICEC.por.visible = iceBarK < 0.99; ICEC.por.material.uniforms.uOp.value = 1 - iceBarK; }                                              // (the doorway of light comes up as the frost goes)
         const sig = iceLvl + (open ? 'o' : 'c'); if (sig !== iceSig) { iceSig = sig; iceSignDraw(iceLvl); }
         if (now !== iceNow) {
           iceNow = now; hudDirty = true;
