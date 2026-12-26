@@ -14602,7 +14602,7 @@ window.PX_EARLY = (function () {
         { n: 'TITANIUM', price: 300, cap: 75, c: [0.38, 0.45, 0.55], tr: [0.95, 0.78, 0.3], sz: [0.38, 0.46, 0.18] },
         { n: 'SUN', price: 600, cap: 150, mult: 1.07, note: 'ORES IN IT ARE WORTH 7% MORE', c: [0.96, 0.62, 0.12], tr: [0.8, 0.2, 0.06], sz: [0.44, 0.54, 0.21], hang: 0.033 }              // (v265) holds 150 ores; hang: how far under its peg the middle of its handle's opening is (the others 0.065: the Sun's handle sits right on its lid)
       ];
-      const SWING = 1.6, ROCKS = 35, PAD = { x: (HX0 + HX1) / 2, z: (HZ0 + HZ1) / 2, r: 0.62 }, WALL_Z = HZ1 - 0.2, RACK_Z = WALL_Z, RACK_X = [HX0 + 3.1, HX0 + 2.5, HX0 + 1.9, HX0 + 1.3], RACK_Y = 1.0, STAND_S = 0.8;   // (v270: the pickaxes and bags on the stand are 20% smaller, to leave room for the map, the band and the potion)
+      const SWING = 1.6, ROCKS = 60, PAD = { x: (HX0 + HX1) / 2, z: (HZ0 + HZ1) / 2, r: 0.62 }, WALL_Z = HZ1 - 0.2, RACK_Z = WALL_Z, RACK_X = [HX0 + 3.0, HX0 + 2.45, HX0 + 1.9, HX0 + 1.35], RACK_Y = 1.0, STAND_S = 0.8;   // (v270: the pickaxes and bags on the stand are 20% smaller, to leave room for the map, the band and the potion)
       const PICK_AT = new V3(0.012, 0.1, -0.03), GRAB_AT = new V3(0, 0.07, -0.05), ORE_AT = new V3(0.075, 0, -0.04);   // GRAB_AT: where the paw takes things from (the same for ore, pickaxe and bag). ORE_AT: where a held ore sits (in the cup of the curled fingers, in front of the palm: the paw's palm faces +x and its fingers point along -z)
       const PICK_Q = new Q().setFromAxisAngle(new V3(0, 1, 0), -Math.PI / 2);                          // a pickaxe in a paw is turned 90 degrees to the right about its shaft: the tips of its head point forward and back
       const BAG_X = [HX0 + 6.55, HX0 + 5.95, HX0 + 5.4, HX0 + 4.85], BAG_Z = WALL_Z, BAG_PEG = 1.38;               // the tool wall (south wall): pickaxes rest on pegs, bags hang from hooks; there are no pedestals
@@ -14620,19 +14620,25 @@ window.PX_EARLY = (function () {
       /* ---- what is saved ---- */
       /* v237: WHAT YOU BUY IS A THING, AND THINGS CAN BE LOST. Buying at the terminal pays for ONE pickaxe, bag or map and leaves it waiting on the wall for you (picks[i], bagTix[i], map are those "paid, take it" tickets);
          taking it off the wall uses the ticket up. After that it is just a thing in the world: if you drop it and leave, or somebody takes it, or it lies about too long, it is gone and you buy it again.
-         A bag you are WEARING comes back with you next time (with what is in it); the CHEST keeps anything for good (chest.it: pickaxes, bags with their ores, maps; chest.ores: loose ores by kind).
+         A bag you are WEARING comes back with you next time (with what is in it); the CHEST keeps anything for good (chest.it: pickaxes, bags with their ores, maps, luck potions; chest.ores: loose ores by kind).
          bags[i] is the bag you have right now (its ores are in it); old saves (no v) had "owned" flags, and what they owned is moved into the chest so nobody loses what they paid for. */
       const CHEST_MAX = 60, ORE_MAX = 99999;
       const zeroOres = function () { return ORES.map(function () { return 0; }); };
       const cleanOres = function (a, cap) { const o = []; let tot = 0; for (let t = 0; t < ORES.length; t++) { let n = Math.max(0, Math.min(ORE_MAX, Math.floor(+(a && a[t]) || 0))); if (cap) n = Math.min(cap - tot, n); o.push(n); tot += n; } return o; };
       /* (v265) DARKNESS: a rock broken by the Void pickaxe gives each ore a 25% chance of a darkness mutation, worth 12% more. A bag keeps how many of each kind are dark in b.d (never more than b.o), the chest the same
          (chest.d), a loose ore carries ore.dark. The Sun bag's 7% is a fixed flag on the ore that comes out of it (ore.mult = 1.07, SET, never multiplied), so neither bonus can ever pile up on itself. ---- */
-      const BAND_COST = 125, POT_COST = 200, POT_CHIPS = 10, LUCK_SECS = 600, LUCK_MAX = 3600, LUCK_N = 7, LUCK_LOW = 0.6, LUCK_HIGH = 2, POT_MAX = 9;      // (v270: the waist band, and the 2x luck potion: the first seven ores 40% less often, all the others twice as often, for ten minutes)
+      const BAND_COST = 125, LUCK_SECS = 600, LUCK_MAX = 3600, POT_MAX = 9;
+      // (v271) three luck potions. zero: how many of the first ores can not come at all; lowN: the ores before it (after the zero ones) come "low" times as often (a "170% less" is 1 / 2.7); the rest come "high" times as often (the PROTEX ticket too)
+      const POTS = [
+        { n: '2x', cost: 200, chips: 10, zero: 0, lowN: 7, low: 0.6, high: 2, desc: 'FIRST 7 ORES 40% LESS, THE REST 2x', liq: 0x4dff82, glow: 0x66ff99, txt: '#7dff9a', bg: '#10241a', hud: '#8dffb0', tint: '#39d46a', name: 'GREEN' },
+        { n: '5x', cost: 1200, chips: 60, zero: 2, lowN: 7, low: 1 / 2.7, high: 5, desc: 'FIRST 2 NEVER, NEXT 5 170% LESS, THE REST 5x', liq: 0xb45cff, glow: 0xc27dff, txt: '#dcb0ff', bg: '#1e1030', hud: '#d3a0ff', tint: '#b070ff', name: 'PURPLE' },
+        { n: '10x', cost: 2000, chips: 120, zero: 5, lowN: 9, low: 1 / 3.5, high: 10, desc: 'FIRST 5 NEVER, NEXT 4 250% LESS, THE REST 10x', liq: 0xff3b3b, glow: 0xff6a6a, txt: '#ff9a9a', bg: '#2a0e0e', hud: '#ff8f8f', tint: '#ff5a4a', name: 'RED' }
+      ];      // (v270: the waist band, and the 2x luck potion: the first seven ores 40% less often, all the others twice as often, for ten minutes)
       function cleanBelt(r) {                                                                    // a thing on the belt, as it is saved: { k: 'p', t } a pickaxe, { k: 'o', t, m, d } an ore, { k: 'm' } the map, { k: 'x' } a potion
         if (!r || typeof r !== 'object') return null;
         if (r.k === 'p' && r.t >= 0 && r.t < PICKS.length) return { k: 'p', t: r.t | 0 };
         if (r.k === 'o' && r.t >= 0 && r.t < ORES.length) return { k: 'o', t: r.t | 0, m: (r.m > 1 && r.m < 2) ? +r.m : 0, d: r.d ? 1 : 0 };
-        if (r.k === 'm') return { k: 'm' }; if (r.k === 'x') return { k: 'x' };
+        if (r.k === 'm') return { k: 'm' }; if (r.k === 'x') return { k: 'x', p: (r.p | 0) >= 0 && (r.p | 0) < POTS.length ? r.p | 0 : 0 };
         return null;
       }
       const DARK_P = 0.25, DARK_X = 1.12, VOID_DMG = 45, VOID_LUCK = 1.2, VOID_JUNK = 0.8, JUNK_N = 5;      // (the Void pickaxe, in a rock it breaks: the first five ores (stone, coal, copper, aluminum, iron) come 20% less often, all the others 20% more often: 1.2x luck)
@@ -14640,12 +14646,12 @@ window.PX_EARLY = (function () {
       const cleanDark = function (d, o) { const r = []; for (let t = 0; t < ORES.length; t++) r.push(Math.max(0, Math.min(o[t] | 0, Math.floor(+(d && d[t]) || 0)))); return r; };
       const dkOf = function (b, t) { return (b && b.d && b.d[t]) | 0; };
       const dkArr = function (b) { return b.d || (b.d = ORES.map(function () { return 0; })); };
-      let save = { band: false, bandTix: false, belt: [null, null], pots: 0, luck: 0, mapWorn: false, cash: 100, picks: PICKS.map(function () { return false; }), bags: BAGS.map(function () { return null; }), worn: -1, map: false, bagTix: BAGS.map(function () { return false; }), chest: { it: [], ores: zeroOres(), d: zeroOres() }, gifts: [], v: 2 };
+      let save = { band: false, bandTix: false, belt: [null, null], potN: [0, 0, 0], luckT: [0, 0, 0], mapWorn: false, cash: 100, picks: PICKS.map(function () { return false; }), bags: BAGS.map(function () { return null; }), worn: -1, map: false, bagTix: BAGS.map(function () { return false; }), chest: { it: [], ores: zeroOres(), d: zeroOres() }, gifts: [], v: 2 };
       try {
         const j = JSON.parse(localStorage.getItem(KEY) || 'null');
         if (j && typeof j.cash === 'number' && isFinite(j.cash)) {
           save.cash = Math.max(0, money(j.cash)); save.mapWorn = j.mapWorn === true;
-          save.band = j.band === true; save.bandTix = j.bandTix === true && !save.band; save.pots = Math.max(0, Math.min(POT_MAX, j.pots | 0)); save.luck = Math.max(0, Math.min(LUCK_MAX, +j.luck || 0));
+          save.band = j.band === true; save.bandTix = j.bandTix === true && !save.band; { const pn = Array.isArray(j.potN) ? j.potN : [j.pots, 0, 0], lt = Array.isArray(j.luckT) ? j.luckT : [j.luck, 0, 0]; save.potN = [0, 1, 2].map(function (i) { return Math.max(0, Math.min(POT_MAX, pn[i] | 0)); }); save.luckT = [0, 1, 2].map(function (i) { return Math.max(0, Math.min(LUCK_MAX, +lt[i] || 0)); }); }
           save.belt = [cleanBelt(j.belt && j.belt[0]), cleanBelt(j.belt && j.belt[1])];
           const picks = PICKS.map(function (_, i) { return Array.isArray(j.picks) && !!j.picks[i]; }), map = j.map === true, bags = BAGS.map(function () { return null; });
           if (Array.isArray(j.bags)) for (let i = 0; i < BAGS.length; i++) { const b = j.bags[i]; if (b && Array.isArray(b.o)) { const oo = cleanOres(b.o, BAGS[i].cap); bags[i] = { o: oo, d: cleanDark(b.d, oo) }; } }
@@ -14662,6 +14668,7 @@ window.PX_EARLY = (function () {
               if (!c || typeof c !== 'object') return;
               if (c.k === 'p' && c.t >= 0 && c.t < PICKS.length) save.chest.it.push({ k: 'p', t: c.t | 0 });
               else if (c.k === 'm') save.chest.it.push({ k: 'm' });
+              else if (c.k === 'x') save.chest.it.push({ k: 'x', p: (c.p | 0) >= 0 && (c.p | 0) < POTS.length ? c.p | 0 : 0 });
               else if (c.k === 'b' && c.t >= 0 && c.t < BAGS.length) { const oo = cleanOres(c.o, BAGS[c.t | 0].cap); save.chest.it.push({ k: 'b', t: c.t | 0, o: oo, d: cleanDark(c.d, oo) }); }
             });
             if (j.chest && j.chest.ores) { save.chest.ores = cleanOres(j.chest.ores, 0); save.chest.d = cleanDark(j.chest.d, save.chest.ores); }
@@ -15762,20 +15769,20 @@ window.PX_EARLY = (function () {
       /* ---- v270: the 2x luck potion, the waist band (the coil on the wall and the belt you wear) and the two holsters on it ---- */
       const POT_AT = new V3(0, -0.03, -0.06), BELT_R = 0.24, DRINK_R = 0.26, BELT_Y = -0.3, BELT_POS = [new V3(-0.2, BELT_Y, 0.05), new V3(0.2, BELT_Y, 0.05)], potT = [0, 0], belt = [null, null], beltE = new THREE.Euler(), dkv = new V3();
       let luckShown = -1;
-      function makePotion() {                                                                    // a round glass flask with a glowing green drink, a cork and a gold-edged "2x" label; the origin is the middle of its bottom
+      function makePotion(pk) { const PT = POTS[pk | 0] || POTS[0];                                                                    // a round glass flask with a glowing green drink, a cork and a gold-edged "2x" label; the origin is the middle of its bottom
         const g = new THREE.Group();
         const glass = new THREE.MeshBasicMaterial({ color: 0xc8fff0, transparent: true, opacity: 0.4, depthWrite: false });
-        const liq = new THREE.MeshBasicMaterial({ color: 0x4dff82 }); liq.onBeforeCompile = function () { /* glowing: not darkened */ };
+        const liq = new THREE.MeshBasicMaterial({ color: PT.liq }); liq.onBeforeCompile = function () { /* glowing: not darkened */ };
         const mk = function (geo, mat, x, y, z) { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.userData.look = 0; g.add(m); return m; };
         mk(new THREE.SphereGeometry(0.046, 14, 10), glass, 0, 0.044, 0).scale.set(1, 0.95, 1);
         mk(new THREE.SphereGeometry(0.039, 12, 8), liq, 0, 0.04, 0).scale.set(1, 0.9, 1);
         mk(new THREE.CylinderGeometry(0.015, 0.02, 0.05, 10), glass, 0, 0.108, 0);
         mk(new THREE.TorusGeometry(0.0185, 0.005, 6, 12), glass, 0, 0.134, 0).rotation.x = Math.PI / 2;
         const cork = new THREE.Mesh(shade(new THREE.CylinderGeometry(0.014, 0.012, 0.03, 8), [0.55, 0.38, 0.2], 0.1), matG); cork.position.y = 0.146; g.add(cork);
-        const lt = makeTex(64, 64, function (x, w, h) { x.fillStyle = '#10241a'; x.fillRect(0, 0, w, h); x.strokeStyle = '#ffd060'; x.lineWidth = 4; x.strokeRect(3, 3, w - 6, h - 6); x.fillStyle = '#7dff9a'; x.font = 'bold 34px Arial'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('2x', 32, 35); });
+        const lt = makeTex(64, 64, function (x, w, h) { x.fillStyle = PT.bg; x.fillRect(0, 0, w, h); x.strokeStyle = '#ffd060'; x.lineWidth = 4; x.strokeRect(3, 3, w - 6, h - 6); x.fillStyle = PT.txt; x.font = 'bold ' + (PT.n.length > 2 ? 26 : 34) + 'px Arial'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(PT.n, 32, 35, 54); });
         const lm = new THREE.MeshBasicMaterial({ map: lt.tex }); lm.onBeforeCompile = function () { /* a label: not darkened */ };
         mk(new THREE.PlaneGeometry(0.046, 0.046), lm, 0, 0.046, 0.0465);
-        const gl = glowSprite('potion', 0x66ff99, 0.5, 0.2, 'glow'); gl.position.set(0, 0.045, 0); g.add(gl);
+        const gl = glowSprite('potion' + (pk | 0), PT.glow, 0.5, 0.2, 'glow'); gl.position.set(0, 0.045, 0); g.add(gl);
         return g;
       }
       function beltMeshes(g, flat) {                                                             // the leather band, a gold buckle and two pouches: flat = lying round the waist (the one you wear), else standing up (the coil on the wall)
@@ -15797,7 +15804,7 @@ window.PX_EARLY = (function () {
       }
       const bandG = new THREE.Group(); beltMeshes(bandG, true); bandG.visible = false; bodyG.add(bandG);       // (on your body, round the waist: shown while you are in the mines and have one)
       function makeBandCoil() { return beltMeshes(new THREE.Group(), false); }
-      function potItem(rack) { const g = makePotion(); root.add(g); const it = { g: g, paper: null, sub: 'pot', held: -1, rack: !!rack, v: new V3(), rest: false, age: 0, still: 0, hull: hullOf('pot', g), psi: undefined, tq: new Q() }; mapsW.push(it); return it; }
+      function potItem(rack, pk) { const g = makePotion(pk); root.add(g); const it = { g: g, paper: null, sub: 'pot', pk: (pk | 0) >= 0 && (pk | 0) < POTS.length ? pk | 0 : 0, held: -1, rack: !!rack, v: new V3(), rest: false, age: 0, still: 0, hull: hullOf('pot', g), psi: undefined, tq: new Q() }; mapsW.push(it); return it; }
       function bandItem() { const g = makeBandCoil(); root.add(g); const it = { g: g, paper: null, sub: 'band', held: -1, rack: true, v: new V3(), rest: false, age: 0, still: 0, hull: hullOf('band', g), psi: undefined, tq: new Q() }; mapsW.push(it); return it; }
       let bandRack = null, potRack = null;
       const mapWP = new V3(), mapWQ = new Q(), mapWO = new V3(), mapRoll = new Q().setFromAxisAngle(new V3(0, 0, 1), Math.PI / 2);
@@ -15856,6 +15863,19 @@ window.PX_EARLY = (function () {
           if (ok) return { x: x, z: z };
         }
         return null;
+      }
+
+      function evenSpot() {                                                                      // (v271) a place for a rock anywhere in the cave: of 40 open places the one that is farthest from the other rocks, so 60 rocks end up spread evenly
+        let best = null, bd = 0;
+        for (let k = 0, n = 0; k < 400 && n < 40; k++) {
+          const x = MX + 8 + R() * (WW - 16), z = MZ + 8 + R() * (WW - 16);
+          if (sdfAt(x, z) < 1.5 || Math.min(dRectH(x, z), dRectT(x, z)) < 5) continue;
+          const g = groundAt(x, z); if (ceilAt(x, z) - g < 3) continue;
+          if (Math.abs(groundAt(x + 0.5, z) - groundAt(x - 0.5, z)) > 0.3 || Math.abs(groundAt(x, z + 0.5) - groundAt(x, z - 0.5)) > 0.3) continue;
+          n++; let md = 1e9; for (let i = 0; i < rocks.length; i++) { const d = Math.hypot(rocks[i].x - x, rocks[i].z - z); if (d < md) md = d; }
+          if (md >= 3 && md > bd) { bd = md; best = { x: x, z: z }; }
+        }
+        return best;
       }
 
       /* ---- pieces flying off, and the little "+$" ---- */
@@ -15967,16 +15987,17 @@ window.PX_EARLY = (function () {
           mapRack = { it: it, sign: sign, x: mx, flash: 0, sig: '' };
         }
         {   // (v270) the waist band hangs on its own peg to the east of the map, the 2x luck potion stands on a little shelf to the west of it
-          const bx = HX0 + 4.33, px = HX0 + 3.76;
+          const bx = HX0 + 4.33, px = HX0 + 3.56;
           peg(bx, 1.4);
           const bi = bandItem(); bi.g.rotation.y = Math.PI; bi.g.position.set(bx, 1.4 - 0.1, HZ1 - 0.19); bi.home = bi.g.position.clone();
           const bsign = spriteOf(cvs(320, 128), 0.3, 0.12); bsign.position.set(bx - 0.02, 0.79, HZ1 - 0.25); root.add(bsign);
           bandRack = { it: bi, sign: bsign, x: bx, flash: 0, sig: '' };
-          const shelf = new THREE.Mesh(shade(new THREE.BoxGeometry(0.2, 0.025, 0.12), [0.42, 0.3, 0.18], 0.06), matG); shelf.position.set(px, 1.1, HZ1 - 0.2); root.add(shelf);
-          [-0.07, 0.07].forEach(function (dx) { const br = new THREE.Mesh(shade(new THREE.BoxGeometry(0.018, 0.07, 0.1), [0.3, 0.21, 0.12], 0.06), matG); br.position.set(px + dx, 1.05, HZ1 - 0.19); root.add(br); });
-          const pi = potItem(true); pi.g.rotation.y = Math.PI; pi.g.position.set(px, 1.1125, HZ1 - 0.2); pi.home = pi.g.position.clone();
-          const psign = spriteOf(cvs(320, 128), 0.3, 0.12); psign.position.set(px, 0.79, HZ1 - 0.25); root.add(psign);
-          potRack = { it: pi, sign: psign, x: px, flash: 0, sig: '' };
+          // (v271) the shelf holds three bottles, 2x green, 5x purple, 10x red, with one sign under them that counts the paid ones
+          const shelf = new THREE.Mesh(shade(new THREE.BoxGeometry(0.4, 0.025, 0.12), [0.42, 0.3, 0.18], 0.06), matG); shelf.position.set(px, 1.1, HZ1 - 0.2); root.add(shelf);
+          [-0.17, 0.17].forEach(function (dx) { const br = new THREE.Mesh(shade(new THREE.BoxGeometry(0.018, 0.07, 0.1), [0.3, 0.21, 0.12], 0.06), matG); br.position.set(px + dx, 1.05, HZ1 - 0.19); root.add(br); });
+          const pits = POTS.map(function (_, i) { const pi = potItem(true, i); pi.g.rotation.y = Math.PI; pi.g.position.set(px + (1 - i) * 0.12, 1.1125, HZ1 - 0.2); pi.home = pi.g.position.clone(); return pi; });
+          const psign = spriteOf(cvs(320, 128), 0.42, 0.168); psign.position.set(px, 0.8, HZ1 - 0.25); root.add(psign);
+          potRack = { it: pits[0], its: pits, sign: psign, x: px, flash: 0, sig: '' };
         }
 
         // ---- the shredder, from the picture: a hopper on a steel frame, two shafts of cutters, a chute out of the front, a control box on the side ----
@@ -16098,6 +16119,17 @@ window.PX_EARLY = (function () {
         const c = labelCanvas('MAP', own ? 'PAID \u00B7 TAKE IT' : '$' + MAP_COST + ' AT TERMINAL', own ? '#9dffb8' : (r.flash > 0 ? '#ff6a5a' : '#ffe08a'), r.flash > 0 ? 'rgba(90,10,10,0.85)' : null);
         const g = r.sign.material.map.image.getContext('2d'); g.clearRect(0, 0, 320, 128); g.drawImage(c, 0, 0); r.sign.material.map.needsUpdate = true;
       }
+      function potSignDraw(r) {                                                                  // (v271) the sign under the three bottles: 2x 5x 10x, and how many paid ones of each wait on the wall
+        const sig = save.potN.join() + '|' + (r.flash > 0); if (sig === r.sig) return; r.sig = sig;
+        const g = r.sign.material.map.image.getContext('2d'); g.clearRect(0, 0, 320, 128); g.fillStyle = r.flash > 0 ? 'rgba(90,10,10,0.88)' : 'rgba(8,8,10,0.72)'; roundRect(g, 6, 6, 308, 116, 22); g.fill();
+        g.textAlign = 'center'; g.fillStyle = '#e8e8e8'; g.font = 'bold 26px "Barlow Condensed", "Arial Narrow", Arial, sans-serif'; g.fillText(r.flash > 0 ? 'BUY IT AT THE TERMINAL' : 'LUCK POTIONS', 160, 30, 292);
+        for (let i = 0; i < POTS.length; i++) {
+          const cx = 56 + i * 104, n = save.potN[i];
+          g.fillStyle = POTS[i].txt; g.font = 'bold 50px "Barlow Condensed", "Arial Narrow", Arial, sans-serif'; g.fillText(POTS[i].n, cx, 72, 96);
+          g.fillStyle = n ? '#9dffb8' : '#8a8a8a'; g.font = 'bold 30px "Barlow Condensed", "Arial Narrow", Arial, sans-serif'; g.fillText(n ? 'PAID x' + n : '$' + POTS[i].cost, cx, 106, 96);
+        }
+        r.sign.material.map.needsUpdate = true;
+      }
       function signDraw(r, l1, l2, good) {                                                       // (v270) the small signs of the band and the potion
         const sig = [l1, l2, good, r.flash > 0].join('|'); if (sig === r.sig) return; r.sig = sig;
         const c = labelCanvas(l1, l2, good ? '#9dffb8' : (r.flash > 0 ? '#ff6a5a' : '#ffe08a'), r.flash > 0 ? 'rgba(90,10,10,0.85)' : null);
@@ -16119,13 +16151,13 @@ window.PX_EARLY = (function () {
       function termDraw() {
         const x = termT.ctx, w = 512, h = 305, now = performance.now();
         x.setTransform(2, 0, 0, 2, 0, 0); x.fillStyle = '#04110a'; x.fillRect(0, 0, w, h); term.regions = []; x.textBaseline = 'middle';
-        const btn = function (x0, y0, bw, bh, label, on, id, size, sub) {
+        const btn = function (x0, y0, bw, bh, label, on, id, size, sub, tint) {
           const hot = term.flash === id && now - term.flashAt < 220;
           x.fillStyle = hot ? '#d8ffe4' : (on ? '#39d46a' : '#06200f'); x.fillRect(x0, y0, bw, bh);
-          x.strokeStyle = '#39d46a'; x.lineWidth = 2; x.strokeRect(x0 + 1, y0 + 1, bw - 2, bh - 2);
-          x.fillStyle = (on || hot) ? '#04110a' : '#39d46a'; x.font = '700 ' + size + 'px ' + FONT_M; x.textAlign = 'center';
+          x.strokeStyle = tint || '#39d46a'; x.lineWidth = 2; x.strokeRect(x0 + 1, y0 + 1, bw - 2, bh - 2);
+          x.fillStyle = (on || hot) ? '#04110a' : (tint || '#39d46a'); x.font = '700 ' + size + 'px ' + FONT_M; x.textAlign = 'center';
           x.fillText(label, x0 + bw / 2, sub ? y0 + bh * 0.37 : y0 + bh / 2 + 1, bw - 12);
-          if (sub) { x.fillStyle = (on || hot) ? '#4a3a00' : '#e0b52a'; x.font = '700 12px ' + FONT_M; x.fillText(sub, x0 + bw / 2, y0 + bh * 0.8, bw - 12); }
+          if (sub) { x.fillStyle = (on || hot) ? '#4a3a00' : '#e0b52a'; x.font = '700 ' + (bh < 40 ? 11 : 12) + 'px ' + FONT_M; x.fillText(sub, x0 + bw / 2, y0 + bh * 0.8, bw - 12); }
           term.regions.push({ id: id, x: x0, y: y0, w: bw, h: bh });
         };
         btn(8, 8, 96, 42, 'PICKAXES', term.tab === 0, 'tab0', 14); btn(108, 8, 96, 42, 'BAGS', term.tab === 1, 'tab1', 14); btn(208, 8, 96, 42, 'ETC..', term.tab === 3, 'tab3', 14); btn(308, 8, 96, 42, 'BUY', term.tab === 4, 'tab4', 14); btn(408, 8, 96, 42, 'PLAYERS', term.tab === 2, 'tab2', 14);
@@ -16165,18 +16197,17 @@ window.PX_EARLY = (function () {
         else { x.fillStyle = '#2aa352'; x.fillText(W ? 'LEVEL ' + W.lvl + ':  ' + W.xp + ' / ' + sh.xpNeed(W.lvl) + ' XP      ' + W.chips + ' NEUROCHIPS' : 'XP AND NEUROCHIPS', 16, 94, 484); }
         for (let i = 0; i < BUYS.length; i++) { const B = BUYS[i]; btn(8, 104 + i * 39, 496, 35, B.n + (B.k === 'xp' ? ' XP' : ' NEUROCHIPS') + '   $' + B.price + '   BUY', false, 'y' + i, 17); }
       }
-      function mapTabDraw(x, btn, now) {                                                         // the ETC.. tab (v270): the map, the waist band and the 2x luck potion
+      function mapTabDraw(x, btn, now) {                                                         // the ETC.. tab (v270): the map, the waist band and the luck potions (v271: three of them)
         x.textAlign = 'right'; x.fillStyle = '#7dff9a'; x.font = '700 22px ' + FONT_M; x.fillText('$' + fm(save.cash), 500, 72);
         x.textAlign = 'left'; x.font = '400 15px ' + FONT_M;
+        const sh = walletOf(), W = sh && sh.wallet;
         if (now - term.msgAt < 2500) { x.fillStyle = '#ff6a52'; x.fillText(term.msg, 16, 94, 484); }
-        else { x.fillStyle = '#2aa352'; x.fillText('BUY HERE, TAKE IT OFF THE WALL. LOST? BUY AGAIN', 16, 94); }
-        btn(8, 106, 496, 46, 'MINE MAP   ' + (save.map ? 'PAID: TAKE IT' : '$' + MAP_COST + '   BUY'), false, 'm0', 17, 'THE WHOLE CAVE, WHERE YOU ARE, AND THE OTHERS');
+        else { x.fillStyle = '#2aa352'; x.fillText((W ? W.chips + ' CHIPS   ' : '') + 'TAKE IT OFF THE WALL. DRINK: HOLD IT TO YOUR FACE', 16, 94, 484); }
+        btn(8, 104, 496, 37, 'MINE MAP   ' + (save.map ? 'PAID: TAKE IT' : '$' + MAP_COST + '   BUY'), false, 'm0', 15, 'THE WHOLE CAVE, WHERE YOU ARE, AND THE OTHERS');
         if (save.map) term.regions.pop();
-        btn(8, 156, 496, 46, 'WAIST BAND   ' + (save.band ? 'ON YOU' : (save.bandTix ? 'PAID: TAKE IT' : '$' + BAND_COST + '   BUY')), false, 'w0', 17, '2 EXTRA SLOTS AT YOUR HIPS: PICKAXE, ORE, MAP OR POTION');
+        btn(8, 143, 496, 37, 'WAIST BAND   ' + (save.band ? 'ON YOU' : (save.bandTix ? 'PAID: TAKE IT' : '$' + BAND_COST + '   BUY')), false, 'w0', 15, '2 HIP SLOTS: PICKAXE, ORE, MAP OR POTION. LET GO AT A HIP');
         if (save.band || save.bandTix) term.regions.pop();
-        btn(8, 206, 496, 46, '2x LUCK POTION   $' + POT_COST + ' + ' + POT_CHIPS + ' CHIPS   BUY', false, 'x0', 17, (save.pots ? save.pots + ' WAITING ON THE WALL  -  ' : '') + 'FIRST 7 ORES 40% LESS, THE REST 2x  -  10 MIN');
-        x.fillStyle = '#39d46a'; x.font = '400 14px ' + FONT_M; x.textAlign = 'left';
-        ['LET GO OF A THING AT A HIP: IT STAYS ON THE BELT. GRAB IT TO TAKE IT.', 'DRINK A POTION: HOLD IT TO YOUR FACE. THE TIME RUNS IN THE MINES ONLY.'].forEach(function (t, i) { x.fillText(t, 16, 270 + i * 18, 484); });
+        for (let i = 0; i < POTS.length; i++) { const P = POTS[i]; btn(8, 182 + i * 39, 496, 37, P.n + ' LUCK POTION   $' + P.cost + ' + ' + P.chips + ' CHIPS   BUY', false, 'x' + i, 15, (save.potN[i] ? save.potN[i] + ' WAITING  -  ' : '') + P.desc + '  -  10 MIN', P.tint); }
       }
       function tlbDraw(x, btn, now) {                                                            // the PLAYERS tab: the players of your room, and MUTE, BLOCK and REPORT for the one you touch (the shop's leaderboard, as a tab)
         const rows = tlbRows(), per = TLB.per, pages = Math.max(1, Math.ceil(rows.length / per));
@@ -16249,15 +16280,16 @@ window.PX_EARLY = (function () {
             popup(TERM_X + 0.35, TERM_Y + TERM_H * 0.5 + 0.2, TERM_Z + 0.35, '-$' + BAND_COST, '#ffd060');
           }
         }
-        else if (id === 'x0') {
-          const sh = walletOf(), nw = performance.now();
-          if (!sh || !sh.saveWallet) { term.msg = 'THE WALLET IS NOT READY YET'; term.msgAt = nw; }
-          else if (save.pots >= POT_MAX) { term.msg = 'YOU HAVE ' + POT_MAX + ' WAITING ALREADY'; term.msgAt = nw; }
-          else if (save.cash < POT_COST) { term.msg = 'NOT ENOUGH, NEED $' + fm(POT_COST - save.cash) + ' MORE'; term.msgAt = nw; }
-          else if (sh.wallet.chips < POT_CHIPS) { term.msg = 'NOT ENOUGH, NEED ' + (POT_CHIPS - sh.wallet.chips) + ' MORE NEUROCHIPS'; term.msgAt = nw; }
+        else if (id.charAt(0) === 'x') {
+          const pk = +id.charAt(1) | 0, P = POTS[pk], sh = walletOf(), nw = performance.now();
+          if (!P) { /* no such potion */ }
+          else if (!sh || !sh.saveWallet) { term.msg = 'THE WALLET IS NOT READY YET'; term.msgAt = nw; }
+          else if (save.potN[pk] >= POT_MAX) { term.msg = 'YOU HAVE ' + POT_MAX + ' WAITING ALREADY'; term.msgAt = nw; }
+          else if (save.cash < P.cost) { term.msg = 'NOT ENOUGH, NEED $' + fm(P.cost - save.cash) + ' MORE'; term.msgAt = nw; }
+          else if (sh.wallet.chips < P.chips) { term.msg = 'NOT ENOUGH, NEED ' + (P.chips - sh.wallet.chips) + ' MORE NEUROCHIPS'; term.msgAt = nw; }
           else {
-            save.cash = money(save.cash - POT_COST); sh.wallet.chips -= POT_CHIPS; sh.saveWallet(); save.pots++; hudDirty = true; persist(); if (potRack) potRack.sig = ''; sound(0.4);
-            popup(TERM_X + 0.35, TERM_Y + TERM_H * 0.5 + 0.2, TERM_Z + 0.35, '-$' + POT_COST, '#ffd060'); popup(TERM_X - 0.35, TERM_Y + TERM_H * 0.5 + 0.2, TERM_Z + 0.35, '-' + POT_CHIPS + ' CHIPS', '#ffd060');
+            save.cash = money(save.cash - P.cost); sh.wallet.chips -= P.chips; sh.saveWallet(); save.potN[pk]++; hudDirty = true; persist(); if (potRack) potRack.sig = ''; sound(0.4);
+            popup(TERM_X + 0.35, TERM_Y + TERM_H * 0.5 + 0.2, TERM_Z + 0.35, '-$' + P.cost, '#ffd060'); popup(TERM_X - 0.35, TERM_Y + TERM_H * 0.5 + 0.2, TERM_Z + 0.35, '-' + P.chips + ' CHIPS', '#ffd060');
           }
         }
         else if (id.charAt(0) === 'p' || id.charAt(0) === 'b') {
@@ -16317,15 +16349,66 @@ window.PX_EARLY = (function () {
         const mWood = new THREE.MeshBasicMaterial({ map: woodT.tex, vertexColors: true }), mIron = new THREE.MeshBasicMaterial({ vertexColors: true }), mLamp = new THREE.MeshBasicMaterial({ color: 0xffc040 }); mLamp.onBeforeCompile = function () { /* lit: not darkened */ };
         const cg = new THREE.Group(); cg.position.set(CH.x, 0, CH.z); root.add(cg);
         const bx = function (mat, w, h, d, x, y, z, tint) { const m = new THREE.Mesh(shade(new THREE.BoxGeometry(w, h, d), tint || [1, 1, 1], 0.04), mat); m.position.set(x, y, z); cg.add(m); return m; };
-        bx(mWood, CH.w, 0.5, CH.d, 0, 0.25, 0);                                                    // the body
+        bx(mWood, CH.w - 0.05, 0.5, CH.d - 0.05, 0, 0.25, 0, [0.5, 0.45, 0.4]);                   // the dark core under the planks
         bx(mWood, CH.w, 0.12, 0.1, 0, 0.56, CH.d / 2 - 0.05, [1.08, 1.08, 1.08]); bx(mWood, CH.w, 0.12, 0.1, 0, 0.56, -CH.d / 2 + 0.05, [1.08, 1.08, 1.08]);      // the rim round the open top
         bx(mWood, 0.1, 0.12, CH.d - 0.2, CH.w / 2 - 0.05, 0.56, 0, [1.08, 1.08, 1.08]); bx(mWood, 0.1, 0.12, CH.d - 0.2, -CH.w / 2 + 0.05, 0.56, 0, [1.08, 1.08, 1.08]);
         { const inner = new THREE.Mesh(new THREE.PlaneGeometry(CH.w - 0.2, CH.d - 0.2), new THREE.MeshBasicMaterial({ color: 0x0b0704 })); inner.rotation.x = -Math.PI / 2; inner.position.y = 0.505; cg.add(inner);
           const glow = new THREE.Mesh(new THREE.PlaneGeometry(CH.w - 0.34, CH.d - 0.34), new THREE.MeshBasicMaterial({ color: 0x3a2508 })); glow.rotation.x = -Math.PI / 2; glow.position.y = 0.508; cg.add(glow); }
-        [-0.3, 0.3].forEach(function (k) { bx(mIron, 0.09, 0.56, CH.d + 0.03, k, 0.27, 0, [0.5, 0.5, 0.52]); });         // the iron straps round it
-        [-1, 1].forEach(function (kx) { [-1, 1].forEach(function (kz) { bx(mIron, 0.08, 0.62, 0.08, kx * (CH.w / 2 - 0.01), 0.31, kz * (CH.d / 2 - 0.01), [0.45, 0.45, 0.48]); }); });       // the corner posts
-        bx(mIron, 0.15, 0.17, 0.04, 0, 0.36, CH.d / 2 + 0.03, [0.9, 0.78, 0.35]); bx(mIron, 0.03, 0.06, 0.05, 0, 0.35, CH.d / 2 + 0.05, [0.1, 0.1, 0.1]);        // the lock plate and its keyhole
-        const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.03, 10, 8), mLamp); lamp.position.set(CH.w / 2 - 0.12, 0.2, CH.d / 2 + 0.035); cg.add(lamp);
+        {   // (v271) the chest in detail: a plinth with iron foot caps, a plank for every hand's breadth, hewn corner posts with iron cuffs, riveted straps up over the rim, riveted bands round the sides, a hasp, a brass lock and a padlock, iron ring handles, and a heap of coins, gems and ore in the top
+          const BS = TK.set(), BR = mkRand(7711), BB = BS.at(CH.x, CH.z), Y = [0, 1, 0], XA = [1, 0, 0], ZA = [0, 0, 1], tn = function (lo, hi) { return lo + BR() * (hi - lo); };
+          const cx = CH.x, cz = CH.z, W2 = CH.w / 2, D2 = CH.d / 2, kb = TK.blk, kp = TK.prism;
+          const iron = function (x, y, z, hx, hy, hz, t) { kb(BB, [cx + x, y, cz + z], XA, Y, ZA, hx, hy, hz, { R: BR, mat: 'iron', tone: t || 1 }); };
+          const rivet = function (x, y, z) { kb(BB, [cx + x, y, cz + z], XA, Y, ZA, 0.009, 0.009, 0.009, { R: BR, mat: 'iron', tone: 1.9 }); };
+          kb(BB, [cx, 0.035, cz], XA, Y, ZA, W2 + 0.02, 0.035, D2 + 0.02, { R: BR, tone: 0.78 });                       // the plinth and its moulding
+          kb(BB, [cx, 0.078, cz], XA, Y, ZA, W2 + 0.012, 0.008, D2 + 0.012, { R: BR, tone: 1.25 });
+          for (let j = 0; j < 5; j++) {                                                                                   // the planks: front and back, and both sides, each a little different
+            const yc = 0.116 + j * 0.0856;
+            [-1, 1].forEach(function (sz) { kb(BB, [cx, yc, cz + sz * (D2 - 0.018)], XA, Y, ZA, W2 - 0.05, 0.0405, 0.02 + BR() * 0.004, { R: BR, tone: tn(0.82, 1.1) }); });
+            [-1, 1].forEach(function (sx) { kb(BB, [cx + sx * (W2 - 0.018), yc, cz], XA, Y, ZA, 0.02 + BR() * 0.004, 0.0405, D2 - 0.05, { R: BR, tone: tn(0.82, 1.1) }); });
+          }
+          [-1, 1].forEach(function (sx) {
+            [-1, 1].forEach(function (sz) {
+              const px = cx + sx * (W2 - 0.022), pz = cz + sz * (D2 - 0.022);                                              // a hewn corner post with four iron cuffs
+              kp(BB, [px, 0.07, pz], [px, 0.57, pz], 0.088, 0.088, 0.012, { R: BR, tone: tn(1.0, 1.2), rings: 2, capB: true });
+              [0.11, 0.3, 0.5, 0.585].forEach(function (y) { kb(BB, [px, y, pz], XA, Y, ZA, 0.049, 0.014, 0.049, { R: BR, mat: 'iron', tone: 1.1 }); });
+              iron(sx * (W2 + 0.01), 0.04, sz * (D2 + 0.01), 0.05, 0.04, 0.05, 1);                                          // the iron foot cap
+              const xs = sx * 0.3, zs = sz * (D2 + 0.012);
+              iron(xs, 0.345, sz * (D2 + 0.012), 0.044, 0.275, 0.008, 1);                                                  // the strap: from the plinth up over the rim front
+              for (let r = 0; r < 8; r++) [-1, 1].forEach(function (k) { rivet(xs + k * 0.026, 0.1 + r * 0.07, sz * (D2 + 0.022)); });
+              iron(xs, 0.623, sz * (D2 - 0.05), 0.044, 0.004, 0.05, 1);                                                    // and over the rim's top
+            });
+            [0.16, 0.42].forEach(function (y) {                                                                             // two bands round each side
+              iron(sx * (W2 + 0.012), y, 0, 0.008, 0.028, D2 - 0.03, 1);
+              for (let k = -3; k <= 3; k++) rivet(sx * (W2 + 0.022), y, k * 0.1);
+            });
+            iron(sx * (W2 + 0.03), 0.33, 0, 0.01, 0.03, 0.06, 1.2);                                                         // the plate of the ring handle
+            const ring = new THREE.Mesh(shade(new THREE.TorusGeometry(0.055, 0.009, 8, 22), [0.62, 0.62, 0.66], 0.05), mIron); ring.rotation.y = Math.PI / 2; ring.position.set(sx * (W2 + 0.045), 0.275, 0); cg.add(ring);
+          });
+          iron(0, 0.45, D2 + 0.012, 0.035, 0.17, 0.007, 1.05);                                                              // the hasp, from the rim down to the lock
+          BS.flush(root);
+          const brass = [0.9, 0.78, 0.35], brass2 = [1.0, 0.9, 0.5];
+          bx(mIron, 0.17, 0.19, 0.03, 0, 0.36, D2 + 0.025, brass); bx(mIron, 0.14, 0.16, 0.012, 0, 0.36, D2 + 0.045, brass2);            // the brass lock, a plate on a plate
+          bx(mIron, 0.03, 0.03, 0.014, 0, 0.385, D2 + 0.053, [0.08, 0.06, 0.04]); bx(mIron, 0.012, 0.05, 0.014, 0, 0.345, D2 + 0.053, [0.08, 0.06, 0.04]);   // its keyhole
+          [-1, 1].forEach(function (sx) { [-1, 1].forEach(function (sy) { bx(mIron, 0.014, 0.014, 0.014, sx * 0.062, 0.36 + sy * 0.072, D2 + 0.056, [1.1, 0.98, 0.6]); }); });   // four brass rivets
+          bx(mIron, 0.07, 0.075, 0.035, 0.0, 0.2, D2 + 0.04, [0.95, 0.8, 0.3]);                                                          // the padlock under it, and its shackle
+          const sh2 = new THREE.Mesh(shade(new THREE.TorusGeometry(0.024, 0.006, 6, 14, Math.PI), [0.62, 0.62, 0.66], 0.05), mIron); sh2.position.set(0, 0.2375, D2 + 0.04); cg.add(sh2);
+          const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.03, 10, 8), mLamp); lamp.position.set(CH.w / 2 - 0.12, 0.2, CH.d / 2 + 0.035); cg.add(lamp);
+          {   // the heap in the open top: coins, gems and ore, all below the rim
+            const dm = new THREE.Object3D(), hp = function (n, geo, cols, sc) {
+              const im = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: 0xffffff }), n); im.frustumCulled = false;
+              for (let i = 0; i < n; i++) {
+                const a = BR() * 6.2832, rr = Math.sqrt(BR()), x = Math.cos(a) * rr * 0.34, z = Math.sin(a) * rr * 0.2, y = 0.512 + 0.075 * Math.max(0, 1 - (x / 0.36) * (x / 0.36) - (z / 0.22) * (z / 0.22)) + BR() * 0.012;
+                dm.position.set(x, y, z); dm.rotation.set((BR() - 0.5) * 1.1, BR() * 6.28, (BR() - 0.5) * 1.1); dm.scale.setScalar(sc * (0.8 + BR() * 0.4)); dm.updateMatrix(); im.setMatrixAt(i, dm.matrix);
+                const c = cols[(BR() * cols.length) | 0], k = 0.8 + BR() * 0.3; im.setColorAt(i, new THREE.Color(c).multiplyScalar(k));
+              }
+              cg.add(im); return im;
+            };
+            hp(80, new THREE.CylinderGeometry(0.03, 0.03, 0.006, 12), [0xffc83a, 0xf0b02a, 0xffd860], 1);
+            hp(14, new THREE.OctahedronGeometry(0.02, 0), [0xe03040, 0x3070ff, 0x30d070, 0xb060ff, 0x40e0e0, 0xf0f0ff], 1);
+            hp(9, new THREE.DodecahedronGeometry(0.028, 0), [0x6a6a68, 0xb87038, 0x3a3a42, 0x9a9a98], 1);
+            const hg = glowSprite('chestheap', 0xffc060, 0.3, 0.9, 'glow'); hg.position.set(CH.x, 0.66, CH.z); root.add(hg);
+          }
+        }
         box(CH.x - CH.w / 2, 0, CH.z - CH.d / 2, CH.x + CH.w / 2, 0.5, CH.z + CH.d / 2); listOut();          // solid, as high as the inside of it (and out of the world list again until somebody is in the mines, like the rest)
         const bz = new THREE.MeshBasicMaterial({ color: 0x1c1208 }), lg = new THREE.MeshBasicMaterial({ color: 0x3a2a14 });
         const bezel = new THREE.Mesh(new THREE.BoxGeometry(CHW + 0.14, CHH + 0.14, 0.1), bz); bezel.position.set(CH.x, CHY, CHZ - 0.06); root.add(bezel);
@@ -16335,6 +16418,22 @@ window.PX_EARLY = (function () {
         cst.mesh.updateMatrix(); cst.inv.copy(cst.mesh.matrix).invert();
         ibox.push({ x0: CH.x - CHW / 2 - 0.1, y0: CHY - CHH / 2 - 0.12, z0: HZ0 - 0.3, x1: CH.x + CHW / 2 + 0.1, y1: CHY + CHH / 2 + 0.09, z1: CHZ });
         const cs = spriteOf(labelCanvas('CHEST', 'drop things in the top', '#ffd27a'), 1.0, 0.4); cs.position.set(CH.x, CHY + CHH / 2 + 0.36, CHZ + 0.3); root.add(cs);
+        {   // (v271) the frame of the screen: brass corners and rivets; a lantern on an iron arm beside it
+          const b1 = new THREE.MeshBasicMaterial({ color: 0xb8913a }), b2 = new THREE.MeshBasicMaterial({ color: 0xe0c06a });
+          [-1, 1].forEach(function (sx) { [-1, 1].forEach(function (sy) {
+            const m1 = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.11, 0.012), b1); m1.position.set(CH.x + sx * (CHW / 2 + 0.04), CHY + sy * (CHH / 2 + 0.04), CHZ - 0.004); root.add(m1);
+            const m2 = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.014), b2); m2.position.set(CH.x + sx * (CHW / 2 + 0.05), CHY + sy * (CHH / 2 + 0.05), CHZ - 0.004); root.add(m2); }); });
+          for (let k = -3; k <= 3; k++) [-1, 1].forEach(function (sy) { const rv = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.014, 0.014), b2); rv.position.set(CH.x + k * 0.15, CHY + sy * (CHH / 2 + 0.035), CHZ - 0.004); root.add(rv); });
+          for (let k = -2; k <= 2; k++) [-1, 1].forEach(function (sx) { const rv = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.014, 0.014), b2); rv.position.set(CH.x + sx * (CHW / 2 + 0.035), CHY + k * 0.12, CHZ - 0.004); root.add(rv); });
+          const frm = new THREE.MeshBasicMaterial({ color: 0x2a2a2e }), lit = new THREE.MeshBasicMaterial({ color: 0xffc050 }); lit.onBeforeCompile = function () { /* a flame: not darkened */ };
+          const lant = new THREE.Group(); lant.position.set(CH.x - 0.98, 1.12, HZ0 + 0.3); root.add(lant);
+          const la = function (geo, mat, x, y, z) { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); lant.add(m); return m; };
+          la(new THREE.CylinderGeometry(0.05, 0.05, 0.012, 6), frm, 0, -0.056, 0); la(new THREE.CylinderGeometry(0.034, 0.046, 0.1, 6), lit, 0, 0, 0);
+          for (let k = 0; k < 6; k++) la(new THREE.BoxGeometry(0.008, 0.108, 0.008), frm, Math.cos(k * 1.0472) * 0.043, 0, Math.sin(k * 1.0472) * 0.043);
+          la(new THREE.ConeGeometry(0.06, 0.045, 6), frm, 0, 0.078, 0); la(new THREE.TorusGeometry(0.018, 0.004, 6, 12), frm, 0, 0.113, 0);
+          la(new THREE.BoxGeometry(0.012, 0.012, 0.3), frm, 0, 0.14, -0.15); la(new THREE.BoxGeometry(0.05, 0.11, 0.01), frm, 0, 0.12, -0.295); la(new THREE.BoxGeometry(0.004, 0.03, 0.004), frm, 0, 0.128, 0);
+          const lg2 = glowSprite('chestlantern', 0xffb050, 0.55, 0.9, 'glow'); lg2.position.set(CH.x - 0.98, 1.12, HZ0 + 0.3); root.add(lg2);
+        }
       }
       function chestZone(p) { return p.y > CH.h - 0.2 && p.y < CH.h + 0.9 && Math.abs(p.x - CH.x) < CH.w / 2 + 0.05 && Math.abs(p.z - CH.z) < CH.d / 2 + 0.05; }      // over the open top (anything that lands on it too)
       function cstMsg(t) { cst.msg = t; cst.msgAt = performance.now(); cst.ver++; }
@@ -16345,6 +16444,7 @@ window.PX_EARLY = (function () {
         if (c.it.length >= CHEST_MAX) { it.cx = clock + 3; popup(CH.x, 1.0, CH.z + 0.5, 'CHEST FULL', '#ff7a62'); cstMsg('CHEST FULL'); return false; }
         if (kind === 'pick') { c.it.push({ k: 'p', t: it.tier }); shRm(it); const i = picks.indexOf(it); if (i >= 0) picks.splice(i, 1); if (it.g.parent) it.g.parent.remove(it.g); chestStored(PICKS[it.tier].n + ' PICKAXE'); }
         else if (kind === 'map') { c.it.push({ k: 'm' }); shRm(it); dropMap(it); chestStored('MAP'); }
+        else if (kind === 'pot') { c.it.push({ k: 'x', p: it.pk | 0 }); shRm(it); dropMap(it); chestStored(POTS[it.pk | 0].n + ' LUCK POTION'); }
         else {
           const t = it.tier; let o, d;
           if (it.fo) { o = cleanOres(it.fo.o, BAGS[t].cap); d = cleanDark(it.fo.d, o); }
@@ -16359,15 +16459,15 @@ window.PX_EARLY = (function () {
         o.position.set(CH.x + (R() - 0.5) * 0.4, 1.0 + R() * 0.15, CH.z + CH.d / 2 + 0.3 + R() * 0.1);
         it.v.set((R() - 0.5) * 0.6, 1.1, 0.9 + R() * 0.5); it.rest = false; it.still = 0; it.age = 0; it.held = -1; it.cx = clock + 3;
         if (kind !== 'ore') { it.rack = false; it.psi = undefined; }
-        if (Sh.live) shDrop(kind, it);
+        if (Sh.live && !it.sub) shDrop(kind, it);
       }
       function chestTakeItem(i, slot) {                                                          // TAKE: a pickaxe, bag or map hops out onto the floor in front of the chest
         const c = save.chest, e = c.it[i]; if (!e) return false;
         if (e.k === 'b' && save.bags[e.t]) { cstMsg('YOU ALREADY HAVE A ' + BAGS[e.t].n + ' BAG'); return false; }
         c.it.splice(i, 1); let it, kind;
-        if (e.k === 'p') { it = pickItem(e.t, false); kind = 'pick'; } else if (e.k === 'm') { it = mapItem(false); kind = 'map'; } else { const oo = cleanOres(e.o, BAGS[e.t].cap); save.bags[e.t] = { o: oo, d: cleanDark(e.d, oo) }; it = bagItem(e.t, false); kind = 'bag'; }
+        if (e.k === 'p') { it = pickItem(e.t, false); kind = 'pick'; } else if (e.k === 'm') { it = mapItem(false); kind = 'map'; } else if (e.k === 'x') { it = potItem(false, e.p); kind = 'map'; } else { const oo = cleanOres(e.o, BAGS[e.t].cap); save.bags[e.t] = { o: oo, d: cleanDark(e.d, oo) }; it = bagItem(e.t, false); kind = 'bag'; }
         look(it.g, false); chestHop(kind, it);
-        persist(); hudDirty = true; cst.ver++; cstMsg('+ ' + (e.k === 'p' ? PICKS[e.t].n + ' PICKAXE' : (e.k === 'm' ? 'MAP' : BAGS[e.t].n + ' BAG')));
+        persist(); hudDirty = true; cst.ver++; cstMsg('+ ' + (e.k === 'p' ? PICKS[e.t].n + ' PICKAXE' : (e.k === 'm' ? 'MAP' : (e.k === 'x' ? POTS[e.p].n + ' LUCK POTION' : BAGS[e.t].n + ' BAG'))));
         return true;
       }
       function chestTakeOres(t, n, slot) {                                                       // x1: one ore, x10: ten, hopping out onto the floor in front of the chest
@@ -16381,6 +16481,7 @@ window.PX_EARLY = (function () {
         c.it.forEach(function (it, i) {
           if (it.k === 'p') L.push({ k: 'i', i: i, text: PICKS[it.t].n + ' PICKAXE' });
           else if (it.k === 'm') L.push({ k: 'i', i: i, text: 'MINE MAP' });
+          else if (it.k === 'x') L.push({ k: 'i', i: i, text: POTS[it.p].n + ' LUCK POTION' });
           else { let n = 0; for (let t = 0; t < it.o.length; t++) n += it.o[t]; L.push({ k: 'i', i: i, text: BAGS[it.t].n + ' BAG   ' + n + ' / ' + BAGS[it.t].cap + ' ORES' }); }
         });
         for (let t = 0; t < ORES.length; t++) if (c.ores[t] > 0) L.push({ k: 'o', t: t, text: ORES[t].n.toUpperCase() + '   x' + c.ores[t].toLocaleString('en-US') + (dkOf(c, t) ? '  (' + dkOf(c, t) + ' DARK)' : '') });
@@ -16442,13 +16543,13 @@ window.PX_EARLY = (function () {
       const hq = new Q(), hp3 = new V3(), hOff = new V3(0, -0.012, 0.012);
       function hudDraw() {
         hudDirty = false; hudG.clearRect(0, 0, 256, 128); hudG.fillStyle = 'rgba(6,8,6,0.82)'; roundRect(hudG, 3, 3, 250, 122, 16); hudG.fill();
-        const lk = save.luck > 0;                                                                 // (v270: with a luck potion in you the panel has a fourth line, "2x LUCK 9:41")
+        const lkk = luckKind(), lk = lkk >= 0;                                                    // (v270: with a luck potion in you the panel has a fourth line, "2x LUCK 9:41"; v271: the one that works, and a + for the others that wait)
         hudG.textAlign = 'center'; hudG.fillStyle = '#7dff9a'; hudG.font = (lk ? 'bold 42px' : 'bold 50px') + ' "Barlow Condensed", Arial, sans-serif'; hudG.fillText('$' + fm(save.cash), 128, lk ? 38 : 50);
         const best = held[0] && held[0].kind === 'pick' ? held[0].it.tier : (held[1] && held[1].kind === 'pick' ? held[1].it.tier : -1);      // (v237: the one in your paw)
         hudG.fillStyle = '#d8d8d8'; hudG.font = (lk ? 'bold 22px' : 'bold 26px') + ' "Barlow Condensed", Arial, sans-serif'; hudG.fillText(best < 0 ? 'NO PICKAXE IN PAW' : PICKS[best].n + ' PICKAXE', 128, lk ? 64 : 80, 244);
         const wb = save.worn, full = wb >= 0 && bagN(wb) >= BAGS[wb].cap;
         hudG.fillStyle = full ? '#ff9a6a' : (wb >= 0 ? '#ffe9b0' : '#9a9a9a'); hudG.fillText(wb < 0 ? 'NO BAG' : BAGS[wb].n + ' BAG  ' + bagN(wb) + ' / ' + BAGS[wb].cap, 128, lk ? 88 : 112);
-        if (lk) { hudG.fillStyle = '#8dffb0'; hudG.fillText('2x LUCK  ' + mmss(save.luck), 128, 113); }
+        if (lk) { const wt = []; for (let k2 = 0; k2 < lkk; k2++) if (save.luckT[k2] > 0) wt.push(POTS[k2].n); hudG.fillStyle = POTS[lkk].hud; hudG.fillText(POTS[lkk].n + ' LUCK  ' + mmss(save.luckT[lkk]) + (wt.length ? '  +' + wt.reverse().join('+') : ''), 128, 113, 244); }
         hudT.needsUpdate = true;
       }
 
@@ -16465,7 +16566,7 @@ window.PX_EARLY = (function () {
       }
       /* ---- v270: the belt: two holsters at your hips for a pickaxe, an ore, the map or a potion; what is on it stays there between visits ---- */
       function beltPoint(i, out) { headLocal(hl); const q = BELT_POS[i]; return out.set(hl.x + bRight.x * q.x - bFwd.x * (0.09 + q.z), hl.y - 0.12 + q.y, hl.z + bRight.z * q.x - bFwd.z * (0.09 + q.z)).add(rig.position); }
-      function beltRec(kind, it) { return kind === 'pick' ? { k: 'p', t: it.tier } : (kind === 'ore' ? { k: 'o', t: it.t, m: it.mult > 1 ? +it.mult.toFixed(3) : 0, d: it.dark ? 1 : 0 } : (it.sub === 'pot' ? { k: 'x' } : { k: 'm' })); }
+      function beltRec(kind, it) { return kind === 'pick' ? { k: 'p', t: it.tier } : (kind === 'ore' ? { k: 'o', t: it.t, m: it.mult > 1 ? +it.mult.toFixed(3) : 0, d: it.dark ? 1 : 0 } : (it.sub === 'pot' ? { k: 'x', p: it.pk | 0 } : { k: 'm' })); }
       function beltPlace(i, kind, it) {
         const o = kind === 'ore' ? it.m : it.g, sd = i ? 1 : -1, bp = BELT_POS[i];
         belt[i] = { kind: kind, it: it }; it.bt = i + 1; it.held = -1; it.rack = false; it.rest = false; it.still = 0; it.age = 0; it.v.set(0, 0, 0); shRm(it);
@@ -16493,20 +16594,20 @@ window.PX_EARLY = (function () {
       function beltRestore() {                                                                   // coming in: what was on the belt is on it again
         for (let i = 0; i < 2; i++) {
           const r = save.belt[i]; if (!r || belt[i]) continue; let kind, it;
-          if (r.k === 'p') { kind = 'pick'; it = pickItem(r.t, false); } else if (r.k === 'o') { kind = 'ore'; it = spawnOre(r.t, 0, 0, 0, 0, 0, 0, true); if (r.m > 1) it.mult = r.m; if (r.d) markDark(it); } else if (r.k === 'x') { kind = 'map'; it = potItem(false); } else { kind = 'map'; it = mapItem(false); }
+          if (r.k === 'p') { kind = 'pick'; it = pickItem(r.t, false); } else if (r.k === 'o') { kind = 'ore'; it = spawnOre(r.t, 0, 0, 0, 0, 0, 0, true); if (r.m > 1) it.mult = r.m; if (r.d) markDark(it); } else if (r.k === 'x') { kind = 'map'; it = potItem(false, r.p); } else { kind = 'map'; it = mapItem(false); }
           beltPlace(i, kind, it);
         }
       }
       function bandShow() { bandG.visible = !!save.band && inside; }
       function mmss(t) { t = Math.max(0, Math.ceil(t)); return Math.floor(t / 60) + ':' + ('0' + (t % 60)).slice(-2); }
-      function drinkPotion(s) {                                                                  // a potion held to your face: it is gone and the luck is in you (more time on top of what is left)
-        const c = held[s]; if (!c || !c.it.sub) return; held[s] = null; potT[s] = 0;
-        shRm(c.it); dropMap(c.it); save.luck = Math.min(LUCK_MAX, save.luck + LUCK_SECS); luckShown = -1; hudDirty = true; persist();
-        const h = handOf(s); if (h) Elevator.buzz(h); sound(0.5); popup(hpos[s].x, hpos[s].y + 0.3, hpos[s].z, '2x LUCK!  ' + mmss(save.luck), '#7dff9a', true);
+      function drinkPotion(s) {                                                                  // a potion held to your face: it is gone and the luck is in you (more time on top of what is left of that kind)
+        const c = held[s]; if (!c || !c.it.sub) return; held[s] = null; potT[s] = 0; const pk = c.it.pk | 0;
+        shRm(c.it); dropMap(c.it); save.luckT[pk] = Math.min(LUCK_MAX, save.luckT[pk] + LUCK_SECS); luckShown = -1; hudDirty = true; persist();
+        const h = handOf(s); if (h) Elevator.buzz(h); sound(0.5); popup(hpos[s].x, hpos[s].y + 0.3, hpos[s].z, POTS[pk].n + ' LUCK!  ' + mmss(save.luckT[pk]), POTS[pk].txt, true);
       }
-      function saveAllToChest() {                                                                // (v270) the game is being updated: what you carry, hold or dropped in the mines goes into the chest (a potion goes back on the wall as a paid one), the belt and the bag on your back stay as they are
+      function saveAllToChest() {                                                                // (v270) the game is being updated: what you carry, hold or dropped in the mines goes into the chest (a potion goes into the chest too, or back on the wall as a paid one when the chest is full), the belt and the bag on your back stay as they are
         if (!inside) return 0; let n = 0;
-        const keep = function (kind, it) { if (it.sub) { if (it.sub === 'pot') { save.pots = Math.min(POT_MAX, save.pots + 1); shRm(it); dropMap(it); persist(); n++; } return; } if (chestPut(kind, it)) n++; };
+        const keep = function (kind, it) { if (it.sub) { if (it.sub === 'pot') { if (chestPut('pot', it)) n++; else { save.potN[it.pk | 0] = Math.min(POT_MAX, save.potN[it.pk | 0] + 1); shRm(it); dropMap(it); persist(); n++; } } return; } if (chestPut(kind, it)) n++; };
         for (let s2 = 0; s2 < 2; s2++) if (held[s2]) { const c = held[s2]; held[s2] = null; keep(c.kind, c.it); }
         picks.slice().forEach(function (k) { if (!k.rack && !k.bt && k.sim !== false && !theirs(k)) keep('pick', k); });
         ores.slice().forEach(function (o) { if (!o.bt && o.sim !== false && o.sh < 0 && !theirs(o)) keep('ore', o); });
@@ -16641,8 +16742,8 @@ window.PX_EARLY = (function () {
         }
         if (it.sub === 'pot') {                                                                  // (v270) a potion: one of the ones you paid for
           if (it.rack) {
-            if (save.pots < 1) return etcFail(potRack, slot, potRack.x);
-            const c = potItem(false); c.g.position.copy(it.g.position); c.g.quaternion.copy(it.g.quaternion); save.pots--; persist(); potRack.sig = ''; take(slot, 'map', c); return true;
+            if (save.potN[it.pk] < 1) return etcFail(potRack, slot, it.g.position.x);
+            const c = potItem(false, it.pk); c.g.position.copy(it.g.position); c.g.quaternion.copy(it.g.quaternion); save.potN[it.pk]--; persist(); potRack.sig = ''; take(slot, 'map', c); return true;
           }
           return take(slot, 'map', it);
         }
@@ -16907,7 +17008,7 @@ window.PX_EARLY = (function () {
             if (Sh.hostT <= 0) {
               Sh.hostT = 4; const ids = Array.from(Sh.who), pick = ids[(R() * ids.length) | 0]; let ax = rig.position.x, az = rig.position.z;
               if (pick !== shMe()) { const l = MP.Avatars.latest(pick); if (l) { ax = l.x; az = l.z; } }
-              const s = rockSpot(ax, az, 12, 60); if (s) shRockPut(newRock(s.x, s.z));
+              const s = evenSpot() || rockSpot(ax, az, 12, 60); if (s) shRockPut(newRock(s.x, s.z));
             }
           }
         }
@@ -17004,7 +17105,9 @@ window.PX_EARLY = (function () {
         CUT.fl.material.opacity = t < 1.4 ? 0.75 * Math.pow(1 - t / 1.4, 1.6) : (t > 2.15 && t < 2.45 ? 0.35 * (1 - (t - 2.15) / 0.3) : 0);
         CUT.vig.material.opacity = 0.8 * Math.min(1, t / 0.5) * out;
       }
-      function roll(voidRock) { const out = [], lk = save.luck > 0; for (let t = 0; t < ORES.length; t++) { let k = voidRock ? (t < JUNK_N ? VOID_JUNK : VOID_LUCK) : 1; if (lk) k *= t < LUCK_N ? LUCK_LOW : LUCK_HIGH; if (R() < k / ORES[t].o) out.push(t); } return out; }      // (v270: a luck potion in you: the first 7 ores x0.6 and the others x2, on top of the Void pickaxe)          // every ore rolls on its own: 1 in N (in a rock the Void broke: x0.8 for the first five ores, x1.2 for the rest)
+      function luckKind() { for (let k = POTS.length - 1; k >= 0; k--) if (save.luckT[k] > 0) return k; return -1; }      // (v271: the strongest potion that has time left is the one that works; the others wait, their time does not run)
+      function luckMul(k, t) { const P = POTS[k]; return t < P.zero ? 0 : (t < P.lowN ? P.low : P.high); }
+      function roll(voidRock) { const out = [], lk = luckKind(); for (let t = 0; t < ORES.length; t++) { let k = voidRock ? (t < JUNK_N ? VOID_JUNK : VOID_LUCK) : 1; if (lk >= 0) k *= luckMul(lk, t); if (R() < k / ORES[t].o) out.push(t); } return out; }      // (v271: a luck potion in you: see POTS, on top of the Void pickaxe)          // every ore rolls on its own: 1 in N (in a rock the Void broke: x0.8 for the first five ores, x1.2 for the rest)
       function popOres(r) {
         const vd = voidHit, l = roll(vd);
         l.forEach(function (t) {
@@ -17037,7 +17140,7 @@ window.PX_EARLY = (function () {
       }
 
       let clock = 0, relocT = 0, inside = false, hudHand = null;
-      function fill(ax, az, dmin, dmax) { while (rocks.length < ROCKS) { const s = rockSpot(ax, az, dmin, dmax); if (!s) break; newRock(s.x, s.z); } }
+      function fill(ax, az, dmin, dmax) { while (rocks.length < ROCKS) { const s = evenSpot() || rockSpot(ax, az, dmin, dmax); if (!s) break; newRock(s.x, s.z); } }      // (v271: spread evenly over the whole cave)
 
       /* ---- the physics of loose things: gravity, the ground, the walls, a little bounce ---- */
       function itemFix(x, y, z, r) {                                                             // what a thing lying about is pushed off: the cave's ground, roof and walls, the rocks and posts, and the solid boxes of the hall (the shredder, the terminal, the frames): it used to fall through those, and an ore dropped by the shredder ended up under it
@@ -17118,7 +17221,7 @@ window.PX_EARLY = (function () {
       return {
         itemFix: function (x, y, z, r) { return itemFix(x, y, z, r) ? [FX.x, FX.y, FX.z] : null; }, ownBoxes: own,      // (for the tests: where a thing at that place is pushed to, and the solid boxes)
         term: term, TLB: TLB, TERM: { W: TERM_W, H: TERM_H, x: TERM_X, y: TERM_Y, z: TERM_Z },
-        wornMap: wornMap, wearMap: wearMap, belt: belt, bandG: bandG, holster: holster, beltPoint: beltPoint, drink: drinkPotion, saveAll: saveAllToChest, potItem: potItem, bandRack: function () { return bandRack; }, potRack: function () { return potRack; }, luck: function () { return save.luck; }, setLuck: function (v) { save.luck = v; hudDirty = true; }, POT: { cost: POT_COST, chips: POT_CHIPS, secs: LUCK_SECS, low: LUCK_LOW, high: LUCK_HIGH, n: LUCK_N }, BAND_COST: BAND_COST, MAP_S: MAP_S, markDark: markDark, darkFxUpdate: darkFxUpdate, DFX: DFX, unitWorth: unitWorth, oreLabelX: oreLabelX, storeOre: storeOre, pourOne: pourOne, shredFeed: shredFeed, DARK_P: DARK_P, DARK_X: DARK_X, makePick: makePick, makeBag: makeBag, matG: matG, matH: matH, animItems: animItems, voidFx: voidFx, vfx: vfx, BAGS: BAGS, bags: bagsW, bagRack: bagRack, BAG_Z: BAG_Z, bagN: bagN, bagV: bagV, worn: function () { const w = wornBag(); return w ? w.tier : -1; }, backPoint: function (out) { return backPoint(out || new V3()); },
+        wornMap: wornMap, wearMap: wearMap, belt: belt, bandG: bandG, holster: holster, beltPoint: beltPoint, drink: drinkPotion, saveAll: saveAllToChest, potItem: potItem, bandRack: function () { return bandRack; }, potRack: function () { return potRack; }, luck: function (k) { return save.luckT[k | 0]; }, setLuck: function (v, k) { save.luckT[k | 0] = v; luckShown = -1; hudDirty = true; }, POTS: POTS, LUCK_SECS: LUCK_SECS, LUCK_MAX: LUCK_MAX, POT_MAX: POT_MAX, luckKind: luckKind, luckMul: luckMul, BAND_COST: BAND_COST, MAP_S: MAP_S, markDark: markDark, darkFxUpdate: darkFxUpdate, DFX: DFX, unitWorth: unitWorth, oreLabelX: oreLabelX, storeOre: storeOre, pourOne: pourOne, shredFeed: shredFeed, DARK_P: DARK_P, DARK_X: DARK_X, makePick: makePick, makeBag: makeBag, matG: matG, matH: matH, animItems: animItems, voidFx: voidFx, vfx: vfx, BAGS: BAGS, bags: bagsW, bagRack: bagRack, BAG_Z: BAG_Z, bagN: bagN, bagV: bagV, worn: function () { const w = wornBag(); return w ? w.tier : -1; }, backPoint: function (out) { return backPoint(out || new V3()); },
         saved: function () { return JSON.parse(JSON.stringify(save)); }, mouth: function (slot) { const c = held[slot], h = handOf(slot); return c && c.kind === 'bag' && h ? mouthOf(c.it, h, new V3()) : null; },
         giveBag: function (slot, tier) { if (held[slot]) letGo(slot); if (!save.bags[tier]) save.bags[tier] = { o: ORES.map(function () { return 0; }), d: ORES.map(function () { return 0; }) }; hudDirty = true; persist(); const it = bagItem(tier, false); look(it.g, false); return take(slot, 'bag', it); },
         fillBag: function (tier, t, n) { if (!save.bags[tier]) save.bags[tier] = { o: ORES.map(function () { return 0; }), d: ORES.map(function () { return 0; }) }; const b = save.bags[tier]; n = Math.min(n, BAGS[tier].cap - bagN(tier)); b.o[t] += n; hudDirty = true; persist(); return n; },
@@ -17136,7 +17239,9 @@ window.PX_EARLY = (function () {
         enter: function () { inside = true; clock = 0; pend.length = 0; hudDirty = true; cst.ver++; mapBuild(); if (lostNote) { popup(PAD.x, 1.7, PAD.z + 0.6, lostNote, '#ff7a6a', true); lostNote = ''; } if (giftNote) { popup(PAD.x, 2.0, PAD.z + 0.6, giftNote, '#ffd34a', true); giftNote = ''; } if (save.worn >= 0 && save.bags[save.worn] && !wornBag()) wear(bagItem(save.worn, false)); if (save.mapWorn && !wornMap()) wearMap(mapItem(false)); bandShow(); beltRestore(); luckShown = -1; if (!shStart()) fill(PAD.x, PAD.z, 18, 80); },
         leave: function () {
           cutEnd(); shLeave(); inside = false; beltClear(); bandShow();
-          { const lost = { p: 0, b: 0, m: 0, o: 0 };                                               // (v237: what you hold or have dropped is lost when you leave, and so is a bag that is not on your back: only the chest keeps things)
+          { for (let i = 0; i < mapsW.length; i++) { const k = mapsW[i]; if (k.sub === 'pot' && !k.rack && !k.bt && k.held < 0 && k.sim !== false) save.potN[k.pk | 0] = Math.min(POT_MAX, save.potN[k.pk | 0] + 1); }      // (v271: a potion is not lost, it goes back on the wall paid for)
+            for (let s3 = 0; s3 < 2; s3++) if (held[s3] && held[s3].it.sub === 'pot') save.potN[held[s3].it.pk | 0] = Math.min(POT_MAX, save.potN[held[s3].it.pk | 0] + 1);
+          const lost = { p: 0, b: 0, m: 0, o: 0 };                                               // (v237: what you hold or have dropped is lost when you leave, and so is a bag that is not on your back: only the chest keeps things)
             for (let i = 0; i < picks.length; i++) if (!picks[i].rack && picks[i].sim !== false) lost.p++;
             for (let i = 0; i < mapsW.length; i++) if (!mapsW[i].rack && !mapsW[i].worn && !mapsW[i].sub && mapsW[i].sim !== false) lost.m++;
             for (let i = 0; i < ores.length; i++) if (ores[i].sim !== false && !ores[i].bt) lost.o++;
@@ -17156,7 +17261,7 @@ window.PX_EARLY = (function () {
         giveOre: function (slot, t) { if (held[slot]) letGo(slot); const o = spawnOre(t, 0, 0, 0, 0, 0, 0); return take(slot, 'ore', o); },
         release: function (slot) { letGo(slot); },
         sh: Sh, net: shOnMsg, shMake: shMake, shRockPut: shRockPut,
-        givePot: function (slot) { if (held[slot]) letGo(slot); const it = potItem(false); look(it.g, false); return take(slot, 'map', it); },
+        givePot: function (slot, pk) { if (held[slot]) letGo(slot); const it = potItem(false, pk); look(it.g, false); return take(slot, 'map', it); },
         giveMap: function (slot) { if (held[slot]) letGo(slot); const it = mapItem(false); look(it.g, false); return take(slot, 'map', it); },
         maps: mapsW, BUYS: BUYS, mapRack: function () { return mapRack; }, MAP_COST: MAP_COST, mapRedraw: mapRedraw, mapTex: mapTex, mapBaseTex: mapBaseTex, mapInfo: function () { mapBuild(); return { s: MP_.s, bx: MP_.bx, bz: MP_.bz, ox: MP_.ox, oy: MP_.oy }; },
         hud: hudM, popOres: popOres, roll: roll, newRock: newRock, hit: hitRock, tipOf: function (slot) { return tipP[slot][2]; }, dropRock: dropRock, relocate: function () { relocT = 0; },
@@ -17165,11 +17270,11 @@ window.PX_EARLY = (function () {
           clock += dt; if (hudDirty) hudDraw(); shUpdate(dt); cutUpdate(dt); voidFxUpdate(dt); animItems(clock); darkFxUpdate(dt);
           // rocks that were mined come back 10 to 20 s later, near where you are
           if (pend.length) for (let i = pend.length - 1; i >= 0; i--) if (pend[i] <= clock && rocks.length < ROCKS) {
-            const s = rockSpot(rig.position.x, rig.position.z, 14, 70) || rockSpot(PAD.x, PAD.z, 18, 90); if (s) { shRockPut(newRock(s.x, s.z)); pend.splice(i, 1); } else pend[i] = clock + 3;
+            const s = evenSpot() || rockSpot(rig.position.x, rig.position.z, 14, 70) || rockSpot(PAD.x, PAD.z, 18, 90); if (s) { shRockPut(newRock(s.x, s.z)); pend.splice(i, 1); } else pend[i] = clock + 3;
           }
           relocT -= dt;
           if (relocT <= 0) {                                                                      // a rock you have left far behind turns up near you instead
-            relocT = 2.5; let far = null, fd = Sh.live ? 1e9 : 130;
+            relocT = 2.5; let far = null, fd = 1e9;                                                  // (v271: no rock is moved to you any more: they stay where they are, spread evenly)
             for (let i = 0; i < rocks.length; i++) { const d = Math.hypot(rocks[i].x - rig.position.x, rocks[i].z - rig.position.z); if (d > fd) { fd = d; far = rocks[i]; } }
             if (far) { const s = rockSpot(rig.position.x, rig.position.z, 20, 70); if (s) { dropRock(far); newRock(s.x, s.z); } }
           }
@@ -17201,7 +17306,7 @@ window.PX_EARLY = (function () {
           for (let i = mapsW.length - 1; i >= 0; i--) {                                              // loose maps fall and lie flat (the paper up), and go back to nothing after four minutes
             const k = mapsW[i]; if (k.held >= 0 || k.rack || k.worn || k.bt || k.sim === false) continue;
             k.age += dt;
-            if (!k.sub && !(k.cx > clock) && chestZone(k.g.position) && chestPut('map', k)) continue;
+            if ((!k.sub || k.sub === 'pot') && !(k.cx > clock) && chestZone(k.g.position) && chestPut(k.sub ? 'pot' : 'map', k)) continue;
             if (!k.rest) {
               if (k.psi === undefined) k.psi = tgE.setFromQuaternion(k.g.quaternion, 'YXZ').y;
               k.tq.setFromEuler(tgE.set(-Math.PI / 2, k.psi, 0, 'YXZ')); k.g.quaternion.slerp(k.tq, Math.min(1, dt * 8));
@@ -17223,19 +17328,21 @@ window.PX_EARLY = (function () {
           for (let i = 0; i < bagRack.length; i++) { const r = bagRack[i]; if (r.flash > 0) { r.flash -= dt; if (r.flash <= 0) r.sig = ''; } bagRackDraw(r, i); }
           if (mapRack) { if (mapRack.flash > 0) { mapRack.flash -= dt; if (mapRack.flash <= 0) mapRack.sig = ''; } mapRackDraw(mapRack); }
           if (bandRack) { if (bandRack.flash > 0) { bandRack.flash -= dt; if (bandRack.flash <= 0) bandRack.sig = ''; } signDraw(bandRack, 'WAIST BAND', save.band ? 'ON YOU' : (save.bandTix ? 'PAID \u00B7 TAKE IT' : '$' + BAND_COST + ' AT TERMINAL'), save.band || save.bandTix); }
-          if (potRack) { if (potRack.flash > 0) { potRack.flash -= dt; if (potRack.flash <= 0) potRack.sig = ''; } signDraw(potRack, '2x LUCK', save.pots ? 'PAID x' + save.pots + ' \u00B7 TAKE' : '$' + POT_COST + ' + ' + POT_CHIPS + ' CHIPS', save.pots > 0); }
+          if (potRack) { if (potRack.flash > 0) { potRack.flash -= dt; if (potRack.flash <= 0) potRack.sig = ''; } potSignDraw(potRack); }
           { const wm = wornMap(); if (wm) mapWristPlace(wm); }
           for (let s2 = 0; s2 < 2; s2++) {                                                         // (v270) a potion held to your face is drunk
             const c = held[s2];
             if (c && c.kind === 'map' && c.it.sub === 'pot') { headLocal(hl); dkv.set(hl.x + rig.position.x, hl.y + rig.position.y, hl.z + rig.position.z); if (hpos[s2].distanceTo(dkv) < DRINK_R) { potT[s2] += dt; if (potT[s2] > 0.35) drinkPotion(s2); } else potT[s2] = 0; } else potT[s2] = 0;
           }
-          if (save.luck > 0) {
-            save.luck = Math.max(0, save.luck - dt); const sec = Math.ceil(save.luck);
-            if (sec !== luckShown) { luckShown = sec; hudDirty = true; if (sec % 5 === 0) saveSoon(); }
-            if (save.luck <= 0) { persist(); popup(PAD.x, 1.7, PAD.z + 0.6, '2x LUCK IS OVER', '#ffe08a', true); }
+          { const lk1 = luckKind();
+            if (lk1 >= 0) {                                                                      // (only the strongest one runs down: a weaker one that you drank waits its turn)
+              save.luckT[lk1] = Math.max(0, save.luckT[lk1] - dt); const sec = Math.ceil(save.luckT[lk1]), key = lk1 * 100000 + sec;
+              if (key !== luckShown) { luckShown = key; hudDirty = true; if (sec % 5 === 0) saveSoon(); }
+              if (save.luckT[lk1] <= 0) { persist(); luckShown = -1; hudDirty = true; popup(PAD.x, 1.7, PAD.z + 0.6, POTS[lk1].n + ' LUCK IS OVER', POTS[lk1].txt, true); }
+            }
           }
           if ((held[0] && held[0].kind === 'map' && !held[0].it.sub) || (held[1] && held[1].kind === 'map' && !held[1].it.sub) || wornMap()) { mapT -= dt; if (mapT <= 0) { mapT = 0.2; mapRedraw(); } }
-          { const nw = performance.now(), sg = [term.tab, save.cash, save.map, save.band, save.bandTix, save.pots, save.picks.join(), save.bagTix.join(), save.bags.map(function (b, k) { return b ? bagN(k) : -1; }).join(), nw - term.flashAt < 240, nw - term.msgAt < 2500, term.tab === 2 ? tlbSig(nw) : '', term.tab === 4 ? buySig() : ''].join('|'); if (sg !== term.sig) { term.sig = sg; termDraw(); } }
+          { const nw = performance.now(), sg = [term.tab, save.cash, save.map, save.band, save.bandTix, save.potN.join(), save.picks.join(), save.bagTix.join(), save.bags.map(function (b, k) { return b ? bagN(k) : -1; }).join(), nw - term.flashAt < 240, nw - term.msgAt < 2500, term.tab === 2 ? tlbSig(nw) : '', term.tab === 4 ? buySig() : ''].join('|'); if (sg !== term.sig) { term.sig = sg; termDraw(); } }
           { const nw2 = performance.now(), sg2 = [cst.ver, cst.page, nw2 - cst.flashAt < 240, nw2 - cst.msgAt < 2500].join(); if (sg2 !== cst.sig) { cst.sig = sg2; cstDraw(); } }
           for (let i = bagsW.length - 1; i >= 0; i--) {
             const b = bagsW[i];

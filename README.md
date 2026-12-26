@@ -1733,3 +1733,18 @@ Each ore used to be a plain chunk, gem or ring in its own colour. Now each one i
 - **The stand**: the pickaxes and bags on the tool wall are 20% smaller (`STAND_S = 0.8`) and spaced out, so the map, the band and the potion fit between them. Their signs are smaller too.
 - **Gifts**: $4,000 for the verified Textr (`textr-4k`) and another $2,000,000 for the verified Tobxz (`tobxz-2m`), each added once per device. The client's gift cap went from $1,000,000 to $10,000,000.
 - Tests: `pw_v270` (36 checks), `pw_gift2`, and the older `pw_map`, `pw_v268`, `pw_admin`, `pw_bag` updated for the new rack items, the 3 gifts and the smaller bags.
+
+## (v271) 5x and 10x luck potions, potions in the chest, 60 even rocks, a detailed chest
+
+- **Three luck potions** (`POTS`), bought on the ETC.. tab (now 5 rows: map, band, 2x, 5x, 10x), each 10 minutes:
+  - **2x** (green): $200 + 10 neurochips. First 7 ores x0.6, the rest x2 (as before).
+  - **5x** (purple): $1,200 + 60 neurochips. First 2 ores impossible, the next 5 "170% less" (x1/2.7), the rest x5.
+  - **10x** (red): $2,000 + 120 neurochips. First 5 ores impossible, the next 4 "250% less" (x1/3.5), the rest x10.
+  - "The rest" includes the PROTEX ticket (the last ore). They stack with the Void pickaxe's x0.8 / x1.2 and the Sun bag. Each ore still rolls on its own (`roll`): an impossible ore has weight 0.
+  - Only the strongest kind with time left works, and only that one's time runs down (a weaker one you drank waits with all its time). Drinking adds 10 minutes of that kind (max 60). The wrist HUD shows `10x LUCK 9:41  +5x+2x` in the potion's colour.
+  - The save has `potN: [2x, 5x, 10x]` (paid potions waiting on the wall, max 9 each) and `luckT: [..]` (seconds left). An older save's `pots` and `luck` become the 2x slots.
+- **The wall**: a shelf with three bottles (2x on the left, then 5x, then 10x) and one sign under them counting the paid ones. The pickaxes are 5 cm closer together to make room.
+- **Storing potions**: a potion can go in the chest (drop it in the top, listed as "10x LUCK POTION"; TAKE gives the same potion back). On an update the potion in your paw goes into the chest too. When you leave the mines a potion in your paw or on the floor goes back on the wall as a paid one (it is no longer lost). Potions on the belt still stay on the belt.
+- **60 rocks, spread evenly** (`ROCKS = 60`): `evenSpot()` picks the open place (of 40) that is farthest from the other rocks, for the first fill and for every rock that comes back; rocks are no longer moved next to you when you walk away from them. The server's rock limit is 300, so shared mines work as before.
+- **The chest in detail**: plinth with iron foot caps, a plank for each hand's breadth, hewn corner posts with iron cuffs, riveted iron straps up over the rim, riveted bands round both sides, a hasp, a brass lock with four rivets and a keyhole, a padlock, iron ring handles, and a heap of coins, gems and ore in the open top. The screen frame has brass corners and rivets, and there is a lantern on an iron arm beside it.
+- Tests: `pw_v271` (potions, odds measured over 250,000 rolls, chest, leaving, old save, rocks), `pw_v270` and `pw_dig` updated.
