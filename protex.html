@@ -16708,10 +16708,11 @@ window.PX_EARLY = (function () {
       takeFlag: function () { const f = tp; tp = false; return f; },
       update: function (t, dt) {
         if (root.visible !== inM) root.visible = inM;
-        stubWorld(!(inM || Backrooms.active() || Poolrooms.active() || Forest.active()));
+        const otherW = Backrooms.active() || Poolrooms.active() || Forest.active();                  // (the stub tunnel and its door trigger belong to the lobby's world only: the Backrooms' west end lies on the same x / z)
+        stubWorld(!(inM || otherW));
         if (renderer.xr.isPresenting || Desk.on) headLocal(headL); else headL.set(0, 0, 0);          // (before a game starts there is no head to read)
         const hx = rig.position.x + headL.x, hz = rig.position.z + headL.z, hy = rig.position.y + headL.y;
-        doorStep(dt, hx, hz);
+        if (!otherW) doorStep(dt, hx, hz);
         if (fade.dir) {                                                                             // the fade: out (0.15 s), the cut, in (0.35 s)
           fade.a += fade.dir * dt / (fade.dir > 0 ? 0.15 : 0.35);
           if (fade.dir > 0 && fade.a >= 1) { fade.a = 1; fade.dir = -1; const cb = fade.cb; fade.cb = null; if (cb) cb(); }
@@ -16719,7 +16720,7 @@ window.PX_EARLY = (function () {
           fadeM.material.opacity = Math.max(0, Math.min(1, fade.a));
         }
         if (!fade.dir) {
-          if (!inM && hx > STUB.trig && hx < STUB.x1 && hz > STUB.z0 && hz < STUB.z1 && hy < 3.2 && !Elevator.carrying) go(enterNow);
+          if (!inM && !otherW && hx > STUB.trig && hx < STUB.x1 && hz > STUB.z0 && hz < STUB.z1 && hy < 3.2 && !Elevator.carrying) go(enterNow);
           else if (inM && hx < MX + 3.5 && hz > TZ0 && hz < TZ1) go(function () { leaveNow(true); });
         }
         if (inM) for (let i = 0; i < chunkList.length; i++) { const C = chunkList[i], ddx = C.cx - hx, ddz = C.cz - hz; C.mesh.visible = ddx * ddx + ddz * ddz < 3600; }       // (the far ones are fog anyway)
