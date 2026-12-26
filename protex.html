@@ -16551,6 +16551,8 @@ window.PX_EARLY = (function () {
       /* ---- the tool wall (pickaxes on pegs, bags on hooks; buying is at the terminal) and the ore shredder (it buys the ores) ---- */
       const rack = [], bagRack = [];
       const SH = { x: HX0 + 4.5, z: HZ0 + 0.95, run: 0, t: 0, ang: 0, n: 0, chuteT: 0, rumT: 0, rot: [null, null], body: null, lamp: null, halo: null, HY0: 0.8, HY1: 1.2 };      // the shredder: its middle on the floor (it stands against the north wall, its chute toward the room); run is how fast the cutters turn, t how long it keeps running
+      SH.y0 = 0; SH.a = 0;                                                                        // (v279: the floor it stands on and its turn: the ice cave has a second shredder, SHI, built the same way)
+      const SHI = { on: false, x: 0, z: 0, y0: 0, a: 0, run: 0, t: 0, ang: 0, n: 0, chuteT: 0, rumT: 0, rot: [null, null], body: null, bp: null, lamp: null, halo: null, chips: [], spk: [], ci: 0, si: 0, pv: false };
       const spk = [], spkGeo = new THREE.OctahedronGeometry(0.014, 0), spkMat = new THREE.MeshBasicMaterial({ color: 0xffb040 }); spkMat.onBeforeCompile = function () { /* glowing: not darkened */ };
       for (let i = 0; i < 40; i++) { const m = new THREE.Mesh(spkGeo, spkMat); m.visible = false; root.add(m); spk.push({ m: m, v: new V3(), t: 0 }); }
       let spkI = 0;
@@ -16698,11 +16700,16 @@ window.PX_EARLY = (function () {
         listOut();
       }
       const shredZone = function (p) { const lx = p.x - SH.x, lz = p.z - SH.z; return p.y < 1.25 && p.y > 0.8 && lx > -0.9 && lx < 0.9 && lz > -0.62 && lz < 0.62; };      // inside the funnel, or between its slanted walls and the frame (the whole of the hopper's rim: anything let go there is sold)
-      function shredFeed(o) {                                                                    // an ore goes into the hopper: it is paid for now, and slides down to the cutters
-        const pp = o.m.position, P = unitWorth(o.t, o.mult, o.mut), ice = !!ORES[o.t].ice; shRm(o);
+      const shredZoneI = function (p) {                                                          // (v279) the ice shredder's hopper (turned by SHI.a)
+        if (!SHI.on || p.y >= SHI.y0 + 1.25 || p.y <= SHI.y0 + 0.8) return false;
+        const dx = p.x - SHI.x, dz = p.z - SHI.z, ca = Math.cos(SHI.a), sa = Math.sin(SHI.a), lx = ca * dx - sa * dz, lz = sa * dx + ca * dz;
+        return lx > -0.9 && lx < 0.9 && lz > -0.62 && lz < 0.62;
+      };
+      function shredFeed(o, S) {                                                                 // an ore goes into the hopper: it is paid for now, and slides down to the cutters (S: which shredder; the one in the shop hall if it is left out)
+        S = S || SH; const pp = o.m.position, P = unitWorth(o.t, o.mult, o.mut), ice = !!ORES[o.t].ice; shRm(o);
         if (ice) save.snow = money(save.snow + P); else save.cash = money(save.cash + P); hudDirty = true; persist(); popup(pp.x, 1.4, pp.z, (ice ? '+\u2744' : '+$') + fm(P), ice ? '#9fe8ff' : o.mut === 3 ? '#ff7a6a' : (o.mut === 2 ? '#ffe27a' : (o.mut ? '#c98bff' : (o.mult ? '#ffd860' : '#6df08a')))); sound(0.35);
         if (ORES[o.t].protex) pxSold(pp);
-        o.sh = 0; o.s0 = pp.clone(); o.rest = true; o.v.set(0, 0, 0); SH.t = Math.max(SH.t, 1.5); SH.n++;
+        o.sh = 0; o.shr = S; o.s0 = pp.clone(); o.rest = true; o.v.set(0, 0, 0); S.t = Math.max(S.t, 1.5); S.n++;
       }
       function shredUpdate(dt) {
         const on = SH.t > 0; if (on) SH.t -= dt;
@@ -16717,6 +16724,31 @@ window.PX_EARLY = (function () {
           SH.rumT -= dt; if (SH.rumT <= 0) { SH.rumT = 0.16; sound(0.14 * r); }
         }
         for (let i = 0; i < spk.length; i++) { const c = spk[i]; if (!c.m.visible) continue; c.t -= dt; if (c.t <= 0) { c.m.visible = false; continue; } c.v.y -= 7 * dt; c.m.position.addScaledVector(c.v, dt); c.m.scale.multiplyScalar(0.97); }
+      }
+      function iceSpark(x, y, z, n) {                                                            // (v279) cyan sparks over the ice shredder
+        for (let i = 0; i < n; i++) { const c = SHI.spk[SHI.si++ % SHI.spk.length]; c.m.position.set(x + (R() - 0.5) * 0.5, y, z + (R() - 0.5) * 0.5); c.v.set((R() - 0.5) * 2.4, 1.2 + R() * 2, (R() - 0.5) * 2.4); c.t = 0.35 + R() * 0.35; c.m.scale.setScalar(0.8 + R() * 1.4); c.m.visible = true; SHI.pv = true; }
+      }
+      function shredIceUpdate(dt) {                                                              // (v279) the ice shredder: cutters, lamp, chips of ice out of the chute, sparks
+        const S = SHI, on = S.t > 0; if (on) S.t -= dt;
+        if (!on && S.run === 0 && !S.pv) return;
+        S.run += ((on ? 1 : 0) - S.run) * Math.min(1, dt * (on ? 5 : 1.4)); if (!on && S.run < 0.003) S.run = 0;
+        S.ang += S.run * 15 * dt; S.rot[0].rotation.x = S.ang; S.rot[1].rotation.x = -S.ang;
+        const r = S.run, b = S.body, bp = S.bp;
+        b.position.set(bp[0] + Math.sin(clock * 71) * 0.004 * r, bp[1] + Math.sin(clock * 53 + 1) * 0.003 * r, bp[2] + Math.sin(clock * 63 + 2) * 0.003 * r);
+        const fl = 0.5 + 0.5 * Math.sin(clock * 22); S.lamp.color.setRGB(0.35 + r * 0.4 * fl, 0.85 + 0.15 * r * fl, 1.0); S.halo.material.opacity = 0.28 + r * (0.25 + 0.3 * fl); S.halo.material.color.copy(S.lamp.color);
+        const ca = Math.cos(S.a), sa = Math.sin(S.a);
+        if (r > 0.35) {
+          S.chuteT -= dt; if (S.chuteT <= 0) {
+            S.chuteT = 0.09; const k = S.chips[S.ci++ % S.chips.length], lx = -0.15 + (R() - 0.5) * 0.7, vx = (R() - 0.5) * 0.6, vz = 0.9 + R() * 1.1;
+            k.m.position.set(S.x + ca * lx + sa * 0.95, S.y0 + 0.1, S.z - sa * lx + ca * 0.95); k.v.set(ca * vx + sa * vz, 0.3 + R() * 0.5, -sa * vx + ca * vz); k.t = 0.9 + R() * 0.5; k.m.visible = true; k.m.scale.setScalar(0.5 + R() * 0.8); S.pv = true;
+          }
+          if (R() < dt * 9) iceSpark(S.x, S.y0 + 0.88, S.z, 1);
+          S.rumT -= dt; if (S.rumT <= 0) { S.rumT = 0.16; sound(0.14 * r); }
+        }
+        let any = false;
+        for (let i = 0; i < S.chips.length; i++) { const c = S.chips[i]; if (!c.m.visible) continue; c.t -= dt; if (c.t <= 0) { c.m.visible = false; continue; } any = true; fall(c.m, c.v, 0.03, dt); c.m.rotation.x += dt * 6; c.m.rotation.z += dt * 4; if (c.t < 0.3) c.m.scale.multiplyScalar(0.93); }
+        for (let i = 0; i < S.spk.length; i++) { const c = S.spk[i]; if (!c.m.visible) continue; c.t -= dt; if (c.t <= 0) { c.m.visible = false; continue; } any = true; c.v.y -= 7 * dt; c.m.position.addScaledVector(c.v, dt); c.m.scale.multiplyScalar(0.97); }
+        S.pv = any || r > 0;
       }
       function rackDraw(r, i) {
         const P = PICKS[i], own = save.picks[i], afford = save.cash >= P.price, sig = [own, afford, r.flash > 0].join();
@@ -17547,6 +17579,73 @@ window.PX_EARLY = (function () {
           const ps = spriteOf(labelCanvas('ICE SHOP', '\u2744 SNOWFLAKES', '#bff0ff', 'rgba(5,22,38,0.8)'), 0.95, 0.38); noDark(ps.material); ps.position.set(IT.x, IT.y + TH / 2 + 0.42, IT.z - 0.3); ICEG.add(ps);
           const ds = spriteOf(labelCanvas('ICE SHOP', 'THIS WAY  \u2193', '#bff0ff', 'rgba(5,22,38,0.8)'), 1.2, 0.48); noDark(ds.material); ds.position.set((S.dx0 + S.dx1) / 2, groundAt((S.dx0 + S.dx1) / 2, S.dz0 + 1.2) + 2.35, S.dz0 + 1.2); ICEG.add(ds);
           IT.ok = true; itDraw();
+        }
+        /* (v279) THE ICE SHREDDER: the machine from the main cave's shop hall, frozen. Frosted steel legs and frame, a hopper of clear ice with snow on its rim and icicles hanging from it, glass sides, two shafts of cutters that glow cyan,
+           a cyan lamp, and an ICE SHREDDER sign. It stands against the west wall of the ice shop (its back to the rock, its chute toward the room) and buys ores like the other one: ice ores for Snowflakes, the old ores for cash, collectables are thrown back. */
+        {
+          grp = ICEG;
+          const S = ICE.shop, a = Math.PI / 2, cx = S.x0 + 1.25, cz = S.z0 + 3.6, gy = groundAt(cx + 0.6, cz), ca = Math.cos(a), sa = Math.sin(a);
+          const wp = function (lx, ly, lz) { return new V3(cx + ca * lx + sa * lz, gy + ly, cz - sa * lx + ca * lz); };
+          const bxx = function (w, h, d, lx, ly, lz, tint, list, rx) { const g = new THREE.BoxGeometry(w, h, d); if (rx) g.rotateX(rx); g.translate(lx, ly, lz); g.rotateY(a); g.translate(cx, gy, cz); list.push(icShade(g, tint, 0.07, rn)); return g; };
+          const STEEL = [0.58, 0.72, 0.9], DKS = [0.36, 0.5, 0.7], PALE = [0.74, 0.88, 1.0], WHT = [0.95, 0.985, 1.0], ICEC = [0.55, 0.85, 1.0];
+          [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (k) {                                // four legs with foot plates, a collar of frost and snow on each foot
+            bxx(0.28, 0.7, 0.28, k[0] * 0.82, 0.4, k[1] * 0.36, STEEL, LO); bxx(0.46, 0.15, 0.46, k[0] * 0.82, -0.02, k[1] * 0.36, DKS, LO); bxx(0.34, 0.05, 0.34, k[0] * 0.82, 0.075, k[1] * 0.36, WHT, LO);
+          });
+          bxx(1.9, 0.14, 0.2, 0, 0.73, 0.38, STEEL, LO); bxx(1.9, 0.14, 0.2, 0, 0.73, -0.38, STEEL, LO); bxx(0.2, 0.14, 0.76, 0.85, 0.73, 0, STEEL, LO); bxx(0.2, 0.14, 0.76, -0.85, 0.73, 0, STEEL, LO);   // the frame on top
+          bxx(1.5, 0.06, 0.9, 0, 0.25, 0, DKS, LO);                                                    // the plate under the cutters
+          bxx(0.05, 0.42, 0.8, 0.78, 0.49, 0, ICEC, LG); bxx(0.05, 0.42, 0.8, -0.78, 0.49, 0, ICEC, LG); bxx(1.6, 0.42, 0.05, 0, 0.49, -0.36, ICEC, LG);       // the sides and back of the chamber: clear ice (you can see the cutters)
+          {                                                                                            // the hopper: a funnel of clear ice, wide rim, narrow throat over the cutters
+            const hh = 0.4, tx = 0.85, tz = 0.6, bx2 = 0.5, bz2 = 0.3, Pq = [[-tx, hh, -tz], [tx, hh, -tz], [tx, hh, tz], [-tx, hh, tz], [-bx2, 0, -bz2], [bx2, 0, -bz2], [bx2, 0, bz2], [-bx2, 0, bz2]], pos = [];
+            [[0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]].forEach(function (f) { const A = Pq[f[0]], B = Pq[f[1]], C = Pq[f[2]], D = Pq[f[3]]; [A, D, C, A, C, B].forEach(function (q) { pos.push(q[0], q[1], q[2]); }); });
+            const hg = new THREE.BufferGeometry(); hg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); hg.translate(0, 0.8, 0); hg.rotateY(a); hg.translate(cx, gy, cz); LG.push(icShade(hg, [0.6, 0.88, 1.0], 0.05, rn));
+            bxx(1.8, 0.07, 0.08, 0, 1.2, 0.6, PALE, LO); bxx(1.8, 0.07, 0.08, 0, 1.2, -0.6, PALE, LO); bxx(0.08, 0.07, 1.3, 0.85, 1.2, 0, PALE, LO); bxx(0.08, 0.07, 1.3, -0.85, 1.2, 0, PALE, LO);      // the lip
+          }
+          bxx(0.95, 0.04, 1.0, -0.15, 0.15, 0.6, PALE, LO, 0.26); [-1, 1].forEach(function (k) { bxx(0.04, 0.12, 1.0, -0.15 + k * 0.475, 0.2, 0.6, STEEL, LO, 0.26); });        // the chute
+          bxx(0.28, 0.42, 0.26, 1.17, 0.5, 0.05, STEEL, LO); bxx(0.31, 0.05, 0.29, 1.17, 0.735, 0.05, WHT, LO);          // the control box, with snow on its lid
+          { const bt = new THREE.CylinderGeometry(0.05, 0.055, 0.03, 12); bt.rotateX(Math.PI / 2); bt.translate(1.17, 0.4, 0.195); bt.rotateY(a); bt.translate(cx, gy, cz); LO.push(icShade(bt, [0.8, 0.96, 1.0], 0.04, rn)); }       // the button
+          { const mg = new THREE.CylinderGeometry(0.2, 0.2, 0.7, 12); mg.rotateZ(Math.PI / 2); mg.translate(0.35, 0.4, -0.6); mg.rotateY(a); mg.translate(cx, gy, cz); LO.push(icShade(mg, [0.5, 0.64, 0.84], 0.05, rn)); }       // the motor behind
+          bxx(0.34, 0.4, 0.34, -0.2, 0.4, -0.6, DKS, LO);
+          [[-0.8, -0.58], [-0.3, -0.6], [0.2, -0.58], [0.7, -0.6], [-0.85, 0.6], [0.85, 0.58], [0.5, 0.6], [-0.4, 0.6], [1.17, 0.05], [0.0, 0.38], [-0.9, 0.38], [0.9, 0.38]].forEach(function (q, i) {        // snow on the lip, the frame and the lid
+            const w = wp(q[0], 1.2, q[1]); if (i >= 8) { const w2 = wp(q[0], 0.8, q[1]); mound(w2.x, w2.z, 0.15 + rn() * 0.07, 0.3, 0.55, a + rn(), [0.96, 0.985, 1.0], LO, 910 + i, gy + 0.8); return; }
+            mound(w.x, w.z, 0.13 + rn() * 0.08, 0.34, 0.5, a + rn(), [0.96, 0.985, 1.0], LO, 910 + i, gy + 1.21);
+          });
+          const decN = ICE.dec.length;                                                                 // (the icicles of the machine hang from it, not from the roof: they are not in the list of decorations that the checks hold to the roof)
+          for (let i = 0; i < 9; i++) { const q = wp(-0.78 + i * 0.195 + (rn() - 0.5) * 0.08, 1.19, 0.64); icl(q.x, q.y, q.z, 0.14 + rn() * 0.3, 0.017 + rn() * 0.014); }           // icicles along the front of the lip
+          for (let i = 0; i < 5; i++) { const q = wp(-0.7 + i * 0.35, 1.19, -0.62); icl(q.x, q.y, q.z, 0.1 + rn() * 0.2, 0.016 + rn() * 0.012); }
+          for (let i = 0; i < 6; i++) { const q = wp(-0.85 + i * 0.34 + (rn() - 0.5) * 0.1, 0.66, 0.48); icl(q.x, q.y, q.z, 0.08 + rn() * 0.16, 0.014 + rn() * 0.01); }          // and from the front of the frame
+          ICE.dec.length = decN;
+          const og = new THREE.Group(); og.position.set(cx, gy, cz); og.rotation.y = a; ICEG.add(og); SHI.body = og; SHI.bp = [cx, gy, cz];                                     // (what moves: the cutters, the lamp, the sign)
+          [-1, 1].forEach(function (k, ri) {                                                           // the cutters: two shafts, five discs each with three hooked teeth, glowing cyan; the second shaft is offset so they mesh
+            const L = [], sh = new THREE.CylinderGeometry(0.07, 0.07, 1.5, 8); sh.rotateZ(Math.PI / 2); L.push(icShade(sh, [0.62, 0.9, 1.0], 0.04, rn));
+            for (let d = -2; d <= 2; d++) {
+              const xd = d * 0.3 + (ri ? 0.15 : 0) * (d < 2 ? 1 : 0), dg = new THREE.CylinderGeometry(0.12, 0.12, 0.11, 10); dg.rotateZ(Math.PI / 2); dg.translate(xd, 0, 0); L.push(icShade(dg, [0.8, 0.95, 1.0], 0.05, rn));
+              for (let t = 0; t < 3; t++) { const an = t * 2.0944 + d * 0.5, tg = new THREE.BoxGeometry(0.11, 0.07, 0.06); tg.rotateZ(0.2); tg.rotateX(-an); tg.translate(xd, Math.cos(an) * 0.145, Math.sin(an) * 0.145); L.push(icShade(tg, [0.7, 1.0, 1.0], 0.05, rn)); }
+            }
+            const rg = new THREE.Mesh(iceMerge(L), matH); rg.position.set(0, 0.47, k * 0.17); og.add(rg); SHI.rot[ri] = rg;
+          });
+          {                                                                                            // the sign: ICE SHREDDER between two stripes of ice blue
+            const sc = cvs(512, 192), sx = sc.getContext('2d'); sx.fillStyle = '#12304a'; sx.fillRect(0, 0, 512, 192);
+            [[0, 96], [416, 512]].forEach(function (rg2) { sx.save(); sx.beginPath(); sx.rect(rg2[0], 0, rg2[1] - rg2[0], 192); sx.clip(); sx.fillStyle = '#7fd2ff'; sx.fillRect(rg2[0], 0, rg2[1] - rg2[0], 192); sx.fillStyle = '#eaf8ff'; for (let k = -300; k < 700; k += 44) { sx.beginPath(); sx.moveTo(k, 192); sx.lineTo(k + 22, 192); sx.lineTo(k + 22 + 192, 0); sx.lineTo(k + 192, 0); sx.closePath(); sx.fill(); } sx.restore(); });
+            sx.textAlign = 'center'; sx.fillStyle = '#e8fbff'; sx.font = 'bold 74px ' + FONT_D; sx.fillText('ICE', 256, 78, 300); sx.font = 'bold 84px ' + FONT_D; sx.fillText('SHREDDER', 256, 160, 300);
+            sx.fillStyle = 'rgba(255,255,255,0.7)'; for (let i = 0; i < 200; i++) sx.fillRect(100 + rn() * 312, 14 + rn() * 164, 1 + rn() * 2, 1 + rn() * 2);
+            sx.strokeStyle = '#bff0ff'; sx.lineWidth = 6; sx.strokeRect(3, 3, 506, 186);
+            const sm = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.3), noDark(new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc) })));
+            sm.rotation.x = Math.atan(0.3 / 0.4); sm.position.set(0, 0.8 + 0.2 - 0.005, 0.461); og.add(sm);
+          }
+          SHI.lamp = noDark(new THREE.MeshBasicMaterial({ color: 0x7fe8ff })); const lampM = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 8), SHI.lamp); lampM.position.set(1.17, 0.64, 0.2); og.add(lampM);
+          { const lw = wp(1.17, 0.64, 0.23); SHI.halo = glow('iceshredh', 0x7fe8ff, 0.3, 0.3, lw.x, lw.y, lw.z); const gw = wp(0, 0.55, 0.45); glow('iceshredg', 0x7fe8ff, 0.3, 2.6, gw.x, gw.y, gw.z); }
+          { const hw = wp(0, 1.7, 0.2), hint = spriteOf(labelCanvas('SELL ORES', 'drop them in the top  \u2744', '#bff0ff', 'rgba(5,22,38,0.8)'), 1.1, 0.44); noDark(hint.material); hint.position.set(hw.x, hw.y, hw.z); ICEG.add(hint); }
+          const icm = noDark(new THREE.MeshBasicMaterial({ color: 0xd8f4ff })), scm = noDark(new THREE.MeshBasicMaterial({ color: 0x7fe8ff })), cgeo = new THREE.OctahedronGeometry(0.03, 0), sgeo = new THREE.OctahedronGeometry(0.014, 0);
+          for (let i = 0; i < 18; i++) { const m = new THREE.Mesh(cgeo, icm); m.visible = false; ICEG.add(m); SHI.chips.push({ m: m, v: new V3(), t: 0 }); }
+          for (let i = 0; i < 30; i++) { const m = new THREE.Mesh(sgeo, scm); m.visible = false; ICEG.add(m); SHI.spk.push({ m: m, v: new V3(), t: 0 }); }
+          const wb = function (lx0, ly0, lz0, lx1, ly1, lz1) {                                         // a solid in the turned frame (as a box on the axes of the cave)
+            const xs = [], zs = []; [[lx0, lz0], [lx1, lz0], [lx0, lz1], [lx1, lz1]].forEach(function (q) { xs.push(cx + ca * q[0] + sa * q[1]); zs.push(cz - sa * q[0] + ca * q[1]); });
+            box(Math.min.apply(null, xs), gy + ly0, Math.min.apply(null, zs), Math.max.apply(null, xs), gy + ly1, Math.max.apply(null, zs));
+          };
+          for (let q = 0; q < 7; q++) { const z0 = 0.45 + q * 0.1, zt = Math.max(0.03, 0.17 + (0.6 - (z0 + 0.05)) * 0.266); wb(-0.64, 0, z0, 0.34, zt, z0 + 0.1); }      // under the chute: steps that follow its slope
+          wb(-1.0, 0, -0.72, 1.34, 0.8, 0.45);                                                         // solid: the frame and the box on its side (the hopper above is open)
+          listOut();                                                                                   // (out of the world list again until somebody is in the mines)
+          SHI.x = cx; SHI.z = cz; SHI.y0 = gy; SHI.a = a; SHI.on = true; ICE.shred = { x: cx, z: cz, y0: gy, a: a };
         }
         ICEC.chunks = [];                                                                           // the crystals, icicles and spires in pieces of about 14 m, so what is behind you (or far away) is not drawn
         [[LO, matH, 0], [LG, iceGlass, 4]].forEach(function (L) {
@@ -18646,9 +18745,13 @@ window.PX_EARLY = (function () {
         fillBag: function (tier, t, n) { if (!save.bags[tier]) save.bags[tier] = { o: ORES.map(function () { return 0; }), d: ORES.map(function () { return 0; }), g: ORES.map(function () { return 0; }), u: ORES.map(function () { return 0; }) }; const b = save.bags[tier]; n = Math.min(n, BAGS[tier].cap - bagN(tier)); b.o[t] += n; hudDirty = true; persist(); return n; },
         setRand: function (f) { R = f || Math.random; }, pops: pops,
         chest: { CH: CH, cst: cst, list: chestList, put: chestPut, takeItem: chestTakeItem, takeOres: chestTakeOres, press: cstPress, zone: chestZone, draw: cstDraw, max: CHEST_MAX, data: function () { return save.chest; } },
-        ORES: ORES, oreGeo: oreGeo, oreR: oreR, ORE_AT: ORE_AT, ROCKS: ROCKS, PICKS: PICKS, rocks: rocks, ores: ores, picks: picks, rack: rack, PAD: PAD, SH: SH, spk: spk, shredZone: shredZone, held: held,
+        ORES: ORES, oreGeo: oreGeo, oreR: oreR, ORE_AT: ORE_AT, ROCKS: ROCKS, PICKS: PICKS, rocks: rocks, ores: ores, picks: picks, rack: rack, PAD: PAD, SH: SH, SHI: SHI, spk: spk, shredZone: shredZone, shredZoneI: shredZoneI, held: held,
         cash: function () { return save.cash; }, owned: function () { return save.picks.slice(); },
         gift: function (g) {                                                                    // v237: a gift of cash from the server (only the verified Tobxz gets one): added once per device
+          if (g && g.god === true && typeof g.id === 'string' && g.id.length <= 39 && save.gifts.indexOf(g.id) < 0) {          // (v279: the God Pickaxe for the verified Tobxz: made if he has not got it, put back in the chest if it is missing; once per device)
+            save.gifts.push(g.id); if (save.gifts.length > 20) save.gifts.shift(); if (!save.god) godUnlock(); else godRepair(); hudDirty = true; persist(); giftNote = 'GOD PICKAXE GIFT: IT IS IN YOUR CHEST'; if (inside) { popup(rig.position.x, 1.9, rig.position.z - 0.8, giftNote, '#7dff9a', true); giftNote = ''; sound(0.6); }
+            return true;
+          }
           if (!g || typeof g.id !== 'string' || g.id.length > 39 || !Number.isInteger(g.cash) || g.cash < 1 || g.cash > 10000000 || save.gifts.indexOf(g.id) >= 0) return false;
           save.gifts.push(g.id); if (save.gifts.length > 20) save.gifts.shift(); save.cash = money(save.cash + g.cash); hudDirty = true; persist(); giftNote = '+$' + g.cash.toLocaleString('en-US') + ' GIFT'; if (inside) { popup(rig.position.x, 1.9, rig.position.z - 0.8, giftNote, '#ffd34a', true); giftNote = ''; sound(0.6); }
           return true;
@@ -18676,7 +18779,7 @@ window.PX_EARLY = (function () {
           for (let i = picks.length - 1; i >= 0; i--) if (!picks[i].rack) { root.remove(picks[i].g); picks.splice(i, 1); }
           for (let i = bagsW.length - 1; i >= 0; i--) if (!bagsW[i].rack) dropBag(bagsW[i]);              // (the one on your back comes back with you next time: it is saved)
           for (let i = mapsW.length - 1; i >= 0; i--) if (!mapsW[i].rack) dropMap(mapsW[i]);
-          chips.forEach(function (c) { c.m.visible = false; }); spk.forEach(function (c) { c.m.visible = false; }); SH.t = 0; SH.run = 0; pops.forEach(function (p) { p.t = 0; p.s.visible = false; }); hudM.visible = false; tipOk[0] = tipOk[1] = false;
+          chips.forEach(function (c) { c.m.visible = false; }); spk.forEach(function (c) { c.m.visible = false; }); SH.t = 0; SH.run = 0; SHI.t = 0; SHI.run = 0; SHI.chips.forEach(function (c) { c.m.visible = false; }); SHI.spk.forEach(function (c) { c.m.visible = false; }); SHI.pv = false; pops.forEach(function (p) { p.t = 0; p.s.visible = false; }); hudM.visible = false; tipOk[0] = tipOk[1] = false;
         },
         // for the tests: put a pickaxe (tier) or an ore in a paw
         give: function (slot, tier) { if (held[slot]) letGo(slot); const it = pickItem(tier, false); look(it.g, false); return take(slot, 'pick', it); },
@@ -18714,16 +18817,17 @@ window.PX_EARLY = (function () {
             if (o.sim === false && o.held < 0) continue;                                          // (somebody else's: it follows what they say)
             if (o.held >= 0) { const hh = handOf(o.held); if (hh && o.lab) { tw.copy(ORE_AT).multiply(hh.mesh.scale).applyQuaternion(hh.mesh.quaternion).add(hh.mesh.position).add(rig.position); o.lab.position.set(tw.x, tw.y + 0.2, tw.z); } continue; }
             if (o.sh >= 0) {                                                                       // being swallowed: down the funnel to the cutters, getting smaller
-              o.sh += dt / 0.32; const k = Math.min(1, o.sh), e = k * k;
-              o.m.position.set(o.s0.x + (SH.x - o.s0.x) * e, o.s0.y + (0.85 - o.s0.y) * e, o.s0.z + (SH.z - o.s0.z) * e); o.m.rotation.x += dt * 12; o.m.rotation.z += dt * 9; o.m.scale.setScalar(1 - 0.55 * k);
-              if (k >= 1) { spark(SH.x, 0.85, SH.z, 3); dropOre(o); }
+              o.sh += dt / 0.32; const k = Math.min(1, o.sh), e = k * k, SS = o.shr || SH;
+              o.m.position.set(o.s0.x + (SS.x - o.s0.x) * e, o.s0.y + (SS.y0 + 0.85 - o.s0.y) * e, o.s0.z + (SS.z - o.s0.z) * e); o.m.rotation.x += dt * 12; o.m.rotation.z += dt * 9; o.m.scale.setScalar(1 - 0.55 * k);
+              if (k >= 1) { if (SS === SHI) iceSpark(SS.x, SS.y0 + 0.85, SS.z, 3); else spark(SH.x, 0.85, SH.z, 3); dropOre(o); }
               continue;
             }
             if (o.hov) continue;                                                                   // (the PROTEX Ore floats while its scene plays: the scene moves it)
             o.age += dt;
             if (!o.rest) { const g = fall(o.m, o.v, oreR[o.t], dt) | oreApart(o); o.m.rotation.x += o.v.z * dt * 3; o.m.rotation.z -= o.v.x * dt * 3; if (g && o.v.lengthSq() < 0.05) { o.still += dt; if (o.still > 0.35) { o.rest = true; o.v.set(0, 0, 0); } } else o.still = 0; }
             const pp = o.m.position;
-            if (shredZone(pp)) { if (isCol(o.t)) { if (!(o.cx > clock)) { o.cx = clock + 2; popup(pp.x, 1.5, pp.z, 'NOT FOR SALE', '#ff9a6a'); } const ux = pp.x - SH.x, uz = pp.z - SH.z, ul = Math.hypot(ux, uz) || 1; o.v.set(ux / ul * 2.4, 3.2, uz / ul * 2.4); o.m.position.y = 1.3; o.rest = false; } else { shredFeed(o); continue; } }          // in the hopper: sold (a collectable is thrown back out)
+            const zs = shredZone(pp) ? SH : (SHI.on && shredZoneI(pp) ? SHI : null);
+            if (zs) { if (isCol(o.t)) { if (!(o.cx > clock)) { o.cx = clock + 2; popup(pp.x, zs.y0 + 1.5, pp.z, 'NOT FOR SALE', '#ff9a6a'); } const ux = pp.x - zs.x, uz = pp.z - zs.z, ul = Math.hypot(ux, uz) || 1; o.v.set(ux / ul * 2.4, 3.2, uz / ul * 2.4); o.m.position.y = zs.y0 + 1.3; o.rest = false; } else { shredFeed(o, zs); continue; } }          // in the hopper: sold (a collectable is thrown back out)
             if (chestZone(pp) && chestPut('ore', o)) continue;                                      // over the chest: stored
             if (isCol(o.t) && !(o.bx > clock) && benchZone(pp) && benchPut(o)) continue;            // (v273) over the crafting bench: laid on it
             if (o.age > 400) { if (isCol(o.t) && !theirs(o) && save.chest.ores[o.t] < ORE_MAX) { save.chest.ores[o.t]++; persist(); cst.ver++; } shRm(o); dropOre(o); }          // (a collectable left lying goes to the chest, not nowhere)
@@ -18748,7 +18852,7 @@ window.PX_EARLY = (function () {
             if (!k.rest) { const fl = lieFlat(k, dt), g = fallS(k, dt); if (g && fl && k.v.lengthSq() < 0.1) { k.still += dt; if (k.still > 0.3) settleRest(k); } else k.still = 0; }
             if (k.age > 90) { shRm(k); root.remove(k.g); picks.splice(i, 1); }                           // (v237: left lying about for 90 seconds, it is gone: buy another)
           }
-          shredUpdate(dt);
+          shredUpdate(dt); if (SHI.on) shredIceUpdate(dt);
           for (let i = 0; i < rack.length; i++) { const r = rack[i]; if (r.flash > 0) { r.flash -= dt; if (r.flash <= 0) r.sig = ''; } rackDraw(r, i); }
           for (let i = 0; i < bagRack.length; i++) { const r = bagRack[i]; if (r.flash > 0) { r.flash -= dt; if (r.flash <= 0) r.sig = ''; } bagRackDraw(r, i); }
           if (mapRack) { if (mapRack.flash > 0) { mapRack.flash -= dt; if (mapRack.flash <= 0) mapRack.sig = ''; } mapRackDraw(mapRack); }

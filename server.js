@@ -221,8 +221,8 @@ function isAdmin(p) {
 // the Fish Bowl Helmet (an admin-only cosmetic): it is on only while the server says so, and only for somebody who is an admin right now.
 // bowlWanted: the admin asked for it (what the WEAR / TAKE OFF row of his inventory shows); hasBowl: the others see it (a disguised admin does not wear it: the disguise hides every cosmetic)
 // v237: a gift of Mines cash for the verified Tobxz (the name AND the device that owns it, the same check as the admin menu): the game adds it once per device (it remembers the id)
-const GIFTS = { tobxz: [{ id: 'tobxz-99k', cash: 99000 }, { id: 'tobxz-5k', cash: 5000 }, { id: 'tobxz-2m', cash: 2000000 }], textr: [{ id: 'textr-4k', cash: 4000 }] };                          // (v267: a list; each one is added once per device, by its id)
-function giftsFor(p) { const g = GIFTS[String((p && (p.real || p.name)) || '').toLowerCase()]; return g && isAdmin(p) ? g.map(function (x) { return { id: x.id, cash: x.cash }; }) : null; }
+const GIFTS = { tobxz: [{ id: 'tobxz-99k', cash: 99000 }, { id: 'tobxz-5k', cash: 5000 }, { id: 'tobxz-2m', cash: 2000000 }, { id: 'tobxz-god', god: true }], textr: [{ id: 'textr-4k', cash: 4000 }] };                          // (v267: a list; each one is added once per device, by its id; v279: { god: true } gives the God Pickaxe, in the chest)
+function giftsFor(p) { const g = GIFTS[String((p && (p.real || p.name)) || '').toLowerCase()]; return g && isAdmin(p) ? g.map(function (x) { return x.god ? { id: x.id, god: true } : { id: x.id, cash: x.cash }; }) : null; }
 // v238: Sen, the monster that only Tobxz can play: told to the client in `joined` for the verified Tobxz (name + the device that owns it), nobody else (not the other moderators either)
 function senFor(p) { return isAdmin(p) && String((p && (p.real || p.name)) || '').toLowerCase() === 'tobxz'; }
 function bowlWanted(p) { return !!(p && p.bowl === true && isAdmin(p)); }
