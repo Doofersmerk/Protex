@@ -465,7 +465,8 @@ window.PX_EARLY = (function () {
   function punM() { return rageT > 0 ? (isWdg() ? HUNTER.pun : (isShy() ? SHY.mul : RAGE.mul)) : 1; }            // how much harder it punches
   function armM() { return isWdg() ? WDG_ARM : (isShy() ? SHY.arm : 1); }                                         // arm length
   function gravM() { return isShy() && rageT > 0 ? SHY.grav : 1; }                                                // more gravity while the shy guy's ability is on
-  function curSpeed() { return (abilityT > 0 && !Survivors.isCat() ? CHARACTER.ability.speed : CHARACTER.speed) * spdM(); }
+  function godM() { try { return Mines.godSpeed(); } catch (e) { return 1; } }                                    // (v273) 1.4x with the God pickaxe in a paw (the mines)
+  function curSpeed() { return (abilityT > 0 && !Survivors.isCat() ? CHARACTER.ability.speed : CHARACTER.speed) * spdM() * godM(); }
   const $ = function (id) { return document.getElementById(id); };
 
   const xrNote = $('xrNote');
@@ -14589,12 +14590,16 @@ window.PX_EARLY = (function () {
         { n: 'Amethyst', p: 92, o: 80, c: [0.66, 0.3, 0.92], s: 1 }, { n: 'Ruby', p: 150, o: 145, c: [0.92, 0.1, 0.2], s: 1 }, { n: 'Emerald', p: 275, o: 250, c: [0.1, 0.85, 0.35], s: 1 },
         { n: 'Exotic Ore', p: 400, o: 450, c: [1.0, 0.25, 0.85], s: 1 }, { n: 'Monster Fossil', p: 900, o: 1200, c: [0.9, 0.84, 0.66], s: 2 }, { n: 'Radioactive Ore', p: 1500, o: 3000, c: [0.5, 1.0, 0.12], s: 3 },
         { n: 'Godly Ore', p: 25000, o: 950000, c: [1.0, 0.85, 0.35], s: 3, god: true },
-        { n: 'PROTEX Ore', p: 100000, o: 2000000, c: [1.0, 0.2, 0.22], s: 3, protex: true }          // (v260) 1 in 2,000,000: sold at the shredder it gives every cosmetic and skin in the shop for a week (see Shop.protexOre)
+        { n: 'PROTEX Ore', p: 100000, o: 2000000, c: [1.0, 0.2, 0.22], s: 3, protex: true },          // (v260) 1 in 2,000,000: sold at the shredder it gives every cosmetic and skin in the shop for a week (see Shop.protexOre)
+        { n: 'Red Chalice', p: 0, o: 9000, c: [0.95, 0.15, 0.2], s: 3, col: true }, { n: 'Green Chalice', p: 0, o: 9000, c: [0.15, 0.9, 0.35], s: 3, col: true },        // (v273) the four COLLECTABLES: they do not sell (the shredder and the bags turn them away), the chest keeps them (its COLLECTABLES tab) and the crafting bench far in the back makes them into the God Pickaxe
+        { n: 'Blue Chalice', p: 0, o: 9000, c: [0.25, 0.5, 1.0], s: 3, col: true }, { n: 'God Fragment', p: 0, o: 12000, c: [1.0, 0.9, 0.55], s: 3, col: true }
       ];
       const PICKS = [
         { n: 'COBBLE', price: 25, dmg: 1, hard: 1, c: [0.62, 0.62, 0.58] }, { n: 'IRON', price: 100, dmg: 3, hard: 1.3, c: [0.82, 0.84, 0.88] }, { n: 'RUBY', price: 250, dmg: 7, hard: 1.65, c: [0.92, 0.12, 0.22] },
-        { n: 'VOID', price: 650, dmg: 50, hard: 1, c: [0.55, 0.18, 0.95], note: 'ONE HIT  -  1.2x LUCK, LESS JUNK  -  25% DARK' }          // (v265) a rock has 20 to 40 hit points: 50 breaks every one of them with one swing (the server takes hits of up to 60)
+        { n: 'VOID', price: 650, dmg: 50, hard: 1, c: [0.55, 0.18, 0.95], note: 'ONE HIT  -  1.2x LUCK, LESS JUNK  -  25% DARK' },          // (v265) a rock has 20 to 40 hit points: 50 breaks every one of them with one swing (the server takes hits of up to 60)
+        { n: 'GOD', price: 0, dmg: 58, hard: 1, c: [1.0, 0.85, 0.35], god: true, note: 'ONE HIT  -  5x TOKEN LUCK  -  1.4x SPEED' }          // (v273) not for sale: made on the crafting bench from the three chalices and the God Fragment, kept no matter what
       ];
+      const SHOP_PICKS = 4, GOD_DMG = 58, GOD_TOKEN = 5, GOD_SPEED = 1.4, COL0 = 17, isCol = function (t) { return t >= COL0; }, BENCH = { x: 0, z: 0, y: 0, ok: false, W: 0.95, TOP: 0.95, sl: [], placed: [null, null, null, null], fl: [], t: -1, fx: null };      // (v273) the pickaxes in the shop; the God Pickaxe's blow (a rock has 20 to 40 hit points; the server takes up to 60), its luck for the PROTEX ore, its speed; the first collectable and a test for them
       // the backpacks: price, how many ores they hold, colours, size (w, h, d)
       const BAGS = [
         { n: 'LEATHER', price: 50, cap: 15, c: [0.52, 0.31, 0.15], tr: [0.3, 0.17, 0.08], sz: [0.3, 0.36, 0.14] },
@@ -14646,11 +14651,11 @@ window.PX_EARLY = (function () {
       const cleanDark = function (d, o) { const r = []; for (let t = 0; t < ORES.length; t++) r.push(Math.max(0, Math.min(o[t] | 0, Math.floor(+(d && d[t]) || 0)))); return r; };
       const dkOf = function (b, t) { return (b && b.d && b.d[t]) | 0; };
       const dkArr = function (b) { return b.d || (b.d = ORES.map(function () { return 0; })); };
-      let save = { band: false, bandTix: false, belt: [null, null], potN: [0, 0, 0], luckT: [0, 0, 0], mapWorn: false, cash: 100, picks: PICKS.map(function () { return false; }), bags: BAGS.map(function () { return null; }), worn: -1, map: false, bagTix: BAGS.map(function () { return false; }), chest: { it: [], ores: zeroOres(), d: zeroOres() }, gifts: [], v: 2 };
+      let save = { god: false, bench: [0, 0, 0, 0], band: false, bandTix: false, belt: [null, null], potN: [0, 0, 0], luckT: [0, 0, 0], mapWorn: false, cash: 100, picks: PICKS.map(function () { return false; }), bags: BAGS.map(function () { return null; }), worn: -1, map: false, bagTix: BAGS.map(function () { return false; }), chest: { it: [], ores: zeroOres(), d: zeroOres() }, gifts: [], v: 2 };
       try {
         const j = JSON.parse(localStorage.getItem(KEY) || 'null');
         if (j && typeof j.cash === 'number' && isFinite(j.cash)) {
-          save.cash = Math.max(0, money(j.cash)); save.mapWorn = j.mapWorn === true;
+          save.cash = Math.max(0, money(j.cash)); save.mapWorn = j.mapWorn === true; save.god = j.god === true; save.bench = [0, 1, 2, 3].map(function (i) { return Array.isArray(j.bench) && j.bench[i] ? 1 : 0; });
           save.band = j.band === true; save.bandTix = j.bandTix === true && !save.band; { const pn = Array.isArray(j.potN) ? j.potN : [j.pots, 0, 0], lt = Array.isArray(j.luckT) ? j.luckT : [j.luck, 0, 0]; save.potN = [0, 1, 2].map(function (i) { return Math.max(0, Math.min(POT_MAX, pn[i] | 0)); }); save.luckT = [0, 1, 2].map(function (i) { return Math.max(0, Math.min(LUCK_MAX, +lt[i] || 0)); }); }
           save.belt = [cleanBelt(j.belt && j.belt[0]), cleanBelt(j.belt && j.belt[1])];
           const picks = PICKS.map(function (_, i) { return Array.isArray(j.picks) && !!j.picks[i]; }), map = j.map === true, bags = BAGS.map(function () { return null; });
@@ -14678,6 +14683,12 @@ window.PX_EARLY = (function () {
         }
       } catch (e) { /* no storage: it starts at $100 each time */ }
       function persist() { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) { /* optional */ } }
+      /* (v273) THE GOD PICKAXE is kept no matter what: there is only one, and it is in the chest, in your paw or on your belt. If it is none of those (the game was closed with it in your paw, it was dropped and the mines were left) it is back in the chest */
+      const godHave = function () { return save.chest.it.some(function (c) { return c.k === 'p' && c.t === 4; }) || save.belt.some(function (b) { return b && b.k === 'p' && b.t === 4; }); };
+      function godRepair() { if (save.god && !godHave()) { save.chest.it.push({ k: 'p', t: 4 }); persist(); return true; } return false; }
+      function godUnlock() { save.god = true; save.bench = [0, 0, 0, 0]; if (!godHave()) save.chest.it.push({ k: 'p', t: 4 }); persist(); }
+      if (!save.god && save.bench.every(function (v) { return v; })) godUnlock();       // (all four were on the bench when the game was closed)
+      godRepair();
       let hudDirty = true, saveT = 0;
       function saveSoon() { saveT = 0.5; }
       const bagN = function (i) { const b = save.bags[i]; let n = 0; if (b) for (let t = 0; t < b.o.length; t++) n += b.o[t]; return n; };      // how many ores are in bag i
@@ -14706,7 +14717,7 @@ window.PX_EARLY = (function () {
         if (!oreLabelsX[key]) { const why = (it.dark ? 'DARK +12%' : '') + (it.dark && it.mult > 1 ? '  ' : '') + (it.mult > 1 ? 'SUN +7%' : ''); oreLabelsX[key] = labelCanvas((it.dark ? 'DARK ' : '') + ORES[it.t].n.toUpperCase(), '$' + fm(unitWorth(it.t, it.mult, it.dark)) + '  \u00B7  ' + why, it.dark ? '#d2a6ff' : '#ffe08a'); }
         return oreLabelsX[key];
       };
-      const oreLabels = ORES.map(function (o) { return labelCanvas(o.n.toUpperCase(), '$' + inN(o.p) + '  \u00B7  1 in ' + inN(o.o), hex(o.c.map(function (v) { return Math.min(1, 0.45 + v * 0.7); }))); });
+      const oreLabels = ORES.map(function (o) { return labelCanvas(o.n.toUpperCase(), (o.col ? 'COLLECTABLE' : '$' + inN(o.p)) + '  \u00B7  1 in ' + inN(o.o), hex(o.c.map(function (v) { return Math.min(1, 0.45 + v * 0.7); }))); });
 
       /* ---- materials: the ones you find in the dark, and the ones in your paws (they do not go dark, or you could not see what you hold) ---- */
       const matG = new THREE.MeshBasicMaterial({ vertexColors: true });
@@ -15049,10 +15060,45 @@ window.PX_EARLY = (function () {
           let bx = -0.44; while (bx < 0.25) { const w = 0.012 + rnd() * 0.022; box(w, 0.075, bx + w / 2, -0.225, TW + 0.012, DK); bx += w + 0.012 + rnd() * 0.02; }
           for (let k = 0; k < 3; k++) box(0.13, 0.026, 0.52, -0.03 - k * 0.09, TW + 0.016, GOLD);
         });
+        /* 17-19 the three CHALICES (v273): a gold goblet on a round foot, a knot in its stem, flutes and gold bands round the bowl, a jewelled rim, two ring handles, three gems and a bright glowing drink in the top (red, green, blue).
+           20 the GOD FRAGMENT: a tall broken golden-white crystal with a white-hot fracture face, a ring of light, splinters at its foot, motes about it and a red, a green and a blue jewel set in it */
+        const GOLDC = [1.0, 0.8, 0.3], GOLDD = [0.74, 0.5, 0.14], GOLDL = [1.0, 0.94, 0.62];
+        const lathe = function (pts, seg) { return new THREE.LatheGeometry(pts.map(function (p) { return new THREE.Vector2(p[0], p[1]); }), seg); };
+        const chalice = function (i, seed, COL, DEEP, LITE) {
+          mk(i, seed, function (rnd, P, f) {
+            const gp = function (g, o) { P.push(paint(g, GOLDC, Object.assign({ rnd: rnd, gloss: 1.8, grain: 0.03, ao: 0.06, jit: 0.04 }, o || {}))); };
+            const seg = function (pts, col, o) { P.push(paint(lathe(pts, 20), col, Object.assign({ rnd: rnd, gloss: 1.8, grain: 0.02, ao: 0.06 }, o || {}))); };
+            seg([[0.001, -1.0], [0.52, -1.0], [0.58, -0.95], [0.56, -0.88], [0.44, -0.84], [0.28, -0.78], [0.18, -0.7], [0.12, -0.6], [0.1, -0.45], [0.1, -0.34], [0.14, -0.3]], GOLDC);          // the foot and the stem, then the bowl in pieces (so the bands are clean): dark below, the colour above, gold bands, a gold lip
+            seg([[0.14, -0.3], [0.3, -0.24], [0.5, -0.1], [0.551, -0.02]], DEEP, { alt: 0.08 }); seg([[0.563, -0.02], [0.614, 0.06]], GOLDL, { gloss: 2.2 });
+            seg([[0.602, 0.06], [0.64, 0.12], [0.7, 0.38], [0.7, 0.5]], COL, { alt: 0.08 }); seg([[0.712, 0.5], [0.712, 0.6]], GOLDL, { gloss: 2.2 });
+            seg([[0.7, 0.6], [0.7, 0.62], [0.66, 0.84]], COL, { alt: 0.08 }); seg([[0.66, 0.84], [0.62, 0.92]], GOLDL, { gloss: 2.2 });
+            gp(put(new THREE.TorusGeometry(0.5, 0.03, 5, 22), 0, -0.88, 0, PI / 2, 0, 0), { k: 0.8 });
+            gp(put(lump(1, 0.04, f, 2, 1, 1, 1), 0, -0.46, 0, 0, 0, 0, 0.2, 0.15, 0.2), { alt: 0.05 });
+            [-0.3, -0.62].forEach(function (y) { gp(put(new THREE.TorusGeometry(0.15, 0.028, 5, 16), 0, y, 0, PI / 2, 0, 0)); });
+            gp(put(new THREE.TorusGeometry(0.64, 0.05, 6, 24), 0, 0.93, 0, PI / 2, 0, 0), { gloss: 2.2 });
+            gp(put(new THREE.TorusGeometry(0.2, 0.04, 6, 14, PI), 0.7, 0.42, 0, 0, 0, -PI / 2)); gp(put(new THREE.TorusGeometry(0.2, 0.04, 6, 14, PI), -0.7, 0.42, 0, 0, 0, PI / 2));
+            P.push(paint(put(new THREE.CircleGeometry(0.6, 20), 0, 0.84, 0, -PI / 2, 0, 0), LITE, { rnd: rnd, k: 1.25, grain: 0, ao: 0, gloss: 0 }));
+            for (let k = 0; k < 3; k++) { const a = k * PI * 2 / 3 + 0.4; P.push(paint(put(lump(0, 0.03, f, 2, 1, 1, 1, true), Math.cos(a) * 0.73, 0.3, Math.sin(a) * 0.73, 0, -a, 0, 0.1, 0.17, 0.1), LITE, { rnd: rnd, gloss: 2.4, k: 1.25, grain: 0, ao: 0 })); }
+            for (let k = 0; k < 8; k++) { const a = k * PI / 4; P.push(paint(put(lump(0, 0, f, 1, 1, 1, 1, true), Math.cos(a) * 0.64, 0.98, Math.sin(a) * 0.64, 0, -a, 0, 0.055, 0.075, 0.055), k % 2 ? GOLDL : LITE, { rnd: rnd, gloss: 2, k: 1.2, grain: 0, ao: 0 })); }
+            for (let k = 0; k < 4; k++) { const a = k * PI / 2 + 0.78; P.push(paint(put(lump(0, 0, f, 1, 1, 1, 1, true), Math.cos(a) * 0.5, -0.9, Math.sin(a) * 0.5, 0, -a, 0, 0.05, 0.07, 0.05), LITE, { rnd: rnd, gloss: 2, k: 1.15, grain: 0, ao: 0 })); }
+          });
+        };
+        chalice(17, 1701, [0.92, 0.1, 0.16], [0.5, 0.04, 0.08], [1.0, 0.42, 0.46]);
+        chalice(18, 1802, [0.1, 0.78, 0.28], [0.04, 0.4, 0.14], [0.45, 1.0, 0.6]);
+        chalice(19, 1903, [0.16, 0.4, 0.95], [0.07, 0.2, 0.55], [0.5, 0.75, 1.0]);
+        mk(20, 2004, function (rnd, P, f) {
+          const HOT = [1.0, 0.98, 0.86], PALE = [1.0, 0.84, 0.36], RED = [1.0, 0.2, 0.28], GRN = [0.2, 1.0, 0.45], BLU = [0.3, 0.55, 1.0], cut = new V3(0.55, 0.75, 0.25).normalize();
+          let g = lump(0, 0.05, f, 2, 0.58, 1.5, 0.48, true); g = chip(g, cut, 0.8); g = chip(g, new V3(-0.6, 0.65, -0.35), 0.88); g = chip(g, new V3(0.1, -1, 0.1), 0.78);
+          P.push(paint(g, PALE, { rnd: rnd, gloss: 2.2, jit: 0.06, alt: 0.12, grain: 0.03, k: 1.1, fn: function (c, n) { return n.dot(cut) > 0.93 ? HOT : (Math.abs(c.y) < 0.12 ? GOLDC : null); } }));
+          for (let k = 0; k < 6; k++) { const a = k * 1.047 + rnd() * 0.4, h = 0.4 + rnd() * 0.45; P.push(paint(put(lump(0, 0.04, f, 2, 0.16, h, 0.14, true), Math.cos(a) * 0.42, -0.62 + h * 0.5, Math.sin(a) * 0.42, 0.5 * Math.cos(a), a, -0.5 * Math.sin(a)), k % 2 ? GOLDC : PALE, { rnd: rnd, gloss: 2, jit: 0.05, alt: 0.1 })); }
+          P.push(paint(put(new THREE.TorusGeometry(0.66, 0.026, 5, 30), 0, 0.12, 0, PI / 2 - 0.35, 0, 0.25), GOLDC, { rnd: rnd, gloss: 1.6, k: 1.2, grain: 0, ao: 0 }));
+          [[0.2, 0.25, 0.2, RED], [-0.2, -0.1, 0.18, GRN], [0.05, 0.62, -0.16, BLU]].forEach(function (j) { P.push(paint(put(lump(0, 0, f, 1, 1, 1, 1, true), j[0], j[1], j[2], 0.4, 0.7, 0.2, 0.09, 0.13, 0.09), j[3], { rnd: rnd, gloss: 2.4, k: 1.3, grain: 0, ao: 0 })); });
+          for (let k = 0; k < 6; k++) { const a = k * 1.9; P.push(paint(put(lump(0, 0, f, 1, 1, 1, 1, true), Math.cos(a) * 0.75, -0.5 + k * 0.32, Math.sin(a) * 0.75, k, a, 0, 0.06, 0.08, 0.06), HOT, { rnd: rnd, gloss: 2, k: 1.3, grain: 0, ao: 0 })); }
+        });
         return out;
       }
 
-      const ORE_SIZE = [0.09, 0.1, 0.092, 0.092, 0.092, 0.085, 0.095, 0.092, 0.1, 0.105, 0.098, 0.105, 0.11, 0.11, 0.105, 0.115, 0.13], oreR = [];        // (how big each one is: its radius in metres)
+      const ORE_SIZE = [0.09, 0.1, 0.092, 0.092, 0.092, 0.085, 0.095, 0.092, 0.1, 0.105, 0.098, 0.105, 0.11, 0.11, 0.105, 0.115, 0.13, 0.15, 0.15, 0.15, 0.17], oreR = [];        // (how big each one is: its radius in metres)
       const oreGeo = buildOreGeos(THREE, ORE_SIZE);
       oreGeo.forEach(function (g, i) { g.computeBoundingSphere(); oreR[i] = Math.max(0.05, g.boundingSphere.radius * 0.8); });       // (how far its middle stays above the floor)
       oreR[16] = 0.02;                                                                           // (the PROTEX ticket is flat: it lies on the floor, so its middle is only a little above it)
@@ -15062,7 +15108,7 @@ window.PX_EARLY = (function () {
       function spawnOre(t, x, y, z, vx, vy, vz, ghost) {
         const m = oreMesh(t); m.position.set(x, y, z); m.rotation.set(R() * 6, R() * 6, R() * 6); root.add(m);
         const o = { m: m, t: t, v: new V3(vx, vy, vz), rest: false, still: 0, age: 0, held: -1, lab: null, id: ++oreN, sh: -1, s0: null }; ores.push(o);
-        if (ores.length > 220) { for (let i = 0; i < ores.length; i++) if (ores[i].held < 0 && !ores[i].bt) { shRm(ores[i]); dropOre(ores[i]); break; } }
+        if (ores.length > 220) { for (let i = 0; i < ores.length; i++) if (ores[i].held < 0 && !ores[i].bt && !isCol(ores[i].t)) { shRm(ores[i]); dropOre(ores[i]); break; } }
         if (!ghost && Sh.live) shQ(['pu'].concat(shWire(o, 'o', -1, 0)));                           // (a new ore is shared at once)
         return o;
       }
@@ -15222,7 +15268,8 @@ window.PX_EARLY = (function () {
       })(THREE, Math.random);
       /* the three pickaxes: COBBLE (a stone head lashed on with twine), IRON (a forged head in a riveted socket, leather grip), RUBY (a crimson steel head, gold, glowing gems) */
       function makePickD(tier, mats) {
-        if (tier === 3) return makeVoidPick(mats);                                                // (v265) the Void pickaxe has its own builder
+        if (tier === 3) return makeVoidPick(mats);
+        if (tier === 4) return makeVoidPick(mats, true);                                           // (v273) the God pickaxe                                                // (v265) the Void pickaxe has its own builder
         const K = ITEMKIT, T = K.T, B = K.Bld(), G = K.Bld(), hash = K.hash, R = Math.random;
         const P = [
           { wood: [0.6, 0.47, 0.31], wood2: 1.0, wrap: [0.84, 0.74, 0.5], head: [0.64, 0.64, 0.6], metal: [0.6, 0.6, 0.56], acc: [0.84, 0.74, 0.5] },
@@ -15303,18 +15350,18 @@ window.PX_EARLY = (function () {
 
       /* ---- (v265) THE VOID PICKAXE: obsidian "voidwood" haft that glows with violet veins and carved runes, a segmented black-steel head with teeth along its back and cracks of void light along its arms,
          a glowing eye on each face of the socket, a floating crown crystal held by three claws with a halo of shards turning round it, and a glowing gem in the pommel. Its tips are the same as the other pickaxes' (the head is the same curve). ---- */
-      function makeVoidPick(mats) {
-        return fromTemplate('void', mats, function () {
+      function makeVoidPick(mats, god) {
+        return fromTemplate(god ? 'god' : 'void', mats, function () {
           const K = ITEMKIT, T = K.T, B = K.Bld(), G = K.Bld(), hash = K.hash, PI = Math.PI, V3 = K.V3, M4 = K.M4, R = Math.random;
-          const OBS = [0.085, 0.055, 0.125], OBS2 = [0.15, 0.095, 0.22], VMET = [0.29, 0.21, 0.48], VPALE = [0.84, 0.74, 1.0];
-          const VIO = [0.7, 0.3, 1.0], MAG = [1.0, 0.28, 0.92], CORE = [1.0, 0.93, 1.0], CYA = [0.42, 0.84, 1.0];
+          const OBS = god ? [0.6, 0.5, 0.32] : [0.085, 0.055, 0.125], OBS2 = god ? [0.88, 0.78, 0.5] : [0.15, 0.095, 0.22], VMET = god ? [0.84, 0.62, 0.18] : [0.29, 0.21, 0.48], VPALE = god ? [1.0, 0.96, 0.8] : [0.84, 0.74, 1.0];      // (v273: the God pickaxe is this one in white gold)
+          const VIO = god ? [1.0, 0.82, 0.3] : [0.7, 0.3, 1.0], MAG = god ? [1.0, 0.95, 0.68] : [1.0, 0.28, 0.92], CORE = god ? [1.0, 1.0, 0.94] : [1.0, 0.93, 1.0], CYA = god ? [1.0, 0.6, 0.22] : [0.42, 0.84, 1.0];
           const oct = function () { return new THREE.OctahedronGeometry(1, 0); };
           const HP = [[0, -0.19], [0.021, -0.19], [0.029, -0.176], [0.032, -0.155], [0.027, -0.132], [0.0225, -0.1], [0.02, -0.04], [0.019, 0.05], [0.0205, 0.15], [0.0215, 0.25], [0.02, 0.33], [0.0185, 0.4], [0.017, 0.46], [0, 0.47]];
           const rAt = function (y) { for (let i = 1; i < HP.length; i++) if (y <= HP[i][1]) { const a = HP[i - 1], b = HP[i], t = (y - a[1]) / (b[1] - a[1] || 1); return a[0] + (b[0] - a[0]) * t; } return 0.017; };
           const grain = function (x, y, z) { const ring = Math.floor((Math.atan2(z, x) + PI) / (PI * 2) * 14); return 0.76 + 0.36 * hash(ring, 1.7) + 0.12 * Math.sin(y * 64 + hash(ring, 3.1) * 6); };
           /* ===== the haft ===== */
-          B.add(K.Lathe(HP, 14), OBS, { f: function (x, y, z) { const k = grain(x, y, z); return [k * 0.95, k * 0.85, k * 1.3]; }, j: 0.03 });
-          for (let y = -0.135; y < 0.075; y += 0.0088) B.add(K.Tor(rAt(y) + 0.0035, 0.0052, 4, 12), [0.06, 0.04, 0.095], { m: T(0, y, 0, PI / 2 + 0.2), j: 0.1, f: function () { return 0.8 + 0.4 * R(); } });   // the grip: black cord
+          B.add(K.Lathe(HP, 14), OBS, { f: function (x, y, z) { const k = grain(x, y, z); return god ? [k, k * 0.94, k * 0.78] : [k * 0.95, k * 0.85, k * 1.3]; }, j: 0.03 });
+          for (let y = -0.135; y < 0.075; y += 0.0088) B.add(K.Tor(rAt(y) + 0.0035, 0.0052, 4, 12), god ? [0.55, 0.13, 0.1] : [0.06, 0.04, 0.095], { m: T(0, y, 0, PI / 2 + 0.2), j: 0.1, f: function () { return 0.8 + 0.4 * R(); } });   // the grip: black cord
           for (let y = -0.118; y < 0.07; y += 0.031) G.add(K.Tor(rAt(y) + 0.0061, 0.0016, 4, 14), VIO, { m: T(0, y, 0, PI / 2 + 0.2), j: 0.04 });                                                          // a thread of light wound through it
           [0.3, -0.148].forEach(function (y) {                                                                                                                                                        // two steel collars with a glowing line
             B.add(K.Cy(rAt(y) + 0.0058, rAt(y) + 0.0058, 0.026, 14), VMET, { m: T(0, y, 0), j: 0.04 }); G.add(K.Tor(rAt(y) + 0.0066, 0.0013, 4, 16), VIO, { m: T(0, y, 0, PI / 2) });
@@ -15384,7 +15431,7 @@ window.PX_EARLY = (function () {
           const Gs = K.Bld(), Gh = K.Bld(), Gh2 = K.Bld(), Ge = K.Bld(), Be = K.Bld(), Gp = K.Bld();
           Gs.add(oct(), VIO, { m: T(0, 0, 0, 0, 0.5, 0, 0.0145, 0.056, 0.0145), j: 0.05 }); Gs.add(oct(), MAG, { m: T(0, -0.052, 0, 0, 0.9, 0, 0.0075, 0.022, 0.0075), j: 0.05 }); Gs.add(oct(), CORE, { m: T(0, 0.015, 0, 0, 0.5, 0, 0.0055, 0.03, 0.0055), j: 0.05 });
           Gh.add(K.Tor(0.058, 0.0017, 4, 40), VIO, { m: T(0, 0, 0, PI / 2), j: 0.03 });
-          for (let k = 0; k < 7; k++) { const a = k * PI * 2 / 7; Gh.add(oct(), k % 3 === 0 ? MAG : (k % 3 === 1 ? VIO : CYA), { m: T(Math.cos(a) * 0.058, 0.006 * Math.sin(k * 2.3), Math.sin(a) * 0.058, 0.4 * k, a, 0.3, 0.0072, 0.015, 0.0072), j: 0.05 }); }
+          for (let k = 0; k < 7; k++) { const a = k * PI * 2 / 7; Gh.add(oct(), god ? [[1.0, 0.25, 0.3], [0.3, 1.0, 0.5], [0.35, 0.6, 1.0]][k % 3] : (k % 3 === 0 ? MAG : (k % 3 === 1 ? VIO : CYA)), { m: T(Math.cos(a) * 0.058, 0.006 * Math.sin(k * 2.3), Math.sin(a) * 0.058, 0.4 * k, a, 0.3, 0.0072, 0.015, 0.0072), j: 0.05 }); }
           Gh2.add(K.Tor(0.042, 0.0013, 4, 32), CYA, { m: T(0, 0, 0, 0), j: 0.03 });
           for (let k = 0; k < 4; k++) { const a = k * PI / 2 + 0.4; Gh2.add(K.Sp(0.0042, 5, 4), CORE, { m: T(Math.cos(a) * 0.042, Math.sin(a) * 0.042, 0), j: 0.04 }); }
           Ge.add(K.Sp(0.0112, 10, 8), MAG, { m: T(0, 0, 0, 0, 0, 0, 1, 1.36, 0.42), j: 0.05 }); Ge.add(K.Tor(0.0098, 0.0011, 4, 14), CORE, { m: T(0, 0, 0.0033, 0, 0, 0, 1, 1.36, 1) });
@@ -15402,8 +15449,8 @@ window.PX_EARLY = (function () {
             const e = grp(i ? 'eyeB' : 'eyeF', 0, 0.435, f * 0.0555), gm = mk(Ge, true, '', 0, 0, 0, e), pm = mk(Be, false, '', 0, 0, 0, e); if (f < 0) { gm.rotation.y = PI; pm.rotation.y = PI; } anim.push({ n: i ? 'eyeB' : 'eyeF', k: 'pulse', a: 0.09, sp: 2.6, ph: i * 1.6, base: 1 });
           });
           mk(Gp, true, '', 0, 0.435, 0.0555);
-          const sp1 = glowSprite('voidA', 0xa862ff, 0.46, 0.2, 'voidglow'); sp1.position.set(0, 0.565, 0); g.add(sp1); anim.push({ n: 'voidglow', k: 'glow', a: 0.3, sp: 2.0, ph: 0, base: 0.46 });
-          const sp2 = glowSprite('voidB', 0xc86bff, 0.34, 0.085, 'gemglow'); sp2.position.set(0, -0.285, 0); g.add(sp2);
+          const sp1 = glowSprite(god ? 'godA' : 'voidA', god ? 0xffd860 : 0xa862ff, 0.46, 0.2, 'voidglow'); sp1.position.set(0, 0.565, 0); g.add(sp1); anim.push({ n: 'voidglow', k: 'glow', a: 0.3, sp: 2.0, ph: 0, base: 0.46 });
+          const sp2 = glowSprite(god ? 'godB' : 'voidB', god ? 0xfff0b0 : 0xc86bff, 0.34, 0.085, 'gemglow'); sp2.position.set(0, -0.285, 0); g.add(sp2);
           g.userData.tris = B.count() + G.count() + Gs.count() + Gh.count() + Gh2.count();
           g.userData.animSpec = anim;
           return g;
@@ -15743,6 +15790,7 @@ window.PX_EARLY = (function () {
         g.fillStyle = '#e0b52a'; g.fillRect(px(HX0), py(HZ0), (HX1 - HX0) * s, (HZ1 - HZ0) * s);                                    // the hall
         g.fillStyle = '#04110a'; g.font = '700 15px "Barlow Condensed", Arial, sans-serif'; g.textAlign = 'center'; g.fillText('HALL', px((HX0 + HX1) / 2), py((HZ0 + HZ1) / 2));
         g.fillStyle = '#9dffb8'; g.textAlign = 'left'; g.fillText('LOBBY \u2190', px(HX0 - 18), py(TZ0) - 9);
+        if (BENCH.ok) { const bx2 = px(BENCH.x), bz2 = py(BENCH.z); g.fillStyle = '#ffd34a'; g.beginPath(); g.moveTo(bx2, bz2 - 7); g.lineTo(bx2 + 6, bz2); g.lineTo(bx2, bz2 + 7); g.lineTo(bx2 - 6, bz2); g.closePath(); g.fill(); g.font = '700 13px "Barlow Condensed", Arial, sans-serif'; g.textAlign = 'center'; g.fillText('BENCH', bx2, bz2 - 12); }          // (v273)
         const bar = 50 * s; g.fillStyle = '#9dffb8'; g.fillRect(18, 482, bar, 4); g.fillRect(18, 478, 2, 12); g.fillRect(18 + bar - 2, 478, 2, 12); g.fillText('50 M', 26 + bar, 484);
         g.textAlign = 'right'; g.fillStyle = '#3fa877'; g.fillText('YOU', 440, 484); g.fillStyle = '#ffd23c'; g.beginPath(); g.moveTo(452, 476); g.lineTo(458, 490); g.lineTo(452, 486); g.lineTo(446, 490); g.closePath(); g.fill();
         mapBaseTex.needsUpdate = true;
@@ -15768,7 +15816,7 @@ window.PX_EARLY = (function () {
       function mapItem(rack) { const g = makeMap(); root.add(g); const it = { g: g, paper: g.userData.paper, held: -1, rack: !!rack, v: new V3(), rest: false, age: 0, still: 0, hull: hullOf('map', g), psi: undefined, tq: new Q() }; mapsW.push(it); return it; }
       /* ---- v270: the 2x luck potion, the waist band (the coil on the wall and the belt you wear) and the two holsters on it ---- */
       const POT_AT = new V3(0, -0.03, -0.06), BELT_R = 0.24, DRINK_R = 0.26, BELT_Y = -0.3, BELT_POS = [new V3(-0.2, BELT_Y, 0.05), new V3(0.2, BELT_Y, 0.05)], potT = [0, 0], belt = [null, null], beltE = new THREE.Euler(), dkv = new V3();
-      let luckShown = -1;
+      let luckShown = -1, godT = 2;
       function makePotion(pk) { const PT = POTS[pk | 0] || POTS[0];                                                                    // a round glass flask with a glowing green drink, a cork and a gold-edged "2x" label; the origin is the middle of its bottom
         const g = new THREE.Group();
         const glass = new THREE.MeshBasicMaterial({ color: 0xc8fff0, transparent: true, opacity: 0.4, depthWrite: false });
@@ -15856,7 +15904,7 @@ window.PX_EARLY = (function () {
         for (let k = 0; k < 90; k++) {
           const a = R() * 6.2832, d = dmin + R() * (dmax - dmin), x = ax + Math.cos(a) * d, z = az + Math.sin(a) * d;
           if (x < MX + 8 || x > MX + WW - 8 || z < MZ + 8 || z > MZ + WW - 8) continue;
-          if (sdfAt(x, z) < 1.5 || Math.min(dRectH(x, z), dRectT(x, z)) < 5) continue;
+          if (sdfAt(x, z) < 1.5 || Math.min(dRectH(x, z), dRectT(x, z)) < 5 || (BENCH.ok && Math.hypot(x - BENCH.x, z - BENCH.z) < 5)) continue;
           const g = groundAt(x, z); if (ceilAt(x, z) - g < 3) continue;
           if (Math.abs(groundAt(x + 0.5, z) - groundAt(x - 0.5, z)) > 0.3 || Math.abs(groundAt(x, z + 0.5) - groundAt(x, z - 0.5)) > 0.3) continue;
           let ok = true; for (let i = 0; i < rocks.length; i++) if (Math.hypot(rocks[i].x - x, rocks[i].z - z) < 3) { ok = false; break; }
@@ -15869,7 +15917,7 @@ window.PX_EARLY = (function () {
         let best = null, bd = 0;
         for (let k = 0, n = 0; k < 400 && n < 40; k++) {
           const x = MX + 8 + R() * (WW - 16), z = MZ + 8 + R() * (WW - 16);
-          if (sdfAt(x, z) < 1.5 || Math.min(dRectH(x, z), dRectT(x, z)) < 5) continue;
+          if (sdfAt(x, z) < 1.5 || Math.min(dRectH(x, z), dRectT(x, z)) < 5 || (BENCH.ok && Math.hypot(x - BENCH.x, z - BENCH.z) < 5)) continue;
           const g = groundAt(x, z); if (ceilAt(x, z) - g < 3) continue;
           if (Math.abs(groundAt(x + 0.5, z) - groundAt(x - 0.5, z)) > 0.3 || Math.abs(groundAt(x, z + 0.5) - groundAt(x, z - 0.5)) > 0.3) continue;
           n++; let md = 1e9; for (let i = 0; i < rocks.length; i++) { const d = Math.hypot(rocks[i].x - x, rocks[i].z - z); if (d < md) md = d; }
@@ -15903,7 +15951,8 @@ window.PX_EARLY = (function () {
       const vCore = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), new THREE.MeshBasicMaterial({ color: 0x07020d, transparent: true, opacity: 0 })); vCore.material.onBeforeCompile = function () { /* a hole: not graded */ }; vCore.material.depthWrite = false; vCore.visible = false; root.add(vCore);
       const vfxS = { t: 0, x: 0, y: 0, z: 0 };
       let vfxI = 0;
-      function voidFx(x, y, z) {
+      function voidFx(x, y, z, gold) {
+        vRingMat.color.setHex(gold ? 0xffd860 : 0xd9a6ff); vfxMat.color.setHex(gold ? 0xffe9a0 : 0xc27bff);                       // (v273: the God pickaxe's blow is gold)
         for (let i = 0; i < 18; i++) {
           const c = vfx[vfxI++ % vfx.length], a = R() * 6.28, e = (R() - 0.35) * 2.2, rr = 0.55 + R() * 0.5;
           c.a.set(x + Math.cos(a) * Math.cos(e) * rr, y + Math.sin(e) * rr * 0.8 + 0.1, z + Math.sin(a) * Math.cos(e) * rr); c.c.set(x, y + 0.05, z); c.t = 0; c.d = 0.34 + R() * 0.16; c.w = (R() - 0.5) * 14; c.m.position.copy(c.a); c.m.scale.setScalar(0.8 + R() * 0.9); c.m.visible = true;
@@ -16170,7 +16219,7 @@ window.PX_EARLY = (function () {
         x.textAlign = 'left'; x.font = '400 15px ' + FONT_M;
         if (now - term.msgAt < 2500) { x.fillStyle = '#ff6a52'; x.fillText(term.msg, 16, 94); }
         else { x.fillStyle = '#2aa352'; x.fillText(term.tab === 0 ? 'BUY HERE, TAKE IT OFF THE WALL. LOST? BUY AGAIN' : 'BUY HERE, TAKE IT OFF ITS HOOK. LOST? BUY AGAIN', 16, 94, 484); }
-        for (let i = 0; i < PICKS.length; i++) {
+        for (let i = 0; i < SHOP_PICKS; i++) {
           const y0 = 106 + i * 50;                                                                  // (v265: four rows, 50 px apart)
           if (term.tab === 0) {
             const P = PICKS[i], own = save.picks[i], hd = P.hard > 1 ? Math.round((P.hard - 1) * 100) + '% HARDER SWING' : 'EASY SWING';
@@ -16336,7 +16385,7 @@ window.PX_EARLY = (function () {
          and TAKE puts a thing back in your paw (ores: one into the paw, or ten onto the floor in front). What is in the chest is in your save, so it is there next time and the time after. ---- */
       const CH = { x: HX0 + 6.75, z: HZ0 + 0.78, w: 0.95, d: 0.7, h: 0.62 }, CHW = 1.2, CHH = 1.2 * 305 / 512, CHY = 1.3, CHZ = HZ0 + 0.2;      // the chest (middle of its floor footprint), and the screen on the wall above it
       const cstT = makeTex(1024, 610, function () {}, { dynamic: true });
-      const cst = { page: 0, msg: '', msgAt: -1e9, sig: '', ver: 0, flash: '', flashAt: -1e9, regions: [], mesh: null, inv: new THREE.Matrix4(), lock: [false, false] };
+      const cst = { tab: 0, page: 0, msg: '', msgAt: -1e9, sig: '', ver: 0, flash: '', flashAt: -1e9, regions: [], mesh: null, inv: new THREE.Matrix4(), lock: [false, false] };
       {
         const woodT = makeTex(256, 256, function (x, w, h) {
           let sd = 31337; const r = function () { sd = (sd * 1664525 + 1013904223) >>> 0; return sd / 4294967296; };
@@ -16435,13 +16484,196 @@ window.PX_EARLY = (function () {
           const lg2 = glowSprite('chestlantern', 0xffb050, 0.55, 0.9, 'glow'); lg2.position.set(CH.x - 0.98, 1.12, HZ0 + 0.3); root.add(lg2);
         }
       }
+      /* ---- (v273) THE CRAFTING BENCH, far in the back of the cave (the open place the longest walk from the hall, with room round it): an oak bench on a stone platform with an iron-strapped top, four sockets
+         (the Red, Green and Blue Chalice and the God Fragment), an anvil on a stump, a hammer, tongs and ingots, two braziers and a sign that says what is on it. Lay all four on it (let go of them over it): they rise, turn
+         and join, there is a flash, "Wow, you unlocked it....", and the God Pickaxe is in your chest. The four are used up. ---- */
+      const BCOL = [0xff3040, 0x40ff70, 0x4a8aff, 0xffd34a], BNAME = ['RED CHALICE', 'GREEN CHALICE', 'BLUE CHALICE', 'GOD FRAGMENT'], BOFF = [-0.6, -0.2, 0.2, 0.6];
+      const benchCv = cvs(640, 200), benchTex = new THREE.CanvasTexture(benchCv);
+      function benchDraw() {
+        const g = benchCv.getContext('2d'), n = save.bench.reduce(function (a, b) { return a + b; }, 0);
+        g.clearRect(0, 0, 640, 200); g.fillStyle = '#2a1a0a'; roundRect(g, 4, 4, 632, 192, 14); g.fill(); g.strokeStyle = '#e0a030'; g.lineWidth = 4; roundRect(g, 4, 4, 632, 192, 14); g.stroke();
+        g.fillStyle = '#ffd27a'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '700 38px ' + FONT_M; g.fillText('CRAFTING BENCH', 320, 36);
+        for (let k = 0; k < 4; k++) {
+          const cx = 90 + k * 153, on = !!save.bench[k], col = '#' + ('000000' + BCOL[k].toString(16)).slice(-6);
+          g.fillStyle = on ? col : 'rgba(255,255,255,0.12)'; g.beginPath(); g.arc(cx, 92, 17, 0, 6.2832); g.fill(); g.strokeStyle = col; g.lineWidth = 3; g.stroke();
+          g.fillStyle = on ? '#ffffff' : '#c8a060'; g.font = '700 15px ' + FONT_M; g.fillText(BNAME[k], cx, 126, 146);
+          g.fillStyle = on ? '#7dff9a' : '#8a6a3a'; g.font = '400 13px ' + FONT_M; g.fillText(on ? 'ON THE BENCH' : 'EMPTY', cx, 146);
+        }
+        g.fillStyle = save.god ? '#7dff9a' : '#ffd27a'; g.font = '700 16px ' + FONT_M; g.fillText(save.god ? 'THE GOD PICKAXE IS MADE. IT IS IN YOUR CHEST.' : 'LAY ALL 4 ON THE BENCH TO MAKE THE GOD PICKAXE (' + n + ' / 4)', 320, 177, 610);
+        benchTex.needsUpdate = true;
+      }
+      (function benchBuild() {
+        const dist = new Int16Array(N * N).fill(-1), qu = [];
+        for (let j = HALL.j0 - 1; j <= HALL.j1 + 1; j++) for (let i = HALL.i0 - 1; i <= HALL.i1 + 1; i++) if (isOpen(i, j)) { dist[j * N + i] = 0; qu.push(i, j); }
+        for (let h = 0; h < qu.length; h += 2) {
+          const i = qu[h], j = qu[h + 1], d = dist[j * N + i];
+          [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function (q) { const a = i + q[0], b = j + q[1]; if (isOpen(a, b) && dist[b * N + a] < 0) { dist[b * N + a] = d + 1; qu.push(a, b); } });
+        }
+        const cells = []; for (let c = 0; c < N * N; c++) if (dist[c] > 0) cells.push(c);
+        cells.sort(function (a, b) { return dist[b] - dist[a] || a - b; });
+        let best = null;
+        [3.2, 2.6, 2.1, 1.6].forEach(function (need) {
+          for (let n = 0; n < cells.length && !best; n++) {
+            const ci = cells[n] % N, cj = (cells[n] / N) | 0; let bs = 0;
+            for (let dx = -3; dx <= 3; dx += 0.5) for (let dz = -3; dz <= 3; dz += 0.5) {
+              const x = ci2x(ci) + dx, z = cj2z(cj) + dz;
+              if (x < MX + 8 || x > MX + WW - 8 || z < MZ + 8 || z > MZ + WW - 8) continue;
+              const sd = sdfAt(x, z); if (sd < need || sd <= bs) continue;
+              if (ceilAt(x, z) - groundAt(x, z) < 3.4) continue;
+              if (Math.abs(groundAt(x + 1.3, z) - groundAt(x - 1.3, z)) > 0.2 || Math.abs(groundAt(x, z + 1.3) - groundAt(x, z - 1.3)) > 0.2) continue;
+              bs = sd; best = { x: x, z: z };
+            }
+          }
+        });
+        if (!best) return;
+        const BX = best.x, BZ = best.z; let Y0 = -1e9;
+        [[-1.9, -0.9], [1.9, -0.9], [-1.9, 0.9], [1.9, 0.9], [0, 0]].forEach(function (c) { Y0 = Math.max(Y0, groundAt(BX + c[0], BZ + c[1])); });
+        BENCH.x = BX; BENCH.z = BZ; BENCH.y = Y0; BENCH.ok = true;
+        const BS = TK.set(), BR = mkRand(9931), BB = BS.at(BX, BZ), kb = TK.blk, kp = TK.prism, XA = [1, 0, 0], YA = [0, 1, 0], ZA = [0, 0, 1];
+        const tn = function (lo, hi) { return lo + BR() * (hi - lo); };
+        const B = function (x, y, z, hx, hy, hz, mat, tone) { kb(BB, [BX + x, Y0 + y, BZ + z], XA, YA, ZA, hx, hy, hz, { R: BR, mat: mat || 'wood', tone: tone || tn(0.85, 1.1) }); };
+        const P = function (x0, y0, z0, x1, y1, z1, w0, w1, mat, tone, o) { kp(BB, [BX + x0, Y0 + y0, BZ + z0], [BX + x1, Y0 + y1, BZ + z1], w0, w1, 0.012, Object.assign({ R: BR, mat: mat || 'wood', tone: tone || tn(0.9, 1.1), rings: 3 }, o || {})); };
+        B(0, -0.06, 0, 1.95, 0.1, 0.95, 'stone', 0.85); B(0, 0.036, 0, 1.9, 0.004, 0.9, 'stone', 1.05);                                             // the stone platform, with a lighter top
+        for (let k = 0; k < 14; k++) { const sx = (k % 7 - 3) * 0.55 + (BR() - 0.5) * 0.1, sz = k < 7 ? 0.7 : -0.7; B(sx, 0.042, sz, 0.2 + BR() * 0.06, 0.003, 0.17, 'stone', tn(0.78, 1.3)); }   // flagstones
+        // the bench: four hewn legs with iron cuffs, rails, a lower shelf, an apron, six planks for a top, iron straps with rivets, and a stone inlay with four sockets
+        [-1, 1].forEach(function (sx) { [-1, 1].forEach(function (sz) {
+          const lx = sx * 0.84, lz = sz * 0.36; P(lx, 0.04, lz, lx, 0.87, lz, 0.13, 0.125, 'wood', tn(0.95, 1.2), { capB: true });
+          [0.14, 0.72].forEach(function (y) { B(lx, y, lz, 0.075, 0.013, 0.075, 'iron', 1.1); }); B(lx, 0.05, lz, 0.1, 0.012, 0.1, 'iron', 0.95);
+        }); });
+        [-1, 1].forEach(function (s) { B(0, 0.34, s * 0.36, 0.84, 0.035, 0.025); B(s * 0.84, 0.34, 0, 0.025, 0.035, 0.36); B(0, 0.8, s * 0.43, 0.92, 0.06, 0.02, 'wood', 0.8); B(s * 0.93, 0.8, 0, 0.02, 0.06, 0.43, 'wood', 0.8); });
+        B(0, 0.31, 0, 0.82, 0.02, 0.34, 'wood', 0.75);
+        for (let k = 0; k < 9; k++) B(-0.7 + (k % 5) * 0.12, 0.345 + (k > 4 ? 0.04 : 0), -0.12 + (k % 3) * 0.1, 0.035 + BR() * 0.02, 0.025 + BR() * 0.015, 0.035 + BR() * 0.02, 'stone', 0.3 + BR() * 0.15);   // coal on the shelf
+        for (let k = 0; k < 4; k++) B(0.45 + (k % 2) * 0.2, 0.345 + (k > 1 ? 0.04 : 0), 0.08, 0.085, 0.02, 0.04, 'iron', 1.7);                                                                      // ingots
+        for (let k = 0; k < 6; k++) B(0, 0.91, -0.4167 + k * 0.1667, 0.99, 0.04, 0.078, 'wood', tn(0.8, 1.15));
+        [-1, 1].forEach(function (s) { B(s * 0.9, 0.955, 0, 0.04, 0.006, 0.5, 'iron', 1.0); [-0.42, -0.28, -0.14, 0, 0.14, 0.28, 0.42].forEach(function (z) { B(s * 0.9, 0.968, z, 0.011, 0.006, 0.011, 'iron', 1.9); }); });
+        B(0, 0.953, 0, 0.8, 0.006, 0.26, 'stone', 1.3); [-1, 1].forEach(function (s) { B(0, 0.957, s * 0.27, 0.82, 0.006, 0.012, 'iron', 1.5); B(s * 0.81, 0.957, 0, 0.012, 0.006, 0.27, 'iron', 1.5); });
+        for (let k = 0; k < 3; k++) { const x = -0.4 + k * 0.4; B(x, 0.96, 0, 0.012, 0.003, 0.2, 'iron', 1.8); }                                                                                            // lines of rune between the sockets
+        // a hammer, tongs and an ingot on the top
+        P(-0.9, 0.975, 0.37, -0.45, 0.975, 0.41, 0.035, 0.03, 'wood', 1.1); B(-0.42, 1.0, 0.41, 0.07, 0.04, 0.045, 'iron', 1.0); B(-0.42, 0.998, 0.41, 0.045, 0.045, 0.047, 'iron', 1.25);
+        P(0.3, 0.972, -0.34, 0.78, 0.972, -0.4, 0.022, 0.014, 'iron', 1.2); P(0.3, 0.972, -0.37, 0.78, 0.972, -0.43, 0.022, 0.014, 'iron', 1.0); B(0.62, 0.972, 0.37, 0.09, 0.016, 0.04, 'iron', 1.7);
+        // the anvil on its stump, with a horn
+        const AX = 1.45, AZ = 0.1;
+        P(AX, 0.04, AZ, AX, 0.5, AZ, 0.38, 0.36, 'wood', 1.0, { capB: true, capA: true });
+        B(AX, 0.53, AZ, 0.18, 0.03, 0.12, 'iron', 0.9); B(AX, 0.62, AZ, 0.09, 0.07, 0.075, 'iron', 1.0); B(AX, 0.72, AZ, 0.27, 0.04, 0.115, 'iron', 1.2); B(AX, 0.765, AZ, 0.26, 0.005, 0.105, 'iron', 1.9);
+        P(AX + 0.27, 0.73, AZ, AX + 0.5, 0.73, AZ, 0.11, 0.02, 'iron', 1.1, { rings: 4 }); B(AX - 0.31, 0.74, AZ, 0.06, 0.03, 0.08, 'iron', 1.0);
+        // the sign on two posts behind the bench
+        const SZ = -0.78;
+        [-1, 1].forEach(function (s) { P(s * 0.9, 0.04, SZ, s * 0.9, 2.1, SZ, 0.11, 0.1, 'wood', tn(0.9, 1.1), { capB: true }); [0.3, 1.1, 2.0].forEach(function (y) { B(s * 0.9, y, SZ, 0.062, 0.013, 0.062, 'iron', 1.1); }); });
+        B(0, 2.04, SZ, 0.98, 0.04, 0.05, 'wood', 0.95); B(0, 1.72, SZ, 0.86, 0.3, 0.03, 'wood', 0.7);
+        [-0.75, 0.75].forEach(function (x) { [1.88, 1.56].forEach(function (y) { B(x, y, SZ + 0.0, 0.014, 0.014, 0.034, 'iron', 1.8); }); });
+        // two braziers on iron tripods
+        BENCH.fl = [];
+        const fire = function (bx, bz, i) {
+          for (let k = 0; k < 3; k++) { const a = k * 2.0944 + 0.4; P(bx + Math.cos(a) * 0.2, 0.04, bz + Math.sin(a) * 0.2, bx + Math.cos(a) * 0.07, 0.62, bz + Math.sin(a) * 0.07, 0.05, 0.035, 'iron', 1.0); }
+          B(bx, 0.62, bz, 0.095, 0.012, 0.095, 'iron', 1.1);
+          const bowl = new THREE.Mesh(shade(new THREE.CylinderGeometry(0.22, 0.1, 0.15, 12), [0.3, 0.28, 0.27], 0.05), matG); bowl.position.set(BX + bx, Y0 + 0.7, BZ + bz); root.add(bowl);
+          const coal = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.02, 12), noDark(new THREE.MeshBasicMaterial({ color: 0xff6a20 }))); coal.position.set(BX + bx, Y0 + 0.77, BZ + bz); root.add(coal);
+          const cone = function (r, h, col, op, y) { const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, 7), noDark(new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false }))); m.position.set(BX + bx, Y0 + y, BZ + bz); root.add(m); return m; };
+          const o = cone(0.13, 0.46, 0xff8a2a, 0.72, 1.0), inn = cone(0.07, 0.32, 0xffe080, 0.85, 0.95);
+          const sp = glowSprite('benchfire' + i, 0xff9a40, 0.55, 2.6, 'benchfire'); sp.position.set(BX + bx, Y0 + 1.0, BZ + bz); root.add(sp);
+          BENCH.fl.push({ o: o, i: inn, s: sp });
+          box(BX + bx - 0.22, Y0, BZ + bz - 0.22, BX + bx + 0.22, Y0 + 0.78, BZ + bz + 0.22);
+        };
+        fire(-1.55, -0.62, 0); fire(-1.55, 0.62, 1);
+        BS.flush(root);
+        // the sockets (a dark dish with a ring of the colour of the piece that goes in it) and a glow over each
+        for (let k = 0; k < 4; k++) {
+          const x = BX + BOFF[k], y = Y0 + 0.959;
+          const dish = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.13, 0.04, 18), new THREE.MeshBasicMaterial({ color: 0x1c1814 })); dish.position.set(x, y + 0.02, BZ); root.add(dish);
+          const ring = new THREE.Mesh(new THREE.TorusGeometry(0.098, 0.011, 6, 30), noDark(new THREE.MeshBasicMaterial({ color: BCOL[k] }))); ring.rotation.x = Math.PI / 2; ring.position.set(x, y + 0.043, BZ); root.add(ring);
+          const sp = glowSprite('benchslot' + k, BCOL[k], 0.2, 0.7, 'benchslot'); sp.position.set(x, y + 0.2, BZ); root.add(sp);
+          BENCH.sl[k] = { ring: ring, sp: sp };
+        }
+        // the sign: a picture on each side, so it reads the right way round from both
+        [1, -1].forEach(function (f) { const pl = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.5), noDark(new THREE.MeshBasicMaterial({ map: benchTex, transparent: true }))); pl.position.set(BX, Y0 + 1.72, BZ + SZ + f * 0.034); if (f < 0) pl.rotation.y = Math.PI; root.add(pl); });
+        // a faint column of gold light over it, so it can be found in the fog
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.7, 6, 14, 1, true), noDark(new THREE.MeshBasicMaterial({ color: 0xffd060, transparent: true, opacity: 0.07, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }))); col.position.set(BX, Y0 + 3, BZ); root.add(col);
+        const lg = glowSprite('benchmain', 0xffc060, 0.28, 4.5, 'benchmain'); lg.position.set(BX, Y0 + 1.3, BZ); root.add(lg);
+        // solid: the bench, the platform (4 cm), the anvil, the posts
+        box(BX - 1.0, Y0 - 0.3, BZ - 0.52, BX + 1.0, Y0 + 0.95, BZ + 0.52);
+        box(BX - 1.95, Y0 - 0.3, BZ - 0.95, BX + 1.95, Y0 + 0.04, BZ + 0.95);
+        box(BX + AX - 0.3, Y0, BZ + AZ - 0.16, BX + AX + 0.5, Y0 + 0.78, BZ + AZ + 0.16);
+        [-1, 1].forEach(function (s) { box(BX + s * 0.9 - 0.06, Y0, BZ + SZ - 0.06, BX + s * 0.9 + 0.06, Y0 + 2.1, BZ + SZ + 0.06); });
+        listOut(); benchDraw();
+      })();
+      const benchZone = function (p) { return BENCH.ok && Math.abs(p.x - BENCH.x) < 1.0 && Math.abs(p.z - BENCH.z) < 0.55 && p.y > BENCH.y + BENCH.TOP - 0.05 && p.y < BENCH.y + 1.9; };      // over the top of the bench (anything that lands on it too)
+      function benchSync() {                                                                     // the pieces that are on the bench (from the save) stand over their sockets
+        if (!BENCH.ok) return;
+        for (let k = 0; k < 4; k++) {
+          const has = !!save.bench[k], cur = BENCH.placed[k];
+          if (has && !cur) { const m = oreMesh(COL0 + k); m.scale.setScalar(1.55); m.position.set(BENCH.x + BOFF[k], BENCH.y + 1.2, BENCH.z); m.rotation.set(0, 0, 0); root.add(m); BENCH.placed[k] = m; }
+          else if (!has && cur && BENCH.t < 0) { root.remove(cur); BENCH.placed[k] = null; }
+        }
+      }
+      function benchPut(o) {                                                                     // a collectable lands on the bench: it takes its own socket (false: it does not, and lies there)
+        const k = o.t - COL0, pp = o.m.position;
+        if (BENCH.t >= 0) { o.bx = clock + 3; return false; }
+        if (save.god) { o.bx = clock + 4; popup(pp.x, pp.y + 0.4, pp.z, 'YOU HAVE THE GOD PICKAXE ALREADY', '#ffd27a'); return false; }
+        if (save.bench[k]) { o.bx = clock + 4; popup(pp.x, pp.y + 0.4, pp.z, 'ALREADY ON THE BENCH', '#ff9a6a'); return false; }
+        save.bench[k] = 1; persist(); shRm(o); dropOre(o); benchSync(); benchDraw(); cst.ver++;
+        sound(0.5); popup(BENCH.x + BOFF[k], BENCH.y + 1.65, BENCH.z, 'PLACED: ' + BNAME[k], '#ffe08a', true); emit(BENCH.x + BOFF[k], BENCH.y + 1.1, BENCH.z, 14, 3);
+        if (save.bench.every(function (v) { return v; })) benchCraft();
+        return true;
+      }
+      function benchCraft() {                                                                    // all four are on the bench: they rise, turn and join, there is a flash, and the God Pickaxe is in the chest (it is there from now on: leaving in the middle of it loses nothing)
+        if (!BENCH.fx) {
+          const add = function (o) { o.visible = false; root.add(o); return o; };
+          BENCH.fx = {
+            glow: add(glowSprite('benchcraft', 0xffe9a0, 0, 1, 'craftglow')), flash: add(glowSprite('benchflash', 0xffffff, 0, 1, 'craftflash')),
+            ring: add(new THREE.Mesh(new THREE.TorusGeometry(1, 0.035, 6, 48), noDark(new THREE.MeshBasicMaterial({ color: 0xffd860, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })))),
+            pk: add(makePick(4)), done: false
+          };
+          BENCH.fx.ring.rotation.x = Math.PI / 2;
+        }
+        godUnlock(); BENCH.t = 0; BENCH.fx.done = false; BENCH.fx.glow.visible = true; sound(0.6); cst.ver++; hudDirty = true;
+      }
+      function benchReset() {                                                                    // leaving the mines: no scene is left running, and the pieces on the bench are drawn again when you come back
+        BENCH.t = -1; const F = BENCH.fx; if (F) { F.glow.visible = F.flash.visible = F.ring.visible = F.pk.visible = false; }
+        for (let k = 0; k < 4; k++) if (BENCH.placed[k]) { root.remove(BENCH.placed[k]); BENCH.placed[k] = null; }
+      }
+      function benchUpdate(dt) {
+        if (!BENCH.ok) return; const t = clock, bx = BENCH.x, by = BENCH.y, bz = BENCH.z;
+        for (let i = 0; i < BENCH.fl.length; i++) { const f = BENCH.fl[i], w = 0.9 + 0.25 * Math.sin(t * 11 + i * 2.1) + 0.08 * Math.sin(t * 27 + i); f.o.scale.set(1.1 - 0.2 * (w - 0.9), w, 1.1 - 0.2 * (w - 0.9)); f.o.rotation.y += dt * 2; f.i.scale.set(1, 0.85 + 0.3 * Math.sin(t * 15 + i), 1); f.s.material.opacity = 0.5 + 0.1 * Math.sin(t * 9 + i); }
+        for (let k = 0; k < 4; k++) {
+          const S = BENCH.sl[k], m = BENCH.placed[k]; if (S) S.sp.material.opacity = m ? 0.75 : 0.16;
+          if (m && BENCH.t < 0) { m.position.y = by + 1.2 + 0.03 * Math.sin(t * 1.6 + k); m.rotation.y = t * (0.6 + k * 0.1); }
+        }
+        if (BENCH.t < 0) return;
+        BENCH.t += dt; const c = BENCH.t, F = BENCH.fx, cx = bx, cy = by + 1.75, cz = bz;
+        if (c < 1.8) {                                                                           // the four rise and turn into one place
+          const e = (c / 1.8) * (c / 1.8);
+          for (let k = 0; k < 4; k++) { const m = BENCH.placed[k]; if (!m) continue; const a = k * 1.5708 + c * (2 + c * 4), r = 0.55 * (1 - e * 0.95), sx = bx + BOFF[k], sy = by + 1.2; m.position.set(sx + (cx + Math.cos(a) * r - sx) * e, sy + (cy - sy) * e, bz + (cz + Math.sin(a) * r - bz) * e); m.rotation.y += dt * (2 + c * 10); m.scale.setScalar(1.55 + 0.4 * e); }
+          F.glow.material.opacity = 0.6 * e; F.glow.scale.setScalar(1 + 3 * e); F.glow.position.set(cx, cy, cz);
+          if (R() < dt * 20 * (1 + e * 3)) emit(cx + (R() - 0.5) * 0.8, cy + (R() - 0.5) * 0.6, cz + (R() - 0.5) * 0.8, 1, 1.2);
+        } else {
+          if (!F.done) {                                                                         // the flash: the pieces are gone, the God Pickaxe stands there, the sign says it
+            F.done = true; for (let k = 0; k < 4; k++) if (BENCH.placed[k]) { root.remove(BENCH.placed[k]); BENCH.placed[k] = null; }
+            F.pk.visible = true; F.flash.visible = true; F.ring.visible = true; F.pk.scale.setScalar(2.1);
+            banner(cx, by + 2.45, cz, 'Wow, you unlocked it....', 'GOD PICKAXE', 'IT IS IN YOUR CHEST', 7, true);
+            emit(cx, cy, cz, 60, 5.5); sound(1); setTimeout(function () { sound(1); }, 180); setTimeout(function () { sound(0.8); }, 420); setTimeout(function () { sound(0.6); }, 700);
+            popup(cx, by + 1.2, cz, 'GOD PICKAXE UNLOCKED', '#ffe08a', true); cstMsg('+ GOD PICKAXE: IT IS IN YOUR CHEST'); benchDraw(); hudDirty = true;
+          }
+          const u = c - 1.8, fo = Math.max(0, 1 - u / 0.9);
+          F.flash.material.opacity = fo; F.flash.scale.setScalar(7 + u * 7); F.flash.position.set(cx, cy, cz);
+          F.glow.material.opacity = Math.max(0, 0.6 - u * 0.12); F.glow.scale.setScalar(4 + Math.sin(u * 5) * 0.3);
+          F.ring.material.opacity = Math.max(0, 0.9 - u * 0.25); F.ring.scale.setScalar(0.3 + u * 2.4); F.ring.position.set(cx, by + 0.1, cz);
+          const sh = c > 5.4 ? Math.max(0, 1 - (c - 5.4) / 0.6) : 1;
+          F.pk.position.set(cx, cy - 0.2 * 2.1 + Math.sin(u * 2.2) * 0.06, cz); F.pk.rotation.set(0.25, u * 1.7, 0.3); F.pk.scale.setScalar(2.1 * sh);
+          if (c >= 6) { F.glow.visible = F.flash.visible = F.ring.visible = F.pk.visible = false; BENCH.t = -1; benchSync(); benchDraw(); }
+        }
+      }
+      function godCheck() {                                                                      // the God pickaxe can not be lost: if it is not in the chest, on your belt or in the world (it fell out of it, a paw let it go over the edge...), it is back in the chest
+        if (!save.god || godHave()) return;
+        for (let i = 0; i < picks.length; i++) if (picks[i].tier === 4 && !theirs(picks[i]) && picks[i].sim !== false) return;
+        save.chest.it.push({ k: 'p', t: 4 }); persist(); cst.ver++; popup(CH.x, 1.0, CH.z + 0.5, 'GOD PICKAXE: BACK IN THE CHEST', '#ffd27a'); sound(0.3);
+      }
       function chestZone(p) { return p.y > CH.h - 0.2 && p.y < CH.h + 0.9 && Math.abs(p.x - CH.x) < CH.w / 2 + 0.05 && Math.abs(p.z - CH.z) < CH.d / 2 + 0.05; }      // over the open top (anything that lands on it too)
       function cstMsg(t) { cst.msg = t; cst.msgAt = performance.now(); cst.ver++; }
       function chestStored(name) { popup(CH.x, 1.0, CH.z + 0.5, 'STORED: ' + name, '#ffd27a'); sound(0.3); cstMsg('+ STORED: ' + name); }
       function chestPut(kind, it) {                                                              // a thing goes into the chest (false: it did not, the chest is full)
         const c = save.chest;
         if (kind === 'ore') { if (c.ores[it.t] >= ORE_MAX) return false; c.ores[it.t]++; if (it.dark) (c.d || (c.d = zeroOres()))[it.t]++; shRm(it); dropOre(it); chestStored(ORES[it.t].n.toUpperCase()); persist(); cst.ver++; return true; }
-        if (c.it.length >= CHEST_MAX) { it.cx = clock + 3; popup(CH.x, 1.0, CH.z + 0.5, 'CHEST FULL', '#ff7a62'); cstMsg('CHEST FULL'); return false; }
+        if (c.it.length >= CHEST_MAX && !(kind === 'pick' && it.tier === 4)) { it.cx = clock + 3; popup(CH.x, 1.0, CH.z + 0.5, 'CHEST FULL', '#ff7a62'); cstMsg('CHEST FULL'); return false; }
         if (kind === 'pick') { c.it.push({ k: 'p', t: it.tier }); shRm(it); const i = picks.indexOf(it); if (i >= 0) picks.splice(i, 1); if (it.g.parent) it.g.parent.remove(it.g); chestStored(PICKS[it.tier].n + ' PICKAXE'); }
         else if (kind === 'map') { c.it.push({ k: 'm' }); shRm(it); dropMap(it); chestStored('MAP'); }
         else if (kind === 'pot') { c.it.push({ k: 'x', p: it.pk | 0 }); shRm(it); dropMap(it); chestStored(POTS[it.pk | 0].n + ' LUCK POTION'); }
@@ -16474,6 +16706,7 @@ window.PX_EARLY = (function () {
         const c = save.chest; n = Math.min(n, c.ores[t] | 0); if (!(n > 0)) return false;
         const nd = Math.min(n, dkOf(c, t)); c.ores[t] -= n; if (nd) c.d[t] -= nd;                // (the dark ones come out first)
         for (let k = 0; k < n; k++) { const o = spawnOre(t, 0, 0, 0, 0, 0, 0); if (k < nd) markDark(o); chestHop('ore', o); }
+        if (isCol(t)) cstMsg('+ ' + ORES[t].n.toUpperCase() + ': CARRY IT TO THE BENCH');
         persist(); cst.ver++; return true;
       }
       function chestList() {
@@ -16484,7 +16717,7 @@ window.PX_EARLY = (function () {
           else if (it.k === 'x') L.push({ k: 'i', i: i, text: POTS[it.p].n + ' LUCK POTION' });
           else { let n = 0; for (let t = 0; t < it.o.length; t++) n += it.o[t]; L.push({ k: 'i', i: i, text: BAGS[it.t].n + ' BAG   ' + n + ' / ' + BAGS[it.t].cap + ' ORES' }); }
         });
-        for (let t = 0; t < ORES.length; t++) if (c.ores[t] > 0) L.push({ k: 'o', t: t, text: ORES[t].n.toUpperCase() + '   x' + c.ores[t].toLocaleString('en-US') + (dkOf(c, t) ? '  (' + dkOf(c, t) + ' DARK)' : '') });
+        for (let t = 0; t < COL0; t++) if (c.ores[t] > 0) L.push({ k: 'o', t: t, text: ORES[t].n.toUpperCase() + '   x' + c.ores[t].toLocaleString('en-US') + (dkOf(c, t) ? '  (' + dkOf(c, t) + ' DARK)' : '') });
         return L;
       }
       function cstDraw() {
@@ -16498,23 +16731,37 @@ window.PX_EARLY = (function () {
           cst.regions.push({ id: id, x: x0, y: y0, w: bw, h: bh });
         };
         x.fillStyle = '#ffd27a'; x.textAlign = 'left'; x.font = '700 24px ' + FONT_M; x.fillText('CHEST', 16, 24);
+        btn(104, 5, 96, 26, 'ITEMS', 'ctab0', 13); btn(204, 5, 148, 26, 'COLLECTABLES', 'ctab1', 13); x.fillStyle = 'rgba(255,210,122,0.32)'; if (cst.tab) x.fillRect(204, 5, 148, 26); else x.fillRect(104, 5, 96, 26);      // (v273) two tabs
         x.textAlign = 'right'; x.font = '700 15px ' + FONT_M; x.fillStyle = '#e0a030'; x.fillText(save.chest.it.length + ' / ' + CHEST_MAX + ' THINGS', 500, 24);
         x.textAlign = 'left'; x.font = '400 14px ' + FONT_M;
         if (now - cst.msgAt < 2500) { x.fillStyle = cst.msg.charAt(0) === '+' ? '#9dffb8' : '#ff7a62'; x.fillText(cst.msg, 16, 46, 484); } else { x.fillStyle = '#a8742a'; x.fillText('DROP THINGS IN THE TOP. THEY STAY HERE FOR GOOD.', 16, 46, 484); }
-        if (!L.length) { x.fillStyle = '#a8742a'; x.textAlign = 'center'; x.font = '700 16px ' + FONT_M; x.fillText('EMPTY', 256, 130); x.font = '400 14px ' + FONT_M; x.fillText('PICKAXES, BAGS, MAPS AND ORES GO IN THE TOP.', 256, 156, 484); x.fillText('ANYTHING YOU CARRY OUT OF THE MINES IS LOST.', 256, 178, 484); }
+        if (!cst.tab && !L.length) { x.fillStyle = '#a8742a'; x.textAlign = 'center'; x.font = '700 16px ' + FONT_M; x.fillText('EMPTY', 256, 130); x.font = '400 14px ' + FONT_M; x.fillText('PICKAXES, BAGS, MAPS AND ORES GO IN THE TOP.', 256, 156, 484); x.fillText('ANYTHING YOU CARRY OUT OF THE MINES IS LOST.', 256, 178, 484); }
+        if (cst.tab) {                                                                             // (v273) the COLLECTABLES tab: the three chalices and the God Fragment
+          const c = save.chest;
+          for (let r = 0; r < 4; r++) {
+            const t = COL0 + r, n = c.ores[t] | 0, y0 = 60 + r * 41;
+            x.fillStyle = '#1e1308'; x.fillRect(8, y0, 380, 37); x.strokeStyle = save.bench[r] ? '#39d46a' : '#6a4a1a'; x.lineWidth = 1; x.strokeRect(8.5, y0 + 0.5, 379, 36);
+            x.fillStyle = hex(ORES[t].c.map(function (v) { return Math.min(1, 0.45 + v * 0.65); })); x.textAlign = 'left'; x.font = '700 16px ' + FONT_M; x.fillText(ORES[t].n.toUpperCase() + '   x' + n, 16, y0 + 19, 250);
+            x.textAlign = 'right'; x.font = '400 12px ' + FONT_M; x.fillStyle = save.bench[r] ? '#7dff9a' : '#a8742a'; x.fillText(save.bench[r] ? 'ON THE BENCH' : '1 IN ' + inN(ORES[t].o), 380, y0 + 19, 120);
+            if (n > 0) btn(396, y0, 108, 37, 'TAKE', 'c1_' + t, 15);
+          }
+          x.textAlign = 'left'; x.font = '700 14px ' + FONT_M; x.fillStyle = save.god ? '#7dff9a' : '#ffd27a';
+          x.fillText(save.god ? 'GOD PICKAXE: MADE. IT IS IN YOUR CHEST.' : 'ALL 4 ON THE CRAFTING BENCH MAKE THE GOD PICKAXE.', 12, 236, 490);
+          x.font = '400 12px ' + FONT_M; x.fillStyle = '#a8742a'; x.fillText('THE BENCH IS DEEP IN THE MINES, AT THE FAR END OF THE CAVE (SEE THE MAP).', 12, 253, 490);
+        } else
         for (let r = 0; r < per; r++) {
           const e = L[cst.page * per + r]; if (!e) break; const y0 = 60 + r * 41;
           x.fillStyle = '#1e1308'; x.fillRect(8, y0, 380, 37); x.strokeStyle = '#6a4a1a'; x.lineWidth = 1; x.strokeRect(8.5, y0 + 0.5, 379, 36);
           x.fillStyle = '#ffd27a'; x.textAlign = 'left'; x.font = '700 16px ' + FONT_M; x.fillText(e.text, 16, y0 + 19, 366);
           if (e.k === 'i') btn(396, y0, 108, 37, 'TAKE', 'ci' + e.i, 15); else { btn(396, y0, 52, 37, 'x1', 'c1_' + e.t, 15); btn(452, y0, 52, 37, 'x10', 'c10_' + e.t, 15); }
         }
-        btn(8, 268, 120, 32, 'PREV', 'cprev', 14); btn(384, 268, 120, 32, 'NEXT', 'cnext', 14);
-        x.fillStyle = '#e0a030'; x.textAlign = 'center'; x.font = '700 14px ' + FONT_M; x.fillText('PAGE ' + (cst.page + 1) + ' / ' + pages, 256, 285);
+        if (!cst.tab) { btn(8, 268, 120, 32, 'PREV', 'cprev', 14); btn(384, 268, 120, 32, 'NEXT', 'cnext', 14); }
+        x.fillStyle = '#e0a030'; x.textAlign = 'center'; x.font = '700 14px ' + FONT_M; x.fillText(cst.tab ? 'ON THE BENCH: ' + save.bench.reduce(function (a, b) { return a + b; }, 0) + ' / 4' : 'PAGE ' + (cst.page + 1) + ' / ' + pages, 256, 285);
         x.fillStyle = 'rgba(0,0,0,0.18)'; for (let y = 0; y < h; y += 4) x.fillRect(0, y, w, 1);
         cstT.tex.needsUpdate = true;
       }
       function cstPress(id, slot) {
-        if (id === 'cprev') cst.page = Math.max(0, cst.page - 1); else if (id === 'cnext') cst.page++;
+        if (id === 'ctab0' || id === 'ctab1') { cst.tab = +id.charAt(4); cst.page = 0; } else if (id === 'cprev') cst.page = Math.max(0, cst.page - 1); else if (id === 'cnext') cst.page++;
         else if (id.indexOf('c10_') === 0) chestTakeOres(+id.slice(4), 10, slot); else if (id.indexOf('c1_') === 0) chestTakeOres(+id.slice(3), 1, slot);
         else if (id.indexOf('ci') === 0) chestTakeItem(+id.slice(2), slot);
         cst.flash = id; cst.flashAt = performance.now(); cst.ver++;
@@ -16678,6 +16925,7 @@ window.PX_EARLY = (function () {
         if (w && hpos[slot].distanceTo(backPoint(anc)) < STORE_R) { tier = w.tier; tgt = bagOf(w); }
         if (tier < 0) { const c2 = held[1 - slot], h2 = handOf(1 - slot); if (c2 && c2.kind === 'bag' && h2 && hpos[slot].distanceTo(mouthOf(c2.it, h2, tw)) < MOUTH_R) { tier = c2.it.tier; tgt = bagOf(c2.it); } }
         if (tier < 0 || !tgt) return false;
+        if (isCol(o.t)) { if (h) Elevator.buzz(h); popup(hpos[slot].x, hpos[slot].y + 0.3, hpos[slot].z, 'NOT FOR BAGS', '#ff9a6a'); return false; }          // (v273) collectables go in the chest
         if (cntOf(tgt) >= BAGS[tier].cap) { if (h) Elevator.buzz(h); popup(hpos[slot].x, hpos[slot].y + 0.3, hpos[slot].z, 'BAG FULL', '#ff9a6a'); return false; }
         tgt.o[o.t]++; if (o.dark) dkArr(tgt)[o.t]++; persist(); hudDirty = true; shRm(o); dropOre(o);
         if (h) Elevator.buzz(h); sound(0.25); popup(hpos[slot].x, hpos[slot].y + 0.3, hpos[slot].z, '+' + ORES[o.t].n.toUpperCase(), '#ffe9b0');
@@ -17015,12 +17263,12 @@ window.PX_EARLY = (function () {
       }
 
       /* ---- the mining ---- */
-      let voidHit = false;
+      let voidHit = false, godHit = false;
       function hitRock(r, dmg, sp, h) {
         r.hp -= dmg; r.pulse = 0.16;
         emit(r.x, r.y + 0.1, r.z, 3 + ((dmg > 2) ? 3 : 0), 2.2);
-        voidHit = dmg >= VOID_DMG;                                                                    // (v265) was it the Void that hit: the ores of a rock it breaks may come out dark
-        if (voidHit) voidFx(r.x, r.y, r.z);                                                      // (v265) the Void pickaxe: the rock is pulled into a point
+        godHit = dmg >= GOD_DMG; voidHit = !godHit && dmg >= VOID_DMG;                                                                    // (v265) was it the Void that hit: the ores of a rock it breaks may come out dark
+        if (voidHit) voidFx(r.x, r.y, r.z); else if (godHit) voidFx(r.x, r.y, r.z, true);                                                      // (v265) the Void pickaxe: the rock is pulled into a point
         if (h) Elevator.buzz(h); sound(0.45 + Math.min(0.4, sp * 0.06));
         if (r.id && Sh.live) { shQ(['rh', r.id, dmg]); return; }                                   // (a shared rock: the server counts the hit points and says when it breaks)
         if (r.hp <= 0) breakRock(r);
@@ -17033,11 +17281,12 @@ window.PX_EARLY = (function () {
          the ore rising to chest height and turning, embers, a banner and a sting; then it comes down and can be picked up as usual (the ore itself is made at once, so nothing is lost if you leave) ---- */
       const BAN = { s: null, c: null, t: 0, d: 0 };
       function noDark(m) { m.onBeforeCompile = function () { /* the game's darkness and grading are left out of this on purpose */ }; return m; }
-      function banner(x, y, z, l1, l2, l3, secs) {
+      function banner(x, y, z, l1, l2, l3, secs, gold) {
         if (!BAN.s) { BAN.c = cvs(768, 320); BAN.s = spriteOf(BAN.c, 2.6, 1.083); noDark(BAN.s.material); BAN.s.material.depthTest = false; BAN.s.visible = false; root.add(BAN.s); }
         const g = BAN.c.getContext('2d'); g.clearRect(0, 0, 768, 320); g.textAlign = 'center'; g.textBaseline = 'alphabetic';
-        const line = function (txt, y0, px, fill, glow, w) { g.font = 'bold ' + px + 'px Arial'; const mw = g.measureText(txt).width; if (mw > w) g.font = 'bold ' + Math.floor(px * w / mw) + 'px Arial'; g.shadowColor = glow; g.shadowBlur = 26; g.lineWidth = 12; g.strokeStyle = 'rgba(70,0,6,0.95)'; g.strokeText(txt, 384, y0); g.fillStyle = fill; g.fillText(txt, 384, y0); };
-        line(l1, 120, 124, '#fff0e8', '#ff2a1a', 730); line(l2, 208, 62, '#ff5a48', '#ff2a1a', 730); if (l3) line(l3, 276, 38, '#ffd34a', '#ff8a1a', 730);
+        const line = function (txt, y0, px, fill, glow, w) { g.font = 'bold ' + px + 'px Arial'; const mw = g.measureText(txt).width; if (mw > w) g.font = 'bold ' + Math.floor(px * w / mw) + 'px Arial'; g.shadowColor = glow; g.shadowBlur = 26; g.lineWidth = 12; g.strokeStyle = gold ? 'rgba(70,46,0,0.95)' : 'rgba(70,0,6,0.95)'; g.strokeText(txt, 384, y0); g.fillStyle = fill; g.fillText(txt, 384, y0); };
+        if (gold) { line(l1, 120, 124, '#fff6dc', '#ffcc33', 730); line(l2, 208, 62, '#ffd34a', '#ffcc33', 730); if (l3) line(l3, 276, 38, '#fff0b0', '#ffaa22', 730); }
+        else { line(l1, 120, 124, '#fff0e8', '#ff2a1a', 730); line(l2, 208, 62, '#ff5a48', '#ff2a1a', 730); if (l3) line(l3, 276, 38, '#ffd34a', '#ff8a1a', 730); }
         g.shadowBlur = 0; BAN.s.material.map.needsUpdate = true; BAN.s.position.set(x, y, z); BAN.t = 0; BAN.d = secs; BAN.s.visible = true; BAN.s.scale.set(0.01, 0.01, 1);
       }
       function banUpdate(dt) {
@@ -17107,22 +17356,24 @@ window.PX_EARLY = (function () {
       }
       function luckKind() { for (let k = POTS.length - 1; k >= 0; k--) if (save.luckT[k] > 0) return k; return -1; }      // (v271: the strongest potion that has time left is the one that works; the others wait, their time does not run)
       function luckMul(k, t) { const P = POTS[k]; return t < P.zero ? 0 : (t < P.lowN ? P.low : P.high); }
-      function roll(voidRock, noFill) {                                                          // (v272) an ore that a potion makes impossible does not come, but the rock still gives its ore: the hit goes to one of the ores that can come, in proportion to their chances (noFill: the plain rolls, for the tests)
+      function roll(voidRock, noFill, godRock) {                                                          // (v272) an ore that a potion makes impossible does not come, but the rock still gives its ore: the hit goes to one of the ores that can come, in proportion to their chances (noFill: the plain rolls, for the tests)
         const out = [], lk = luckKind(), pr = []; let blocked = 0, wsum = 0;
         for (let t = 0; t < ORES.length; t++) {
-          let k = voidRock ? (t < JUNK_N ? VOID_JUNK : VOID_LUCK) : 1; const m = lk >= 0 ? luckMul(lk, t) : 1;
+          if (isCol(t)) { pr.push(0); if (R() < 1 / ORES[t].o) out.push(t); continue; }                // (v273) a collectable: its own plain chance, whatever potion, Void or God pickaxe is used
+          let k = (voidRock ? (t < JUNK_N ? VOID_JUNK : VOID_LUCK) : 1) * (godRock && ORES[t].protex ? GOD_TOKEN : 1); const m = lk >= 0 ? luckMul(lk, t) : 1;       // (the God pickaxe: 5x for the PROTEX ticket)
           if (m === 0) { pr.push(0); if (R() < k / ORES[t].o) blocked++; continue; }
           const pt = k * m / ORES[t].o; pr.push(pt); wsum += pt; if (R() < pt) out.push(t);
         }
-        while (!noFill && blocked-- > 0 && wsum > 0) { let x = R() * wsum, t = 0; for (; t < pr.length - 1; t++) { x -= pr[t]; if (x < 0) break; } out.push(t); }
+        while (!noFill && blocked-- > 0 && wsum > 0) { let x = R() * wsum, t = 0; for (; t < COL0 - 1; t++) { x -= pr[t]; if (x < 0) break; } out.push(t); }
         return out;
       }      // (v271: a luck potion in you: see POTS, on top of the Void pickaxe)          // every ore rolls on its own: 1 in N (in a rock the Void broke: x0.8 for the first five ores, x1.2 for the rest)
       function popOres(r) {
-        const vd = voidHit, l = roll(vd);
+        const vd = voidHit, gd = godHit, l = roll(vd, false, gd);
         l.forEach(function (t) {
           const a = R() * 6.28, s = 0.5 + R() * 1.1, no = spawnOre(t, r.x + Math.cos(a) * 0.1, r.y + 0.28, r.z + Math.sin(a) * 0.1, Math.cos(a) * s, 2.4 + R() * 1.4, Math.sin(a) * s);
-          if (vd && !ORES[t].protex && R() < DARK_P) { markDark(no); popup(no.m.position.x, r.y + 0.55, no.m.position.z, 'DARKNESS!', '#b070ff'); }
+          if (vd && !ORES[t].protex && !isCol(t) && R() < DARK_P) { markDark(no); popup(no.m.position.x, r.y + 0.55, no.m.position.z, 'DARKNESS!', '#b070ff'); }
           if (ORES[t].protex) { const q = ores[ores.length - 1]; if (q && q.t === t) cutStart(r, q); }
+          if (isCol(t)) { popup(r.x, r.y + 0.8, r.z, ORES[t].n.toUpperCase() + '!', hex(ORES[t].c.map(function (v) { return Math.min(1, 0.4 + v * 0.7); })), true); emit(r.x, r.y + 0.3, r.z, 26, 4); sound(1); setTimeout(function () { sound(0.8); }, 260); }          // (v273) a collectable came out of the rock
           if (ORES[t].god) { popup(r.x, r.y + 0.75, r.z, 'GODLY ORE!!!', '#ffd34a', true); emit(r.x, r.y + 0.3, r.z, 30, 4.2); sound(1); setTimeout(function () { sound(1); }, 220); setTimeout(function () { sound(0.8); }, 480); }          // (the one in 950,000: a big gold sign, a burst of sparks and a few thuds)
         });
         return l.length;
@@ -17245,18 +17496,21 @@ window.PX_EARLY = (function () {
         },
         setCash: function (n) { save.cash = Math.max(0, Math.floor(n)); hudDirty = true; persist(); },
         addCash: function (n) { save.cash = Math.max(0, money(save.cash + Math.floor(n))); hudDirty = true; persist(); },
-        enter: function () { inside = true; clock = 0; pend.length = 0; hudDirty = true; cst.ver++; mapBuild(); if (lostNote) { popup(PAD.x, 1.7, PAD.z + 0.6, lostNote, '#ff7a6a', true); lostNote = ''; } if (giftNote) { popup(PAD.x, 2.0, PAD.z + 0.6, giftNote, '#ffd34a', true); giftNote = ''; } if (save.worn >= 0 && save.bags[save.worn] && !wornBag()) wear(bagItem(save.worn, false)); if (save.mapWorn && !wornMap()) wearMap(mapItem(false)); bandShow(); beltRestore(); luckShown = -1; if (!shStart()) fill(PAD.x, PAD.z, 18, 80); },
+        godSpeed: function () { return inside && ((held[0] && held[0].kind === 'pick' && held[0].it.tier === 4) || (held[1] && held[1].kind === 'pick' && held[1].it.tier === 4)) ? GOD_SPEED : 1; },          // (v273) 1.4x speed with the God pickaxe in a paw
+        BENCH: BENCH, benchPut: benchPut, benchSync: benchSync, benchDraw: benchDraw, benchUpdate: benchUpdate, godUnlock: godUnlock, godRepair: godRepair, godHave: godHave, godCheck: godCheck, COL0: COL0, GOD_SPEED: GOD_SPEED, SHOP_PICKS: SHOP_PICKS,
+        enter: function () { inside = true; clock = 0; pend.length = 0; hudDirty = true; cst.ver++; mapBuild(); if (lostNote) { popup(PAD.x, 1.7, PAD.z + 0.6, lostNote, '#ff7a6a', true); lostNote = ''; } if (giftNote) { popup(PAD.x, 2.0, PAD.z + 0.6, giftNote, '#ffd34a', true); giftNote = ''; } if (save.worn >= 0 && save.bags[save.worn] && !wornBag()) wear(bagItem(save.worn, false)); if (save.mapWorn && !wornMap()) wearMap(mapItem(false)); bandShow(); beltRestore(); luckShown = -1; godRepair(); benchSync(); benchDraw(); if (!shStart()) fill(PAD.x, PAD.z, 18, 80); },
         leave: function () {
           cutEnd(); shLeave(); inside = false; beltClear(); bandShow();
           { for (let i = 0; i < mapsW.length; i++) { const k = mapsW[i]; if (k.sub === 'pot' && !k.rack && !k.bt && k.held < 0 && k.sim !== false) save.potN[k.pk | 0] = Math.min(POT_MAX, save.potN[k.pk | 0] + 1); }      // (v271: a potion is not lost, it goes back on the wall paid for)
             for (let s3 = 0; s3 < 2; s3++) if (held[s3] && held[s3].it.sub === 'pot') save.potN[held[s3].it.pk | 0] = Math.min(POT_MAX, save.potN[held[s3].it.pk | 0] + 1);
           const lost = { p: 0, b: 0, m: 0, o: 0 };                                               // (v237: what you hold or have dropped is lost when you leave, and so is a bag that is not on your back: only the chest keeps things)
-            for (let i = 0; i < picks.length; i++) if (!picks[i].rack && picks[i].sim !== false) lost.p++;
+            for (let i = 0; i < picks.length; i++) if (!picks[i].rack && picks[i].sim !== false && picks[i].tier !== 4) lost.p++;          // (v273: the God pickaxe is never lost)
             for (let i = 0; i < mapsW.length; i++) if (!mapsW[i].rack && !mapsW[i].worn && !mapsW[i].sub && mapsW[i].sim !== false) lost.m++;
-            for (let i = 0; i < ores.length; i++) if (ores[i].sim !== false && !ores[i].bt) lost.o++;
+            for (let i = 0; i < ores.length; i++) { const o2 = ores[i]; if (isCol(o2.t) && !o2.bt && o2.sim !== false && !theirs(o2)) { save.chest.ores[o2.t] = Math.min(ORE_MAX, save.chest.ores[o2.t] + 1); o2.kept = true; } }          // (v273) a collectable is never lost: it goes back into the chest
+            for (let i = 0; i < ores.length; i++) if (ores[i].sim !== false && !ores[i].bt && !ores[i].kept) lost.o++;
             for (let i = 0; i < BAGS.length; i++) if (save.bags[i] && save.worn !== i) { lost.b++; lost.o += bagN(i); save.bags[i] = null; }
             lostNote = (lost.p + lost.b + lost.m + lost.o) ? 'LOST: ' + [lost.p ? lost.p + ' PICKAXE' + (lost.p > 1 ? 'S' : '') : '', lost.b ? lost.b + ' BAG' + (lost.b > 1 ? 'S' : '') : '', lost.m ? lost.m + ' MAP' + (lost.m > 1 ? 'S' : '') : '', lost.o ? lost.o + ' ORE' + (lost.o > 1 ? 'S' : '') : ''].filter(Boolean).join(', ') : ''; }
-          persist(); for (let s = 0; s < 2; s++) if (held[s]) { const c = held[s]; held[s] = null; if (c.kind === 'ore') dropOre(c.it); else if (c.kind === 'bag') dropBag(c.it); else if (c.kind === 'map') dropMap(c.it); else { const k = picks.indexOf(c.it); if (k >= 0) picks.splice(k, 1); if (c.it.g.parent) c.it.g.parent.remove(c.it.g); } }
+          godRepair(); benchReset(); persist(); for (let s = 0; s < 2; s++) if (held[s]) { const c = held[s]; held[s] = null; if (c.kind === 'ore') dropOre(c.it); else if (c.kind === 'bag') dropBag(c.it); else if (c.kind === 'map') dropMap(c.it); else { const k = picks.indexOf(c.it); if (k >= 0) picks.splice(k, 1); if (c.it.g.parent) c.it.g.parent.remove(c.it.g); } }
           for (let i = rocks.length - 1; i >= 0; i--) dropRock(rocks[i]); pend.length = 0;
           for (let i = ores.length - 1; i >= 0; i--) dropOre(ores[i]);
           for (let i = picks.length - 1; i >= 0; i--) if (!picks[i].rack) { root.remove(picks[i].g); picks.splice(i, 1); }
@@ -17276,7 +17530,7 @@ window.PX_EARLY = (function () {
         hud: hudM, popOres: popOres, roll: roll, newRock: newRock, hit: hitRock, tipOf: function (slot) { return tipP[slot][2]; }, dropRock: dropRock, relocate: function () { relocT = 0; },
         update: function (t, dt) {
           if (!inside) return;
-          clock += dt; if (hudDirty) hudDraw(); shUpdate(dt); cutUpdate(dt); voidFxUpdate(dt); animItems(clock); darkFxUpdate(dt);
+          clock += dt; if (hudDirty) hudDraw(); shUpdate(dt); cutUpdate(dt); voidFxUpdate(dt); animItems(clock); darkFxUpdate(dt); benchUpdate(dt); godT -= dt; if (godT <= 0) { godT = 2; godCheck(); }
           // rocks that were mined come back 10 to 20 s later, near where you are
           if (pend.length) for (let i = pend.length - 1; i >= 0; i--) if (pend[i] <= clock && rocks.length < ROCKS) {
             const s = evenSpot() || rockSpot(rig.position.x, rig.position.z, 14, 70) || rockSpot(PAD.x, PAD.z, 18, 90); if (s) { shRockPut(newRock(s.x, s.z)); pend.splice(i, 1); } else pend[i] = clock + 3;
@@ -17308,9 +17562,10 @@ window.PX_EARLY = (function () {
             o.age += dt;
             if (!o.rest) { const g = fall(o.m, o.v, oreR[o.t], dt) | oreApart(o); o.m.rotation.x += o.v.z * dt * 3; o.m.rotation.z -= o.v.x * dt * 3; if (g && o.v.lengthSq() < 0.05) { o.still += dt; if (o.still > 0.35) { o.rest = true; o.v.set(0, 0, 0); } } else o.still = 0; }
             const pp = o.m.position;
-            if (shredZone(pp)) { shredFeed(o); continue; }                                          // in the hopper: sold
+            if (shredZone(pp)) { if (isCol(o.t)) { if (!(o.cx > clock)) { o.cx = clock + 2; popup(pp.x, 1.5, pp.z, 'NOT FOR SALE', '#ff9a6a'); } const ux = pp.x - SH.x, uz = pp.z - SH.z, ul = Math.hypot(ux, uz) || 1; o.v.set(ux / ul * 2.4, 3.2, uz / ul * 2.4); o.m.position.y = 1.3; o.rest = false; } else { shredFeed(o); continue; } }          // in the hopper: sold (a collectable is thrown back out)
             if (chestZone(pp) && chestPut('ore', o)) continue;                                      // over the chest: stored
-            if (o.age > 400) { shRm(o); dropOre(o); }
+            if (isCol(o.t) && !(o.bx > clock) && benchZone(pp) && benchPut(o)) continue;            // (v273) over the crafting bench: laid on it
+            if (o.age > 400) { if (isCol(o.t) && !theirs(o) && save.chest.ores[o.t] < ORE_MAX) { save.chest.ores[o.t]++; persist(); cst.ver++; } shRm(o); dropOre(o); }          // (a collectable left lying goes to the chest, not nowhere)
           }
           for (let i = mapsW.length - 1; i >= 0; i--) {                                              // loose maps fall and lie flat (the paper up), and go back to nothing after four minutes
             const k = mapsW[i]; if (k.held >= 0 || k.rack || k.worn || k.bt || k.sim === false) continue;
@@ -17451,6 +17706,7 @@ window.PX_EARLY = (function () {
       },
       vrStep: function (dt) { if (inM) Dig.vrStep(dt); },
       dig: Dig,
+      godSpeed: function () { return Dig.godSpeed(); },                                                // (v273) the main loop asks: 1.4 with the God pickaxe in a paw
       reset: function () {
         if (inM) restore();
         inM = false; tp = false; fade.a = 0; fade.dir = 0; fade.cb = null; fadeM.visible = false; root.visible = false;
@@ -22129,6 +22385,7 @@ function makeVote(env) {
       if (disp.length() > 0.5 * curSpeed()) disp.setLength(0.5 * curSpeed());
       if (rageT > 0 && isShy()) disp.y *= SHY.base / SHY.spd;                                              // a speed boost is for running: the up-and-down part of each push stays at the strength it has without the boost, so the body does not hop
       else if (abilityT > 0 && !Survivors.isCat()) disp.y *= CHARACTER.speed / CHARACTER.ability.speed;   // (the sprint the same way)
+      { const gm = godM(); if (gm > 1) disp.y /= gm; }                                                  // (v273: the God pickaxe is for running too: the up-and-down part of a push stays as it was)
       rig.position.add(disp);
       velEst.copy(disp).multiplyScalar(1 / dt);
       const maxSp = 9 * curSpeed();
@@ -22453,7 +22710,7 @@ function makeVote(env) {
         SenFly.velocity(flyV, dt, sd, fw, ((K.Space || L.Space) ? 1 : 0) - ((K.ShiftLeft || K.ShiftRight) ? 1 : 0), -sy, -cy);
         wv.x = flyV.x; wv.z = flyV.z; vy = flyV.y; ext.set(0, 0, 0);
       }
-      const top = (SenDark.locks() ? 0 : 1) * WALK * (abilityT > 0 && !Survivors.isCat() ? SPRINT_MUL : 1) * spdM() * (1 + (k - 1) * 0.4) * Rip.moveMul();   // the sprint ability is a big boost; the monster is a little quicker
+      const top = (SenDark.locks() ? 0 : 1) * WALK * (abilityT > 0 && !Survivors.isCat() ? SPRINT_MUL : 1) * spdM() * godM() * (1 + (k - 1) * 0.4) * Rip.moveMul();   // the sprint ability is a big boost; the monster is a little quicker
       if (!fly && (grounded || wl > 0.01)) {
         const a = Math.min(1, (grounded ? 12 : 3) * dt);
         wv.x += (wx * top - wv.x) * a; wv.z += (wz * top - wv.z) * a;
