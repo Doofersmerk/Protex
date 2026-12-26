@@ -14642,16 +14642,23 @@ window.PX_EARLY = (function () {
       function cleanBelt(r) {                                                                    // a thing on the belt, as it is saved: { k: 'p', t } a pickaxe, { k: 'o', t, m, d } an ore, { k: 'm' } the map, { k: 'x' } a potion
         if (!r || typeof r !== 'object') return null;
         if (r.k === 'p' && r.t >= 0 && r.t < PICKS.length) return { k: 'p', t: r.t | 0 };
-        if (r.k === 'o' && r.t >= 0 && r.t < ORES.length) return { k: 'o', t: r.t | 0, m: (r.m > 1 && r.m < 2) ? +r.m : 0, d: r.d ? 1 : 0 };
+        if (r.k === 'o' && r.t >= 0 && r.t < ORES.length) return { k: 'o', t: r.t | 0, m: (r.m > 1 && r.m < 2) ? +r.m : 0, d: ((r.d | 0) >= 1 && (r.d | 0) <= 3) ? r.d | 0 : 0 };
         if (r.k === 'm') return { k: 'm' }; if (r.k === 'x') return { k: 'x', p: (r.p | 0) >= 0 && (r.p | 0) < POTS.length ? r.p | 0 : 0 };
         return null;
       }
-      const DARK_P = 0.25, DARK_X = 1.12, VOID_DMG = 45, VOID_LUCK = 1.2, VOID_JUNK = 0.8, JUNK_N = 5;      // (the Void pickaxe, in a rock it breaks: the first five ores (stone, coal, copper, aluminum, iron) come 20% less often, all the others 20% more often: 1.2x luck)
-      const unitWorth = function (t, mult, dark) { return money(ORES[t].p * (mult || 1) * (dark ? DARK_X : 1)); };                // (to the cent: what one ore sells for, and what the bag's label adds up)
+      const DARK_P = 0.25, DARK_X = 1.12, GM_P = 0.30, GM_X = 1.7, CM_P = 0.03, CM_X = 3.7, VOID_DMG = 45, VOID_LUCK = 1.2, VOID_JUNK = 0.8, JUNK_N = 5;      // (the Void pickaxe, in a rock it breaks: the first five ores (stone, coal, copper, aluminum, iron) come 20% less often, all the others 20% more often: 1.2x luck)
+      const MUTX = [1, DARK_X, GM_X, CM_X], MUTN = ['', 'DARK', 'GOD', 'CURSED'], MKEY = ['', 'd', 'g', 'u'], MUTC = ['#ffe08a', '#d2a6ff', '#ffe27a', '#ff8a7a'], MUTP = ['', '', '+70%', '+270%'];       // (v274) a mutation is 0 none, 1 DARK (+12%, the Void pickaxe), 2 GOD (x1.7, 30% from the God pickaxe), 3 CURSED (x3.7, 3% from the God pickaxe); a bag and the chest keep how many of each kind are mutated in b.d, b.g, b.u
+      const unitWorth = function (t, mult, mut) { return money(ORES[t].p * (mult || 1) * (MUTX[mut | 0] || 1)); };                // (to the cent: what one ore sells for, and what the bag's label adds up; mut: 0..3, or true for DARK)
       const cleanDark = function (d, o) { const r = []; for (let t = 0; t < ORES.length; t++) r.push(Math.max(0, Math.min(o[t] | 0, Math.floor(+(d && d[t]) || 0)))); return r; };
-      const dkOf = function (b, t) { return (b && b.d && b.d[t]) | 0; };
-      const dkArr = function (b) { return b.d || (b.d = ORES.map(function () { return 0; })); };
-      let save = { god: false, bench: [0, 0, 0, 0], band: false, bandTix: false, belt: [null, null], potN: [0, 0, 0], luckT: [0, 0, 0], mapWorn: false, cash: 100, picks: PICKS.map(function () { return false; }), bags: BAGS.map(function () { return null; }), worn: -1, map: false, bagTix: BAGS.map(function () { return false; }), chest: { it: [], ores: zeroOres(), d: zeroOres() }, gifts: [], v: 2 };
+      const dkOf = function (b, t) { return mcOf(b, t, 1); };
+      const mcOf = function (b, t, k) { const a = b && b[MKEY[k]]; return (a && a[t]) | 0; };
+      const cleanMuts = function (s2, o) { const r = { d: [], g: [], u: [] }; for (let t = 0; t < ORES.length; t++) { const n = o[t] | 0, d = Math.max(0, Math.min(n, Math.floor(+(s2 && s2.d && s2.d[t]) || 0))), g = Math.max(0, Math.min(n - d, Math.floor(+(s2 && s2.g && s2.g[t]) || 0))), u = Math.max(0, Math.min(n - d - g, Math.floor(+(s2 && s2.u && s2.u[t]) || 0))); r.d.push(d); r.g.push(g); r.u.push(u); } return r; };      // (the three kinds together are never more than the ores of that kind)
+      const withMuts = function (o, s2) { const m = cleanMuts(s2, o); return { o: o, d: m.d, g: m.g, u: m.u }; };
+      const mArr = function (b, k) { return b[MKEY[k]] || (b[MKEY[k]] = ORES.map(function () { return 0; })); };
+      const pickMut = function (b, t) { const n = b.o[t], d = mcOf(b, t, 1), g = mcOf(b, t, 2), u = mcOf(b, t, 3), x = R() * n; return x < u ? 3 : (x < u + g ? 2 : (x < u + g + d ? 1 : 0)); };      // which kind of this ore comes out of a bag: by the share each kind makes up of them
+      const mutTxt = function (b, t) { const q = []; for (let k = 3; k >= 1; k--) { const n = mcOf(b, t, k); if (n) q.push(n + ' ' + MUTN[k]); } return q.length ? '  (' + q.join(', ') + ')' : ''; };
+      const dkArr = function (b) { return mArr(b, 1); };
+      let save = { god: false, bench: [0, 0, 0, 0], band: false, bandTix: false, belt: [null, null], potN: [0, 0, 0], luckT: [0, 0, 0], mapWorn: false, cash: 100, picks: PICKS.map(function () { return false; }), bags: BAGS.map(function () { return null; }), worn: -1, map: false, bagTix: BAGS.map(function () { return false; }), chest: { it: [], ores: zeroOres(), d: zeroOres(), g: zeroOres(), u: zeroOres() }, gifts: [], v: 2 };
       try {
         const j = JSON.parse(localStorage.getItem(KEY) || 'null');
         if (j && typeof j.cash === 'number' && isFinite(j.cash)) {
@@ -14659,7 +14666,7 @@ window.PX_EARLY = (function () {
           save.band = j.band === true; save.bandTix = j.bandTix === true && !save.band; { const pn = Array.isArray(j.potN) ? j.potN : [j.pots, 0, 0], lt = Array.isArray(j.luckT) ? j.luckT : [j.luck, 0, 0]; save.potN = [0, 1, 2].map(function (i) { return Math.max(0, Math.min(POT_MAX, pn[i] | 0)); }); save.luckT = [0, 1, 2].map(function (i) { return Math.max(0, Math.min(LUCK_MAX, +lt[i] || 0)); }); }
           save.belt = [cleanBelt(j.belt && j.belt[0]), cleanBelt(j.belt && j.belt[1])];
           const picks = PICKS.map(function (_, i) { return Array.isArray(j.picks) && !!j.picks[i]; }), map = j.map === true, bags = BAGS.map(function () { return null; });
-          if (Array.isArray(j.bags)) for (let i = 0; i < BAGS.length; i++) { const b = j.bags[i]; if (b && Array.isArray(b.o)) { const oo = cleanOres(b.o, BAGS[i].cap); bags[i] = { o: oo, d: cleanDark(b.d, oo) }; } }
+          if (Array.isArray(j.bags)) for (let i = 0; i < BAGS.length; i++) { const b = j.bags[i]; if (b && Array.isArray(b.o)) { const oo = cleanOres(b.o, BAGS[i].cap); bags[i] = withMuts(oo, b); } }
           if (j.v !== 2) {                                                                       // an old save: what it owned is in the chest now
             for (let i = 0; i < PICKS.length; i++) if (picks[i]) save.chest.it.push({ k: 'p', t: i });
             if (map) save.chest.it.push({ k: 'm' });
@@ -14674,9 +14681,9 @@ window.PX_EARLY = (function () {
               if (c.k === 'p' && c.t >= 0 && c.t < PICKS.length) save.chest.it.push({ k: 'p', t: c.t | 0 });
               else if (c.k === 'm') save.chest.it.push({ k: 'm' });
               else if (c.k === 'x') save.chest.it.push({ k: 'x', p: (c.p | 0) >= 0 && (c.p | 0) < POTS.length ? c.p | 0 : 0 });
-              else if (c.k === 'b' && c.t >= 0 && c.t < BAGS.length) { const oo = cleanOres(c.o, BAGS[c.t | 0].cap); save.chest.it.push({ k: 'b', t: c.t | 0, o: oo, d: cleanDark(c.d, oo) }); }
+              else if (c.k === 'b' && c.t >= 0 && c.t < BAGS.length) { const oo = cleanOres(c.o, BAGS[c.t | 0].cap); { const w = withMuts(oo, c); save.chest.it.push({ k: 'b', t: c.t | 0, o: w.o, d: w.d, g: w.g, u: w.u }); } }
             });
-            if (j.chest && j.chest.ores) { save.chest.ores = cleanOres(j.chest.ores, 0); save.chest.d = cleanDark(j.chest.d, save.chest.ores); }
+            if (j.chest && j.chest.ores) { save.chest.ores = cleanOres(j.chest.ores, 0); { const w = withMuts(save.chest.ores, j.chest); save.chest.d = w.d; save.chest.g = w.g; save.chest.u = w.u; } }
             if (Array.isArray(j.gifts)) save.gifts = j.gifts.filter(function (g) { return typeof g === 'string' && g.length < 40; }).slice(-20);
           }
           if (j.v !== 2) { if (Array.isArray(j.gifts)) save.gifts = j.gifts.filter(function (g) { return typeof g === 'string' && g.length < 40; }).slice(-20); try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e2) { /* optional */ } }
@@ -14693,7 +14700,7 @@ window.PX_EARLY = (function () {
       function saveSoon() { saveT = 0.5; }
       const bagN = function (i) { const b = save.bags[i]; let n = 0; if (b) for (let t = 0; t < b.o.length; t++) n += b.o[t]; return n; };      // how many ores are in bag i
       const bagOf = function (it) { return it.fo || save.bags[it.tier] || null; };                 // what is in this bag: a bag from somebody else carries its ores (it.fo); your own are in your save
-      const cntOf = function (b) { let n = 0; if (b) for (let t = 0; t < b.o.length; t++) n += b.o[t]; return n; }, valOf = function (b, tier) { let v = 0; if (b) for (let t = 0; t < b.o.length; t++) { const n = b.o[t], d = Math.min(n, dkOf(b, t)); v += (n - d) * unitWorth(t, bagMult(tier), false) + d * unitWorth(t, bagMult(tier), true); } return money(v); };
+      const cntOf = function (b) { let n = 0; if (b) for (let t = 0; t < b.o.length; t++) n += b.o[t]; return n; }, valOf = function (b, tier) { let v = 0; if (b) for (let t = 0; t < b.o.length; t++) { const n = b.o[t], m = bagMult(tier), d = Math.min(n, mcOf(b, t, 1)), g = Math.min(n - d, mcOf(b, t, 2)), u = Math.min(n - d - g, mcOf(b, t, 3)); v += (n - d - g - u) * unitWorth(t, m, 0) + d * unitWorth(t, m, 1) + g * unitWorth(t, m, 2) + u * unitWorth(t, m, 3); } return money(v); };
       const bagV = function (i) { return valOf(save.bags[i], i); };    // what they sell for
 
       /* ---- little pictures made in code ---- */
@@ -14713,8 +14720,8 @@ window.PX_EARLY = (function () {
       const hex = function (c) { return 'rgb(' + Math.round(c[0] * 255) + ',' + Math.round(c[1] * 255) + ',' + Math.round(c[2] * 255) + ')'; };
       const oreLabelsX = {};
       const oreLabelX = function (it) {                                                          // the label of an ore with a bonus: what it sells for now, and why
-        const key = (it.mult || 1) + '/' + (it.dark ? 1 : 0) + '/' + it.t;
-        if (!oreLabelsX[key]) { const why = (it.dark ? 'DARK +12%' : '') + (it.dark && it.mult > 1 ? '  ' : '') + (it.mult > 1 ? 'SUN +7%' : ''); oreLabelsX[key] = labelCanvas((it.dark ? 'DARK ' : '') + ORES[it.t].n.toUpperCase(), '$' + fm(unitWorth(it.t, it.mult, it.dark)) + '  \u00B7  ' + why, it.dark ? '#d2a6ff' : '#ffe08a'); }
+        const mkd = (it.mut | 0) || (it.dark ? 1 : 0), key = (it.mult || 1) + '/' + mkd + '/' + it.t;
+        if (!oreLabelsX[key]) { const mk = mkd, why = (mk ? MUTN[mk] + ' ' + (MUTP[mk] || '+12%') : '') + (mk && it.mult > 1 ? '  ' : '') + (it.mult > 1 ? 'SUN +7%' : ''); oreLabelsX[key] = labelCanvas((mk ? MUTN[mk] + ' ' : '') + ORES[it.t].n.toUpperCase(), '$' + fm(unitWorth(it.t, it.mult, mk)) + '  \u00B7  ' + why, MUTC[mk] || '#ffe08a'); }
         return oreLabelsX[key];
       };
       const oreLabels = ORES.map(function (o) { return labelCanvas(o.n.toUpperCase(), (o.col ? 'COLLECTABLE' : '$' + inN(o.p)) + '  \u00B7  1 in ' + inN(o.o), hex(o.c.map(function (v) { return Math.min(1, 0.45 + v * 0.7); }))); });
@@ -15155,12 +15162,17 @@ window.PX_EARLY = (function () {
       const dkShell = {};
       const dkHash = function (a, b) { const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return v - Math.floor(v); };
       const dkQ = new THREE.Quaternion(), dkQ2 = new THREE.Quaternion(), dkUp = new THREE.Vector3(0, 1, 0), dkV = new THREE.Vector3();
-      function markDark(o) {                                                                     // (v266) a darkness mutation, in the style of this kind of ore
-        if (!o || o.dark || ORES[o.t].protex || !DFX[o.t]) return; o.dark = true;
-        const sp = DFX[o.t], r = oreR[o.t];
-        if (!dkShell[o.t]) { dkShell[o.t] = new THREE.MeshBasicMaterial({ color: sp.sh, transparent: true, opacity: 0.68, depthWrite: false }); dkShell[o.t].onBeforeCompile = function () { /* the game's darkness is left out: it is dark enough */ }; }
-        const sh = new THREE.Mesh(oreGeo[o.t], dkShell[o.t]); sh.scale.setScalar(1.16); sh.userData.look = 0; sh.name = 'darkshell'; o.m.add(sh);
-        const gl = glowSprite('darkOre' + o.t, sp.gl, 0.55, r * 6.5, 'darkglow'); o.m.add(gl);
+      /* (v274) the two mutations of the God pickaxe look the same on every ore (the ore's own shape, wrapped): GOD is a golden skin with a halo and stars orbiting, CURSED a blood-black skin with flames, drips, rings and ember sparks */
+      const MSPEC = [null, null,
+        { sh: 0xffd25a, add: true, shO: 0.34, sc: 1.2, gl: 0xffe27a, glO: 0.8, glS: 8, ac: 0xfff4c0, dk: 0xffc23a, p: [['halo', 1, 1.0, 1.25], ['orbit', 6, 1.2, 0.85], ['sparks', 9, 1.9, 0.75], ['spikes', 6, 0.6, 0.95]] },
+        { sh: 0x2a0408, add: false, shO: 0.8, sc: 1.2, gl: 0xff2a1a, glO: 0.75, glS: 7.5, ac: 0xff5a2a, dk: 0x16030a, p: [['flame', 6, 1.0, 1.25], ['drip', 5, 0.9, 0.95], ['ring', 2, 1.3, 1.15], ['sparks', 9, 1.8, 0.75], ['wisps', 5, 0.7, 1.2]] }];
+      function markDark(o) { markMut(o, 1); }
+      function markMut(o, k) {                                                                   // (v266, v274) a mutation, 1 darkness (in the style of this kind of ore), 2 god, 3 cursed
+        if (!o || o.mut || ORES[o.t].protex || ORES[o.t].col || !DFX[o.t]) return; k = k | 0; if (k < 1 || k > 3) return; o.mut = k; o.dark = k === 1;
+        const sp = k === 1 ? DFX[o.t] : MSPEC[k], r = oreR[o.t], sk = k * 100 + o.t;
+        if (!dkShell[sk]) { dkShell[sk] = new THREE.MeshBasicMaterial(sp.add ? { color: sp.sh, transparent: true, opacity: sp.shO, blending: THREE.AdditiveBlending, depthWrite: false } : { color: sp.sh, transparent: true, opacity: k === 1 ? 0.68 : sp.shO, depthWrite: false }); dkShell[sk].onBeforeCompile = function () { /* the game's darkness is left out: it is dark enough */ }; }
+        const sh = new THREE.Mesh(oreGeo[o.t], dkShell[sk]); sh.scale.setScalar(k === 1 ? 1.16 : sp.sc); sh.userData.look = 0; sh.name = 'darkshell'; o.m.add(sh);
+        const gl = glowSprite(k === 1 ? 'darkOre' + o.t : 'mutOre' + k + '_' + o.t, sp.gl, k === 1 ? 0.55 : sp.glO, r * (k === 1 ? 6.5 : sp.glS), 'darkglow'); o.m.add(gl);
         const g = new THREE.Group(); g.name = 'darkfx'; o.m.add(g); const items = [];
         const add = function (geo, mat, kind, i, n, spd, sz) { const m = new THREE.Mesh(geo, mat); m.userData.look = 0; g.add(m); items.push({ m: m, k: kind, i: i, n: n, sp: spd, sz: sz, ph: dkHash(o.t * 7 + i, n + 1) }); return m; };
         sp.p.forEach(function (q) {
@@ -16136,8 +16148,8 @@ window.PX_EARLY = (function () {
       }
       const shredZone = function (p) { const lx = p.x - SH.x, lz = p.z - SH.z; return p.y < 1.25 && p.y > 0.8 && lx > -0.9 && lx < 0.9 && lz > -0.62 && lz < 0.62; };      // inside the funnel, or between its slanted walls and the frame (the whole of the hopper's rim: anything let go there is sold)
       function shredFeed(o) {                                                                    // an ore goes into the hopper: it is paid for now, and slides down to the cutters
-        const pp = o.m.position, P = unitWorth(o.t, o.mult, o.dark); shRm(o);
-        save.cash = money(save.cash + P); hudDirty = true; persist(); popup(pp.x, 1.4, pp.z, '+$' + fm(P), o.dark ? '#c98bff' : (o.mult ? '#ffd860' : '#6df08a')); sound(0.35);
+        const pp = o.m.position, P = unitWorth(o.t, o.mult, o.mut); shRm(o);
+        save.cash = money(save.cash + P); hudDirty = true; persist(); popup(pp.x, 1.4, pp.z, '+$' + fm(P), o.mut === 3 ? '#ff7a6a' : (o.mut === 2 ? '#ffe27a' : (o.mut ? '#c98bff' : (o.mult ? '#ffd860' : '#6df08a')))); sound(0.35);
         if (ORES[o.t].protex) pxSold(pp);
         o.sh = 0; o.s0 = pp.clone(); o.rest = true; o.v.set(0, 0, 0); SH.t = Math.max(SH.t, 1.5); SH.n++;
       }
@@ -16672,16 +16684,16 @@ window.PX_EARLY = (function () {
       function chestStored(name) { popup(CH.x, 1.0, CH.z + 0.5, 'STORED: ' + name, '#ffd27a'); sound(0.3); cstMsg('+ STORED: ' + name); }
       function chestPut(kind, it) {                                                              // a thing goes into the chest (false: it did not, the chest is full)
         const c = save.chest;
-        if (kind === 'ore') { if (c.ores[it.t] >= ORE_MAX) return false; c.ores[it.t]++; if (it.dark) (c.d || (c.d = zeroOres()))[it.t]++; shRm(it); dropOre(it); chestStored(ORES[it.t].n.toUpperCase()); persist(); cst.ver++; return true; }
+        if (kind === 'ore') { if (c.ores[it.t] >= ORE_MAX) return false; c.ores[it.t]++; if (it.mut) mArr(c, it.mut)[it.t]++; shRm(it); dropOre(it); chestStored(ORES[it.t].n.toUpperCase()); persist(); cst.ver++; return true; }
         if (c.it.length >= CHEST_MAX && !(kind === 'pick' && it.tier === 4)) { it.cx = clock + 3; popup(CH.x, 1.0, CH.z + 0.5, 'CHEST FULL', '#ff7a62'); cstMsg('CHEST FULL'); return false; }
         if (kind === 'pick') { c.it.push({ k: 'p', t: it.tier }); shRm(it); const i = picks.indexOf(it); if (i >= 0) picks.splice(i, 1); if (it.g.parent) it.g.parent.remove(it.g); chestStored(PICKS[it.tier].n + ' PICKAXE'); }
         else if (kind === 'map') { c.it.push({ k: 'm' }); shRm(it); dropMap(it); chestStored('MAP'); }
         else if (kind === 'pot') { c.it.push({ k: 'x', p: it.pk | 0 }); shRm(it); dropMap(it); chestStored(POTS[it.pk | 0].n + ' LUCK POTION'); }
         else {
-          const t = it.tier; let o, d;
-          if (it.fo) { o = cleanOres(it.fo.o, BAGS[t].cap); d = cleanDark(it.fo.d, o); }
-          else { const r = save.bags[t]; o = r ? cleanOres(r.o, BAGS[t].cap) : zeroOres(); d = cleanDark(r && r.d, o); save.bags[t] = null; if (save.worn === t) save.worn = -1; }
-          c.it.push({ k: 'b', t: t, o: o, d: d }); shRm(it); dropBag(it); chestStored(BAGS[t].n + ' BAG');
+          const t = it.tier; let o, w;
+          if (it.fo) { o = cleanOres(it.fo.o, BAGS[t].cap); w = withMuts(o, it.fo); }
+          else { const r = save.bags[t]; o = r ? cleanOres(r.o, BAGS[t].cap) : zeroOres(); w = withMuts(o, r); save.bags[t] = null; if (save.worn === t) save.worn = -1; }
+          c.it.push({ k: 'b', t: t, o: w.o, d: w.d, g: w.g, u: w.u }); shRm(it); dropBag(it); chestStored(BAGS[t].n + ' BAG');
         }
         persist(); hudDirty = true; cst.ver++; return true;
       }
@@ -16697,15 +16709,16 @@ window.PX_EARLY = (function () {
         const c = save.chest, e = c.it[i]; if (!e) return false;
         if (e.k === 'b' && save.bags[e.t]) { cstMsg('YOU ALREADY HAVE A ' + BAGS[e.t].n + ' BAG'); return false; }
         c.it.splice(i, 1); let it, kind;
-        if (e.k === 'p') { it = pickItem(e.t, false); kind = 'pick'; } else if (e.k === 'm') { it = mapItem(false); kind = 'map'; } else if (e.k === 'x') { it = potItem(false, e.p); kind = 'map'; } else { const oo = cleanOres(e.o, BAGS[e.t].cap); save.bags[e.t] = { o: oo, d: cleanDark(e.d, oo) }; it = bagItem(e.t, false); kind = 'bag'; }
+        if (e.k === 'p') { it = pickItem(e.t, false); kind = 'pick'; } else if (e.k === 'm') { it = mapItem(false); kind = 'map'; } else if (e.k === 'x') { it = potItem(false, e.p); kind = 'map'; } else { const oo = cleanOres(e.o, BAGS[e.t].cap); save.bags[e.t] = withMuts(oo, e); it = bagItem(e.t, false); kind = 'bag'; }
         look(it.g, false); chestHop(kind, it);
         persist(); hudDirty = true; cst.ver++; cstMsg('+ ' + (e.k === 'p' ? PICKS[e.t].n + ' PICKAXE' : (e.k === 'm' ? 'MAP' : (e.k === 'x' ? POTS[e.p].n + ' LUCK POTION' : BAGS[e.t].n + ' BAG'))));
         return true;
       }
       function chestTakeOres(t, n, slot) {                                                       // x1: one ore, x10: ten, hopping out onto the floor in front of the chest
         const c = save.chest; n = Math.min(n, c.ores[t] | 0); if (!(n > 0)) return false;
-        const nd = Math.min(n, dkOf(c, t)); c.ores[t] -= n; if (nd) c.d[t] -= nd;                // (the dark ones come out first)
-        for (let k = 0; k < n; k++) { const o = spawnOre(t, 0, 0, 0, 0, 0, 0); if (k < nd) markDark(o); chestHop('ore', o); }
+        const nm = [0, 0, 0, 0]; let left = n; for (let k = 3; k >= 1; k--) { const q = Math.min(left, mcOf(c, t, k)); nm[k] = q; left -= q; if (q) c[MKEY[k]][t] -= q; }                // (the cursed ones come out first, then the god ones, then the dark ones)
+        c.ores[t] -= n;
+        for (let k = 0, kk = 3; k < n; k++) { while (kk > 0 && nm[kk] <= 0) kk--; const o = spawnOre(t, 0, 0, 0, 0, 0, 0); if (kk > 0) { markMut(o, kk); nm[kk]--; } chestHop('ore', o); }
         if (isCol(t)) cstMsg('+ ' + ORES[t].n.toUpperCase() + ': CARRY IT TO THE BENCH');
         persist(); cst.ver++; return true;
       }
@@ -16717,7 +16730,7 @@ window.PX_EARLY = (function () {
           else if (it.k === 'x') L.push({ k: 'i', i: i, text: POTS[it.p].n + ' LUCK POTION' });
           else { let n = 0; for (let t = 0; t < it.o.length; t++) n += it.o[t]; L.push({ k: 'i', i: i, text: BAGS[it.t].n + ' BAG   ' + n + ' / ' + BAGS[it.t].cap + ' ORES' }); }
         });
-        for (let t = 0; t < COL0; t++) if (c.ores[t] > 0) L.push({ k: 'o', t: t, text: ORES[t].n.toUpperCase() + '   x' + c.ores[t].toLocaleString('en-US') + (dkOf(c, t) ? '  (' + dkOf(c, t) + ' DARK)' : '') });
+        for (let t = 0; t < COL0; t++) if (c.ores[t] > 0) L.push({ k: 'o', t: t, text: ORES[t].n.toUpperCase() + '   x' + c.ores[t].toLocaleString('en-US') + mutTxt(c, t) });
         return L;
       }
       function cstDraw() {
@@ -16813,7 +16826,7 @@ window.PX_EARLY = (function () {
       }
       /* ---- v270: the belt: two holsters at your hips for a pickaxe, an ore, the map or a potion; what is on it stays there between visits ---- */
       function beltPoint(i, out) { headLocal(hl); const q = BELT_POS[i]; return out.set(hl.x + bRight.x * q.x - bFwd.x * (0.09 + q.z), hl.y - 0.12 + q.y, hl.z + bRight.z * q.x - bFwd.z * (0.09 + q.z)).add(rig.position); }
-      function beltRec(kind, it) { return kind === 'pick' ? { k: 'p', t: it.tier } : (kind === 'ore' ? { k: 'o', t: it.t, m: it.mult > 1 ? +it.mult.toFixed(3) : 0, d: it.dark ? 1 : 0 } : (it.sub === 'pot' ? { k: 'x', p: it.pk | 0 } : { k: 'm' })); }
+      function beltRec(kind, it) { return kind === 'pick' ? { k: 'p', t: it.tier } : (kind === 'ore' ? { k: 'o', t: it.t, m: it.mult > 1 ? +it.mult.toFixed(3) : 0, d: it.mut | 0 } : (it.sub === 'pot' ? { k: 'x', p: it.pk | 0 } : { k: 'm' })); }
       function beltPlace(i, kind, it) {
         const o = kind === 'ore' ? it.m : it.g, sd = i ? 1 : -1, bp = BELT_POS[i];
         belt[i] = { kind: kind, it: it }; it.bt = i + 1; it.held = -1; it.rack = false; it.rest = false; it.still = 0; it.age = 0; it.v.set(0, 0, 0); shRm(it);
@@ -16841,7 +16854,7 @@ window.PX_EARLY = (function () {
       function beltRestore() {                                                                   // coming in: what was on the belt is on it again
         for (let i = 0; i < 2; i++) {
           const r = save.belt[i]; if (!r || belt[i]) continue; let kind, it;
-          if (r.k === 'p') { kind = 'pick'; it = pickItem(r.t, false); } else if (r.k === 'o') { kind = 'ore'; it = spawnOre(r.t, 0, 0, 0, 0, 0, 0, true); if (r.m > 1) it.mult = r.m; if (r.d) markDark(it); } else if (r.k === 'x') { kind = 'map'; it = potItem(false, r.p); } else { kind = 'map'; it = mapItem(false); }
+          if (r.k === 'p') { kind = 'pick'; it = pickItem(r.t, false); } else if (r.k === 'o') { kind = 'ore'; it = spawnOre(r.t, 0, 0, 0, 0, 0, 0, true); if (r.m > 1) it.mult = r.m; if (r.d) markMut(it, r.d | 0); } else if (r.k === 'x') { kind = 'map'; it = potItem(false, r.p); } else { kind = 'map'; it = mapItem(false); }
           beltPlace(i, kind, it);
         }
       }
@@ -16898,7 +16911,7 @@ window.PX_EARLY = (function () {
           it.paper.material = paperLit; mapT = 0; mapRedraw(); }
         } else {
           it.held = slot; it.rest = false; look(it.m, true); h.mesh.add(it.m); it.m.scale.set(1, 1, 1); it.m.position.copy(ORE_AT); it.m.quaternion.set(0, 0, 0, 1);
-          if (!it.lab) { it.lab = spriteOf((it.mult || it.dark) ? oreLabelX(it) : oreLabels[it.t], 0.38, 0.152); root.add(it.lab); }
+          if (!it.lab) { it.lab = spriteOf((it.mult || it.mut) ? oreLabelX(it) : oreLabels[it.t], 0.38, 0.152); root.add(it.lab); }
           it.lab.visible = true;
         }
         if (Sh.live && !it.sub) shTook(slot, kind, it);
@@ -16927,7 +16940,7 @@ window.PX_EARLY = (function () {
         if (tier < 0 || !tgt) return false;
         if (isCol(o.t)) { if (h) Elevator.buzz(h); popup(hpos[slot].x, hpos[slot].y + 0.3, hpos[slot].z, 'NOT FOR BAGS', '#ff9a6a'); return false; }          // (v273) collectables go in the chest
         if (cntOf(tgt) >= BAGS[tier].cap) { if (h) Elevator.buzz(h); popup(hpos[slot].x, hpos[slot].y + 0.3, hpos[slot].z, 'BAG FULL', '#ff9a6a'); return false; }
-        tgt.o[o.t]++; if (o.dark) dkArr(tgt)[o.t]++; persist(); hudDirty = true; shRm(o); dropOre(o);
+        tgt.o[o.t]++; if (o.mut) mArr(tgt, o.mut)[o.t]++; persist(); hudDirty = true; shRm(o); dropOre(o);
         if (h) Elevator.buzz(h); sound(0.25); popup(hpos[slot].x, hpos[slot].y + 0.3, hpos[slot].z, '+' + ORES[o.t].n.toUpperCase(), '#ffe9b0');
         return true;
       }
@@ -16935,11 +16948,11 @@ window.PX_EARLY = (function () {
         const b = bagOf(it); let n = cntOf(b); if (!b || n <= 0) return false;
         let k = (R() * n) | 0, t = 0; for (; t < b.o.length; t++) { if (k < b.o[t]) break; k -= b.o[t]; }
         if (t >= b.o.length) return false;
-        const dark = dkOf(b, t) > 0 && R() * b.o[t] < dkOf(b, t);                                  // (v265) which of this kind comes out: a dark one with the chance that dark ones make up of them
-        b.o[t]--; if (dark) b.d[t]--; hudDirty = true; saveSoon();
+        const mk = pickMut(b, t);                                  // (v265, v274) which of this kind comes out: a mutated one with the chance that those make up of them
+        b.o[t]--; if (mk) b[MKEY[mk]][t]--; hudDirty = true; saveSoon();
         mouthOf(it, h, tv); const hv = hvel[slot];
         const po = spawnOre(t, tv.x, tv.y - 0.05, tv.z, hv.x * 0.5 + (R() - 0.5) * 0.5, Math.min(0, hv.y * 0.5) - 0.4, hv.z * 0.5 + (R() - 0.5) * 0.5);
-        if (bagMult(it.tier) > 1) po.mult = bagMult(it.tier); if (dark) markDark(po);                                    // (v265) an ore out of the Sun bag stays worth 7% more
+        if (bagMult(it.tier) > 1) po.mult = bagMult(it.tier); if (mk) markMut(po, mk);                                    // (v265) an ore out of the Sun bag stays worth 7% more
         sound(0.12); Elevator.buzz(h);
         return true;
       }
@@ -17007,7 +17020,7 @@ window.PX_EARLY = (function () {
         if (it.rack) {
           const i = it.tier, B = BAGS[i];
           if (!save.bags[i] && !save.bagTix[i]) { const rk = bagRack[i]; rk.flash = 1.2; rk.sig = ''; const h = handOf(slot); if (h) Elevator.buzz(h); popup(rk.x, 0.95, BAG_Z - 0.2, 'BUY IT AT THE TERMINAL', '#ff7a6a'); return false; }
-          if (!save.bags[i]) { save.bagTix[i] = false; save.bags[i] = { o: zeroOres(), d: zeroOres() }; persist(); hudDirty = true; }      // (v237: the ticket is used up: now it is a bag, and the bag is yours until it is lost)
+          if (!save.bags[i]) { save.bagTix[i] = false; save.bags[i] = { o: zeroOres(), d: zeroOres(), g: zeroOres(), u: zeroOres() }; persist(); hudDirty = true; }      // (v237: the ticket is used up: now it is a bag, and the bag is yours until it is lost)
           let old = null; for (let k = 0; k < bagsW.length; k++) if (bagsW[k].tier === i && !bagsW[k].rack && !bagsW[k].fo && !bagsW[k].rh) old = bagsW[k];
           if (old) { if (old.held >= 0) { const h = handOf(slot); if (h) Elevator.buzz(h); return false; } shRm(old); dropBag(old); if (save.worn === i) { save.worn = -1; persist(); hudDirty = true; } }   // (there is one bag of each kind: the one on your back or on the floor comes to your paw)
           const c = bagItem(i, false); c.g.position.copy(it.g.position); c.g.quaternion.copy(it.g.quaternion); take(slot, 'bag', c); return true;
@@ -17105,7 +17118,7 @@ window.PX_EARLY = (function () {
         const me = shMe(), prev = it.kp; it.kp = kp;
         if (kp === me) {
           if (prev !== me && it.org === me) {                                                    // my own bag came back: its ores go back in my bag
-            const b = save.bags[it.tier] || (save.bags[it.tier] = { o: shZero(), d: shZero() }); if (b && o) { const cap = BAGS[it.tier].cap; for (let t = 0; t < o.length && t < b.o.length; t++) { const room = Math.max(0, cap - cntOf(b)); b.o[t] += Math.min(room, o[t]); } persist(); hudDirty = true; }
+            const b = save.bags[it.tier] || (save.bags[it.tier] = { o: shZero(), d: shZero(), g: shZero(), u: shZero() }); if (b && o) { const cap = BAGS[it.tier].cap; for (let t = 0; t < o.length && t < b.o.length; t++) { const room = Math.max(0, cap - cntOf(b)); b.o[t] += Math.min(room, o[t]); } persist(); hudDirty = true; }
             it.fo = null;
           } else if (prev !== me) it.fo = { o: (o || shZero()).slice() };
         } else {
@@ -17372,6 +17385,11 @@ window.PX_EARLY = (function () {
         l.forEach(function (t) {
           const a = R() * 6.28, s = 0.5 + R() * 1.1, no = spawnOre(t, r.x + Math.cos(a) * 0.1, r.y + 0.28, r.z + Math.sin(a) * 0.1, Math.cos(a) * s, 2.4 + R() * 1.4, Math.sin(a) * s);
           if (vd && !ORES[t].protex && !isCol(t) && R() < DARK_P) { markDark(no); popup(no.m.position.x, r.y + 0.55, no.m.position.z, 'DARKNESS!', '#b070ff'); }
+          if (gd && !ORES[t].protex && !isCol(t)) {                                                                                 // (v274) the God pickaxe: 3% CURSED (x3.7), else 30% GOD (x1.7): one roll, so it is 3% and 30%
+            const mr = R();
+            if (mr < CM_P) { markMut(no, 3); popup(no.m.position.x, r.y + 0.6, no.m.position.z, 'CURSED!', '#ff4a3a', true); sound(0.9); setTimeout(function () { sound(0.6); }, 200); }
+            else if (mr < CM_P + GM_P) { markMut(no, 2); popup(no.m.position.x, r.y + 0.6, no.m.position.z, 'GOD MUTATION!', '#ffd84a'); sound(0.6); }
+          }
           if (ORES[t].protex) { const q = ores[ores.length - 1]; if (q && q.t === t) cutStart(r, q); }
           if (isCol(t)) { popup(r.x, r.y + 0.8, r.z, ORES[t].n.toUpperCase() + '!', hex(ORES[t].c.map(function (v) { return Math.min(1, 0.4 + v * 0.7); })), true); emit(r.x, r.y + 0.3, r.z, 26, 4); sound(1); setTimeout(function () { sound(0.8); }, 260); }          // (v273) a collectable came out of the rock
           if (ORES[t].god) { popup(r.x, r.y + 0.75, r.z, 'GODLY ORE!!!', '#ffd34a', true); emit(r.x, r.y + 0.3, r.z, 30, 4.2); sound(1); setTimeout(function () { sound(1); }, 220); setTimeout(function () { sound(0.8); }, 480); }          // (the one in 950,000: a big gold sign, a burst of sparks and a few thuds)
@@ -17483,8 +17501,8 @@ window.PX_EARLY = (function () {
         term: term, TLB: TLB, TERM: { W: TERM_W, H: TERM_H, x: TERM_X, y: TERM_Y, z: TERM_Z },
         wornMap: wornMap, wearMap: wearMap, belt: belt, bandG: bandG, holster: holster, beltPoint: beltPoint, drink: drinkPotion, saveAll: saveAllToChest, potItem: potItem, bandRack: function () { return bandRack; }, potRack: function () { return potRack; }, luck: function (k) { return save.luckT[k | 0]; }, setLuck: function (v, k) { save.luckT[k | 0] = v; luckShown = -1; hudDirty = true; }, POTS: POTS, LUCK_SECS: LUCK_SECS, LUCK_MAX: LUCK_MAX, POT_MAX: POT_MAX, luckKind: luckKind, luckMul: luckMul, BAND_COST: BAND_COST, MAP_S: MAP_S, markDark: markDark, darkFxUpdate: darkFxUpdate, DFX: DFX, unitWorth: unitWorth, oreLabelX: oreLabelX, storeOre: storeOre, pourOne: pourOne, shredFeed: shredFeed, DARK_P: DARK_P, DARK_X: DARK_X, makePick: makePick, makeBag: makeBag, matG: matG, matH: matH, animItems: animItems, voidFx: voidFx, vfx: vfx, BAGS: BAGS, bags: bagsW, bagRack: bagRack, BAG_Z: BAG_Z, bagN: bagN, bagV: bagV, worn: function () { const w = wornBag(); return w ? w.tier : -1; }, backPoint: function (out) { return backPoint(out || new V3()); },
         saved: function () { return JSON.parse(JSON.stringify(save)); }, mouth: function (slot) { const c = held[slot], h = handOf(slot); return c && c.kind === 'bag' && h ? mouthOf(c.it, h, new V3()) : null; },
-        giveBag: function (slot, tier) { if (held[slot]) letGo(slot); if (!save.bags[tier]) save.bags[tier] = { o: ORES.map(function () { return 0; }), d: ORES.map(function () { return 0; }) }; hudDirty = true; persist(); const it = bagItem(tier, false); look(it.g, false); return take(slot, 'bag', it); },
-        fillBag: function (tier, t, n) { if (!save.bags[tier]) save.bags[tier] = { o: ORES.map(function () { return 0; }), d: ORES.map(function () { return 0; }) }; const b = save.bags[tier]; n = Math.min(n, BAGS[tier].cap - bagN(tier)); b.o[t] += n; hudDirty = true; persist(); return n; },
+        giveBag: function (slot, tier) { if (held[slot]) letGo(slot); if (!save.bags[tier]) save.bags[tier] = { o: ORES.map(function () { return 0; }), d: ORES.map(function () { return 0; }), g: ORES.map(function () { return 0; }), u: ORES.map(function () { return 0; }) }; hudDirty = true; persist(); const it = bagItem(tier, false); look(it.g, false); return take(slot, 'bag', it); },
+        fillBag: function (tier, t, n) { if (!save.bags[tier]) save.bags[tier] = { o: ORES.map(function () { return 0; }), d: ORES.map(function () { return 0; }), g: ORES.map(function () { return 0; }), u: ORES.map(function () { return 0; }) }; const b = save.bags[tier]; n = Math.min(n, BAGS[tier].cap - bagN(tier)); b.o[t] += n; hudDirty = true; persist(); return n; },
         setRand: function (f) { R = f || Math.random; }, pops: pops,
         chest: { CH: CH, cst: cst, list: chestList, put: chestPut, takeItem: chestTakeItem, takeOres: chestTakeOres, press: cstPress, zone: chestZone, draw: cstDraw, max: CHEST_MAX, data: function () { return save.chest; } },
         ORES: ORES, oreGeo: oreGeo, oreR: oreR, ORE_AT: ORE_AT, ROCKS: ROCKS, PICKS: PICKS, rocks: rocks, ores: ores, picks: picks, rack: rack, PAD: PAD, SH: SH, spk: spk, shredZone: shredZone, held: held,
@@ -17497,7 +17515,7 @@ window.PX_EARLY = (function () {
         setCash: function (n) { save.cash = Math.max(0, Math.floor(n)); hudDirty = true; persist(); },
         addCash: function (n) { save.cash = Math.max(0, money(save.cash + Math.floor(n))); hudDirty = true; persist(); },
         godSpeed: function () { return inside && ((held[0] && held[0].kind === 'pick' && held[0].it.tier === 4) || (held[1] && held[1].kind === 'pick' && held[1].it.tier === 4)) ? GOD_SPEED : 1; },          // (v273) 1.4x speed with the God pickaxe in a paw
-        BENCH: BENCH, benchPut: benchPut, benchSync: benchSync, benchDraw: benchDraw, benchUpdate: benchUpdate, godUnlock: godUnlock, godRepair: godRepair, godHave: godHave, godCheck: godCheck, COL0: COL0, GOD_SPEED: GOD_SPEED, SHOP_PICKS: SHOP_PICKS,
+        markMut: markMut, mcOf: mcOf, MUTX: MUTX, GM_P: GM_P, GM_X: GM_X, CM_P: CM_P, CM_X: CM_X, valOfBag: valOf, BENCH: BENCH, benchPut: benchPut, benchSync: benchSync, benchDraw: benchDraw, benchUpdate: benchUpdate, godUnlock: godUnlock, godRepair: godRepair, godHave: godHave, godCheck: godCheck, COL0: COL0, GOD_SPEED: GOD_SPEED, SHOP_PICKS: SHOP_PICKS,
         enter: function () { inside = true; clock = 0; pend.length = 0; hudDirty = true; cst.ver++; mapBuild(); if (lostNote) { popup(PAD.x, 1.7, PAD.z + 0.6, lostNote, '#ff7a6a', true); lostNote = ''; } if (giftNote) { popup(PAD.x, 2.0, PAD.z + 0.6, giftNote, '#ffd34a', true); giftNote = ''; } if (save.worn >= 0 && save.bags[save.worn] && !wornBag()) wear(bagItem(save.worn, false)); if (save.mapWorn && !wornMap()) wearMap(mapItem(false)); bandShow(); beltRestore(); luckShown = -1; godRepair(); benchSync(); benchDraw(); if (!shStart()) fill(PAD.x, PAD.z, 18, 80); },
         leave: function () {
           cutEnd(); shLeave(); inside = false; beltClear(); bandShow();
