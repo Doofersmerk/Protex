@@ -1723,3 +1723,13 @@ Each ore used to be a plain chunk, gem or ring in its own colour. Now each one i
 
 - `DARK_P` goes from 0.10 to 0.25: each ore of a rock the Void pickaxe breaks has a 25% chance of the Darkness mutation (still +12% worth, still stacks with the Sun bag's 7%, the PROTEX ticket still cannot mutate). The Void's note on the terminal reads "25% DARK".
 - Test: `pw_v265` measures the rate (about 1 ore in 4).
+
+## (v270) ETC.. tab, waist band, 2x luck potion, update saves to the chest, smaller stand, gifts
+
+- **ETC.. tab**: the terminal's MAP tab is now ETC.. with three things to buy: the Mine Map ($25), the **Waist Band ($125)** and the **2x Luck Potion ($200 + 10 neurochips**, up to 9 waiting on the wall). A bought band or potion is taken off the wall like the map (the wall keeps showing it, paid for).
+- **Waist band**: taking it off the wall puts it on your waist (only you see it). It has 2 holsters, one on each hip: let go of a pickaxe, an ore, a map or a potion within 20 cm of a free holster and it stays there; grab it again to take it out. Bags do not go on the belt. What is on the belt is saved and comes back next visit.
+- **2x Luck Potion**: it must be drunk: hold the bottle to your face for 0.35 s. 10 minutes of luck per potion (more potions add time, max 60 min); the time only runs inside the mines and shows as a green line on the wrist HUD. While it runs the first 7 ores (stone... ) are 40% less likely (x0.6) and every other ore is x2 as likely. It stacks with the Void pickaxe (x0.8 / x1.2) and the Sun bag.
+- **Update saves to the chest**: when the server restarts (an update), everyone who is in the mines with mine stuff has it put into the chest first (held and loose pickaxes, ores, maps, unworn bags). A potion in a paw goes back on the wall as a paid potion. The worn bag and the belt stay as they are.
+- **The stand**: the pickaxes and bags on the tool wall are 20% smaller (`STAND_S = 0.8`) and spaced out, so the map, the band and the potion fit between them. Their signs are smaller too.
+- **Gifts**: $4,000 for the verified Textr (`textr-4k`) and another $2,000,000 for the verified Tobxz (`tobxz-2m`), each added once per device. The client's gift cap went from $1,000,000 to $10,000,000.
+- Tests: `pw_v270` (36 checks), `pw_gift2`, and the older `pw_map`, `pw_v268`, `pw_admin`, `pw_bag` updated for the new rack items, the 3 gifts and the smaller bags.
