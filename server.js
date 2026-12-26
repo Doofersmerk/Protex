@@ -221,8 +221,8 @@ function isAdmin(p) {
 // the Fish Bowl Helmet (an admin-only cosmetic): it is on only while the server says so, and only for somebody who is an admin right now.
 // bowlWanted: the admin asked for it (what the WEAR / TAKE OFF row of his inventory shows); hasBowl: the others see it (a disguised admin does not wear it: the disguise hides every cosmetic)
 // v237: a gift of Mines cash for the verified Tobxz (the name AND the device that owns it, the same check as the admin menu): the game adds it once per device (it remembers the id)
-const GIFTS = { tobxz: { id: 'tobxz-99k', cash: 99000 } };
-function giftFor(p) { const g = GIFTS[String((p && (p.real || p.name)) || '').toLowerCase()]; return g && isAdmin(p) ? { id: g.id, cash: g.cash } : null; }
+const GIFTS = { tobxz: [{ id: 'tobxz-99k', cash: 99000 }, { id: 'tobxz-5k', cash: 5000 }] };                          // (v267: a list; each one is added once per device, by its id)
+function giftsFor(p) { const g = GIFTS[String((p && (p.real || p.name)) || '').toLowerCase()]; return g && isAdmin(p) ? g.map(function (x) { return { id: x.id, cash: x.cash }; }) : null; }
 // v238: Sen, the monster that only Tobxz can play: told to the client in `joined` for the verified Tobxz (name + the device that owns it), nobody else (not the other moderators either)
 function senFor(p) { return isAdmin(p) && String((p && (p.real || p.name)) || '').toLowerCase() === 'tobxz'; }
 function bowlWanted(p) { return !!(p && p.bowl === true && isAdmin(p)); }
@@ -283,7 +283,7 @@ function addPlayer(room, conn, name, dev) {
 function welcome(p) {
   const adm = isAdmin(p);
   if (adm && !ADMIN_DEVS.length) console.log('ADMIN online:', p.real, 'device', p.dev, '(set ADMIN_DEVS to this to pin the admin menu to this device)');
-  p.conn.send({ t: 'joined', id: p.id, token: p.token, name: p.name, code: p.room.code, color: p.color, slot: p.slot, admin: adm || undefined, gift: (adm && giftFor(p)) || undefined, sen: (adm && senFor(p)) || undefined, dis: p.disguised || undefined, real: p.disguised ? p.real : undefined, bowl: bowlWanted(p) || undefined, title: titleWanted(p) || undefined, owner: ownerWanted(p) || undefined });
+  p.conn.send({ t: 'joined', id: p.id, token: p.token, name: p.name, code: p.room.code, color: p.color, slot: p.slot, admin: adm || undefined, gift: (adm && giftsFor(p) && giftsFor(p)[0]) || undefined, gifts: (adm && giftsFor(p)) || undefined, sen: (adm && senFor(p)) || undefined, dis: p.disguised || undefined, real: p.disguised ? p.real : undefined, bowl: bowlWanted(p) || undefined, title: titleWanted(p) || undefined, owner: ownerWanted(p) || undefined });
   if (p.frozen) p.conn.send({ t: 'freeze', on: true });
   p.conn.send(roomInfo(p.room));
   // everyone's last known state, so a newcomer sees the others at once

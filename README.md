@@ -1704,3 +1704,8 @@ Each ore used to be a plain chunk, gem or ring in its own colour. Now each one i
 - A Darkness ore (10% of the ores of a rock the Void pickaxe breaks) now looks different for every ore, not one shared skin: a dark skin in the ore's own shape tinted to the ore, a glow in its colour, and its own mix of moving parts that stay upright in the world however the ore is turned: rising dust and wisps, falling drips, orbiting shards or stars, turning rings, a halo (Gold, Godly), flames (Ruby), crystal spikes (Diamond, Monster Fossil), crackling sparks (Coal, Copper, Gold, Diamond, Radioactive, Godly). Table `DFX` (one line per ore).
 - The PROTEX Ore (the ticket) can not get the mutation.
 - Test: `pw_v265` now has 63 checks (16 looks exist and move, they differ from ore to ore, the ticket has none).
+
+## (v267) $5,000 more for Tobxz
+
+- The server's gift for the verified Tobxz is a list now (`GIFTS.tobxz`): the old `tobxz-99k` ($99,000) and a new `tobxz-5k` ($5,000). Each is added once per device by its id (the saved list of ids is what stops a second one), so a device that already has the $99,000 gets just the $5,000 the next time Tobxz joins. The joined message carries `gifts` (the list) and still `gift` (the first, for older builds); the game takes either.
+- Test: `pw_admin` (Tobxz ends with $104,100 = $100 + $99,000 + $5,000, once each; nobody else gets anything).
