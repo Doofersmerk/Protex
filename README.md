@@ -1772,3 +1772,14 @@ Each ore used to be a plain chunk, gem or ring in its own colour. Now each one i
 - Look (`markMut`, same for every ore): GOD is a golden skin with a bright glow, a halo, orbiting stars, sparks and crystal spikes; CURSED is a blood-black skin with a red glow, flames, drips, two turning rings, ember sparks and wisps. DARK is unchanged. Labels: "GOD GOLD $... GOD +70%", "CURSED GOLD $... CURSED +270%", with "SUN +7%" if it also has that.
 - Other players' loose ores and bags are still shown plain (as DARK always was; only the count of ores goes over the network).
 - Test: `pw_v274` (23 checks: the numbers, the odds measured over 1,300 God ores, Void/plain make none, ticket and collectables never mutate, bags (count, value, pour out and back 4 times, no pile-up), shredder pay, chest list/TAKE order, belt, old saves, labels). `pw_v273` odds bounds widened.
+
+## (v275) A new model for the God Pickaxe, and it glows
+
+- The God Pickaxe was the Void pickaxe in gold. It now has its own build, `makeGodPick` (template key `god2`, about 16,000 triangles with the four collectables):
+  - **Haft**: a fluted ivory marble column (veined) with two golden wires winding up it and a small glowing sun mark on each face; a collar with four jewels (red, green, blue, gold); a cream cloth grip wound on with golden laurel leaves, gold bands at both ends.
+  - **Head**: not symmetric. On the right a long curved golden fang (gold collars, an ivory spine, a line of light down each face, a white-hot point, little leaves along its back); on the left a broad crescent blade (bevelled, the sun's rays cut into both faces, studs along the back, a line of light on the cutting edge). The working points are where they were (the 3 `TIPS`).
+  - **Hub**: a gold sun-wheel with a lotus capital under it and an ivory sun medallion on each face (ring, rays, a glowing pearl that pulses).
+  - **Pommel**: a lotus cup, an ivory orb with a gold belt, a golden spike.
+  - **Above the head**: a little sun with 14 rays turning (it bobs), a ring of motes turning the other way, and the four collectables circling it: **the same models as the ores** (`oreGeo[17..20]`: red, green and blue chalice and the God Fragment), scaled down and drawn with the ore material.
+- **Glow (white and yellow)**: the whole pickaxe is drawn with the bright material (`mats.h`, `userData.glow`), so it is not darkened by the cave: it shines on its own in the dark, held or lying about. On top of that: 12 soft lights (white round the hub, yellow round the blade, the fang and along the haft, white points on both tips, a yellow glow and a white core on the little sun), each with its own beat, and sparkles winding up the haft.
+- Nothing else changed: damage, speed, luck and mutations are as in v273 and v274. `pw_v273`, `pw_v274`, `pw_dig`, `pw_v265`, `pw_chest`, `pw_share` still pass. `render_item.js` got three more views (`tall`, `crown`, `crownTop`).

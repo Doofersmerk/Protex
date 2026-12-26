@@ -15281,7 +15281,7 @@ window.PX_EARLY = (function () {
       /* the three pickaxes: COBBLE (a stone head lashed on with twine), IRON (a forged head in a riveted socket, leather grip), RUBY (a crimson steel head, gold, glowing gems) */
       function makePickD(tier, mats) {
         if (tier === 3) return makeVoidPick(mats);
-        if (tier === 4) return makeVoidPick(mats, true);                                           // (v273) the God pickaxe                                                // (v265) the Void pickaxe has its own builder
+        if (tier === 4) return makeGodPick(mats);                                           // (v273) the God pickaxe                                                // (v265) the Void pickaxe has its own builder
         const K = ITEMKIT, T = K.T, B = K.Bld(), G = K.Bld(), hash = K.hash, R = Math.random;
         const P = [
           { wood: [0.6, 0.47, 0.31], wood2: 1.0, wrap: [0.84, 0.74, 0.5], head: [0.64, 0.64, 0.6], metal: [0.6, 0.6, 0.56], acc: [0.84, 0.74, 0.5] },
@@ -15464,6 +15464,116 @@ window.PX_EARLY = (function () {
           const sp1 = glowSprite(god ? 'godA' : 'voidA', god ? 0xffd860 : 0xa862ff, 0.46, 0.2, 'voidglow'); sp1.position.set(0, 0.565, 0); g.add(sp1); anim.push({ n: 'voidglow', k: 'glow', a: 0.3, sp: 2.0, ph: 0, base: 0.46 });
           const sp2 = glowSprite(god ? 'godB' : 'voidB', god ? 0xfff0b0 : 0xc86bff, 0.34, 0.085, 'gemglow'); sp2.position.set(0, -0.285, 0); g.add(sp2);
           g.userData.tris = B.count() + G.count() + Gs.count() + Gh.count() + Gh2.count();
+          g.userData.animSpec = anim;
+          return g;
+        });
+      }
+      /* ---- (v275) THE GOD PICKAXE, its own build (it was the Void pickaxe in white gold): a fluted ivory column haft with golden wire winding up it and glowing sun marks, a blue cloth grip wrapped in golden laurel, a lotus capital,
+         a gold sun-wheel hub with a sun medallion on each face, and an ASYMMETRIC head: a long curved golden fang on one side and a broad crescent blade with a line of light along its edge on the other.
+         Above the head a small sun floats with its rays turning, and round it the four collectables (red, green and blue chalice, God fragment) circle, the same models as the ores; a golden spike hangs from the pommel. ---- */
+      function makeGodPick(mats) {
+        return fromTemplate('god2', mats, function () {
+          const K = ITEMKIT, T = K.T, B = K.Bld(), G = K.Bld(), hash = K.hash, PI = Math.PI, V3 = K.V3, M4 = K.M4, R = Math.random;
+          const IVO = [0.97, 0.95, 0.88], IVD = [0.8, 0.76, 0.64], GLD = [1.0, 0.78, 0.26], GLD2 = [0.82, 0.56, 0.15], GLL = [1.0, 0.9, 0.55], WHT = [1.0, 0.97, 0.82], AZU = [1.0, 0.95, 0.78], AZD = [0.9, 0.8, 0.5], WG = [0.95, 0.78, 0.36];
+          const oct = function () { return new THREE.OctahedronGeometry(1, 0); };
+          const HP = [[0, -0.19], [0.021, -0.19], [0.0225, -0.17], [0.0215, -0.14], [0.0205, -0.05], [0.0198, 0.08], [0.0188, 0.2], [0.018, 0.3], [0.0186, 0.386], [0, 0.39]];
+          const rAt = function (y) { for (let i = 1; i < HP.length; i++) if (y <= HP[i][1]) { const a = HP[i - 1], b = HP[i], t = (y - a[1]) / (b[1] - a[1] || 1); return a[0] + (b[0] - a[0]) * t; } return 0.0186; };
+          const on = function (a, y, r, rx, sx, sy, sz) { return new M4().multiplyMatrices(T(0, 0, 0, 0, a, 0), T(0, y, r, rx || 0, 0, 0, sx, sy, sz)); };           // a part on the haft: at the angle a round it, height y, radius r, leaning out by rx
+          /* ===== the haft: a marble column ===== */
+          B.add(K.Lathe(HP, 16), IVO, { j: 0.03, f: function (x, y, z) { const v = Math.sin(x * 160 + y * 55 + Math.sin(z * 90) * 2) * Math.sin(y * 70 - z * 120 + x * 40), k = 0.95 + 0.07 * hash(Math.floor(y * 80), Math.round(Math.atan2(z, x) * 3)); return v > 0.78 ? [0.76, 0.74, 0.66] : k; } });
+          for (let k = 0; k < 14; k++) { const a = k * PI * 2 / 14; B.add(K.Bx(0.0017, 0.285, 0.0016), IVD, { m: on(a, 0.232, rAt(0.232) + 0.0002), j: 0.03 }); }                                  // the flutes
+          [0, 1].forEach(function (w) { B.add(K.Sweep(function (t) { const y = 0.1 + t * 0.268, a = w * PI + t * PI * 2 * 1.7, r = rAt(y) + 0.0016; return new V3(r * Math.sin(a), y, r * Math.cos(a)); }, 60, function () { return [0.0017, 0.0017]; }, K.HEX, true), w ? GLL : GLD, { j: 0.03 }); });   // two golden wires winding up it
+          [0.15, 0.205, 0.26, 0.315].forEach(function (y, i) {                                                                                                      // a small sun on each face between the wires
+            [0, PI].forEach(function (a) {
+              const r = rAt(y) + 0.0026; G.add(K.Tor(0.0042, 0.0007, 4, 14), WHT, { m: on(a, y, r), j: 0.02 });
+              for (let k = 0; k < 8; k++) { const q = k * PI / 4 + i * 0.2; G.add(K.Bx(0.0008, 0.0036 + 0.0014 * (k % 2), 0.0008), WHT, { m: new M4().multiplyMatrices(on(a, y, r, 0, 1, 1, 1), T(Math.cos(q) * 0.0072, Math.sin(q) * 0.0072, 0, 0, 0, q - PI / 2)), j: 0.02 }); }
+            });
+          });
+          [0.352, 0.338].forEach(function (y) { B.add(K.Tor(rAt(y) + 0.0042, 0.0022, 5, 16), GLD, { m: T(0, y, 0, PI / 2), j: 0.04 }); });                                 // a collar with four jewels: the colours of the four pieces
+          B.add(K.Cy(rAt(0.345) + 0.0036, rAt(0.345) + 0.0036, 0.01, 16), GLD2, { m: T(0, 0.345, 0), j: 0.04 });
+          [[1.0, 0.2, 0.28], [0.2, 1.0, 0.45], [0.3, 0.55, 1.0], [1.0, 0.86, 0.3]].forEach(function (c, k) { const a = k * PI / 2 + PI / 4; G.add(oct(), c, { m: on(a, 0.345, rAt(0.345) + 0.0062, 0, 0.0048, 0.0072, 0.0036), j: 0.03 }); B.add(K.Tor(0.0056, 0.0012, 4, 10), GLL, { m: on(a, 0.345, rAt(0.345) + 0.0046, 0, 1, 1, 1), j: 0.04 }); });
+          /* ===== the grip: blue cloth wound on, golden laurel leaves on top, gold bands at both ends ===== */
+          B.add(K.Lathe([[0, -0.138], [0.0232, -0.138], [0.0243, -0.12], [0.0239, -0.04], [0.0236, 0.04], [0.0229, 0.076], [0, 0.076]], 16), AZU, { j: 0.04, f: function (x, y, z) { return 0.82 + 0.2 * (((Math.floor(y * 150) + Math.floor(Math.atan2(z, x) * 5)) & 1) ? 1 : 0) + 0.1 * hash(Math.floor(y * 150), 7); } });
+          for (let i = 0; i < 30; i++) {
+            const t = i / 29, y = -0.127 + t * 0.194, a = i * 2.4;
+            [-0.5, 0.5].forEach(function (da, s2) { B.add(oct(), (i + s2) % 3 ? GLD : GLL, { m: on(a + da, y, 0.0248, 0.06 * s2, 0.0066, 0.0158, 0.0011), j: 0.06 }); });
+          }
+          [-0.139, 0.077].forEach(function (y) { B.add(K.Tor(0.0246, 0.0034, 5, 18), GLD, { m: T(0, y, 0, PI / 2), j: 0.04 }); B.add(K.Tor(0.0246, 0.0014, 4, 18), GLL, { m: T(0, y + (y < 0 ? -0.0042 : 0.0042), 0, PI / 2), j: 0.04 }); });
+          B.add(K.Cy(0.0215, 0.0215, 0.012, 16), GLD2, { m: T(0, 0.09, 0), j: 0.04 }); B.add(K.Tor(0.0218, 0.0022, 4, 16), IVO, { m: T(0, 0.097, 0, PI / 2), j: 0.04 });
+          /* ===== the pommel: a lotus cup, an ivory orb with a gold belt, and a golden spike ===== */
+          B.add(K.Lathe([[0.0205, -0.17], [0.03, -0.178], [0.0345, -0.19], [0.0305, -0.2], [0.021, -0.208], [0.012, -0.214]], 16), GLD, { j: 0.04, f: function (x, y, z) { return 0.9 + 0.2 * hash(Math.round(Math.atan2(z, x) * 4), 2); } });
+          for (let k = 0; k < 8; k++) { const a = k * PI / 4; B.add(oct(), k % 2 ? GLL : GLD, { m: on(a, -0.2, 0.031, PI - 0.22, 0.0066, 0.0165, 0.0028), j: 0.05 }); }
+          B.add(K.Sp(0.0185, 10, 8), IVO, { m: T(0, -0.231, 0), j: 0.04 }); B.add(K.Tor(0.0187, 0.0025, 4, 16), GLD, { m: T(0, -0.231, 0, PI / 2), j: 0.04 });
+          B.add(K.Cy(0.0115, 0.0005, 0.072, 8), WG, { m: T(0, -0.272, 0), j: 0.04 }); [-0.252, -0.268].forEach(function (y, i) { B.add(K.Tor(0.0095 - i * 0.0042, 0.0014, 4, 12), GLD2, { m: T(0, y, 0, PI / 2), j: 0.04 }); });
+          /* ===== the lotus capital and the sun-wheel hub ===== */
+          B.add(K.Lathe([[0.0186, 0.385], [0.0235, 0.392], [0.0335, 0.403], [0.0395, 0.416], [0.0385, 0.426]], 16), GLD, { j: 0.04, f: function (x, y, z) { return 0.9 + 0.2 * hash(Math.round(Math.atan2(z, x) * 4), 5); } });
+          for (let k = 0; k < 12; k++) { const a = k * PI / 6 + 0.13; B.add(oct(), k % 2 ? GLL : WG, { m: on(a, 0.4, 0.0285, 0.42, 0.0046, 0.0165, 0.0019), j: 0.05 }); }
+          B.add(K.Tor(0.0392, 0.0027, 5, 18), GLL, { m: T(0, 0.425, 0, PI / 2), j: 0.04 });
+          B.add(K.Cy(0.05, 0.05, 0.088, 22), GLD, { m: T(0, 0.435, 0, PI / 2, 0, 0), j: 0.04, f: function (x, y, z) { return 0.92 + 0.16 * hash(Math.round(Math.atan2(y - 0.435, x) * 5), 3); } });
+          [1, -1].forEach(function (f) {
+            B.add(K.Tor(0.0498, 0.0044, 5, 24), GLL, { m: T(0, 0.435, f * 0.0438), j: 0.04 });                                                             // the rim
+            B.add(K.Cy(0.0405, 0.0405, 0.007, 22), IVO, { m: T(0, 0.435, f * 0.0462, PI / 2, 0, 0), j: 0.03 });                                               // the sun medallion: an ivory disc, a gold ring and rays
+            B.add(K.Tor(0.0405, 0.0028, 5, 22), GLD, { m: T(0, 0.435, f * 0.0495), j: 0.04 }); B.add(K.Tor(0.0268, 0.0018, 4, 20), GLD2, { m: T(0, 0.435, f * 0.0501), j: 0.04 });
+            G.add(K.Tor(0.0335, 0.0011, 4, 24), WHT, { m: T(0, 0.435, f * 0.0507), j: 0.02 });
+            for (let k = 0; k < 16; k++) { const q = k * PI / 8, L = k % 2 ? 0.011 : 0.0185, rr = 0.052 + L * 0.5; B.add(oct(), k % 2 ? GLD : GLL, { m: T(Math.cos(q) * rr, 0.435 + Math.sin(q) * rr, f * 0.0455, 0, 0, q - PI / 2, 0.0047, L, 0.0021), j: 0.04 }); }
+            for (let k = 0; k < 8; k++) { const q = k * PI / 4 + PI / 8; B.add(K.Bx(0.0018, 0.0125, 0.0012), GLD2, { m: T(Math.cos(q) * 0.0195, 0.435 + Math.sin(q) * 0.0195, f * 0.0508, 0, 0, q - PI / 2), j: 0.03 }); }
+            G.add(K.Sp(0.0112, 10, 8), WHT, { m: T(0, 0.435, f * 0.0505, 0, 0, 0, 1, 1, 0.55), j: 0.02 });
+          });
+          /* ===== the head: on the right a long curved fang, on the left a broad crescent blade (the working points are where the other pickaxes' are) ===== */
+          const curve = function (t) { return new V3(0.285 * t, 0.455 - 0.075 * t * t, 0); };
+          const sub = function (t0, t1, f) { return function (u) { const p = curve(t0 + (t1 - t0) * u); p.x *= f; return p; }; };
+          const U = function (t) { return Math.max(0, Math.min(1, (t - 0.1) / 0.94)); };
+          const aS = function (t) { return 0.024 * Math.pow(1 - U(t), 1.4) + 0.0013; }, aZ = function (t) { return 0.0125 * Math.pow(1 - U(t), 1.2) + 0.0013; };
+          B.add(K.Sweep(sub(0.1, 1.04, 1), 22, function (u) { const t = 0.1 + 0.94 * u; return [aS(t), aZ(t)]; }, K.OCT, true), WG, { j: 0.05, f: function (x) { return 0.92 + 0.1 * hash(Math.floor(x * 120), 4); } });
+          [[0.14, 0.2], [0.31, 0.355], [0.5, 0.535]].forEach(function (q, k) {                                                                                   // gold collars on the fang
+            const tm = (q[0] + q[1]) / 2; B.add(K.Sweep(sub(q[0], q[1], 1), 3, function () { return [aS(tm) * 1.12 + 0.0014, aZ(tm) * 1.16 + 0.0014]; }, K.OCT, true), k % 2 ? GLD2 : GLD, { j: 0.05 });
+          });
+          B.add(K.Sweep(function (u) { const t = 0.18 + 0.62 * u, p = curve(t); p.y += aS(t) * 0.82; return p; }, 24, function (u) { return [0.0021 * (1 - u * 0.7), 0.0017]; }, K.FLAT, true), IVO, { j: 0.03 });   // an ivory spine along the top
+          [1, -1].forEach(function (f) { G.add(K.Sweep(function (u) { const t = 0.2 + 0.64 * u, p = curve(t); p.z = f * (aZ(t) + 0.0005); return p; }, 30, function (u) { return [0.0028 * (1 - u) + 0.0009, 0.001]; }, K.FLAT, true), GLL, { j: 0.02 }); });   // a line of light down each face
+          G.add(K.Sweep(sub(0.9, 1.05, 1), 4, function (u) { return [0.0072 * (1 - u) + 0.0005, 0.0066 * (1 - u) + 0.0005]; }, K.HEX, true), WHT, { j: 0.02 });             // the white-hot point
+          for (let k = 0; k < 5; k++) { const t = 0.2 + k * 0.14, p = curve(t); B.add(oct(), k % 2 ? GLL : GLD, { m: T(p.x, p.y + aS(t) + 0.004, 0, 0, 0, -0.5 * t, 0.0035, 0.0105 - k * 0.0012, 0.0021), j: 0.04 }); }   // little leaves along its back
+          // the blade: a crescent, thick in the middle and bevelled, a line of light on its edge and the sun's rays cut into it
+          const shape = new THREE.Shape(); shape.moveTo(-0.04, 0.481); shape.quadraticCurveTo(-0.16, 0.5, -0.25, 0.464); shape.quadraticCurveTo(-0.286, 0.44, -0.296, 0.358); shape.quadraticCurveTo(-0.24, 0.384, -0.17, 0.397); shape.lineTo(-0.04, 0.409); shape.lineTo(-0.04, 0.481);
+          const eg = new THREE.ExtrudeGeometry(shape, { depth: 0.011, bevelEnabled: true, bevelThickness: 0.0034, bevelSize: 0.0028, bevelSegments: 1, curveSegments: 10 }); eg.translate(0, 0, -0.0055);
+          B.add(eg, WG, { j: 0.05, f: function (x, y) { return 0.9 + 0.12 * hash(Math.floor(x * 90), Math.floor(y * 90)); } });
+          const poly = shape.getPoints(12), inside = function (x, y) { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i], b = poly[j]; if ((a.y > y) !== (b.y > y) && x < (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x) c = !c; } return c; };
+          for (let k = 0; k < 9; k++) {
+            const ph = -0.55 + k * 0.16, dx = -Math.cos(ph), dy = -Math.sin(ph) * 0.75; let L = 0.02; while (inside(-0.06 + dx * (L + 0.004), 0.44 + dy * (L + 0.004)) && L < 0.3) L += 0.004; L -= 0.014; if (L < 0.03) continue;
+            [1, -1].forEach(function (f) { B.add(K.Bx(L, 0.0019, 0.0013), k % 2 ? GLD2 : GLD, { m: T(-0.06 + dx * L / 2, 0.44 + dy * L / 2, f * 0.0092, 0, 0, Math.atan2(dy, dx)), j: 0.03 }); });
+          }
+          [1, -1].forEach(function (f) { for (let k = 0; k < 6; k++) { const t = k / 5, x = -0.1 - t * 0.15; B.add(K.Sp(0.0023, 5, 4), GLL, { m: T(x, 0.466 - 0.032 * t * t * 3 - 0.004 * t, f * 0.0092), j: 0.04 }); } });          // studs along the back
+          G.add(K.Sweep(function (u) { const a = 1 - u, b = u; return new V3(a * a * -0.296 + 2 * a * b * -0.24 + b * b * -0.17, a * a * 0.358 + 2 * a * b * 0.384 + b * b * 0.397, 0); }, 20, function (u) { return [0.0024 * (1 - u * 0.5), 0.0019]; }, K.FLAT, true), WHT, { j: 0.02 });   // the line of light on the cutting edge
+          /* ===== above the head: a little sun, its rays, and the four collectables circling it ===== */
+          const sunG = new THREE.Group(), g = new THREE.Group(), anim = [];
+          const mk = function (b, glow, name, x, y, z, parent) { if (!b.count()) return null; const m = new THREE.Mesh(b.geo(), glow ? mats.h : mats.g); if (glow) m.userData.glow = true; m.name = name || ''; m.position.set(x || 0, y || 0, z || 0); (parent || g).add(m); return m; };
+          mk(B, true); mk(G, true);                                                                  // (v276) the whole pickaxe is drawn with the bright material: it glows white and yellow in the dark cave, held or lying
+          const grp = function (name, x, y, z, parent, rx) { const o = new THREE.Group(); o.name = name; o.position.set(x, y, z); if (rx) o.rotation.x = rx; (parent || g).add(o); return o; };
+          const sun = grp('godsun', 0, 0.58, 0); anim.push({ n: 'godsun', k: 'bob', a: 0.005, sp: 1.5, ph: 0, y0: 0.58 });
+          const Gc = K.Bld(), Gr = K.Bld(), Gm = K.Bld(), Gk = K.Bld();
+          Gc.add(K.Sp(0.0165, 12, 9), WHT, { j: 0.02 }); Gc.add(K.Tor(0.0215, 0.0012, 4, 22), GLL, { m: T(0, 0, 0, PI / 2 - 0.4, 0, 0.3), j: 0.02 });
+          const Y = new V3(0, 1, 0);
+          for (let k = 0; k < 14; k++) { const yy = 1 - (k + 0.5) * 2 / 14, rr = Math.sqrt(1 - yy * yy), a = k * 2.39996, d = new V3(Math.cos(a) * rr, yy, Math.sin(a) * rr), L = k % 2 ? 0.026 : 0.038; Gr.add(oct(), k % 2 ? GLL : GLD, { m: new M4().compose(d.clone().multiplyScalar(L * 0.75), new K.Q().setFromUnitVectors(Y, d), new V3(0.0052, L, 0.0052)), j: 0.04 }); }
+          for (let k = 0; k < 10; k++) { const a = k * PI / 5; Gm.add(oct(), k % 2 ? WHT : GLL, { m: T(Math.cos(a) * 0.14, Math.sin(k * 2.1) * 0.006, Math.sin(a) * 0.14, k, a, 0.3, 0.0034, 0.0058, 0.0034), j: 0.04 }); }
+          Gm.add(K.Tor(0.14, 0.0009, 4, 48), GLD, { m: T(0, 0, 0, PI / 2), j: 0.02 });
+          Gk.add(K.Tor(0.108, 0.0017, 4, 48), GLD, { m: T(0, 0, 0, PI / 2), j: 0.02 });
+          mk(Gc, true, '', 0, 0, 0, sun); const rays = grp('godrays', 0, 0, 0, sun); mk(Gr, true, '', 0, 0, 0, rays); anim.push({ n: 'godrays', k: 'spin', ax: 'y', sp: 0.7, ph: 0 });
+          const orb = grp('godorbit', 0, 0, 0, sun); mk(Gk, true, '', 0, 0, 0, orb); anim.push({ n: 'godorbit', k: 'spin', ax: 'y', sp: 0.9, ph: 0 });
+          const tilt = grp('godtilt', 0, 0, 0, sun, 0.32), motes = grp('godmotes', 0, 0, 0, tilt); mk(Gm, true, '', 0, 0, 0, motes); anim.push({ n: 'godmotes', k: 'spin', ax: 'y', sp: -0.55, ph: 0 });
+          [[17, 0.092], [18, 0.092], [19, 0.092], [20, 0.12]].forEach(function (q, k) {                                                                                 // the four collectables: the very same models as the ores
+            const geo = oreGeo[q[0]]; geo.computeBoundingBox(); const bb = geo.boundingBox, s = q[1] / (bb.max.y - bb.min.y), a = k * PI / 2 + 0.4;
+            const m = new THREE.Mesh(geo, mats.h); m.userData.glow = true; m.name = ''; m.scale.setScalar(s); m.position.set(Math.cos(a) * 0.108, -s * (bb.max.y + bb.min.y) / 2, Math.sin(a) * 0.108); m.rotation.y = -a + PI / 2; orb.add(m);
+          });
+          [1, -1].forEach(function (f, i) { const j = grp(i ? 'godjB' : 'godjF', 0, 0.435, f * 0.0505); anim.push({ n: i ? 'godjB' : 'godjF', k: 'pulse', a: 0.1, sp: 2.4, ph: i * 1.5, base: 1 }); const Gj = K.Bld(); Gj.add(K.Sp(0.0125, 10, 8), WHT, { m: T(0, 0, 0, 0, 0, 0, 1, 1, 0.55), j: 0.02 }); Gj.add(K.Tor(0.0148, 0.0012, 4, 16), GLL, { j: 0.02 }); mk(Gj, true, '', 0, 0, 0, j); });
+          const aura = function (key, hex, op, sc, x, y, z, name, a, sp, ph, parent) { const q = glowSprite(key, hex, op, sc, name); q.position.set(x, y, z); (parent || g).add(q); anim.push({ n: name, k: 'glow', a: a, sp: sp, ph: ph, base: op }); return q; };       // a soft light, each with its own beat
+          aura('godA2', 0xffd860, 0.5, 0.36, 0, 0, 0, 'godglow', 0.3, 2.0, 0, sun); aura('godW0', 0xffffff, 0.7, 0.15, 0, 0, 0, 'godcore', 0.25, 2.6, 0.8, sun);        // the little sun: a yellow glow and a white core
+          aura('godW1', 0xffffff, 0.42, 0.8, 0, 0.44, 0, 'godaura0', 0.25, 1.3, 0); aura('godY0', 0xffd24a, 0.16, 1.15, 0, 0.2, 0, 'godaura6', 0.3, 1.1, 0.5);                                                                                    // white round the hub
+          aura('godY1', 0xffd24a, 0.42, 0.5, -0.17, 0.43, 0, 'godaura1', 0.3, 1.7, 1.0); aura('godY2', 0xffd24a, 0.4, 0.4, 0.17, 0.43, 0, 'godaura2', 0.3, 1.9, 2.1);   // yellow round the blade and the fang
+          aura('godY3', 0xffe27a, 0.36, 0.32, 0, 0.3, 0, 'godaura3', 0.3, 1.5, 3.0); aura('godY4', 0xffd24a, 0.34, 0.3, 0, 0.1, 0, 'godaura4', 0.3, 1.6, 4.0); aura('godY5', 0xffd24a, 0.3, 0.28, 0, -0.1, 0, 'godaura5', 0.3, 1.8, 5.0);   // yellow along the haft
+          aura('godW6', 0xffffff, 0.6, 0.075, 0.296, 0.374, 0, 'godtip1', 0.4, 3.1, 0); aura('godW7', 0xffffff, 0.6, 0.075, -0.296, 0.358, 0, 'godtip2', 0.4, 3.4, 1.2);   // white points of light on the two tips
+          aura('godB2', 0xfff0b0, 0.42, 0.1, 0, -0.231, 0, 'godgem', 0.3, 2.2, 2.5);
+          const Gsp = K.Bld(); for (let k = 0; k < 14; k++) { const t = k / 13, y = -0.12 + t * 0.48, a = k * 2.1; Gsp.add(oct(), k % 2 ? WHT : GLL, { m: T(Math.cos(a) * 0.052, y, Math.sin(a) * 0.052, k, a, 0.2, 0.0028, 0.0064, 0.0028), j: 0.03 }); }
+          const sparks = grp('godsparks', 0, 0, 0); mk(Gsp, true, '', 0, 0, 0, sparks); anim.push({ n: 'godsparks', k: 'spin', ax: 'y', sp: 0.9, ph: 0 });                                  // sparkles winding up the haft
+          g.userData.tris = B.count() + G.count() + Gc.count() + Gr.count() + Gm.count() + Gk.count() + Gsp.count() + 4 * 700;
           g.userData.animSpec = anim;
           return g;
         });
