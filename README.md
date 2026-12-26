@@ -1880,3 +1880,12 @@ A sharper floor (slabs with bevels and anchor bolts, cracks, stains, drag marks,
 - Backrooms and Pool Rooms maps removed; Dark Forest is the voted map.
 - The yellow spawn ring and "ENTRY POINT" text are gone.
 - Voting hall rebuilt to match the lobby (concrete, steel, hazard paint); all Christmas decor removed, including on the hall door. The floor walkway mat and queue rails are gone, the ceiling and walls are detailed, and overlapping objects in the hall are fixed.
+
+
+## v287 — Quest cost, ground clutter, drips, details, Krampus
+- Bramble (and other moving characters) no longer take the baked area shadows, which clipped through him.
+- Cheaper shadow shader (skips by height before any texture read, fewer moving blobs). Not yet measured on a headset.
+- Brown stains and blue puddles removed from the lobby floor, and so is the lettering painted on it.
+- Some ice cave icicles drip.
+- Small details in the lobby (conduits, junction boxes, vents, extinguishers, pillar collars, scraps), shop (conduits, boxes) and forest (mushrooms, some glowing).
+- Krampus: chains, bells, gold braid, a basket on his back, more face detail; his jaw, teeth and tongue no longer clip.
