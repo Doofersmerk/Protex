@@ -1709,3 +1709,12 @@ Each ore used to be a plain chunk, gem or ring in its own colour. Now each one i
 
 - The server's gift for the verified Tobxz is a list now (`GIFTS.tobxz`): the old `tobxz-99k` ($99,000) and a new `tobxz-5k` ($5,000). Each is added once per device by its id (the saved list of ids is what stops a second one), so a device that already has the $99,000 gets just the $5,000 the next time Tobxz joins. The joined message carries `gifts` (the list) and still `gift` (the first, for older builds); the game takes either.
 - Test: `pw_admin` (Tobxz ends with $104,100 = $100 + $99,000 + $5,000, once each; nobody else gets anything).
+
+## (v268) The paper map: 35% smaller and worn on your arm
+
+- The Mines map (the paper one, not the game map) is 35% smaller (`MAP_S = 0.65` scales the whole card: board, dowels, ring and paper), on the wall peg and in the paw. The peg height follows so the ring still hangs on it.
+- Taking the map off the wall (a paw on it, once you have bought the $25 ticket) puts it straight on your RIGHT forearm: nothing to hold, both paws stay free. It sits on the back of the wrist, turned to your eyes, with the top of the card pointing along the arm to the fingers; it shows the lit picture with your yellow arrow and redraws 5 times a second. The left wrist keeps the cash panel and the menu.
+- Grab it off with the other (left) paw; the paw that wears it does not take it off itself. Let go within 0.3 m of the right wrist and it is back on the arm; let go anywhere else and it drops and lies flat like before (lost when you leave the mines, or stored by the chest).
+- It stays on between visits: `save.mapWorn` (old saves have none = not worn). Leaving the mines takes the card off the screen and keeps the flag; coming back puts it on again. It is not counted as lost, it is not shared with other players while worn, and the chest never takes it off your arm.
+- Fixed a v265 oversight: leaving the mines only checked the first three bag slots, so a Sun bag you were not wearing was never lost; it is now (`i < BAGS.length`).
+- Tests: `pw_v268` (25 checks: size, peg, buying, on the arm, place, facing, following the wrist, no tracked paw, grab off, put back, drop, catch, floor, leaving and coming back, chest, Sun bag lost, reopening, old save). `pw_map` and `pw_chest` changed to expect the arm instead of the paw (`pw_map` also expects 4 pickaxes and 4 bags).

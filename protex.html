@@ -14631,11 +14631,11 @@ window.PX_EARLY = (function () {
       const cleanDark = function (d, o) { const r = []; for (let t = 0; t < ORES.length; t++) r.push(Math.max(0, Math.min(o[t] | 0, Math.floor(+(d && d[t]) || 0)))); return r; };
       const dkOf = function (b, t) { return (b && b.d && b.d[t]) | 0; };
       const dkArr = function (b) { return b.d || (b.d = ORES.map(function () { return 0; })); };
-      let save = { cash: 100, picks: PICKS.map(function () { return false; }), bags: BAGS.map(function () { return null; }), worn: -1, map: false, bagTix: BAGS.map(function () { return false; }), chest: { it: [], ores: zeroOres(), d: zeroOres() }, gifts: [], v: 2 };
+      let save = { mapWorn: false, cash: 100, picks: PICKS.map(function () { return false; }), bags: BAGS.map(function () { return null; }), worn: -1, map: false, bagTix: BAGS.map(function () { return false; }), chest: { it: [], ores: zeroOres(), d: zeroOres() }, gifts: [], v: 2 };
       try {
         const j = JSON.parse(localStorage.getItem(KEY) || 'null');
         if (j && typeof j.cash === 'number' && isFinite(j.cash)) {
-          save.cash = Math.max(0, money(j.cash));
+          save.cash = Math.max(0, money(j.cash)); save.mapWorn = j.mapWorn === true;
           const picks = PICKS.map(function (_, i) { return Array.isArray(j.picks) && !!j.picks[i]; }), map = j.map === true, bags = BAGS.map(function () { return null; });
           if (Array.isArray(j.bags)) for (let i = 0; i < BAGS.length; i++) { const b = j.bags[i]; if (b && Array.isArray(b.o)) { const oo = cleanOres(b.o, BAGS[i].cap); bags[i] = { o: oo, d: cleanDark(b.d, oo) }; } }
           if (j.v !== 2) {                                                                       // an old save: what it owned is in the chest now
@@ -15698,7 +15698,7 @@ window.PX_EARLY = (function () {
 
       /* ---- the map (v231): $25 at the terminal. A card on two dowels that hangs from a peg in the middle of the tool board; in a paw it stands up from your fist, facing you, and shows the cave from
          above (north is up): the open ground, the hall and the tunnel, a yellow arrow where you are and which way your body faces, and a blue dot for every other player in the cave. ---- */
-      const MAP_COST = 25, MAP_AT = new V3(0, 0.03, -0.07), mapsW = []; let mapT = 0;
+      const MAP_COST = 25, MAP_AT = new V3(0, 0.03, -0.07), mapsW = [], MAP_S = 0.65, WMAP_R = 0.3; let mapT = 0;                    // (v268: the card is 35% smaller, and it is worn on the right forearm)
       const mapCv = cvs(512, 512), mapG = mapCv.getContext('2d'), mapBaseCv = cvs(512, 512), mapBaseG = mapBaseCv.getContext('2d');
       const mapTex = new THREE.CanvasTexture(mapCv), mapBaseTex = new THREE.CanvasTexture(mapBaseCv);
       const paperLit = new THREE.MeshBasicMaterial({ map: mapTex }); paperLit.onBeforeCompile = function () { /* in your paw: not darkened, or you could not read it */ };
@@ -15739,15 +15739,28 @@ window.PX_EARLY = (function () {
         g.fillStyle = '#ffd23c'; g.strokeStyle = '#000000'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(0, -12); g.lineTo(8, 10); g.lineTo(0, 5); g.lineTo(-8, 10); g.closePath(); g.fill(); g.stroke(); g.restore();
         mapTex.needsUpdate = true;
       }
-      function makeMap() {                                                                           // the card stands up from its bottom dowel (the origin: where the paw holds it); the paper faces +z
-        const g = new THREE.Group(), wood = [0.5, 0.36, 0.22];
-        const board = new THREE.Mesh(shade(new THREE.BoxGeometry(0.33, 0.33, 0.01), wood, 0.06), matG); board.position.set(0, 0.17, 0); g.add(board);
-        [0, 0.34].forEach(function (y) { const cg = new THREE.CylinderGeometry(0.011, 0.011, 0.37, 8); cg.rotateZ(Math.PI / 2); const m = new THREE.Mesh(shade(cg, [0.42, 0.3, 0.18], 0.05), matG); m.position.set(0, y, 0); g.add(m); });
-        const ring = new THREE.Mesh(shade(new THREE.TorusGeometry(0.03, 0.004, 6, 12), [0.62, 0.62, 0.66], 0.05), matG); ring.position.set(0, 0.38, 0); g.add(ring);
-        const paper = new THREE.Mesh(new THREE.PlaneGeometry(0.29, 0.29), paperDim); paper.position.set(0, 0.17, 0.0056); paper.userData.look = 0; g.add(paper); g.userData.paper = paper;
+      function makeMap() {                                                                           // the card stands up from its bottom dowel (the origin: where the paw holds it); the paper faces +z (v268: 65% of the old size)
+        const g = new THREE.Group(), wood = [0.5, 0.36, 0.22], S = MAP_S;
+        const board = new THREE.Mesh(shade(new THREE.BoxGeometry(0.33 * S, 0.33 * S, 0.01 * S), wood, 0.06), matG); board.position.set(0, 0.17 * S, 0); g.add(board);
+        [0, 0.34 * S].forEach(function (y) { const cg = new THREE.CylinderGeometry(0.011 * S, 0.011 * S, 0.37 * S, 8); cg.rotateZ(Math.PI / 2); const m = new THREE.Mesh(shade(cg, [0.42, 0.3, 0.18], 0.05), matG); m.position.set(0, y, 0); g.add(m); });
+        const ring = new THREE.Mesh(shade(new THREE.TorusGeometry(0.03 * S, 0.004 * S, 6, 12), [0.62, 0.62, 0.66], 0.05), matG); ring.position.set(0, 0.38 * S, 0); g.add(ring);
+        const paper = new THREE.Mesh(new THREE.PlaneGeometry(0.29 * S, 0.29 * S), paperDim); paper.position.set(0, 0.17 * S, 0.0056 * S); paper.userData.look = 0; g.add(paper); g.userData.paper = paper;
         return g;
       }
       function mapItem(rack) { const g = makeMap(); root.add(g); const it = { g: g, paper: g.userData.paper, held: -1, rack: !!rack, v: new V3(), rest: false, age: 0, still: 0, hull: hullOf('map', g), psi: undefined, tq: new Q() }; mapsW.push(it); return it; }
+      const mapWP = new V3(), mapWQ = new Q(), mapWO = new V3(), mapRoll = new Q().setFromAxisAngle(new V3(0, 0, 1), Math.PI / 2);
+      function wornMap() { for (let i = 0; i < mapsW.length; i++) if (mapsW[i].worn) return mapsW[i]; return null; }
+      function mapWristPlace(it) {                                                               // (v268) the card lies on the back of the right forearm, its paper turned up towards the eyes
+        const rh = Wrist.hand(1); if (!rh || !rh.mesh.visible) { it.g.visible = false; return; }
+        Wrist.frame(rh, mapWP, mapWQ); mapWO.set(0.03, 0, 0.02).applyQuaternion(mapWQ); mapWP.add(mapWO);          // (the panel's place, nudged towards the elbow and a little out of the skin)
+        mapWQ.multiply(mapRoll); mapWO.set(0, -0.17 * MAP_S, 0).applyQuaternion(mapWQ);                         // (turned a quarter so that the top of the card points along the arm to the fingers, like a map you read on your forearm)
+        it.g.position.copy(mapWP).add(mapWO); it.g.quaternion.copy(mapWQ); it.g.visible = true;
+      }
+      function mapNearWrist(slot) { const rh = Wrist.hand(1); if (!rh) return false; Wrist.frame(rh, mapWP, mapWQ); rig.updateMatrixWorld(true); rig.localToWorld(mapWP); return hpos[slot].distanceTo(mapWP) < WMAP_R; }
+      function wearMap(it) {                                                                     // (v268) the map goes on your arm: nothing to hold. It stays on between visits (save.mapWorn)
+        shRm(it); it.held = -1; it.rack = false; it.rest = false; it.worn = true; it.v.set(0, 0, 0); look(it.g, true); rig.add(it.g); it.g.scale.set(1, 1, 1); it.paper.material = paperLit;
+        save.mapWorn = true; persist(); mapT = 0; mapRedraw(); mapWristPlace(it);
+      }
       function dropMap(it) { const i = mapsW.indexOf(it); if (i >= 0) mapsW.splice(i, 1); if (it.g.parent) it.g.parent.remove(it.g); }
       let mapRack = null;
       function bagLab(it) {                                                                        // the label over a bag in a paw: what it is and what is in it
@@ -15897,7 +15910,7 @@ window.PX_EARLY = (function () {
         });
         {   // the map hangs from a peg on the middle batten of the board, between the pickaxes and the bags
           const mx = HX0 + 4.0; peg(mx, 1.4);
-          const it = mapItem(true); it.g.rotation.y = Math.PI; it.g.position.set(mx, 1.02, HZ1 - 0.19); it.home = it.g.position.clone();
+          const it = mapItem(true); it.g.rotation.y = Math.PI; it.g.position.set(mx, 1.4 - 0.38 * MAP_S, HZ1 - 0.19); it.home = it.g.position.clone();
           const sign = spriteOf(cvs(320, 128), 0.38, 0.152); sign.position.set(mx, 0.62, HZ1 - 0.25); root.add(sign);
           mapRack = { it: it, sign: sign, x: mx, flash: 0, sig: '' };
         }
@@ -16385,7 +16398,8 @@ window.PX_EARLY = (function () {
           it.held = slot; it.rest = false; it.rack = false; it.pourT = 0; look(it.g, true); h.mesh.add(it.g); it.g.scale.set(1, 1, 1); it.g.position.copy(BAG_AT); it.g.quaternion.set(0, 0, 0, 1); bagLab(it);
           it.hang = fromBack; it.hangT = 0; if (fromBack) hangBag(slot, it, h, 0);                                       // (off your back it hangs upright by its handle until the paw is the right way up)
         } else if (kind === 'map') {
-          it.held = slot; it.rest = false; it.rack = false; look(it.g, true); h.mesh.add(it.g); it.g.scale.set(h.mesh.scale.x < 0 ? -1 : 1, 1, 1); it.g.position.copy(MAP_AT); it.g.quaternion.set(0, 0, 0, 1);    // (the right paw is a mirrored left one: the card is mirrored back, or its writing would be)
+          if (it.worn) { it.worn = false; save.mapWorn = false; persist(); }                  // (v268: taken off your arm)
+          it.g.visible = true; it.held = slot; it.rest = false; it.rack = false; look(it.g, true); h.mesh.add(it.g); it.g.scale.set(h.mesh.scale.x < 0 ? -1 : 1, 1, 1); it.g.position.copy(MAP_AT); it.g.quaternion.set(0, 0, 0, 1);    // (the right paw is a mirrored left one: the card is mirrored back, or its writing would be)
           it.paper.material = paperLit; mapT = 0; mapRedraw();
         } else {
           it.held = slot; it.rest = false; look(it.m, true); h.mesh.add(it.m); it.m.scale.set(1, 1, 1); it.m.position.copy(ORE_AT); it.m.quaternion.set(0, 0, 0, 1);
@@ -16399,6 +16413,7 @@ window.PX_EARLY = (function () {
         const c = held[slot], h = handOf(slot); if (!c) return; held[slot] = null;
         if (c.kind === 'ore' && storeOre(slot, c.it)) return;                                    // let go behind your back (or over a bag's mouth): it goes in the bag
         if (c.kind === 'bag' && !c.it.fo && !wornBag() && hpos[slot].distanceTo(backPoint(anc)) < WEAR_R) { wear(c.it); if (Sh.live) shWear(c.it); if (h) Elevator.buzz(h); sound(0.3); return; }     // let go behind your back: it is on
+        if (c.kind === 'map' && !wornMap() && mapNearWrist(slot)) { wearMap(c.it); if (h) Elevator.buzz(h); sound(0.25); return; }     // (v268) let go near the right wrist: it is on your arm
         const it = c.it, obj = c.kind === 'ore' ? it.m : it.g;
         root.attach(obj); obj.scale.set(1, 1, 1); look(obj, false);                               // (attach keeps the world size, which includes the paw's own scale of 1.05: back to 1, or every grab and let go made the thing 5% bigger)
         it.held = -1; it.rest = false; it.still = 0; it.v.copy(hvel[slot]).multiplyScalar(1.1); it.age = 0; it.psi = undefined;
@@ -16445,7 +16460,8 @@ window.PX_EARLY = (function () {
         }
         for (let i = 0; i < mapsW.length; i++) {
           const k = mapsW[i]; if (k.held >= 0 || theirs(k)) continue;
-          k.g.updateMatrixWorld(true); tv.set(0, 0.17, 0).applyMatrix4(k.g.matrixWorld);
+          if (k.worn) { if (slot === 1) continue; rig.updateMatrixWorld(true); }                       // (the paw that wears it does not grab it off: the other one does)
+          k.g.updateMatrixWorld(true); tv.set(0, 0.17 * MAP_S, 0).applyMatrix4(k.g.matrixWorld);
           const d = p.distanceTo(tv); if (d < 0.26 && d < bd + 0.05) { bd = Math.min(bd, d); best = { kind: 'map', it: k }; }
         }
         for (let i = 0; i < bagsW.length; i++) {
@@ -16470,7 +16486,9 @@ window.PX_EARLY = (function () {
       function grabMap(slot, it) {                                                               // the map on the wall is bought at the terminal (or taken for nothing if it is yours); a copy stays on its peg
         if (it.rack) {
           if (!save.map) { const rk = mapRack; rk.flash = 1.2; rk.sig = ''; const h = handOf(slot); if (h) Elevator.buzz(h); popup(rk.x, 0.95, BAG_Z - 0.2, 'BUY IT AT THE TERMINAL', '#ff7a6a'); return false; }
-          const c = mapItem(false); c.g.position.copy(it.g.position); c.g.quaternion.copy(it.g.quaternion); save.map = false; persist(); take(slot, 'map', c); return true;
+          const c = mapItem(false); c.g.position.copy(it.g.position); c.g.quaternion.copy(it.g.quaternion); save.map = false; persist();
+          if (!wornMap()) { wearMap(c); gripT[slot] = 9; const h = handOf(slot); if (h) Elevator.buzz(h); sound(0.3); return true; }                // (v268: straight onto your arm, both paws stay free)
+          take(slot, 'map', c); return true;
         }
         return take(slot, 'map', it);
       }
@@ -16938,7 +16956,7 @@ window.PX_EARLY = (function () {
       return {
         itemFix: function (x, y, z, r) { return itemFix(x, y, z, r) ? [FX.x, FX.y, FX.z] : null; }, ownBoxes: own,      // (for the tests: where a thing at that place is pushed to, and the solid boxes)
         term: term, TLB: TLB, TERM: { W: TERM_W, H: TERM_H, x: TERM_X, y: TERM_Y, z: TERM_Z },
-        markDark: markDark, darkFxUpdate: darkFxUpdate, DFX: DFX, unitWorth: unitWorth, oreLabelX: oreLabelX, storeOre: storeOre, pourOne: pourOne, shredFeed: shredFeed, DARK_P: DARK_P, DARK_X: DARK_X, makePick: makePick, makeBag: makeBag, matG: matG, matH: matH, animItems: animItems, voidFx: voidFx, vfx: vfx, BAGS: BAGS, bags: bagsW, bagRack: bagRack, BAG_Z: BAG_Z, bagN: bagN, bagV: bagV, worn: function () { const w = wornBag(); return w ? w.tier : -1; }, backPoint: function (out) { return backPoint(out || new V3()); },
+        wornMap: wornMap, wearMap: wearMap, MAP_S: MAP_S, markDark: markDark, darkFxUpdate: darkFxUpdate, DFX: DFX, unitWorth: unitWorth, oreLabelX: oreLabelX, storeOre: storeOre, pourOne: pourOne, shredFeed: shredFeed, DARK_P: DARK_P, DARK_X: DARK_X, makePick: makePick, makeBag: makeBag, matG: matG, matH: matH, animItems: animItems, voidFx: voidFx, vfx: vfx, BAGS: BAGS, bags: bagsW, bagRack: bagRack, BAG_Z: BAG_Z, bagN: bagN, bagV: bagV, worn: function () { const w = wornBag(); return w ? w.tier : -1; }, backPoint: function (out) { return backPoint(out || new V3()); },
         saved: function () { return JSON.parse(JSON.stringify(save)); }, mouth: function (slot) { const c = held[slot], h = handOf(slot); return c && c.kind === 'bag' && h ? mouthOf(c.it, h, new V3()) : null; },
         giveBag: function (slot, tier) { if (held[slot]) letGo(slot); if (!save.bags[tier]) save.bags[tier] = { o: ORES.map(function () { return 0; }), d: ORES.map(function () { return 0; }) }; hudDirty = true; persist(); const it = bagItem(tier, false); look(it.g, false); return take(slot, 'bag', it); },
         fillBag: function (tier, t, n) { if (!save.bags[tier]) save.bags[tier] = { o: ORES.map(function () { return 0; }), d: ORES.map(function () { return 0; }) }; const b = save.bags[tier]; n = Math.min(n, BAGS[tier].cap - bagN(tier)); b.o[t] += n; hudDirty = true; persist(); return n; },
@@ -16953,14 +16971,14 @@ window.PX_EARLY = (function () {
         },
         setCash: function (n) { save.cash = Math.max(0, Math.floor(n)); hudDirty = true; persist(); },
         addCash: function (n) { save.cash = Math.max(0, money(save.cash + Math.floor(n))); hudDirty = true; persist(); },
-        enter: function () { inside = true; clock = 0; pend.length = 0; hudDirty = true; cst.ver++; mapBuild(); if (lostNote) { popup(PAD.x, 1.7, PAD.z + 0.6, lostNote, '#ff7a6a', true); lostNote = ''; } if (giftNote) { popup(PAD.x, 2.0, PAD.z + 0.6, giftNote, '#ffd34a', true); giftNote = ''; } if (save.worn >= 0 && save.bags[save.worn] && !wornBag()) wear(bagItem(save.worn, false)); if (!shStart()) fill(PAD.x, PAD.z, 18, 80); },
+        enter: function () { inside = true; clock = 0; pend.length = 0; hudDirty = true; cst.ver++; mapBuild(); if (lostNote) { popup(PAD.x, 1.7, PAD.z + 0.6, lostNote, '#ff7a6a', true); lostNote = ''; } if (giftNote) { popup(PAD.x, 2.0, PAD.z + 0.6, giftNote, '#ffd34a', true); giftNote = ''; } if (save.worn >= 0 && save.bags[save.worn] && !wornBag()) wear(bagItem(save.worn, false)); if (save.mapWorn && !wornMap()) wearMap(mapItem(false)); if (!shStart()) fill(PAD.x, PAD.z, 18, 80); },
         leave: function () {
           cutEnd(); shLeave(); inside = false;
           { const lost = { p: 0, b: 0, m: 0, o: 0 };                                               // (v237: what you hold or have dropped is lost when you leave, and so is a bag that is not on your back: only the chest keeps things)
             for (let i = 0; i < picks.length; i++) if (!picks[i].rack && picks[i].sim !== false) lost.p++;
-            for (let i = 0; i < mapsW.length; i++) if (!mapsW[i].rack && mapsW[i].sim !== false) lost.m++;
+            for (let i = 0; i < mapsW.length; i++) if (!mapsW[i].rack && !mapsW[i].worn && mapsW[i].sim !== false) lost.m++;
             for (let i = 0; i < ores.length; i++) if (ores[i].sim !== false) lost.o++;
-            for (let i = 0; i < 3; i++) if (save.bags[i] && save.worn !== i) { lost.b++; lost.o += bagN(i); save.bags[i] = null; }
+            for (let i = 0; i < BAGS.length; i++) if (save.bags[i] && save.worn !== i) { lost.b++; lost.o += bagN(i); save.bags[i] = null; }
             lostNote = (lost.p + lost.b + lost.m + lost.o) ? 'LOST: ' + [lost.p ? lost.p + ' PICKAXE' + (lost.p > 1 ? 'S' : '') : '', lost.b ? lost.b + ' BAG' + (lost.b > 1 ? 'S' : '') : '', lost.m ? lost.m + ' MAP' + (lost.m > 1 ? 'S' : '') : '', lost.o ? lost.o + ' ORE' + (lost.o > 1 ? 'S' : '') : ''].filter(Boolean).join(', ') : ''; }
           persist(); for (let s = 0; s < 2; s++) if (held[s]) { const c = held[s]; held[s] = null; if (c.kind === 'ore') dropOre(c.it); else if (c.kind === 'bag') dropBag(c.it); else if (c.kind === 'map') dropMap(c.it); else { const k = picks.indexOf(c.it); if (k >= 0) picks.splice(k, 1); if (c.it.g.parent) c.it.g.parent.remove(c.it.g); } }
           for (let i = rocks.length - 1; i >= 0; i--) dropRock(rocks[i]); pend.length = 0;
@@ -17018,7 +17036,7 @@ window.PX_EARLY = (function () {
             if (o.age > 400) { shRm(o); dropOre(o); }
           }
           for (let i = mapsW.length - 1; i >= 0; i--) {                                              // loose maps fall and lie flat (the paper up), and go back to nothing after four minutes
-            const k = mapsW[i]; if (k.held >= 0 || k.rack || k.sim === false) continue;
+            const k = mapsW[i]; if (k.held >= 0 || k.rack || k.worn || k.sim === false) continue;
             k.age += dt;
             if (!(k.cx > clock) && chestZone(k.g.position) && chestPut('map', k)) continue;
             if (!k.rest) {
@@ -17041,7 +17059,8 @@ window.PX_EARLY = (function () {
           for (let i = 0; i < rack.length; i++) { const r = rack[i]; if (r.flash > 0) { r.flash -= dt; if (r.flash <= 0) r.sig = ''; } rackDraw(r, i); }
           for (let i = 0; i < bagRack.length; i++) { const r = bagRack[i]; if (r.flash > 0) { r.flash -= dt; if (r.flash <= 0) r.sig = ''; } bagRackDraw(r, i); }
           if (mapRack) { if (mapRack.flash > 0) { mapRack.flash -= dt; if (mapRack.flash <= 0) mapRack.sig = ''; } mapRackDraw(mapRack); }
-          if ((held[0] && held[0].kind === 'map') || (held[1] && held[1].kind === 'map')) { mapT -= dt; if (mapT <= 0) { mapT = 0.2; mapRedraw(); } }
+          { const wm = wornMap(); if (wm) mapWristPlace(wm); }
+          if ((held[0] && held[0].kind === 'map') || (held[1] && held[1].kind === 'map') || wornMap()) { mapT -= dt; if (mapT <= 0) { mapT = 0.2; mapRedraw(); } }
           { const nw = performance.now(), sg = [term.tab, save.cash, save.map, save.picks.join(), save.bagTix.join(), save.bags.map(function (b, k) { return b ? bagN(k) : -1; }).join(), nw - term.flashAt < 240, nw - term.msgAt < 2500, term.tab === 2 ? tlbSig(nw) : '', term.tab === 4 ? buySig() : ''].join('|'); if (sg !== term.sig) { term.sig = sg; termDraw(); } }
           { const nw2 = performance.now(), sg2 = [cst.ver, cst.page, nw2 - cst.flashAt < 240, nw2 - cst.msgAt < 2500].join(); if (sg2 !== cst.sig) { cst.sig = sg2; cstDraw(); } }
           for (let i = bagsW.length - 1; i >= 0; i--) {
