@@ -4110,16 +4110,18 @@ window.PX_EARLY = (function () {
     name: 'BRAMBLE',
     price: { chips: 75, shards: 3 },                                  // what he costs in the pet shop (Tobxz pays nothing)
     sizes: [0.75], sizeNames: ['SMALL'], defSize: 0,                   // he is always small (0.75 is 0.26 m tall: a baby next to the 1.9 m bear). More numbers here would bring the SIZE buttons back
-    follow: { near: 0.8, start: 1.4, walk: 0.9, run: 4.2, runFrom: 3.4, teleport: 10, turn: 9, trail: 0.22 },   // metres, metres per second, turn speed per second
+    follow: { near: 0.8, start: 1.4, speed: 1.5, farTeleport: 40, turn: 9, trail: 0.22 },   // metres, metres per second (one pace: he never speeds up), turn speed per second. farTeleport: a lift or a portal (he is brought along when you are this far); lose him nearer than that and whistle
     gait: { rate: 7.5, swing: 0.75, lean: 0.1 },                      // the arm walk: steps per second, how far the arms swing (radians), how far he leans into it
     pet: { on: true, hover: 0.12, purrAfter: 0.25, heartEvery: 0.8, speed: 3 },   // hover: how far from his head a paw still pets him; speed: how fast he gets happy
-    hold: { on: true, grab: 0.2, place: 0.3, gravity: 9.8, bounce: 0.3 },        // grab: how close a squeezing paw must be; place: below this height he is put down gently
-    climb: { on: true, reach: 0.3, speed: 0.24 },                     // reach: how close a paw squeezing the trigger must be; speed: metres per second up the arm
-    shoulder: { on: true, up: 0.05, in: 0.05 },
+    hold: { on: true, grab: 0.2, throw: 0.8, gravity: 9.8, bounce: 0.3 },        // grab: how close a squeezing paw must be; throw: how much of the paw's speed he keeps when let go
+    climb: { on: true, wait: 3, reach: 0.22, speed: 0.3, top: 0.8, down: 1.5, spread: 0.3 },   // an arm that rests next to him (within reach metres) for wait seconds: he climbs it (speed m/s) up to top (a fraction of the arm) and stays; a paw held low for down seconds sends him back down
+    shoulder: { on: true, snap: 0.22, up: 0.0, in: 0.05 },           // let go of him within snap metres of a shoulder and he sits on it (the only way onto a shoulder)
+    push: { on: true, depth: 1.6, swipe: 0.06 },                      // a paw in his head pushes it (a look only: he is never solid)
+    whistle: { on: true, gesture: true, hold: 0.2, cooldown: 1.5 },   // whistle (into the microphone, or a paw at the mouth with the trigger squeezed) and he comes to you at once
     idle: { first: 5, min: 7, max: 16, sit: 3, wave: 3, stretch: 2, look: 3, sitTime: [5, 10] },   // how often he does things on his own and how likely each is
     sound: { on: true, volume: 0.4, pitch: 1, range: 8, purr: true },                 // volume: how loud all his noises are (1 was far too loud)
     anim: { speed: 1, ears: 1, blink: [2.2, 5.5], hearts: true },
-    voice: { on: true, range: 3.5, cooldown: 2, yes: 0.65, vad: 0.05 },         // he only hears his OWNER's microphone; range: how close the owner must be; yes: how often a yes-or-no question gets a nod
+    voice: { on: true, range: 3.5, cooldown: 2, yes: 0.65, vad: 0.02 },         // he only hears his OWNER's microphone; range: how close the owner must be; yes: how often a yes-or-no question gets a nod
     net: { hz: 5, max: 6, far: 28 }                                   // how often his state is sent, how many other players' Brambles are drawn, how far away they are still drawn
   };
 
@@ -5438,6 +5440,8 @@ window.PX_EARLY = (function () {
       synthVoice(ac, out, t, 200 * k, 110 * k, 0.11, 0.3 * vol, 0.01, 0, 0, 600, 1100); sfxSine(ac, out, t, 90, 50, 0.09, 0.5 * vol, 0.002, 0.08);
     } else if (kind === 'sigh') {
       synthVoice(ac, out, t, 310 * k, 215 * k, 0.55, 0.14 * vol, 0.15, 0, 0, 520, 1200);
+    } else if (kind === 'whistle') {                                                          // a two-note whistle: up, then down
+      sfxSine(ac, out, t, 1800, 2700, 0.22, 0.3 * vol, 0.02, 0.05); sfxSine(ac, out, t + 0.26, 2700, 2100, 0.3, 0.26 * vol, 0.02, 0.1);
     } else if (kind === 'pop') {                                                              // popping in next to you
       sfxSine(ac, out, t, 380, 950, 0.07, 0.35 * vol, 0.004, 0.07); synthVoice(ac, out, t + 0.06, 560 * k, 760 * k, 0.08, 0.18 * vol, 0.01, 0, 0, 800, 2500);
     }
@@ -10563,10 +10567,12 @@ window.PX_EARLY = (function () {
           net.phase = m.phase; net.hostId = m.host; net.max = m.max; net.players = m.players;
           Avatars.sync(m.players);
           try { Voice.sync(m.players); } catch (err) { /* voice is optional */ }
+          try { Pets.sync(m.players); } catch (err) { /* the pets are optional */ }
           dirty();
           break;
         }
         case 'rtc': try { Voice.onRtc(m); } catch (err) { /* voice is optional */ } break;
+        case 'pet': case 'pp': try { Pets.onNet(m); } catch (err) { /* the pets are optional */ } break;                  // (v280) another player's Bramble, and somebody petting yours
         case 'er': try { SenErase.onErase(m.id | 0, m.by | 0, m.bot === undefined ? -1 : (m.bot | 0), m.vl | 0); } catch (err) { /* erase is optional */ } break;
         case 'mvo': try { MonVoice.play(m.k | 0); } catch (err) { /* the voice line is optional */ } break;       // (v261) a monster's voice line (the server relays it to the room)
         case 'vl': try { VoiceLine.play(m.n | 0); } catch (err) { /* the voice line is optional */ } break;       // (v256) the server rolled a Darkness voice line       // (v253) Darkness erased somebody
@@ -11892,7 +11898,7 @@ window.PX_EARLY = (function () {
           if (P.pan.positionX) { P.pan.positionX.value = ps.x; P.pan.positionY.value = ps.y; P.pan.positionZ.value = ps.z; } else P.pan.setPosition(ps.x, ps.y, ps.z);
         });
       }
-      return { start: start, unlock: ac, mute: mute, sync: sync, close: close, onRtc: onRtc, update: update, count: function () { return peers.size; }, peers: peers };
+      return { start: start, unlock: ac, mute: mute, sync: sync, close: close, onRtc: onRtc, update: update, count: function () { return peers.size; }, peers: peers, micStream: function () { return mic; }, audio: function () { return ctx; } };
     })();
 
     try { if (serverUrl()) { connect(null, true); if (/^https?:/.test(location.protocol)) fetch('/health', { cache: 'no-store' }).catch(function () {}); } } catch (e) { /* ignore */ }
@@ -20952,29 +20958,36 @@ window.PX_EARLY = (function () {
      (Picking him up, the arm climb, the shoulder seat, other players' Brambles and the voice come in the parts below.) Everything is tuned in BRAMBLE (above the shop). Nothing here can hurt a player or a monster:
      he has no hitbox, no collision and no force. A frame costs almost nothing: no allocations, one small model (about 12 draw calls), and the poses are plain numbers that ease toward their targets. ---- */
   const Pets = (function () {
-    const V3 = THREE.Vector3, C = BRAMBLE, TAU = Math.PI * 2, NECK = 0.04;              // NECK: how far his head may nod or tilt by itself (any more and it would go into his collar: a bigger nod bows his whole body)
+    const V3 = THREE.Vector3, Q4 = THREE.Quaternion, C = BRAMBLE, TAU = Math.PI * 2, NECK = 0.025;              // NECK: how far his head may nod or tilt by itself (any more and it would go into his collar: a bigger nod bows his whole body)
     const BY = 0, BP = 1, BR = 2, BQ = 3, HP = 4, HY = 5, HR = 6, AL = 7, ALO = 8, AR = 9, ARO = 10, EL = 11, ER = 12, EAL = 13, EAR = 14, BL = 15, MO = 16, GR = 17, NP = 18;
-    const RATE = [10, 8, 8, 14, 8, 8, 8, 12, 10, 12, 10, 18, 18, 12, 12, 6, 12, 6];     // how fast each pose number follows its target (per second)
+    const RATE = [10, 8, 8, 14, 14, 8, 14, 12, 10, 12, 10, 18, 18, 12, 12, 6, 12, 6];     // how fast each pose number follows its target (per second)
     const M_STAND = 0, M_HELD = 1, M_CLIMB = 2, M_SHOULDER = 3, M_FALL = 4;
     const A_NONE = 0, A_SIT = 1, A_WAVE = 2, A_STRETCH = 3, A_LOOK = 4, A_HAPPY = 5, A_NOD = 6, A_SHAKE = 7;
+    const ACTDUR = [0, 7, 2.8, 3.4, 3.2, 2, 1.7, 1.7];
     const rnd = function (a, b) { return a + Math.random() * (b - a); };
     const cl = function (v, a, b) { return v < a ? a : (v > b ? b : v); };
     const sstep = function (a, b, x) { const u = cl((x - a) / (b - a), 0, 1); return u * u * (3 - 2 * u); };
     const angDiff = function (a, b) { let d = (b - a) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return d; };
     function wal() { const sh = Facility.built.shop; return sh && sh.wallet ? sh.wallet : null; }
-    const tv = new V3(), tv2 = new V3(), headW = new V3(), tgt = new V3();
-    const hw = [new V3(), new V3()], hOld = [new V3(), new V3()], hvel = [new V3(), new V3()], hok = [false, false], hgrip = [false, false], htrig = [false, false];
-    let me = null, shopP = null, meWas = false;
+    const UP = new V3(0, 1, 0);
+    const tv = new V3(), tv2 = new V3(), headW = new V3(), tgt = new V3(), aF = new V3(), aU = new V3(), bx = new V3(), by = new V3(), bz = new V3(), bc = new V3();
+    const qa = new Q4(), qi = new Q4(), mb = new THREE.Matrix4();
+    const hw = [new V3(), new V3()], hOld = [new V3(), new V3()], hvel = [new V3(), new V3()], hsm = [new V3(), new V3()], hok = [false, false], hgrip = [false, false], htrig = [false, false], gripT = [0, 0], whT = [0, 0];
+    const aE = [new V3(), new V3()], aOk = [false, false];
+    let me = null, shopP = null, meWas = false, wkey = '', callT = -1, whCool = 0;
+    const remote = new Map();
 
     function rest(T) { T[BY] = 0; T[BP] = 0; T[BR] = 0; T[BQ] = 0; T[HP] = 0; T[HY] = 0; T[HR] = 0; T[AL] = 0; T[ALO] = 0.12; T[AR] = 0; T[ARO] = 0.12; T[EL] = 1; T[ER] = 1; T[EAL] = 0; T[EAR] = 0; T[BL] = 0; T[MO] = 0; T[GR] = 1; }
     function mkPet(kind) {
       const R = FoxLook.bramble();
       R.blushMat = R.blush[0].material.clone(); R.blush.forEach(function (m) { m.material = R.blushMat; });          // (his own blush, so one Bramble blushing does not make all of them blush)
-      const p = { kind: kind, R: R, g: R.g, P: new Float32Array(NP), T: new Float32Array(NP), x: 0, y: 0, z: 0, yaw: 0, vy: 0, spd: 0, gait: Math.random() * 6, ph: Math.random() * 6, mode: M_STAND, act: A_NONE, actT: 0, actDur: 1, actNext: C.idle.first, actFlag: 0,
-        happy: 0, petT: 0, purrT: 0, heartT: 0, blinkT: rnd(C.anim.blink[0], C.anim.blink[1]), blinkN: 0, size: 1, scale: 1, walking: false, sleepy: 0, popT: 1, id: 0, wasPet: false, sq: 0, seen: true };
+      const p = { kind: kind, R: R, g: R.g, P: new Float32Array(NP), T: new Float32Array(NP), x: 0, y: 0, z: 0, yaw: 0, vy: 0, vx: 0, vz: 0, spd: 0, gait: Math.random() * 6, ph: Math.random() * 6, mode: M_STAND, act: A_NONE, actT: 0, actDur: 1, actNext: C.idle.first, actFlag: 0,
+        happy: 0, petT: 0, purrT: 0, heartT: 0, blinkT: rnd(C.anim.blink[0], C.anim.blink[1]), blinkN: 0, size: 1, scale: C.sizes[C.defSize] || 1, walking: false, sleepy: 0, popT: 1, id: 0, wasPet: false, sq: 0, seen: true,
+        q: new Q4(), useQ: false, c: new V3(), sv: new V3(), sOk: false, slot: 0, cs: 0, cd: 0, hop: 1, hopFrom: new V3(), hopQ: new Q4(), cw: [0, 0], rch: 0, push: new V3(), pushV: new V3(), pushT: new V3(), ppT: 0, bounces: 0, armOff: -1, lowT: 0, lifted: false, topT: 0, heldT: 0, nearS: [false, false], s: null, lastAct: 0 };
       rest(p.T); p.P.set(p.T); R.g.visible = false; scene.add(R.g);
       return p;
     }
+    function killPet(p) { scene.remove(p.g); p.g.traverse(function (o) { if (o.isMesh) { try { if (o.material && o.material !== p.R.blushMat && o.material.dispose && o.userData && o.userData.own) o.material.dispose(); } catch (e) { /* ignore */ } } }); if (p.R.blushMat) p.R.blushMat.dispose(); }
     // ---- sound: from Bramble's place, quieter with distance, panned to the side he is on, lower for a bigger Bramble ----
     function snd(p, kind, vol, pitch) {
       const w = wal(); if (!C.sound.on || (w && w.bsnd === 0)) return;
@@ -21000,7 +21013,7 @@ window.PX_EARLY = (function () {
       const hpC = cl(P[HP], -NECK, NECK), hrC = cl(P[HR], -NECK, NECK), bp = P[BP] + (P[HP] - hpC) * 0.8, brl = P[BR] + (P[HR] - hrC) * 0.8;
       R.neck.rotation.set(hpC, P[HY], hrC); R.body.rotation.set(bp, 0, brl);
       R.arms[0].rotation.set(P[AL] - bp, 0, -P[ALO]); R.arms[1].rotation.set(P[AR] - bp, 0, P[ARO]);        // (the arm angles are meant in the world: when the body leans back the paws stay where they are)
-      const dL = 0.1235 * Math.cos(P[ALO]) * Math.cos(P[AL]) + 0.0275, dR = 0.1235 * Math.cos(P[ARO]) * Math.cos(P[AR]) + 0.0275, byG = Math.max(dL, dR) - 0.03;      // the body height that puts the lower paw on the ground
+      const dL = 0.1235 * Math.cos(P[ALO]) * Math.cos(P[AL]) + 0.0275, dR = 0.1235 * Math.cos(P[ARO]) * Math.cos(P[AR]) + 0.0275, byG = Math.max(dL, dR) - 0.03 + 0.063 * Math.abs(Math.sin(brl));      // the body height that puts the lower paw on the ground (a lean to the side lifts him, so the paw on the low side does not go into the floor)
       R.body.position.y = 0.075 + (byG - 0.075) * P[GR] + P[BY];                                                // (GR 1: he stands on his paws; GR 0: he sits on his bottom)
       const q = P[BQ] + (p.happy > 0.4 ? Math.sin(t * 38) * 0.004 * p.happy : 0);                                // (a purr makes him tremble a little)
       const pop = p.popT < 1 ? 1 + 0.2 * Math.sin(Math.min(1, p.popT) * Math.PI) - (1 - sstep(0, 1, p.popT)) : 1;
@@ -21011,7 +21024,7 @@ window.PX_EARLY = (function () {
       const op = P[MO] > 0.06; if (R.openM.visible !== op) R.openM.visible = op; if (op) R.openM.scale.set(0.7 + P[MO] * 0.8, 0.5 + P[MO] * 1.3, 1);
       R.blushMat.opacity = 0.3 + 0.5 * P[BL];
       R.tail.position.x = Math.sin(t * 13) * 0.012 * p.happy;
-      R.g.position.set(p.x, p.y, p.z); R.g.rotation.y = p.yaw; R.g.updateMatrixWorld(true);
+      R.g.position.set(p.x, p.y, p.z); if (p.useQ) R.g.quaternion.copy(p.q); else R.g.rotation.set(0, p.yaw, 0); R.g.updateMatrixWorld(true);
     }
     function ease(p, dt) { const P = p.P, T = p.T; for (let i = 0; i < NP; i++) P[i] += (T[i] - P[i]) * (1 - Math.exp(-RATE[i] * dt)); }
     // ---- what he does on his own ----
@@ -21037,18 +21050,42 @@ window.PX_EARLY = (function () {
         T[HY] = Math.sin(p.actT * 2.4 * C.anim.speed) * 0.95 * sstep(0, 0.15, u) * (1 - sstep(0.85, 1, u)); T[EAL] = T[EAR] = Math.sin(p.actT * 7) * 0.08;
       } else if (a === A_NOD) {
         const w = Math.abs(Math.sin(u * TAU)); T[BP] = -0.15 * w; T[HP] = -0.04 * w; T[BL] = 0.4; T[MO] = 0.3;
+        if (!p.actFlag) { p.actFlag = 1; snd(p, 'happy', 0.7); }
       } else if (a === A_SHAKE) {
         const w = sstep(0, 0.1, u) * (1 - sstep(0.85, 1, u)); T[HY] = Math.sin(u * TAU * 3) * 0.8 * w; T[EAL] = Math.sin(u * TAU * 3 + 1) * 0.3 * w; T[EAR] = -T[EAL];
+        if (!p.actFlag) { p.actFlag = 1; snd(p, 'sigh', 0.7); }
       }
     }
-    // ---- being petted: a paw near his head ----
-    function petCheck(p, dt, t) {
-      let near = false, fast = 0;
-      if (C.pet.on && p.mode === M_STAND && p.g.visible) {
+    // ---- the hitbox: a paw that touches his head pushes it where the paw pushes (a soft spring). It is only a look: nothing here is solid, so you can not push off him or hit anything with him ----
+    function pushStep(p, dt) {
+      const P = p.push, V = p.pushV, T = p.pushT, d = Math.min(dt, 0.033);
+      V.x += ((T.x - P.x) * 260 - V.x * 18) * d; V.y += ((T.y - P.y) * 260 - V.y * 18) * d; V.z += ((T.z - P.z) * 260 - V.z * 18) * d;
+      P.addScaledVector(V, d);
+      if (P.lengthSq() > 1.44) P.setLength(1.2);
+    }
+    function applyPush(p, T) { const P = p.push; T[HP] += P.z * 0.6; T[HR] -= P.x * 0.6; T[BQ] += Math.max(0, -P.y) * 0.1; }
+    // ---- being petted: a paw near his head (the paw has to be above his belly: a paw lying next to him is for climbing) ----
+    function petCheck(p, dt, t, skip) {
+      let near = false, fast = 0; p.nearS[0] = p.nearS[1] = false; p.pushT.set(0, 0, 0);
+      const okMode = p.mode === M_STAND || p.mode === M_SHOULDER || p.mode === M_CLIMB || p.mode === M_HELD;
+      if (C.pet.on && okMode && p.g.visible) {
         headW.set(0, 0.035, 0).applyMatrix4(p.R.head.matrixWorld);
-        const rad = (0.086 + C.pet.hover) * p.scale;
-        for (let i = 0; i < 2; i++) if (hok[i] && hw[i].distanceToSquared(headW) < rad * rad) { near = true; fast = Math.max(fast, hvel[i].length()); }
+        bc.setFromMatrixPosition(p.R.body.matrixWorld);
+        const rad = (0.086 + C.pet.hover) * p.scale, rc = (0.086 + 0.03) * p.scale; qi.copy(p.R.g.quaternion).invert();
+        for (let i = 0; i < 2; i++) {
+          if (!hok[i] || i === skip) continue;
+          const d2 = hw[i].distanceToSquared(headW);
+          if (d2 < rad * rad && hw[i].y > bc.y + 0.01 * p.scale && !(p.cw[i] > 0.4 && hw[i].y < headW.y + 0.02 * p.scale)) { near = true; p.nearS[i] = true; fast = Math.max(fast, hvel[i].length()); }   // (a paw lying beside him that has rested a moment is an arm for climbing, not a pet)
+          if (C.push.on && d2 < rc * rc) {                                                   // touching him: his head goes where the paw pushes it
+            const d = Math.sqrt(d2) || 1e-4, depth = (rc - d) / rc;
+            tv.copy(headW).sub(hw[i]).multiplyScalar(1 / d).applyQuaternion(qi); tv2.copy(hsm[i]).applyQuaternion(qi);
+            p.pushT.addScaledVector(tv, depth * C.push.depth).addScaledVector(tv2, C.push.swipe);
+          }
+        }
+        if (p.pushT.lengthSq() > 1) p.pushT.setLength(1);
       }
+      if (p.ppT > 0) { p.ppT -= dt; near = true; }                                          // (a friend petting him: his owner's Bramble feels it too)
+      pushStep(p, dt);
       if (near) { p.petT = Math.min(1, p.petT + dt * C.pet.speed * (fast > 0.12 ? 1.6 : 1)); if (p.act !== A_NONE && p.act !== A_HAPPY) { p.act = A_NONE; p.sleepy = 0; } p.walking = false; }
       else p.petT = Math.max(0, p.petT - dt * 1.0);
       p.happy += (p.petT - p.happy) * (1 - Math.exp(-8 * dt));
@@ -21061,10 +21098,27 @@ window.PX_EARLY = (function () {
       } else p.purrT = 0;
       return near;
     }
+    // his head turns to a point in the world (for the poses where something else turns his body)
+    function lookLocal(p, T, wx, wy, wz, gain) {
+      qi.copy(p.R.g.quaternion).invert(); tv.set(wx - p.R.g.position.x, wy - (p.R.g.position.y + 0.15 * p.scale), wz - p.R.g.position.z).applyQuaternion(qi);
+      const h = Math.hypot(tv.x, tv.z);
+      T[HY] = cl(Math.atan2(-tv.x, -tv.z), -1.2, 1.2) * gain; T[HP] = cl(Math.atan2(tv.y, Math.max(0.05, h)), -0.3, 0.9) * 0.5 * gain;
+    }
+    function blink(p, dt, T) {
+      p.blinkT -= dt; if (p.blinkT <= 0) { p.blinkN = 0.12; p.blinkT = rnd(C.anim.blink[0], C.anim.blink[1]); }
+      if (p.blinkN > 0) { p.blinkN -= dt; T[EL] = T[ER] = 0; }
+      if (p.happy > 0.5 || p.sleepy > 0.5) { T[EL] = T[ER] = 0; }
+    }
+    function happyFace(p, t, T) {
+      if (p.happy > 0.02) {                                                          // petted: eyes closed (^ ^), ears wiggling, cheeks pink, a little smile, he leans into the paw
+        const h = p.happy; T[EAL] += Math.sin(t * 15 * C.anim.ears) * 0.3 * h; T[EAR] += Math.sin(t * 15 * C.anim.ears + 1.7) * 0.3 * h; T[BL] = Math.max(T[BL], h); T[MO] = Math.max(T[MO], 0.45 * h); T[BR] += Math.sin(t * 3) * 0.05 * h; T[BP] += 0.08 * h;
+        p.sleepy = h > 0.5 ? 1 : p.sleepy;
+      } else if (p.act !== A_STRETCH) p.sleepy = 0;
+    }
     // ---- the pose of a standing Bramble (walking, idling, doing a trick, being petted) ----
     function poseStand(p, dt, t, lx, ly, lz) {
-      const T = p.T, P = p.P; rest(T);
-      const k = cl(p.spd / C.follow.walk, 0, 1.5), kk = Math.min(1, k);
+      const T = p.T; rest(T);
+      const k = cl(p.spd / C.follow.speed, 0, 1.5), kk = Math.min(1, k);
       T[BY] = Math.sin(t * 2.2 + p.ph) * 0.0025;
       if (k > 0.04) { p.gait += dt * C.gait.rate * C.anim.speed * (0.6 + 0.5 * k); const s = Math.sin(p.gait); T[AL] = s * C.gait.swing * kk; T[AR] = -s * C.gait.swing * kk; T[BP] = -C.gait.lean * kk; T[BR] = s * 0.07 * kk; T[ALO] = T[ARO] = 0.12 + 0.08 * Math.abs(Math.cos(p.gait)); }
       // looking at (lx, ly, lz): his head turns to it and he looks up if it is high
@@ -21073,19 +21127,63 @@ window.PX_EARLY = (function () {
         T[HY] = cl(ang, -1.3, 1.3) * (k > 0.3 ? 0.3 : 0.9);
         if (k < 0.3 && p.act === A_NONE) T[HP] = cl(Math.atan2(ly - (p.y + 0.2 * p.scale), Math.max(0.2, d)), 0, 1.0) * 0.45;
       }
+      if (p.rch > 0.02) {                                                            // an arm rests next to him: he looks at it, his ears go up and he reaches for it with both paws
+        const r = p.rch; T[AL] += 1.2 * r; T[AR] += 1.2 * r; T[ALO] += 0.15 * r; T[ARO] += 0.15 * r; T[EAL] += 0.2 * r; T[EAR] += 0.2 * r; T[BL] = Math.max(T[BL], 0.5 * r); T[MO] = Math.max(T[MO], 0.3 * r); T[BP] -= 0.06 * r;
+      }
       if (p.act !== A_NONE) actPose(p, T, t, dt);
-      if (p.happy > 0.02) {                                                           // petted: eyes closed (^ ^), ears wiggling, cheeks pink, a little smile, he leans into the paw
-        const h = p.happy; T[EAL] += Math.sin(t * 15 * C.anim.ears) * 0.3 * h; T[EAR] += Math.sin(t * 15 * C.anim.ears + 1.7) * 0.3 * h; T[BL] = Math.max(T[BL], h); T[MO] = Math.max(T[MO], 0.45 * h); T[BR] += Math.sin(t * 3) * 0.05 * h; T[BP] += 0.08 * h;
-        p.sleepy = h > 0.5 ? 1 : p.sleepy;
-      } else if (p.act !== A_STRETCH) p.sleepy = 0;
-      // blinking (not while his eyes are shut already)
-      p.blinkT -= dt; if (p.blinkT <= 0) { p.blinkN = 0.12; p.blinkT = rnd(C.anim.blink[0], C.anim.blink[1]); }
-      if (p.blinkN > 0) { p.blinkN -= dt; T[EL] = T[ER] = 0; }
-      if (p.happy > 0.5 || p.sleepy > 0.5) { T[EL] = T[ER] = 0; }
+      happyFace(p, t, T); applyPush(p, T); blink(p, dt, T);
     }
     function tickActs(p, dt, quiet) {
       if (p.act !== A_NONE) { p.actT += dt * C.anim.speed; if (p.actT >= p.actDur) { p.act = A_NONE; p.actNext = rnd(C.idle.min, C.idle.max); p.sleepy = 0; } }
       else if (quiet) { p.actNext -= dt; if (p.actNext <= 0) pickAct(p); }
+    }
+    // ---- the owner's frame: where his shoulders, arms and head are (the same numbers for your own Bramble and for the one of another player, taken from their avatar) ----
+    const FR = { K: 1, bR: new V3(), bF: new V3(), yaw: 0, head: new V3(), ok: [false, false], H: [new V3(), new V3()], E: [new V3(), new V3()], S: [new V3(), new V3()], sh: [new V3(), new V3()] };
+    function frameLocal() {
+      const K = Mon.k, E = camera.matrixWorld.elements;
+      FR.K = K; FR.bR.copy(bRight); FR.bF.copy(bFwd); FR.yaw = Math.atan2(-bFwd.x, -bFwd.z); FR.head.set(E[12], E[13], E[14]);
+      for (let s = 0; s < 2; s++) {
+        FR.sh[s].copy(bodyG.position).add(rig.position).addScaledVector(bRight, (s ? 1 : -1) * 0.15 * K); FR.sh[s].y -= 0.1 * K;
+        FR.ok[s] = aOk[s]; FR.H[s].copy(hw[s]); FR.E[s].copy(aE[s]); FR.S[s].copy(FR.sh[s]);
+      }
+    }
+    function frameRemote(av) {
+      const yaw = av.body.rotation.y; FR.K = av.body.scale.x || 1; FR.yaw = yaw; FR.bR.set(Math.cos(yaw), 0, -Math.sin(yaw)); FR.bF.set(-Math.sin(yaw), 0, -Math.cos(yaw)); FR.head.copy(av.head.position);
+      for (let s = 0; s < 2; s++) {
+        const h = av.hs[s], u = h && h.arm && h.arm.userData; FR.sh[s].copy(av.sh[s]);
+        FR.ok[s] = !!(h && h.mesh.visible && h.arm.visible && u && u.elbow);
+        if (FR.ok[s]) { FR.H[s].copy(h.mesh.position); u.elbow.getWorldPosition(FR.E[s]); u.shoulder.getWorldPosition(FR.S[s]); }
+      }
+    }
+    function seat(side, p, out) {                                                    // where his body centre is when he sits on a shoulder (side -1: left, +1: right)
+      const s = side < 0 ? 0 : 1; out.copy(FR.sh[s]); out.y += 0.066 * FR.K + 0.07 * p.scale + C.shoulder.up; out.addScaledVector(FR.bR, -side * C.shoulder.in); return out;
+    }
+    // ---- up an arm: the path along the paw, the forearm and the upper arm. Gives where his body centre is, which way is up the arm, and which way is out of it (his back faces out) ----
+    function armPath(s, cs, scale, oc, ou, on) {
+      const H = FR.H[s], E = FR.E[s], S = FR.S[s], K = FR.K;
+      aF.copy(E).sub(H); const lf = Math.max(aF.length(), 1e-3); aF.multiplyScalar(1 / lf);
+      aU.copy(S).sub(E); const lu = Math.max(aU.length(), 1e-3); aU.multiplyScalar(1 / lu);
+      if (cs <= lf) oc.copy(H).addScaledVector(aF, cs); else oc.copy(E).addScaledVector(aU, cs - lf);
+      const bl = sstep(lf - 0.05, lf + 0.05, cs); ou.copy(aF).lerp(aU, bl).normalize();
+      on.copy(UP).addScaledVector(ou, -UP.dot(ou)); const m = on.length(), wu = sstep(0.15, 0.5, m);                            // (out = up, when the arm is lying flat; away from the body when it hangs)
+      tv.copy(FR.bR).multiplyScalar(s ? 1 : -1); tv.addScaledVector(ou, -tv.dot(ou)); if (tv.lengthSq() < 1e-6) tv.set(0, 0, 1); tv.normalize();
+      on.multiplyScalar(wu / (m || 1)).addScaledVector(tv, 1 - wu); on.normalize();
+      oc.addScaledVector(on, (0.05 + 0.012 * bl) * K + 0.06 * scale + 0.004);
+      return lf + lu;
+    }
+    function segDist(p, a, b) {                                                      // distance from p to the segment a-b
+      const abx = b.x - a.x, aby = b.y - a.y, abz = b.z - a.z, t = cl(((p.x - a.x) * abx + (p.y - a.y) * aby + (p.z - a.z) * abz) / (abx * abx + aby * aby + abz * abz || 1), 0, 1);
+      return Math.hypot(p.x - a.x - abx * t, p.y - a.y - aby * t, p.z - a.z - abz * t);
+    }
+    // ---- the floor: the owner's floor (gy), or the top of something he can stand on (a table, a counter) up to a hand above his feet ----
+    function floorAt(x, y, z, base) {
+      let g = base;
+      for (let i = 0; i < solids.length; i++) { const s = solids[i]; if (s.y1 <= y + 0.12 && s.y1 > g && x >= s.x0 && x <= s.x1 && z >= s.z0 && z <= s.z1) g = s.y1; }
+      return g;
+    }
+    function blockedAt(x, y, z) {                                                    // inside a wall or a block?
+      for (let i = 0; i < solids.length; i++) { const s = solids[i]; if (s.y0 < y + 0.2 && s.y1 > y + 0.05 && x > s.x0 - 0.05 && x < s.x1 + 0.05 && z > s.z0 - 0.05 && z < s.z1 + 0.05) return true; }
+      return false;
     }
     // ---- the owner ----
     const TN = 48, tx = new Float32Array(TN), ty = new Float32Array(TN), tz = new Float32Array(TN); let th = 0, tn = 0;
@@ -21104,57 +21202,189 @@ window.PX_EARLY = (function () {
       if (!tn || Math.hypot(ox - tx[th], oz - tz[th]) > C.follow.trail) { th = (th + 1) % TN; tx[th] = ox; ty[th] = oy; tz[th] = oz; if (tn < TN) tn++; }
     }
     function readHands(dt) {
-      for (let i = 0; i < 2; i++) hok[i] = false;
+      for (let i = 0; i < 2; i++) { hok[i] = false; aOk[i] = false; }
       for (let i = 0; i < hands.length; i++) {
         const h = hands[i], s = Grab.slotOf(h); if (s < 0 || s > 1) continue;
         const gp = h.src && h.src.gamepad, b = gp && gp.buttons;
         hok[s] = !!h.mesh.visible; hw[s].copy(h.mesh.position).add(rig.position);
-        if (dt > 0) hvel[s].copy(hw[s]).sub(hOld[s]).multiplyScalar(1 / dt); hOld[s].copy(hw[s]);
+        if (dt > 0) { hvel[s].copy(hw[s]).sub(hOld[s]).multiplyScalar(1 / dt); hsm[s].lerp(hvel[s], 1 - Math.exp(-dt / 0.06)); } hOld[s].copy(hw[s]);
         htrig[s] = !!(b && b[0] && b[0].pressed); hgrip[s] = !!(b && b[1] && b[1].pressed);
+        if (h.pts && h.arm && h.arm.visible && hok[s]) { aE[s].copy(h.pts[1]).add(rig.position); aOk[s] = true; }
       }
+      for (let i = 0; i < 2; i++) gripT[i] = hgrip[i] ? gripT[i] + dt : 0;
     }
-    function dropIn(p, x, y, z) { p.x = x; p.y = y; p.z = z; p.vy = 0; p.spd = 0; p.walking = false; p.popT = 0; p.mode = M_STAND; p.act = A_NONE; p.sleepy = 0; p.P.set(p.T); }
+    function freeHand(s) {                                                           // a paw that holds nothing and is not busy
+      if (!hok[s] || Hold.active || Rag.state) return false;
+      try { if (Rip.lost(s) || Carry.hasPart(s) || CaneBling.has(s) || (Grab.holding() && Grab.hand() === s)) return false; } catch (e) { return false; }
+      return true;
+    }
+    function setRoot(p, c) { p.x = c.x; p.y = c.y - 0.075 * p.scale; p.z = c.z; }                // (upright: his body centre is 0.075 above the ground under him when he sits)
+    function dropIn(p, x, y, z) { p.x = x; p.y = y; p.z = z; p.vy = 0; p.vx = p.vz = 0; p.spd = 0; p.walking = false; p.popT = 0; p.mode = M_STAND; p.useQ = false; p.act = A_NONE; p.sleepy = 0; p.cw[0] = p.cw[1] = 0; p.rch = 0; p.P.set(p.T); }
     function nearOwner(p) { dropIn(p, ox + bRight.x * 0.55 - bFwd.x * 0.2, gy, oz + bRight.z * 0.55 - bFwd.z * 0.2); p.yaw = Math.atan2(-bFwd.x, -bFwd.z); snd(p, 'pop', 0.9); }
+    // ---- changing what he is doing ----
+    function toStand(p) { p.mode = M_STAND; p.useQ = false; p.cw[0] = p.cw[1] = 0; p.rch = 0; p.cd = 0; p.vx = p.vz = 0; }
+    function startHold(p, s, loud) {
+      p.mode = M_HELD; p.slot = s; p.useQ = false; p.act = A_NONE; p.sleepy = 0; p.walking = false; p.spd = 0; p.rch = 0; p.heldT = 0;
+      bc.setFromMatrixPosition(p.R.body.matrixWorld); p.c.copy(bc); p.hop = 1; if (loud !== false) snd(p, 'squeak', 1);
+    }
+    function startFall(p, vx, vy, vz) {
+      if (p.mode === M_CLIMB) p.armOff = p.slot;                                       // (he came off that arm: it has to leave him before he climbs it again)
+      p.mode = M_FALL; p.useQ = false; p.vx = vx; p.vy = vy; p.vz = vz; p.bounces = 0; p.cd = 0; p.cw[0] = p.cw[1] = 0;
+      const f = Math.atan2(-(FR.head.x - p.x), -(FR.head.z - p.z)); if (!isFinite(p.yaw)) p.yaw = f;
+    }
+    function toShoulder(p, side) { p.mode = M_SHOULDER; p.slot = side < 0 ? 0 : 1; p.useQ = false; p.act = A_NONE; p.sleepy = 0; p.walking = false; p.spd = 0; p.rch = 0; p.sOk = false; snd(p, 'chirp', 0.8); }
+    function release(p, s) {                                                         // the grip let go: on a shoulder, or gently on the floor, or he falls (a flick of the paw throws him)
+      let best = C.shoulder.snap, bs = 0;                                            // (the nearer of the two shoulders, when he is let go close enough to one)
+      if (C.shoulder.on) for (let k = 0; k < 2; k++) { const side = k ? 1 : -1; seat(side, p, tgt); const dd = tgt.distanceTo(p.c); if (dd < best) { best = dd; bs = side; } }
+      if (bs) { toShoulder(p, bs); return; }
+      const v = hsm[s]; let vx = cl(v.x, -6, 6) * C.hold.throw, vy = cl(v.y, -6, 6) * C.hold.throw, vz = cl(v.z, -6, 6) * C.hold.throw;
+      p.yaw = Math.atan2(-(FR.head.x - p.c.x), -(FR.head.z - p.c.z));
+      startFall(p, vx, vy, vz); setRoot(p, p.c);
+    }
+    function startClimb(p, s) {
+      p.mode = M_CLIMB; p.slot = s; p.useQ = true; p.cs = 0.05; p.cd = 1; p.hop = 0; p.lowT = 0; p.lifted = false; p.topT = 0; p.act = A_NONE; p.sleepy = 0; p.walking = false; p.spd = 0; p.rch = 0; p.cw[0] = p.cw[1] = 0; p.ph = 0;
+      bc.setFromMatrixPosition(p.R.body.matrixWorld); p.hopFrom.copy(bc); p.hopQ.copy(p.R.g.quaternion); p.q.copy(p.R.g.quaternion); p.c.copy(bc); snd(p, 'chirp', 0.9);
+    }
+    // ---- he is held, he climbs or he sits on a shoulder: where he is and how he looks, from the owner's frame ----
+    function attachStep(p, dt, t, local) {
+      const T = p.T, s = p.slot; rest(T); T[GR] = 0;
+      if (p.mode === M_HELD) {
+        tgt.copy(FR.H[s]); tgt.y += 0.03 + 0.03 * p.scale;
+        const f = 1 - Math.exp(-40 * dt); tv.copy(tgt).sub(p.c); p.c.addScaledVector(tv, f); tv.multiplyScalar(1 - f);              // (he lags a little behind the paw and swings: tv is how far he lags)
+        const yawT = Math.atan2(-(FR.head.x - p.c.x), -(FR.head.z - p.c.z)); p.yaw += cl(angDiff(p.yaw, yawT), -9 * dt, 9 * dt);
+        const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw), rx = Math.cos(p.yaw), rz = -Math.sin(p.yaw);
+        T[BP] = cl((tv.x * fx + tv.z * fz) * 9, -0.5, 0.5); T[BR] = cl((tv.x * rx + tv.z * rz) * 9, -0.5, 0.5);
+        T[AL] = 1.1 + Math.sin(t * 9) * 0.1; T[AR] = 1.1 + Math.sin(t * 9 + 1.5) * 0.1; T[ALO] = T[ARO] = 0.25; T[BL] = 0.6; T[MO] = 0.3; T[EAL] = Math.sin(t * 6) * 0.1; T[EAR] = -T[EAL];
+        if (p.act === A_NOD || p.act === A_SHAKE) actPose(p, T, t, dt);
+        p.useQ = false; setRoot(p, p.c); lookLocal(p, T, FR.head.x, FR.head.y, FR.head.z, 1);
+      } else if (p.mode === M_SHOULDER) {
+        seat(p.slot ? 1 : -1, p, tgt);                                                                                   // (he sits fast on the shoulder: no lag, so he goes where you go; only his lean follows how you speed up and turn)
+        if (dt > 0 && p.sOk) { tv.copy(tgt).sub(p.c).multiplyScalar(1 / dt); if (!isFinite(tv.x + tv.y + tv.z) || tv.lengthSq() > 400) tv.set(0, 0, 0); p.sv.lerp(tv, 1 - Math.exp(-dt / 0.1)); tv.sub(p.sv); } else { p.sv.set(0, 0, 0); tv.set(0, 0, 0); }
+        p.sOk = true; p.c.copy(tgt);
+        p.yaw += cl(angDiff(p.yaw, FR.yaw), -8 * dt, 8 * dt);
+        const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw), rx = Math.cos(p.yaw), rz = -Math.sin(p.yaw);
+        T[GR] = 0; T[AL] = T[AR] = 0.5; T[ALO] = T[ARO] = 0.3; T[BP] = 0.1 + cl((tv.x * fx + tv.z * fz) * 0.12, -0.3, 0.3); T[BR] = cl((tv.x * rx + tv.z * rz) * 0.12, -0.3, 0.3); T[BL] = 0.3;
+        T[HY] = Math.sin(t * 0.7 + p.ph) * 0.25;
+        if (p.act !== A_NONE) actPose(p, T, t, dt);
+        p.useQ = false; setRoot(p, p.c);
+      } else {                                                                       // M_CLIMB
+        if (!FR.ok[s]) return;
+        const L = armPath(s, p.cs, p.scale, tgt, by, bz);
+        bz.copy(bz); bx.crossVectors(by, bz).normalize(); bz.crossVectors(bx, by).normalize(); mb.makeBasis(bx, by, bz); qa.setFromRotationMatrix(mb);
+        if (p.hop < 1) { p.hop = Math.min(1, p.hop + dt / 0.4); const e = sstep(0, 1, p.hop); p.c.lerpVectors(p.hopFrom, tgt, e); p.c.y += 0.09 * Math.sin(Math.PI * e); p.q.copy(p.hopQ).slerp(qa, e); }
+        else { p.c.copy(tgt); p.q.slerp(qa, 1 - Math.exp(-25 * dt)); }
+        p.ph += dt * (p.cd !== 0 && p.hop >= 1 ? 6.5 : 0.8);
+        T[GR] = 0; T[AL] = 1.7 + 0.38 * Math.sin(p.ph); T[AR] = 1.7 - 0.38 * Math.sin(p.ph); T[ALO] = T[ARO] = C.climb.spread; T[BL] = 0.4; T[MO] = 0.2; T[BR] = Math.sin(p.ph) * 0.03;
+        p.useQ = true; tv.set(0, 0.075 * p.scale, 0).applyQuaternion(p.q); p.x = p.c.x - tv.x; p.y = p.c.y - tv.y; p.z = p.c.z - tv.z;
+        if (p.act === A_NOD || p.act === A_SHAKE) actPose(p, T, t, dt); else lookLocal(p, T, FR.head.x, FR.head.y, FR.head.z, 1);
+        p.climbL = L;
+      }
+      applyPush(p, T); happyFace(p, t, T); blink(p, dt, T);
+    }
     // ---- the owner's own Bramble ----
+    function worldKey() { try { return (Backrooms.active() ? 1 : 0) + (Poolrooms.active() ? 2 : 0) + (Forest.active() ? 4 : 0) + (Mines.active() ? 8 : 0); } catch (e) { return 0; } }
+    function standStep(p, dt, t, gnd) {
+      const dx = ox - p.x, dz = oz - p.z, d = Math.sqrt(dx * dx + dz * dz);
+      if (d > C.follow.farTeleport || (gnd && Math.abs(gy - p.y) > 1.0)) { if (d > C.follow.farTeleport) gy = oy; nearOwner(p); return; }
+      const near = petCheck(p, dt, t, -1);
+      // an arm that rests next to him (and is not petting him) for a few seconds: he climbs onto it
+      let rch = 0;
+      if (C.climb.on && !near) {
+        bc.setFromMatrixPosition(p.R.body.matrixWorld);
+        for (let s = 0; s < 2; s++) {
+          const geo = freeHand(s) && aOk[s] && !hgrip[s] && !p.nearS[s] && hsm[s].length() < 0.5 && segDist(bc, hw[s], aE[s]) < C.climb.reach;
+          if (p.armOff === s && !(aOk[s] && segDist(bc, hw[s], aE[s]) < C.climb.reach * 1.5)) p.armOff = -1;
+          const ok = geo && p.armOff !== s;
+          if (ok) { p.cw[s] += dt; if (p.cw[s] >= C.climb.wait) { startClimb(p, s); return; } } else p.cw[s] = Math.max(0, p.cw[s] - dt * 1.5);
+          rch = Math.max(rch, p.cw[s] / C.climb.wait);
+        }
+      } else { p.cw[0] = p.cw[1] = 0; }
+      p.rch += (rch - p.rch) * (1 - Math.exp(-6 * dt));
+      if (!near && p.rch < 0.05) {
+        if (!p.walking && d > C.follow.start) p.walking = true; else if (p.walking && d < C.follow.near) p.walking = false;
+      }
+      if (p.walking && p.act !== A_NONE) { p.act = A_NONE; p.sleepy = 0; }
+      const want = p.walking ? C.follow.speed : 0;                                                           // (one pace, however far behind he is: when you lose him, whistle)
+      p.spd += (want - p.spd) * (1 - Math.exp(-7 * dt));
+      if (p.spd < 0.02 && !p.walking) p.spd = 0;
+      if (p.spd > 0) {
+        trailPoint(C.follow.near * 0.9, tgt); const ex = tgt.x - p.x, ez = tgt.z - p.z, ed = Math.sqrt(ex * ex + ez * ez);
+        if (ed > 0.02) { const mv = Math.min(p.spd * dt, ed); p.x += ex / ed * mv; p.z += ez / ed * mv; p.yaw += cl(angDiff(p.yaw, Math.atan2(-ex, -ez)), -C.follow.turn * dt, C.follow.turn * dt); }
+      } else if (p.rch > 0.2) {                                                                              // (he turns to face the arm)
+        const hs = p.cw[1] > p.cw[0] ? 1 : 0, ang = angDiff(p.yaw, Math.atan2(-(hw[hs].x - p.x), -(hw[hs].z - p.z))); p.yaw += cl(ang, -4 * dt, 4 * dt);
+      } else if (!near || p.happy < 0.2) {                                                                   // (standing: he turns to face his owner when the owner is off to the side)
+        const ang = angDiff(p.yaw, Math.atan2(-dx, -dz)); if (Math.abs(ang) > 1.0) p.yaw += cl(ang, -2.5 * dt, 2.5 * dt);
+      }
+      // up and down: he stands on the floor (or on a table he was put on); a slow climb up a step, gravity down
+      const fy = floorAt(p.x, p.y, p.z, gy);
+      if (p.y < fy) p.y = Math.min(fy, p.y + 2.0 * dt);
+      else if (p.y > fy + 0.001) { p.vy -= 9.8 * dt; p.y += p.vy * dt; if (p.y <= fy) { p.y = fy; if (p.vy < -1.5) p.sq = 0.18; p.vy = 0; } }
+      tickActs(p, dt, !p.walking && !near && p.happy < 0.05 && p.rch < 0.05 && d < C.follow.start);
+    }
+    function fallStep(p, dt) {
+      const g = C.hold.gravity; p.vy -= g * dt;
+      const nx = p.x + p.vx * dt, nz = p.z + p.vz * dt, ny = p.y + p.vy * dt;
+      if (!blockedAt(nx, p.y + 0.1, p.z)) p.x = nx; else p.vx = -p.vx * 0.3;
+      if (!blockedAt(p.x, p.y + 0.1, nz)) p.z = nz; else p.vz = -p.vz * 0.3;
+      const fy = floorAt(p.x, Math.max(p.y, ny) + 0.1, p.z, gy);
+      if (ny <= fy) {
+        const imp = -p.vy; p.y = fy;
+        if (imp > 1.3 && p.bounces < 2) { p.vy = imp * C.hold.bounce; p.vx *= 0.5; p.vz *= 0.5; p.bounces++; p.sq = Math.min(0.25, imp * 0.05); if (imp > 2.8) snd(p, 'oof', 0.9); }
+        else { snd(p, imp > 0.5 ? 'chirp' : 'pop', 0.5); if (imp > 2.8) snd(p, 'oof', 0.9); p.sq = Math.min(0.25, imp * 0.05); toStand(p); p.vy = 0; p.actNext = rnd(1, 3); }
+      } else p.y = ny;
+      const T = p.T; rest(T); T[GR] = 0; T[AL] = T[AR] = 2.3 + Math.sin(p.ph * 20) * 0.2; T[ALO] = T[ARO] = 0.5; T[MO] = 0.7; T[BL] = 0.6; T[EL] = T[ER] = 1.2; T[BQ] = 0; p.ph += dt;
+    }
     function stepMe(dt, t, playing) {
       const w = wal(), ok = !!(playing && w && w.bramble && w.bpet && !Mon.mon && !Rag.state && !Hold.active);
-      if (!ok) { if (me && me.g.visible) { me.g.visible = false; } meWas = false; return; }
+      if (!ok) { if (me) { if (me.g.visible) me.g.visible = false; if (me.mode !== M_STAND) toStand(me); } meWas = false; return false; }
       if (!me) me = mkPet('me');
       me.scale = C.sizes[cl(w.bsz | 0, 0, C.sizes.length - 1)] || 1;
       ox = rig.position.x + headL.x; oz = rig.position.z + headL.z; oy = rig.position.y + groundOffset();
       const gnd = ownerGrounded(); if (gnd || !meWas) gy = oy;
-      trailAdd();
-      const p = me;
-      if (!p.g.visible || !meWas) { p.g.visible = true; meWas = true; gy = oy; nearOwner(p); }
+      frameLocal(); trailAdd();
+      const p = me, wk = worldKey();
+      if (!p.g.visible || !meWas) { p.g.visible = true; meWas = true; gy = oy; nearOwner(p); wkey = wk; }
+      else if (wk !== wkey) { wkey = wk; if (p.mode === M_STAND || p.mode === M_FALL) { gy = oy; nearOwner(p); } }
       if (p.popT < 1) p.popT += dt / 0.35;
-      const dx = ox - p.x, dz = oz - p.z, d = Math.sqrt(dx * dx + dz * dz);
-      if (p.mode === M_STAND) {
-        if (d > C.follow.teleport || (gnd && Math.abs(gy - p.y) > 1.0)) { if (d > C.follow.teleport) gy = oy; nearOwner(p); }
-        else {
-          const near = petCheck(p, dt, t);
-          if (!near) {
-            if (!p.walking && d > C.follow.start) p.walking = true; else if (p.walking && d < C.follow.near) p.walking = false;
-          }
-          if (p.walking && p.act !== A_NONE) { p.act = A_NONE; p.sleepy = 0; }
-          const want = p.walking ? C.follow.walk + (C.follow.run - C.follow.walk) * sstep(C.follow.start, C.follow.runFrom, d) : 0;                  // (the farther behind, the faster he goes)
-          p.spd += (want - p.spd) * (1 - Math.exp(-7 * dt));
-          if (p.spd < 0.02 && !p.walking) p.spd = 0;
-          if (p.spd > 0) {
-            trailPoint(C.follow.near * 0.9, tgt); const ex = tgt.x - p.x, ez = tgt.z - p.z, ed = Math.sqrt(ex * ex + ez * ez);
-            if (ed > 0.02) { const mv = Math.min(p.spd * dt, ed); p.x += ex / ed * mv; p.z += ez / ed * mv; p.yaw += cl(angDiff(p.yaw, Math.atan2(-ex, -ez)), -C.follow.turn * dt, C.follow.turn * dt); }
-          } else if (!near || p.happy < 0.2) {                                         // (standing: he turns to face his owner when the owner is off to the side)
-            const ang = angDiff(p.yaw, Math.atan2(-dx, -dz)); if (Math.abs(ang) > 1.0) p.yaw += cl(ang, -2.5 * dt, 2.5 * dt);
-          }
-          // up and down: he stands where the owner's feet are (a slow climb, so a jump does not carry him into the air)
-          if (p.y < gy) p.y = Math.min(gy, p.y + 2.0 * dt);
-          else if (p.y > gy) { p.vy -= 9.8 * dt; p.y += p.vy * dt; if (p.y <= gy) { p.y = gy; if (p.vy < -1.5) p.sq = 0.18; p.vy = 0; } }
-          tickActs(p, dt, !p.walking && !near && p.happy < 0.05 && d < C.follow.start);
+      // the whistle: a paw at the mouth with the trigger squeezed (or a real whistle into the microphone, see listen)
+      whCool -= dt;
+      { const E = camera.matrixWorld.elements; tv.set(E[12] - E[8] * 0.08 - E[4] * 0.10, E[13] - E[9] * 0.08 - E[5] * 0.10, E[14] - E[10] * 0.08 - E[6] * 0.10);
+        for (let i = 0; i < 2; i++) { if (C.whistle.on && C.whistle.gesture && hok[i] && htrig[i] && !hgrip[i] && hw[i].distanceToSquared(tv) < 0.0144) whT[i] += dt; else whT[i] = 0; }
+        if ((whT[0] > 0.3 || whT[1] > 0.3) && whCool <= 0) { whT[0] = whT[1] = 0; whistle(true); } }
+      if (callT > 0) { callT -= dt; if (callT <= 0) { callT = -1; if (p.mode === M_STAND || p.mode === M_FALL) { gy = ownerGrounded() ? oy : gy; nearOwner(p); } } }
+      // picking him up: a squeezed grip with a free paw next to him (not while a pickaxe is in the paw)
+      if (p.mode !== M_HELD && p.mode !== M_FALL && C.hold.on && p.popT >= 0.5 && !(Mines.active())) {
+        bc.setFromMatrixPosition(p.R.body.matrixWorld);
+        for (let s = 0; s < 2; s++) if (hgrip[s] && gripT[s] > 0.1 && !htrig[s] && freeHand(s) && hw[s].distanceTo(bc) < C.hold.grab * Math.max(1, p.scale)) { startHold(p, s); break; }
+      }
+      // a mode that needs something the owner no longer has
+      if (p.mode === M_HELD && (!hgrip[p.slot] || !freeHand(p.slot))) release(p, p.slot);
+      if (p.mode === M_CLIMB && (!FR.ok[p.slot] || !freeHand(p.slot))) { startFall(p, 0, 0, 0); }
+      if (p.mode === M_STAND) standStep(p, dt, t, gnd);
+      else if (p.mode === M_FALL) { fallStep(p, dt); }
+      if (p.mode === M_CLIMB) {                                                                                  // up the arm, sits at the top, and goes back down when the paw rests low
+        const L = (p.climbL || 0.9), top = C.climb.top * L, W = hw[p.slot];
+        if (p.hop >= 1) {
+          if (p.cd > 0) { p.cs += C.climb.speed * dt; if (p.cs >= top) { p.cs = top; p.cd = 0; } }
+          if (W.y - gy >= 0.25 * FR.K) p.lifted = true;                                                          // (he goes back down when the paw rests low after it was lifted, or when it never was lifted and he has sat at the top a while)
+          if (p.cd === 0) p.topT += dt;
+          if (p.cd === 0 && W.y - gy < 0.25 * FR.K && hsm[p.slot].length() < 0.6 && (p.lifted || p.topT > 6)) p.lowT += dt; else p.lowT = 0;
+          if (p.lowT > C.climb.down && p.cd === 0) { p.cd = -1; p.lowT = 0; }
+          if (p.cd < 0) { p.cs -= C.climb.speed * 1.2 * dt; if (p.cs <= 0.05) { p.cs = 0.05; startFall(p, 0, 0, 0); p.x = W.x; p.z = W.z; p.y = Math.max(gy, W.y - 0.05); p.yaw = Math.atan2(-(FR.head.x - p.x), -(FR.head.z - p.z)); } }
         }
       }
-      p.sq += (0 - p.sq) * (1 - Math.exp(-10 * dt));
-      poseStand(p, dt, t, ox, rig.position.y + headL.y, oz);
-      p.T[BQ] = p.sq;
+      if (p.mode === M_HELD || p.mode === M_CLIMB || p.mode === M_SHOULDER) {
+        petCheck(p, dt, t, p.mode === M_SHOULDER ? -1 : p.slot);
+        tickActs(p, dt, p.mode === M_SHOULDER && p.happy < 0.05);                                                // (he does his tricks on the shoulder too; a grip next to him takes him off: see above)
+        attachStep(p, dt, t, true);
+        if (p.mode === M_HELD) { for (let k = 0; k < 2; k++) { seat(k ? 1 : -1, p, tgt); if (tgt.distanceTo(p.c) < C.shoulder.snap * 1.4) { p.T[BL] = 1; p.T[MO] = 0.6; p.T[EAL] = p.T[EAR] = 0.25; } } }   // (near a shoulder he gets excited)
+      } else {
+        p.sq += (0 - p.sq) * (1 - Math.exp(-10 * dt));
+        if (p.mode === M_STAND) poseStand(p, dt, t, FR.head.x, FR.head.y, FR.head.z);
+        if (p.mode === M_STAND || p.mode === M_FALL) p.T[BQ] += p.sq;
+      }
       ease(p, dt); dress(p, t);
+      return true;
     }
     // ---- the copy on the pedestal in the pet shop (not the owner's: he only reacts to paws and looks at whoever is near) ----
     function stepShop(dt, t, playing) {
@@ -21165,19 +21395,191 @@ window.PX_EARLY = (function () {
       if (!shopP) { shopP = mkPet('shop'); shopP.x = st.x; shopP.y = st.y; shopP.z = st.z; shopP.yaw = Math.PI; shopP.actNext = 3; }
       const p = shopP; if (!p.g.visible) p.g.visible = true;
       p.scale = C.sizes[C.defSize]; if (p.popT < 1) p.popT += dt / 0.35;
-      const near = petCheck(p, dt, t);
+      const near = petCheck(p, dt, t, -1);
       tickActs(p, dt, !near && p.happy < 0.05);
       const ang = angDiff(p.yaw, Math.atan2(-dx, -dz)); if (Math.abs(ang) > 0.1 && !near && p.act === A_NONE) p.yaw += cl(ang, -1.8 * dt, 1.8 * dt);
       poseStand(p, dt, t, E[12], E[13], E[14]);
       ease(p, dt); dress(p, t);
     }
+    // ---- the whistle ----
+    function whistle(gesture) {
+      if (whCool > 0 || !me || !me.g.visible) return false;
+      whCool = C.whistle.cooldown;
+      if (gesture) { try { Ambience.bear('whistle', 0.4, 0, 1); } catch (e) { /* the sound is optional */ } }
+      if (me.mode === M_STAND || me.mode === M_FALL) callT = gesture ? 0.45 : 0.1;
+      return true;
+    }
+    // ---- he reacts: a nod, a shake, a wave... (only to his owner: this runs from the owner's own microphone and nobody else's) ----
+    function react(kind) {
+      const p = me; if (!p || !p.g.visible) return false;
+      if (kind === 'happy') { p.ppT = 2.2; return true; }
+      const can = (p.mode === M_STAND && !p.walking) || p.mode === M_SHOULDER || (p.mode === M_HELD && (kind === 'nod' || kind === 'shake'));
+      if (!can) return false;
+      if (kind === 'nod') startAct(p, A_NOD, ACTDUR[A_NOD]); else if (kind === 'shake') startAct(p, A_SHAKE, ACTDUR[A_SHAKE]);
+      else if (kind === 'wave') startAct(p, A_WAVE, 2.8); else if (kind === 'sit') startAct(p, A_SIT, 6); else if (kind === 'stretch') startAct(p, A_STRETCH, 3.4); else if (kind === 'look') startAct(p, A_LOOK, 3.2);
+      else return false;
+      return true;
+    }
+    function intent(text) {                                                                       // what a sentence means to him (a few words, nothing clever)
+      const s = String(text || '').toLowerCase();
+      if (/\b(good (boy|bear|bramble|job)|so cute|cutie|adorable|love you|i love|sweet|proud of you|best bear)\b/.test(s)) return 'happy';
+      if (/\b(hi|hello|hey|howdy|wave)\b/.test(s)) return 'wave';
+      if (/\bsit\b/.test(s)) return 'sit';
+      if (/\b(stretch|yawn|sleepy|bedtime|nap)\b/.test(s)) return 'stretch';
+      if (/\b(look around|where are you)\b/.test(s)) return 'look';
+      if (/\b(no|nope|stop|bad bear|naughty|go away|don't|do not)\b/.test(s) && !/\?/.test(s)) return 'shake';
+      const q = /\?|^\s*(do|does|did|are|is|can|could|would|will|want|wanna|should|have|has|you|how|what)\b|\b(do you|are you|you want|want to|wanna)\b/.test(s);
+      if (q) {
+        if (/\b(mad|angry|sad|scared|afraid|hurt|sick|cold|lonely|upset|hate|bad|naughty|boring|bored|mean|dead|die|poop|stinky|ugly)\b/.test(s)) return 'shake';
+        if (/\b(pet|petted|petting|hug|cuddle|treat|snack|food|hungry|play|dance|fun|happy|friend|love|cookie|honey|fish|berries|walk|shoulder|cute|good|best|nice|like)\b/.test(s)) return 'nod';
+        return Math.random() < C.voice.yes ? 'nod' : 'shake';
+      }
+      return Math.random() < 0.4 ? 'happy' : '';
+    }
+    const Ear = { st: null, src: null, an: null, td: null, fd: null, tm: 0, wh: 0, wk: 0, noise: 0.004, talkLen: 0, quiet: 0, cool: 0, sr: null, spOn: false, spOk: true, spGot: 0, spFail: 0, spAt: -9 };
+    function hear(text) {
+      if (!me || !me.g.visible || Ear.cool > 0) return;
+      const k = intent(text); if (!k) return;
+      Ear.cool = C.voice.cooldown; react(k);
+    }
+    function heardLen(len) {                                                                      // no speech recognition on this headset: how long he heard you talk (a question is long, a hello is short)
+      if (len < 0.4 || Ear.cool > 0 || !me || !me.g.visible) return;
+      Ear.cool = C.voice.cooldown;
+      if (len >= 1.1) react(Math.random() < C.voice.yes ? 'nod' : 'shake'); else react(Math.random() < 0.5 ? 'happy' : 'wave');
+    }
+    function speechStart() {
+      if (Ear.spOn || !Ear.spOk || performance.now() - Ear.spAt < 1500) return;
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) { Ear.spOk = false; return; }
+      Ear.spAt = performance.now();
+      try {
+        const r = new SR(); r.continuous = true; r.interimResults = false; r.lang = 'en-US'; r.maxAlternatives = 1;
+        r.onresult = function (e) { for (let i = e.resultIndex; i < e.results.length; i++) if (e.results[i].isFinal) { Ear.spGot++; hear(String(e.results[i][0].transcript || '')); } };
+        r.onerror = function (e) { Ear.spFail++; if (e.error === 'not-allowed' || e.error === 'service-not-allowed' || e.error === 'audio-capture' || Ear.spFail > 6) Ear.spOk = false; };
+        r.onend = function () { Ear.spOn = false; Ear.sr = null; };
+        r.start(); Ear.sr = r; Ear.spOn = true;
+      } catch (e) { Ear.spOk = false; Ear.spOn = false; }
+    }
+    function speechStop() { if (Ear.sr) { try { Ear.sr.abort(); } catch (e) { /* ignore */ } } Ear.sr = null; Ear.spOn = false; }
+    function listen(dt, playing) {                                                                // only the owner's own microphone (Voice.micStream is this player's mic, never anybody else's voice)
+      const w = wal(), on = !!(playing && me && me.g.visible && w && w.bvc !== 0 && C.voice.on && Prefs.v.mic);
+      Ear.cool -= dt;
+      if (!on) { Ear.talkLen = 0; Ear.wh = 0; speechStop(); return; }
+      speechStart();
+      let st = null, ac = null; try { st = MP.Voice.micStream(); ac = MP.Voice.audio(); } catch (e) { return; }
+      if (!st && performance.now() - (Ear.asked || -1e9) > 30000) { Ear.asked = performance.now(); try { MP.Voice.start(); } catch (e) { /* no microphone: he just does not listen */ } }   // (playing alone: nothing else has asked for the microphone yet)
+      if (!st || !ac || ac.state !== 'running' || !st.getAudioTracks().length) return;
+      if (!Ear.an || Ear.st !== st) {
+        try { Ear.src = ac.createMediaStreamSource(st); Ear.an = ac.createAnalyser(); Ear.an.fftSize = 1024; Ear.an.smoothingTimeConstant = 0.2; Ear.src.connect(Ear.an); Ear.td = new Float32Array(1024); Ear.fd = new Float32Array(512); Ear.st = st; }
+        catch (e) { Ear.an = null; return; }
+      }
+      Ear.tm -= dt; if (Ear.tm > 0) return; Ear.tm = 0.03;
+      const td = Ear.td, fd = Ear.fd; Ear.an.getFloatTimeDomainData(td); Ear.an.getFloatFrequencyData(fd);
+      let s2 = 0; for (let i = 0; i < 1024; i++) s2 += td[i] * td[i]; const rms = Math.sqrt(s2 / 1024);
+      // a whistle is one clean high note: a sharp peak between 900 and 4200 Hz with nothing low under it, held for a moment on the same note
+      const bw = ac.sampleRate / 1024, k0 = Math.ceil(900 / bw), k1 = Math.min(511, Math.floor(4200 / bw)), l0 = Math.ceil(100 / bw), l1 = Math.floor(700 / bw);
+      let pk = -200, kk = 0, sum = 0, n = 0, low = -200;
+      for (let k = k0; k <= k1; k++) if (fd[k] > pk) { pk = fd[k]; kk = k; }
+      for (let k = k0; k <= k1; k++) if (Math.abs(k - kk) > 3) { sum += fd[k]; n++; }
+      for (let k = l0; k <= l1; k++) if (fd[k] > low) low = fd[k];
+      const whist = pk > -62 && pk - sum / Math.max(1, n) > 24 && low < pk - 3 && rms > 0.004;
+      if (whist && (Ear.wk === 0 || Math.abs(kk - Ear.wk) <= 4)) Ear.wh += 0.03; else Ear.wh = Math.max(0, Ear.wh - 0.06);
+      Ear.wk = whist ? kk : 0;
+      if (Ear.wh >= C.whistle.hold) { Ear.wh = 0; whistle(false); }
+      // talking (a rough guess when the headset can not turn speech into words)
+      Ear.noise = rms < Ear.noise ? rms : Ear.noise + (rms - Ear.noise) * 0.002;
+      if (rms > Math.max(C.voice.vad, Ear.noise * 3) && !whist) { Ear.talkLen += 0.03; Ear.quiet = 0; }
+      else { Ear.quiet += 0.03; if (Ear.talkLen > 0 && Ear.quiet > 0.55) { const len = Ear.talkLen; Ear.talkLen = 0; if (!Ear.spGot) heardLen(len); } }
+    }
+    // ---- the Brambles of the other players (they can see him and pet him: they only ever pet; his owner's own Bramble is the only one that hears a voice) ----
+    let nAt = 0, nLast = null, nKeep = 0, ppAt = 0;
+    function setRemote(id, s) {
+      let r = remote.get(id);
+      if (!s) { if (r) { killPet(r); remote.delete(id); } return; }
+      if (!Array.isArray(s) || s.length < 10) return;
+      if (!r) { if (remote.size >= 12) return; r = mkPet('remote'); r.id = id; r.first = true; r.gone = 0; remote.set(id, r); }
+      r.s = s;
+    }
+    function stepRemotes(dt, t, playing) {
+      if (!remote.size) return;
+      const E = camera.matrixWorld.elements, list = [];
+      remote.forEach(function (r, id) {
+        let info = null; try { info = MP.Avatars.info(id); } catch (e) { info = null; }
+        if (!info || !playing || !r.s) { r.g.visible = false; r.gone = (r.gone || 0) + dt; if (!info && r.gone > 6) { killPet(r); remote.delete(id); } return; }
+        r.gone = 0; const av = info.av, dx = av.body.position.x - E[12], dz = av.body.position.z - E[14], d = Math.sqrt(dx * dx + dz * dz);
+        if (d > C.net.far) { r.g.visible = false; return; }
+        list.push({ r: r, d: d, av: av });
+      });
+      list.sort(function (a, b) { return a.d - b.d; });
+      for (let i = 0; i < list.length; i++) {
+        const r = list[i].r, av = list[i].av, s = r.s;
+        if (i >= C.net.max) { r.g.visible = false; continue; }
+        if (!r.g.visible) r.g.visible = true;
+        frameRemote(av);
+        r.scale = C.sizes[C.defSize] || 1; if (r.popT < 1) r.popT += dt / 0.35;
+        const mode = s[0] | 0, act = s[1] | 0;
+        if (r.first) { r.first = false; r.x = s[2]; r.y = s[3]; r.z = s[4]; r.yaw = s[5]; r.popT = 0; r.mode = -1; r.lastAct = 0; }
+        if (mode !== r.mode) {
+          r.mode = mode; r.slot = s[7] | 0; bc.setFromMatrixPosition(r.R.body.matrixWorld);
+          if (mode === M_HELD || mode === M_SHOULDER) { r.c.copy(bc); r.hop = 1; r.useQ = false; r.act = A_NONE; r.sOk = false; }
+          else if (mode === M_CLIMB) { r.cs = s[8]; r.hopFrom.copy(bc); r.hopQ.copy(r.R.g.quaternion); r.q.copy(r.R.g.quaternion); r.c.copy(bc); r.hop = 0; r.useQ = true; }
+          else { r.useQ = false; r.x = r.x * 0 + (mode === M_FALL ? r.x : s[2]); }
+        }
+        r.slot = s[7] | 0;
+        if (act !== r.lastAct) { r.lastAct = act; if (act) startAct(r, act, ACTDUR[act] || 3); else r.act = A_NONE; }
+        if (s[9] > r.petT) r.petT = s[9];
+        if (mode === M_STAND || mode === M_FALL) {
+          const f = 1 - Math.exp(-10 * dt), ex = s[2] - r.x, ez = s[4] - r.z;
+          if (ex * ex + ez * ez > 9) { r.x = s[2]; r.z = s[4]; r.y = s[3]; } else { r.x += ex * f; r.y += (s[3] - r.y) * f; r.z += ez * f; }
+          r.yaw += cl(angDiff(r.yaw, s[5]), -9 * dt, 9 * dt); r.spd = s[6]; r.useQ = false;
+          const near = petCheck(r, dt, t, -1);
+          tickActs(r, dt, false);
+          poseStand(r, dt, t, E[12], E[13], E[14]);
+          if (mode === M_FALL) { const T = r.T; T[GR] = 0; T[AL] = T[AR] = 2.3; T[ALO] = T[ARO] = 0.5; T[MO] = 0.7; }
+          if (near && t - ppAt > 0.5 && r.happy > 0.3) { ppAt = t; try { MP.send({ t: 'pp', to: r.id }); } catch (e) { /* ignore */ } }
+        } else {
+          r.cs += (s[8] - r.cs) * (1 - Math.exp(-8 * dt));
+          const near = petCheck(r, dt, t, mode === M_SHOULDER ? -1 : r.slot);
+          tickActs(r, dt, false);
+          attachStep(r, dt, t, false);
+          if (near && t - ppAt > 0.5 && r.happy > 0.3) { ppAt = t; try { MP.send({ t: 'pp', to: r.id }); } catch (e) { /* ignore */ } }
+        }
+        ease(r, dt); dress(r, t);
+      }
+    }
+    function netSend(t, vis) {
+      let inr = false; try { inr = !!MP.inRoom(); } catch (e) { inr = false; }
+      if (!inr) { nLast = null; return; }
+      if (!vis) { if (nLast) { nLast = null; try { MP.send({ t: 'pet', s: null }); } catch (e) { /* ignore */ } } return; }
+      if (t - nAt < 1 / C.net.hz) return; nAt = t;
+      const p = me, r3 = function (v) { return Math.round(v * 1000) / 1000; }, s = [p.mode, p.act, r3(p.x), r3(p.y), r3(p.z), r3(p.yaw), r3(p.spd), p.slot | 0, r3(p.cs), r3(p.happy)];
+      let ch = !nLast || t - nKeep > 2;
+      if (!ch) for (let i = 0; i < s.length; i++) if (Math.abs(s[i] - nLast[i]) > (i < 2 || i === 7 ? 0.5 : (i === 9 ? 0.08 : 0.02))) { ch = true; break; }
+      if (ch) { nLast = s; nKeep = t; try { MP.send({ t: 'pet', s: s }); } catch (e) { /* ignore */ } }
+    }
     return {
-      update: function (t, dt, playing) { readHands(dt); stepMe(dt, t, playing); stepShop(dt, t, playing); heartsStep(dt); },
-      callHim: function () { if (me && me.g.visible) { ox = rig.position.x + headL.x; oz = rig.position.z + headL.z; oy = rig.position.y + groundOffset(); if (ownerGrounded()) gy = oy; nearOwner(me); return true; } return false; },
+      update: function (t, dt, playing) {
+        readHands(dt); const vis = stepMe(dt, t, playing); stepShop(dt, t, playing); stepRemotes(dt, t, playing); listen(dt, playing); netSend(t, vis); heartsStep(dt);
+      },
+      callHim: function () { if (me && me.g.visible && (me.mode === M_STAND || me.mode === M_FALL)) { ox = rig.position.x + headL.x; oz = rig.position.z + headL.z; oy = rig.position.y + groundOffset(); if (ownerGrounded()) gy = oy; nearOwner(me); return true; } return false; },
+      holds: function (slot) { return !!(me && me.mode === M_HELD && me.slot === slot && me.g.visible); },
+      act: function (a, dur) { if (me && (me.mode === M_STAND || me.mode === M_SHOULDER) && me.g.visible) { startAct(me, a, dur || 2); return true; } return false; },
       ground: function (v) { gOv = (v === null || v === undefined) ? null : !!v; },                   // (for tests: say whether the owner counts as standing)
-      holds: function (slot) { return false; },
-      act: function (a, dur) { if (me && me.mode === M_STAND && me.g.visible) { startAct(me, a, dur || 2); return true; } return false; },
+      whistle: function () { return whistle(true); }, hear: hear, intent: intent, react: react, heardLen: heardLen,
+      onNet: function (m) {
+        if (!m) return;
+        if (m.t === 'pet') { if (m.id === MP.net.id) return; setRemote(m.id | 0, m.s); }
+        else if (m.t === 'pp') { if (me && me.g.visible) me.ppT = Math.max(me.ppT, 0.9); }
+      },
+      sync: function (players) {
+        if (!Array.isArray(players)) return;
+        const seen = {};
+        players.forEach(function (pl) { if (!pl || pl.id === MP.net.id) return; seen[pl.id] = 1; if (pl.pet) setRemote(pl.id, pl.pet); else if (remote.has(pl.id)) setRemote(pl.id, null); });
+        Array.from(remote.keys()).forEach(function (id) { if (!seen[id]) setRemote(id, null); });
+      },
+      remote: function () { return remote; },
+      dbg: function () { return { hok: hok.slice(), hgrip: hgrip.slice(), htrig: htrig.slice(), gripT: gripT.slice(), hw: hw.map(function (v) { return v.toArray(); }), mode: me ? me.mode : -1, popT: me ? me.popT : -1, gy: gy, oy: oy, aOk: aOk.slice(), cw: me ? me.cw.slice() : null, rch: me ? me.rch : 0, callT: callT, whCool: whCool, c: me ? me.c.toArray() : null }; },
       ACT: { NONE: A_NONE, SIT: A_SIT, WAVE: A_WAVE, STRETCH: A_STRETCH, LOOK: A_LOOK, HAPPY: A_HAPPY, NOD: A_NOD, SHAKE: A_SHAKE },
+      MODE: { STAND: M_STAND, HELD: M_HELD, CLIMB: M_CLIMB, SHOULDER: M_SHOULDER, FALL: M_FALL },
       me: function () { return me; }, shop: function () { return shopP; }, config: C
     };
   })();
@@ -21202,7 +21604,8 @@ window.PX_EARLY = (function () {
       if (!c.part.gone) Gore.freePart(c.part, vx, vy, vz);
     }
     const api = {
-      has: function (slot) { return !!held[slot]; },
+      has: function (slot) { return !!held[slot] || Pets.holds(slot); },                  // (a paw that holds Bramble is busy too)
+      hasPart: function (slot) { return !!held[slot]; },
       any: function () { return !!(held[0] || held[1]); },
       kind: function (slot) { return held[slot] ? held[slot].part.kind : 0; },
       part: function (slot) { return held[slot] ? held[slot].part : null; },
@@ -21237,7 +21640,7 @@ window.PX_EARLY = (function () {
           const sq = !!(gp && gp.buttons && gp.buttons[1] && gp.buttons[1].pressed);
           if (!sq) { gripT[slot] = 0; block[slot] = false; if (held[slot]) { const c = held[slot]; letGo(slot, c.vx * 1.3, c.vy * 1.3, c.vz * 1.3); } continue; }
           gripT[slot] += dt;
-          if (held[slot] || block[slot] || gripT[slot] < 0.12 || !h.mesh.visible || Hold.active || Rag.state) continue;
+          if (held[slot] || block[slot] || gripT[slot] < 0.12 || !h.mesh.visible || Hold.active || Rag.state || Pets.holds(slot)) continue;
           if (hd && hd.hand === slot) continue;                              // this paw holds a fox
           const at = pawAt(slot, pw); if (!at) continue;
           if (Mon.mon && !hd && Grab.near(at, 0.4 * Mon.k)) continue;        // next to a fox: the monster's grab takes it
@@ -25673,7 +26076,7 @@ function makeVote(env) {
     (function walk(o) { let lit = false; o.traverse(function (q) { if (q.isLight) lit = true; }); if (!lit) LOBBYSIDE.push(o); else o.children.forEach(walk); })(g);
   });
   // test hook: only with ?debug in the address
-  try { if (/[?&]debug\b/.test(location.search)) window.__protex = { FoxLook: FoxLook, Pets: Pets, Ambience: Ambience, wake: wake, Surf: Surf, Facility: Facility, Mines: Mines, stepVR: stepVR, vel: vel, Wrist: typeof Wrist !== 'undefined' ? Wrist : null, Perm: Perm, setAb: function (a, b) { abilityT = a; abilityCool = b; }, Survivors: Survivors, Monsters: Monsters, SenLook: SenLook, SenDark: SenDark, SenFly: SenFly, SenSlots: SenSlots, SenErase: SenErase, SenSight: SenSight, DarkSound: DarkSound, VoiceLine: VoiceLine, Stalker: Stalker, Phantom: Phantom, MedkitBling: MedkitBling, StillPing: StillPing, Hunter: Hunter, Cosmetics: Cosmetics, CaneBling: CaneBling, Hall: Hall, HatBling: HatBling, Quests: Quests, Possess: Possess, Escape: Escape, Hold: Hold, AiMon: AiMon, hands: hands, stats: function () { return { flash: shyFlash, glow: abilityGlow, spd: spdM(), thr: thrM(), pun: punM(), arm: armM(), reach: reach, rageT: rageT, rageCool: rageCool, dur: rageDur(), speed: curSpeed(), grav: gravM(), rm: rageM(), cool: rageCoolT() }; }, ShySeen: ShySeen, ShyWind: ShyWind, Ambience: Ambience, ShyLook: ShyLook, shyHeadG: shyHeadG, shyBodyG: shyBodyG, SpiderLook: SpiderLook, NeckTilt: NeckTilt, spdHeadG: spdHeadG, spdBodyG: spdBodyG, applyLocalForm: applyLocalForm, abilityTick: abilityTick, Hunter: Hunter, Wendigo: Wendigo, wdgHeadG: wdgHeadG, wdgBodyG: wdgBodyG, LOBBYSIDE: LOBBYSIDE, HALLV: HALLV, HALLDOOR: HALLDOOR, makeVote: makeVote, Limp: Limp, Rage: { t: function () { return rageT; }, cool: function () { return rageCool; }, m: rageM, set: function (a, b) { rageT = a; rageCool = b; } }, renderer: renderer, FoxLook: FoxLook, MP: MP, hands: hands, rig: rig, bodyG: bodyG, camera: camera, scene: scene, THREE: THREE, headL: headL, Desk: Desk, DeskMode: DeskMode, Mon: Mon, Elevator: Elevator, Backrooms: Backrooms, overlay: abilityOverlay, Grab: Grab, Bots: Bots, Hold: Hold, Rag: Rag, Punch: Punch, Prefs: Prefs, Grade: Grade, fog: fog, Ambience: Ambience, Steps: Steps, Gore: Gore, Rip: Rip, Carry: Carry, Headlight: Headlight, Lamp: Lamp, synth: { thud: synthThud, thump: synthThump, shriek: synthShriek, gore: synthGore, scream: synthScream, glass: synthGlass }, VRMenu: VRMenu, Admin: Admin, FishBowl: FishBowl, ModTitle: ModTitle, OwnerTitle: OwnerTitle, MonVoice: MonVoice, pushOut: pushOut, Forest: Forest, headG: headG, Settings: Settings, LIFT: LIFT, BR_Y: BR_Y, BR_OX: BR_OX, Poolrooms: Poolrooms, goBR: function () { const E = Elevator; E.at = 'br'; E.dest = 'br'; E.state = 'idle'; E.ox = BR_OX; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'br' ? 1 : 0; rig.position.set(LIFT.back + 1.4 + BR_OX, 0, LIFT.z); vel.set(0, 0, 0); Backrooms.enter(); }, leaveBR: function () { const E = Elevator; Backrooms.leave(); E.at = 'lobby'; E.dest = 'lobby'; E.state = 'idle'; E.ox = 0; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'lobby' ? 1 : 0; rig.position.set(LIFT.back + 1.4, 0, LIFT.z); vel.set(0, 0, 0); }, solids: solids, ab: function () { return [abilityT, abilityCool]; } }; } catch (e) { /* ignore */ }
+  try { if (/[?&]debug\b/.test(location.search)) window.__protex = { FoxLook: FoxLook, Pets: Pets, updateArm: updateArm, bodyG: bodyG, bRight: bRight, bFwd: bFwd, Mon: Mon, solids: solids, MP: MP, Prefs: Prefs, Carry: Carry, Ambience: Ambience, wake: wake, Surf: Surf, Facility: Facility, Mines: Mines, stepVR: stepVR, vel: vel, Wrist: typeof Wrist !== 'undefined' ? Wrist : null, Perm: Perm, setAb: function (a, b) { abilityT = a; abilityCool = b; }, Survivors: Survivors, Monsters: Monsters, SenLook: SenLook, SenDark: SenDark, SenFly: SenFly, SenSlots: SenSlots, SenErase: SenErase, SenSight: SenSight, DarkSound: DarkSound, VoiceLine: VoiceLine, Stalker: Stalker, Phantom: Phantom, MedkitBling: MedkitBling, StillPing: StillPing, Hunter: Hunter, Cosmetics: Cosmetics, CaneBling: CaneBling, Hall: Hall, HatBling: HatBling, Quests: Quests, Possess: Possess, Escape: Escape, Hold: Hold, AiMon: AiMon, hands: hands, stats: function () { return { flash: shyFlash, glow: abilityGlow, spd: spdM(), thr: thrM(), pun: punM(), arm: armM(), reach: reach, rageT: rageT, rageCool: rageCool, dur: rageDur(), speed: curSpeed(), grav: gravM(), rm: rageM(), cool: rageCoolT() }; }, ShySeen: ShySeen, ShyWind: ShyWind, Ambience: Ambience, ShyLook: ShyLook, shyHeadG: shyHeadG, shyBodyG: shyBodyG, SpiderLook: SpiderLook, NeckTilt: NeckTilt, spdHeadG: spdHeadG, spdBodyG: spdBodyG, applyLocalForm: applyLocalForm, abilityTick: abilityTick, Hunter: Hunter, Wendigo: Wendigo, wdgHeadG: wdgHeadG, wdgBodyG: wdgBodyG, LOBBYSIDE: LOBBYSIDE, HALLV: HALLV, HALLDOOR: HALLDOOR, makeVote: makeVote, Limp: Limp, Rage: { t: function () { return rageT; }, cool: function () { return rageCool; }, m: rageM, set: function (a, b) { rageT = a; rageCool = b; } }, renderer: renderer, FoxLook: FoxLook, MP: MP, hands: hands, rig: rig, bodyG: bodyG, camera: camera, scene: scene, THREE: THREE, headL: headL, Desk: Desk, DeskMode: DeskMode, Mon: Mon, Elevator: Elevator, Backrooms: Backrooms, overlay: abilityOverlay, Grab: Grab, Bots: Bots, Hold: Hold, Rag: Rag, Punch: Punch, Prefs: Prefs, Grade: Grade, fog: fog, Ambience: Ambience, Steps: Steps, Gore: Gore, Rip: Rip, Carry: Carry, Headlight: Headlight, Lamp: Lamp, synth: { thud: synthThud, thump: synthThump, shriek: synthShriek, gore: synthGore, scream: synthScream, glass: synthGlass }, VRMenu: VRMenu, Admin: Admin, FishBowl: FishBowl, ModTitle: ModTitle, OwnerTitle: OwnerTitle, MonVoice: MonVoice, pushOut: pushOut, Forest: Forest, headG: headG, Settings: Settings, LIFT: LIFT, BR_Y: BR_Y, BR_OX: BR_OX, Poolrooms: Poolrooms, goBR: function () { const E = Elevator; E.at = 'br'; E.dest = 'br'; E.state = 'idle'; E.ox = BR_OX; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'br' ? 1 : 0; rig.position.set(LIFT.back + 1.4 + BR_OX, 0, LIFT.z); vel.set(0, 0, 0); Backrooms.enter(); }, leaveBR: function () { const E = Elevator; Backrooms.leave(); E.at = 'lobby'; E.dest = 'lobby'; E.state = 'idle'; E.ox = 0; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'lobby' ? 1 : 0; rig.position.set(LIFT.back + 1.4, 0, LIFT.z); vel.set(0, 0, 0); }, solids: solids, ab: function () { return [abilityT, abilityCool]; } }; } catch (e) { /* ignore */ }
   renderer.setAnimationLoop(function (now) {
     const dt = last ? Math.min((now - last) / 1000, 1 / 30) : 1 / 60;
     last = now;

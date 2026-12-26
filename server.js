@@ -161,7 +161,7 @@ function roomInfo(room) {
   return {
     t: 'room', code: room.code, phase: room.phase, host: room.hostId, max: MAX_PLAYERS,
     players: Array.from(room.players.values()).map(function (p) {
-      return { id: p.id, name: p.name, ping: p.ping, color: p.color, slot: p.slot, online: !!p.conn, fur: p.fur || null, bowl: hasBowl(p) || undefined, title: hasTitle(p) || undefined, owner: hasOwner(p) || undefined };
+      return { id: p.id, name: p.name, ping: p.ping, color: p.color, slot: p.slot, online: !!p.conn, fur: p.fur || null, bowl: hasBowl(p) || undefined, title: hasTitle(p) || undefined, owner: hasOwner(p) || undefined, pet: (p.conn && p.pet) || undefined };
     })
   };
 }
@@ -832,6 +832,28 @@ function handle(conn, text) {
       const o = p.room.players.get(m.to);
       if (!o || !o.conn || o.id === p.id) return;
       o.conn.send({ t: 'rtc', f: p.id, k: m.k, d: m.d });
+      return;
+    }
+    case 'pet': {                                              // (v280) Bramble: the state of a player's pet pet: { s: [mode, act, x, y, z, yaw, spd, slot, cs, happy] } or { s: null } when he is put away. Checked, kept for the ones who join later, and told to the others in the room
+      if (!p || !p.room) return;
+      let s = null;
+      if (m.s !== null) {
+        if (!Array.isArray(m.s) || m.s.length < 10 || m.s.length > 12 || !m.s.every(function (v) { return typeof v === 'number' && isFinite(v) && Math.abs(v) < 5000; })) return;
+        s = m.s.map(function (v) { return Math.round(v * 1000) / 1000; });
+        if (s[0] < 0 || s[0] > 4 || s[1] < 0 || s[1] > 9) return;
+      }
+      const nw = Date.now(); if (s && p.petAt && nw - p.petAt < 120) return; p.petAt = nw;
+      if (s === null && !p.pet) return;
+      p.pet = s || undefined;
+      broadcast(p.room, { t: 'pet', id: p.id, s: s }, p.id);
+      return;
+    }
+    case 'pp': {                                               // (v280) somebody pets your Bramble: told to his owner only (at most two a second from one player, the owner must have him out)
+      if (!p || !p.room || !Number.isInteger(m.to) || m.to === p.id) return;
+      const o = p.room.players.get(m.to);
+      if (!o || !o.conn || !o.pet) return;
+      const nw = Date.now(); if (p.ppAt && nw - p.ppAt < 450) return; p.ppAt = nw;
+      o.conn.send({ t: 'pp', f: p.id });
       return;
     }
     case 'fur': {                                              // the fur colour a survivor picked in the shop: three levels 1 to 9 (red, green, blue), or none for the usual one

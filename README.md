@@ -1839,3 +1839,14 @@ Each ore used to be a plain chunk, gem or ring in its own colour. Now each one i
 - **Quieter**: `BRAMBLE.sound.volume` is 0.4 (was 1), the extra 1.3 boost is gone, the purr is lower than the other sounds, and the range is 8 m (was 10). All of it is in the `BRAMBLE` object.
 - **No more floating**: pushing off the ground with a paw lifts YOU, and he used to rise with you. He now remembers the floor he stands on (`gy`): it follows your feet only while you are standing (`vrGrounded`), so a jump or a push-off does not lift him, and a step or a lift still takes him along. He turns toward your head, not your feet.
 - **Tests**: `pw_v280a` is now 42 checks (a 1.5 m jump, a hop with every push, a step up and down, always small, quieter).
+
+## v280 (part 2): Bramble: holding, shoulder, climbing, head hitbox, whistle
+
+- **Pick up / put down:** squeeze grip next to him. Let go low to set him down, let go high and he falls (oof).
+- **Shoulder:** only by holding him and letting go at your shoulder.
+- **Arm climb:** rest an arm next to him for 3 seconds. Rest it low again and he climbs down.
+- **Head hitbox:** your paw pushes his head where you push it. He is never solid, so you cannot push off him.
+- **Walking:** one speed (1.5 m/s). If you lose him, whistle (mic whistle, or paw at your mouth + trigger) and he teleports to you.
+- **Voice:** he listens only to your own mic.
+- **Multiplayer:** others see him and can pet him (`pet` / `pp` messages, validated by the server).
+- Settings are in the `BRAMBLE` block in `protex.html`.
