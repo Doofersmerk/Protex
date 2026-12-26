@@ -1873,3 +1873,10 @@ A sharper floor (slabs with bevels and anchor bolts, cracks, stains, drag marks,
 - Each lift's two door leaves slide to the same side (away from the other lift).
 - The shop's cosmetics screen moved to the south wall (lift B stands where it was).
 - Lag: cab, shaft and shop boxes are welded into a few meshes; a lift behind shut doors is not drawn; the floor you are not on is not drawn; the shop mirror renders at 480x720.
+
+## v284
+- Baked shadows on every map (lobby, voting hall, shop, forest, mines) plus soft shadows under players, bots, the monster and the pet.
+- The spawn walkway now joins the terminal platform, with two steps up and unbroken rails.
+- Backrooms and Pool Rooms maps removed; Dark Forest is the voted map.
+- The yellow spawn ring and "ENTRY POINT" text are gone.
+- Voting hall rebuilt to match the lobby (concrete, steel, hazard paint); all Christmas decor removed, including on the hall door. A potted plant stands where the tree was.
