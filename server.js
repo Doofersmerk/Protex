@@ -161,7 +161,7 @@ function roomInfo(room) {
   return {
     t: 'room', code: room.code, phase: room.phase, host: room.hostId, max: MAX_PLAYERS,
     players: Array.from(room.players.values()).map(function (p) {
-      return { id: p.id, name: p.name, ping: p.ping, color: p.color, slot: p.slot, online: !!p.conn, fur: p.fur || null, bowl: hasBowl(p) || undefined, title: hasTitle(p) || undefined };
+      return { id: p.id, name: p.name, ping: p.ping, color: p.color, slot: p.slot, online: !!p.conn, fur: p.fur || null, bowl: hasBowl(p) || undefined, title: hasTitle(p) || undefined, owner: hasOwner(p) || undefined };
     })
   };
 }
@@ -231,6 +231,9 @@ function hasBowl(p) { return bowlWanted(p) && !p.disguised; }
 // titleWanted: the moderator switched it on in his menu; hasTitle: the others see it (a disguised moderator has no title: the disguise is a stranger's name, and the title would give him away)
 function titleWanted(p) { return !!(p && p.title === true && isAdmin(p)); }
 function hasTitle(p) { return titleWanted(p) && !p.disguised; }
+// the OWNER title (a picture above the name, for the verified Tobxz only: his name AND the device that owns it, the same check as Sen): ownerWanted is what his inventory row shows; hasOwner what the others see (not while disguised)
+function ownerWanted(p) { return !!(p && p.owner === true && senFor(p)); }
+function hasOwner(p) { return ownerWanted(p) && !p.disguised; }
 const BANS_FILE = process.env.BANS_FILE || path.join(__dirname, 'bans.json');
 const bans = new Map();                                        // device id -> { name, at, by }: a banned device cannot host, join or quick join (the name stays reserved to it)
 try { const o = JSON.parse(fs.readFileSync(BANS_FILE, 'utf8')); Object.keys(o).forEach(function (k) { if (cleanDev(k) && o[k] && typeof o[k] === 'object') bans.set(k, o[k]); }); } catch (e) { /* no bans file yet */ }
@@ -280,7 +283,7 @@ function addPlayer(room, conn, name, dev) {
 function welcome(p) {
   const adm = isAdmin(p);
   if (adm && !ADMIN_DEVS.length) console.log('ADMIN online:', p.real, 'device', p.dev, '(set ADMIN_DEVS to this to pin the admin menu to this device)');
-  p.conn.send({ t: 'joined', id: p.id, token: p.token, name: p.name, code: p.room.code, color: p.color, slot: p.slot, admin: adm || undefined, gift: (adm && giftFor(p)) || undefined, sen: (adm && senFor(p)) || undefined, dis: p.disguised || undefined, real: p.disguised ? p.real : undefined, bowl: bowlWanted(p) || undefined, title: titleWanted(p) || undefined });
+  p.conn.send({ t: 'joined', id: p.id, token: p.token, name: p.name, code: p.room.code, color: p.color, slot: p.slot, admin: adm || undefined, gift: (adm && giftFor(p)) || undefined, sen: (adm && senFor(p)) || undefined, dis: p.disguised || undefined, real: p.disguised ? p.real : undefined, bowl: bowlWanted(p) || undefined, title: titleWanted(p) || undefined, owner: ownerWanted(p) || undefined });
   if (p.frozen) p.conn.send({ t: 'freeze', on: true });
   p.conn.send(roomInfo(p.room));
   // everyone's last known state, so a newcomer sees the others at once
@@ -412,6 +415,10 @@ function caveOps(p, ops) {
         const it = c.items.get(a[1]); if (!it) { if (typeof a[1] === 'string' && p.conn) p.conn.send({ t: 'cv', f: 0, a: [['rm', a[1]]] }); break; }
         const hand = a[2] === 1 ? 1 : (a[2] === 0 ? 0 : -1), w = a[3] === 1 ? 1 : 0, exp = Number.isInteger(a[4]) ? a[4] : 0;        // exp: who the grabber saw holding it (0: nobody)
         if (hand < 0 && !w) break;
+        if (it.org !== p.id) {                                      // (v260) nobody takes what is another player's: it stays where it is (in his paw, on his back, on the floor), and the grabber is told how things stand
+          if (p.conn) p.conn.send({ t: 'cv', f: 0, a: [['rj', it.id, it.hold, it.hand, it.w, it.kp, it.o, r3(it.x), r3(it.y), r3(it.z), it.q[0], it.q[1], it.q[2], it.q[3]]] });
+          break;
+        }
         if (it.hold !== exp && it.hold !== p.id) {                  // somebody else got there first (a grab or a let go that arrived before this one): this grab is lost, and the grabber is told how things stand
           if (p.conn) p.conn.send({ t: 'cv', f: 0, a: [['rj', it.id, it.hold, it.hand, it.w, it.kp, it.o, r3(it.x), r3(it.y), r3(it.z), it.q[0], it.q[1], it.q[2], it.q[3]]] });
           break;
@@ -850,6 +857,13 @@ function handle(conn, text) {
         if (typeof m.on !== 'boolean') return;
         if ((p.bowl === true) !== m.on) { p.bowl = m.on; console.log('ADMIN', p.real, m.on ? 'put on' : 'took off', 'the Fish Bowl Helmet'); sendRoom(p.room); }
         conn.send({ t: 'admres', k: 'bowl', ok: true, on: p.bowl === true });
+        return;
+      }
+      if (m.k === 'owner') {                                   // { k: 'owner', on: true | false }: the OWNER title above his name (only the verified Tobxz: any other admin is answered with no and nothing changes)
+        if (typeof m.on !== 'boolean') return;
+        if (!senFor(p)) { conn.send({ t: 'admres', k: 'owner', ok: false, on: false }); return; }
+        if ((p.owner === true) !== m.on) { p.owner = m.on; console.log('ADMIN', p.real, m.on ? 'put on' : 'took off', 'the OWNER title'); sendRoom(p.room); }
+        conn.send({ t: 'admres', k: 'owner', ok: true, on: p.owner === true });
         return;
       }
       if (m.k === 'title') {                                   // { k: 'title', on: true | false }: show the MODERATOR title above his name or hide it (the roster tells everybody else)
