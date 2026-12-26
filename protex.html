@@ -3277,14 +3277,6 @@ window.PX_EARLY = (function () {
         x.strokeStyle = 'rgba(12,16,15,0.8)'; x.lineWidth = 3; x.strokeRect(px(X) + 1, pz(Z) + 1, 1.3 * ppm - 2, 1.3 * ppm - 2);
         x.fillStyle = 'rgba(190,205,200,0.45)'; [[8, 8], [1.3 * ppm - 8, 8], [8, 1.3 * ppm - 8], [1.3 * ppm - 8, 1.3 * ppm - 8]].forEach(function (q) { x.beginPath(); x.arc(px(X) + q[0], pz(Z) + q[1], 3, 0, PI * 2); x.fill(); });
       }
-      // the walk from the door to the boards: the lobby's ribbed mat, yellow edges, arrows
-      x.fillStyle = 'rgba(12,14,14,0.55)'; x.fillRect(px(-1.42), 0, 2.84 * ppm, h);
-      x.fillStyle = 'rgba(120,130,128,0.22)'; for (let Z = ZN; Z < ZS; Z += 0.11) x.fillRect(px(-1.34), pz(Z), 2.68 * ppm, 0.045 * ppm);
-      x.fillStyle = '#c9a31f'; [-1.56, 1.46].forEach(function (X) { x.fillRect(px(X), 0, 0.1 * ppm, h); });
-      for (let k = 0; k < 6; k++) {
-        const Z = -12.6 - k * 1.5;
-        x.beginPath(); [[0, -0.42], [0.55, 0.06], [0.55, 0.3], [0, -0.14], [-0.55, 0.3], [-0.55, 0.06]].forEach(function (v, i) { if (i) x.lineTo(px(v[0]), pz(Z + v[1])); else x.moveTo(px(v[0]), pz(Z + v[1])); }); x.closePath(); x.fill();
-      }
       // hazard strip in front of the vote consoles, and a painted box to wait in
       stripes(x, px(3.45), pz(-21.0), 0.2 * ppm, pz(-12.2) - pz(-21.0));
       x.strokeStyle = '#8f7616'; x.lineWidth = 0.08 * ppm; x.strokeRect(px(-5.6), pz(-18.6), 3.0 * ppm, 4.6 * ppm);
@@ -3351,7 +3343,7 @@ window.PX_EARLY = (function () {
         x.fillStyle = '#c9a31f'; x.font = '600 28px ' + FD; x.fillText(sub, w / 2, h * 0.76, w - 40);
       });
     };
-    signM(3.6, 0.9, plate('BRIEFING ROOM', 'PROTEX STAFF  \u00B7  VOTE AND QUEUE HERE'), 0, 4.68, ZS - 0.06, PI);
+    signM(3.6, 0.9, plate('BRIEFING ROOM', 'PROTEX STAFF  \u00B7  VOTE AND QUEUE HERE'), -4.2, 4.0, ZS - 0.06, PI);      // (beside the door, clear of the hanging timer)
 
     /* ---- pilasters, kerb, ledge, ceiling beams, pipes and ducts ---- */
     const post = function (x, z) {
@@ -3364,28 +3356,88 @@ window.PX_EARLY = (function () {
     [[-HX + 0.05, CZ, 0.1, ZS - ZN], [HX - 0.05, CZ, 0.1, ZS - ZN], [0, ZN + 0.05, 2 * HX, 0.1]].forEach(function (q) { box(q[0], 0.075, q[1], q[2], 0.15, q[3], 0x262b2c); box(q[0], 0.158, q[1], q[2] + 0.01, 0.012, q[3] + 0.01, STEEL); });
     [-12.8, -15.2, -17.6, -20.0].forEach(function (z) { bBeam.add(0, HH - 0.17, z, 2 * HX, 0.34, 0.42, { c: 0x2b3033 }); c.solidBox(0, HH - 0.17, z, 2 * HX, 0.34, 0.42); });
     [-4.3, 4.3].forEach(function (x) { bBeam.add(x, HH - 0.1, CZ, 0.3, 0.2, ZS - ZN, { c: 0x25292c }); });
-    [[-HX + 0.3, 4.4, 0.18, 0x6b3f26], [-HX + 0.26, 4.12, 0.1, MID], [HX - 0.3, 4.55, 0.22, MID]].forEach(function (p) {
+    [[-HX + 0.68, 4.4, 0.18, 0x6b3f26], [-HX + 0.66, 4.12, 0.1, MID], [HX - 0.68, 4.55, 0.22, MID]].forEach(function (p) {
       cyl(p[0], p[1], CZ, p[2], ZS - ZN - 0.1, p[3], alongZ);
-      for (let z = -12; z > ZN; z -= 2.1) cyl(p[0], p[1], z, p[2] + 0.05, 0.09, DARK, alongZ);
+      for (let z = -12; z > ZN; z -= 2.1) { cyl(p[0], p[1], z, p[2] + 0.05, 0.09, DARK, alongZ); const wx = p[0] < 0 ? -HX : HX; box((wx + p[0]) / 2, p[1], z, Math.abs(wx - p[0]), 0.035, 0.05, DARK); }
     });
     box(-2.6, HH - 0.55, CZ, 0.7, 0.42, ZS - ZN - 0.2, 0x3a4143);                                                    // a ventilation duct
     for (let z = -12.4; z > ZN; z -= 1.9) { box(-2.6, HH - 0.55, z, 0.76, 0.48, 0.07, STEEL); box(-2.6, HH - 0.765, z - 0.8, 0.4, 0.012, 0.6, DARK); }
+
+    /* ---- ceiling and wall detail: panels, beam flanges, a cable tray, a sprinkler line, extractor fans, beacons, fuse boxes ---- */
+    const fans = [], beacons = [];
+    (function () {
+      const tC = new c.Batch(c.unitBox, matC), tY = new c.Batch(c.unitCyl, matC), tG = new c.Batch(c.unitBox, new THREE.MeshBasicMaterial({ color: 0xffffff }));
+      const b = function (x, y, z, sx, sy, sz, col, rot) { tC.add(x, y, z, sx, sy, sz, { c: col, r: rot }); };
+      const y = function (x, yy, z, d, h, col, rot) { tY.add(x, yy, z, d, h, d, { c: col, r: rot }); };
+      const pTex = c.makeTex(1024, 906, function (x, w, h) {                    // corrugated roof deck in bolted panels
+        const r = c.mkRand(404), ppm = w / (2 * HX);
+        x.fillStyle = '#4a5254'; x.fillRect(0, 0, w, h);
+        for (let X = 0; X < w; X += 0.16 * ppm) { x.fillStyle = 'rgba(0,0,0,0.32)'; x.fillRect(X, 0, 0.05 * ppm, h); x.fillStyle = 'rgba(220,235,228,0.14)'; x.fillRect(X + 0.05 * ppm, 0, 0.018 * ppm, h); }
+        for (let X = 0; X < w; X += 2.15 * ppm) for (let Y = 0; Y < h; Y += 1.2 * ppm) {
+          x.strokeStyle = 'rgba(8,10,10,0.85)'; x.lineWidth = 4; x.strokeRect(X, Y, 2.15 * ppm, 1.2 * ppm);
+          x.fillStyle = 'rgba(200,212,208,0.55)'; [[9, 9], [2.15 * ppm - 9, 9], [9, 1.2 * ppm - 9], [2.15 * ppm - 9, 1.2 * ppm - 9]].forEach(function (q) { x.beginPath(); x.arc(X + q[0], Y + q[1], 3.5, 0, PI * 2); x.fill(); });
+        }
+        for (let i = 0; i < 26; i++) { const cx = r() * w, cy = r() * h, rad = 20 + r() * 80, g = x.createRadialGradient(cx, cy, 0, cx, cy, rad); g.addColorStop(0, r() < 0.4 ? 'rgba(90,55,30,0.4)' : 'rgba(0,0,0,0.35)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(cx - rad, cy - rad, rad * 2, rad * 2); }
+      });
+      const deck = new THREE.Mesh(new THREE.PlaneGeometry(2 * HX, ZS - ZN), new THREE.MeshLambertMaterial({ map: pTex.tex, emissive: 0x0b0e0e }));
+      deck.rotation.x = PI / 2; deck.position.set(0, HH - 0.004, CZ); ceil.add(deck);
+      [-12.8, -15.2, -17.6, -20.0].forEach(function (z) {                        // the cross beams become I-beams with bolted end plates
+        b(0, HH - 0.355, z, 2 * HX, 0.035, 0.54, 0x3a4144);
+        for (let x = -5.6; x <= 5.6; x += 0.8) { y(x, HH - 0.38, z - 0.2, 0.045, 0.018, BOLT); y(x, HH - 0.38, z + 0.2, 0.045, 0.018, BOLT); }
+        [-HX + 0.03, HX - 0.03].forEach(function (x) { b(x, HH - 0.25, z, 0.05, 0.5, 0.66, MID); });
+        [-2.0, 2.0].forEach(function (x) { b(x, HH - 0.17, z - 0.222, 0.06, 0.3, 0.02, 0x42494d); b(x, HH - 0.17, z + 0.222, 0.06, 0.3, 0.02, 0x42494d); });
+      });
+      // the cable tray (it runs just under the beams)
+      const TX = 1.45, L = ZS - ZN - 0.1, TY = HH - 0.4;
+      [-0.21, 0.21].forEach(function (d) { b(TX + d, TY + 0.02, CZ, 0.025, 0.06, L, STEEL); });
+      for (let z = ZN + 0.25; z < ZS - 0.1; z += 0.34) b(TX, TY, z, 0.42, 0.015, 0.04, 0x5a6368);
+      [[-0.12, 0x17191a, 0.045], [-0.05, 0xa8741c, 0.028], [0.02, 0x2a4c6e, 0.032], [0.11, 0x17191a, 0.055]].forEach(function (q) { y(TX + q[0], TY + 0.012 + q[2] / 2, CZ, q[2], L, q[1], alongZ); });
+      [-11.7, -14.0, -16.4, -18.8, -21.4].forEach(function (z) { [-0.21, 0.21].forEach(function (d) { y(TX + d, (TY + HH) / 2, z, 0.018, HH - TY, DARK); }); b(TX, TY - 0.02, z, 0.5, 0.025, 0.06, DARK); });
+      // the sprinkler line
+      y(-0.9, HH - 0.38, CZ, 0.065, ZS - ZN - 0.1, 0x8e2a1e, alongZ);
+      for (let z = -12.0; z > ZN + 0.4; z -= 1.9) {
+        y(-0.9, HH - 0.19, z, 0.018, 0.38, DARK); y(-0.9, HH - 0.38, z, 0.095, 0.07, 0x6e2016, alongZ);
+        y(-0.9, HH - 0.45, z - 0.3, 0.025, 0.09, BOLT); y(-0.9, HH - 0.5, z - 0.3, 0.085, 0.012, 0xb08a3a);
+      }
+      // extractor fans (the blades turn) and vent grilles
+      [[5.15, -14.0], [-5.1, -18.8]].forEach(function (p) {
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.43, 0.04, 8, 28), lam(STEEL)); ring.rotation.x = PI / 2; ring.position.set(p[0], HH - 0.14, p[1]); ceil.add(ring);
+        y(p[0], HH - 0.012, p[1], 0.82, 0.012, 0x0b0d0e);
+        for (let k = 0; k < 4; k++) { const a = k * PI / 2 + 0.78; y(p[0] + Math.cos(a) * 0.43, HH - 0.07, p[1] + Math.sin(a) * 0.43, 0.05, 0.14, MID); }
+        const rot = new THREE.Group(); rot.position.set(p[0], HH - 0.08, p[1]); ceil.add(rot);
+        for (let k = 0; k < 5; k++) { const a = k * PI * 0.4, bl = new THREE.Mesh(new THREE.BoxGeometry(0.33, 0.012, 0.13), lam(0x59636a)); bl.position.set(Math.cos(a) * 0.2, 0, -Math.sin(a) * 0.2); bl.rotation.set(0.45, a, 0, 'YXZ'); rot.add(bl); }
+        const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.07, 12), lam(DARK)); rot.add(hub);
+        fans.push(rot);
+        for (let k = -2; k <= 2; k++) b(p[0] + k * 0.15, HH - 0.17, p[1], 0.018, 0.012, 0.84, DARK);
+      });
+      [[-5.1, -11.9], [5.15, -11.9], [-1.6, -21.3], [3.0, -16.4], [-4.9, -14.0]].forEach(function (p) {
+        b(p[0], HH - 0.025, p[1], 0.8, 0.04, 0.55, STEEL); for (let k = 0; k < 6; k++) b(p[0], HH - 0.05, p[1] - 0.19 + k * 0.076, 0.7, 0.012, 0.032, 0x111415);
+      });
+      // junction boxes with conduit across the deck
+      [[2.3, -14.0, -5.6], [-3.9, -16.4, 5.0]].forEach(function (p) { b(p[0], HH - 0.05, p[1], 0.3, 0.09, 0.3, 0x5a6368); b(p[0], HH - 0.1, p[1], 0.18, 0.012, 0.18, YEL); });
+      b(3.3, HH - 0.02, -14.0, 1.75, 0.03, 0.04, DARK); b(-5.0, HH - 0.02, -16.4, 1.95, 0.03, 0.04, DARK);
+      // warning beacons by the door
+      [-2.65, 2.65].forEach(function (x) {
+        y(x, HH - 0.04, -11.6, 0.24, 0.07, DARK); y(x, HH - 0.2, -11.6, 0.035, 0.25, STEEL);
+        const m = new THREE.MeshBasicMaterial({ color: 0xffa020 }), dome = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 8), m); dome.position.set(x, HH - 0.38, -11.6); ceil.add(dome);
+        y(x, HH - 0.31, -11.6, 0.2, 0.04, MID); beacons.push(m);
+      });
+      // on the walls: fuse boxes with conduit up to the roof, a fire extinguisher, speaker horns
+      [[-HX, 1, -13.4], [HX, -1, -18.1]].forEach(function (p) {
+        const wx = p[0], d = p[1], z = p[2];
+        b(wx + d * 0.08, 1.6, z, 0.16, 0.72, 0.56, 0x59636a); b(wx + d * 0.165, 1.6, z, 0.012, 0.62, 0.46, 0x6b767d); b(wx + d * 0.175, 1.6, z + 0.17, 0.02, 0.1, 0.03, DARK);
+        b(wx + d * 0.176, 1.8, z - 0.06, 0.006, 0.12, 0.2, YEL);
+        [-0.14, 0.14].forEach(function (k) { y(wx + d * 0.05, (1.96 + HH) / 2, z + k, 0.045, HH - 1.96, STEEL); [2.5, 3.4, 4.9].forEach(function (h) { b(wx + d * 0.05, h, z + k, 0.08, 0.04, 0.08, DARK); }); });
+      });
+      y(HX - 0.12, 0.98, -15.1, 0.19, 0.55, 0xa3241a); y(HX - 0.12, 1.29, -15.1, 0.08, 0.08, DARK); b(HX - 0.17, 1.35, -15.1, 0.14, 0.03, 0.04, DARK); b(HX - 0.02, 1.0, -15.1, 0.03, 0.7, 0.3, DARK);
+      tC.build(ceil); tY.build(ceil); tG.build(ceil);
+    })();
 
     /* ---- tube lamps ---- */
     [[-3.2, -13.9], [3.2, -13.9], [-3.2, -18.8], [3.2, -18.8], [0, -16.4]].forEach(function (p) {
       box(p[0], 4.72, p[1], 0.42, 0.12, 1.7, DARK);
       glow(p[0] - 0.09, 4.65, p[1], 0.07, 0.03, 1.55, 0xdff5ea); glow(p[0] + 0.09, 4.65, p[1], 0.07, 0.03, 1.55, 0xdff5ea);
       [-0.6, 0.6].forEach(function (d) { cyl(p[0], (4.78 + HH) / 2, p[1] + d, 0.025, HH - 4.78, STEEL); });
-    });
-
-    /* ---- the queue lane: the lobby's bolted steel rails ---- */
-    [-1.75, 1.75].forEach(function (x) {
-      const zs = [-12.4, -13.9, -15.4, -16.9, -18.4, -19.9];
-      zs.forEach(function (z) {
-        cyl(x, 0.012, z, 0.26, 0.024, DARK); cyl(x, 0.05, z, 0.16, 0.06, MID); cyl(x, 0.48, z, 0.058, 0.82, STEEL); cyl(x, 0.82, z, 0.082, 0.09, MID); cyl(x, 0.9, z, 0.09, 0.03, YEL);
-        c.solidBox(x, 0.45, z, 0.08, 0.9, 0.08);
-      });
-      for (let i = 0; i + 1 < zs.length; i++) { if (i === 2) continue; const zc = (zs[i] + zs[i + 1]) / 2; cyl(x, 0.83, zc, 0.042, 1.44, YEL, alongZ); cyl(x, 0.44, zc, 0.028, 1.44, STEEL, alongZ); }
     });
 
     /* ---- the things round the walls: lockers, crates, barrels, a bench, a desk with a terminal ---- */
@@ -3399,57 +3451,17 @@ window.PX_EARLY = (function () {
       box(x, y + s / 2, z, s, s, s, 0x5c5236, true);
       [-1, 1].forEach(function (a) { [-1, 1].forEach(function (b) { box(x + a * (s / 2 - 0.035), y + s / 2, z + b * (s / 2 - 0.035), 0.085, s + 0.012, 0.085, 0x2f2a1c); }); box(x, y + s / 2 + a * (s / 2 - 0.035), z, s + 0.012, 0.085, s + 0.012, 0x2f2a1c); });
     };
-    crate(-5.75, -21.7, 0.9, 0); crate(-4.8, -21.85, 0.7, 0); crate(-5.7, -21.7, 0.6, 0.9);
-    crate(5.8, -11.7, 0.8, 0); crate(5.75, -11.7, 0.55, 0.8);
+    crate(-5.4, -21.85, 0.9, 0); crate(-4.5, -21.85, 0.7, 0); crate(-5.4, -21.85, 0.6, 0.9);
+    crate(5.45, -11.7, 0.8, 0); crate(5.45, -11.7, 0.55, 0.8);
     [[-5.95, -11.55, 0x6a3426], [-5.35, -11.5, 0x2f4a3a], [5.9, -21.3, 0x6a3426]].forEach(function (b) {
       cyl(b[0], 0.48, b[1], 0.56, 0.96, b[2]); [0.05, 0.34, 0.66, 0.94].forEach(function (y) { cyl(b[0], y, b[1], 0.59, 0.04, DARK); }); cyl(b[0] + 0.12, 0.975, b[1], 0.09, 0.02, STEEL);
       c.solidBox(b[0], 0.48, b[1], 0.54, 0.96, 0.54);
     });
-    box(-4.4, 0.43, -11.4, 2.0, 0.07, 0.42, MID); box(-4.4, 0.75, -11.14, 2.0, 0.28, 0.05, MID); [-5.25, -3.55].forEach(function (x) { box(x, 0.2, -11.4, 0.08, 0.4, 0.38, DARK); box(x, 0.6, -11.16, 0.06, 0.34, 0.05, DARK); });
-    c.solidBox(-4.4, 0.23, -11.4, 2.0, 0.46, 0.44);
+    box(-4.0, 0.43, -11.4, 2.0, 0.07, 0.42, MID); box(-4.0, 0.75, -11.14, 2.0, 0.28, 0.05, MID); [-4.85, -3.15].forEach(function (x) { box(x, 0.2, -11.4, 0.08, 0.4, 0.38, DARK); box(x, 0.6, -11.16, 0.06, 0.34, 0.05, DARK); });
+    c.solidBox(-4.0, 0.23, -11.4, 2.0, 0.46, 0.44);
     box(4.2, 0.8, -11.45, 1.6, 0.06, 0.6, 0x4a5258); [3.48, 4.92].forEach(function (x) { box(x, 0.4, -11.45, 0.08, 0.78, 0.54, DARK); }); c.solidBox(4.2, 0.42, -11.45, 1.6, 0.84, 0.6);
     box(4.2, 1.12, -11.36, 0.66, 0.46, 0.1, DARK); box(4.2, 0.86, -11.36, 0.1, 0.08, 0.1, MID); box(4.2, 0.845, -11.62, 0.5, 0.025, 0.18, 0x15181a);
     signM(0.58, 0.38, c.makeTex(256, 168, function (x, w, h) { x.fillStyle = '#06140c'; x.fillRect(0, 0, w, h); x.fillStyle = '#5dff9a'; x.font = '600 20px ' + FD; ['> STAFF QUEUE ONLINE', '> SELECT A MAP', '> THEN A MODE', '> GOOD LUCK_'].forEach(function (l, i) { x.fillText(l, 14, 36 + i * 34); }); }), 4.2, 1.12, -11.415, PI);
-    /* ---- a big potted plant, where the Christmas tree used to stand ---- */
-    (function () {
-      const PX = 0, PZ = -16, r = c.mkRand(616);
-      const pot = function (rt, rb, h, y, col) { const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, 24), lam(col)); m.position.set(PX, y, PZ); root.add(m); };
-      pot(0.5, 0.52, 0.05, 0.025, 0x23282b);                                    // saucer
-      pot(0.47, 0.33, 0.62, 0.36, 0x9a5236);                                    // terracotta pot
-      pot(0.52, 0.51, 0.11, 0.715, 0xaa5d3e);                                   // its rim
-      pot(0.445, 0.445, 0.02, 0.772, 0x2b1d14);                                 // soil
-      for (let i = 0; i < 26; i++) { const a = r() * PI * 2, d = Math.sqrt(r()) * 0.4; box(PX + Math.cos(a) * d, 0.787, PZ + Math.sin(a) * d, 0.035, 0.022, 0.035, r() < 0.5 ? 0x4a3526 : 0x6a5a48, false, [0, a, 0]); }
-      const pos = [], col = [], C = new THREE.Color();
-      const tri = function (a, b, d, hex) { C.setHex(hex); [a, b, d].forEach(function (v) { pos.push(v.x, v.y, v.z); col.push(C.r, C.g, C.b); }); };
-      const UP = new V3(0, 1, 0), GREENS = [0x2f6b34, 0x3d8040, 0x4c9446, 0x285a30, 0x5aa04c];
-      const N = 46;
-      for (let i = 0; i < N; i++) {
-        const u = i / (N - 1), a = i * 2.39996 + r() * 0.3;                      // leaves spiral round, low ones reaching out, top ones standing up
-        const out = new V3(Math.cos(a), 0, Math.sin(a)), side = new V3(-Math.sin(a), 0, Math.cos(a));
-        const reach = 0.16 + (1 - u) * 0.38 + r() * 0.08, top = 0.98 + u * 0.86 + r() * 0.1;
-        const p0 = new V3(PX, 0.77, PZ).addScaledVector(out, 0.04 + r() * 0.08);
-        const p1 = new V3(PX, top, PZ).addScaledVector(out, reach * 0.7);
-        const mid = p0.clone().lerp(p1, 0.5).addScaledVector(out, -reach * 0.22); mid.y += 0.08;
-        [[p0, mid], [mid, p1]].forEach(function (q) {                             // the stalk
-          const w = side.clone().multiplyScalar(0.012), w2 = out.clone().multiplyScalar(0.012);
-          [w, w2].forEach(function (o) { const A = q[0].clone().add(o), B = q[0].clone().sub(o), D = q[1].clone().add(o), E = q[1].clone().sub(o); tri(A, B, D, 0x35602c); tri(B, E, D, 0x35602c); });
-        });
-        const len = 0.3 + (1 - u) * 0.14 + r() * 0.08, wid = len * 0.34;          // the blade: folded along its midrib, tip drooping
-        const dir = out.clone().multiplyScalar(1 - u * 0.55).addScaledVector(UP, 0.15 + u * 0.75).normalize();
-        const at = function (t, w, lift) { const v = p1.clone().addScaledVector(dir, len * t).addScaledVector(side, w * wid); v.y += lift - t * t * len * 0.45 * (1 - u * 0.6); return v; };
-        const hex = GREENS[Math.floor(r() * GREENS.length)], dk = new THREE.Color(hex).multiplyScalar(0.8).getHex();
-        const rib = [at(0, 0, 0), at(0.3, 0, -0.012), at(0.68, 0, -0.012), at(1, 0, 0)];
-        [-1, 1].forEach(function (s) {
-          const e1 = at(0.28, s * 0.92, 0.022), e2 = at(0.66, s * 0.78, 0.022), h = s < 0 ? dk : hex;
-          tri(rib[0], e1, rib[1], h); tri(rib[1], e1, e2, h); tri(rib[1], e2, rib[2], h); tri(rib[2], e2, rib[3], h);
-        });
-      }
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals();
-      root.add(new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, emissive: 0x08140a })));
-      c.solidBox(PX, 0.39, PZ, 0.86, 0.78, 0.86);
-    })();
-
     // wall signs
     const poster = function (bg, title, lines) {
       return c.makeTex(256, 340, function (x, w, h) {
@@ -3569,7 +3581,8 @@ window.PX_EARLY = (function () {
     const qM = new THREE.Mesh(new THREE.PlaneGeometry(QB.w, QB.h), new THREE.MeshBasicMaterial({ map: qTex.tex, color: 0xe8e8e8 })); qM.position.set(QB.x, QB.y, ZN + 0.135); root.add(qM);
     const vM = new THREE.Mesh(new THREE.PlaneGeometry(VB.w, VB.h), new THREE.MeshBasicMaterial({ map: vTex.tex, color: 0xe8e8e8 })); vM.position.set(VB.x, VB.y, ZN + 0.135); root.add(vM);
     const tTex = c.makeTex(256, 256, function () {}, { dynamic: true });
-    const tM = new THREE.Mesh(new THREE.CircleGeometry(0.62, 32), new THREE.MeshBasicMaterial({ map: tTex.tex, side: THREE.DoubleSide, color: 0xeeeeee })); tM.position.set(0, 3.5, -13.6); root.add(tM);
+    const tM = new THREE.Mesh(new THREE.CircleGeometry(0.62, 32), new THREE.MeshBasicMaterial({ map: tTex.tex, color: 0xeeeeee })); tM.position.set(0, 3.5, -13.6); root.add(tM);
+    const tM2 = new THREE.Mesh(tM.geometry, tM.material); tM2.position.copy(tM.position); tM2.rotation.y = PI; root.add(tM2);      // (its own back face, so it never reads mirrored)
     const tRing = new THREE.Mesh(new THREE.TorusGeometry(0.64, 0.05, 8, 32), lam(0x7d878c)); tRing.position.copy(tM.position); root.add(tRing);
     cyl(0, (3.5 + 0.66 + HH) / 2, -13.6, 0.02, HH - 4.16, STEEL);
 
@@ -3738,6 +3751,8 @@ window.PX_EARLY = (function () {
           p.bcap.position.z = 0.575 - 0.06 * Math.min(1, p.press * 3);
           p.bm.emissive.setRGB(0.33 + 0.25 * Math.sin(t * 4 + i) * (p.vis > 0.5 ? 1 : 0), 0.06, 0.04);
         }
+        for (let i = 0; i < fans.length; i++) fans[i].rotation.y += dt * (2.2 + i * 0.6);
+        for (let i = 0; i < beacons.length; i++) beacons[i].color.setRGB(0.55 + 0.45 * Math.sin(t * 3 + i * PI), 0.33, 0.06);
         tvDraw(t);
         if (HALLV.frame) HALLV.frame(t, dt);
       }
@@ -22335,9 +22350,8 @@ function makeVote(env) {
       for (let i = 0; i < 3; i++) {
         const p = P[i];
         if (p.tgtVis === undefined) p.tgtVis = 1;
-        p.vis += (p.tgtVis - p.vis) * Math.min(1, 5 * dt);
-        if (Math.abs(p.vis - p.tgtVis) < 0.01) p.vis = p.tgtVis;
-        p.g.position.y = -(1 - p.vis) * 2.5;
+        p.vis = p.tgtVis;                               // (they used to sink through the floor: now they are simply there or not)
+        p.g.position.y = 0;
         p.g.visible = p.vis > 0.02;
         const live = p.vis > 0.6;
         setSolid(p.solid, p.px - 0.53, live ? 0 : -9, p.pz - 0.63, p.px + 0.53, live ? 1.0 : -8, p.pz + 0.63);

@@ -1879,4 +1879,4 @@ A sharper floor (slabs with bevels and anchor bolts, cracks, stains, drag marks,
 - The spawn walkway now joins the terminal platform, with two steps up and unbroken rails.
 - Backrooms and Pool Rooms maps removed; Dark Forest is the voted map.
 - The yellow spawn ring and "ENTRY POINT" text are gone.
-- Voting hall rebuilt to match the lobby (concrete, steel, hazard paint); all Christmas decor removed, including on the hall door. A potted plant stands where the tree was.
+- Voting hall rebuilt to match the lobby (concrete, steel, hazard paint); all Christmas decor removed, including on the hall door. The floor walkway mat and queue rails are gone, the ceiling and walls are detailed, and overlapping objects in the hall are fixed.
