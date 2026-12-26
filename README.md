@@ -1866,3 +1866,10 @@ Your paw reaches farther than your real arm, so reaching to your shoulder put th
 
 ## v282: the lobby, detailed
 A sharper floor (slabs with bevels and anchor bolts, cracks, stains, drag marks, chipped paint, hazard frames round the pillars, painted routes to the Mines, the shop and the voting hall, a new emblem), real brass rails with bolted posts along the walk, floor lights, stepped pillar bases with corner guards and conduit, a kerb and handrails round the walls, floor grates, a cable cover, and a diamond-plate dais with a glowing lip. No new solid parts: moving about is the same.
+
+## v283: two lifts, faster rides, less lag
+- A second lift (B) next to the first, both going down to the shop. Each has its own cab, doors, call buttons and state; the server runs both (`lift` messages carry `id`).
+- Both lifts are 20% faster (doors 1.17 s, ride 5.4 s per floor).
+- Each lift's two door leaves slide to the same side (away from the other lift).
+- The shop's cosmetics screen moved to the south wall (lift B stands where it was).
+- Lag: cab, shaft and shop boxes are welded into a few meshes; a lift behind shut doors is not drawn; the floor you are not on is not drawn; the shop mirror renders at 480x720.

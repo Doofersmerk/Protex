@@ -1455,6 +1455,41 @@ window.PX_EARLY = (function () {
       }
     }
   };
+  // (v283, lag) STATIC MESHES ARE BAKED TOGETHER: every separate mesh is one draw call, and the headset pays for each one twice (once per eye). Plain untextured meshes that never
+  // move on their own are welded into one mesh per kind of material (their colour goes into the vertices); textured ones that share a material are welded too. `keep`: materials
+  // that are changed while the game runs (lamps, buttons, screens), which stay as they are.
+  function bakeStatic(group, meshes, keep) {
+    const buckets = new Map();
+    group.updateMatrixWorld(true);
+    const inv = new THREE.Matrix4().copy(group.matrixWorld).invert(), m4 = new THREE.Matrix4();
+    meshes.forEach(function (o) {
+      const m = o.material;
+      if (!o.isMesh || o.isInstancedMesh || o.children.length || !o.visible || Array.isArray(m) || (keep && keep.indexOf(m) >= 0) || m.transparent || !(m.isMeshLambertMaterial || m.isMeshBasicMaterial)) return;
+      const key = m.map ? m.uuid : [m.type, m.side, m.emissive ? m.emissive.getHex() : 0, m.fog].join('|');
+      if (!buckets.has(key)) buckets.set(key, []);
+      buckets.get(key).push(o);
+    });
+    buckets.forEach(function (list) {
+      if (list.length < 2) return;
+      const first = list[0].material, textured = !!first.map, pos = [], nor = [], uv = [], col = [];
+      list.forEach(function (o) {
+        const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+        g.applyMatrix4(m4.multiplyMatrices(inv, o.matrixWorld));
+        const P = g.attributes.position.array, N = g.attributes.normal.array, U = g.attributes.uv ? g.attributes.uv.array : null, c = o.material.color, n = g.attributes.position.count;
+        for (let i = 0; i < n * 3; i++) { pos.push(P[i]); nor.push(N[i]); }
+        for (let i = 0; i < n; i++) { if (textured) uv.push(U ? U[i * 2] : 0, U ? U[i * 2 + 1] : 0); else col.push(c.r, c.g, c.b); }
+        g.dispose();
+        o.parent.remove(o);
+      });
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+      let mat = first;
+      if (textured) geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      else { geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); mat = first.clone(); mat.color.setHex(0xffffff); mat.vertexColors = true; }
+      group.add(new THREE.Mesh(geo, mat));
+    });
+  }
   const FACILITY_CTX = {
     scene: scene, rand: rand, mkRand: mkRand, solidBox: solidBox, addSolid: addSolid,
     Batch: Batch, QuadBuilder: QuadBuilder, makeTex: makeTex, unitBox: unitBox, unitCyl: unitCyl,
@@ -1472,8 +1507,12 @@ window.PX_EARLY = (function () {
   const BR_Y = SHOP_Y - 8;                          // B2, the Backrooms: the lowest stop. The cab rides down to this depth, and then it is lifted into the Backrooms' own lift bay (below).
   const BR_OX = 66.9;                               // how far east the Backrooms' lift bay is from the shaft (its doors end up 3 m west of the arrival point in the halls)
   const LIFT = { doorX: -13.9, z: -1, w: 3.0, h: 2.8, back: -16.5, front: -14 };
-  const Elevator = {
-    levels: {}, at: 'lobby', dest: 'lobby', state: 'idle',   // idle | closing | moving | opening
+  // (v283) two lifts side by side down to the shop: A (z = LIFT.z, the one that also goes down to the Backrooms) and B (LIFT_B_DZ further south). Both run 20% faster than before.
+  const LIFT_B_DZ = 3.5, LIFT_SPEED = 1.2, LIFT_DOOR_S = 1.4 / LIFT_SPEED, LIFT_FLOOR_S = 6.5 / LIFT_SPEED;
+  let liftDoorTex = null;
+  function makeLift(id, Z0) {
+  const self = {
+    id: id, z: Z0, btnZ: id ? Z0 + 1.87 : Z0 - 2.05, levels: {}, at: 'lobby', dest: 'lobby', state: 'idle',   // idle | closing | moving | opening
     cabY: 0, ox: 0, from: 0, to: 0, t: 0, dur: 6.5, carrying: false, cool: 0, rate: 1,
     cab: null,
     // In a room the SERVER runs the lift (one cab for everybody): it decides when the doors shut, how long the ride takes and where the cab is,
@@ -1484,7 +1523,7 @@ window.PX_EARLY = (function () {
     addLevel: function (name, y, parent, ox, fy) {
       ox = ox || 0; if (fy === undefined) fy = y;
       const yTravel = y; y = fy;
-      if (!Elevator.doorTex) Elevator.doorTex = makeTex(160, 560, function (x, w, h) {
+      if (!liftDoorTex) liftDoorTex = makeTex(160, 560, function (x, w, h) {
         // brushed steel door leaf: vertical grain, raised ribs, rubber edge strips, a hazard band at the foot, a small window
         const r = mkRand(404);
         const g = x.createLinearGradient(0, 0, w, 0);
@@ -1506,17 +1545,17 @@ window.PX_EARLY = (function () {
         for (let i = 0; i < 90; i++) { x.fillStyle = 'rgba(30,22,12,' + (r() * 0.25).toFixed(2) + ')'; x.fillRect(r() * w, h * 0.55 + r() * h * 0.45, 2 + r() * 6, 1 + r() * 14); }   // grime near the floor
         for (let i = 0; i < 14; i++) { x.strokeStyle = 'rgba(230,235,235,' + (0.1 + r() * 0.2).toFixed(2) + ')'; x.lineWidth = 1; x.beginPath(); const sx = r() * w, sy = r() * h * 0.8; x.moveTo(sx, sy); x.lineTo(sx + (r() - 0.5) * 40, sy + (r() - 0.5) * 30); x.stroke(); }
       });
-      const mat = new THREE.MeshLambertMaterial({ map: Elevator.doorTex.tex, color: 0xd0d6d8, emissive: 0x15181a });
+      const mat = new THREE.MeshLambertMaterial({ map: liftDoorTex.tex, color: 0xd0d6d8, emissive: 0x15181a });
       const geo = new THREE.BoxGeometry(0.14, LIFT.h - 0.04, LIFT.w / 2 - 0.03);   // 4 cm shorter than the opening so no face shares a plane with the floor or lintel
       const L = new THREE.Mesh(geo, mat), R = new THREE.Mesh(geo, mat);
       parent.add(L); parent.add(R);
       const lampMat = new THREE.MeshBasicMaterial({ color: 0x7a4c10 });
       const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.07, 0.07), lampMat);
-      lamp.position.set(-12.88 + ox, y + 1.25, -3.05);
+      lamp.position.set(-12.88 + ox, y + 1.25, self.btnZ);
       parent.add(lamp);
       // call button detail: steel bezel, direction arrow on the cap, CALL label, corner screws and braille dots on the plate
       (function () {
-        const fx = -12.9 + ox, yb = y + 1.25, zb = -3.05;                       // front face of the plate, centre of the button
+        const fx = -12.9 + ox, yb = y + 1.25, zb = self.btnZ;                       // front face of the plate, centre of the button
         const steel = new THREE.MeshLambertMaterial({ color: 0x9aa3a6 }), screw = new THREE.MeshLambertMaterial({ color: 0xb7bec0 });
         const bar = function (sy, sz, dy, dz) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.04, sy, sz), steel); m.position.set(fx + 0.02, yb + dy, zb + dz); parent.add(m); };
         bar(0.02, 0.13, 0.055, 0); bar(0.02, 0.13, -0.055, 0); bar(0.09, 0.02, 0, 0.055); bar(0.09, 0.02, 0, -0.055);
@@ -1542,25 +1581,29 @@ window.PX_EARLY = (function () {
       const lv = {
         name: name, y: yTravel, fy: y, ox: ox, p: 0, L: L, R: R, lampMat: lampMat,
         sL: solidBox(0, 0, 0, 0.1, 0.1, 0.1), sR: solidBox(0, 0, 0, 0.1, 0.1, 0.1),
-        btn: new THREE.Vector3(-12.88 + ox, y + 1.25, -3.05)
+        btn: new THREE.Vector3(-12.88 + ox, y + 1.25, this.btnZ)
       };
       this.levels[name] = lv;
       this.setDoors(lv);
       return lv;
     },
-    // p = 0 closed ... 1 open. The panels slide sideways into the wall on either side of the opening.
+    // p = 0 closed ... 1 open. (v283) The two lifts stand side by side, so each one's leaves both slide away from the other (A north, B south), telescoping: the far leaf
+    // runs on its own track 14.5 cm further out and twice as fast, and both end up in the same pocket of the wall. (Sliding one leaf each way would have put it across the other lift's doorway.)
     setDoors: function (lv) {
-      const hw = LIFT.w / 4 - 0.015, slide = LIFT.w / 2 + 0.3;   // +0.3: parked panels end well inside the wall, not 1 cm from its cut edge (that flickered)
-      const zl = LIFT.z - LIFT.w / 4 - slide * lv.p, zr = LIFT.z + LIFT.w / 4 + slide * lv.p;
-      lv.L.position.set(LIFT.doorX + lv.ox, lv.fy + LIFT.h / 2, zl);
-      lv.R.position.set(LIFT.doorX + lv.ox, lv.fy + LIFT.h / 2, zr);
+      const hw = LIFT.w / 4 - 0.015, side = this.id ? 1 : -1;        // the side of the opening the leaves slide to
+      const near = LIFT.w / 2 + 0.3, far = near + LIFT.w / 2;        // +0.3: parked panels end well inside the wall, not 1 cm from its cut edge (that flickered)
+      const zn = this.z + side * (LIFT.w / 4 + near * lv.p), zf = this.z - side * (LIFT.w / 4 - 0.03) + side * (far - 0.03) * lv.p;   // (3 cm overlap when shut: no slit)
+      const xn = LIFT.doorX + lv.ox, xf = xn + 0.145;
+      const zl = side < 0 ? zn : zf, zr = side < 0 ? zf : zn, xl = side < 0 ? xn : xf, xr = side < 0 ? xf : xn;
+      lv.L.position.set(xl, lv.fy + LIFT.h / 2, zl);
+      lv.R.position.set(xr, lv.fy + LIFT.h / 2, zr);
       lv.L.visible = lv.R.visible = lv.p < 0.99;
-      setSolid(lv.sL, LIFT.doorX + lv.ox - 0.09, lv.fy, zl - hw, LIFT.doorX + lv.ox + 0.09, lv.fy + LIFT.h, zl + hw);
-      setSolid(lv.sR, LIFT.doorX + lv.ox - 0.09, lv.fy, zr - hw, LIFT.doorX + lv.ox + 0.09, lv.fy + LIFT.h, zr + hw);
+      setSolid(lv.sL, xl - 0.09, lv.fy, zl - hw, xl + 0.09, lv.fy + LIFT.h, zl + hw);
+      setSolid(lv.sR, xr - 0.09, lv.fy, zr - hw, xr + 0.09, lv.fy + LIFT.h, zr + hw);
     },
     dispatch: function (dest) {
       if (this.state !== 'idle' || Hall.inRound()) return;
-      if (this.netOn) { this.netApi.send({ t: 'lift', dest: dest }); return; }   // in a room: only ask; the server answers with what the cab does
+      if (this.netOn) { this.netApi.send({ t: 'lift', dest: dest, id: this.id }); return; }   // in a room: only ask; the server answers with what the cab does
       if (dest === this.at) { if (this.levels[this.at].p < 1) this.state = 'opening'; return; }
       this.dest = dest;
       this.state = 'closing';
@@ -1568,7 +1611,7 @@ window.PX_EARLY = (function () {
     // where a ride from one stop to another starts and ends, and how long it takes (the server uses the same numbers)
     plan: function (at, dest) {
       const from = this.levels[at].y, to = this.levels[dest].y;
-      return { from: from, to: to, dur: 6.5 * Math.pow(Math.max(0.5, Math.abs(to - from) / 8), 0.7) };   // 6.5 s per floor; two floors take about 10.6 s
+      return { from: from, to: to, dur: LIFT_FLOOR_S * Math.pow(Math.max(0.5, Math.abs(to - from) / 8), 0.7) };   // 6.5 s per floor; two floors take about 10.6 s
     },
     // put the cab at (ox, cabY); whoever rides it goes along. The Backrooms' bay is 66.9 m east of the shaft, so crossing that line enters or leaves the maze.
     region: function (ox) { return ox > 0 ? 'br' : ''; },
@@ -1643,13 +1686,13 @@ window.PX_EARLY = (function () {
     playerInCab: function () {
       headLocal(headL);
       const wx = rig.position.x + headL.x, wy = rig.position.y + headL.y, wz = rig.position.z + headL.z;
-      return wx < LIFT.front - 0.05 + this.ox && wx > LIFT.back - 0.1 + this.ox && Math.abs(wz - LIFT.z) < 1.5 && wy > this.cabY && wy < this.cabY + 3.2;
+      return wx < LIFT.front - 0.05 + this.ox && wx > LIFT.back - 0.1 + this.ox && Math.abs(wz - this.z) < 1.5 && wy > this.cabY && wy < this.cabY + 3.2;
     },
     // a looser "in the cab" test used while riding: anywhere inside the shaft's footprint, with room above the roof for a giant
     inShaft: function () {
       headLocal(headL);
       const wx = rig.position.x + headL.x, wy = rig.position.y + headL.y, wz = rig.position.z + headL.z;
-      return wx < LIFT.front + 0.6 + this.ox && wx > LIFT.back - 0.6 + this.ox && Math.abs(wz - LIFT.z) < 2.2 && wy > this.cabY - 1.5 && wy < this.cabY + 8;
+      return wx < LIFT.front + 0.6 + this.ox && wx > LIFT.back - 0.6 + this.ox && Math.abs(wz - this.z) < 2.2 && wy > this.cabY - 1.5 && wy < this.cabY + 8;
     },
     buzz: function (h) {
       try {
@@ -1667,8 +1710,8 @@ window.PX_EARLY = (function () {
       if (E.netOn) { while (E.netQ.length) E.netApply(E.netQ.shift()); } else E.netQ.length = 0;
       // ---- button presses: touch a button with a paw ----
       E.cool -= dt;
-      E.bUp.set(LIFT.back + 0.205 + E.ox, E.cabY + 1.45, LIFT.z - 0.2);
-      E.bDn.set(LIFT.back + 0.205 + E.ox, E.cabY + 1.1, LIFT.z - 0.2);
+      E.bUp.set(LIFT.back + 0.205 + E.ox, E.cabY + 1.45, E.z - 0.2);
+      E.bDn.set(LIFT.back + 0.205 + E.ox, E.cabY + 1.1, E.z - 0.2);
       if (E.state === 'idle' && E.cool <= 0 && (renderer.xr.isPresenting || Desk.on)) {
         const list = [[E.levels.lobby.btn, 'lobby'], [E.levels.shop.btn, 'shop'], [E.bUp, 'lobby'], [E.bDn, 'shop']];
         if (E.levels.br) list.push([E.levels.br.btn, 'br']);
@@ -1691,7 +1734,7 @@ window.PX_EARLY = (function () {
       const dtS = E.netOn ? dt : dt * (E.rate || 1), local = !E.netOn;
       if (E.state === 'closing') {
         const lv = E.levels[E.at];
-        lv.p = Math.max(0, lv.p - dtS / 1.4);
+        lv.p = Math.max(0, lv.p - dtS / LIFT_DOOR_S);
         if (lv.p <= 0 && local) { const pl = E.plan(E.at, E.dest); E.beginMove(pl); }
       } else if (E.state === 'moving') {
         if (E.carrying && !E.inShaft()) E.carrying = false;     // you are not in the cab any more (you died and came back at the spawn, say): the cab lets go of you
@@ -1704,20 +1747,26 @@ window.PX_EARLY = (function () {
         if (s >= 1 && local) E.endMove();
       } else if (E.state === 'opening') {
         const lv = E.levels[E.at];
-        lv.p = Math.min(1, lv.p + dtS / 1.4);
+        lv.p = Math.min(1, lv.p + dtS / LIFT_DOOR_S);
         if (lv.p >= 1 && local) E.state = 'idle';
       }
       // ---- keep the visuals and collision in step ----
       E.cab.group.position.set(E.ox, E.cabY, 0);
+      if (E.cab.shell) {   // behind shut doors there is nothing to see, unless your head is in there with it
+        let see = false;
+        for (const nm in E.levels) if (E.levels[nm].p > 0.001) see = true;
+        if (!see) { const he = camera.matrixWorld.elements, hx = he[12], hz = he[14]; see = hx < LIFT.front + 0.7 + E.ox && hx > LIFT.back - 1 + E.ox && Math.abs(hz - E.z) < 2.2; }
+        E.cab.shell.visible = see;
+      }
       if (E.cab.setDisplay) {
         const mv = E.state === 'moving';
         const fl = mv ? (E.cabY > -4 ? 'L1' : (E.cabY > -12 ? 'B1' : (E.cabY > -20 ? 'B2' : 'B3'))) : (E.at === 'lobby' ? 'L1' : (E.at === 'shop' ? 'B1' : (E.at === 'br' ? 'B2' : 'B3')));
         E.cab.setDisplay(mv ? (E.to < E.from ? '\u25BC' : '\u25B2') : '', fl,
           mv ? 'DEPTH ' + (-E.cabY).toFixed(1) + ' M' : (E.state === 'idle' ? 'READY' : 'DOORS'));
       }
-      setSolid(E.cab.floorS, LIFT.back + E.ox, E.cabY - 0.12, LIFT.z - 1.43, LIFT.front + E.ox, E.cabY, LIFT.z + 1.43);
-      setSolid(E.cab.roofS, LIFT.back + E.ox, E.cabY + 2.8, LIFT.z - 1.43, LIFT.front + E.ox, E.cabY + 2.92, LIFT.z + 1.43);
-      setSolid(E.cab.panelS, LIFT.back + 0.1 + E.ox, E.cabY + 0.93, LIFT.z - 0.35, LIFT.back + 0.19 + E.ox, E.cabY + 2.03, LIFT.z + 0.35);
+      setSolid(E.cab.floorS, LIFT.back + E.ox, E.cabY - 0.12, E.z - 1.43, LIFT.front + E.ox, E.cabY, E.z + 1.43);
+      setSolid(E.cab.roofS, LIFT.back + E.ox, E.cabY + 2.8, E.z - 1.43, LIFT.front + E.ox, E.cabY + 2.92, E.z + 1.43);
+      setSolid(E.cab.panelS, LIFT.back + 0.1 + E.ox, E.cabY + 0.93, E.z - 0.35, LIFT.back + 0.19 + E.ox, E.cabY + 2.03, E.z + 0.35);
       setSolid(E.cab.panelS2, 0, -500, 0, 0, -500, 0);                               // (the short plate with the B2 / B3 buttons is gone)
       const blink = Math.sin(t * 9) > 0;
       for (const nm in E.levels) {
@@ -1733,6 +1782,10 @@ window.PX_EARLY = (function () {
       E.cab.brMat.color.setHex(E.state === 'idle' && E.at !== 'br' ? 0xe8b030 : (E.at === 'br' && E.state === 'idle' ? 0x22e06c : 0x4a3a18));
     }
   };
+  return self;
+  }
+  const Elevator = makeLift(0, LIFT.z), ElevatorB = makeLift(1, LIFT.z + LIFT_B_DZ);
+  function liftCarrying() { return Elevator.carrying || ElevatorB.carrying; }          // are you riding either of them right now
 
   /* ---------------------------------------------------------------------
      SECTION: LOBBY  (26 m x 20 m, 6 m ceiling, entry point at the south end)
@@ -1880,6 +1933,7 @@ window.PX_EARLY = (function () {
       };
       route([[1.56, 1.0], [3.2, 1.0], [4.2, -1.0], [11.6, -1.0]], '#3f9a6c', 'MINES \u25B2', 9.6, -1.55, Math.PI / 2);
       route([[-1.56, 1.0], [-3.2, 1.0], [-4.2, -1.0], [-11.6, -1.0]], '#b8742a', 'SHOP \u25B2', -9.6, -0.45, -Math.PI / 2);
+      route([[-8.4, -1.0], [-9.9, 2.5], [-11.6, 2.5]], '#b8742a', 'SHOP \u25B2', -10.9, 3.05, -Math.PI / 2);
       route([[1.56, 0.62], [3.3, 0.62], [3.3, -4.6], [0.9, -7.2], [0.9, -9.3]], '#a83a34', 'VOTING HALL \u25B2', 2.6, -8.2);
       // the emblem in front of the dais
       p.strokeStyle = '#8d8a78'; p.lineWidth = 0.08 * ppm;
@@ -2039,7 +2093,9 @@ window.PX_EARLY = (function () {
       c.solidBox(cx, cy, cz, sx, sy, sz);
     }
     wallPiece(-RW - 0.5, H / 2, -6.75, 1, H, 8.5, 2.1);
-    wallPiece(-RW - 0.5, H / 2, 5.75, 1, H, 10.5, 2.6);
+    wallPiece(-RW - 0.5, H / 2, 0.75, 1, H, 0.5, 0.125);                                   // between the two lifts
+    wallPiece(-RW - 0.5, (2.8 + H) / 2, -1 + LIFT_B_DZ, 1, H - 2.8, 3, 0.75);                // over lift B
+    wallPiece(-RW - 0.5, H / 2, 7.5, 1, H, 7, 1.75);
     wallPiece(-RW - 0.5, (2.8 + H) / 2, -1, 1, H - 2.8, 3, 0.75);
     wallPiece(RW + 0.5, H / 2, -7, 1, H, 8, 2);                      // the east wall, opened where the MINES door is (z -3 .. 1, up to 3.2 m)
     wallPiece(RW + 0.5, H / 2, 6, 1, H, 10, 2.5);
@@ -2095,6 +2151,7 @@ window.PX_EARLY = (function () {
       { id: 'staff', name: 'STAFF ONLY', sub: 'NO ENTRY', wall: 'N', pos: 8.5, w: 2.2, h: 2.6, kind: 'single' },
       { id: 'commissary', name: 'COMMISSARY', sub: 'CLOSED', wall: 'E', pos: -1, w: 4.0, h: 3.2, kind: 'shutter' },
       { id: 'sublevel', name: 'SUBLEVEL ACCESS', sub: 'B1 - SHOP', wall: 'W', pos: -1, w: 3.0, h: 2.8, kind: 'elevator' },
+      { id: 'sublevel-b', name: 'SUBLEVEL ACCESS B', sub: 'B1 - SHOP', wall: 'W', pos: -1 + LIFT_B_DZ, w: 3.0, h: 2.8, kind: 'elevator', lift: 1 },
       { id: 'entrance', name: 'MAIN ENTRANCE', sub: 'SEALED', wall: 'S', pos: 0, w: 4.0, h: 3.2, kind: 'double' }
     ];
     function frameOf(wall, pos) {
@@ -2249,11 +2306,11 @@ window.PX_EARLY = (function () {
         }
       } else if (s.kind === 'elevator') {
         // The two door panels live at the back of a 1 m recess (x = -13.9) and slide into the wall; see Elevator.addLevel.
-        Elevator.addLevel('lobby', 0, root);
+        (s.lift ? ElevatorB : Elevator).addLevel('lobby', 0, root);
         put(bProps, F, -half - 0.12, s.h / 2, 0.14, 0.24, s.h + 0.3, 0.28, 0x2c3236, false);
         put(bProps, F, half + 0.12, s.h / 2, 0.14, 0.24, s.h + 0.3, 0.28, 0x2c3236, false);
         put(bProps, F, 0, s.h + 0.15, 0.14, s.w + 0.48, 0.3, 0.28, 0x2c3236, false);
-        put(bProps, F, half + 0.55, 1.2, 0.06, 0.2, 0.36, 0.08, 0x2a2f32, true);   // solid, so paws can't go through the call panel
+        put(bProps, F, s.lift ? -(half + 0.37) : half + 0.55, 1.2, 0.06, 0.2, 0.36, 0.08, 0x2a2f32, true);   // solid, so paws can't go through the call panel
         // (the call button's lamp is made by Elevator.addLevel: green = lift is here, amber = it is elsewhere)
         wallSign(F, 0, s.h + 0.65, 0.04, 2.6, 0.5, c.makeTex(512, 100, function (x, w, h) {
           x.fillStyle = '#0c0d0d'; x.fillRect(0, 0, w, h);
@@ -2261,8 +2318,6 @@ window.PX_EARLY = (function () {
           x.font = '400 ' + Math.floor(h * 0.62) + 'px ' + FONT_M; x.fillText('B1 ▼', 24, h / 2);
           x.fillStyle = '#9aa39e'; x.textAlign = 'right'; x.font = '400 ' + Math.floor(h * 0.3) + 'px ' + FONT_M; x.fillText('SHOP', w - 24, h / 2);
         }));
-        // Sits above the red status lamp (y 1.49-1.61), clear of the door jamb, and ends before the vertical wall pipe at z = 2.2
-        wallSign(F, -half - 1.05, 1.95, 0.04, 0.96, 0.24, plateTex('B1', 'SHOP'));
       } else if (s.kind === 'double') {
         put(bProps, F, -half / 2, s.h / 2, 0.1, half - 0.03, s.h, 0.2, 0x2a2f33, false);
         put(bProps, F, half / 2, s.h / 2, 0.1, half - 0.03, s.h, 0.2, 0x2a2f33, false);
@@ -2385,8 +2440,8 @@ window.PX_EARLY = (function () {
         for (let ky = 0; ky < 3; ky++) for (let kx = -1; kx <= 1; kx++) put(bProps, F, -half - 0.9 + kx * 0.05, 1.28 - ky * 0.05, 0.075, 0.035, 0.035, 0.012, 0x5d666c, false);
         put(bProps, F, -half - 0.9, 1.7, 0.03, 0.03, 0.4, 0.03, 0x3a4146, false);                   // its cable running up the wall
       }
-      // status lamp: red while locked
-      put(bRed, F, -half - (s.kind === 'blast' ? 0.75 : 0.55), 1.55, 0.06, 0.12, 0.12, 0.05, undefined, false);
+      // status lamp: red while locked (the lifts have their own lamps by the call buttons)
+      if (s.kind !== 'elevator') put(bRed, F, -half - (s.kind === 'blast' ? 0.75 : 0.55), 1.55, 0.06, 0.12, 0.12, 0.05, undefined, false);
     });
 
     /* ---- central terminal on its dais ---- */
@@ -2665,10 +2720,10 @@ window.PX_EARLY = (function () {
       bProps.add(cx + 0.522, cy + 0.15, cz - 0.2, 0.01, 0.12, 0.12, { c: 0x8a2a1c });                    // red FRAGILE patch
     });
     bBarrels.add(-3.0, 0.275, -9.85, 0.2, 0.55, 0.2, { c: 0xa02a1f });   // fire extinguisher standing against the wall
-    bProps.add(-RW + 0.09, 1.5, 3.0, 0.18, 0.7, 0.5, { c: 0x2a2f32 });   // junction box fixed to the west wall
-    bRed.add(-RW + 0.19, 1.7, 3.0, 0.03, 0.06, 0.06);
+    bProps.add(-RW + 0.09, 1.5, 6.9, 0.18, 0.7, 0.5, { c: 0x2a2f32 });   // junction box fixed to the west wall
+    bRed.add(-RW + 0.19, 1.7, 6.9, 0.03, 0.06, 0.06);
     // vertical pipes running floor to ceiling along the walls
-    bPipes.add(-12.88, 3.0, 2.2, 0.2, 6, 0.2, { c: 0x6b3f26 }); cs(-12.88, 3.0, 2.2, 0.2, 6, 0.2);
+    bPipes.add(-12.88, 3.0, 9.3, 0.2, 6, 0.2, { c: 0x6b3f26 }); cs(-12.88, 3.0, 9.3, 0.2, 6, 0.2);
     bPipes.add(12.85, 3.0, -7.0, 0.24, 6, 0.24, { c: 0x4a5055 }); cs(12.85, 3.0, -7.0, 0.24, 6, 0.24);
     bPipes.add(12.9, 3.0, 5.5, 0.16, 6, 0.16, { c: 0x6b3f26 }); cs(12.9, 3.0, 5.5, 0.16, 6, 0.16);
 
@@ -2721,7 +2776,7 @@ window.PX_EARLY = (function () {
       });
     }
     wallSign(frameOf('E', 8), 0, 2.2, 0.03, 1.0, 1.33, posterTex('#7a1f17', 'LOCKDOWN', ['IN EFFECT', 'REMAIN WHERE YOU ARE', 'AWAIT STAFF DIRECTION']));
-    wallSign(frameOf('W', 4), 0, 2.0, 0.03, 1.0, 1.33, posterTex('#1d2b22', 'SAFETY FIRST', ['DAYS WITHOUT INCIDENT', 'REPORT ALL ANOMALIES'], '000'));
+    wallSign(frameOf('W', 5.1), 0, 2.0, 0.03, 1.0, 1.33, posterTex('#1d2b22', 'SAFETY FIRST', ['DAYS WITHOUT INCIDENT', 'REPORT ALL ANOMALIES'], '000'));
     wallSign(frameOf('N', -6.3), 0, 1.9, 0.03, 0.9, 1.2, posterTex('#2b2a1b', 'AUTHORISED', ['PERSONNEL ONLY', 'BADGE REQUIRED']));
     wallSign(frameOf('E', -8), 0, 1.9, 0.03, 1.52, 1.9, c.makeTex(320, 400, function (x, w, h) {
       x.fillStyle = '#14191a'; x.fillRect(0, 0, w, h);
@@ -2884,15 +2939,15 @@ window.PX_EARLY = (function () {
         else if (wall === 'E') box(RW - d, y, m, thick, up, L, col); else box(-RW + d, y, m, thick, up, L, col);
       };
       // [from, to] along each wall, with gaps for the doors and for everything that stands against the wall (lockers, vending machine, pipes, extinguisher, card reader, junction box)
-      const KERB = { N: [[-13, -10.45], [-6.55, -3.12], [-2.88, -2.5], [2.5, 6.55], [10.45, 13]], S: [[-13, -3.1], [2.5, 13]], E: [[-10, -7.14], [-6.86, -3.55], [1.55, 5.4], [5.6, 10]], W: [[-10, -9.5], [-6.5, -3.15], [1.1, 2.08], [2.32, 7.48], [8.52, 10]] };
-      const LEDGE = { N: KERB.N, S: [[-13, -3.1], [2.5, 2.78], [3.02, 13]], E: [[-10, -8.78], [-7.22, -7.14], [-6.86, -3.55], [1.55, 5.4], [5.6, 10]], W: [[-10, -9.5], [-6.5, -3.2], [1.1, 2.08], [2.32, 2.73], [3.27, 7.48], [8.52, 10]] };
+      const KERB = { N: [[-13, -10.45], [-6.55, -3.12], [-2.88, -2.5], [2.5, 6.55], [10.45, 13]], S: [[-13, -3.1], [2.5, 13]], E: [[-10, -7.14], [-6.86, -3.55], [1.55, 5.4], [5.6, 10]], W: [[-10, -9.5], [-6.5, -3.15], [4.3, 7.48], [8.52, 9.18], [9.42, 10]] };
+      const LEDGE = { N: KERB.N, S: [[-13, -3.1], [2.5, 2.78], [3.02, 13]], E: [[-10, -8.78], [-7.22, -7.14], [-6.86, -3.55], [1.55, 5.4], [5.6, 10]], W: [[-10, -9.5], [-6.5, -3.2], [4.5, 6.63], [7.17, 7.48], [8.52, 9.18], [9.42, 10]] };
       Object.keys(KERB).forEach(function (w) {
         KERB[w].forEach(function (s) { along(w, s[0], s[1], 0.075, 0.05, 0.15, 0.1, 0x262b2c); along(w, s[0], s[1], 0.156, 0.05, 0.012, 0.11, STEEL); });
         LEDGE[w].forEach(function (s) { along(w, s[0], s[1], 1.165, 0.025, 0.035, 0.05, 0x3a4143); });
       });
       const RAIL = {
         N: [[-6.5, -5.35], [-4.65, -2.6], [2.6, 4.65], [5.35, 6.5]], S: [[-9.4, -5.35], [-4.65, -3.4], [3.4, 4.65], [5.35, 11.15]],
-        E: [[-5.65, -3.75], [1.75, 2.85], [9.3, 9.65]], W: [[-5.65, -3.35], [3.45, 5.65], [6.35, 7.35]]
+        E: [[-5.65, -3.75], [1.75, 2.85], [9.3, 9.65]], W: [[-5.65, -3.35], [4.65, 5.65], [6.35, 7.35]]
       };
       Object.keys(RAIL).forEach(function (w) {
         const ns = w === 'N' || w === 'S', sign = (w === 'N' || w === 'W') ? 1 : -1, base = w === 'N' ? -RD : w === 'S' ? RD : w === 'E' ? RW : -RW;
@@ -4043,9 +4098,10 @@ window.PX_EARLY = (function () {
       const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), mat);
       m.position.set(cx, cy, cz);
       parent.add(m);
-      if (solid) c.solidBox(cx, cy, cz, sx, sy, sz);
+      if (solid) { c.solidBox(cx, cy, cz, sx, sy, sz); walls.push([cx, cy, cz, sx, sy, sz]); }
       return m;
     }
+    const walls = [];                                                              // the shaft's solid parts, so that lift B gets the same
     const Z = LIFT.z;
     const Y0 = BR_Y - 0.62, Y1 = 3.4, YC = (Y0 + Y1) / 2, YH = Y1 - Y0;
     const SX0 = LIFT.back - 0.2, XC = (SX0 + LIFT.front) / 2, XW = LIFT.front - SX0;   // shaft x: -16.7 .. -14
@@ -4056,6 +4112,7 @@ window.PX_EARLY = (function () {
     // but solid out to -16.4 so the player still stops at the panel
     box(root, concMat, LIFT.back - 0.1, YC, Z, 0.2, YH, 3.24, false);
     c.solidBox(LIFT.back - 0.04, YC, Z, 0.28, YH, 3.24);
+    walls.push([LIFT.back - 0.04, YC, Z, 0.28, YH, 3.24]);
     box(root, concMat, XC, BR_Y - 0.37, Z, XW, 0.5, 3.24, true);                 // the pit floor, at the bottom of B2
     box(root, concMat, XC, 3.16, Z, XW, 0.48, 3.24, true);
     box(root, darkMat, LIFT.front + 0.115, (SHOP_Y + Y0) / 2 - 0.0025, Z, 0.17, SHOP_Y - Y0 - 0.005, 3.24, true);   // closes the front of the shaft below the shop doors, down to the B2 pit
@@ -4259,8 +4316,9 @@ window.PX_EARLY = (function () {
     face.rotation.y = Math.PI / 2; face.position.set(LIFT.back + 0.194, 1.48, Z); cabG.add(face);
     // floor indicator (dynamic): arrow, floor, and a status line
     const dispT = c.makeTex(256, 96, function () {}, { dynamic: true });
+    const makeDisplay = function (dispT) {
     let dispKey = '';
-    function setDisplay(arrow, fl, line) {
+    return function (arrow, fl, line) {
       const k = arrow + '|' + fl + '|' + line;
       if (k === dispKey) return;
       dispKey = k;
@@ -4271,7 +4329,9 @@ window.PX_EARLY = (function () {
       x.font = '700 50px ' + FONT_M; x.fillText(arrow, w * 0.2, 38);
       x.fillStyle = '#7fa68a'; x.font = '600 17px ' + FONT_M; x.fillText(line, w / 2, 80);
       dispT.tex.needsUpdate = true;
-    }
+    };
+    };
+    const setDisplay = makeDisplay(dispT);
     setDisplay('', 'L1', 'READY');
     const dispMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.58, 0.22), new THREE.MeshBasicMaterial({ map: dispT.tex }));
     dispMesh.rotation.y = Math.PI / 2; dispMesh.position.set(LIFT.back + 0.2, 1.8, Z); cabG.add(dispMesh);
@@ -4283,12 +4343,38 @@ window.PX_EARLY = (function () {
       panelS: c.solidBox(LIFT.back + 0.145, 1.48, Z, 0.09, 1.1, 0.7),   // the control panel sticks out of the wall, so it is solid too
       panelS2: c.solidBox(LIFT.back + 0.145, 0.75, Z, 0.09, 0.36, 0.7)
     };
+    // (v283, lag) weld the cab's and the shaft's many small parts together, and keep them all in one shell that is not drawn while every door of the lift is shut
+    bakeStatic(cabG, cabG.children.slice(), [upMat, dnMat, brMat, dispMesh.material]);
+    bakeStatic(root, root.children.filter(function (o) { return o !== cabG; }), []);
+    const shell = new THREE.Group();
+    root.children.slice().forEach(function (o) { shell.add(o); });
+    root.add(shell);
+    Elevator.cab.shell = shell;
+    // ---- lift B: the same shaft and cab, LIFT_B_DZ further south, with its own button lamps and floor indicator ----
+    {
+      const twin = root.clone(true), shellB = twin.children[0], cabB = shellB.children[shell.children.indexOf(cabG)];
+      twin.position.z = LIFT_B_DZ; scene.add(twin);
+      walls.forEach(function (w) { c.solidBox(w[0], w[1], w[2] + LIFT_B_DZ, w[3], w[4], w[5]); });
+      const up2 = upMat.clone(), dn2 = dnMat.clone(), br2 = brMat.clone();
+      const disp2 = c.makeTex(256, 96, function () {}, { dynamic: true });
+      const dm2 = new THREE.MeshBasicMaterial({ map: disp2.tex });
+      cabB.traverse(function (o) { if (!o.isMesh) return; if (o.material === upMat) o.material = up2; else if (o.material === dnMat) o.material = dn2; else if (o.material === brMat) o.material = br2; else if (o.material === dispMesh.material) o.material = dm2; });
+      const set2 = makeDisplay(disp2); set2('', 'L1', 'READY');
+      const BZ2 = Z + LIFT_B_DZ;
+      ElevatorB.cab = {
+        group: cabB, shell: shellB, upMat: up2, dnMat: dn2, brMat: br2, setDisplay: set2,
+        floorS: c.solidBox(XM, -0.06, BZ2, XL, 0.12, 2.86),
+        roofS: c.solidBox(XM, 2.86, BZ2, XL, 0.12, 2.86),
+        panelS: c.solidBox(LIFT.back + 0.145, 1.48, BZ2, 0.09, 1.1, 0.7),
+        panelS2: c.solidBox(LIFT.back + 0.145, 0.75, BZ2, 0.09, 0.36, 0.7)
+      };
+    }
     return {
       name: 'shaft',
       spawn: { x: XM, y: 0, z: Z },
       bounds: { x0: SX0, x1: LIFT.front, z0: Z - 1.6, z1: Z + 1.6 },
       doors: [],
-      update: function (t, dt) { Elevator.update(t, dt); }
+      update: function (t, dt) { Elevator.update(t, dt); ElevatorB.update(t, dt); }
     };
   });
 
@@ -4372,6 +4458,8 @@ window.PX_EARLY = (function () {
       x.fillStyle = 'rgba(205,170,40,0.5)';
       x.fillRect(px(-13), pz(-1.04), 3.2 * ppm, 0.08 * ppm);
       x.beginPath(); x.moveTo(px(-9.8), pz(-1.0) - 0.4 * ppm); x.lineTo(px(-9.2), pz(-1.0)); x.lineTo(px(-9.8), pz(-1.0) + 0.4 * ppm); x.closePath(); x.fill();
+      x.fillStyle = 'rgba(205,170,40,0.5)';
+      x.fillRect(px(-13), pz(2.46), 1.9 * ppm, 0.08 * ppm); x.fillRect(px(-11.14), pz(-1.0), 0.08 * ppm, 3.54 * ppm);      // (and to lift B)
       x.fillStyle = 'rgba(205,170,40,0.42)'; x.textAlign = 'center'; x.textBaseline = 'middle';
       x.font = '700 ' + Math.floor(1.0 * ppm) + 'px ' + FONT_D;
       x.fillText('I T E M S', px(-7.5), pz(-2.7));
@@ -4444,8 +4532,10 @@ window.PX_EARLY = (function () {
       if (rot) m.rotation.set(rot[0], rot[1], rot[2]);
       root.add(m);
       if (solid) c.solidBox(cx, cy, cz, sx, sy, sz);
+      shopBoxes.push(m);
       return m;
     }
+    const shopBoxes = [];
     function plane(tex, w, h, x, y, z, rotY, tint) {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex.tex, color: tint || 0xd2d2d2 }));
       m.position.set(x, y, z);
@@ -4464,7 +4554,9 @@ window.PX_EARLY = (function () {
     slab(wallMatFor(13), -14, SY, -6.5, -1, Y1, -5.5);          // north
     slab(wallMatFor(11), -2, SY, -5.5, -1, Y1, 5.5);            // east
     slab(wallMatFor(4), -14, SY, -5.5, -13, Y1, -2.5);          // west, north of the lift
-    slab(wallMatFor(5), -14, SY, 0.5, -13, Y1, 5.5);            // west, south of the lift
+    slab(wallMatFor(0.5), -14, SY, 0.5, -13, Y1, 1.0);           // west, between the lifts
+    slab(wallMatFor(3), -14, SY + 2.8, 1.0, -13, Y1, 4.0);       // above lift B's recess
+    slab(wallMatFor(1.5), -14, SY, 4.0, -13, Y1, 5.5);           // west, south of lift B
     slab(wallMatFor(3), -14, SY + 2.8, -2.5, -13, Y1, 0.5);     // above the lift recess
     slab(wallMatFor(0.5), -13, SY, 4.5, -12.5, Y1, 5.5);        // south wall, west part
     slab(wallMatFor(8), -9.5, SY, 4.5, -2, Y1, 5.5);            // south wall, east part
@@ -4478,7 +4570,16 @@ window.PX_EARLY = (function () {
     colorBox(0x2c3236, -12.86, SY + 1.475, LIFT.z + 1.62, 0.28, 2.95, 0.24, true);
     colorBox(0x2c3236, -12.86, SY + 2.95, LIFT.z, 0.28, 0.3, 3.48, false);
     colorBox(0x2a2f32, -12.94, SY + 1.2, -3.05, 0.08, 0.36, 0.2, true);    // call button plate (the lamp is made by Elevator.addLevel)
-    plane(plateTex('LIFT', 'L1 LOBBY ▲', 512, 128), 1.8, 0.45, -12.97, SY + 3.35, LIFT.z, Math.PI / 2);
+    plane(plateTex('LIFT A', 'L1 LOBBY ▲', 512, 128), 1.8, 0.45, -12.97, SY + 3.35, LIFT.z, Math.PI / 2);
+    {   // lift B beside it
+      const BZ2 = LIFT.z + LIFT_B_DZ;
+      ElevatorB.addLevel('shop', SY, root);
+      colorBox(0x2c3236, -12.86, SY + 1.475, BZ2 - 1.62, 0.28, 2.95, 0.24, true);
+      colorBox(0x2c3236, -12.86, SY + 1.475, BZ2 + 1.62, 0.28, 2.95, 0.24, true);
+      colorBox(0x2c3236, -12.86, SY + 2.95, BZ2, 0.28, 0.3, 3.48, false);
+      colorBox(0x2a2f32, -12.94, SY + 1.2, ElevatorB.btnZ, 0.08, 0.36, 0.2, true);
+      plane(plateTex('LIFT B', 'L1 LOBBY ▲', 512, 128), 1.8, 0.45, -12.97, SY + 3.35, BZ2, Math.PI / 2);
+    }
 
     /* ---- the cosmetics: a row of ten display bays along the whole north wall (the top hat, the candy cane, and eight empty ones) ---- */
     const BAYS = [['TOP HAT', '', 'hat'], ['BLACK SUIT', '', 'suit'], null, null, null, null, null, null, ['SANTA HAT', 'EXCLUSIVE', 'santa'], ['CANDY CANE', 'EXCLUSIVE', 'cane']], NB = 10, BW = 1.05, BX0 = -12.75;   // BW: width of a bay; BX0: the west edge of the row
@@ -4596,7 +4697,7 @@ window.PX_EARLY = (function () {
     // A real mirror: the scene is drawn again from a camera placed behind the glass (once per eye), then shown on the glass.
     // It only draws while you are down in the shop and the mirror is in view, so it costs nothing anywhere else.
     {
-      const mrt = new THREE.WebGLRenderTarget(640, 960, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBFormat });
+      const mrt = new THREE.WebGLRenderTarget(480, 720, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBFormat });
       const mirrorMat = new THREE.ShaderMaterial({
         uniforms: { tDiffuse: { value: mrt.texture }, tint: { value: new THREE.Color(0xe4eef0) }, textureMatrix: { value: new THREE.Matrix4() } },
         vertexShader: 'uniform mat4 textureMatrix; varying vec4 vUv; varying vec2 vP;\n' +
@@ -4887,10 +4988,10 @@ window.PX_EARLY = (function () {
     };
     drawTerm(0);
     {
-      const bz = 2.5, by = SY + 1.25, WW = term.W, WH = term.H;                       // west wall, south of the lift
-      colorBox(0x14181a, -12.94, by, bz, 0.08, WH + 0.16, WW + 0.16, false);         // bezel
-      colorBox(0x2a2f33, -12.94, by - WH / 2 - 0.1, bz, 0.12, 0.04, WW + 0.3, false);   // a ledge under it
-      term.mesh = plane(termT, WW, WH, -12.895, by, bz, Math.PI / 2, 0xf0f0f0);
+      const bx = -6, by = SY + 1.25, WW = term.W, WH = term.H;                        // south wall (v283: it was on the west wall, where lift B is now)
+      colorBox(0x14181a, bx, by, 4.44, WW + 0.16, WH + 0.16, 0.08, false);            // bezel
+      colorBox(0x2a2f33, bx, by - WH / 2 - 0.1, 4.44, WW + 0.3, 0.04, 0.12, false);   // a ledge under it
+      term.mesh = plane(termT, WW, WH, bx, by, 4.395, Math.PI, 0xf0f0f0);
     }
     /* ---- ATM (east wall, south of the mirror): shows how many NEUROCHIPS, CORE SHARDS and PEPPERMINTS you hold ---- */
     const WAL = { chips: 0, shards: 0, pep: 0, xp: 0, lvl: 1, g: 0, cane: 0, hat: 0, suit: 0, santa: 0, stalker: 0, wendigo: 0, shy: 0, spider: 0, krampus: 0, cat: 0, bear: 0, px: 0, bramble: 0, bpet: 0, bsz: 1, bsnd: 1, bvc: 1 };            // px: when the PROTEX Ore week ends (ms); g: 1 once the starting gift has been given                         // what the player holds (kept on this device)
@@ -5305,6 +5406,7 @@ window.PX_EARLY = (function () {
     }
 
     let lastTerm = -1;
+    bakeStatic(root, shopBoxes, []);   // (v283, lag)
     return {
       name: 'shop',
       term: term,
@@ -10805,7 +10907,7 @@ window.PX_EARLY = (function () {
       return null;
     }
     function send(o) { if (net.ws && net.ws.readyState === 1) { net.ws.send(JSON.stringify(o)); return true; } return false; }
-    Elevator.netApi = { active: function () { return inRoom(); }, send: send };
+    Elevator.netApi = ElevatorB.netApi = { active: function () { return inRoom(); }, send: send };
     // MUTE / BLOCK / REPORT (from the shop's leaderboard). Players are known by their name, which belongs to one device, so a mute or a block stays when they come back in another room.
     // MUTE: you do not hear them. BLOCK: you do not hear them and they are not drawn on your screen (so you cannot grab or punch them either). REPORT: sent to the server, once per player per room.
     const Safety = (function () {
@@ -10954,7 +11056,7 @@ window.PX_EARLY = (function () {
         case 'vote': case 'round': case 'roundend': case 'gensp': case 'gens': try { Hall.onNet(m); } catch (err) { /* the hall is optional */ } break;
         case 'nb': case 'na': case 'nown': try { Bots.onNet(m); } catch (err) { /* the NPCs are optional */ } break;
         case 'cv': case 'cvall': try { Mines.net(m); } catch (err) { /* the shared cave is optional */ } break;
-        case 'lift': Elevator.netQ.push(m); if (Elevator.netQ.length > 60) Elevator.netQ.shift(); break;   // the server runs the lift; the game applies this on its next frame
+        case 'lift': { const L = m.id === 1 ? ElevatorB : Elevator; L.netQ.push(m); if (L.netQ.length > 60) L.netQ.shift(); } break;   // the server runs the lift; the game applies this on its next frame
         case 'err':
           if (m.code === 'RESUME_FAILED') leaveLocal('Your session expired.');
           else setMsg(String(m.msg || 'ERROR').toUpperCase(), 'err');
@@ -13352,7 +13454,7 @@ window.PX_EARLY = (function () {
         if (root.visible !== inP) root.visible = inP;
         if (Backrooms.active()) {                                // watching for a fall past the bottom of a pit
           const H = Backrooms.hall;
-          if (!Elevator.carrying && rig.position.y + floorY < -(Backrooms.pitDepth + 0.05) && rig.position.x > H.x0 - 0.5 && rig.position.x < H.x1 + 0.5 && rig.position.z > H.z0 - 0.5 && rig.position.z < H.z1 + 0.5) { if (Hall.inRound()) Hall.rescue(); else drop(); }   // (in a round the map is fixed: a fall into a pit just puts you back at the start)
+          if (!liftCarrying() && rig.position.y + floorY < -(Backrooms.pitDepth + 0.05) && rig.position.x > H.x0 - 0.5 && rig.position.x < H.x1 + 0.5 && rig.position.z > H.z0 - 0.5 && rig.position.z < H.z1 + 0.5) { if (Hall.inRound()) Hall.rescue(); else drop(); }   // (in a round the map is fixed: a fall into a pit just puts you back at the start)
           return;
         }
         if (!inP) return;
@@ -13360,7 +13462,7 @@ window.PX_EARLY = (function () {
         {                                                        // a net under the walls: a hard punch (or a long frame) can carry you through a thin wall, and outside the building there is nothing to stand on. Out of the map or far under the floor: back to the last place that was inside.
           const px = rig.position.x, pz = rig.position.z, py = rig.position.y + floorY;
           const inside = px > PX0 + 0.3 && px < PX0 + SZ - 0.3 && pz > PZ0 + 0.3 && pz < PZ0 + SZ - 0.3 && py > -(PDP + 1.5);
-          if (inside || Elevator.carrying) { if (inside && py < ARR + 1) { safe.set(px, rig.position.y, pz); haveSafe = true; } }
+          if (inside || liftCarrying()) { if (inside && py < ARR + 1) { safe.set(px, rig.position.y, pz); haveSafe = true; } }
           else if (haveSafe) {
             rig.position.copy(safe); vel.set(0, 0, 0);
             hands.forEach(function (h) { h.has = false; });
@@ -14126,7 +14228,7 @@ window.PX_EARLY = (function () {
         {                                                                                          // a net under the trees: out of the map, or far under the floor: back to the last place that was inside
           const px = rig.position.x, pz = rig.position.z, py = rig.position.y + floorY;
           const inside = px > FX0 + 0.3 && px < FX0 + FS - 0.3 && pz > FZ0 + 0.3 && pz < FZ0 + FS - 0.3 && py > -2 && py < 40;
-          if (inside || Elevator.carrying) { if (inside) { safe.set(px, rig.position.y, pz); haveSafe = true; } }
+          if (inside || liftCarrying()) { if (inside) { safe.set(px, rig.position.y, pz); haveSafe = true; } }
           else if (haveSafe) { rig.position.copy(safe); vel.set(0, 0, 0); hands.forEach(function (h) { h.has = false; }); }
           else if (Hall.inRound()) { Hall.rescue(); return; }
         }
@@ -19612,7 +19714,7 @@ window.PX_EARLY = (function () {
           fadeM.material.opacity = Math.max(0, Math.min(1, fade.a));
         }
         if (!fade.dir) {
-          if (!inM && !otherW && hx > STUB.trig && hx < STUB.x1 && hz > STUB.z0 && hz < STUB.z1 && hy < 3.2 && !Elevator.carrying) go(enterNow);
+          if (!inM && !otherW && hx > STUB.trig && hx < STUB.x1 && hz > STUB.z0 && hz < STUB.z1 && hy < 3.2 && !liftCarrying()) go(enterNow);
           else if (inM && hx < MX + 3.5 && hz > TZ0 && hz < TZ1) go(function () { leaveNow(true); });
         }
         if (inM) for (let i = 0; i < chunkList.length; i++) { const C = chunkList[i], ddx = C.cx - hx, ddz = C.cz - hz; C.mesh.visible = ddx * ddx + ddz * ddz < 3600; }       // (the far ones are fog anyway)
@@ -24449,7 +24551,7 @@ function makeVote(env) {
     let on = false, ft = 0, ended = false, lfx = 0, lfz = -1;
     const fq = new THREE.Quaternion(), fv = new THREE.Vector3(), fw = { x: 0, z: -1 };
     const inp = { mx: 0, mz: 0, up: 0 };
-    function can() { return Mon.mon && Monsters.isSen() && !Hold.active && !Rag.state && !Possess.active() && !ShyWind.active() && !Elevator.carrying; }
+    function can() { return Mon.mon && Monsters.isSen() && !Hold.active && !Rag.state && !Possess.active() && !ShyWind.active() && !liftCarrying(); }
     function end() { if (on) { on = false; ended = true; } }
     function holding(i) { return !!((Grab.holding() && Grab.hand() === i) || Carry.has(i)); }   // a grip that is holding someone (or a torn-off piece) is not a height button
     function clamp(p, v) {
@@ -25286,7 +25388,7 @@ function makeVote(env) {
         const ref = Math.min(groundY, rig.position.y);
         if (inSolid(px, rig.position.y + 0.15 * k, pz) && !inSolid(px, ref + 1.9 * k, pz)) vy = Math.max(vy, 3.0 * Math.sqrt(k));
       }
-      if (fly) { /* flying: no gravity */ } else if (Elevator.carrying) vy = 0; else vy = Math.max(-30, vy - GRAV * gravMul * gravM() * dt);
+      if (fly) { /* flying: no gravity */ } else if (liftCarrying()) vy = 0; else vy = Math.max(-30, vy - GRAV * gravMul * gravM() * dt);
       if (ext.x || ext.z) { const ef = Math.exp(-(grounded ? 6 : 0.25) * dt); ext.x *= ef; ext.z *= ef; if (Math.hypot(ext.x, ext.z) < 0.05) ext.set(0, 0, 0); }
       rig.position.x += (wv.x + ext.x) * dt; rig.position.z += (wv.z + ext.z) * dt; rig.position.y += vy * dt;
       if (fly) { flyV.set(wv.x, vy, wv.z); SenFly.clamp(rig.position, flyV); wv.x = flyV.x; vy = flyV.y; wv.z = flyV.z; }
@@ -25310,7 +25412,7 @@ function makeVote(env) {
           }
         }
       }
-      if (Elevator.carrying) grounded = true;
+      if (liftCarrying()) grounded = true;
       if (grounded) groundY = rig.position.y;
     }
 
@@ -26141,7 +26243,7 @@ function makeVote(env) {
       if (!frozen || !renderer.xr.isPresenting) { anchor.on = false; return; }
       headLocal(headL);
       const hx = rig.position.x + headL.x, hz = rig.position.z + headL.z;
-      if (!anchor.on || Elevator.carrying || Hold.active || Math.hypot(hx - anchor.x, hz - anchor.z) > 2.5) { anchor.on = true; anchor.x = hx; anchor.z = hz; }   // (a lift ride, a hold or a teleport moves the anchor)
+      if (!anchor.on || liftCarrying() || Hold.active || Math.hypot(hx - anchor.x, hz - anchor.z) > 2.5) { anchor.on = true; anchor.x = hx; anchor.z = hz; }   // (a lift ride, a hold or a teleport moves the anchor)
       else { const k = 1 - Math.exp(-30 * dt); rig.position.x += (anchor.x - hx) * k; rig.position.z += (anchor.z - hz) * k; }
       vel.x = 0; vel.z = 0;
     }
@@ -26437,13 +26539,15 @@ function makeVote(env) {
     sx.addEventListener('visibilitychange', function () { if (sx.visibilityState === 'hidden') wasHid = true; else if (sx.visibilityState === 'visible' && wasHid) wake(); });
   });
   // the parts of the lobby and the hall that the shop room leaves out of its frame (and out of the mirror's): everything above the shop except the two lobby lamps, which keep lighting it
-  const LOBBYSIDE = [], lobbyWas = [];
+  const LOBBYSIDE = [], lobbyWas = [], SHOPSIDE = [], shopWas = [];
   FAC_KIDS.forEach(function (g) {
-    if (new THREE.Box3().setFromObject(g).min.y <= -3) return;
-    (function walk(o) { let lit = false; o.traverse(function (q) { if (q.isLight) lit = true; }); if (!lit) LOBBYSIDE.push(o); else o.children.forEach(walk); })(g);
+    const bb = new THREE.Box3().setFromObject(g);
+    const list = bb.min.y > -3 ? LOBBYSIDE : (bb.max.y < -2 ? SHOPSIDE : null);     // (the lift shaft spans both floors, the hall has its own switch: neither is in a list)
+    if (!list) return;
+    (function walk(o) { let lit = false; o.traverse(function (q) { if (q.isLight) lit = true; }); if (!lit) list.push(o); else o.children.forEach(walk); })(g);
   });
   // test hook: only with ?debug in the address
-  try { if (/[?&]debug\b/.test(location.search)) window.__protex = { FoxLook: FoxLook, Pets: Pets, updateArm: updateArm, bodyG: bodyG, bRight: bRight, bFwd: bFwd, Mon: Mon, solids: solids, MP: MP, Prefs: Prefs, Carry: Carry, Ambience: Ambience, wake: wake, Surf: Surf, Facility: Facility, Mines: Mines, stepVR: stepVR, vel: vel, Wrist: typeof Wrist !== 'undefined' ? Wrist : null, Perm: Perm, setAb: function (a, b) { abilityT = a; abilityCool = b; }, Survivors: Survivors, Monsters: Monsters, SenLook: SenLook, SenDark: SenDark, SenFly: SenFly, SenSlots: SenSlots, SenErase: SenErase, SenSight: SenSight, DarkSound: DarkSound, VoiceLine: VoiceLine, Stalker: Stalker, Phantom: Phantom, MedkitBling: MedkitBling, StillPing: StillPing, Hunter: Hunter, Cosmetics: Cosmetics, CaneBling: CaneBling, Hall: Hall, HatBling: HatBling, Quests: Quests, Possess: Possess, Escape: Escape, Hold: Hold, AiMon: AiMon, hands: hands, stats: function () { return { flash: shyFlash, glow: abilityGlow, spd: spdM(), thr: thrM(), pun: punM(), arm: armM(), reach: reach, rageT: rageT, rageCool: rageCool, dur: rageDur(), speed: curSpeed(), grav: gravM(), rm: rageM(), cool: rageCoolT() }; }, ShySeen: ShySeen, ShyWind: ShyWind, Ambience: Ambience, ShyLook: ShyLook, shyHeadG: shyHeadG, shyBodyG: shyBodyG, SpiderLook: SpiderLook, NeckTilt: NeckTilt, spdHeadG: spdHeadG, spdBodyG: spdBodyG, applyLocalForm: applyLocalForm, abilityTick: abilityTick, Hunter: Hunter, Wendigo: Wendigo, wdgHeadG: wdgHeadG, wdgBodyG: wdgBodyG, LOBBYSIDE: LOBBYSIDE, HALLV: HALLV, HALLDOOR: HALLDOOR, makeVote: makeVote, Limp: Limp, Rage: { t: function () { return rageT; }, cool: function () { return rageCool; }, m: rageM, set: function (a, b) { rageT = a; rageCool = b; } }, renderer: renderer, FoxLook: FoxLook, MP: MP, hands: hands, rig: rig, bodyG: bodyG, camera: camera, scene: scene, THREE: THREE, headL: headL, Desk: Desk, DeskMode: DeskMode, Mon: Mon, Elevator: Elevator, Backrooms: Backrooms, overlay: abilityOverlay, Grab: Grab, Bots: Bots, Hold: Hold, Rag: Rag, Punch: Punch, Prefs: Prefs, Grade: Grade, fog: fog, Ambience: Ambience, Steps: Steps, Gore: Gore, Rip: Rip, Carry: Carry, Headlight: Headlight, Lamp: Lamp, synth: { thud: synthThud, thump: synthThump, shriek: synthShriek, gore: synthGore, scream: synthScream, glass: synthGlass }, VRMenu: VRMenu, Admin: Admin, FishBowl: FishBowl, ModTitle: ModTitle, OwnerTitle: OwnerTitle, MonVoice: MonVoice, pushOut: pushOut, Forest: Forest, headG: headG, Settings: Settings, LIFT: LIFT, BR_Y: BR_Y, BR_OX: BR_OX, Poolrooms: Poolrooms, goBR: function () { const E = Elevator; E.at = 'br'; E.dest = 'br'; E.state = 'idle'; E.ox = BR_OX; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'br' ? 1 : 0; rig.position.set(LIFT.back + 1.4 + BR_OX, 0, LIFT.z); vel.set(0, 0, 0); Backrooms.enter(); }, leaveBR: function () { const E = Elevator; Backrooms.leave(); E.at = 'lobby'; E.dest = 'lobby'; E.state = 'idle'; E.ox = 0; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'lobby' ? 1 : 0; rig.position.set(LIFT.back + 1.4, 0, LIFT.z); vel.set(0, 0, 0); }, solids: solids, ab: function () { return [abilityT, abilityCool]; } }; } catch (e) { /* ignore */ }
+  try { if (/[?&]debug\b/.test(location.search)) window.__protex = { FoxLook: FoxLook, Pets: Pets, updateArm: updateArm, bodyG: bodyG, bRight: bRight, bFwd: bFwd, Mon: Mon, solids: solids, MP: MP, Prefs: Prefs, Carry: Carry, Ambience: Ambience, wake: wake, Surf: Surf, Facility: Facility, Mines: Mines, stepVR: stepVR, vel: vel, Wrist: typeof Wrist !== 'undefined' ? Wrist : null, Perm: Perm, setAb: function (a, b) { abilityT = a; abilityCool = b; }, Survivors: Survivors, Monsters: Monsters, SenLook: SenLook, SenDark: SenDark, SenFly: SenFly, SenSlots: SenSlots, SenErase: SenErase, SenSight: SenSight, DarkSound: DarkSound, VoiceLine: VoiceLine, Stalker: Stalker, Phantom: Phantom, MedkitBling: MedkitBling, StillPing: StillPing, Hunter: Hunter, Cosmetics: Cosmetics, CaneBling: CaneBling, Hall: Hall, HatBling: HatBling, Quests: Quests, Possess: Possess, Escape: Escape, Hold: Hold, AiMon: AiMon, hands: hands, stats: function () { return { flash: shyFlash, glow: abilityGlow, spd: spdM(), thr: thrM(), pun: punM(), arm: armM(), reach: reach, rageT: rageT, rageCool: rageCool, dur: rageDur(), speed: curSpeed(), grav: gravM(), rm: rageM(), cool: rageCoolT() }; }, ShySeen: ShySeen, ShyWind: ShyWind, Ambience: Ambience, ShyLook: ShyLook, shyHeadG: shyHeadG, shyBodyG: shyBodyG, SpiderLook: SpiderLook, NeckTilt: NeckTilt, spdHeadG: spdHeadG, spdBodyG: spdBodyG, applyLocalForm: applyLocalForm, abilityTick: abilityTick, Hunter: Hunter, Wendigo: Wendigo, wdgHeadG: wdgHeadG, wdgBodyG: wdgBodyG, LOBBYSIDE: LOBBYSIDE, SHOPSIDE: SHOPSIDE, HALLV: HALLV, HALLDOOR: HALLDOOR, makeVote: makeVote, Limp: Limp, Rage: { t: function () { return rageT; }, cool: function () { return rageCool; }, m: rageM, set: function (a, b) { rageT = a; rageCool = b; } }, renderer: renderer, FoxLook: FoxLook, MP: MP, hands: hands, rig: rig, bodyG: bodyG, camera: camera, scene: scene, THREE: THREE, headL: headL, Desk: Desk, DeskMode: DeskMode, Mon: Mon, Elevator: Elevator, ElevatorB: ElevatorB, Backrooms: Backrooms, overlay: abilityOverlay, Grab: Grab, Bots: Bots, Hold: Hold, Rag: Rag, Punch: Punch, Prefs: Prefs, Grade: Grade, fog: fog, Ambience: Ambience, Steps: Steps, Gore: Gore, Rip: Rip, Carry: Carry, Headlight: Headlight, Lamp: Lamp, synth: { thud: synthThud, thump: synthThump, shriek: synthShriek, gore: synthGore, scream: synthScream, glass: synthGlass }, VRMenu: VRMenu, Admin: Admin, FishBowl: FishBowl, ModTitle: ModTitle, OwnerTitle: OwnerTitle, MonVoice: MonVoice, pushOut: pushOut, Forest: Forest, headG: headG, Settings: Settings, LIFT: LIFT, BR_Y: BR_Y, BR_OX: BR_OX, Poolrooms: Poolrooms, goBR: function () { const E = Elevator; E.at = 'br'; E.dest = 'br'; E.state = 'idle'; E.ox = BR_OX; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'br' ? 1 : 0; rig.position.set(LIFT.back + 1.4 + BR_OX, 0, LIFT.z); vel.set(0, 0, 0); Backrooms.enter(); }, leaveBR: function () { const E = Elevator; Backrooms.leave(); E.at = 'lobby'; E.dest = 'lobby'; E.state = 'idle'; E.ox = 0; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'lobby' ? 1 : 0; rig.position.set(LIFT.back + 1.4, 0, LIFT.z); vel.set(0, 0, 0); }, solids: solids, ab: function () { return [abilityT, abilityCool]; } }; } catch (e) { /* ignore */ }
   renderer.setAnimationLoop(function (now) {
     const dt = last ? Math.min((now - last) / 1000, 1 / 30) : 1 / 60;
     last = now;
@@ -26491,7 +26595,7 @@ function makeVote(env) {
       FishBowl.update(dt, t);
       {                                                                                // daily quests: metres walked (a jump of more than 2 m in one frame is a lift ride or a teleport, not walking)
         const qd = Math.hypot(rig.position.x - qLast.x, rig.position.z - qLast.z);
-        if (qLast.ok && qd < 2 && !Elevator.carrying) { qAcc += qd; if (qAcc >= 1) { Quests.add('walk', qAcc); qAcc = 0; } }
+        if (qLast.ok && qd < 2 && !liftCarrying()) { qAcc += qd; if (qAcc >= 1) { Quests.add('walk', qAcc); qAcc = 0; } }
         qLast.x = rig.position.x; qLast.z = rig.position.z; qLast.ok = true;
         if (Hall.inRound() && dt > 0 && dt < 1) { qSec += dt; if (qSec >= 1) { Quests.add('time', Math.floor(qSec)); qSec -= Math.floor(qSec); } }
         if (t - qTick > 0.5) { qTick = t; Quests.tick(); }
@@ -26499,7 +26603,7 @@ function makeVote(env) {
       if (Cosmetics.anyTry() && camera.matrixWorld.elements[13] > SHOP_Y + 6) Cosmetics.clearTry();   // a try-on ends when you leave the shop
       MedkitBling.update(dt); Heal.update(dt);
       const B = LOBBY.bounds;
-      if (!Backrooms.active() && !Poolrooms.active() && !Forest.active() && !Mines.active() && !Elevator.carrying && (rig.position.y + floorY < -12 || Math.abs(rig.position.x) > B.x1 + 8 || rig.position.z > B.z1 + 8 || rig.position.z < -(B.z1 + 20))) respawn();
+      if (!Backrooms.active() && !Poolrooms.active() && !Forest.active() && !Mines.active() && !liftCarrying() && (rig.position.y + floorY < -12 || Math.abs(rig.position.x) > B.x1 + 8 || rig.position.z > B.z1 + 8 || rig.position.z < -(B.z1 + 20))) respawn();
     } else {
       menuCam.position.set(Math.sin(t * 0.08) * 15, 22, Math.cos(t * 0.08) * 15 + 2);
       menuCam.lookAt(0, 0.5, 0);
@@ -26508,9 +26612,16 @@ function makeVote(env) {
     MP.update(t, dt, playing);
     try { Pets.update(t, dt, playing); } catch (err) { if (!Pets.failed) { Pets.failed = true; console.error(err); } }
     const ce = camera.matrixWorld.elements;
-    const shopCull = playing && cam === camera && !Backrooms.active() && ce[13] < SHOP_Y + 3.4 && ce[13] > SHOP_Y - 1.5 && ce[12] > -12.6 && ce[12] < -2.4 && ce[14] > -4.7 && ce[14] < 3.6;   // inside the shop room, the lobby and the hall are hidden behind its ceiling
+    // (v283, lag) below the lobby floor, the lobby cannot be seen; up in the lobby, the shop under your feet cannot either: leave the other floor out of the frame
+    const eyeY = ce[13], shopCull = playing && cam === camera && !Backrooms.active() && eyeY < -4.2 && eyeY > SHOP_Y - 1.5 && ce[12] > -17 && ce[12] < -0.9 && ce[14] > -6.6 && ce[14] < 8.4;
+    const lobbyCull = playing && cam === camera && !Backrooms.active() && eyeY > -0.8;
     if (shopCull) for (let i = 0; i < LOBBYSIDE.length; i++) { lobbyWas[i] = LOBBYSIDE[i].visible; LOBBYSIDE[i].visible = false; }
-    try { renderer.render(scene, cam); } finally { if (shopCull) for (let i = 0; i < LOBBYSIDE.length; i++) LOBBYSIDE[i].visible = lobbyWas[i]; }
+    if (lobbyCull) for (let i = 0; i < SHOPSIDE.length; i++) { shopWas[i] = SHOPSIDE[i].visible; SHOPSIDE[i].visible = false; }
+    try { renderer.render(scene, cam); }
+    finally {
+      if (shopCull) for (let i = 0; i < LOBBYSIDE.length; i++) LOBBYSIDE[i].visible = lobbyWas[i];
+      if (lobbyCull) for (let i = 0; i < SHOPSIDE.length; i++) SHOPSIDE[i].visible = shopWas[i];
+    }
     if (window.PX_LOAD) window.PX_LOAD.frame();
   });
 })();

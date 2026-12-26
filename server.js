@@ -290,7 +290,7 @@ function welcome(p) {
   const all = {};
   p.room.players.forEach(function (q) { if (q.state && q.id !== p.id) all[q.id] = q.state; });
   if (Object.keys(all).length) p.conn.send({ t: 'snap', p: all });
-  p.conn.send(liftMsg(p.room.lift, true));
+  p.conn.send(liftMsg(p.room.lift, true)); p.conn.send(liftMsg(p.room.lift2, true));
   p.conn.send(p.room.vote.snap());
   if (p.room.vote.st.round) { p.conn.send(roundMsg(p.room)); if (p.room.vote.st.round.npc) p.conn.send({ t: 'nb', b: p.room.vote.st.round.npc }); }
 }
@@ -495,16 +495,16 @@ function caveOps(p, ops) {
 // Stops: L1 the lobby (y 0), B1 the shop (y -8), B2 the Backrooms (the cab rides down to y -16 and is then set down in the Backrooms' own lift bay, 66.9 m east),
 // The state machine is the same one the game used to run on each player's own screen: doors close (1.4 s), the cab moves (6.5 s per 8 m, eased), doors open (1.4 s).
 const LIFT_Y = { lobby: 0, shop: -8, br: -16 };
-const LIFT_BR_OX = 66.9, LIFT_DOOR_S = 1.4, LIFT_REACH = 16;   // a request only counts from a player within 16 m of the cab or of one of its call buttons
-function liftNew() {
-  return { at: 'lobby', dest: 'lobby', st: 'idle', p: 1, tm: 0, dur: 6.5, from: 0, to: 0, seq: 0, t0: Date.now(), sentAt: 0 };
+const LIFT_BR_OX = 66.9, LIFT_DOOR_S = 1.4 / 1.2, LIFT_FLOOR_S = 6.5 / 1.2, LIFT_REACH = 16;   // (both lifts 20% faster)
+const LIFT_B_DZ = 3.5;   // lift B (id 1) stands this far south of lift A; it only serves the lobby and the shop   // a request only counts from a player within 16 m of the cab or of one of its call buttons
+function liftNew(id) {
+  return { id: id || 0, at: 'lobby', dest: 'lobby', st: 'idle', p: 1, tm: 0, dur: 6.5, from: 0, to: 0, seq: 0, t0: Date.now(), sentAt: 0 };
 }
 function liftMsg(L, full) {
   const r = function (v) { return Math.round(v * 1000) / 1000; };
-  return { t: 'lift', full: !!full, seq: L.seq, at: L.at, dest: L.dest, st: L.st, p: r(L.p), tm: r(L.tm), dur: r(L.dur), from: L.from, to: L.to };
+  return { t: 'lift', id: L.id, full: !!full, seq: L.seq, at: L.at, dest: L.dest, st: L.st, p: r(L.p), tm: r(L.tm), dur: r(L.dur), from: L.from, to: L.to };
 }
-function liftAnnounce(room) {                                   // a phase change: tell everybody at once
-  const L = room.lift;
+function liftAnnounce(room, L) {                                // a phase change: tell everybody at once
   L.seq++; L.sentAt = Date.now();
   broadcast(room, liftMsg(L, false));
 }
@@ -513,53 +513,55 @@ function liftCab(L) {                                           // where the cab
   if (L.st === 'moving') { const u = Math.min(1, L.tm / L.dur); y = L.from + (L.to - L.from) * (u * u * (3 - 2 * u)); }
   else if (L.at === 'br') { ox = LIFT_BR_OX; y = 0; }
   else y = LIFT_Y[L.at];
-  return [-15.25 + ox, y + 1.4, -1];
+  return [-15.25 + ox, y + 1.4, -1 + L.id * LIFT_B_DZ];
 }
-function liftNear(room, p) {
+function liftNear(room, p, L) {
   const s = p.state;
   if (!s) return false;
-  const L = room.lift, c = liftCab(L);
-  const spots = [c, [-12.9, 1.25, -3.05], [-12.9, -6.75, -3.05], [-12.9 + LIFT_BR_OX, 1.25, -3.05]];
+  const c = liftCab(L), bz = L.id ? -1 + LIFT_B_DZ + 1.87 : -3.05;
+  const spots = [c, [-12.9, 1.25, bz], [-12.9, -6.75, bz]];
+  if (!L.id) spots.push([-12.9 + LIFT_BR_OX, 1.25, -3.05]);
   for (let i = 0; i < spots.length; i++) if (Math.hypot(s[0] - spots[i][0], s[1] - spots[i][1], s[2] - spots[i][2]) <= LIFT_REACH) return true;
   return false;
 }
-function liftRequest(room, p, dest) {                           // a player pressed a button
-  const L = room.lift;
+function liftRequest(room, p, dest, id) {                       // a player pressed a button
+  const L = id === 1 ? room.lift2 : room.lift;
+  if (id === 1 && dest === 'br') return;
   if (typeof dest !== 'string' || !Object.prototype.hasOwnProperty.call(LIFT_Y, dest)) return;
   if (L.st !== 'idle') return;                                  // the buttons are dead while the cab is busy
-  if (!liftNear(room, p)) return;
-  if (dest === L.at) { if (L.p < 1) { L.st = 'opening'; liftAnnounce(room); } return; }
+  if (!liftNear(room, p, L)) return;
+  if (dest === L.at) { if (L.p < 1) { L.st = 'opening'; liftAnnounce(room, L); } return; }
   L.dest = dest; L.st = 'closing';
-  liftAnnounce(room);
+  liftAnnounce(room, L);
 }
-function liftStep(room, dt) {
-  const L = room.lift;
+function liftStep(room, L, dt) {
   if (L.st === 'closing') {
     L.p = Math.max(0, L.p - dt / LIFT_DOOR_S);
     if (L.p <= 0) {
       L.st = 'moving'; L.tm = 0;
       L.from = LIFT_Y[L.at];                                    // leaving the Backrooms: the cab goes back into the shaft at its stop (B2)
       L.to = LIFT_Y[L.dest];
-      L.dur = 6.5 * Math.pow(Math.max(0.5, Math.abs(L.to - L.from) / 8), 0.7);
-      liftAnnounce(room);
+      L.dur = LIFT_FLOOR_S * Math.pow(Math.max(0.5, Math.abs(L.to - L.from) / 8), 0.7);
+      liftAnnounce(room, L);
     }
   } else if (L.st === 'moving') {
     L.tm += dt;
-    if (L.tm >= L.dur) { L.tm = L.dur; L.at = L.dest; L.st = 'opening'; L.p = 0; liftAnnounce(room); }
+    if (L.tm >= L.dur) { L.tm = L.dur; L.at = L.dest; L.st = 'opening'; L.p = 0; liftAnnounce(room, L); }
   } else if (L.st === 'opening') {
     L.p = Math.min(1, L.p + dt / LIFT_DOOR_S);
-    if (L.p >= 1) { L.st = 'idle'; liftAnnounce(room); }
+    if (L.p >= 1) { L.st = 'idle'; liftAnnounce(room, L); }
   }
 }
 setInterval(function () {
   const now = Date.now();
   rooms.forEach(function (room) {
-    const L = room.lift;
-    const dt = Math.min(0.25, Math.max(0, (now - L.t0) / 1000));
-    L.t0 = now;
-    if (L.st === 'idle') return;
-    liftStep(room, dt);
-    if (L.st !== 'idle' && now - L.sentAt >= 200) { L.sentAt = now; broadcast(room, liftMsg(L, false)); }   // a steady correction while it runs
+    [room.lift, room.lift2].forEach(function (L) {
+      const dt = Math.min(0.25, Math.max(0, (now - L.t0) / 1000));
+      L.t0 = now;
+      if (L.st === 'idle') return;
+      liftStep(room, L, dt);
+      if (L.st !== 'idle' && now - L.sentAt >= 200) { L.sentAt = now; broadcast(room, liftMsg(L, false)); }   // a steady correction while it runs
+    });
   });
 }, 50);
 
@@ -946,7 +948,7 @@ function handle(conn, text) {
       if (rooms.size >= MAX_ROOMS) return err(conn, 'SERVER_FULL', 'The server is full. Try again later.');
       const code = makeCode();
       if (!code) return err(conn, 'SERVER_FULL', 'Could not make a room code.');
-      const room = { code: code, hostId: 0, phase: 'lobby', players: new Map(), createdAt: Date.now(), lift: liftNew() };
+      const room = { code: code, hostId: 0, phase: 'lobby', players: new Map(), createdAt: Date.now(), lift: liftNew(), lift2: liftNew(1) };
       room.vote = voteNew(room);
       rooms.set(code, room);
       claimName(name, dev);
@@ -976,7 +978,7 @@ function handle(conn, text) {
         if (rooms.size >= MAX_ROOMS) return err(conn, 'SERVER_FULL', 'The server is full. Try again later.');
         const code = makeCode();
         if (!code) return err(conn, 'SERVER_FULL', 'Could not make a room code.');
-        room = { code: code, hostId: 0, phase: 'lobby', players: new Map(), createdAt: Date.now(), lift: liftNew() };
+        room = { code: code, hostId: 0, phase: 'lobby', players: new Map(), createdAt: Date.now(), lift: liftNew(), lift2: liftNew(1) };
         room.vote = voteNew(room);
         rooms.set(code, room);
         fresh = true;
@@ -1072,7 +1074,7 @@ function handle(conn, text) {
       return;
     }
     case 'lift':                                               // a lift button was pressed: the server decides what the cab does
-      if (p && !inRound(p)) liftRequest(p.room, p, m.dest);
+      if (p && !inRound(p)) liftRequest(p.room, p, m.dest, m.id === 1 ? 1 : 0);
       return;
     case 'vote':                                               // a button in the voting hall: { k: 'map' | 'mode', v: the option }
       if (p && typeof m.k === 'string' && typeof m.v === 'string') {
