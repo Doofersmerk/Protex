@@ -1748,3 +1748,8 @@ Each ore used to be a plain chunk, gem or ring in its own colour. Now each one i
 - **60 rocks, spread evenly** (`ROCKS = 60`): `evenSpot()` picks the open place (of 40) that is farthest from the other rocks, for the first fill and for every rock that comes back; rocks are no longer moved next to you when you walk away from them. The server's rock limit is 300, so shared mines work as before.
 - **The chest in detail**: plinth with iron foot caps, a plank for each hand's breadth, hewn corner posts with iron cuffs, riveted iron straps up over the rim, riveted bands round both sides, a hasp, a brass lock with four rivets and a keyhole, a padlock, iron ring handles, and a heap of coins, gems and ore in the open top. The screen frame has brass corners and rivets, and there is a lantern on an iron arm beside it.
 - Tests: `pw_v271` (potions, odds measured over 250,000 rolls, chest, leaving, old save, rocks), `pw_v270` and `pw_dig` updated.
+
+## (v272) A rock still gives its ores when a potion makes some impossible
+
+- With a 5x or 10x potion the impossible ores (stone, coal, ...) used to just not come, so most rocks broke into nothing. Now `roll()` still rolls those ores on their own, and every hit that lands on an impossible ore turns into one of the ores that can come, chosen in proportion to their chances (the PROTEX ticket included, with its tiny share). Nothing impossible ever drops.
+- `roll(voidRock, noFill)`: with `noFill` it is the plain rolls (for the odds tests). Test: `pw_v271` (empty rocks go from about 70% to under 10% with a 10x).

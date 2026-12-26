@@ -17107,7 +17107,16 @@ window.PX_EARLY = (function () {
       }
       function luckKind() { for (let k = POTS.length - 1; k >= 0; k--) if (save.luckT[k] > 0) return k; return -1; }      // (v271: the strongest potion that has time left is the one that works; the others wait, their time does not run)
       function luckMul(k, t) { const P = POTS[k]; return t < P.zero ? 0 : (t < P.lowN ? P.low : P.high); }
-      function roll(voidRock) { const out = [], lk = luckKind(); for (let t = 0; t < ORES.length; t++) { let k = voidRock ? (t < JUNK_N ? VOID_JUNK : VOID_LUCK) : 1; if (lk >= 0) k *= luckMul(lk, t); if (R() < k / ORES[t].o) out.push(t); } return out; }      // (v271: a luck potion in you: see POTS, on top of the Void pickaxe)          // every ore rolls on its own: 1 in N (in a rock the Void broke: x0.8 for the first five ores, x1.2 for the rest)
+      function roll(voidRock, noFill) {                                                          // (v272) an ore that a potion makes impossible does not come, but the rock still gives its ore: the hit goes to one of the ores that can come, in proportion to their chances (noFill: the plain rolls, for the tests)
+        const out = [], lk = luckKind(), pr = []; let blocked = 0, wsum = 0;
+        for (let t = 0; t < ORES.length; t++) {
+          let k = voidRock ? (t < JUNK_N ? VOID_JUNK : VOID_LUCK) : 1; const m = lk >= 0 ? luckMul(lk, t) : 1;
+          if (m === 0) { pr.push(0); if (R() < k / ORES[t].o) blocked++; continue; }
+          const pt = k * m / ORES[t].o; pr.push(pt); wsum += pt; if (R() < pt) out.push(t);
+        }
+        while (!noFill && blocked-- > 0 && wsum > 0) { let x = R() * wsum, t = 0; for (; t < pr.length - 1; t++) { x -= pr[t]; if (x < 0) break; } out.push(t); }
+        return out;
+      }      // (v271: a luck potion in you: see POTS, on top of the Void pickaxe)          // every ore rolls on its own: 1 in N (in a rock the Void broke: x0.8 for the first five ores, x1.2 for the rest)
       function popOres(r) {
         const vd = voidHit, l = roll(vd);
         l.forEach(function (t) {
