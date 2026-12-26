@@ -1761,21 +1761,43 @@ window.PX_EARLY = (function () {
       const px = function (X) { return (X + 14) / 28 * w; };
       const pz = function (Z) { return (Z + 11) / 22 * h; };
       const ppm = w / 28;
-      x.fillStyle = '#2f3335'; x.fillRect(0, 0, w, h);
-      for (let i = 0; i < 5200; i++) {
-        const g = 28 + Math.floor(r() * 50);
-        x.fillStyle = 'rgba(' + g + ',' + (g + 3) + ',' + (g + 3) + ',' + (0.15 + r() * 0.25).toFixed(2) + ')';
-        x.fillRect(r() * w, r() * h, 1 + r() * 3, 1 + r() * 3);
-      }
+      const dot = function (X, Z, rad, col) { x.fillStyle = col; x.beginPath(); x.arc(px(X), pz(Z), rad * ppm, 0, 6.283); x.fill(); };
+      const box = function (X, Z, sx, sz, col) { x.fillStyle = col; x.fillRect(px(X), pz(Z), sx * ppm, sz * ppm); };
+      x.fillStyle = '#34393a'; x.fillRect(0, 0, w, h);
+      // concrete slabs, 2 m: each its own tone, mottled, with a bevelled edge (light top-left, dark bottom-right), a wide groove and four anchor bolts
       for (let tx = -14; tx < 14; tx += 2) {
         for (let tz = -11; tz < 11; tz += 2) {
-          x.fillStyle = 'rgba(' + (r() > 0.5 ? '255,255,255' : '0,0,0') + ',' + (r() * 0.06).toFixed(3) + ')';
-          x.fillRect(px(tx), pz(tz), 2 * ppm, 2 * ppm);
+          const v = r() - 0.5;
+          box(tx, tz, 2, 2, 'rgba(' + (v > 0 ? '190,205,200' : '0,0,0') + ',' + (Math.abs(v) * 0.2).toFixed(3) + ')');
+          for (let k = 0; k < 9; k++) {
+            const cx = px(tx + 0.15 + r() * 1.7), cy = pz(tz + 0.15 + r() * 1.7), rad = (0.12 + r() * 0.45) * ppm;
+            const g = x.createRadialGradient(cx, cy, 0, cx, cy, rad);
+            g.addColorStop(0, r() > 0.5 ? 'rgba(130,145,140,0.13)' : 'rgba(0,0,0,0.16)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+            x.fillStyle = g; x.fillRect(cx - rad, cy - rad, rad * 2, rad * 2);
+          }
+          box(tx + 0.03, tz + 0.03, 1.94, 0.035, 'rgba(200,215,208,0.22)'); box(tx + 0.03, tz + 0.03, 0.035, 1.94, 'rgba(200,215,208,0.16)');
+          box(tx + 0.03, tz + 1.935, 1.94, 0.035, 'rgba(0,0,0,0.42)'); box(tx + 1.935, tz + 0.03, 0.035, 1.94, 'rgba(0,0,0,0.34)');
+          box(tx - 0.025, tz, 0.05, 2, 'rgba(5,7,7,0.82)'); box(tx, tz - 0.025, 2, 0.05, 'rgba(5,7,7,0.82)');
+          [[0.14, 0.14], [1.86, 0.14], [0.14, 1.86], [1.86, 1.86]].forEach(function (b) {
+            dot(tx + b[0], tz + b[1], 0.05, 'rgba(8,10,10,0.75)'); dot(tx + b[0], tz + b[1], 0.032, '#5d6566'); dot(tx + b[0] - 0.01, tz + b[1] - 0.01, 0.012, '#a8b2b0');
+          });
         }
       }
-      x.strokeStyle = 'rgba(8,10,10,0.6)'; x.lineWidth = 2;
-      for (let X = -14; X <= 14; X += 2) { x.beginPath(); x.moveTo(px(X), 0); x.lineTo(px(X), h); x.stroke(); }
-      for (let Z = -11; Z <= 11; Z += 2) { x.beginPath(); x.moveTo(0, pz(Z)); x.lineTo(w, pz(Z)); x.stroke(); }
+      // aggregate: the little stones in the concrete
+      for (let i = 0; i < 26000; i++) {
+        const g = 25 + Math.floor(r() * 95);
+        x.fillStyle = 'rgba(' + g + ',' + (g + 4) + ',' + (g + 3) + ',' + (0.18 + r() * 0.35).toFixed(2) + ')';
+        const s = 1 + r() * 2.6; x.fillRect(r() * w, r() * h, s, s);
+      }
+      // cracks: wandering lines with branches, a light edge beside the dark one
+      const crack = function (sx, sy, a, n, lw) {
+        const pts = [[sx, sy]];
+        for (let i = 0; i < n; i++) { a += (r() - 0.5) * 1.1; sx += Math.cos(a) * 0.09 * ppm; sy += Math.sin(a) * 0.09 * ppm; pts.push([sx, sy]); if (lw > 1 && r() < 0.09) crack(sx, sy, a + (r() < 0.5 ? 1 : -1), 4 + Math.floor(r() * 6), 1); }
+        [['rgba(180,195,190,0.16)', 1.6], ['rgba(4,6,6,0.8)', 0]].forEach(function (s) {
+          x.strokeStyle = s[0]; x.lineWidth = lw; x.beginPath(); pts.forEach(function (p, i) { if (i) x.lineTo(p[0] + s[1], p[1] + s[1]); else x.moveTo(p[0] + s[1], p[1] + s[1]); }); x.stroke();
+        });
+      };
+      for (let i = 0; i < 24; i++) crack(r() * w, r() * h, r() * 6.28, 8 + Math.floor(r() * 16), 2);
       // pools of light under working fixtures (baked, so no real-time lights are needed)
       x.globalCompositeOperation = 'lighter';
       fixtures.forEach(function (f) {
@@ -1787,49 +1809,94 @@ window.PX_EARLY = (function () {
         x.fillStyle = g; x.fillRect(cx - rad, cy - rad, rad * 2, rad * 2);
       });
       x.globalCompositeOperation = 'source-over';
-      // grime and stains
-      for (let i = 0; i < 16; i++) {
-        const cx = r() * w, cy = r() * h, rad = (0.5 + r() * 1.6) * ppm;
-        x.save(); x.translate(cx, cy); x.scale(1, 0.5 + r() * 0.6);
+      // dirt gathered along the walls and round the feet of the pillars
+      [[-13, -10, 26, 1.1, 0, 1], [-13, 8.9, 26, 1.1, 0, -1], [-13, -10, 1.1, 20, 1, 0], [11.9, -10, 1.1, 20, -1, 0]].forEach(function (e) {
+        const x0 = px(e[0]), y0 = pz(e[1]), sw = e[2] * ppm, sh = e[3] * ppm;
+        const g = x.createLinearGradient(e[4] < 0 ? x0 + sw : x0, e[5] < 0 ? y0 + sh : y0, e[4] > 0 ? x0 + sw : (e[4] < 0 ? x0 : x0), e[5] > 0 ? y0 + sh : (e[5] < 0 ? y0 : y0));
+        g.addColorStop(0, 'rgba(0,0,0,0.6)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(x0, y0, sw, sh);
+      });
+      // grime and stains, oil with a darker rim
+      for (let i = 0; i < 22; i++) {
+        const cx = r() * w, cy = r() * h, rad = (0.35 + r() * 1.3) * ppm;
+        x.save(); x.translate(cx, cy); x.rotate(r() * 6.28); x.scale(1, 0.45 + r() * 0.55);
         const g = x.createRadialGradient(0, 0, 0, 0, 0, rad);
-        g.addColorStop(0, r() > 0.7 ? 'rgba(70,35,18,0.5)' : 'rgba(0,0,0,0.5)');
-        g.addColorStop(1, 'rgba(0,0,0,0)');
+        const c0 = r() > 0.7 ? '80,40,18' : '0,0,0';
+        g.addColorStop(0, 'rgba(' + c0 + ',0.45)'); g.addColorStop(0.75, 'rgba(' + c0 + ',0.3)'); g.addColorStop(0.86, 'rgba(' + c0 + ',0.42)'); g.addColorStop(1, 'rgba(0,0,0,0)');
         x.fillStyle = g; x.fillRect(-rad, -rad, rad * 2, rad * 2); x.restore();
       }
-      // scuffs and scratches
-      x.lineWidth = 1;
-      for (let i = 0; i < 110; i++) {
-        x.strokeStyle = 'rgba(' + (r() > 0.5 ? '200,205,200' : '0,0,0') + ',' + (0.08 + r() * 0.12).toFixed(2) + ')';
-        const sx = r() * w, sy = r() * h, a = r() * 6.28, l = (0.3 + r() * 1.2) * ppm;
+      // drag marks (pairs, like trolley wheels) and scratches
+      for (let i = 0; i < 12; i++) {
+        const sx = px(-11 + r() * 22), sy = pz(-8 + r() * 16), a = r() * 6.28, l = (1 + r() * 2.5) * ppm, bend = (r() - 0.5) * ppm;
+        x.strokeStyle = 'rgba(0,0,0,0.3)'; x.lineWidth = 0.05 * ppm;
+        [-0.16, 0.16].forEach(function (o) {
+          const ox = -Math.sin(a) * o * ppm, oy = Math.cos(a) * o * ppm;
+          x.beginPath(); x.moveTo(sx + ox, sy + oy); x.quadraticCurveTo(sx + ox + Math.cos(a) * l / 2 - Math.sin(a) * bend, sy + oy + Math.sin(a) * l / 2 + Math.cos(a) * bend, sx + ox + Math.cos(a) * l, sy + oy + Math.sin(a) * l); x.stroke();
+        });
+      }
+      x.lineWidth = 1.5;
+      for (let i = 0; i < 260; i++) {
+        x.strokeStyle = 'rgba(' + (r() > 0.5 ? '200,210,205' : '0,0,0') + ',' + (0.1 + r() * 0.16).toFixed(2) + ')';
+        const sx = r() * w, sy = r() * h, a = r() * 6.28, l = (0.1 + r() * 0.9) * ppm;
         x.beginPath(); x.moveTo(sx, sy); x.lineTo(sx + Math.cos(a) * l, sy + Math.sin(a) * l); x.stroke();
       }
-      // painted guide lane from the entry point to the terminal
-      x.fillStyle = 'rgba(190,155,30,0.16)';
-      x.fillRect(px(-1.5), pz(0.5), 3 * ppm, 6.2 * ppm);
-      x.fillStyle = 'rgba(205,170,40,0.7)';
-      x.fillRect(px(-1.54), pz(0.5), 0.08 * ppm, 6.2 * ppm);
-      x.fillRect(px(1.46), pz(0.5), 0.08 * ppm, 6.2 * ppm);
+      // ---- paint (drawn on its own, then chipped, so the concrete shows through where it has worn off) ----
+      const pc = document.createElement('canvas'); pc.width = w; pc.height = h; const p = pc.getContext('2d');
+      const pbox = function (X, Z, sx, sz, col) { p.fillStyle = col; p.fillRect(px(X), pz(Z), sx * ppm, sz * ppm); };
+      const stripes = function (X, Z, sx, sz) {
+        p.save(); p.beginPath(); p.rect(px(X), pz(Z), sx * ppm, sz * ppm); p.clip(); pbox(X, Z, sx, sz, '#15130a'); p.strokeStyle = '#c9a31f'; p.lineWidth = 0.11 * ppm;
+        for (let d = -sz; d < sx + sz; d += 0.3) { p.beginPath(); p.moveTo(px(X + d), pz(Z)); p.lineTo(px(X + d - sz), pz(Z + sz)); p.stroke(); }
+        p.restore();
+      };
+      // hazard frames round the four pillars
+      [[-5.5, -3.5], [5.5, -3.5], [-5.5, 4], [5.5, 4]].forEach(function (q) {
+        const a = 0.95, t = 0.18;
+        stripes(q[0] - a, q[1] - a, 2 * a, t); stripes(q[0] - a, q[1] + a - t, 2 * a, t);
+        stripes(q[0] - a, q[1] - a + t, t, 2 * a - 2 * t); stripes(q[0] + a - t, q[1] - a + t, t, 2 * a - 2 * t);
+      });
+      // the walk from the entry point to the terminal: a ribbed mat, painted edges, arrows
+      pbox(-1.42, 0.5, 2.84, 6.2, 'rgba(12,14,14,0.55)');
+      for (let z = 0.55; z < 6.65; z += 0.11) pbox(-1.34, z, 2.68, 0.045, 'rgba(120,130,128,0.22)');
+      [-1.56, 1.46].forEach(function (X) { pbox(X, 0.5, 0.1, 6.2, '#c9a31f'); });
+      [-1.38, 1.34].forEach(function (X) { pbox(X, 0.5, 0.04, 6.2, '#8f7616'); });
       for (let k = 0; k < 4; k++) {
-        const ay = pz(5.4 - k * 1.4);
-        x.beginPath(); x.moveTo(px(0), ay - 0.4 * ppm); x.lineTo(px(0.45), ay + 0.05 * ppm); x.lineTo(px(-0.45), ay + 0.05 * ppm); x.closePath();
-        x.fillStyle = 'rgba(205,170,40,0.55)'; x.fill();
+        const z = 5.4 - k * 1.4;
+        p.fillStyle = '#c9a31f'; p.beginPath();
+        [[0, -0.42], [0.55, 0.06], [0.55, 0.3], [0, -0.14], [-0.55, 0.3], [-0.55, 0.06]].forEach(function (v, i) { if (i) p.lineTo(px(v[0]), pz(z + v[1])); else p.moveTo(px(v[0]), pz(z + v[1])); });
+        p.closePath(); p.fill();
       }
-      // entry point ring
-      x.strokeStyle = 'rgba(205,170,40,0.8)'; x.lineWidth = 0.1 * ppm;
-      x.beginPath(); x.arc(px(0), pz(7.5), 1.0 * ppm, 0, 6.283); x.stroke();
-      x.setLineDash([0.25 * ppm, 0.2 * ppm]);
-      x.beginPath(); x.arc(px(0), pz(7.5), 1.35 * ppm, 0, 6.283); x.stroke();
-      x.setLineDash([]);
-      x.fillStyle = 'rgba(205,170,40,0.8)'; x.textAlign = 'center'; x.textBaseline = 'middle';
-      x.font = '700 ' + Math.floor(0.32 * ppm) + 'px ' + FONT_D;
-      x.fillText('ENTRY POINT', px(0), pz(8.95));
-      // painted wordmark in front of the terminal dais
-      x.fillStyle = 'rgba(150,150,140,0.35)';
-      x.font = '700 ' + Math.floor(1.7 * ppm) + 'px ' + FONT_D;
-      x.fillText('PROTEX', px(0), pz(-6.4 + 0.0));
-      // drain grates
-      x.fillStyle = 'rgba(8,9,9,0.85)';
-      [[-7, 8.2], [7.5, -1.2], [-3.5, 4.5]].forEach(function (d) { x.fillRect(px(d[0]) - 0.5 * ppm, pz(d[1]) - 0.2 * ppm, 1.0 * ppm, 0.4 * ppm); });
+      // entry point ring, with tick marks
+      p.strokeStyle = '#c9a31f'; p.lineWidth = 0.1 * ppm;
+      p.beginPath(); p.arc(px(0), pz(7.5), 1.0 * ppm, 0, 6.283); p.stroke();
+      p.lineWidth = 0.03 * ppm; p.beginPath(); p.arc(px(0), pz(7.5), 0.82 * ppm, 0, 6.283); p.stroke();
+      for (let i = 0; i < 24; i++) { const a = i / 24 * 6.283, r0 = i % 6 ? 1.12 : 1.08, r1 = i % 6 ? 1.24 : 1.36; p.lineWidth = (i % 6 ? 0.035 : 0.09) * ppm; p.beginPath(); p.moveTo(px(Math.cos(a) * r0), pz(7.5 + Math.sin(a) * r0)); p.lineTo(px(Math.cos(a) * r1), pz(7.5 + Math.sin(a) * r1)); p.stroke(); }
+      p.fillStyle = '#c9a31f'; p.textAlign = 'center'; p.textBaseline = 'middle';
+      p.font = '700 ' + Math.floor(0.32 * ppm) + 'px ' + FONT_D;
+      p.fillText('ENTRY POINT', px(0), pz(8.95));
+      // direction lines to the doors: a coloured line each, with its name
+      const route = function (pts, col, name, lx, lz, turn) {
+        p.strokeStyle = col; p.lineWidth = 0.09 * ppm; p.lineJoin = 'round'; p.beginPath(); pts.forEach(function (v, i) { if (i) p.lineTo(px(v[0]), pz(v[1])); else p.moveTo(px(v[0]), pz(v[1])); }); p.stroke();
+        const e = pts[pts.length - 1]; p.fillStyle = col; p.beginPath(); p.arc(px(e[0]), pz(e[1]), 0.14 * ppm, 0, 6.283); p.fill();
+        p.font = '700 ' + Math.floor(0.34 * ppm) + 'px ' + FONT_D; p.save(); p.translate(px(lx), pz(lz)); p.rotate(turn || 0); p.fillText(name, 0, 0); p.restore();     // (turned so it reads the right way up as you walk towards that door)
+      };
+      route([[1.56, 1.0], [3.2, 1.0], [4.2, -1.0], [11.6, -1.0]], '#3f9a6c', 'MINES \u25B2', 9.6, -1.55, Math.PI / 2);
+      route([[-1.56, 1.0], [-3.2, 1.0], [-4.2, -1.0], [-11.6, -1.0]], '#b8742a', 'SHOP \u25B2', -9.6, -0.45, -Math.PI / 2);
+      route([[1.56, 0.62], [3.3, 0.62], [3.3, -4.6], [0.9, -7.2], [0.9, -9.3]], '#a83a34', 'VOTING HALL \u25B2', 2.6, -8.2);
+      // the emblem in front of the dais
+      p.strokeStyle = '#8d8a78'; p.lineWidth = 0.08 * ppm;
+      [1.75, 1.55].forEach(function (rad) { p.beginPath(); p.ellipse(px(0), pz(-6.4), rad * 2.1 * ppm * 0.9, rad * ppm, 0, 0, 6.283); p.stroke(); });
+      p.fillStyle = '#9a9684'; p.font = '700 ' + Math.floor(1.45 * ppm) + 'px ' + FONT_D;
+      p.fillText('PROTEX', px(0), pz(-6.45));
+      p.font = '600 ' + Math.floor(0.26 * ppm) + 'px ' + FONT_D; p.fillText('LEVEL 1  \u00B7  CONTAINMENT', px(0), pz(-5.55));
+      // wear: chips, and wider scuffed patches where people walk
+      p.globalCompositeOperation = 'destination-out';
+      for (let i = 0; i < 9000; i++) { p.fillStyle = 'rgba(0,0,0,' + (0.25 + r() * 0.65).toFixed(2) + ')'; const s = 1 + r() * r() * 9; p.fillRect(r() * w, r() * h, s, s * (0.4 + r())); }
+      for (let i = 0; i < 70; i++) {
+        const cx = px(-6 + r() * 12), cy = pz(-9 + r() * 18), rad = (0.2 + r() * 0.6) * ppm, g = p.createRadialGradient(cx, cy, 0, cx, cy, rad);
+        g.addColorStop(0, 'rgba(0,0,0,0.5)'); g.addColorStop(1, 'rgba(0,0,0,0)'); p.fillStyle = g; p.fillRect(cx - rad, cy - rad, rad * 2, rad * 2);
+      }
+      x.globalAlpha = 0.82; x.drawImage(pc, 0, 0); x.globalAlpha = 1;
+      // drain channels (the grates themselves are real bars, over these holes)
+      [[-7, 8.2], [7.5, -1.2 - 0.9], [-3.5, 4.5]].forEach(function (d) { box(d[0] - 0.55, d[1] - 0.25, 1.1, 0.5, 'rgba(4,5,5,0.94)'); });
     }
     function drawWall(x, w, h) {
       const r = c.mkRand(311);
@@ -1930,7 +1997,8 @@ window.PX_EARLY = (function () {
     const hazTex = c.makeTex(128, 128, drawHazard);
     const glowTex = c.makeTex(64, 64, drawGlow);
     const beamTex = c.makeTex(128, 32, drawBeam);
-    const floorTex = c.makeTex(1024, 804, drawFloor);
+    const floorTex = c.makeTex(2048, 1608, drawFloor);
+    floorTex.tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
     [wallTex, colTex, ceilTex, hazTex].forEach(function (t) { t.tex.wrapS = t.tex.wrapT = THREE.RepeatWrapping; });
 
     function wallMat(rx, ry) {
@@ -2604,21 +2672,6 @@ window.PX_EARLY = (function () {
     bPipes.add(12.85, 3.0, -7.0, 0.24, 6, 0.24, { c: 0x4a5055 }); cs(12.85, 3.0, -7.0, 0.24, 6, 0.24);
     bPipes.add(12.9, 3.0, 5.5, 0.16, 6, 0.16, { c: 0x6b3f26 }); cs(12.9, 3.0, 5.5, 0.16, 6, 0.16);
 
-    /* ---- stanchion lane (entry point to terminal) ---- */
-    [-1.5, 1.5].forEach(function (x) {
-      [2.0, 3.5, 5.0, 6.5].forEach(function (z) {
-        bProps.add(x, 0.45, z, 0.06, 0.9, 0.06, { c: 0x4a5055 });
-        c.solidBox(x, 0.45, z, 0.08, 0.9, 0.08);
-        bProps.add(x, 0.02, z, 0.32, 0.04, 0.32, { c: 0x2a2f32 });
-      });
-    });
-    bTape.add(-1.5, 0.76, 2.75, 0.02, 0.05, 1.45);
-    bTape.add(-1.5, 0.76, 4.25, 0.02, 0.05, 1.45);
-    bTape.add(1.5, 0.76, 4.25, 0.02, 0.05, 1.45);
-    bTape.add(1.5, 0.76, 5.75, 0.02, 0.05, 1.45);
-    bTape.add(1.35, 0.03, 2.6, 0.05, 0.02, 1.2);   // fallen sections, lying on the floor
-    bTape.add(-1.3, 0.03, 5.9, 0.05, 0.02, 0.9);
-
     /* ---- litter and stains on the floor ---- */
     for (let i = 0; i < 26; i++) {
       const nearDesk = i < 14;
@@ -2758,6 +2811,133 @@ window.PX_EARLY = (function () {
         beacons.push(m);
       }
     });
+
+    /* ---- lobby detail: rails, pillar bases, wall kerb and handrail, floor grates and lights, dais trim ---- */
+    (function () {
+      const bGlow = new c.Batch(c.unitBox, new THREE.MeshBasicMaterial({ color: 0xffffff }));
+      const bBall = new c.Batch(new THREE.SphereGeometry(0.5, 10, 8), matColor);
+      const STEEL = 0x7d878c, DARK = 0x23282b, MID = 0x4a5258, BRASS = 0xb8921f, BOLT = 0x9aa4a8;
+      const box = function (x, y, z, sx, sy, sz, col, rot) { bProps.add(x, y, z, sx, sy, sz, { c: col, r: rot }); };
+      const cyl = function (x, y, z, d, len, col, rot) { bBarrels.add(x, y, z, d, len, d, { c: col, r: rot }); };
+      const ball = function (x, y, z, d, col) { bBall.add(x, y, z, d, d, d, { c: col }); };
+      const alongZ = [Math.PI / 2, 0, 0], alongX = [0, 0, Math.PI / 2];
+
+      /* the rails along the walk: a bolted foot, a round post with collars and a ball cap, a top rail and a mid rail */
+      [-1.5, 1.5].forEach(function (x) {
+        [2.0, 3.5, 5.0, 6.5].forEach(function (z) {
+          cyl(x, 0.012, z, 0.26, 0.024, DARK); cyl(x, 0.036, z, 0.17, 0.028, MID); cyl(x, 0.075, z, 0.1, 0.055, STEEL);
+          for (let k = 0; k < 4; k++) { const a = Math.PI / 4 + k * Math.PI / 2; cyl(x + Math.cos(a) * 0.098, 0.03, z + Math.sin(a) * 0.098, 0.028, 0.014, BOLT); }
+          cyl(x, 0.48, z, 0.058, 0.8, STEEL);
+          cyl(x, 0.2, z, 0.068, 0.03, BRASS); cyl(x, 0.44, z, 0.078, 0.07, MID); cyl(x, 0.82, z, 0.082, 0.09, MID);
+          cyl(x, 0.876, z, 0.09, 0.022, BRASS); ball(x, 0.915, z, 0.085, BRASS);
+          c.solidBox(x, 0.45, z, 0.08, 0.9, 0.08);
+        });
+      });
+      const span = function (x, z0, z1) {
+        const L = z1 - z0 - 0.06, zc = (z0 + z1) / 2;
+        cyl(x, 0.83, zc, 0.042, L, BRASS, alongZ); cyl(x, 0.44, zc, 0.028, L, STEEL, alongZ);
+        [z0 + 0.06, z1 - 0.06].forEach(function (z) { cyl(x, 0.83, z, 0.058, 0.035, DARK, alongZ); cyl(x, 0.44, z, 0.044, 0.03, DARK, alongZ); });
+      };
+      span(-1.5, 2.0, 3.5); span(-1.5, 3.5, 5.0); span(1.5, 3.5, 5.0); span(1.5, 5.0, 6.5);
+      cyl(1.33, 0.024, 2.6, 0.042, 1.3, BRASS, [Math.PI / 2, 0, 0.07]); cyl(-1.27, 0.024, 5.9, 0.042, 1.1, BRASS, [Math.PI / 2, 0, -0.16]);   // the fallen ones
+      cyl(1.33, 0.024, 1.95, 0.06, 0.035, DARK, alongZ);
+
+      /* little lights set in the floor beside the walk */
+      [-1.78, 1.78].forEach(function (x) {
+        for (let z = 0.8; z <= 6.6; z += 0.72) { box(x, 0.006, z, 0.11, 0.012, 0.2, DARK); bGlow.add(x, 0.014, z, 0.05, 0.004, 0.13, { c: 0xd9a520 }); }
+      });
+
+      /* pillars: a stepped, bolted base, steel corner guards, a collar above the stripes and a capital under the beams */
+      [[-5.5, -3.5], [5.5, -3.5], [-5.5, 4], [5.5, 4]].forEach(function (p) {
+        const x = p[0], z = p[1];
+        box(x, 0.04, z, 1.32, 0.08, 1.32, 0x2b3032); box(x, 0.12, z, 1.22, 0.08, 1.22, 0x3c4343); box(x, 0.168, z, 1.16, 0.016, 1.16, STEEL);
+        [-1, 1].forEach(function (a) {
+          [-1, 1].forEach(function (b) {
+            cyl(x + a * 0.61, 0.088, z + b * 0.61, 0.06, 0.016, BOLT);
+            box(x + a * 0.553, 0.72, z + b * 0.5, 0.018, 1.09, 0.12, BRASS); box(x + a * 0.5, 0.72, z + b * 0.553, 0.12, 1.09, 0.018, BRASS);   // corner guard, both faces
+            [0.28, 0.72, 1.16].forEach(function (y) { cyl(x + a * 0.566, y, z + b * 0.5, 0.032, 0.014, DARK, alongX); cyl(x + a * 0.5, y, z + b * 0.566, 0.032, 0.014, DARK, alongZ); });
+          });
+        });
+        box(x, 2.55, z, 1.18, 0.09, 1.18, DARK); box(x, 2.55, z, 1.2, 0.022, 1.2, STEEL);
+        box(x, 5.12, z, 1.24, 0.12, 1.24, 0x2b3032); box(x, 5.24, z, 1.36, 0.12, 1.36, 0x23282b);
+        [-1, 1].forEach(function (a) {                                                   // bands of rivets round the collar
+          for (let k = -2; k <= 2; k++) { cyl(x + a * 0.595, 2.55, z + k * 0.22, 0.035, 0.014, BOLT, alongX); cyl(x + k * 0.22, 2.55, z + a * 0.595, 0.035, 0.014, BOLT, alongZ); }
+        });
+        cyl(x + 0.585, 3.85, z + 0.3, 0.05, 2.45, 0x6b3f26); cyl(x + 0.585, 3.85, z + 0.41, 0.032, 2.45, DARK);           // conduit up one face
+        box(x + 0.6, 2.72, z + 0.36, 0.09, 0.22, 0.24, MID); bGlow.add(x + 0.648, 2.77, z + 0.36, 0.006, 0.03, 0.03, { c: 0x3fd05a });
+        [3.4, 4.4].forEach(function (y) { box(x + 0.575, y, z + 0.35, 0.05, 0.05, 0.19, STEEL); });
+      });
+      /* the pilasters get feet too */
+      const foot = function (x, z) { box(x, 0.07, z, 0.72, 0.14, 0.72, 0x2b3032); box(x, 0.148, z, 0.66, 0.018, 0.66, STEEL); box(x, 5.2, z, 0.74, 0.16, 0.74, 0x23282b); };
+      [-11.5, -5, 5, 11.5].forEach(function (x) { foot(x, -RD + 0.3); foot(x, RD - 0.3); });
+      [-6, 6].forEach(function (z) { foot(-RW + 0.3, z); foot(RW - 0.3, z); });
+
+      /* round the walls: a kerb at the floor (broken at the doors), a ledge on the dado line, and a handrail on brackets */
+      const along = function (wall, a0, a1, y, d, up, thick, col) {     // a box running along a wall, d out from it
+        const m = (a0 + a1) / 2, L = a1 - a0;
+        if (wall === 'N') box(m, y, -RD + d, L, up, thick, col); else if (wall === 'S') box(m, y, RD - d, L, up, thick, col);
+        else if (wall === 'E') box(RW - d, y, m, thick, up, L, col); else box(-RW + d, y, m, thick, up, L, col);
+      };
+      const KERB = { N: [[-13, -10.45], [-6.55, -2.5], [2.5, 6.55], [10.45, 13]], S: [[-13, -3.1], [2.5, 13]], E: [[-10, -3.55], [1.55, 10]], W: [[-10, -3.1], [1.1, 10]] };
+      Object.keys(KERB).forEach(function (w) {
+        KERB[w].forEach(function (s) {
+          along(w, s[0], s[1], 0.075, 0.05, 0.15, 0.1, 0x262b2c); along(w, s[0], s[1], 0.156, 0.05, 0.012, 0.11, STEEL);
+          along(w, s[0], s[1], 1.165, 0.025, 0.035, 0.05, 0x3a4143);
+        });
+      });
+      const RAIL = {
+        N: [[-6.5, -5.35], [-4.65, -2.6], [2.6, 4.65], [5.35, 6.5]], S: [[-9.4, -5.35], [-4.65, -3.4], [3.4, 4.65], [5.35, 11.15]],
+        E: [[-5.65, -3.75], [1.75, 2.85], [9.3, 9.65]], W: [[-5.65, -3.35], [3.45, 5.65], [6.35, 7.35]]
+      };
+      Object.keys(RAIL).forEach(function (w) {
+        const ns = w === 'N' || w === 'S', sign = (w === 'N' || w === 'W') ? 1 : -1, base = w === 'N' ? -RD : w === 'S' ? RD : w === 'E' ? RW : -RW;
+        const at = function (a, d) { return ns ? [a, base + sign * d] : [base + sign * d, a]; };
+        RAIL[w].forEach(function (s) {
+          const m = (s[0] + s[1]) / 2, L = s[1] - s[0], q = at(m, 0.11);
+          cyl(q[0], 0.98, q[1], 0.05, L, BRASS, ns ? alongX : alongZ);
+          [s[0], s[1]].forEach(function (a) { const e = at(a, 0.11); ball(e[0], 0.98, e[1], 0.062, BRASS); });
+          const n = Math.max(2, Math.round(L / 0.9) + 1);
+          for (let i = 0; i < n; i++) {
+            const a = s[0] + 0.1 + (L - 0.2) * i / (n - 1), pl = at(a, 0.012), ar = at(a, 0.062);
+            box(pl[0], 0.9, pl[1], ns ? 0.09 : 0.024, 0.12, ns ? 0.024 : 0.09, DARK);
+            box(ar[0], 0.9, ar[1], ns ? 0.026 : 0.1, 0.026, ns ? 0.1 : 0.026, STEEL);
+            const up = at(a, 0.11); box(up[0], 0.93, up[1], 0.028, 0.07, 0.028, STEEL);
+          }
+        });
+      });
+
+      /* drain grates: a frame and bars over the channels painted on the floor */
+      [[-7, 8.2], [7.5, -2.1], [-3.5, 4.5]].forEach(function (d) {
+        [-1, 1].forEach(function (s) { box(d[0], 0.008, d[1] + s * 0.27, 1.2, 0.016, 0.05, MID); box(d[0] + s * 0.575, 0.008, d[1], 0.05, 0.016, 0.54, MID); });
+        for (let k = -5; k <= 5; k++) box(d[0] + k * 0.095, 0.008, d[1], 0.03, 0.012, 0.5, STEEL);
+        [-1, 1].forEach(function (a) { [-1, 1].forEach(function (b) { cyl(d[0] + a * 0.575, 0.019, d[1] + b * 0.27, 0.03, 0.008, BOLT); }); });
+      });
+      /* a cable cover from the terminal to the west wall, bolted down, with yellow edges */
+      box(-7.75, 0.012, -2.2, 9.8, 0.024, 0.3, 0x1b1f21);
+      [-1, 1].forEach(function (s) { box(-7.75, 0.01, -2.2 + s * 0.19, 9.8, 0.012, 0.09, 0x8f7616); });
+      for (let x = -12.3; x < -3; x += 0.8) { box(x, 0.026, -2.2, 0.035, 0.006, 0.3, MID); [-1, 1].forEach(function (s) { cyl(x, 0.02, -2.2 + s * 0.19, 0.03, 0.012, BOLT); }); }
+
+      /* the dais: diamond plate on top, a steel nosing round the edge, corner bolts and a green glow under the lip */
+      const plate = c.makeTex(512, 448, function (x, w, h) {
+        const r = c.mkRand(919);
+        x.fillStyle = '#596062'; x.fillRect(0, 0, w, h);
+        for (let i = 0; i < 40; i++) { const s = 30 + r() * 90, cx = r() * w, cy = r() * h, g = x.createRadialGradient(cx, cy, 0, cx, cy, s); g.addColorStop(0, r() > 0.5 ? 'rgba(150,165,160,0.2)' : 'rgba(0,0,0,0.3)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(cx - s, cy - s, s * 2, s * 2); }
+        for (let iy = 0; iy * 26 < h; iy++) for (let ix = 0; ix * 26 < w; ix++) {
+          x.save(); x.translate(ix * 26 + 13, iy * 26 + 13); x.rotate((ix + iy) % 2 ? Math.PI / 4 : -Math.PI / 4);
+          x.fillStyle = 'rgba(0,0,0,0.45)'; x.fillRect(-9, -1, 20, 6); x.fillStyle = '#7f8a8b'; x.fillRect(-10, -3, 20, 5); x.fillStyle = 'rgba(220,235,230,0.45)'; x.fillRect(-9, -3, 18, 1.5); x.restore();
+        }
+        x.strokeStyle = 'rgba(8,10,10,0.8)'; x.lineWidth = 4; [w / 3, w * 2 / 3].forEach(function (v) { x.beginPath(); x.moveTo(v, 0); x.lineTo(v, h); x.stroke(); }); x.beginPath(); x.moveTo(0, h / 2); x.lineTo(w, h / 2); x.stroke();
+      });
+      const pm = new THREE.Mesh(new THREE.PlaneGeometry(5.1, 3.9), new THREE.MeshLambertMaterial({ map: plate.tex, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+      pm.rotation.x = -Math.PI / 2; pm.position.set(0, 0.2212, -2.0); root.add(pm);
+      [-1, 1].forEach(function (s) {
+        box(0, 0.214, -2.0 + s * 2.2, 5.66, 0.028, 0.05, STEEL); box(s * 2.8, 0.214, -2.0, 0.05, 0.028, 4.4, STEEL);
+        bGlow.add(0, 0.045, -2.0 + s * 2.215, 5.3, 0.018, 0.02, { c: 0x2f9a62 }); bGlow.add(s * 2.815, 0.045, -2.0, 0.02, 0.018, 4.1, { c: 0x2f9a62 });
+        for (let x = -2.6; x <= 2.61; x += 0.65) cyl(x, 0.11, -2.0 + s * 2.21, 0.05, 0.016, BOLT, alongZ);
+        for (let z = -3.9; z <= -0.09; z += 0.63) cyl(s * 2.81, 0.11, z, 0.05, 0.016, BOLT, alongX);
+      });
+      bGlow.build(root); bBall.build(root);
+    })();
 
     /* ---- build the batches ---- */
     bColumns.build(root); bProps.build(root); bBarrels.build(root); bTape.build(root); bPaper.build(root);

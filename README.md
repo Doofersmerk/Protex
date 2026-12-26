@@ -1863,3 +1863,6 @@ Each ore used to be a plain chunk, gem or ring in its own colour. Now each one i
 
 ## v281 fix: taking Bramble off your shoulder
 Your paw reaches farther than your real arm, so reaching to your shoulder put the paw past him and the grip missed. Now a squeeze (grip, or a full fist) takes him when he is anywhere between your real hand and your paw, also in the mines.
+
+## v282: the lobby, detailed
+A sharper floor (slabs with bevels and anchor bolts, cracks, stains, drag marks, chipped paint, hazard frames round the pillars, painted routes to the Mines, the shop and the voting hall, a new emblem), real brass rails with bolted posts along the walk, floor lights, stepped pillar bases with corner guards and conduit, a kerb and handrails round the walls, floor grates, a cable cover, and a diamond-plate dais with a glowing lip. No new solid parts: moving about is the same.
