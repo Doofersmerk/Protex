@@ -14473,11 +14473,38 @@ window.PX_EARLY = (function () {
       barrel(B, HX1 - 0.78, HZ1 - 0.78, 0.01, 0.9, 0.31, R); box(HX1 - 0.78 - 0.31, 0, HZ1 - 0.78 - 0.31, HX1 - 0.78 + 0.31, 0.92, HZ1 - 0.78 + 0.31);
       HS.flush(root);
     }
+    function findBenchSpot() {                                                                   // (v276) where the crafting bench goes: the open flat place the longest walk from the hall (worked out before the timber frames are set, so none of them stands in front of it)
+        const dist = new Int16Array(N * N).fill(-1), qu = [];
+        for (let j = HALL.j0 - 1; j <= HALL.j1 + 1; j++) for (let i = HALL.i0 - 1; i <= HALL.i1 + 1; i++) if (isOpen(i, j)) { dist[j * N + i] = 0; qu.push(i, j); }
+        for (let h = 0; h < qu.length; h += 2) {
+          const i = qu[h], j = qu[h + 1], d = dist[j * N + i];
+          [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function (q) { const a = i + q[0], b = j + q[1]; if (isOpen(a, b) && dist[b * N + a] < 0) { dist[b * N + a] = d + 1; qu.push(a, b); } });
+        }
+        const cells = []; for (let c = 0; c < N * N; c++) if (dist[c] > 0) cells.push(c);
+        cells.sort(function (a, b) { return dist[b] - dist[a] || a - b; });
+        let best = null;
+        [3.2, 2.6, 2.1, 1.6].forEach(function (need) {
+          for (let n = 0; n < cells.length && !best; n++) {
+            const ci = cells[n] % N, cj = (cells[n] / N) | 0; let bs = 0;
+            for (let dx = -3; dx <= 3; dx += 0.5) for (let dz = -3; dz <= 3; dz += 0.5) {
+              const x = ci2x(ci) + dx, z = cj2z(cj) + dz;
+              if (x < MX + 8 || x > MX + WW - 8 || z < MZ + 8 || z > MZ + WW - 8) continue;
+              const sd = sdfAt(x, z); if (sd < need || sd <= bs) continue;
+              if (ceilAt(x, z) - groundAt(x, z) < 3.4) continue;
+              if (Math.abs(groundAt(x + 1.3, z) - groundAt(x - 1.3, z)) > 0.2 || Math.abs(groundAt(x, z + 1.3) - groundAt(x, z - 1.3)) > 0.2) continue;
+              bs = sd; best = { x: x, z: z };
+            }
+          }
+        });
+        return best;
+    }
+    const BSPOT = findBenchSpot();
     {   // timber frames along the passages: two posts and a beam each (nothing to bump into: the posts stand where the passage is widest)
       const fr = paths.filter(function (p, k) { return k % 2 === 0; }).slice(0, 260), items = [];
       fr.forEach(function (p) {
         const x = ci2x(p.i), z = cj2z(p.j), ang = Math.atan2(p.ax, p.az), cx = Math.cos(ang), sx = Math.sin(ang), c = samp(cei, x, z);
         if (samp(sdf, x, z) < 2.4 || Math.min(dRectH(x, z), dRectT(x, z)) < 4) return;
+        if (BSPOT && Math.hypot(x - BSPOT.x, z - BSPOT.z) < 6.5) return;                                 // (v276) none stands in front of the crafting bench
         const ps = [-1.9, 1.9].map(function (o) { return [x + cx * o, z - sx * o]; });
         if (ps.some(function (q) { return samp(sdf, q[0], q[1]) < 0.5; })) return;
         items.push({ x: x, z: z, ang: ang, c: c, ps: ps });
@@ -16625,29 +16652,7 @@ window.PX_EARLY = (function () {
         benchTex.needsUpdate = true;
       }
       (function benchBuild() {
-        const dist = new Int16Array(N * N).fill(-1), qu = [];
-        for (let j = HALL.j0 - 1; j <= HALL.j1 + 1; j++) for (let i = HALL.i0 - 1; i <= HALL.i1 + 1; i++) if (isOpen(i, j)) { dist[j * N + i] = 0; qu.push(i, j); }
-        for (let h = 0; h < qu.length; h += 2) {
-          const i = qu[h], j = qu[h + 1], d = dist[j * N + i];
-          [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function (q) { const a = i + q[0], b = j + q[1]; if (isOpen(a, b) && dist[b * N + a] < 0) { dist[b * N + a] = d + 1; qu.push(a, b); } });
-        }
-        const cells = []; for (let c = 0; c < N * N; c++) if (dist[c] > 0) cells.push(c);
-        cells.sort(function (a, b) { return dist[b] - dist[a] || a - b; });
-        let best = null;
-        [3.2, 2.6, 2.1, 1.6].forEach(function (need) {
-          for (let n = 0; n < cells.length && !best; n++) {
-            const ci = cells[n] % N, cj = (cells[n] / N) | 0; let bs = 0;
-            for (let dx = -3; dx <= 3; dx += 0.5) for (let dz = -3; dz <= 3; dz += 0.5) {
-              const x = ci2x(ci) + dx, z = cj2z(cj) + dz;
-              if (x < MX + 8 || x > MX + WW - 8 || z < MZ + 8 || z > MZ + WW - 8) continue;
-              const sd = sdfAt(x, z); if (sd < need || sd <= bs) continue;
-              if (ceilAt(x, z) - groundAt(x, z) < 3.4) continue;
-              if (Math.abs(groundAt(x + 1.3, z) - groundAt(x - 1.3, z)) > 0.2 || Math.abs(groundAt(x, z + 1.3) - groundAt(x, z - 1.3)) > 0.2) continue;
-              bs = sd; best = { x: x, z: z };
-            }
-          }
-        });
-        if (!best) return;
+        const best = BSPOT; if (!best) return;
         const BX = best.x, BZ = best.z; let Y0 = -1e9;
         [[-1.9, -0.9], [1.9, -0.9], [-1.9, 0.9], [1.9, 0.9], [0, 0]].forEach(function (c) { Y0 = Math.max(Y0, groundAt(BX + c[0], BZ + c[1])); });
         BENCH.x = BX; BENCH.z = BZ; BENCH.y = Y0; BENCH.ok = true;
@@ -16669,7 +16674,6 @@ window.PX_EARLY = (function () {
         for (let k = 0; k < 6; k++) B(0, 0.91, -0.4167 + k * 0.1667, 0.99, 0.04, 0.078, 'wood', tn(0.8, 1.15));
         [-1, 1].forEach(function (s) { B(s * 0.9, 0.955, 0, 0.04, 0.006, 0.5, 'iron', 1.0); [-0.42, -0.28, -0.14, 0, 0.14, 0.28, 0.42].forEach(function (z) { B(s * 0.9, 0.968, z, 0.011, 0.006, 0.011, 'iron', 1.9); }); });
         B(0, 0.953, 0, 0.8, 0.006, 0.26, 'stone', 1.3); [-1, 1].forEach(function (s) { B(0, 0.957, s * 0.27, 0.82, 0.006, 0.012, 'iron', 1.5); B(s * 0.81, 0.957, 0, 0.012, 0.006, 0.27, 'iron', 1.5); });
-        for (let k = 0; k < 3; k++) { const x = -0.4 + k * 0.4; B(x, 0.96, 0, 0.012, 0.003, 0.2, 'iron', 1.8); }                                                                                            // lines of rune between the sockets
         // a hammer, tongs and an ingot on the top
         P(-0.9, 0.975, 0.37, -0.45, 0.975, 0.41, 0.035, 0.03, 'wood', 1.1); B(-0.42, 1.0, 0.41, 0.07, 0.04, 0.045, 'iron', 1.0); B(-0.42, 0.998, 0.41, 0.045, 0.045, 0.047, 'iron', 1.25);
         P(0.3, 0.972, -0.34, 0.78, 0.972, -0.4, 0.022, 0.014, 'iron', 1.2); P(0.3, 0.972, -0.37, 0.78, 0.972, -0.43, 0.022, 0.014, 'iron', 1.0); B(0.62, 0.972, 0.37, 0.09, 0.016, 0.04, 'iron', 1.7);
@@ -16683,17 +16687,119 @@ window.PX_EARLY = (function () {
         [-1, 1].forEach(function (s) { P(s * 0.9, 0.04, SZ, s * 0.9, 2.1, SZ, 0.11, 0.1, 'wood', tn(0.9, 1.1), { capB: true }); [0.3, 1.1, 2.0].forEach(function (y) { B(s * 0.9, y, SZ, 0.062, 0.013, 0.062, 'iron', 1.1); }); });
         B(0, 2.04, SZ, 0.98, 0.04, 0.05, 'wood', 0.95); B(0, 1.72, SZ, 0.86, 0.3, 0.03, 'wood', 0.7);
         [-0.75, 0.75].forEach(function (x) { [1.88, 1.56].forEach(function (y) { B(x, y, SZ + 0.0, 0.014, 0.014, 0.034, 'iron', 1.8); }); });
-        // two braziers on iron tripods
-        BENCH.fl = [];
+        // ---- (v276) the bench in more detail: a wide lower step, four stone corner posts with gold balls, a drawer case with a gold sun, candles, books and a scroll on the top, a quench barrel, a grindstone, a stack of logs, a heap of coal and a bucket, a hot bar on the anvil, and two lanterns on iron arms ----
+        const GOLD = [0.96, 0.76, 0.3], CREAM = [0.93, 0.87, 0.7], IRD = [0.2, 0.2, 0.22], gl = [], dk = [];
+        const BC = function (x, y, z, hx, hy, hz, col) { kb(BB, [BX + x, Y0 + y, BZ + z], XA, YA, ZA, hx, hy, hz, { R: BR, mat: 'stone', col: col }); };
+        const PC = function (x0, y0, z0, x1, y1, z1, w0, w1, col, o) { kp(BB, [BX + x0, Y0 + y0, BZ + z0], [BX + x1, Y0 + y1, BZ + z1], w0, w1, 0.006, Object.assign({ R: BR, mat: 'stone', col: col, rings: 3 }, o || {})); };
+        const part = function (geo, col, jit, x, y, z, rx, ry, rz, sx, sy, sz) { geo.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx || 0, ry || 0, rz || 0)), new THREE.Vector3(sx || 1, sy || 1, sz || 1))); return shade(geo, col, jit); };
+        const merge = function (list) {                                                           // many small shaded parts in one mesh (one draw call), in the bench's own coordinates
+          let n = 0; list.forEach(function (g) { n += g.attributes.position.count; });
+          const pos = new Float32Array(n * 3), col = new Float32Array(n * 3); let o = 0;
+          list.forEach(function (g) { pos.set(g.attributes.position.array, o * 3); col.set(g.attributes.color.array, o * 3); o += g.attributes.position.count; });
+          const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); return g;
+        };
+        const put = function (geo, mat) { const m = new THREE.Mesh(geo, mat); m.position.set(BX, Y0, BZ); root.add(m); return m; };
+        const flameG = function (r0, h) { const pts = []; for (let k = 0; k <= 10; k++) { const t = k / 10; pts.push(new THREE.Vector2(r0 * Math.sin(Math.PI * Math.pow(t, 0.6)) * (1 - 0.25 * t), h * t)); } return new THREE.LatheGeometry(pts, 8); };
+        const flameM = function (col, op) { return noDark(new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); };
+        BENCH.lm = [];
+        B(0, -0.3, 0, 2.18, 0.26, 1.13, 'stone', 0.78);                                                                                             // the lower step, 8 cm under the platform
+        [-1, 1].forEach(function (sx) { [-1, 1].forEach(function (sz) {                                                                             // the four corner posts
+          const x = sx * 1.84, z = sz * 0.84;
+          B(x, 0.04, z, 0.115, 0.04, 0.115, 'stone', 0.8); B(x, 0.17, z, 0.1, 0.17, 0.1, 'stone', 0.95); B(x, 0.35, z, 0.125, 0.02, 0.125, 'stone', 1.15);
+          gl.push(part(new THREE.SphereGeometry(0.075, 8, 6), GOLD, 0.05, x, 0.45, z));
+        }); });
+        // the drawer case under the top: two drawers with iron pulls and keyholes, a gold sun between them
+        B(0, 0.665, 0.33, 0.77, 0.075, 0.1, 'wood', 0.8);
+        [-1, 1].forEach(function (s) {
+          B(s * 0.4, 0.665, 0.435, 0.34, 0.062, 0.012, 'wood', 1.05); B(s * 0.4, 0.665, 0.451, 0.07, 0.011, 0.007, 'iron', 1.9); B(s * 0.4, 0.69, 0.449, 0.007, 0.012, 0.004, 'iron', 0.2);
+          [-1, 1].forEach(function (e) { B(s * 0.4 + e * 0.31, 0.665, 0.446, 0.012, 0.06, 0.004, 'iron', 1.3); });
+        });
+        gl.push(part(new THREE.CylinderGeometry(0.075, 0.075, 0.012, 16), GOLD, 0.04, 0, 0.665, 0.452, Math.PI / 2, 0, 0)); gl.push(part(new THREE.CylinderGeometry(0.036, 0.036, 0.012, 12), [0.7, 0.5, 0.16], 0.04, 0, 0.665, 0.459, Math.PI / 2, 0, 0));
+        for (let k = 0; k < 12; k++) { const a = k * 0.5236; gl.push(part(new THREE.ConeGeometry(0.016, 0.05, 4), GOLD, 0.04, Math.cos(a) * 0.103, 0.665 + Math.sin(a) * 0.103, 0.452, 0, 0, a - Math.PI / 2)); }
+        // on the top: two candles in brass dishes, two books, a rolled scroll
+        [[-0.72, -0.4, 0.17], [0.8, 0.4, 0.12]].forEach(function (c, k) {
+          BC(c[0], 0.9585, c[1], 0.062, 0.004, 0.062, GOLD); PC(c[0], 0.962, c[1], c[0], 0.962 + c[2], c[1], 0.06, 0.056, CREAM, { capA: true, capB: true });
+          const fm = new THREE.Mesh(flameG(0.014, 0.065), flameM(0xffc860, 0.9)); fm.position.set(BX + c[0], Y0 + 0.962 + c[2] + 0.004, BZ + c[1]); root.add(fm);
+          const sp = glowSprite('benchcandle' + k, 0xffb860, 0.5, 0.6, 'benchcandle'); sp.position.set(BX + c[0], Y0 + 0.962 + c[2] + 0.04, BZ + c[1]); root.add(sp);
+          BENCH.lm.push({ m: fm, s: sp, o: 0.5, ph: k * 1.7 + 0.4 });
+        });
+        BC(-0.35, 0.967, -0.4, 0.125, 0.006, 0.09, [0.46, 0.12, 0.1]); BC(-0.35, 0.987, -0.4, 0.115, 0.014, 0.082, CREAM); BC(-0.35, 1.007, -0.4, 0.125, 0.006, 0.09, [0.46, 0.12, 0.1]); BC(-0.472, 0.987, -0.4, 0.006, 0.02, 0.09, [0.4, 0.1, 0.08]);
+        BC(-0.472, 0.99, -0.34, 0.008, 0.021, 0.006, GOLD); BC(-0.472, 0.99, -0.46, 0.008, 0.021, 0.006, GOLD);
+        BC(-0.33, 1.0235, -0.4, 0.1, 0.0045, 0.07, [0.1, 0.2, 0.4]); BC(-0.33, 1.036, -0.4, 0.092, 0.008, 0.064, CREAM); BC(-0.33, 1.0485, -0.4, 0.1, 0.0045, 0.07, [0.1, 0.2, 0.4]);
+        PC(-0.04, 0.99, -0.4, 0.22, 0.99, -0.43, 0.075, 0.075, [0.88, 0.8, 0.58], { capA: true, capB: true }); BC(0.0, 0.99, -0.405, 0.012, 0.039, 0.039, [0.55, 0.1, 0.1]); BC(0.15, 0.99, -0.418, 0.012, 0.039, 0.039, [0.55, 0.1, 0.1]);
+        // the hot bar on the anvil, its hardy and pritchel holes, and two iron bands on the stump
+        B(AX - 0.16, 0.772, AZ, 0.022, 0.004, 0.022, 'iron', 0.2); B(AX + 0.05, 0.772, AZ + 0.07, 0.012, 0.004, 0.012, 'iron', 0.2);
+        P(AX, 0.07, AZ, AX, 0.12, AZ, 0.4, 0.4, 'iron', 1.1, { capA: true, capB: true }); P(AX, 0.39, AZ, AX, 0.44, AZ, 0.385, 0.385, 'iron', 1.1, { capA: true, capB: true });
+        const hotM = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.02, 0.034), noDark(new THREE.MeshBasicMaterial({ color: 0xff7a28 }))); hotM.position.set(BX + AX - 0.03, Y0 + 0.782, BZ + AZ + 0.02); hotM.rotation.y = 0.12; root.add(hotM);
+        const hotS = glowSprite('benchhot', 0xff7a30, 0.5, 0.9, 'benchhot'); hotS.position.set(BX + AX - 0.03, Y0 + 0.83, BZ + AZ + 0.02); root.add(hotS); BENCH.lm.push({ s: hotS, o: 0.5, ph: 3.1 });
+        // the quench barrel (iron hoops, a dark pool of water) beside the sign, and the grindstone on its frame between the braziers
+        (function () {
+          const bx = 1.45, bz = -0.5, prof = [[0, 0], [0.17, 0], [0.2, 0.025], [0.235, 0.2], [0.255, 0.33], [0.235, 0.5], [0.2, 0.62], [0.183, 0.63], [0.183, 0.56]].map(function (p) { return new THREE.Vector2(p[0], p[1]); });
+          dk.push(part(new THREE.LatheGeometry(prof, 14), [0.46, 0.3, 0.17], 0.1, bx, 0, bz));
+          [[0.07, 0.212], [0.2, 0.238], [0.4, 0.249], [0.55, 0.223]].forEach(function (h) { dk.push(part(new THREE.TorusGeometry(h[1], 0.014, 5, 16), IRD, 0.05, bx, h[0], bz, Math.PI / 2, 0, 0)); });
+          const wt = new THREE.Mesh(new THREE.CircleGeometry(0.18, 16), noDark(new THREE.MeshBasicMaterial({ color: 0x1e5470 }))); wt.rotation.x = -Math.PI / 2; wt.position.set(BX + bx, Y0 + 0.565, BZ + bz); root.add(wt);
+          const gx = -1.55;
+          [-1, 1].forEach(function (s) {
+            P(gx, 0.04, s * 0.17, gx, 0.64, s * 0.17, 0.08, 0.07, 'wood', tn(0.9, 1.1), { capB: true }); B(gx, 0.06, s * 0.17, 0.3, 0.035, 0.05, 'wood', 0.9);
+            P(gx - 0.27, 0.08, s * 0.17, gx, 0.42, s * 0.17, 0.045, 0.04, 'wood', 0.95); P(gx + 0.27, 0.08, s * 0.17, gx, 0.42, s * 0.17, 0.045, 0.04, 'wood', 0.95);
+          });
+          P(gx, 0.55, -0.26, gx, 0.55, 0.26, 0.045, 0.045, 'iron', 1.2, { capA: true, capB: true }); P(gx, 0.55, 0.26, gx + 0.14, 0.67, 0.26, 0.035, 0.035, 'iron', 1.2); P(gx + 0.14, 0.67, 0.26, gx + 0.14, 0.67, 0.38, 0.055, 0.055, 'wood', 1.2, { capA: true, capB: true });
+          B(gx, 0.13, 0, 0.2, 0.05, 0.12, 'wood', 0.7);
+          dk.push(part(new THREE.CylinderGeometry(0.3, 0.3, 0.14, 20), [0.64, 0.62, 0.58], 0.05, gx, 0.55, 0, Math.PI / 2, 0, 0)); dk.push(part(new THREE.CylinderGeometry(0.075, 0.075, 0.15, 10), [0.4, 0.38, 0.36], 0.05, gx, 0.55, 0, Math.PI / 2, 0, 0));
+        })();
+        // a stack of firewood, a heap of coal and an iron bucket of it
+        [[0.5, 0.075], [0.64, 0.075], [0.78, 0.075], [0.57, 0.19], [0.71, 0.19]].forEach(function (l) { P(1.1, l[1], l[0], 1.68, l[1], l[0], 0.14, 0.14, 'wood', tn(0.8, 1.05), { capA: true, capB: true }); });
+        for (let k = 0; k < 16; k++) { const a = BR() * 6.283, r = Math.sqrt(BR()) * 0.26, s = 0.03 + BR() * 0.035; BC(0.95 + Math.cos(a) * r, 0.05 + (0.26 - r) * 0.22 + s, 0.74 + Math.sin(a) * r * 0.8, s, s * 0.8, s, [0.17 + BR() * 0.1, 0.16 + BR() * 0.08, 0.17 + BR() * 0.08]); }
+        P(-0.45, 0.04, 0.78, -0.45, 0.3, 0.78, 0.22, 0.28, 'iron', 0.9, { capA: true, capB: true }); for (let k = 0; k < 6; k++) BC(-0.45 + (BR() - 0.5) * 0.16, 0.31 + BR() * 0.02, 0.78 + (BR() - 0.5) * 0.16, 0.03, 0.025, 0.03, [0.15, 0.14, 0.15]);
+        // the sign posts: a gold ball on each, and an iron arm with a brace and a hanging lantern
+        [-1, 1].forEach(function (s, k) {
+          B(s * 0.9, 2.12, SZ, 0.075, 0.02, 0.075, 'iron', 1.4); gl.push(part(new THREE.SphereGeometry(0.07, 8, 6), GOLD, 0.05, s * 0.9, 2.2, SZ));
+          P(s * 0.9, 1.93, SZ, s * 1.45, 1.93, SZ, 0.055, 0.045, 'iron', 1.1, { capB: true }); P(s * 0.9, 1.45, SZ, s * 1.28, 1.9, SZ, 0.04, 0.032, 'iron', 1.0); P(s * 1.4, 1.93, SZ, s * 1.4, 1.8, SZ, 0.02, 0.02, 'iron', 1.3);
+          const lx = s * 1.4;
+          dk.push(part(new THREE.CylinderGeometry(0.075, 0.06, 0.025, 6), IRD, 0.05, lx, 1.6, SZ)); dk.push(part(new THREE.ConeGeometry(0.1, 0.08, 6), IRD, 0.05, lx, 1.755, SZ)); dk.push(part(new THREE.TorusGeometry(0.02, 0.006, 5, 8), IRD, 0, lx, 1.81, SZ));
+          for (let q = 0; q < 6; q++) { const a = q * 1.0472; dk.push(part(new THREE.BoxGeometry(0.012, 0.14, 0.012), IRD, 0.05, lx + Math.cos(a) * 0.065, 1.68, SZ + Math.sin(a) * 0.065)); }
+          const core = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.045, 0.12, 6), noDark(new THREE.MeshBasicMaterial({ color: 0xffb04a, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false }))); core.position.set(BX + lx, Y0 + 1.68, BZ + SZ); root.add(core);
+          const fm = new THREE.Mesh(flameG(0.03, 0.12), flameM(0xffe090, 0.9)); fm.position.set(BX + lx, Y0 + 1.63, BZ + SZ); root.add(fm);
+          const sp = glowSprite('benchlamp' + k, 0xffa850, 0.5, 1.6, 'benchlamp'); sp.position.set(BX + lx, Y0 + 1.68, BZ + SZ); root.add(sp);
+          BENCH.lm.push({ m: fm, s: sp, o: 0.5, ph: k * 2.3 });
+        });
+        put(merge(gl), matG); put(merge(dk), matG);
+        // two braziers on iron tripods (v276): claw feet and a ring brace, a riveted bowl with a rolled rim and ring handles, charred logs on a heap of glowing coals, seven tongues of flame, rising embers and a glow on the floor
+        BENCH.fl = []; BENCH.em = [];
+        const matBowl = matG.clone(); matBowl.side = THREE.DoubleSide;
         const fire = function (bx, bz, i) {
-          for (let k = 0; k < 3; k++) { const a = k * 2.0944 + 0.4; P(bx + Math.cos(a) * 0.2, 0.04, bz + Math.sin(a) * 0.2, bx + Math.cos(a) * 0.07, 0.62, bz + Math.sin(a) * 0.07, 0.05, 0.035, 'iron', 1.0); }
-          B(bx, 0.62, bz, 0.095, 0.012, 0.095, 'iron', 1.1);
-          const bowl = new THREE.Mesh(shade(new THREE.CylinderGeometry(0.22, 0.1, 0.15, 12), [0.3, 0.28, 0.27], 0.05), matG); bowl.position.set(BX + bx, Y0 + 0.7, BZ + bz); root.add(bowl);
-          const coal = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.02, 12), noDark(new THREE.MeshBasicMaterial({ color: 0xff6a20 }))); coal.position.set(BX + bx, Y0 + 0.77, BZ + bz); root.add(coal);
-          const cone = function (r, h, col, op, y) { const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, 7), noDark(new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false }))); m.position.set(BX + bx, Y0 + y, BZ + bz); root.add(m); return m; };
-          const o = cone(0.13, 0.46, 0xff8a2a, 0.72, 1.0), inn = cone(0.07, 0.32, 0xffe080, 0.85, 0.95);
-          const sp = glowSprite('benchfire' + i, 0xff9a40, 0.55, 2.6, 'benchfire'); sp.position.set(BX + bx, Y0 + 1.0, BZ + bz); root.add(sp);
-          BENCH.fl.push({ o: o, i: inn, s: sp });
+          const legs = [];
+          for (let k = 0; k < 3; k++) {
+            const a = k * 2.0944 + 0.4, ca = Math.cos(a), sa = Math.sin(a);
+            P(bx + ca * 0.2, 0.04, bz + sa * 0.2, bx + ca * 0.07, 0.62, bz + sa * 0.07, 0.05, 0.035, 'iron', 1.0); B(bx + ca * 0.222, 0.025, bz + sa * 0.222, 0.05, 0.02, 0.05, 'iron', 0.9); legs.push([bx + ca * 0.142, 0.3, bz + sa * 0.142]);
+          }
+          for (let k = 0; k < 3; k++) { const a = legs[k], b = legs[(k + 1) % 3]; P(a[0], a[1], a[2], b[0], b[1], b[2], 0.03, 0.03, 'iron', 1.15); }
+          B(bx, 0.62, bz, 0.1, 0.012, 0.1, 'iron', 1.1);
+          const by = 0.633, bp = [], IRN = [0.3, 0.285, 0.28];
+          const prof = [[0, 0], [0.07, 0], [0.1, 0.03], [0.15, 0.085], [0.2, 0.135], [0.222, 0.17], [0.232, 0.19], [0.246, 0.195], [0.25, 0.21], [0.236, 0.216], [0.22, 0.205], [0.205, 0.175], [0.17, 0.115], [0.1, 0.06], [0, 0.05]].map(function (p) { return new THREE.Vector2(p[0], p[1]); });
+          bp.push(part(new THREE.LatheGeometry(prof, 14), IRN, 0.07, bx, by, bz)); bp.push(part(new THREE.TorusGeometry(0.243, 0.016, 5, 18), [0.42, 0.4, 0.38], 0.05, bx, by + 0.205, bz, Math.PI / 2, 0, 0));
+          for (let k = 0; k < 8; k++) { const a = k * 0.7854 + 0.2; bp.push(part(new THREE.BoxGeometry(0.024, 0.024, 0.024), [0.5, 0.48, 0.46], 0.05, bx + Math.cos(a) * 0.183, by + 0.115, bz + Math.sin(a) * 0.183, 0, -a, 0)); }
+          [-1, 1].forEach(function (s) { bp.push(part(new THREE.TorusGeometry(0.036, 0.009, 5, 10), [0.42, 0.4, 0.38], 0.05, bx + s * 0.262, by + 0.15, bz, 0, Math.PI / 2, 0)); });
+          put(merge(bp), matBowl);
+          const cp = [], ep = [];
+          for (let k = 0; k < 16; k++) {
+            const a = BR() * 6.283, r = Math.sqrt(BR()) * 0.17, s = 0.03 + BR() * 0.032, hot = BR(), col = hot > 0.3 ? [1.0, 0.36 + hot * 0.3, 0.08 + hot * 0.08] : [0.3, 0.07, 0.04];
+            cp.push(part(new THREE.DodecahedronGeometry(s, 0), col, 0.12, bx + Math.cos(a) * r, by + 0.12 + (0.17 - r) * 0.5 + BR() * 0.02, bz + Math.sin(a) * r, BR() * 3, BR() * 3, 0, 1, 0.8 + BR() * 0.4, 1));
+          }
+          put(merge(cp), matH);
+          P(bx - 0.17, 0.875, bz - 0.05, bx + 0.15, 0.89, bz + 0.08, 0.08, 0.07, 'wood', 0.22, { capA: true, capB: true }); P(bx - 0.07, 0.9, bz + 0.16, bx + 0.1, 0.895, bz - 0.15, 0.07, 0.065, 'wood', 0.2, { capA: true, capB: true });
+          const T = [], tg = function (r0, h, col, op, dx, dz, rx, rz, ph) { const m = new THREE.Mesh(flameG(r0, h), flameM(col, op)); m.position.set(BX + bx + dx, Y0 + by + 0.2, BZ + bz + dz); m.rotation.set(rx, 0, rz); root.add(m); T.push({ m: m, rx: rx, rz: rz, ph: ph }); };
+          tg(0.15, 0.64, 0xff5a14, 0.6, 0, 0, 0, 0, 0);
+          for (let k = 0; k < 5; k++) { const a = k * 1.2566 + 0.5; tg(0.075, 0.34 + 0.05 * (k % 3), 0xff7a22, 0.65, Math.cos(a) * 0.11, Math.sin(a) * 0.11, Math.sin(a) * 0.2, -Math.cos(a) * 0.2, k * 1.3 + 1); }
+          tg(0.1, 0.46, 0xffb43a, 0.72, 0, 0, 0, 0, 2.2); tg(0.055, 0.3, 0xfff0b0, 0.85, 0, 0, 0, 0, 4.1);
+          const sp = glowSprite('benchfire' + i, 0xff9a40, 0.55, 2.6, 'benchfire'); sp.position.set(BX + bx, Y0 + 1.05, BZ + bz); root.add(sp);
+          const fg = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 2.7), noDark(new THREE.MeshBasicMaterial({ map: sp.material.map, color: 0xff7a2a, transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false }))); fg.rotation.x = -Math.PI / 2; fg.position.set(BX + bx, Y0 + 0.056, BZ + bz); root.add(fg);
+          const EN = 16, epo = new Float32Array(EN * 3), eco = new Float32Array(EN * 3), eg = new THREE.BufferGeometry(), st = [];
+          for (let k = 0; k < EN; k++) st.push({ age: BR() * 2, life: 1.3 + BR() * 1.5, vy: 0.35 + BR() * 0.5, ox: (BR() - 0.5) * 0.3, oz: (BR() - 0.5) * 0.3, ph: BR() * 6.28 });
+          eg.setAttribute('position', new THREE.BufferAttribute(epo, 3)); eg.setAttribute('color', new THREE.BufferAttribute(eco, 3));
+          const pts = new THREE.Points(eg, noDark(new THREE.PointsMaterial({ size: 0.04, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true }))); pts.frustumCulled = false; root.add(pts);
+          const em = { g: eg, st: st, x: BX + bx, y: Y0 + 0.95, z: BZ + bz }; benchEmber(em, 0); BENCH.em.push(em);
+          BENCH.fl.push({ t: T, s: sp, fg: fg });
           box(BX + bx - 0.22, Y0, BZ + bz - 0.22, BX + bx + 0.22, Y0 + 0.78, BZ + bz + 0.22);
         };
         fire(-1.55, -0.62, 0); fire(-1.55, 0.62, 1);
@@ -16706,6 +16812,37 @@ window.PX_EARLY = (function () {
           const sp = glowSprite('benchslot' + k, BCOL[k], 0.2, 0.7, 'benchslot'); sp.position.set(x, y + 0.2, BZ); root.add(sp);
           BENCH.sl[k] = { ring: ring, sp: sp };
         }
+        // (v276) runes in gold light: round the platform (a double border, a band of glyphs, a ring under the bench and a small circle under each brazier and the anvil) and on the stone inlay (a ring round each socket in its colour, lines joining them)
+        (function () {
+          let sd = 7; const rr = function () { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
+          const glyph = function (g, x, y, s, rot) {
+            g.save(); g.translate(x, y); g.rotate(rot); g.beginPath(); g.moveTo(0, -s); g.lineTo(0, s);
+            const n = 1 + ((rr() * 3) | 0); for (let q = 0; q < n; q++) { const yy = (rr() * 1.6 - 0.8) * s, dx = (rr() > 0.5 ? 1 : -1) * s * (0.4 + rr() * 0.5); g.moveTo(0, yy); g.lineTo(dx, yy + (rr() - 0.5) * s); }
+            if (rr() > 0.6) { g.moveTo(-s * 0.5, s); g.lineTo(s * 0.5, s); } g.stroke(); g.restore();
+          };
+          const rn = cvs(1024, 512), g = rn.getContext('2d'); g.clearRect(0, 0, 1024, 512); g.strokeStyle = '#ffcf6a'; g.lineCap = 'round'; g.lineJoin = 'round';
+          g.lineWidth = 5; g.strokeRect(14, 14, 996, 484); g.lineWidth = 2; g.strokeRect(27, 27, 970, 458);
+          g.lineWidth = 2.5; for (let x = 62; x < 980; x += 27) { glyph(g, x, 45, 8, 0); glyph(g, x + 12, 467, 8, 0); } for (let y = 80; y < 450; y += 27) { glyph(g, 45, y, 8, 1.5708); glyph(g, 979, y, 8, 1.5708); }
+          const ring = function (cx, cy, r, w, ticks) { g.lineWidth = w; g.beginPath(); g.arc(cx, cy, r, 0, 6.2832); g.stroke(); g.lineWidth = 2; g.beginPath(); g.arc(cx, cy, r - 12, 0, 6.2832); g.stroke(); for (let k = 0; k < ticks; k++) { const a = k * 6.2832 / ticks; g.beginPath(); g.moveTo(cx + Math.cos(a) * (r - 12), cy + Math.sin(a) * (r - 12)); g.lineTo(cx + Math.cos(a) * (r - 4), cy + Math.sin(a) * (r - 4)); g.stroke(); } };
+          ring(512, 256, 228, 4, 36); g.lineWidth = 2; g.beginPath(); g.arc(512, 256, 200, 0, 6.2832); g.stroke();
+          for (let k = 0; k < 8; k++) { const a = k * 0.7854; g.beginPath(); g.moveTo(512 + Math.cos(a) * 200, 256 + Math.sin(a) * 200); g.lineTo(512 + Math.cos(a) * 228, 256 + Math.sin(a) * 228); g.stroke(); }
+          [[-1.55, -0.62], [-1.55, 0.62], [1.45, 0.1]].forEach(function (c) { const cx = 512 + c[0] * 262.6, cy = 256 + c[1] * 269; ring(cx, cy, 66, 3, 16); for (let k = 0; k < 6; k++) { const a = k * 1.0472; glyph(g, cx + Math.cos(a) * 42, cy + Math.sin(a) * 42, 6, a + 1.5708); } });
+          const tx = new THREE.CanvasTexture(rn); tx.anisotropy = 4;
+          const pl = new THREE.Mesh(new THREE.PlaneGeometry(3.9, 1.9), noDark(new THREE.MeshBasicMaterial({ map: tx, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })));
+          pl.rotation.x = -Math.PI / 2; pl.position.set(BX, Y0 + 0.0475, BZ); root.add(pl); BENCH.rn = pl;
+          const ic = cvs(640, 208), h = ic.getContext('2d'); h.clearRect(0, 0, 640, 208); h.lineCap = 'round'; h.strokeStyle = '#ffcf6a';
+          h.lineWidth = 4; h.strokeRect(6, 6, 628, 196); h.lineWidth = 2; h.strokeRect(14, 14, 612, 180);
+          h.lineWidth = 2; for (let x = 28; x < 620; x += 22) { glyph(h, x, 30, 6, 0); glyph(h, x + 8, 178, 6, 0); }
+          for (let k = 0; k < 4; k++) {
+            const cx = 320 + BOFF[k] * 400, col = '#' + ('000000' + BCOL[k].toString(16)).slice(-6);
+            h.strokeStyle = col; h.lineWidth = 4; h.beginPath(); h.arc(cx, 104, 61, 0, 6.2832); h.stroke(); h.lineWidth = 2; h.beginPath(); h.arc(cx, 104, 70, 0, 6.2832); h.stroke();
+            for (let q = 0; q < 12; q++) { const a = q * 0.5236; h.beginPath(); h.moveTo(cx + Math.cos(a) * 70, 104 + Math.sin(a) * 70); h.lineTo(cx + Math.cos(a) * 78, 104 + Math.sin(a) * 78); h.stroke(); }
+            if (k < 3) { const mx = cx + 80; h.strokeStyle = '#ffcf6a'; h.lineWidth = 3; h.beginPath(); h.moveTo(cx + 78, 104); h.lineTo(mx + 0, 104); h.moveTo(mx + 0, 104); h.lineTo(cx + 160 - 78, 104); h.stroke(); h.fillStyle = '#ffcf6a'; h.beginPath(); h.moveTo(mx, 94); h.lineTo(mx + 8, 104); h.lineTo(mx, 114); h.lineTo(mx - 8, 104); h.closePath(); h.fill(); }
+          }
+          const t2 = new THREE.CanvasTexture(ic);
+          const p2 = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.52), noDark(new THREE.MeshBasicMaterial({ map: t2, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })));
+          p2.rotation.x = -Math.PI / 2; p2.position.set(BX, Y0 + 0.9602, BZ); root.add(p2); BENCH.rn2 = p2;
+        })();
         // the sign: a picture on each side, so it reads the right way round from both
         [1, -1].forEach(function (f) { const pl = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.5), noDark(new THREE.MeshBasicMaterial({ map: benchTex, transparent: true }))); pl.position.set(BX, Y0 + 1.72, BZ + SZ + f * 0.034); if (f < 0) pl.rotation.y = Math.PI; root.add(pl); });
         // a faint column of gold light over it, so it can be found in the fog
@@ -16716,6 +16853,9 @@ window.PX_EARLY = (function () {
         box(BX - 1.95, Y0 - 0.3, BZ - 0.95, BX + 1.95, Y0 + 0.04, BZ + 0.95);
         box(BX + AX - 0.3, Y0, BZ + AZ - 0.16, BX + AX + 0.5, Y0 + 0.78, BZ + AZ + 0.16);
         [-1, 1].forEach(function (s) { box(BX + s * 0.9 - 0.06, Y0, BZ + SZ - 0.06, BX + s * 0.9 + 0.06, Y0 + 2.1, BZ + SZ + 0.06); });
+        box(BX - 2.18, Y0 - 0.56, BZ - 1.13, BX + 2.18, Y0 - 0.04, BZ + 1.13);                                                                                                     // (v276) the lower step, the four corner posts, the barrel, the grindstone and the logs
+        [-1, 1].forEach(function (sx) { [-1, 1].forEach(function (sz) { box(BX + sx * 1.84 - 0.125, Y0, BZ + sz * 0.84 - 0.125, BX + sx * 1.84 + 0.125, Y0 + 0.37, BZ + sz * 0.84 + 0.125); }); });
+        box(BX + 1.45 - 0.26, Y0, BZ - 0.5 - 0.26, BX + 1.45 + 0.26, Y0 + 0.64, BZ - 0.5 + 0.26); box(BX - 1.55 - 0.32, Y0, BZ - 0.28, BX - 1.55 + 0.32, Y0 + 0.9, BZ + 0.28); box(BX + 1.1, Y0, BZ + 0.42, BX + 1.7, Y0 + 0.27, BZ + 0.86);
         listOut(); benchDraw();
       })();
       const benchZone = function (p) { return BENCH.ok && Math.abs(p.x - BENCH.x) < 1.0 && Math.abs(p.z - BENCH.z) < 0.55 && p.y > BENCH.y + BENCH.TOP - 0.05 && p.y < BENCH.y + 1.9; };      // over the top of the bench (anything that lands on it too)
@@ -16753,9 +16893,26 @@ window.PX_EARLY = (function () {
         BENCH.t = -1; const F = BENCH.fx; if (F) { F.glow.visible = F.flash.visible = F.ring.visible = F.pk.visible = false; }
         for (let k = 0; k < 4; k++) if (BENCH.placed[k]) { root.remove(BENCH.placed[k]); BENCH.placed[k] = null; }
       }
+      function benchEmber(e, dt) {                                                               // (v276) the sparks that rise from a brazier: they drift up, sway, cool and go out, then start again at the coals
+        const p = e.g.attributes.position.array, c = e.g.attributes.color.array;
+        for (let k = 0; k < e.st.length; k++) {
+          const s = e.st[k]; s.age += dt; if (s.age > s.life) { s.age = 0; s.life = 1.3 + Math.random() * 1.5; s.vy = 0.35 + Math.random() * 0.5; s.ox = (Math.random() - 0.5) * 0.3; s.oz = (Math.random() - 0.5) * 0.3; }
+          const u = s.age / s.life, f = (1 - u) * (1 - u) * Math.min(1, s.age * 8);
+          p[k * 3] = e.x + s.ox + Math.sin(s.age * 3 + s.ph) * 0.06 * (1 + u); p[k * 3 + 1] = e.y + s.age * s.vy + 0.15 * u; p[k * 3 + 2] = e.z + s.oz + Math.cos(s.age * 2.6 + s.ph) * 0.06 * (1 + u);
+          c[k * 3] = 1.0 * f; c[k * 3 + 1] = (0.35 + 0.35 * (1 - u)) * f; c[k * 3 + 2] = 0.08 * f;
+        }
+        e.g.attributes.position.needsUpdate = true; e.g.attributes.color.needsUpdate = true;
+      }
       function benchUpdate(dt) {
         if (!BENCH.ok) return; const t = clock, bx = BENCH.x, by = BENCH.y, bz = BENCH.z;
-        for (let i = 0; i < BENCH.fl.length; i++) { const f = BENCH.fl[i], w = 0.9 + 0.25 * Math.sin(t * 11 + i * 2.1) + 0.08 * Math.sin(t * 27 + i); f.o.scale.set(1.1 - 0.2 * (w - 0.9), w, 1.1 - 0.2 * (w - 0.9)); f.o.rotation.y += dt * 2; f.i.scale.set(1, 0.85 + 0.3 * Math.sin(t * 15 + i), 1); f.s.material.opacity = 0.5 + 0.1 * Math.sin(t * 9 + i); }
+        for (let i = 0; i < BENCH.fl.length; i++) {                                                // the braziers: every tongue of flame has its own beat, and sways
+          const f = BENCH.fl[i], ph = i * 2.1, w = 0.92 + 0.13 * Math.sin(t * 11 + ph) + 0.06 * Math.sin(t * 27 + i);
+          for (let k = 0; k < f.t.length; k++) { const q = f.t[k], s = 1 + 0.2 * Math.sin(t * (8 + k * 1.7) + q.ph + ph) + 0.08 * Math.sin(t * (21 + k * 3.1) + q.ph); q.m.scale.set(1 - 0.12 * (s - 1), s * w, 1 - 0.12 * (s - 1)); q.m.rotation.x = q.rx + 0.09 * Math.sin(t * (3.1 + k * 0.4) + q.ph); q.m.rotation.z = q.rz + 0.09 * Math.cos(t * (2.7 + k * 0.5) + q.ph); }
+          f.s.material.opacity = 0.5 + 0.1 * Math.sin(t * 9 + i) + 0.04 * Math.sin(t * 23 + ph); f.fg.material.opacity = 0.36 + 0.07 * Math.sin(t * 7 + ph) + 0.03 * Math.sin(t * 19);
+        }
+        for (let i = 0; i < BENCH.em.length; i++) benchEmber(BENCH.em[i], dt);
+        for (let i = 0; i < BENCH.lm.length; i++) { const l = BENCH.lm[i]; l.s.material.opacity = l.o * (0.82 + 0.14 * Math.sin(t * 13 + l.ph) + 0.06 * Math.sin(t * 31 + l.ph)); if (l.m) l.m.scale.y = 1 + 0.16 * Math.sin(t * 17 + l.ph); }
+        if (BENCH.rn) { BENCH.rn.material.opacity = 0.62 + 0.14 * Math.sin(t * 1.3); BENCH.rn2.material.opacity = 0.78 + 0.12 * Math.sin(t * 2.1 + 1); }
         for (let k = 0; k < 4; k++) {
           const S = BENCH.sl[k], m = BENCH.placed[k]; if (S) S.sp.material.opacity = m ? 0.75 : 0.16;
           if (m && BENCH.t < 0) { m.position.y = by + 1.2 + 0.03 * Math.sin(t * 1.6 + k); m.rotation.y = t * (0.6 + k * 0.1); }
