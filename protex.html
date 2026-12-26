@@ -4105,6 +4105,24 @@ window.PX_EARLY = (function () {
     };
   });
 
+  /* ---- (v280) BRAMBLE, the pet baby bear: every number that can be tuned is here (the price, the sizes, how he walks, how long a stroke takes, the sounds, the animations, the voice). ---- */
+  const BRAMBLE = {
+    name: 'BRAMBLE',
+    price: { chips: 75, shards: 3 },                                  // what he costs in the pet shop (Tobxz pays nothing)
+    sizes: [0.75, 1.0, 1.35], sizeNames: ['SMALL', 'MEDIUM', 'BIG'], defSize: 1,   // the SIZE buttons (1.0 is 0.34 m tall: a baby next to the 1.9 m bear)
+    follow: { near: 0.8, start: 1.4, walk: 0.9, run: 4.2, runFrom: 3.4, teleport: 10, turn: 9, trail: 0.22 },   // metres, metres per second, turn speed per second
+    gait: { rate: 7.5, swing: 0.75, lean: 0.1 },                      // the arm walk: steps per second, how far the arms swing (radians), how far he leans into it
+    pet: { on: true, hover: 0.12, purrAfter: 0.25, heartEvery: 0.8, speed: 3 },   // hover: how far from his head a paw still pets him; speed: how fast he gets happy
+    hold: { on: true, grab: 0.2, place: 0.3, gravity: 9.8, bounce: 0.3 },        // grab: how close a squeezing paw must be; place: below this height he is put down gently
+    climb: { on: true, reach: 0.3, speed: 0.24 },                     // reach: how close a paw squeezing the trigger must be; speed: metres per second up the arm
+    shoulder: { on: true, up: 0.05, in: 0.05 },
+    idle: { first: 5, min: 7, max: 16, sit: 3, wave: 3, stretch: 2, look: 3, sitTime: [5, 10] },   // how often he does things on his own and how likely each is
+    sound: { on: true, volume: 1, pitch: 1, range: 10, purr: true },
+    anim: { speed: 1, ears: 1, blink: [2.2, 5.5], hearts: true },
+    voice: { on: true, range: 3.5, cooldown: 2, yes: 0.65, vad: 0.05 },         // he only hears his OWNER's microphone; range: how close the owner must be; yes: how often a yes-or-no question gets a nod
+    net: { hz: 5, max: 6, far: 28 }                                   // how often his state is sent, how many other players' Brambles are drawn, how far away they are still drawn
+  };
+
   /* ---------------------------------------------------------------------
      SECTION: SHOP  (B1, one floor below the lobby). Reached by the lift. It has the computer nook,
      two display bays (an empty one for a top hat, and the candy cane), an "items" floor, and a mirror.
@@ -4686,7 +4704,7 @@ window.PX_EARLY = (function () {
       term.mesh = plane(termT, WW, WH, -12.895, by, bz, Math.PI / 2, 0xf0f0f0);
     }
     /* ---- ATM (east wall, south of the mirror): shows how many NEUROCHIPS, CORE SHARDS and PEPPERMINTS you hold ---- */
-    const WAL = { chips: 0, shards: 0, pep: 0, xp: 0, lvl: 1, g: 0, cane: 0, hat: 0, suit: 0, santa: 0, stalker: 0, wendigo: 0, shy: 0, spider: 0, krampus: 0, cat: 0, bear: 0, px: 0 };            // px: when the PROTEX Ore week ends (ms); g: 1 once the starting gift has been given                         // what the player holds (kept on this device)
+    const WAL = { chips: 0, shards: 0, pep: 0, xp: 0, lvl: 1, g: 0, cane: 0, hat: 0, suit: 0, santa: 0, stalker: 0, wendigo: 0, shy: 0, spider: 0, krampus: 0, cat: 0, bear: 0, px: 0, bramble: 0, bpet: 0, bsz: 1, bsnd: 1, bvc: 1 };            // px: when the PROTEX Ore week ends (ms); g: 1 once the starting gift has been given                         // what the player holds (kept on this device)
     let walSeq = 0;                                                              // counts every save, so the newest copy wins when two copies differ
     function walGrant() { if (WAL.g < 1) { WAL.g = 1; WAL.chips += 250; WAL.shards += 3; saveWal(); } }     // everybody starts with 250 Neurochips and 3 Core Shards (once, also for a wallet saved before this)
     function walTake(o) { if (!o || !(o.seq >= walSeq)) return false; for (const k in WAL) if (isFinite(o[k]) && o[k] >= 0) WAL[k] = Math.floor(o[k]); walSeq = o.seq; syncOwned(); walGrant(); return true; }
@@ -4697,7 +4715,7 @@ window.PX_EARLY = (function () {
     function idb(fn) { try { const rq = indexedDB.open('protex', 1); rq.onupgradeneeded = function () { rq.result.createObjectStore('kv'); }; rq.onsuccess = function () { try { fn(rq.result); } catch (e) { /* ignore */ } }; } catch (e) { /* no storage */ } }
     function saveWal() {
       walSeq++;
-      const o = { chips: WAL.chips, shards: WAL.shards, pep: WAL.pep, xp: WAL.xp, lvl: WAL.lvl, g: WAL.g, cane: WAL.cane, hat: WAL.hat, suit: WAL.suit, santa: WAL.santa, stalker: WAL.stalker, wendigo: WAL.wendigo, shy: WAL.shy, spider: WAL.spider, krampus: WAL.krampus, cat: WAL.cat, bear: WAL.bear, px: WAL.px, seq: walSeq };
+      const o = { chips: WAL.chips, shards: WAL.shards, pep: WAL.pep, xp: WAL.xp, lvl: WAL.lvl, g: WAL.g, cane: WAL.cane, hat: WAL.hat, suit: WAL.suit, santa: WAL.santa, stalker: WAL.stalker, wendigo: WAL.wendigo, shy: WAL.shy, spider: WAL.spider, krampus: WAL.krampus, cat: WAL.cat, bear: WAL.bear, px: WAL.px, bramble: WAL.bramble, bpet: WAL.bpet, bsz: WAL.bsz, bsnd: WAL.bsnd, bvc: WAL.bvc, seq: walSeq };
       try { localStorage.setItem('protex_wallet', JSON.stringify(o)); } catch (e) { /* no storage */ }
       idb(function (db) { db.transaction('kv', 'readwrite').objectStore('kv').put(o, 'wallet'); });
     }
@@ -5000,12 +5018,110 @@ window.PX_EARLY = (function () {
     shopLight.position.set(-7.5, SY + 3.0, 0);
     root.add(shopLight);
 
+
+    /* ---- (v280) THE PET SHOP: Bramble's pedestal (bay 5), a PET SHOP sign over bays 4 and 5, and a touch kiosk in front of them. The kiosk buys him (75 Neurochips + 3 Core Shards), equips and puts him away, calls him,
+       sets his size, and turns his sounds and his listening on and off. What you own and what is equipped lives in the wallet (bramble, bpet, bsz, bsnd, bvc), so it is kept between sessions like everything else you buy. ---- */
+    PRICE.bramble = BRAMBLE.price;
+    const pets = { regions: [], flash: '', flashAt: 0, msg: '', msgAt: 0, W: 0.84, H: 0.84 * 305 / 512, key: '' };
+    const petT = c.makeTex(1024, 610, function () {}, { dynamic: true });
+    const petStand = { x: bayX(5), y: SY + 1.071, z: -5.0 };
+    function petFace(x, cx, cy, s) {                                                                 // Bramble's face, drawn on the kiosk screen
+      const TAU = Math.PI * 2; x.save(); x.translate(cx, cy); x.scale(s, s);
+      x.fillStyle = '#7d4d26'; [-1, 1].forEach(function (sd) { x.beginPath(); x.arc(sd * 37, -37, 17, 0, TAU); x.fill(); });
+      x.fillStyle = '#dcae92'; [-1, 1].forEach(function (sd) { x.beginPath(); x.arc(sd * 37, -37, 9, 0, TAU); x.fill(); });
+      x.fillStyle = '#8a5a30'; x.beginPath(); x.arc(0, 0, 50, 0, TAU); x.fill();
+      x.fillStyle = '#d2b48c'; x.beginPath(); x.ellipse(0, 17, 25, 19, 0, 0, TAU); x.fill();
+      x.fillStyle = 'rgba(255,120,140,0.6)'; [-1, 1].forEach(function (sd) { x.beginPath(); x.ellipse(sd * 38, 13, 9, 6.5, 0, 0, TAU); x.fill(); });
+      [-1, 1].forEach(function (sd) { x.fillStyle = '#0a0709'; x.beginPath(); x.ellipse(sd * 23, -6, 11.5, 13.5, 0, 0, TAU); x.fill(); x.fillStyle = '#fff'; x.beginPath(); x.arc(sd * 23 + 3.5, -11.5, 4.6, 0, TAU); x.fill(); x.beginPath(); x.arc(sd * 23 - 3, -1, 2.3, 0, TAU); x.fill(); });
+      x.fillStyle = '#1a1112'; x.beginPath(); x.ellipse(0, 7, 9, 6.5, 0, 0, TAU); x.fill();
+      x.strokeStyle = '#7a3a34'; x.lineWidth = 2.2; x.beginPath(); x.moveTo(0, 12); x.lineTo(0, 19); x.moveTo(-11, 22); x.quadraticCurveTo(-5, 28, 0, 19); x.quadraticCurveTo(5, 28, 11, 22); x.stroke();
+      x.fillStyle = '#c8262c'; x.fillRect(-26, 49, 52, 9); x.fillStyle = '#f3e7c9'; for (let i = 0; i < 6; i++) x.fillRect(-23 + i * 9, 52.5, 4, 1.4);
+      x.fillStyle = '#f2c23a'; x.beginPath(); x.arc(0, 63, 5.5, 0, TAU); x.fill(); x.fillStyle = '#7a5a10'; x.fillRect(-3.5, 64, 7, 1.3);
+      x.restore();
+    }
+    function drawPets() {
+      const x = petT.ctx, w = 512, h = 305, now = performance.now(), own = WAL.bramble === 1, pr = BRAMBLE.price;
+      x.setTransform(2, 0, 0, 2, 0, 0);
+      x.fillStyle = '#04110a'; x.fillRect(0, 0, w, h);
+      pets.regions = []; x.textBaseline = 'middle';
+      const btn = function (id, label, x0, y0, bw, bh, on, size, dim) {
+        const hot = pets.flash === id && now - pets.flashAt < 220;
+        x.fillStyle = hot ? '#d8ffe4' : (dim ? '#06200f' : (on ? '#e0b52a' : '#39d46a')); x.fillRect(x0, y0, bw, bh);
+        x.strokeStyle = '#39d46a'; x.lineWidth = 1.5; x.strokeRect(x0 + 0.75, y0 + 0.75, bw - 1.5, bh - 1.5);
+        x.fillStyle = (dim && !hot) ? '#39d46a' : '#04110a'; x.font = '700 ' + (size || 17) + 'px ' + FONT_M; x.textAlign = 'center'; x.fillText(label, x0 + bw / 2, y0 + bh / 2 + 1);
+        pets.regions.push({ id: id, x: x0, y: y0, w: bw, h: bh });
+      };
+      x.fillStyle = '#39d46a'; x.fillRect(8, 6, 496, 28);
+      x.fillStyle = '#04110a'; x.font = '700 17px ' + FONT_M; x.textAlign = 'center'; x.fillText('PET SHOP   -   ' + BRAMBLE.name, 256, 21);
+      x.fillStyle = '#06200f'; x.fillRect(8, 40, 150, 216); x.strokeStyle = '#39d46a'; x.lineWidth = 1.5; x.strokeRect(8.75, 40.75, 148.5, 214.5);
+      petFace(x, 83, 108, 1.15);
+      x.fillStyle = '#39d46a'; x.font = '700 12px ' + FONT_M; x.textAlign = 'center';
+      x.fillText('A BABY BEAR FOR YOU', 83, 192); x.fillText('PET HIS HEAD', 83, 208); x.fillText('SQUEEZE TO HOLD HIM', 83, 222); x.fillText('TRIGGER LETS HIM CLIMB', 83, 236);
+      x.textAlign = 'left'; x.fillStyle = '#39d46a'; x.font = '700 15px ' + FONT_M;
+      x.fillText(own ? 'BRAMBLE IS YOURS' : 'PRICE: ' + priceText('bramble'), 168, 52);
+      x.font = '700 13px ' + FONT_M; x.fillText('YOU HAVE ' + WAL.chips + ' CHIPS + ' + WAL.shards + ' SHARDS', 168, 74);
+      if (!own) {
+        btn('pbuy', canPay('bramble') ? 'BUY BRAMBLE' : 'BUY BRAMBLE  (NEED MORE)', 168, 92, 336, 52, false, 20, !canPay('bramble'));
+        x.fillStyle = '#39d46a'; x.font = '700 12px ' + FONT_M; x.textAlign = 'center'; x.fillText('YOU KEEP HIM FOREVER', 336, 160); x.fillText('EQUIP HIM FROM HERE ANY TIME', 336, 178);
+      } else {
+        btn('peq', WAL.bpet ? 'PUT HIM AWAY' : 'EQUIP BRAMBLE', 168, 92, 336, 52, !!WAL.bpet, 20);
+        btn('pcall', 'CALL HIM TO ME', 168, 150, 336, 30, false, 15, true);
+        for (let k = 0; k < 3; k++) btn('psz' + k, BRAMBLE.sizeNames[k], 168 + k * 114, 186, 108, 30, (WAL.bsz | 0) === k, 14);
+        btn('psnd', WAL.bsnd === 0 ? 'SOUND OFF' : 'SOUND ON', 168, 222, 164, 30, WAL.bsnd !== 0, 14);
+        btn('pvc', WAL.bvc === 0 ? 'LISTENS OFF' : 'LISTENS ON', 340, 222, 164, 30, WAL.bvc !== 0, 14);
+      }
+      x.fillStyle = '#39d46a'; x.fillRect(8, 262, 496, 34);
+      x.fillStyle = '#04110a'; x.font = '700 16px ' + FONT_M; x.textAlign = 'center';
+      const m = (pets.msg && now - pets.msgAt < 2600) ? pets.msg : (own ? (WAL.bpet ? 'BRAMBLE FOLLOWS YOU' : 'BRAMBLE IS RESTING') : BRAMBLE.name + ' IS WAITING FOR YOU');
+      x.fillText(m, 256, 279);
+      x.fillStyle = 'rgba(0,0,0,0.18)'; for (let y = 0; y < h; y += 4) x.fillRect(0, y, w, 1);
+      petT.tex.needsUpdate = true;
+    }
+    pets.press = function (id) {
+      const own = WAL.bramble === 1; let msg = '';
+      if (id === 'pbuy') {
+        if (own) msg = 'YOU ALREADY HAVE HIM';
+        else if (canPay('bramble')) { buyItem('bramble'); WAL.bpet = 1; saveWal(); msg = 'BRAMBLE IS YOURS!'; }
+        else msg = 'NOT ENOUGH ' + CUR[missing('bramble')][0];
+      } else if (!own) msg = 'BUY BRAMBLE FIRST';
+      else if (id === 'peq') { WAL.bpet = WAL.bpet ? 0 : 1; saveWal(); msg = WAL.bpet ? 'BRAMBLE IS WITH YOU' : 'BRAMBLE IS RESTING'; }
+      else if (id === 'pcall') { if (!WAL.bpet) { WAL.bpet = 1; saveWal(); } try { if (!Pets.callHim()) msg = 'HE IS ON HIS WAY'; else msg = 'HERE HE COMES!'; } catch (e) { msg = 'HE IS ON HIS WAY'; } }
+      else if (id.indexOf('psz') === 0) { WAL.bsz = +id[3]; saveWal(); msg = 'SIZE: ' + BRAMBLE.sizeNames[WAL.bsz]; }
+      else if (id === 'psnd') { WAL.bsnd = WAL.bsnd === 0 ? 1 : 0; saveWal(); msg = WAL.bsnd ? 'HIS SOUNDS ARE ON' : 'HIS SOUNDS ARE OFF'; }
+      else if (id === 'pvc') { WAL.bvc = WAL.bvc === 0 ? 1 : 0; saveWal(); msg = WAL.bvc ? 'HE LISTENS TO YOU (MIC ON)' : 'HE WILL NOT LISTEN'; }
+      pets.msg = msg; pets.msgAt = performance.now(); pets.flash = id; pets.flashAt = pets.msgAt; pets.key = ''; drawPets();
+    };
+    function petsRedraw() {
+      const now = performance.now(), k = [WAL.chips, WAL.shards, WAL.bramble, WAL.bpet, WAL.bsz, WAL.bsnd, WAL.bvc, isTobxz() ? 1 : 0, (now - pets.flashAt < 400) ? Math.floor(now / 100) : 0, (pets.msg && now - pets.msgAt < 2700) ? pets.msg : '', document.fonts ? document.fonts.status : ''].join(',');
+      if (k !== pets.key) { pets.key = k; drawPets(); }
+    }
+    drawPets();
+    {
+      // the kiosk: a dark cabinet in front of bays 4 and 5 with the screen in a frame, an amber edge, and a lit PET SHOP board on the back wall over the two bays
+      const kx = -8.1, kz = -3.3, zf = kz + 0.15;
+      colorBox(0x23282b, kx, SY + 0.65, kz, 1.0, 1.3, 0.3, true);
+      colorBox(0x14181a, kx, SY + 1.32, kz, 1.04, 0.05, 0.34, false);
+      colorBox(0x8c7418, kx, SY + 0.04, zf - 0.005, 1.0, 0.04, 0.012, false);
+      colorBox(0x0d1011, kx, SY + 0.98, zf + 0.001, 0.94, 0.6, 0.02, false);
+      pets.mesh = plane(petT, pets.W, pets.H, kx, SY + 0.98, zf + 0.0125, 0, 0xf0f0f0);
+      [-1, 1].forEach(function (sd) { colorBox(0x8c7418, kx + sd * 0.465, SY + 0.98, zf + 0.002, 0.012, 0.6, 0.024, false); });
+      colorBox(0x8c7418, kx, SY + 1.285, zf + 0.002, 0.94, 0.012, 0.024, false); colorBox(0x8c7418, kx, SY + 0.675, zf + 0.002, 0.94, 0.012, 0.024, false);
+      const signT = c.makeTex(1024, 128, function (x, w, h) {
+        x.fillStyle = '#10261a'; x.fillRect(0, 0, w, h); x.strokeStyle = '#c9a31f'; x.lineWidth = 6; x.strokeRect(6, 6, w - 12, h - 12);
+        x.fillStyle = '#e8c840'; x.font = '700 82px ' + FONT_D; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('PET SHOP', w / 2, h / 2 + 4);
+        [[110, 0], [w - 110, 0]].forEach(function (q) { x.save(); x.translate(q[0], h / 2); x.fillStyle = '#e8c840'; x.beginPath(); x.ellipse(0, 10, 17, 14, 0, 0, 6.2832); x.fill(); [[-17, -12], [-6, -22], [6, -22], [17, -12]].forEach(function (b) { x.beginPath(); x.ellipse(b[0], b[1] + 6, 6, 8, 0, 0, 6.2832); x.fill(); }); x.restore(); });
+      });
+      plane(signT, 2.0, 0.25, (bayX(4) + bayX(5)) / 2, SY + 2.6, -5.355, 0, 0xe0e0e0);
+    }
+
     let lastTerm = -1;
     return {
       name: 'shop',
       term: term,
       vend: vend,
       lb: lb,
+      pets: pets,
+      petStand: petStand,
       wallet: WAL,
       addXp: addXp,
       unlocked: function () { return lastUnl; },
@@ -5024,7 +5140,7 @@ window.PX_EARLY = (function () {
         const v = 0.93 + 0.07 * Math.sin(t * 100);
         tubeMats.steady.color.setRGB(0.84 * v, 0.94 * v, 0.86 * v);
         showCane.rotation.y = t * 0.6; showHat.rotation.y = -t * 0.6; showSanta.rotation.y = t * 0.6; suitStand(t);
-        if (t - lastTerm > 0.25) { lastTerm = t; drawTerm(t); drawDesk(t); drawPrices(); }
+        if (t - lastTerm > 0.25) { lastTerm = t; drawTerm(t); drawDesk(t); drawPrices(); petsRedraw(); }
         lb.tick();
       }
     };
@@ -5287,6 +5403,44 @@ window.PX_EARLY = (function () {
       sfxNoiseBurst(ac, out, at, 'highpass', 4200, 4200, 0.7, (0.4 + Math.random() * 0.8) * vol, 0.0006, 0.02);
     }
   }
+  // (v280) Bramble's voice: a small bear's hums, chirps and a purr, made from a sawtooth through two vowel resonances (kind: purr, happy, chirp, squeak, yawn, giggle, oof, sigh, pop; pitch: 1 = as made)
+  function synthVoice(ac, out, t, f0, f1, dur, peak, att, vibHz, vibAmt, F1, F2) {
+    const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f0, t); o.frequency.linearRampToValueAtTime(f1, t + dur);
+    if (vibHz) { const l = ac.createOscillator(), lg = ac.createGain(); l.frequency.value = vibHz; lg.gain.value = f0 * vibAmt; l.connect(lg); lg.connect(o.frequency); l.start(t); l.stop(t + dur + 0.05); }
+    const g = ac.createGain(); sfxEnv(g, t, peak, att, Math.max(0.02, dur - att));
+    [F1, F2].forEach(function (f, i) { const b = ac.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = f; b.Q.value = 5; const bg = ac.createGain(); bg.gain.value = i ? 0.45 : 1; o.connect(b); b.connect(bg); bg.connect(g); });
+    g.connect(out); o.start(t); o.stop(t + dur + 0.05);
+  }
+  function synthBear(ac, dest, t, kind, vol, pan, pitch) {
+    let end = dest;
+    if (pan && ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); p.connect(sfxLimiter(ac, dest)); end = p; }
+    const out = sfxOut(ac, end, 1.0, end !== dest), k = pitch || 1;
+    if (kind === 'purr') {                                                                    // a low rumble that pulses about 26 times a second, with a soft hum on it
+      const o = ac.createOscillator(), am = ac.createGain(), lf = ac.createOscillator(), lg = ac.createGain(), lp = ac.createBiquadFilter(), g = ac.createGain();
+      o.type = 'sawtooth'; o.frequency.setValueAtTime(84 * k, t); o.frequency.linearRampToValueAtTime(78 * k, t + 0.95);
+      lf.frequency.value = 25 + 3 * k; lg.gain.value = 0.5; am.gain.value = 0.5; lf.connect(lg); lg.connect(am.gain);
+      lp.type = 'lowpass'; lp.frequency.value = 520; lp.Q.value = 0.7;
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.5 * vol, t + 0.18); g.gain.setValueAtTime(0.5 * vol, t + 0.7); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.0);
+      o.connect(am); am.connect(lp); lp.connect(g); g.connect(out); o.start(t); lf.start(t); o.stop(t + 1.05); lf.stop(t + 1.05);
+      synthVoice(ac, out, t + 0.05, 170 * k, 182 * k, 0.9, 0.09 * vol, 0.25, 5, 0.012, 320, 1000);
+    } else if (kind === 'happy') {                                                            // "mm-hm-hm": three soft rising hums
+      [[0, 250, 300], [0.2, 270, 330], [0.42, 300, 270]].forEach(function (n) { synthVoice(ac, out, t + n[0], n[1] * k, n[2] * k, 0.16, 0.2 * vol, 0.03, 7, 0.02, 380, 1250); });
+    } else if (kind === 'chirp') {                                                            // "hi-hi!"
+      synthVoice(ac, out, t, 430 * k, 540 * k, 0.1, 0.22 * vol, 0.015, 0, 0, 700, 2300); synthVoice(ac, out, t + 0.13, 520 * k, 700 * k, 0.12, 0.24 * vol, 0.015, 0, 0, 700, 2400);
+    } else if (kind === 'squeak') {                                                           // "eep!": picked up
+      synthVoice(ac, out, t, 520 * k, 1000 * k, 0.13, 0.26 * vol, 0.012, 0, 0, 800, 2700);
+    } else if (kind === 'yawn') {                                                             // "aaaah": a falling breath
+      synthVoice(ac, out, t, 500 * k, 250 * k, 0.9, 0.2 * vol, 0.3, 5, 0.015, 800, 1400); sfxNoiseBurst(ac, out, t, 'bandpass', 1800, 900, 1.2, 0.5 * vol, 0.3, 0.6);
+    } else if (kind === 'giggle') {
+      [620, 720, 650, 760].forEach(function (f, i) { synthVoice(ac, out, t + i * 0.1, f * k, f * 1.08 * k, 0.07, 0.2 * vol, 0.01, 0, 0, 750, 2400); });
+    } else if (kind === 'oof') {                                                              // landing: a small "oof"
+      synthVoice(ac, out, t, 200 * k, 110 * k, 0.11, 0.3 * vol, 0.01, 0, 0, 600, 1100); sfxSine(ac, out, t, 90, 50, 0.09, 0.5 * vol, 0.002, 0.08);
+    } else if (kind === 'sigh') {
+      synthVoice(ac, out, t, 310 * k, 215 * k, 0.55, 0.14 * vol, 0.15, 0, 0, 520, 1200);
+    } else if (kind === 'pop') {                                                              // popping in next to you
+      sfxSine(ac, out, t, 380, 950, 0.07, 0.35 * vol, 0.004, 0.07); synthVoice(ac, out, t + 0.06, 560 * k, 760 * k, 0.08, 0.18 * vol, 0.01, 0, 0, 800, 2500);
+    }
+  }
   // a fox screaming: a harsh rising voice through a clipper and two vocal resonances, with a fast vibrato; a long one for a lost arm, a short one cut off for a lost head
   function synthScream(ac, dest, t, vol, pan, long) {
     let end = dest;
@@ -5491,6 +5645,12 @@ window.PX_EARLY = (function () {
       gore: function (vol, pan, head) {
         if (!ac || !running || ac.state !== 'running' || !admit(head ? 'goreH' : 'goreA', head ? 3 : 2, head ? 2.5 : 1.2)) return;
         try { synthGore(ac, sfxDest(), ac.currentTime, vol === undefined ? 1 : vol, pan || 0, !!head); } catch (err) { /* audio is optional */ }
+      },
+      // (v280) Bramble: kind (see synthBear), vol 0..1, pan -1..1, pitch
+      bear: function (kind, vol, pan, pitch) {
+        if (!ac || !running || ac.state !== 'running' || !admit('bear' + kind, kind === 'purr' ? 0.5 : 0.7, kind === 'purr' ? 1.0 : (kind === 'yawn' ? 0.9 : 0.5))) return false;
+        try { synthBear(ac, sfxDest(), ac.currentTime, kind, vol === undefined ? 1 : vol, pan || 0, pitch || 1); return true; } catch (err) { /* audio is optional */ }
+        return false;
       },
       // the Fish Bowl Helmet bursting (vol 0..1, pan -1..1)
       glass: function (vol, pan) {
@@ -6373,7 +6533,141 @@ window.PX_EARLY = (function () {
     }
     function makeSuit() { if (!suitTpl) suitTpl = buildSuit(); return suitTpl.clone(); }
 
-    return { head: head, catHead: catHead, bearHead: bearHead, bellyMat: bellyMat, bellyPaint: bellyPaint, torso: torso, torsoPoint: torsoPoint, makeSuit: makeSuit, suitMats: suitMats, torsoFront: torsoFront, skullZ: skullZ, white: white, claw: claw, furMap: furMap, whiteMap: whiteMap, PAW_K: PAW_K,
+    /* ---- (v280) BRAMBLE: a baby bear, the pet. The same bear (the brown coat, the tan muzzle and belly, round ears, a dark nose, a red collar with a gold bell instead of the bear's white bandana), a quarter of the size and cuter: a big round head,
+       a short muzzle, huge shiny beady eyes with two glints, pink cheeks, a round little body, no legs, and long arms that reach the ground: he walks on them. He faces -z. Origin: the middle of his feet on the ground (scale 1 = 0.25 m tall).
+       The static parts are merged (the head, the body, each arm and each leg is ONE mesh), so he is about 12 draw calls and 5,000 triangles, and the geometry and materials are shared by every Bramble in the game. ---- */
+    let BR = null;
+    function mergeG(list) {                                       // several indexed geometries (position, normal, uv, colour) into one
+      let n = 0, ni = 0; list.forEach(function (g) { n += g.attributes.position.count; ni += g.index.count; });
+      const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2), col = new Float32Array(n * 3), idx = new Uint16Array(ni); let o = 0, oi = 0;
+      list.forEach(function (g) {
+        const c = g.attributes.position.count; pos.set(g.attributes.position.array, o * 3); nor.set(g.attributes.normal.array, o * 3); uv.set(g.attributes.uv.array, o * 2); col.set(g.attributes.color.array, o * 3);
+        for (let i = 0; i < g.index.count; i++) idx[oi + i] = g.index.array[i] + o; o += c; oi += g.index.count; g.dispose();
+      });
+      const m = new THREE.BufferGeometry(); m.setAttribute('position', new THREE.BufferAttribute(pos, 3)); m.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); m.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); m.setAttribute('color', new THREE.BufferAttribute(col, 3)); m.setIndex(new THREE.BufferAttribute(idx, 1));
+      return m;
+    }
+    function brambleKit() {
+      if (BR) return BR;
+      const css = '#8a5a30', c0 = new THREE.Color(css), brown = [c0.r * 1.05, c0.g * 1.05, c0.b * 1.05], tan = bearTan(css), dark = [c0.r * 0.55, c0.g * 0.55, c0.b * 0.55], paw = [brown[0] * 0.86, brown[1] * 0.86, brown[2] * 0.86];
+      const T = function (g, x, y, z) { g.translate(x, y, z); return g; };
+      const col = function (g, fn) { paint(g, fn); return g; };
+      const K = { fur: glowMat(THREE.FrontSide), eye: new THREE.MeshLambertMaterial({ color: 0x07050a, emissive: 0x0b080e }), glint: new THREE.MeshBasicMaterial({ color: 0xffffff }), mouth: new THREE.MeshBasicMaterial({ color: 0x3a1a18 }), lid: new THREE.MeshBasicMaterial({ color: 0x1a0e0a }), blush: new THREE.MeshBasicMaterial({ color: 0xff8fa0, transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide }),
+        mouthIn: new THREE.MeshBasicMaterial({ color: 0x5a1c22 }) };
+      // the head: the skull and the muzzle in one mesh (the muzzle fades from the coat into the tan)
+      const HS = { cy: 0.035, rx: 0.086, ry: 0.075, rz: 0.077 };
+      const sk = col(T(blobGeo(HS.rx, HS.ry, HS.rz, 2.1, function (p) { p.x *= 1 - 0.07 * ss(0.0, -0.06, p.y); }, 22, 16), 0, HS.cy, 0), function (p, o) {
+        const top = 1 - 0.13 * ss(0.03, 0.11, p.y) - 0.05 * ss(0.03, 0.08, p.z), mz = (1 - ss(-0.07, -0.04, p.z)) * (1 - ss(0.0, 0.05, p.y)) * (1 - ss(0.03, 0.07, Math.abs(p.x)));
+        o[0] = lerp(brown[0] * top, tan[0], mz * 0.85); o[1] = lerp(brown[1] * top, tan[1], mz * 0.85); o[2] = lerp(brown[2] * top, tan[2], mz * 0.85);
+      });
+      const mz = col(T(blobGeo(0.036, 0.029, 0.034, 2.1, null, 16, 10), 0, 0.013, -0.066), function (p, o) { const k = 1 - 0.08 * ss(0.0, -0.02, p.y - 0.013); o[0] = tan[0] * k; o[1] = tan[1] * k; o[2] = tan[2] * k; });
+      K.head = mergeG([sk, mz]);
+      K.ear = mergeG([col(T(blobGeo(0.029, 0.029, 0.017, 2, null, 14, 10), 0, 0.014, 0), function (p, o) { o[0] = brown[0] * 0.9; o[1] = brown[1] * 0.9; o[2] = brown[2] * 0.9; }),
+        col(T(blobGeo(0.0175, 0.0175, 0.011, 2, null, 10, 8), 0, 0.013, -0.0075), function (p, o) { o[0] = tan[0] * 0.85; o[1] = tan[1] * 0.7; o[2] = tan[2] * 0.7; })]);                                        // (the inside of a baby's ear is pink-tan)
+      K.noseG = blobGeo(0.0145, 0.0105, 0.0105, 2.2, null, 12, 8); K.noseMat = new THREE.MeshLambertMaterial({ color: 0x120c0e, emissive: 0x0a0607 }); K.eyeG = new THREE.SphereGeometry(1, 14, 10); K.glG = new THREE.SphereGeometry(1, 8, 6);
+      /* the face: the front of his head (the skull and the muzzle together) at any (x, y) is found by search, so the mouth, the cheeks and the open mouth are built ON that surface (nothing floats off it and nothing sinks into it) */
+      const fsup = function (x, y, z, cy, rx, ry, rz) { return Math.pow(Math.abs(x) / rx, 2.1) + Math.pow(Math.abs(y - cy) / ry, 2.1) + Math.pow(Math.abs(z) / rz, 2.1); };
+      const faceRay = new THREE.Raycaster(), faceO = new V3(), faceD = new V3(0, 0, 1), faceMesh = new THREE.Mesh(K.head, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
+      const faceZ = function (x, y) {                                                                 // the z of the front of the head AS DRAWN (a ray at the real mesh), at the place (x, y)
+        faceO.set(x, y, -0.3); faceRay.set(faceO, faceD);
+        const h = faceRay.intersectObject(faceMesh, false)[0]; if (h) return h.point.z;
+        const inside = function (z) { return fsup(x, y, z, 0.035, 0.086 * (1 - 0.07 * ss(0.0, -0.06, y - 0.035)), 0.075, 0.077) <= 1 || fsup(x, y, z + 0.066, 0.013, 0.036, 0.029, 0.034) <= 1; };
+        let lo = -0.16, hi = inside(0) ? 0 : -0.066;
+        for (let i = 0; i < 26; i++) { const m = (lo + hi) / 2; if (inside(m)) hi = m; else lo = m; }
+        return hi;
+      };
+      K.faceZ = faceZ;
+      const decal = function (cx, cy, rx, ry, rings, segs, off) {                // a patch that follows the face: an ellipse of radii rx, ry round (cx, cy), lifted off metres out of the surface (the mesh sits at its middle)
+        const zc = faceZ(cx, cy) - off, pos = [0, 0, 0], idx = [];
+        for (let r = 1; r <= rings; r++) for (let i = 0; i < segs; i++) { const a = i / segs * Math.PI * 2, x = cx + Math.cos(a) * rx * r / rings, y = cy + Math.sin(a) * ry * r / rings; pos.push(x - cx, y - cy, faceZ(x, y) - off - zc); }
+        for (let i = 0; i < segs; i++) idx.push(0, 1 + i, 1 + (i + 1) % segs);
+        for (let r = 1; r < rings; r++) for (let i = 0; i < segs; i++) { const a = 1 + (r - 1) * segs + i, b = 1 + (r - 1) * segs + (i + 1) % segs, c2 = a + segs, d = b + segs; idx.push(a, c2, b, b, c2, d); }
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.userData = { x: cx, y: cy, z: zc }; return g;
+      };
+      K.mouthG = (function () {                                                                       // the mouth: a line down from the nose and a smile out to each side, every point of it on the muzzle
+        const g = []; [-1, 1].forEach(function (sd) {
+          const q = [[0, 0.0185], [0, 0.013], [0, 0.0085], [0.0035, 0.0035], [0.009, 0.0005], [0.0155, 0], [0.021, 0.0015], [0.0245, 0.0042]];
+          const pts = q.map(function (a) { const x = sd * a[0]; return new V3(x, a[1], faceZ(x, a[1]) - 0.0004); });
+          g.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.0012, 4, false));
+        });
+        return g;
+      })();
+      K.arcG = new THREE.TorusGeometry(0.0125, 0.0016, 4, 10, Math.PI);                           // a closed, happy eye: ^
+      K.blushGeo = [-1, 1].map(function (sd) { return decal(sd * 0.058, 0.012, 0.0175, 0.0125, 3, 14, 0.0004); });          // (a cheek follows the curve of his head: it can not sink into it)
+      K.blush.side = THREE.DoubleSide; K.blush.polygonOffset = true; K.blush.polygonOffsetFactor = -2; K.blush.polygonOffsetUnits = -2;
+      K.openG = decal(0, -0.002, 0.0115, 0.0085, 2, 12, 0.0004);                                       // an open mouth (a yawn, a giggle): it lies on his muzzle
+      // the body: an egg with a tan belly
+      K.torso = col(T(blobGeo(0.064, 0.072, 0.06, 2.0, function (p) { p.x *= 1 - 0.08 * ss(0.0, -0.07, p.y); }, 22, 16), 0, 0.0, 0.0), function (p, o) {
+        const f = ss(0.0, -0.03, p.z + 0.0) * (1 - ss(0.5, 1.0, Math.pow(p.x / 0.046, 2) + Math.pow(p.y / 0.066, 2))), top = 1 - 0.1 * ss(0.02, 0.07, p.y);
+        o[0] = lerp(brown[0] * top, tan[0], f); o[1] = lerp(brown[1] * top, tan[1], f); o[2] = lerp(brown[2] * top, tan[2], f);
+      });
+      K.tail = col(T(blobGeo(0.02, 0.02, 0.02, 2, null, 10, 8), 0, 0.0, 0), function (p, o) { o[0] = tan[0] * 0.95; o[1] = tan[1] * 0.95; o[2] = tan[2] * 0.95; });
+      K.arm = mergeG([col(T(blobGeo(0.0215, 0.076, 0.0215, 2, null, 10, 8), 0, -0.068, 0), function (p, o) { o[0] = brown[0]; o[1] = brown[1]; o[2] = brown[2]; }),
+        col(T(blobGeo(0.0275, 0.027, 0.027, 2, null, 10, 8), 0, -0.1235, 0), function (p, o) { const k = 1 - 0.0; o[0] = lerp(paw[0], tan[0] * 0.8, ss(0.0, -0.02, p.z) * 0.6); o[1] = lerp(paw[1], tan[1] * 0.8, ss(0.0, -0.02, p.z) * 0.6); o[2] = lerp(paw[2], tan[2] * 0.8, ss(0.0, -0.02, p.z) * 0.6); })]);
+      K.collarG = (function () {
+        /* his collar: a band of red leather that hugs his neck exactly (its radius at every height is the body's own radius there plus 2 mm, so it can not sink into him), piped along both edges, a row of cream stitches along each edge,
+           four gold studs, a gold buckle with the tail of the strap at the side, and a gold bell on a ring at the front. All of it is ONE mesh with vertex colours. (Angle a: 0 is his back, PI his front, PI/2 his right side.) */
+        const list = [], TAU = Math.PI * 2, OFF = 0.0022, Y0 = 0.05, Y1 = 0.061;
+        const rxAt = function (y, off) { return 0.064 * Math.sqrt(Math.max(0.0004, 1 - (y / 0.072) * (y / 0.072))) + off; };
+        const rzAt = function (y, off) { return 0.06 * Math.sqrt(Math.max(0.0004, 1 - (y / 0.072) * (y / 0.072))) + off; };
+        const tint = function (g, hex) { const c = new THREE.Color(hex), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
+        const FR = { p: new THREE.Vector3(), n: new THREE.Vector3(), t: new THREE.Vector3(), u: new THREE.Vector3() };
+        const frame = function (a, y, off) {                           // the point on his body at the angle a and the height y, pushed OUT off metres along the surface normal, and the frame there: t round the neck, u up the surface, n out of it
+          const sa = Math.sin(a), ca = Math.cos(a), rx = rxAt(y, 0), rz = rzAt(y, 0), x = sa * rx, z = ca * rz;
+          FR.n.set(x / 0.004096, y / 0.005184, z / 0.0036).normalize(); FR.t.set(rx * ca, 0, -rz * sa).normalize(); FR.u.crossVectors(FR.n, FR.t);
+          FR.p.set(x, y, z).addScaledVector(FR.n, off); return FR;
+        };
+        const grid = function (pos, nor, uv, S, R) { const idx = []; for (let r = 0; r < R; r++) for (let i = 0; i < S; i++) { const a = r * (S + 1) + i; idx.push(a, a + S + 1, a + 1, a + 1, a + S + 1, a + S + 2); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); return g; };
+        const band = function (y0, y1, off) { const S = 40, R = 3, pos = [], nor = [], uv = []; for (let r = 0; r <= R; r++) { const y = y0 + (y1 - y0) * r / R; for (let i = 0; i <= S; i++) { const f = frame(i / S * TAU, y, off); pos.push(f.p.x, f.p.y, f.p.z); nor.push(f.n.x, f.n.y, f.n.z); uv.push(i / S, r / R); } } return grid(pos, nor, uv, S, R); };
+        const pipe = function (y, off, rad) { const S = 40, Q = 5, pos = [], nor = [], uv = []; for (let q = 0; q <= Q; q++) { const t = q / Q * TAU, ct = Math.cos(t), st = Math.sin(t); for (let i = 0; i <= S; i++) { const f = frame(i / S * TAU, y, off), nx = f.n.x * ct + f.u.x * st, ny = f.n.y * ct + f.u.y * st, nz = f.n.z * ct + f.u.z * st; pos.push(f.p.x + nx * rad, f.p.y + ny * rad, f.p.z + nz * rad); nor.push(nx, ny, nz); uv.push(i / S, q / Q); } } return grid(pos, nor, uv, S, Q); };
+        const place = function (g, a, y, off) { const f = frame(a, y, off), m = new THREE.Matrix4().makeBasis(f.t.clone(), f.u.clone(), f.n.clone()); m.setPosition(f.p); g.applyMatrix4(m); return g; };   // (a part drawn flat in x, y with z out of the band, set on the band at the angle a and the height y)
+        list.push(tint(band(Y0, Y1, OFF), 0xc8262c));
+        list.push(tint(pipe(Y0, OFF, 0.0014), 0x9a1c22)); list.push(tint(pipe(Y1, OFF, 0.0014), 0x9a1c22));
+        [Y0 + 0.0032, Y1 - 0.0032].forEach(function (y) { for (let i = 0; i < 34; i++) { if (Math.abs(i / 34 * TAU - 2.15) < 0.34) continue; const st = new THREE.BoxGeometry(0.0046, 0.0011, 0.0009); st.translate(0, 0, 0.0004); list.push(tint(place(st, i / 34 * TAU, y, OFF), 0xf3e7c9)); } });                // the stitches (not under the buckle)
+        [-0.95, -0.5, 0.5, 0.95].forEach(function (k) { const sp = new THREE.SphereGeometry(0.0026, 7, 5); sp.scale(1, 1, 0.6); list.push(tint(place(sp, Math.PI + k, (Y0 + Y1) / 2, OFF), 0xf2c23a)); });                                                                                          // the studs
+        { const bk = [[0.0102, 0.0014, 0, 0.0036], [0.0102, 0.0014, 0, -0.0036], [0.0014, 0.0086, -0.0044, 0], [0.0014, 0.0086, 0.0044, 0], [0.0012, 0.0062, -0.0004, 0]];                                                                                                                     // the buckle: a gold frame with a prong
+          bk.forEach(function (q, k) { const b = new THREE.BoxGeometry(q[0], q[1], 0.0017); b.translate(q[2], (Y0 + Y1) / 2 + q[3] - (Y0 + Y1) / 2, 0.0013 + (k === 4 ? 0.0004 : 0)); list.push(tint(place(b, 2.15, (Y0 + Y1) / 2, OFF), 0xf2c23a)); });
+          const tail = new THREE.BoxGeometry(0.0135, 0.0064, 0.0009); tail.translate(0.0125, 0, 0.0014); list.push(tint(place(tail, 2.15, (Y0 + Y1) / 2, OFF), 0xa81e24)); }                                                                                                    // (the loose tail of the strap)
+        { const yR = Y0, rg = new THREE.TorusGeometry(0.0042, 0.0011, 5, 14); rg.rotateY(Math.PI / 2); rg.translate(0, yR, -(rzAt(yR, OFF) + 0.0045)); list.push(tint(rg, 0xf2c23a)); }                                                                                           // the ring the bell hangs from
+        { const yb = 0.041, rb = 0.0105, zb = -(rzAt(yb, 0) + rb + 0.0022), bl = new THREE.SphereGeometry(rb, 12, 9); bl.translate(0, yb, zb); list.push(tint(bl, 0xf2c23a));                                                                                                       // the bell
+          const pts = []; for (let k = 0; k <= 6; k++) { const x = (k / 6 * 2 - 1) * 0.0066, dy = -0.0032, zz = -Math.sqrt((rb + 0.0003) * (rb + 0.0003) - x * x - dy * dy); pts.push(new THREE.Vector3(x, yb + dy, zb + zz)); }
+          list.push(tint(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 8, 0.0009, 4, false), 0x6a4a10)); }                                                                                                                                                                   // (its slit)
+        return mergeG(list);
+      })();
+      K.collarMat = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x3c3c3c, side: THREE.DoubleSide });
+      K.collarMat.onBeforeCompile = function (sh) { sh.fragmentShader = sh.fragmentShader.replace('vec3 totalEmissiveRadiance = emissive;', 'vec3 totalEmissiveRadiance = emissive;\n#ifdef USE_COLOR\n  totalEmissiveRadiance *= vColor;\n#endif'); };
+      return (BR = K);
+    }
+    // one Bramble: a group with his parts (every part is named in the returned object so the animation can move it)
+    function brambleBuild() {
+      const K = brambleKit(), root = new THREE.Group(), R = { g: root };
+      const mk = function (geo, mat, parent, x, y, z) { const m = new THREE.Mesh(geo, mat); m.position.set(x || 0, y || 0, z || 0); (parent || root).add(m); return m; };
+      R.body = new THREE.Group(); R.body.position.y = 0.071 + 0.05; root.add(R.body);          // (he props himself up on his long arms: the body is 5 cm off the ground when he stands)
+      R.torso = mk(K.torso, K.fur, R.body, 0, 0, 0);
+      R.tail = mk(K.tail, K.fur, R.body, 0, -0.04, 0.06);
+      R.arms = [-1, 1].map(function (sd) { const p = new THREE.Group(); p.position.set(sd * 0.063, 0.03, -0.006); R.body.add(p); mk(K.arm, K.fur, p); return p; });
+      R.collar = mk(K.collarG, K.collarMat, R.body);                                          // the collar is part of his body (at his neck, with the bell at the front), so it goes wherever the body goes
+      R.neck = new THREE.Group(); R.neck.position.set(0, 0.056, 0); R.neck.rotation.order = 'YXZ'; R.body.add(R.neck);          // (his head turns about his NECK, just above the collar, so nodding never pushes the head into the collar)
+      R.head = new THREE.Group(); R.head.position.set(0, 0.0435, 0); R.neck.add(R.head);
+      mk(K.head, K.fur, R.head);
+      R.nose = mk(K.noseG, K.noseMat, R.head, 0, 0.0245, -0.0985);
+      K.mouthG.forEach(function (g) { mk(g, K.mouth, R.head); });
+      R.openM = mk(K.openG, K.mouthIn, R.head, K.openG.userData.x, K.openG.userData.y, K.openG.userData.z); R.openM.visible = false;
+      R.eyes = [-1, 1].map(function (sd) {
+        const ex = sd * 0.041, ey = 0.031, ez = -0.0675, e = new THREE.Group(); e.position.set(ex, ey, ez); e.rotation.y = -sd * 0.34; R.head.add(e);
+        const ball = mk(K.eyeG, K.eye, e); ball.scale.set(0.0165, 0.0188, 0.0125); ball.position.z = -0.001;
+        const g1 = mk(K.glG, K.glint, ball, -sd * 0.0, 0.0, -1.0); g1.scale.set(0.34, 0.3, 0.18); g1.position.set(-0.32, 0.42, -0.92);                  // (a big glint up and to the side ...)
+        const g2 = mk(K.glG, K.glint, ball, 0, 0, 0); g2.scale.set(0.16, 0.14, 0.12); g2.position.set(0.34, -0.38, -0.95);                                // (... and a small one down on the other)
+        const arc = mk(K.arcG, K.lid, e, 0, -0.006, -0.012); arc.visible = false;
+        return { g: e, ball: ball, arc: arc };
+      });
+      R.blush = [0, 1].map(function (i) { const u = K.blushGeo[i].userData; return mk(K.blushGeo[i], K.blush, R.head, u.x, u.y, u.z); });
+      R.ears = [-1, 1].map(function (sd) { const p = new THREE.Group(); p.position.set(sd * 0.06, 0.084, 0.0); p.rotation.z = -sd * 0.42; R.head.add(p); mk(K.ear, K.fur, p); return p; });
+      root.traverse(function (o) { o.frustumCulled = false; });
+      return R;
+    }
+
+    return { bramble: brambleBuild, brambleKit: brambleKit, head: head, catHead: catHead, bearHead: bearHead, bellyMat: bellyMat, bellyPaint: bellyPaint, torso: torso, torsoPoint: torsoPoint, makeSuit: makeSuit, suitMats: suitMats, torsoFront: torsoFront, skullZ: skullZ, white: white, claw: claw, furMap: furMap, whiteMap: whiteMap, PAW_K: PAW_K,
       furMat: function (css) { const c = new THREE.Color(css); return new THREE.MeshLambertMaterial({ color: c, map: furMap.tex, emissive: c.clone().multiplyScalar(0.3) }); } };
   })();
 
@@ -11385,7 +11679,7 @@ window.PX_EARLY = (function () {
     const ShopTerm = (function () {
       const sec = Facility.built.shop, T = sec && sec.term;
       if (!T) return { update: function () {}, rayHit: function () { return null; } };
-      const screens = [T, sec.vend, sec.lb].filter(Boolean).map(function (q) { q.mesh.updateMatrixWorld(true); return { T: q, inv: new THREE.Matrix4().copy(q.mesh.matrixWorld).invert() }; });
+      const screens = [T, sec.vend, sec.lb, sec.pets].filter(Boolean).map(function (q) { q.mesh.updateMatrixWorld(true); return { T: q, inv: new THREE.Matrix4().copy(q.mesh.matrixWorld).invert() }; });
       const inv = screens[0].inv;
       const tip = new THREE.Vector3(), loc = new THREE.Vector3();
       return {
@@ -20653,6 +20947,234 @@ window.PX_EARLY = (function () {
      the paw and, when it lets go, fall (or fly) on from where it was. Pieces are only decoration (each player's own screen simulates the ones lying about), so
      picking one up removes the nearest piece of that kind from everyone else's floor.
      ===================================================================== */
+  /* ---- (v280) PETS: BRAMBLE, the baby bear. Part 1: the model's animation, following the owner, doing things on his own, being petted (eyes close, ears wiggle, he purrs, hearts), the sounds and the shop's display copy.
+     (Picking him up, the arm climb, the shoulder seat, other players' Brambles and the voice come in the parts below.) Everything is tuned in BRAMBLE (above the shop). Nothing here can hurt a player or a monster:
+     he has no hitbox, no collision and no force. A frame costs almost nothing: no allocations, one small model (about 12 draw calls), and the poses are plain numbers that ease toward their targets. ---- */
+  const Pets = (function () {
+    const V3 = THREE.Vector3, C = BRAMBLE, TAU = Math.PI * 2, NECK = 0.04;              // NECK: how far his head may nod or tilt by itself (any more and it would go into his collar: a bigger nod bows his whole body)
+    const BY = 0, BP = 1, BR = 2, BQ = 3, HP = 4, HY = 5, HR = 6, AL = 7, ALO = 8, AR = 9, ARO = 10, EL = 11, ER = 12, EAL = 13, EAR = 14, BL = 15, MO = 16, GR = 17, NP = 18;
+    const RATE = [10, 8, 8, 14, 8, 8, 8, 12, 10, 12, 10, 18, 18, 12, 12, 6, 12, 6];     // how fast each pose number follows its target (per second)
+    const M_STAND = 0, M_HELD = 1, M_CLIMB = 2, M_SHOULDER = 3, M_FALL = 4;
+    const A_NONE = 0, A_SIT = 1, A_WAVE = 2, A_STRETCH = 3, A_LOOK = 4, A_HAPPY = 5, A_NOD = 6, A_SHAKE = 7;
+    const rnd = function (a, b) { return a + Math.random() * (b - a); };
+    const cl = function (v, a, b) { return v < a ? a : (v > b ? b : v); };
+    const sstep = function (a, b, x) { const u = cl((x - a) / (b - a), 0, 1); return u * u * (3 - 2 * u); };
+    const angDiff = function (a, b) { let d = (b - a) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return d; };
+    function wal() { const sh = Facility.built.shop; return sh && sh.wallet ? sh.wallet : null; }
+    const tv = new V3(), tv2 = new V3(), headW = new V3(), tgt = new V3();
+    const hw = [new V3(), new V3()], hOld = [new V3(), new V3()], hvel = [new V3(), new V3()], hok = [false, false], hgrip = [false, false], htrig = [false, false];
+    let me = null, shopP = null, meWas = false;
+
+    function rest(T) { T[BY] = 0; T[BP] = 0; T[BR] = 0; T[BQ] = 0; T[HP] = 0; T[HY] = 0; T[HR] = 0; T[AL] = 0; T[ALO] = 0.12; T[AR] = 0; T[ARO] = 0.12; T[EL] = 1; T[ER] = 1; T[EAL] = 0; T[EAR] = 0; T[BL] = 0; T[MO] = 0; T[GR] = 1; }
+    function mkPet(kind) {
+      const R = FoxLook.bramble();
+      R.blushMat = R.blush[0].material.clone(); R.blush.forEach(function (m) { m.material = R.blushMat; });          // (his own blush, so one Bramble blushing does not make all of them blush)
+      const p = { kind: kind, R: R, g: R.g, P: new Float32Array(NP), T: new Float32Array(NP), x: 0, y: 0, z: 0, yaw: 0, vy: 0, spd: 0, gait: Math.random() * 6, ph: Math.random() * 6, mode: M_STAND, act: A_NONE, actT: 0, actDur: 1, actNext: C.idle.first, actFlag: 0,
+        happy: 0, petT: 0, purrT: 0, heartT: 0, blinkT: rnd(C.anim.blink[0], C.anim.blink[1]), blinkN: 0, size: 1, scale: 1, walking: false, sleepy: 0, popT: 1, id: 0, wasPet: false, sq: 0, seen: true };
+      rest(p.T); p.P.set(p.T); R.g.visible = false; scene.add(R.g);
+      return p;
+    }
+    // ---- sound: from Bramble's place, quieter with distance, panned to the side he is on, lower for a bigger Bramble ----
+    function snd(p, kind, vol, pitch) {
+      const w = wal(); if (!C.sound.on || (w && w.bsnd === 0)) return;
+      if (kind === 'purr' && !C.sound.purr) return;
+      const E = camera.matrixWorld.elements, dx = p.x - E[12], dy = p.y + 0.15 * p.scale - E[13], dz = p.z - E[14], d = Math.sqrt(dx * dx + dy * dy + dz * dz), f = 1 - d / C.sound.range;
+      if (f <= 0) return;
+      Ambience.bear(kind, cl(C.sound.volume * (vol || 1) * f * f * 1.3, 0, 1.5), cl((dx * E[0] + dy * E[1] + dz * E[2]) / (d || 1), -1, 1) * 0.8, C.sound.pitch * (pitch || 1) / Math.sqrt(p.scale));
+    }
+    // ---- hearts: six sprites in one pool, shared by all the Brambles ----
+    const hearts = [];
+    const heartTex = (function () { const cv = document.createElement('canvas'); cv.width = cv.height = 64; const g = cv.getContext('2d'); g.fillStyle = '#ff4f78'; g.beginPath(); g.moveTo(32, 56); g.bezierCurveTo(4, 36, 6, 10, 22, 10); g.bezierCurveTo(28, 10, 32, 15, 32, 20); g.bezierCurveTo(32, 15, 36, 10, 42, 10); g.bezierCurveTo(58, 10, 60, 36, 32, 56); g.fill(); g.fillStyle = 'rgba(255,255,255,0.65)'; g.beginPath(); g.ellipse(21, 20, 5, 3, -0.6, 0, TAU); g.fill(); return new THREE.CanvasTexture(cv); })();
+    for (let i = 0; i < 6; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: heartTex, transparent: true, depthWrite: false })); s.visible = false; s.scale.setScalar(0.05); scene.add(s); hearts.push({ s: s, life: 0, vx: 0, vz: 0 }); }
+    function heart(x, y, z, k) {
+      if (!C.anim.hearts) return;
+      for (let i = 0; i < hearts.length; i++) { const h = hearts[i]; if (h.life > 0) continue; h.life = 1.3; h.vx = rnd(-0.06, 0.06); h.vz = rnd(-0.06, 0.06); h.k = k || 1; h.s.position.set(x + rnd(-0.03, 0.03), y, z + rnd(-0.03, 0.03)); h.s.visible = true; return; }
+    }
+    function heartsStep(dt) {
+      for (let i = 0; i < hearts.length; i++) { const h = hearts[i]; if (h.life <= 0) continue; h.life -= dt; if (h.life <= 0) { h.s.visible = false; continue; } h.s.position.x += h.vx * dt; h.s.position.z += h.vz * dt; h.s.position.y += 0.3 * dt; const u = 1 - h.life / 1.3; h.s.scale.setScalar((0.045 + 0.04 * Math.sin(Math.min(1, u * 3) * 1.57)) * h.k); h.s.material.opacity = Math.min(1, h.life * 2.2); }
+    }
+    // ---- his body: the pose numbers go onto the model ----
+    function dress(p, t) {
+      const R = p.R, P = p.P, s = p.scale;
+      const hpC = cl(P[HP], -NECK, NECK), hrC = cl(P[HR], -NECK, NECK), bp = P[BP] + (P[HP] - hpC) * 0.8, brl = P[BR] + (P[HR] - hrC) * 0.8;
+      R.neck.rotation.set(hpC, P[HY], hrC); R.body.rotation.set(bp, 0, brl);
+      R.arms[0].rotation.set(P[AL] - bp, 0, -P[ALO]); R.arms[1].rotation.set(P[AR] - bp, 0, P[ARO]);        // (the arm angles are meant in the world: when the body leans back the paws stay where they are)
+      const dL = 0.1235 * Math.cos(P[ALO]) * Math.cos(P[AL]) + 0.0275, dR = 0.1235 * Math.cos(P[ARO]) * Math.cos(P[AR]) + 0.0275, byG = Math.max(dL, dR) - 0.03;      // the body height that puts the lower paw on the ground
+      R.body.position.y = 0.075 + (byG - 0.075) * P[GR] + P[BY];                                                // (GR 1: he stands on his paws; GR 0: he sits on his bottom)
+      const q = P[BQ] + (p.happy > 0.4 ? Math.sin(t * 38) * 0.004 * p.happy : 0);                                // (a purr makes him tremble a little)
+      const pop = p.popT < 1 ? 1 + 0.2 * Math.sin(Math.min(1, p.popT) * Math.PI) - (1 - sstep(0, 1, p.popT)) : 1;
+      R.g.scale.set(s * pop * (1 + 0.4 * q), s * pop * (1 - q), s * pop * (1 + 0.4 * q));
+      const arc = p.happy > 0.5 || p.sleepy > 0.5;
+      for (let i = 0; i < 2; i++) { const e = R.eyes[i]; if (e.ball.visible === arc) { e.ball.visible = !arc; e.arc.visible = arc; } e.ball.scale.y = 0.0188 * Math.max(0.07, P[EL + i]); }
+      R.ears[0].rotation.z = 0.42 + P[EAL]; R.ears[1].rotation.z = -0.42 + P[EAR];
+      const op = P[MO] > 0.06; if (R.openM.visible !== op) R.openM.visible = op; if (op) R.openM.scale.set(0.7 + P[MO] * 0.8, 0.5 + P[MO] * 1.3, 1);
+      R.blushMat.opacity = 0.3 + 0.5 * P[BL];
+      R.tail.position.x = Math.sin(t * 13) * 0.012 * p.happy;
+      R.g.position.set(p.x, p.y, p.z); R.g.rotation.y = p.yaw; R.g.updateMatrixWorld(true);
+    }
+    function ease(p, dt) { const P = p.P, T = p.T; for (let i = 0; i < NP; i++) P[i] += (T[i] - P[i]) * (1 - Math.exp(-RATE[i] * dt)); }
+    // ---- what he does on his own ----
+    function startAct(p, a, dur) { p.act = a; p.actT = 0; p.actDur = dur; p.actFlag = 0; }
+    function pickAct(p) {
+      const I = C.idle, tot = I.sit + I.wave + I.stretch + I.look; let r = Math.random() * tot;
+      if ((r -= I.sit) < 0) startAct(p, A_SIT, rnd(I.sitTime[0], I.sitTime[1]));
+      else if ((r -= I.wave) < 0) startAct(p, A_WAVE, 2.8);
+      else if ((r -= I.stretch) < 0) startAct(p, A_STRETCH, 3.4);
+      else startAct(p, A_LOOK, 3.2);
+    }
+    function actPose(p, T, t, dt) {
+      const u = p.actT / p.actDur, a = p.act;
+      if (a === A_SIT) { T[GR] = 0; T[AL] = T[AR] = 0.5; T[ALO] = T[ARO] = 0.3; T[BP] = 0.1; T[MO] = 0; T[BL] = 0.3; }
+      else if (a === A_WAVE) {
+        T[GR] = 0; T[AL] = 0.5; T[ALO] = 0.3; T[BP] = 0.12; T[AR] = 0; T[ARO] = 2.3 + Math.sin(p.actT * 10 * C.anim.speed) * 0.35; T[BL] = 0.5; T[MO] = 0.35;
+        if (!p.actFlag) { p.actFlag = 1; snd(p, 'chirp', 0.9); }
+      } else if (a === A_STRETCH) {
+        const w = sstep(0, 0.25, u) * (1 - sstep(0.75, 1, u));
+        T[GR] = 0; T[ALO] = T[ARO] = 0.3 + 2.2 * w; T[AL] = T[AR] = 0; T[BP] = 0.2 * w; T[HP] = 0.7 * w; T[MO] = w; T[EL] = T[ER] = 1 - w; p.sleepy = w > 0.6 ? 1 : 0; T[BL] = 0.4 * w;
+        if (!p.actFlag && u > 0.2) { p.actFlag = 1; snd(p, 'yawn', 1); }
+      } else if (a === A_LOOK) {
+        T[HY] = Math.sin(p.actT * 2.4 * C.anim.speed) * 0.95 * sstep(0, 0.15, u) * (1 - sstep(0.85, 1, u)); T[EAL] = T[EAR] = Math.sin(p.actT * 7) * 0.08;
+      } else if (a === A_NOD) {
+        const w = Math.abs(Math.sin(u * TAU)); T[BP] = -0.15 * w; T[HP] = -0.04 * w; T[BL] = 0.4; T[MO] = 0.3;
+      } else if (a === A_SHAKE) {
+        const w = sstep(0, 0.1, u) * (1 - sstep(0.85, 1, u)); T[HY] = Math.sin(u * TAU * 3) * 0.8 * w; T[EAL] = Math.sin(u * TAU * 3 + 1) * 0.3 * w; T[EAR] = -T[EAL];
+      }
+    }
+    // ---- being petted: a paw near his head ----
+    function petCheck(p, dt, t) {
+      let near = false, fast = 0;
+      if (C.pet.on && p.mode === M_STAND && p.g.visible) {
+        headW.set(0, 0.035, 0).applyMatrix4(p.R.head.matrixWorld);
+        const rad = (0.086 + C.pet.hover) * p.scale;
+        for (let i = 0; i < 2; i++) if (hok[i] && hw[i].distanceToSquared(headW) < rad * rad) { near = true; fast = Math.max(fast, hvel[i].length()); }
+      }
+      if (near) { p.petT = Math.min(1, p.petT + dt * C.pet.speed * (fast > 0.12 ? 1.6 : 1)); if (p.act !== A_NONE && p.act !== A_HAPPY) { p.act = A_NONE; p.sleepy = 0; } p.walking = false; }
+      else p.petT = Math.max(0, p.petT - dt * 1.0);
+      p.happy += (p.petT - p.happy) * (1 - Math.exp(-8 * dt));
+      if (p.happy < 0.02 && !near) p.happy = 0;
+      if (near && !p.wasPet && p.petT > 0.2) { snd(p, 'happy', 0.9); }
+      p.wasPet = near && p.petT > 0.2;
+      if (p.happy > C.pet.purrAfter) {
+        p.purrT -= dt; if (p.purrT <= 0) { snd(p, 'purr', 0.8); p.purrT = 0.9; }
+        p.heartT -= dt; if (p.heartT <= 0) { heart(headW.x, headW.y + 0.1 * p.scale, headW.z, p.scale); p.heartT = C.pet.heartEvery * rnd(0.8, 1.2); }
+      } else p.purrT = 0;
+      return near;
+    }
+    // ---- the pose of a standing Bramble (walking, idling, doing a trick, being petted) ----
+    function poseStand(p, dt, t, lx, ly, lz) {
+      const T = p.T, P = p.P; rest(T);
+      const k = cl(p.spd / C.follow.walk, 0, 1.5), kk = Math.min(1, k);
+      T[BY] = Math.sin(t * 2.2 + p.ph) * 0.0025;
+      if (k > 0.04) { p.gait += dt * C.gait.rate * C.anim.speed * (0.6 + 0.5 * k); const s = Math.sin(p.gait); T[AL] = s * C.gait.swing * kk; T[AR] = -s * C.gait.swing * kk; T[BP] = -C.gait.lean * kk; T[BR] = s * 0.07 * kk; T[ALO] = T[ARO] = 0.12 + 0.08 * Math.abs(Math.cos(p.gait)); }
+      // looking at (lx, ly, lz): his head turns to it and he looks up if it is high
+      if (lx !== undefined && p.act !== A_LOOK && p.act !== A_SHAKE) {
+        const dx = lx - p.x, dz = lz - p.z, d = Math.hypot(dx, dz), ang = angDiff(p.yaw, Math.atan2(-dx, -dz));
+        T[HY] = cl(ang, -1.3, 1.3) * (k > 0.3 ? 0.3 : 0.9);
+        if (k < 0.3 && p.act === A_NONE) T[HP] = cl(Math.atan2(ly - (p.y + 0.2 * p.scale), Math.max(0.2, d)), 0, 1.0) * 0.45;
+      }
+      if (p.act !== A_NONE) actPose(p, T, t, dt);
+      if (p.happy > 0.02) {                                                           // petted: eyes closed (^ ^), ears wiggling, cheeks pink, a little smile, he leans into the paw
+        const h = p.happy; T[EAL] += Math.sin(t * 15 * C.anim.ears) * 0.3 * h; T[EAR] += Math.sin(t * 15 * C.anim.ears + 1.7) * 0.3 * h; T[BL] = Math.max(T[BL], h); T[MO] = Math.max(T[MO], 0.45 * h); T[BR] += Math.sin(t * 3) * 0.05 * h; T[BP] += 0.08 * h;
+        p.sleepy = h > 0.5 ? 1 : p.sleepy;
+      } else if (p.act !== A_STRETCH) p.sleepy = 0;
+      // blinking (not while his eyes are shut already)
+      p.blinkT -= dt; if (p.blinkT <= 0) { p.blinkN = 0.12; p.blinkT = rnd(C.anim.blink[0], C.anim.blink[1]); }
+      if (p.blinkN > 0) { p.blinkN -= dt; T[EL] = T[ER] = 0; }
+      if (p.happy > 0.5 || p.sleepy > 0.5) { T[EL] = T[ER] = 0; }
+    }
+    function tickActs(p, dt, quiet) {
+      if (p.act !== A_NONE) { p.actT += dt * C.anim.speed; if (p.actT >= p.actDur) { p.act = A_NONE; p.actNext = rnd(C.idle.min, C.idle.max); p.sleepy = 0; } }
+      else if (quiet) { p.actNext -= dt; if (p.actNext <= 0) pickAct(p); }
+    }
+    // ---- the owner ----
+    const TN = 48, tx = new Float32Array(TN), ty = new Float32Array(TN), tz = new Float32Array(TN); let th = 0, tn = 0;
+    let ox = 0, oy = 0, oz = 0;
+    function trailPoint(D, out) {
+      let px = ox, pz = oz, rem = D;
+      for (let k = 0; k < tn; k++) { const i = (th - k + TN) % TN, dx = tx[i] - px, dz = tz[i] - pz, d = Math.sqrt(dx * dx + dz * dz); if (d >= rem) { const f = rem / (d || 1); out.set(px + dx * f, ty[i], pz + dz * f); return; } rem -= d; px = tx[i]; pz = tz[i]; }
+      out.set(px, oy, pz);
+    }
+    function trailAdd() {
+      if (tn && Math.hypot(ox - tx[th], oz - tz[th]) > 4) tn = 0;                                   // (a teleport or a lift: the old path is no use)
+      if (!tn || Math.hypot(ox - tx[th], oz - tz[th]) > C.follow.trail) { th = (th + 1) % TN; tx[th] = ox; ty[th] = oy; tz[th] = oz; if (tn < TN) tn++; }
+    }
+    function readHands(dt) {
+      for (let i = 0; i < 2; i++) hok[i] = false;
+      for (let i = 0; i < hands.length; i++) {
+        const h = hands[i], s = Grab.slotOf(h); if (s < 0 || s > 1) continue;
+        const gp = h.src && h.src.gamepad, b = gp && gp.buttons;
+        hok[s] = !!h.mesh.visible; hw[s].copy(h.mesh.position).add(rig.position);
+        if (dt > 0) hvel[s].copy(hw[s]).sub(hOld[s]).multiplyScalar(1 / dt); hOld[s].copy(hw[s]);
+        htrig[s] = !!(b && b[0] && b[0].pressed); hgrip[s] = !!(b && b[1] && b[1].pressed);
+      }
+    }
+    function dropIn(p, x, y, z) { p.x = x; p.y = y; p.z = z; p.vy = 0; p.spd = 0; p.walking = false; p.popT = 0; p.mode = M_STAND; p.act = A_NONE; p.sleepy = 0; p.P.set(p.T); }
+    function nearOwner(p) { dropIn(p, ox + bRight.x * 0.55 - bFwd.x * 0.2, oy, oz + bRight.z * 0.55 - bFwd.z * 0.2); p.yaw = Math.atan2(-bFwd.x, -bFwd.z); snd(p, 'pop', 0.9); }
+    // ---- the owner's own Bramble ----
+    function stepMe(dt, t, playing) {
+      const w = wal(), ok = !!(playing && w && w.bramble && w.bpet && !Mon.mon && !Rag.state && !Hold.active);
+      if (!ok) { if (me && me.g.visible) { me.g.visible = false; } meWas = false; return; }
+      if (!me) me = mkPet('me');
+      me.scale = C.sizes[cl(w.bsz | 0, 0, C.sizes.length - 1)] || 1;
+      ox = rig.position.x + headL.x; oz = rig.position.z + headL.z; oy = rig.position.y + groundOffset();
+      trailAdd();
+      const p = me;
+      if (!p.g.visible || !meWas) { p.g.visible = true; meWas = true; nearOwner(p); }
+      if (p.popT < 1) p.popT += dt / 0.35;
+      const dx = ox - p.x, dz = oz - p.z, d = Math.sqrt(dx * dx + dz * dz);
+      if (p.mode === M_STAND) {
+        if (d > C.follow.teleport || Math.abs(oy - p.y) > 1.0) nearOwner(p);
+        else {
+          const near = petCheck(p, dt, t);
+          if (!near) {
+            if (!p.walking && d > C.follow.start) p.walking = true; else if (p.walking && d < C.follow.near) p.walking = false;
+          }
+          if (p.walking && p.act !== A_NONE) { p.act = A_NONE; p.sleepy = 0; }
+          const want = p.walking ? C.follow.walk + (C.follow.run - C.follow.walk) * sstep(C.follow.start, C.follow.runFrom, d) : 0;                  // (the farther behind, the faster he goes)
+          p.spd += (want - p.spd) * (1 - Math.exp(-7 * dt));
+          if (p.spd < 0.02 && !p.walking) p.spd = 0;
+          if (p.spd > 0) {
+            trailPoint(C.follow.near * 0.9, tgt); const ex = tgt.x - p.x, ez = tgt.z - p.z, ed = Math.sqrt(ex * ex + ez * ez);
+            if (ed > 0.02) { const mv = Math.min(p.spd * dt, ed); p.x += ex / ed * mv; p.z += ez / ed * mv; p.yaw += cl(angDiff(p.yaw, Math.atan2(-ex, -ez)), -C.follow.turn * dt, C.follow.turn * dt); }
+          } else if (!near || p.happy < 0.2) {                                         // (standing: he turns to face his owner when the owner is off to the side)
+            const ang = angDiff(p.yaw, Math.atan2(-dx, -dz)); if (Math.abs(ang) > 1.0) p.yaw += cl(ang, -2.5 * dt, 2.5 * dt);
+          }
+          // up and down: he stands where the owner's feet are (a slow climb, so a jump does not carry him into the air)
+          if (p.y < oy) p.y = Math.min(oy, p.y + 2.0 * dt);
+          else if (p.y > oy) { p.vy -= 9.8 * dt; p.y += p.vy * dt; if (p.y <= oy) { p.y = oy; if (p.vy < -1.5) p.sq = 0.18; p.vy = 0; } }
+          tickActs(p, dt, !p.walking && !near && p.happy < 0.05 && d < C.follow.start);
+        }
+      }
+      p.sq += (0 - p.sq) * (1 - Math.exp(-10 * dt));
+      poseStand(p, dt, t, ox, oy + 1.5, oz);
+      p.T[BQ] = p.sq;
+      ease(p, dt); dress(p, t);
+    }
+    // ---- the copy on the pedestal in the pet shop (not the owner's: he only reacts to paws and looks at whoever is near) ----
+    function stepShop(dt, t, playing) {
+      const sh = Facility.built.shop, st = sh && sh.petStand;
+      if (!playing || !st) { if (shopP && shopP.g.visible) shopP.g.visible = false; return; }
+      const E = camera.matrixWorld.elements, dx = E[12] - st.x, dz = E[14] - st.z;
+      if (dx * dx + dz * dz > 196 || Math.abs(E[13] - st.y) > 6) { if (shopP && shopP.g.visible) shopP.g.visible = false; return; }
+      if (!shopP) { shopP = mkPet('shop'); shopP.x = st.x; shopP.y = st.y; shopP.z = st.z; shopP.yaw = Math.PI; shopP.actNext = 3; }
+      const p = shopP; if (!p.g.visible) p.g.visible = true;
+      p.scale = C.sizes[C.defSize]; if (p.popT < 1) p.popT += dt / 0.35;
+      const near = petCheck(p, dt, t);
+      tickActs(p, dt, !near && p.happy < 0.05);
+      const ang = angDiff(p.yaw, Math.atan2(-dx, -dz)); if (Math.abs(ang) > 0.1 && !near && p.act === A_NONE) p.yaw += cl(ang, -1.8 * dt, 1.8 * dt);
+      poseStand(p, dt, t, E[12], E[13], E[14]);
+      ease(p, dt); dress(p, t);
+    }
+    return {
+      update: function (t, dt, playing) { readHands(dt); stepMe(dt, t, playing); stepShop(dt, t, playing); heartsStep(dt); },
+      callHim: function () { if (me && me.g.visible) { ox = rig.position.x + headL.x; oz = rig.position.z + headL.z; oy = rig.position.y + groundOffset(); nearOwner(me); return true; } return false; },
+      holds: function (slot) { return false; },
+      act: function (a, dur) { if (me && me.mode === M_STAND && me.g.visible) { startAct(me, a, dur || 2); return true; } return false; },
+      ACT: { NONE: A_NONE, SIT: A_SIT, WAVE: A_WAVE, STRETCH: A_STRETCH, LOOK: A_LOOK, HAPPY: A_HAPPY, NOD: A_NOD, SHAKE: A_SHAKE },
+      me: function () { return me; }, shop: function () { return shopP; }, config: C
+    };
+  })();
+
   const Carry = (function () {
     const V3 = THREE.Vector3;
     const held = [null, null];                     // per paw (0 left, 1 right): { part, flip, t, p0, x, y, z, vx, vy, vz, ok } or null
@@ -25144,7 +25666,7 @@ function makeVote(env) {
     (function walk(o) { let lit = false; o.traverse(function (q) { if (q.isLight) lit = true; }); if (!lit) LOBBYSIDE.push(o); else o.children.forEach(walk); })(g);
   });
   // test hook: only with ?debug in the address
-  try { if (/[?&]debug\b/.test(location.search)) window.__protex = { wake: wake, Surf: Surf, Facility: Facility, Mines: Mines, stepVR: stepVR, vel: vel, Wrist: typeof Wrist !== 'undefined' ? Wrist : null, Perm: Perm, setAb: function (a, b) { abilityT = a; abilityCool = b; }, Survivors: Survivors, Monsters: Monsters, SenLook: SenLook, SenDark: SenDark, SenFly: SenFly, SenSlots: SenSlots, SenErase: SenErase, SenSight: SenSight, DarkSound: DarkSound, VoiceLine: VoiceLine, Stalker: Stalker, Phantom: Phantom, MedkitBling: MedkitBling, StillPing: StillPing, Hunter: Hunter, Cosmetics: Cosmetics, CaneBling: CaneBling, Hall: Hall, HatBling: HatBling, Quests: Quests, Possess: Possess, Escape: Escape, Hold: Hold, AiMon: AiMon, hands: hands, stats: function () { return { flash: shyFlash, glow: abilityGlow, spd: spdM(), thr: thrM(), pun: punM(), arm: armM(), reach: reach, rageT: rageT, rageCool: rageCool, dur: rageDur(), speed: curSpeed(), grav: gravM(), rm: rageM(), cool: rageCoolT() }; }, ShySeen: ShySeen, ShyWind: ShyWind, Ambience: Ambience, ShyLook: ShyLook, shyHeadG: shyHeadG, shyBodyG: shyBodyG, SpiderLook: SpiderLook, NeckTilt: NeckTilt, spdHeadG: spdHeadG, spdBodyG: spdBodyG, applyLocalForm: applyLocalForm, abilityTick: abilityTick, Hunter: Hunter, Wendigo: Wendigo, wdgHeadG: wdgHeadG, wdgBodyG: wdgBodyG, LOBBYSIDE: LOBBYSIDE, HALLV: HALLV, HALLDOOR: HALLDOOR, makeVote: makeVote, Limp: Limp, Rage: { t: function () { return rageT; }, cool: function () { return rageCool; }, m: rageM, set: function (a, b) { rageT = a; rageCool = b; } }, renderer: renderer, FoxLook: FoxLook, MP: MP, hands: hands, rig: rig, bodyG: bodyG, camera: camera, scene: scene, THREE: THREE, headL: headL, Desk: Desk, DeskMode: DeskMode, Mon: Mon, Elevator: Elevator, Backrooms: Backrooms, overlay: abilityOverlay, Grab: Grab, Bots: Bots, Hold: Hold, Rag: Rag, Punch: Punch, Prefs: Prefs, Grade: Grade, fog: fog, Ambience: Ambience, Steps: Steps, Gore: Gore, Rip: Rip, Carry: Carry, Headlight: Headlight, Lamp: Lamp, synth: { thud: synthThud, thump: synthThump, shriek: synthShriek, gore: synthGore, scream: synthScream, glass: synthGlass }, VRMenu: VRMenu, Admin: Admin, FishBowl: FishBowl, ModTitle: ModTitle, OwnerTitle: OwnerTitle, MonVoice: MonVoice, pushOut: pushOut, Forest: Forest, headG: headG, Settings: Settings, LIFT: LIFT, BR_Y: BR_Y, BR_OX: BR_OX, Poolrooms: Poolrooms, goBR: function () { const E = Elevator; E.at = 'br'; E.dest = 'br'; E.state = 'idle'; E.ox = BR_OX; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'br' ? 1 : 0; rig.position.set(LIFT.back + 1.4 + BR_OX, 0, LIFT.z); vel.set(0, 0, 0); Backrooms.enter(); }, leaveBR: function () { const E = Elevator; Backrooms.leave(); E.at = 'lobby'; E.dest = 'lobby'; E.state = 'idle'; E.ox = 0; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'lobby' ? 1 : 0; rig.position.set(LIFT.back + 1.4, 0, LIFT.z); vel.set(0, 0, 0); }, solids: solids, ab: function () { return [abilityT, abilityCool]; } }; } catch (e) { /* ignore */ }
+  try { if (/[?&]debug\b/.test(location.search)) window.__protex = { FoxLook: FoxLook, Pets: Pets, Ambience: Ambience, wake: wake, Surf: Surf, Facility: Facility, Mines: Mines, stepVR: stepVR, vel: vel, Wrist: typeof Wrist !== 'undefined' ? Wrist : null, Perm: Perm, setAb: function (a, b) { abilityT = a; abilityCool = b; }, Survivors: Survivors, Monsters: Monsters, SenLook: SenLook, SenDark: SenDark, SenFly: SenFly, SenSlots: SenSlots, SenErase: SenErase, SenSight: SenSight, DarkSound: DarkSound, VoiceLine: VoiceLine, Stalker: Stalker, Phantom: Phantom, MedkitBling: MedkitBling, StillPing: StillPing, Hunter: Hunter, Cosmetics: Cosmetics, CaneBling: CaneBling, Hall: Hall, HatBling: HatBling, Quests: Quests, Possess: Possess, Escape: Escape, Hold: Hold, AiMon: AiMon, hands: hands, stats: function () { return { flash: shyFlash, glow: abilityGlow, spd: spdM(), thr: thrM(), pun: punM(), arm: armM(), reach: reach, rageT: rageT, rageCool: rageCool, dur: rageDur(), speed: curSpeed(), grav: gravM(), rm: rageM(), cool: rageCoolT() }; }, ShySeen: ShySeen, ShyWind: ShyWind, Ambience: Ambience, ShyLook: ShyLook, shyHeadG: shyHeadG, shyBodyG: shyBodyG, SpiderLook: SpiderLook, NeckTilt: NeckTilt, spdHeadG: spdHeadG, spdBodyG: spdBodyG, applyLocalForm: applyLocalForm, abilityTick: abilityTick, Hunter: Hunter, Wendigo: Wendigo, wdgHeadG: wdgHeadG, wdgBodyG: wdgBodyG, LOBBYSIDE: LOBBYSIDE, HALLV: HALLV, HALLDOOR: HALLDOOR, makeVote: makeVote, Limp: Limp, Rage: { t: function () { return rageT; }, cool: function () { return rageCool; }, m: rageM, set: function (a, b) { rageT = a; rageCool = b; } }, renderer: renderer, FoxLook: FoxLook, MP: MP, hands: hands, rig: rig, bodyG: bodyG, camera: camera, scene: scene, THREE: THREE, headL: headL, Desk: Desk, DeskMode: DeskMode, Mon: Mon, Elevator: Elevator, Backrooms: Backrooms, overlay: abilityOverlay, Grab: Grab, Bots: Bots, Hold: Hold, Rag: Rag, Punch: Punch, Prefs: Prefs, Grade: Grade, fog: fog, Ambience: Ambience, Steps: Steps, Gore: Gore, Rip: Rip, Carry: Carry, Headlight: Headlight, Lamp: Lamp, synth: { thud: synthThud, thump: synthThump, shriek: synthShriek, gore: synthGore, scream: synthScream, glass: synthGlass }, VRMenu: VRMenu, Admin: Admin, FishBowl: FishBowl, ModTitle: ModTitle, OwnerTitle: OwnerTitle, MonVoice: MonVoice, pushOut: pushOut, Forest: Forest, headG: headG, Settings: Settings, LIFT: LIFT, BR_Y: BR_Y, BR_OX: BR_OX, Poolrooms: Poolrooms, goBR: function () { const E = Elevator; E.at = 'br'; E.dest = 'br'; E.state = 'idle'; E.ox = BR_OX; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'br' ? 1 : 0; rig.position.set(LIFT.back + 1.4 + BR_OX, 0, LIFT.z); vel.set(0, 0, 0); Backrooms.enter(); }, leaveBR: function () { const E = Elevator; Backrooms.leave(); E.at = 'lobby'; E.dest = 'lobby'; E.state = 'idle'; E.ox = 0; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'lobby' ? 1 : 0; rig.position.set(LIFT.back + 1.4, 0, LIFT.z); vel.set(0, 0, 0); }, solids: solids, ab: function () { return [abilityT, abilityCool]; } }; } catch (e) { /* ignore */ }
   renderer.setAnimationLoop(function (now) {
     const dt = last ? Math.min((now - last) / 1000, 1 / 30) : 1 / 60;
     last = now;
@@ -25207,6 +25729,7 @@ function makeVote(env) {
       cam = menuCam;
     }
     MP.update(t, dt, playing);
+    try { Pets.update(t, dt, playing); } catch (err) { if (!Pets.failed) { Pets.failed = true; console.error(err); } }
     const ce = camera.matrixWorld.elements;
     const shopCull = playing && cam === camera && !Backrooms.active() && ce[13] < SHOP_Y + 3.4 && ce[13] > SHOP_Y - 1.5 && ce[12] > -12.6 && ce[12] < -2.4 && ce[14] > -4.7 && ce[14] < 3.6;   // inside the shop room, the lobby and the hall are hidden behind its ceiling
     if (shopCull) for (let i = 0; i < LOBBYSIDE.length; i++) { lobbyWas[i] = LOBBYSIDE[i].visible; LOBBYSIDE[i].visible = false; }
