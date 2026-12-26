@@ -1718,3 +1718,8 @@ Each ore used to be a plain chunk, gem or ring in its own colour. Now each one i
 - It stays on between visits: `save.mapWorn` (old saves have none = not worn). Leaving the mines takes the card off the screen and keeps the flag; coming back puts it on again. It is not counted as lost, it is not shared with other players while worn, and the chest never takes it off your arm.
 - Fixed a v265 oversight: leaving the mines only checked the first three bag slots, so a Sun bag you were not wearing was never lost; it is now (`i < BAGS.length`).
 - Tests: `pw_v268` (25 checks: size, peg, buying, on the arm, place, facing, following the wrist, no tracked paw, grab off, put back, drop, catch, floor, leaving and coming back, chest, Sun bag lost, reopening, old save). `pw_map` and `pw_chest` changed to expect the arm instead of the paw (`pw_map` also expects 4 pickaxes and 4 bags).
+
+## (v269) Darkness chance 25%
+
+- `DARK_P` goes from 0.10 to 0.25: each ore of a rock the Void pickaxe breaks has a 25% chance of the Darkness mutation (still +12% worth, still stacks with the Sun bag's 7%, the PROTEX ticket still cannot mutate). The Void's note on the terminal reads "25% DARK".
+- Test: `pw_v265` measures the rate (about 1 ore in 4).

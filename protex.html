@@ -14592,7 +14592,7 @@ window.PX_EARLY = (function () {
       ];
       const PICKS = [
         { n: 'COBBLE', price: 25, dmg: 1, hard: 1, c: [0.62, 0.62, 0.58] }, { n: 'IRON', price: 100, dmg: 3, hard: 1.3, c: [0.82, 0.84, 0.88] }, { n: 'RUBY', price: 250, dmg: 7, hard: 1.65, c: [0.92, 0.12, 0.22] },
-        { n: 'VOID', price: 650, dmg: 50, hard: 1, c: [0.55, 0.18, 0.95], note: 'ONE HIT  -  1.2x LUCK, LESS JUNK  -  10% DARK' }          // (v265) a rock has 20 to 40 hit points: 50 breaks every one of them with one swing (the server takes hits of up to 60)
+        { n: 'VOID', price: 650, dmg: 50, hard: 1, c: [0.55, 0.18, 0.95], note: 'ONE HIT  -  1.2x LUCK, LESS JUNK  -  25% DARK' }          // (v265) a rock has 20 to 40 hit points: 50 breaks every one of them with one swing (the server takes hits of up to 60)
       ];
       // the backpacks: price, how many ores they hold, colours, size (w, h, d)
       const BAGS = [
@@ -14624,9 +14624,9 @@ window.PX_EARLY = (function () {
       const CHEST_MAX = 60, ORE_MAX = 99999;
       const zeroOres = function () { return ORES.map(function () { return 0; }); };
       const cleanOres = function (a, cap) { const o = []; let tot = 0; for (let t = 0; t < ORES.length; t++) { let n = Math.max(0, Math.min(ORE_MAX, Math.floor(+(a && a[t]) || 0))); if (cap) n = Math.min(cap - tot, n); o.push(n); tot += n; } return o; };
-      /* (v265) DARKNESS: a rock broken by the Void pickaxe gives each ore a 10% chance of a darkness mutation, worth 12% more. A bag keeps how many of each kind are dark in b.d (never more than b.o), the chest the same
+      /* (v265) DARKNESS: a rock broken by the Void pickaxe gives each ore a 25% chance of a darkness mutation, worth 12% more. A bag keeps how many of each kind are dark in b.d (never more than b.o), the chest the same
          (chest.d), a loose ore carries ore.dark. The Sun bag's 7% is a fixed flag on the ore that comes out of it (ore.mult = 1.07, SET, never multiplied), so neither bonus can ever pile up on itself. ---- */
-      const DARK_P = 0.10, DARK_X = 1.12, VOID_DMG = 45, VOID_LUCK = 1.2, VOID_JUNK = 0.8, JUNK_N = 5;      // (the Void pickaxe, in a rock it breaks: the first five ores (stone, coal, copper, aluminum, iron) come 20% less often, all the others 20% more often: 1.2x luck)
+      const DARK_P = 0.25, DARK_X = 1.12, VOID_DMG = 45, VOID_LUCK = 1.2, VOID_JUNK = 0.8, JUNK_N = 5;      // (the Void pickaxe, in a rock it breaks: the first five ores (stone, coal, copper, aluminum, iron) come 20% less often, all the others 20% more often: 1.2x luck)
       const unitWorth = function (t, mult, dark) { return money(ORES[t].p * (mult || 1) * (dark ? DARK_X : 1)); };                // (to the cent: what one ore sells for, and what the bag's label adds up)
       const cleanDark = function (d, o) { const r = []; for (let t = 0; t < ORES.length; t++) r.push(Math.max(0, Math.min(o[t] | 0, Math.floor(+(d && d[t]) || 0)))); return r; };
       const dkOf = function (b, t) { return (b && b.d && b.d[t]) | 0; };
