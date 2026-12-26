@@ -1856,3 +1856,7 @@ Each ore used to be a plain chunk, gem or ring in its own colour. Now each one i
 - Every player body has 15% longer arms (`LONG_ARM` in `protex.html`): foxes, cat, bear, Stalker, Wendigo, Shy Guy, Snapper and Sen. The Monster and Bramble are unchanged.
 - Shy Guy: veins, wrinkles, eyelids, tear tracks and falling tears, cracked lips, gums, a second row of teeth, tongue, spit strands, ribs, collarbones, spine spurs, veined arms, knuckles and nails.
 - Bramble keeps clear of the arm in the bend of the elbow when he climbs.
+
+## v281 (fix): repeating chime
+
+- Speech recognition is off (`BRAMBLE.voice.speech`): it restarted every few seconds and the headset chimed each time. He still listens for talking and whistles.

@@ -4123,7 +4123,7 @@ window.PX_EARLY = (function () {
     idle: { first: 5, min: 7, max: 16, sit: 3, wave: 3, stretch: 2, look: 3, sitTime: [5, 10] },   // how often he does things on his own and how likely each is
     sound: { on: true, volume: 0.4, pitch: 1, range: 8, purr: true },                 // volume: how loud all his noises are (1 was far too loud)
     anim: { speed: 1, ears: 1, blink: [2.2, 5.5], hearts: true },
-    voice: { on: true, range: 3.5, cooldown: 2, yes: 0.65, vad: 0.02 },         // he only hears his OWNER's microphone; range: how close the owner must be; yes: how often a yes-or-no question gets a nod
+    voice: { speech: false, on: true, range: 3.5, cooldown: 2, yes: 0.65, vad: 0.02 },         // he only hears his OWNER's microphone; range: how close the owner must be; yes: how often a yes-or-no question gets a nod
     net: { hz: 5, max: 6, far: 28 }                                   // how often his state is sent, how many other players' Brambles are drawn, how far away they are still drawn
   };
 
@@ -21625,7 +21625,7 @@ window.PX_EARLY = (function () {
       if (len >= 1.1) react(Math.random() < C.voice.yes ? 'nod' : 'shake'); else react(Math.random() < 0.5 ? 'happy' : 'wave');
     }
     function speechStart() {
-      if (Ear.spOn || !Ear.spOk || performance.now() - Ear.spAt < 1500) return;
+      if (!C.voice.speech || Ear.spOn || !Ear.spOk || performance.now() - Ear.spAt < 1500) return;   // (off: the headset's speech service chimes every time it starts, every few seconds)
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) { Ear.spOk = false; return; }
       Ear.spAt = performance.now();
       try {
