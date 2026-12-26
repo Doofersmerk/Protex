@@ -8581,7 +8581,7 @@ window.PX_EARLY = (function () {
       function eyeGeos() { return EYG || (EYG = { dot: new THREE.SphereGeometry(0.0008, 12, 8), halo: new THREE.SphereGeometry(0.0042, 14, 10) }); }
       function haloMat() { return new THREE.ShaderMaterial({ uniforms: {}, vertexShader: 'varying vec3 vN; varying vec3 vV; void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }', fragmentShader: 'varying vec3 vN; varying vec3 vV; void main() { float a = pow(max(dot(normalize(vN), normalize(vV)), 0.0), 1.6) * 1.0; gl_FragColor = vec4(0.86, 0.94, 1.0, a); }', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }); }
       function owner(spec) {                                                                    // spec: { frame: the body, head: the head group, roots: function () -> the things to turn black, layer: optional }
-        return { spec: spec, U: { P: { value: 0 }, T: { value: 0 }, R: { value: -1 }, H: { value: 0 }, F: { value: 0 }, M: { value: new THREE.Matrix4() } }, p: 0, T: Math.random() * 50, act: false, map: null, swapped: [], eyes: null };
+        return { spec: spec, U: { P: { value: 0 }, T: { value: 0 }, R: { value: -1 }, H: { value: 0 }, F: { value: 0 }, M: { value: new THREE.Matrix4() } }, p: 0, T: Math.random() * 50, act: false, map: null, keep: new Map(), warmed: false, swapped: [], eyes: null };
       }
       function fx(o) {
         if (!o.eyes) {
@@ -8592,7 +8592,7 @@ window.PX_EARLY = (function () {
         }
       }
       function begin(o) {
-        o.act = true; o.map = new Map(); o.swapped = [];
+        o.act = true; o.map = o.keep; o.swapped = [];                                              // (v262) the patched copies are kept from one change to the next: they used to be made and disposed every time, which threw the compiled shaders away and compiled them all again (a long freeze for everybody) at every start
         const K = kit();
         o.spec.roots().forEach(function (r) {
           if (r) r.traverse(function (m) {
@@ -8607,7 +8607,7 @@ window.PX_EARLY = (function () {
         if (!o || !o.act) { if (o) o.p = 0; return; }
         o.act = false; o.p = 0;
         o.swapped.forEach(function (m) { if (m.userData.dkO) { m.material = m.userData.dkO; m.userData.dkO = null; } });
-        o.swapped.length = 0; o.map.forEach(function (c) { c.dispose(); }); o.map.clear();
+        o.swapped.length = 0; if (o.keep.size > 60) { o.keep.forEach(function (c) { c.dispose(); }); o.keep.clear(); }       // (kept, not disposed: see begin)
         if (o.eyes) o.eyes.visible = false;
         o.U.P.value = 0;
       }
@@ -8630,12 +8630,32 @@ window.PX_EARLY = (function () {
         return o.p;
       }
       function set(o, p) { o.p = clamp(p); if (o.p > 0 && !o.act) begin(o); if (o.act) { if (o.p <= 0) end(o); else apply(o); } return o.p; }
-      return { owner: owner, step: step, set: set, end: end, unswap: unswap, FLAG: FLAG, UP_T: UP_T, DOWN_T: DOWN_T };
+      // (v262) the shaders of the change are made BEFORE anybody turns into Darkness: the first time a Sen is on a screen (you, or another player) his materials are swapped for the patched copies for one moment (nothing of it is drawn) and the whole scene is
+      // compiled with them; the copies are kept (see end), so the change itself never has to compile anything. The programs are shared between all owners (one cache key), so only the very first one costs time.
+      let WARM = false;
+      function warm(o) {
+        if (!o || o.warmed || o.act || o.p > 0) return false;
+        try {
+          begin(o);
+          if (o.swapped.length === 0) { end(o); return false; }                               // (his body is not shown yet: try again later)
+          if (!WARM) {                                                                          // (a small scene of its own, with the same lights and fog as the real one: compiling the real scene would also compile everything that is hidden in it, a long stop)
+            WARM = true;
+            const mini = new THREE.Scene(); mini.fog = scene.fog;
+            scene.traverse(function (l) { if (!l.isLight) return; for (let a = l; a; a = a.parent) if (a.visible === false) return; mini.add(l.clone()); });
+            o.swapped.forEach(function (m) { mini.add(new THREE.Mesh(m.geometry, m.material)); });
+            if (o.eyes) o.eyes.traverse(function (x) { if (x.isMesh) mini.add(new THREE.Mesh(x.geometry, x.material)); });
+            renderer.compile(mini, camera);
+          }
+          end(o); o.warmed = true; return true;
+        } catch (e) { try { end(o); } catch (e2) { /* ignore */ } o.warmed = true; WARM = true; return false; }
+      }
+      return { owner: owner, step: step, set: set, end: end, unswap: unswap, warm: warm, FLAG: FLAG, UP_T: UP_T, DOWN_T: DOWN_T };
     })();
     // another player's Sen: the flag bit says the button is held / it is the Darkness; this screen runs the same change at the same speed
     function darkRemote(av, up, t) {
       if (!av.senH) return;
       if (!av.dk) av.dk = DK.owner({ frame: av.body, head: av.senH, roots: function () { return [av.senH, av.senB, av.neck, av.hs[0].arm, av.hs[1].arm, av.hs[0].mesh.userData.senHand, av.hs[1].mesh.userData.senHand]; } });
+      if (!av.dk.warmed && !up && av.senH.visible) DK.warm(av.dk);                           // (v262) the shaders are ready before he ever changes
       const dt = av.dkT === undefined ? 0 : Math.max(0, Math.min(0.1, t - av.dkT)); av.dkT = t;
       if (!up && av.dk.p <= 0 && !av.dk.act) return;
       DK.step(av.dk, dt, up);
@@ -13480,7 +13500,7 @@ window.PX_EARLY = (function () {
     const own = [], ibox = [];                                                                 // own: solid for the player and for things lying about; ibox: for things lying about only (the tool board, the terminal)
     function box(x0, y0, z0, x1, y1, z1) { const s = addSolid(x0, y0, z0, x1, y1, z1); own.push(s); return s; }
     const root = new THREE.Group(); scene.add(root);
-    const stubG = new THREE.Group(); scene.add(stubG);
+    const stubG = new THREE.Group(); scene.add(stubG); const stubSol = [];
 
     /* ---- noise and pictures ---- */
     const t0 = (typeof performance !== 'undefined' ? performance.now() : 0);
@@ -14494,14 +14514,22 @@ window.PX_EARLY = (function () {
       const SS = TK.set();
       for (let x = 15.5; x < STUB.x1; x += 3) {                                                    // timber frames
         timberFrame(SS.at(x, 0), x, (STUB.z0 + STUB.z1) / 2, -Math.PI / 2, STUB.h, mkRand(9100 + Math.round(x * 10)), function () { return 0.005; }, { span: (W - 0.24) / 2, half: W / 2 + 0.04 });
-        [STUB.z0 + 0.12, STUB.z1 - 0.12].forEach(function (z) { addSolid(x - 0.11, 0, z - 0.11, x + 0.11, STUB.h, z + 0.11); });                 // (the posts are solid)
+        [STUB.z0 + 0.12, STUB.z1 - 0.12].forEach(function (z) { stubSol.push(addSolid(x - 0.11, 0, z - 0.11, x + 0.11, STUB.h, z + 0.11)); });                 // (the posts are solid)
       }
       SS.flush(stubG);
-      addSolid(STUB.x0, 0, STUB.z0 - 0.6, STUB.x1 + 0.4, STUB.h, STUB.z0);
-      addSolid(STUB.x0, 0, STUB.z1, STUB.x1 + 0.4, STUB.h, STUB.z1 + 0.6);
-      addSolid(STUB.x0, STUB.h, STUB.z0 - 0.6, STUB.x1 + 0.4, STUB.h + 0.6, STUB.z1 + 0.6);
-      addSolid(STUB.x0, -0.6, STUB.z0 - 0.6, STUB.x1 + 0.4, 0, STUB.z1 + 0.6);
-      addSolid(STUB.x1, 0, STUB.z0 - 0.6, STUB.x1 + 0.4, STUB.h, STUB.z1 + 0.6);
+      stubSol.push(addSolid(STUB.x0, 0, STUB.z0 - 0.6, STUB.x1 + 0.4, STUB.h, STUB.z0));
+      stubSol.push(addSolid(STUB.x0, 0, STUB.z1, STUB.x1 + 0.4, STUB.h, STUB.z1 + 0.6));
+      stubSol.push(addSolid(STUB.x0, STUB.h, STUB.z0 - 0.6, STUB.x1 + 0.4, STUB.h + 0.6, STUB.z1 + 0.6));
+      stubSol.push(addSolid(STUB.x0, -0.6, STUB.z0 - 0.6, STUB.x1 + 0.4, 0, STUB.z1 + 0.6));
+      stubSol.push(addSolid(STUB.x1, 0, STUB.z0 - 0.6, STUB.x1 + 0.4, STUB.h, STUB.z1 + 0.6));
+    }
+    // (v262) the entrance tunnel is built in the LOBBY's world (x 14 .. 22.4, z -3 .. 1), which is exactly where the west end of the Backrooms is (x 18 .., z -55 .. 57): from inside the Backrooms its planks and posts showed through the halls and its collision
+    // boxes (the walls, the floor and ceiling slabs, the posts) stopped you in the open. While anybody is in another world (the Backrooms, the Poolrooms, the forest or the Mines) the tunnel is taken out: not drawn, and its boxes are not in the world's list.
+    let stubOn = true;
+    function stubWorld(on) {
+      if (on === stubOn) return; stubOn = on; stubG.visible = on;
+      if (on) { for (let i = 0; i < stubSol.length; i++) if (solids.indexOf(stubSol[i]) < 0) solids.push(stubSol[i]); }
+      else { const set = new Set(stubSol); let j = 0; for (let i = 0; i < solids.length; i++) if (!set.has(solids[i])) solids[j++] = solids[i]; solids.length = j; }
     }
 
     /* ---- getting here and leaving, with a quick fade so the cut is not seen ---- */
@@ -16671,6 +16699,7 @@ window.PX_EARLY = (function () {
       takeFlag: function () { const f = tp; tp = false; return f; },
       update: function (t, dt) {
         if (root.visible !== inM) root.visible = inM;
+        stubWorld(!(inM || Backrooms.active() || Poolrooms.active() || Forest.active()));
         if (renderer.xr.isPresenting || Desk.on) headLocal(headL); else headL.set(0, 0, 0);          // (before a game starts there is no head to read)
         const hx = rig.position.x + headL.x, hz = rig.position.z + headL.z, hy = rig.position.y + headL.y;
         doorStep(dt, hx, hz);
@@ -16705,7 +16734,7 @@ window.PX_EARLY = (function () {
       info: function () { return { open: openCount, cells: N * N, chambers: ch.length, solids: own.length, area: openCount * CELL * CELL, fineOpen: fineOpen, fineArea: fineOpen * FS * FS, walls: wallSegs, frames: paths.frames, chunks: chunkList.length, tris: tris, verts: vertsN, boulders: boulders.length, pillars: pillars.length, buildMs: buildMs }; },
       geom: { CELL: CELL, N: N, MX: MX, MZ: MZ, DX: DX, DZ: DZ, HX0: HX0, HX1: HX1, HZ0: HZ0, HZ1: HZ1, TZ0: TZ0, TZ1: TZ1, TZC: TZC, CAVE_H: CAVE_H, STUB: STUB },
       isOpen: isOpen, cellAt: function (x, z) { return { i: Math.floor((x - MX) / CELL), j: Math.floor((z - MZ) / CELL) }; },
-      inHall: inHall, levelAt: levelAt, own: own, root: root, stubG: stubG,
+      inHall: inHall, levelAt: levelAt, own: own, root: root, stubG: stubG, stubSol: stubSol, stubWorld: stubWorld,
       ROCK: { rc: ROCK_RC, top: ROCK_TOP }, posts: function () { const out = []; POSTCOL.forEach(function (a) { a.forEach(function (q) { out.push(q); }); }); return out; }, POST_R: POST_R,
       sdfAt: sdfAt, groundAt: groundAt, ceilAt: ceilAt, fix: function (x, y, z, r) { return fieldFix(x, y, z, r) ? { x: FX.x, y: FX.y, z: FX.z } : null; },
       boulders: boulders, pillars: pillars, chunks: chunkList, FS: FS, NF: NF
@@ -20585,6 +20614,7 @@ function makeVote(env) {
       hands.forEach(function (h) { h.has = false; setTouch(h, false); });                       // (a paw that was holding on to something lets go, as in the game's other teleports)
       lines(hx, hy, hz, hx + fwd.x * go, hy, hz + fwd.z * go, Desk.on ? Desk.eye * k : headL.y - floorY);
       cool = COOL; tp = true;
+      try { MonVoice.stalkerUsed(); } catch (e) { /* the voice line is optional */ }                    // (v262) a kill in the next 2 s always says its line
       Elevator.buzz(hand);
       return true;
     }
@@ -20763,7 +20793,8 @@ function makeVote(env) {
   const MonVoice = (function () {
     const FILES = ['', 'wendigo_ping.mp3', 'stalker_kill.mp3', 'snapper_snap.mp3'], ODDS = [0, 6, 25, 16], LEVEL = 1;
     const els = [null, null, null, null];
-    let g = null, failed = false, busyUntil = 0, cur = 0, played = 0, skipped = 0, sent = 0, lastK = 0;
+    let g = null, failed = false, busyUntil = 0, cur = 0, played = 0, skipped = 0, sent = 0, lastK = 0, stkAt = -1e9;
+    const STK_WIN = 2000;                                   // (v262) ms after the Stalker's ability (the phantom teleport) in which a kill is SURE to say its line
     function make() {
       const ac = Ambience.ctx(), bus = Ambience.sfxOut();
       if (g) return true;
@@ -20805,6 +20836,7 @@ function makeVote(env) {
       // the chance of line k came up on this screen (the monster's): in a room the server tells everybody, alone it plays here
       trigger: function (k, force) {
         k = k | 0; if (k < 1 || k > 3) return false;
+        if (k === 2 && !force && performance.now() - stkAt <= STK_WIN) { force = true; stkAt = -1e9; }          // (v262) a kill within 2 s of the ability: the line always plays (once per use of the ability)
         if (!force && Math.random() >= 1 / ODDS[k]) return false;
         sent++;
         if (MP.inRoom()) { try { MP.send({ t: 'mvo', k: k }); } catch (e) { /* the voice line is optional */ } } else play(k);
@@ -20812,6 +20844,8 @@ function makeVote(env) {
       },
       busy: busy,
       state: function () { return { cur: cur, busy: busy(), played: played, skipped: skipped, sent: sent, last: lastK, failed: failed, gain: g ? +g.gain.value.toFixed(2) : -1, ready: els.map(function (e) { return e ? e.readyState : -1; }), dur: els.map(function (e) { return e && isFinite(e.duration) ? +e.duration.toFixed(1) : -1; }) }; },
+      stalkerUsed: function () { stkAt = performance.now(); },
+      stkLeft: function () { return Math.max(0, STK_WIN - (performance.now() - stkAt)); },
       audio: function (n) { return els[n] || null; }
     };
   })();
@@ -20953,6 +20987,7 @@ function makeVote(env) {
     return {
       tick: function (dt, yDown, yHand) {
         if (!Mon.mon || !Monsters.isSen()) { if (state || arm || pt || (o && (o.act || o.p > 0))) reset(); held = yDown; return; }
+        if (!(o && o.warmed) && state === 0 && !yDown) SenLook.dark.warm(own());                    // (v262) the shaders of the change are compiled now, the first moment he is Sen and not changing, not at the first press
         const fall = !yDown && held;                                                               // the button has just come up
         if (yDown && !held) { pt = 0; pl = false; }                                                // a fresh press
         if (yDown) pt += dt;
@@ -21237,7 +21272,7 @@ function makeVote(env) {
     if (yDown && !rageHeld && psx) Possess.burst(yHand);
     else if (yDown && !rageHeld && Mon.mon && isWdg() && !Hold.active && !Rag.state && Possess.canStart()) Possess.start(yHand);       // holding a fox: the button becomes it
     else if (yDown && !rageHeld && Mon.mon && !stk && !Monsters.isSpider() && !Monsters.isSen() && !Hold.active && !Rag.state && rageT <= 0 && rageCool <= 0 && (!isShy() || (!ShyWind.active() && ShySeen.ok()))) { if (isShy()) ShyWind.start(); else { rageT = rageDur(); Ambience.shriek(1); } Elevator.buzz(yHand); if (isWdg()) { Hunter.start(); MonVoice.trigger(1); } }
-    else if (yDown && !rageHeld && isShy() && !Hold.active && !Rag.state && rageT <= 0 && rageCool <= 0) Elevator.buzz(yHand);                  // (nobody is looking at its face: nothing happens)
+    else if (yDown && !rageHeld && isShy() && !Hold.active && !Rag.state && rageT <= 0 && rageCool <= 0) { Elevator.buzz(yHand); Hall.say('NOBODY IS LOOKING AT YOUR FACE', 1.6); }                  // (nobody is looking at its face: nothing happens, and now it says so)
     if (yDown && !rageHeld && stk) Phantom.use(yHand);
     rageHeld = yDown;
     if (rageT > 0) { rageBeat -= dt; if (rageBeat <= 0) { rageBeat = 60 / 190; Ambience.beat(Math.min(1, rageT / 2)); } } else rageBeat = 0;
