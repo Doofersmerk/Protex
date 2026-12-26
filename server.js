@@ -339,8 +339,8 @@ function caveSend(room, c, obj, exceptId) {
   c.who.forEach(function (id) { if (id === exceptId) return; const q = room.players.get(id); if (q && q.conn) q.conn.send(s); });
 }
 function caveItemWire(it) { return [it.id, it.k, it.v, it.org, it.kp, it.hold, it.hand, it.w, it.sim, r3(it.x), r3(it.y), r3(it.z), it.q[0], it.q[1], it.q[2], it.q[3], it.r, it.o]; }
-function caveOres(o) {                                           // the counts of ores in a bag: up to 24 whole numbers
-  if (!Array.isArray(o) || o.length > 24) return null;
+function caveOres(o) {                                           // the counts of ores in a bag: up to 48 whole numbers
+  if (!Array.isArray(o) || o.length > 48) return null;
   const out = [];
   for (let i = 0; i < o.length; i++) { const n = o[i]; if (!Number.isInteger(n) || n < 0 || n > 9999) return null; out.push(n); }
   return out;
@@ -480,7 +480,7 @@ function caveOps(p, ops) {
         break;
       }
       case 'rh': {                                                // a hit on a rock: the server keeps the hit points, so a rock two players hit together breaks once
-        const r = c.rocks.get(a[1]); if (!r || !cnum(a[2], 60) || a[2] <= 0) break;
+        const r = c.rocks.get(a[1]); if (!r || !cnum(a[2], 250) || a[2] <= 0) break;
         r.hp -= a[2];
         if (r.hp <= 0) { c.rocks.delete(r.id); all.push(['rb', r.id, p.id]); } else { r.w[10] = r.hp; all.push(['rh', r.id, r3(r.hp), p.id]); }
         break;

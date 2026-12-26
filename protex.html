@@ -13777,6 +13777,68 @@ window.PX_EARLY = (function () {
     }
     for (let i = 0; i < HALL.i0; i++) { open[(TJ0 - 1) * N + i] = 0; open[(TJ0 + 2) * N + i] = 0; }
     for (let j = TJ0; j <= TJ0 + 1; j++) for (let i = HALL.i1 + 1; i <= 21; i++) open[j * N + i] = 1;           // (the hall is smaller now: a straight way, 4 m wide like the way in, runs from its east side to the first chamber)
+    /* ---- (v277) THE ICE CAVE'S PLAN. A small cave of its own, in the big block of solid rock in the south-west corner (a long walk from the hall, and nowhere near the bench). It is drawn on the same grid with the same discs and passages as
+       the main cave, so it is just as jagged, but its passages are narrow and its chambers big, and its ceiling is 1.7 times higher. The way in is a straight passage out of the west wall of a main-cave chamber; the gate stands in it,
+       and the shop is a room cut into the rock beside the first chamber. It uses its own wobble seeds and none of the main cave's random numbers, so nothing else in the cave changes. If the plan does not fit (the main cave has
+       changed), the ice cave is simply left out. ---- */
+    const ICE_H = 1.7, ICE_LIT = 0.62;
+    const ICE = { ok: false, zone: new Uint8Array(N * N), carved: new Uint8Array(N * N), lockX: 0, gx: 0, gz: 0, dx: -1, dz: 0, hw: 1.6, x: 0, z: 0, r: 0, ch: [], tn: [], shop: null, ox: 0, oz: 0, why: '' };
+    (function carveIce() {
+      const before = open.slice(), W = [[46, 121.5], [44, 121.5]]; ICE.old = before;
+      for (let k = 0; k < 2; k++) if (!before[Math.floor(W[k][1]) * N + Math.floor(W[k][0])]) { ICE.why = 'anchor'; return; }       // the chamber the gate opens out of must be there
+      const tun = function (a, b, sd, r0, r1, wm) {
+        const dx = b.i - a.i, dj = b.j - a.j, L = Math.hypot(dx, dj) || 1, steps = Math.ceil(L / 0.6), px = -dj / L, pz = dx / L;
+        for (let s = 0; s <= steps; s++) {
+          const t = s / steps, wob = (vn(t * 6 + sd, sd) - 0.5) * 2 * Math.min(wm, L * 0.18) * Math.sin(t * Math.PI);
+          disc(a.i + dx * t + px * wob, a.j + dj * t + pz * wob, r0 + vn(t * 9 + sd * 3, 4.7) * (r1 - r0), 0.3, sd + s * 0.01);
+        }
+        ICE.tn.push([a.i, a.j, b.i, b.j]);
+      };
+      const room = function (i, j, r, wob, sd) { disc(i, j, r, wob, sd); ICE.ch.push({ i: i, j: j, r: r }); };
+      tun({ i: 47, j: 121.5 }, { i: 33.5, j: 122.5 }, 501, 1.2, 1.3, 0);                          // the way in: straight, 5 m wide
+      room(31.5, 123.5, 3.0, 0.6, 61);                                                            // the first chamber (the shop is cut into the rock south of it)
+      room(16.5, 122.5, 8.6, 2.4, 62);                                                            // the big chamber
+      room(8, 111.5, 4.2, 1.2, 63);                                                               // a middle-sized one in the north-west
+      room(6.5, 102.5, 2.3, 0.6, 64);                                                             // a nook at the end
+      tun({ i: 29.5, j: 123.3 }, { i: 24, j: 122.5 }, 511, 0.85, 1.1, 1.0);                         // narrow ways between them
+      tun({ i: 14.5, j: 114.8 }, { i: 9.5, j: 113.5 }, 512, 0.8, 1.0, 2.2);
+      tun({ i: 7.5, j: 107.8 }, { i: 6.5, j: 104.4 }, 513, 0.8, 1.0, 1.0);
+      tun({ i: 21, j: 129.8 }, { i: 29.6, j: 125.2 }, 514, 0.8, 1.0, 2.0);
+      let bad = false;                                                                           // every new cell is open now: none may come within 3 cells of the old cave, except along the way in
+      for (let c = 0; c < N * N && !bad; c++) {
+        if (!open[c] || before[c]) continue; ICE.carved[c] = 1;
+        const ci = c % N, cj = (c / N) | 0; if (ci >= 36) continue;
+        for (let b = -3; b <= 3 && !bad; b++) for (let a = -3; a <= 3; a++) { const x = ci + a, y = cj + b; if (x >= 0 && y >= 0 && x < N && y < N && before[y * N + x] && a * a + b * b <= 9) { bad = true; ICE.why = 'breach ' + ci + ',' + cj + ' near ' + x + ',' + y; break; } }
+      }
+      if (bad) { open.set(before); ICE.carved.fill(0); ICE.ch.length = 0; ICE.tn.length = 0; return; }
+      for (let c = 0; c < N * N; c++) if (ICE.carved[c]) {                                       // the zone: the new cells and two cells round them
+        const ci = c % N, cj = (c / N) | 0;
+        for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) { const x = ci + a, y = cj + b; if (x >= 0 && y >= 0 && x < N && y < N) ICE.zone[y * N + x] = 1; }
+      }
+      ICE.lockX = MX + 39 * CELL; ICE.gx = ICE.lockX; ICE.gz = MZ + 122.6 * CELL;
+      ICE.x = MX + 18.5 * CELL; ICE.z = MZ + 120.5 * CELL; ICE.r = 40;
+      ICE.shop = { x0: -90, x1: -82, z0: -302, z1: -295, dx0: -87.7, dx1: -84.3, dz0: -308, dz1: -302 };      // the shop room (8 m wide, 7 deep) and the door through the rock to it
+      for (let j = Math.floor((ICE.shop.z0 - MZ) / CELL) - 2; j <= Math.floor((ICE.shop.z1 - MZ) / CELL) + 2; j++) for (let i = Math.floor((ICE.shop.x0 - MX) / CELL) - 2; i <= Math.floor((ICE.shop.x1 - MX) / CELL) + 2; i++) if (i >= 0 && j >= 0 && i < N && j < N) ICE.zone[j * N + i] = 1;
+      ICE.heart = { x: MX + 16.5 * CELL, z: MZ + 122.5 * CELL };                                  // the middle of the big chamber (the ice heart hangs there)
+      ICE.ok = true;
+    })();
+    function iceK(x, z) {                                                                       // 1 in the ice cave, 0 outside, a smooth ramp along the way in
+      if (!ICE.ok) return 0;
+      const fi = (x - MX) / CELL - 0.5, fj = (z - MZ) / CELL - 0.5, i = Math.floor(fi), j = Math.floor(fj), u = fi - i, v = fj - j, Z = ICE.zone;
+      const g = function (a, b) { return a >= 0 && b >= 0 && a < N && b < N ? Z[b * N + a] : 0; };
+      const k = g(i, j) * (1 - u) * (1 - v) + g(i + 1, j) * u * (1 - v) + g(i, j + 1) * (1 - u) * v + g(i + 1, j + 1) * u * v;
+      return k * ss(ICE.lockX + 7, ICE.lockX - 1, x);
+    }
+    function inIce(x, z) { return ICE.ok && x < ICE.lockX && iceK(x, z) > 0.5; }               // in the ice cave: past the gate
+    function iceNew(x, z) { if (!ICE.ok || !ICE.old) return false; const i = Math.floor((x - MX) / CELL), j = Math.floor((z - MZ) / CELL); return i >= 0 && j >= 0 && i < N && j < N && ICE.zone[j * N + i] === 1 && !ICE.old[j * N + i]; }      // (a place that was solid rock before the ice cave: the decorations of the old cave stay exactly as they were, and none go in here)
+    function iceZ(x, z) { if (!ICE.ok) return false; const i = Math.floor((x - MX) / CELL), j = Math.floor((z - MZ) / CELL); return i >= 0 && j >= 0 && i < N && j < N && ICE.zone[j * N + i] === 1; }      // (the cells the ice cave is drawn on, and two cells round them: for the places the cave's random decorations leave alone)
+    function inShopBox(x, z, m) { const s = ICE.shop; m = m || 0; return !!s && x > s.x0 - m && x < s.x1 + m && z > s.z0 - m && z < s.z1 + m; }
+    function inDoorBox(x, z, m) { const s = ICE.shop; m = m || 0; return !!s && x > s.dx0 - m && x < s.dx1 + m && z > s.dz0 - m && z < s.dz1 + m; }
+    function shopK(x, z) {                                                                      // 1 in the shop and its door, 0 three metres off: the shop's ceiling is not as high as the cave's
+      const s = ICE.shop; if (!s) return 0;
+      const d1 = Math.max(s.x0 - x, x - s.x1, s.z0 - z, z - s.z1), d2 = Math.max(s.dx0 - x, x - s.dx1, s.dz0 - z, z - s.dz1);
+      return 1 - ss(0, 3, Math.min(d1, d2));
+    }
     {                                                                                           // keep only what can be walked to from the hall
       const seen = new Uint8Array(N * N), q = [HALL.j0 * N + HALL.i0]; seen[q[0]] = 1;
       for (let h = 0; h < q.length; h++) {
@@ -13842,6 +13904,7 @@ window.PX_EARLY = (function () {
           if (x >= HX1 && x < MX + 22 * CELL && z > TZ0 && z < TZ1) v = true;                                       // (the way out of the hall stays the full four metres wide: the blur would pinch it)
           if (v && Math.min(dRectH(x, z), dRectT(x, z)) < 1.2 && !open[(fj >> 2) * N + (fi >> 2)]) v = false;   // (nothing grows against the hall's walls)
           mask[f] = v ? 1 : 0;
+          if (ICE.shop && ((x > ICE.shop.x0 && x < ICE.shop.x1 && z > ICE.shop.z0 && z < ICE.shop.z1) || (x > ICE.shop.dx0 && x < ICE.shop.dx1 && z > ICE.shop.dz0 && z < ICE.shop.dz1))) mask[f] = 1;      // (v277: the ice cave's shop room and its door, cut square into the rock)
         }
       }
       // 2. rock pillars in the huge caverns (kept clear of the straight lines between joined chambers, so they never close a way)
@@ -13909,7 +13972,7 @@ window.PX_EARLY = (function () {
       // 5. boulders (they are bumps in the ground too, so they are solid), then the ground and the ceiling
       for (let tries = 0; tries < 1200 && boulders.length < 70; tries++) {
         const x = MX + 12 + R() * (WW - 24), z = MZ + 12 + R() * (WW - 24);
-        if (samp(sdf, x, z) < 1.8 || Math.min(dRectH(x, z), dRectT(x, z)) < 10) continue;
+        if (samp(sdf, x, z) < 1.8 || Math.min(dRectH(x, z), dRectT(x, z)) < 10 || iceNew(x, z)) continue;       // (v277: none in the ice cave: it was rock here before, so the random numbers go on as they did)
         let ok = true; for (let k = 0; k < boulders.length; k++) if (Math.hypot(x - boulders[k].x, z - boulders[k].z) < 5) { ok = false; break; }
         if (ok) boulders.push({ x: x, z: z, rb: 0.55 + R() * 0.8, hb: 0.3 + R() * 0.5, ry: R() * 6.28 });
       }
@@ -13920,13 +13983,15 @@ window.PX_EARLY = (function () {
         let g = 0.42 * (2 * vn(x * 0.05 + 17, z * 0.05 + 5) - 1) + 0.17 * (2 * vn(x * 0.17 + 3, z * 0.17 + 9) - 1) + 0.055 * (2 * vn(x * 0.65 + 11, z * 0.65 + 2) - 1);
         g += (1 - ss(0, 2.2, Math.max(s, 0))) * (0.14 + 0.26 * vn(x * 0.4 + 2, z * 0.4 + 8));       // rubble banked against the walls
         g *= ss(2, 9, dm);                                                                          // (flat in and round the hall and the tunnel)
+        g *= 1 - 0.92 * shopK(x, z);                                                                // (v277: and in the ice cave's shop)
         for (let k = 0; k < boulders.length; k++) {
           const b = boulders[k], dx = x - b.x, dz = z - b.z;
           if (dx > b.rb || dx < -b.rb || dz > b.rb || dz < -b.rb) continue;
           const q = 1 - (dx * dx + dz * dz) / (b.rb * b.rb); if (q > 0) g += b.hb * Math.pow(q, 0.6);
         }
         gnd[f] = g;
-        let c = 4.4 + 3.4 * ss(0, 11, Math.max(s, 0)) + 0.55 * (2 * vn(x * 0.11 + 31, z * 0.11 + 17) - 1) + 0.28 * (2 * vn(x * 0.4 + 3, z * 0.4 + 1) - 1);     // domes over the big caverns, low at the walls
+        let c = 4.4 + 3.4 * ss(0, 11, Math.max(s, 0)) + 0.55 * (2 * vn(x * 0.11 + 31, z * 0.11 + 17) - 1) + 0.28 * (2 * vn(x * 0.4 + 3, z * 0.4 + 1) - 1);
+        c *= 1 + (ICE_H - 1) * iceK(x, z) * (1 - 0.75 * shopK(x, z));                                                          // (v277: the ice cave's ceiling is 1.7 times as high)     // domes over the big caverns, low at the walls
         if (dH <= 0) c = CAVE_H; else if (dT <= 0) c = TUN_H; else { const ck = ss(0.5, 5, dm); c = CAVE_H + (c - CAVE_H) * ck; }
         cei[f] = c;
       }
@@ -13995,7 +14060,7 @@ window.PX_EARLY = (function () {
 
     // the world's own boxes: safety floors and ceilings (everything real is in the fields) and the end of the world to the west
     box(MX - 6, -4, MZ - 6, MX + WW + 6, -2.6, MZ + WW + 6);
-    box(MX - 6, 11, MZ - 6, MX + WW + 6, 12.5, MZ + WW + 6);
+    box(MX - 6, 16, MZ - 6, MX + WW + 6, 17.5, MZ + WW + 6);      // (v277: the ice cave's ceiling is up to 13 m high)
     box(MX - 6, -4, MZ - 6, MX, 12.5, MZ + WW + 6);
     function listOut() { const set = new Set(own); let j = 0; for (let i = 0; i < solids.length; i++) if (!set.has(solids[i])) solids[j++] = solids[i]; solids.length = j; }
     listOut();                                                                                  // (not in the world until somebody is here)
@@ -14019,15 +14084,62 @@ window.PX_EARLY = (function () {
       '  float rL = max(dot(rNb, rV), 0.0);\n' +
       '  diffuseColor.rgb *= rT.rgb * (0.2 + 0.8 * pow(rL, 1.15)) * 1.55;\n' +
       '}\n';
+    const ICET = { value: 0 }, ICEB = { value: new THREE.Vector4(MX, MZ, 1 / WW, 1 / WW) };       // (v277) the ice cave's picture: the clock, and the box of the map that says where it is
+    const iceTex = (function () {                                                                // one texel per metre over the whole cave: 1 in the ice cave, 0 outside
+      const mw = Math.round(WW), px = new Uint8Array(mw * mw * 4);
+      if (ICE.ok) for (let j = 0; j < mw; j++) for (let i = 0; i < mw; i++) { const v = Math.round(iceK(MX + i + 0.5, MZ + j + 0.5) * 255), o = (j * mw + i) * 4; px[o] = px[o + 1] = px[o + 2] = v; px[o + 3] = 255; }
+      const t = new THREE.DataTexture(px, mw, mw, THREE.RGBAFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true; return t;
+    })();
+    const ICE_GLSL =                                                                             // (v277) in the ice cave the ground is snow, the ceiling is clear blue ice with veins and glints, the walls are frosted ice
+      '{\n' +
+      '  float iF = smoothstep(0.12, 0.8, texture2D(uIceZ, (vHLw.xz - uIceB.xy) * uIceB.zw).r);\n' +
+      '  if (iF > 0.002) {\n' +
+      '    vec3 P = vHLw; float T = uIceT;\n' +
+      '    vec3 wN = normalize(cross(dFdx(vHLw), dFdy(vHLw)));\n' +
+      '    float lum = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));\n' +
+      '    float lit = clamp(lum * 2.6, 0.0, 1.0);\n' +
+      '    vec3 res;\n' +
+      '    if (wN.y > 0.55) {\n' +
+      '      float dr = 0.5 * sin(P.x * 0.9 + sin(P.z * 0.7) * 1.7) + 0.5 * sin(P.z * 1.3 + P.x * 0.45);\n' +
+      '      float gr = fract(sin(dot(floor(P.xz * 38.0), vec2(12.9898, 78.233))) * 43758.5453);\n' +
+      '      vec3 snow = vec3(0.94, 0.97, 1.0) * (0.84 + 0.08 * dr + 0.05 * gr + 0.13 * lit);\n' +
+      '      snow = mix(vec3(0.56, 0.74, 0.97), snow, 0.76 + 0.24 * smoothstep(-0.7, 0.7, dr)) * 1.42;\n' +
+      '      vec2 q1 = P.xz * 58.0, q2 = mat2(0.8, -0.6, 0.6, 0.8) * P.xz * 37.0 + 17.3; vec2 c1 = floor(q1), c2 = floor(q2);\n' +
+      '      float h1 = fract(sin(dot(c1, vec2(41.3, 17.7))) * 9371.1), h2 = fract(sin(dot(c2, vec2(27.1, 63.7))) * 5171.3);\n' +
+      '      float d1 = length(fract(q1) - 0.5 - (vec2(fract(h1 * 7.7), fract(h1 * 13.1)) - 0.5) * 0.5), d2 = length(fract(q2) - 0.5 - (vec2(fract(h2 * 7.7), fract(h2 * 13.1)) - 0.5) * 0.5);\n' +
+      '      snow += vec3(0.85, 0.95, 1.0) * (step(0.972, h1) * smoothstep(0.22, 0.02, d1) * (0.45 + 0.55 * sin(T * 3.5 + h1 * 500.0)) + step(0.985, h2) * smoothstep(0.26, 0.02, d2) * (0.45 + 0.55 * sin(T * 2.7 + h2 * 400.0))) * 1.5;\n' +
+      '      res = snow;\n' +
+      '    } else if (wN.y < -0.3) {\n' +
+      '      float b1 = sin(P.x * 1.7 + sin(P.z * 1.3 + P.y * 0.8) * 2.2 + sin(P.y * 2.3) * 0.9), b2 = sin(P.z * 2.1 - sin(P.x * 0.9) * 2.6 + P.y * 1.4);\n' +
+      '      float band = 0.5 + 0.25 * b1 + 0.25 * b2;\n' +
+      '      vec3 ice = mix(vec3(0.18, 0.42, 0.80), vec3(0.52, 0.82, 1.0), clamp(band * 0.85 + 0.15 * lit, 0.0, 1.0));\n' +
+      '      float v1 = abs(sin(P.x * 1.15 + sin(P.z * 0.9) * 2.4) * sin(P.z * 1.35 + sin(P.x * 0.7) * 2.2));\n' +
+      '      ice += vec3(0.6, 0.85, 1.0) * smoothstep(0.045, 0.0, v1) * 0.9;\n' +
+      '      vec3 gq = P * 15.0; vec3 gcl = floor(gq); float gc = fract(sin(dot(gcl, vec3(31.7, 11.3, 57.1))) * 7919.7);\n' +
+      '      float gd = length(fract(gq) - 0.5 - (vec3(fract(gc * 7.7), fract(gc * 13.1), fract(gc * 3.3)) - 0.5) * 0.5);\n' +
+      '      ice += vec3(0.9, 0.97, 1.0) * step(0.93, gc) * smoothstep(0.2, 0.0, gd) * (0.5 + 0.5 * sin(T * 2.5 + gc * 300.0)) * 1.6;\n' +
+      '      res = ice * (0.82 + 0.45 * lit) + vec3(0.02, 0.07, 0.14);\n' +
+      '    } else {\n' +
+      '      vec3 frost = mix(vec3(0.36, 0.58, 0.86), vec3(0.74, 0.90, 1.0), smoothstep(0.1, 0.55, lum * 1.8 + 0.18 * sin(P.x * 1.9 + P.z * 2.3 + P.y * 1.1)));\n' +
+      '      float vs = sin((P.x + P.z) * 5.5 + sin(P.y * 1.3 + P.x * 0.8) * 2.0);\n' +
+      '      frost += vec3(0.25, 0.35, 0.45) * smoothstep(0.6, 1.0, vs) * 0.5;\n' +
+      '      vec3 wq = P * 14.0; float gw = fract(sin(dot(floor(wq), vec3(31.7, 11.3, 57.1))) * 7919.7);\n' +
+      '      float wd = length(fract(wq) - 0.5 - (vec3(fract(gw * 7.7), fract(gw * 13.1), fract(gw * 3.3)) - 0.5) * 0.5);\n' +
+      '      frost += vec3(0.9, 0.97, 1.0) * step(0.94, gw) * smoothstep(0.2, 0.0, wd) * (0.5 + 0.5 * sin(T * 2.8 + gw * 300.0)) * 1.5;\n' +
+      '      res = mix(diffuseColor.rgb * vec3(0.6, 0.8, 1.1), frost, 0.82) * (0.85 + 0.35 * lit);\n' +
+      '    }\n' +
+      '    diffuseColor.rgb = mix(diffuseColor.rgb, res, iF);\n' +
+      '  }\n' +
+      '}\n';
     const rockMat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
     rockMat.onBeforeCompile = function (sh) {
       THREE.Material.prototype.onBeforeCompile.call(rockMat, sh);                               // (brings vHLw, the world position, and vHLv, the view position)
       if (sh.fragmentShader.indexOf('vHLw') < 0 || sh.vertexShader.indexOf('vHLw') < 0 || sh.fragmentShader.indexOf('#include <color_fragment>') < 0) return;
-      sh.uniforms.uRock = { value: rockTex }; sh.uniforms.uGround = { value: groundTex }; sh.uniforms.uBump = { value: 0.075 };
+      sh.uniforms.uRock = { value: rockTex }; sh.uniforms.uGround = { value: groundTex }; sh.uniforms.uBump = { value: 0.075 }; sh.uniforms.uIceZ = { value: iceTex }; sh.uniforms.uIceB = ICEB; sh.uniforms.uIceT = ICET;
       sh.vertexShader = sh.vertexShader.replace('void main() {', 'attribute float aFacet;\nvarying float vFc;\nvarying vec3 vSN;\nvoid main() {')
         .replace('#include <project_vertex>', '#include <project_vertex>\n  vFc = aFacet;\n  vSN = normalMatrix * normal;');
-      sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'uniform sampler2D uRock;\nuniform sampler2D uGround;\nuniform float uBump;\nvarying float vFc;\nvarying vec3 vSN;\nvoid main() {')
-        .replace('#include <color_fragment>', '#include <color_fragment>\n' + ROCK_GLSL);
+      sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'uniform sampler2D uRock;\nuniform sampler2D uGround;\nuniform float uBump;\nuniform sampler2D uIceZ;\nuniform vec4 uIceB;\nuniform float uIceT;\nvarying float vFc;\nvarying vec3 vSN;\nvoid main() {')
+        .replace('#include <color_fragment>', '#include <color_fragment>\n' + ROCK_GLSL + ICE_GLSL);
     };
     function plankClone(w, h) { const t = plankTex.clone(); t.needsUpdate = true; t.repeat.set(w / 4, h / 2); return t; }                  // (the picture covers 4 m by 2 m: a surface w by h metres gets its own repeat)
     const hallWallMat = new THREE.MeshBasicMaterial({ map: plankTex, vertexColors: true, side: THREE.DoubleSide });
@@ -14371,19 +14483,19 @@ window.PX_EARLY = (function () {
       let nSt = 0, nMi = 0, nRu = 0;
       for (let tries = 0; tries < 9000 && nSt < 760; tries++) {                                 // stalactites
         const x = MX + 6 + R() * (WW - 12), z = MZ + 6 + R() * (WW - 12);
-        if (samp(sdf, x, z) < 0.7 || Math.min(dRectH(x, z), dRectT(x, z)) < 5) continue;
+        if (samp(sdf, x, z) < 0.7 || Math.min(dRectH(x, z), dRectT(x, z)) < 5 || iceNew(x, z)) continue;
         const c = samp(cei, x, z), v = 0.36 + R() * 0.2; nSt++;
         addCone(x, c + 0.35, z, 0.35 + 0.3 + R() * R() * 2.2, 0.13 + R() * 0.26, false, v, v * 0.96, v * 0.9);
       }
       for (let tries = 0; tries < 9000 && nMi < 380; tries++) {                                 // stalagmites
         const x = MX + 6 + R() * (WW - 12), z = MZ + 6 + R() * (WW - 12);
-        if (samp(sdf, x, z) < 0.9 || Math.min(dRectH(x, z), dRectT(x, z)) < 5) continue;
+        if (samp(sdf, x, z) < 0.9 || Math.min(dRectH(x, z), dRectT(x, z)) < 5 || iceNew(x, z)) continue;
         const v = 0.34 + R() * 0.2; nMi++;
         addCone(x, samp(gnd, x, z) - 0.2, z, 0.3 + 0.2 + R() * R() * 1.2, 0.12 + R() * 0.28, true, v, v * 0.95, v * 0.88);
       }
       for (let tries = 0; tries < 12000 && nRu < 1500; tries++) {                               // rubble and pebbles, thicker by the walls
         const x = MX + 6 + R() * (WW - 12), z = MZ + 6 + R() * (WW - 12), s = samp(sdf, x, z);
-        if (s < 0.25 || Math.min(dRectH(x, z), dRectT(x, z)) < 2.5 || R() > 0.14 + 0.86 * (1 - ss(0, 3.2, s))) continue;
+        if (s < 0.25 || Math.min(dRectH(x, z), dRectT(x, z)) < 2.5 || iceNew(x, z) || R() > 0.14 + 0.86 * (1 - ss(0, 3.2, s))) continue;
         const sz = 0.06 + R() * R() * 0.38, v = 0.34 + R() * 0.2; nRu++;
         addRock(x, samp(gnd, x, z) + sz * 0.1, z, sz * (0.8 + R() * 0.6), sz * (0.55 + R() * 0.4), sz * (0.8 + R() * 0.6), R() * 6.28, v, v * 0.94, v * 0.86);
       }
@@ -14478,7 +14590,7 @@ window.PX_EARLY = (function () {
         for (let j = HALL.j0 - 1; j <= HALL.j1 + 1; j++) for (let i = HALL.i0 - 1; i <= HALL.i1 + 1; i++) if (isOpen(i, j)) { dist[j * N + i] = 0; qu.push(i, j); }
         for (let h = 0; h < qu.length; h += 2) {
           const i = qu[h], j = qu[h + 1], d = dist[j * N + i];
-          [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function (q) { const a = i + q[0], b = j + q[1]; if (isOpen(a, b) && dist[b * N + a] < 0) { dist[b * N + a] = d + 1; qu.push(a, b); } });
+          [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function (q) { const a = i + q[0], b = j + q[1]; if (isOpen(a, b) && !ICE.carved[b * N + a] && dist[b * N + a] < 0) { dist[b * N + a] = d + 1; qu.push(a, b); } });
         }
         const cells = []; for (let c = 0; c < N * N; c++) if (dist[c] > 0) cells.push(c);
         cells.sort(function (a, b) { return dist[b] - dist[a] || a - b; });
@@ -14504,7 +14616,8 @@ window.PX_EARLY = (function () {
       fr.forEach(function (p) {
         const x = ci2x(p.i), z = cj2z(p.j), ang = Math.atan2(p.ax, p.az), cx = Math.cos(ang), sx = Math.sin(ang), c = samp(cei, x, z);
         if (samp(sdf, x, z) < 2.4 || Math.min(dRectH(x, z), dRectT(x, z)) < 4) return;
-        if (BSPOT && Math.hypot(x - BSPOT.x, z - BSPOT.z) < 6.5) return;                                 // (v276) none stands in front of the crafting bench
+        if (BSPOT && Math.hypot(x - BSPOT.x, z - BSPOT.z) < 6.5) return;
+        if (ICE.ok && Math.hypot(x - ICE.gx, z - ICE.gz) < 7) return;                                     // (v277) nor at the ice cave's gate                                 // (v276) none stands in front of the crafting bench
         const ps = [-1.9, 1.9].map(function (o) { return [x + cx * o, z - sx * o]; });
         if (ps.some(function (q) { return samp(sdf, q[0], q[1]) < 0.5; })) return;
         items.push({ x: x, z: z, ang: ang, c: c, ps: ps });
@@ -14526,6 +14639,7 @@ window.PX_EARLY = (function () {
       let k = DZ_LVL;
       for (let i = 0; i < lights.length; i++) { const l = lights[i], d = Math.hypot(x - l.x, z - l.z) / l.r; if (d < 1) { const t = 1 - d; k = Math.max(k, DZ_LVL + (1 - DZ_LVL) * Math.min(1, t * t * 1.9)); } }
       if (inHall(x, z)) k = Math.max(k, 0.93);
+      if (ICE.ok) { const ik = iceK(x, z); if (ik > 0) k = Math.max(k, DZ_LVL + (ICE_LIT - DZ_LVL) * ik); }                    // (v277: the ice cave glows by itself)
       return Math.min(1, k);
     }
     const dzTex = (function () {
@@ -14619,14 +14733,22 @@ window.PX_EARLY = (function () {
         { n: 'Godly Ore', p: 25000, o: 950000, c: [1.0, 0.85, 0.35], s: 3, god: true },
         { n: 'PROTEX Ore', p: 100000, o: 2000000, c: [1.0, 0.2, 0.22], s: 3, protex: true },          // (v260) 1 in 2,000,000: sold at the shredder it gives every cosmetic and skin in the shop for a week (see Shop.protexOre)
         { n: 'Red Chalice', p: 0, o: 9000, c: [0.95, 0.15, 0.2], s: 3, col: true }, { n: 'Green Chalice', p: 0, o: 9000, c: [0.15, 0.9, 0.35], s: 3, col: true },        // (v273) the four COLLECTABLES: they do not sell (the shredder and the bags turn them away), the chest keeps them (its COLLECTABLES tab) and the crafting bench far in the back makes them into the God Pickaxe
-        { n: 'Blue Chalice', p: 0, o: 9000, c: [0.25, 0.5, 1.0], s: 3, col: true }, { n: 'God Fragment', p: 0, o: 12000, c: [1.0, 0.9, 0.55], s: 3, col: true }
+        { n: 'Blue Chalice', p: 0, o: 9000, c: [0.25, 0.5, 1.0], s: 3, col: true }, { n: 'God Fragment', p: 0, o: 12000, c: [1.0, 0.9, 0.55], s: 3, col: true },
+        /* (v277) the 15 ICE ORES: they come out of the ice stones of the ice cave and nowhere else, and they sell for SNOWFLAKES (p, the value in snowflakes), not for money; o is 1 in how many (in the ice cave, x2.5 luck) */
+        { n: 'Pyrenthium', p: 1, o: 5, c: [0.8, 0.38, 0.16], s: 0, ice: true }, { n: 'Vexalite', p: 3, o: 12, c: [0.35, 0.55, 0.3], s: 0, ice: true }, { n: 'Draevite', p: 6, o: 25, c: [0.6, 0.72, 0.9], s: 0, ice: true },
+        { n: 'Crythium', p: 12, o: 45, c: [0.7, 0.95, 1.0], s: 0, ice: true }, { n: 'Solvexite', p: 20, o: 80, c: [1.0, 0.85, 0.25], s: 0, ice: true },
+        { n: 'Zenthryx', p: 40, o: 150, c: [0.1, 0.9, 0.8], s: 3, ice: true, fx: [0x30ffe0, 0.3, 0.42, 2.2] }, { n: 'Aetherkris', p: 75, o: 300, c: [0.78, 0.65, 1.0], s: 3, ice: true, fx: [0xc8a8ff, 0.3, 0.46, 1.4] },
+        { n: 'Obsynite', p: 150, o: 600, c: [0.25, 0.1, 0.4], s: 0, ice: true }, { n: 'Nytherium', p: 300, o: 1000, c: [0.5, 0.15, 0.8], s: 3, ice: true, fx: [0xa040ff, 0.36, 0.5, 3.4] },
+        { n: 'Xyphorium', p: 700, o: 2500, c: [0.15, 0.5, 1.0], s: 3, ice: true, fx: [0x3a8aff, 0.36, 0.5, 4.2] }, { n: 'Vantacite', p: 1200, o: 4500, c: [0.18, 0.18, 0.24], s: 0, ice: true },
+        { n: 'Velkrith', p: 2500, o: 7500, c: [0.9, 0.15, 0.15], s: 3, ice: true, fx: [0xff2a20, 0.4, 0.55, 2.8] }, { n: 'Morvethium', p: 5000, o: 15000, c: [0.7, 0.08, 0.18], s: 3, ice: true, fx: [0xff3050, 0.42, 0.6, 1.8] },
+        { n: 'Korvaxium', p: 12000, o: 50000, c: [0.9, 0.65, 0.15], s: 3, ice: true, fx: [0xffc030, 0.45, 0.65, 1.3] }, { n: 'Zyrakron', p: 30000, o: 100000, c: [0.7, 0.5, 1.0], s: 3, ice: true, fx: [0xd0a0ff, 0.5, 0.75, 2.4] }
       ];
       const PICKS = [
         { n: 'COBBLE', price: 25, dmg: 1, hard: 1, c: [0.62, 0.62, 0.58] }, { n: 'IRON', price: 100, dmg: 3, hard: 1.3, c: [0.82, 0.84, 0.88] }, { n: 'RUBY', price: 250, dmg: 7, hard: 1.65, c: [0.92, 0.12, 0.22] },
-        { n: 'VOID', price: 650, dmg: 50, hard: 1, c: [0.55, 0.18, 0.95], note: 'ONE HIT  -  1.2x LUCK, LESS JUNK  -  25% DARK' },          // (v265) a rock has 20 to 40 hit points: 50 breaks every one of them with one swing (the server takes hits of up to 60)
-        { n: 'GOD', price: 0, dmg: 58, hard: 1, c: [1.0, 0.85, 0.35], god: true, note: 'ONE HIT  -  5x TOKEN LUCK  -  1.4x SPEED' }          // (v273) not for sale: made on the crafting bench from the three chalices and the God Fragment, kept no matter what
+        { n: 'VOID', price: 650, dmg: 60, hard: 1, c: [0.55, 0.18, 0.95], note: 'ONE HIT  -  1.2x LUCK, LESS JUNK  -  25% DARK' },          // (v265) a rock has 20 to 40 hit points: 60 breaks every one of them with one swing (v277: an ice stone has 175 to 200, so the Void needs 3 or 4 swings there; the server takes hits of up to 250)
+        { n: 'GOD', price: 0, dmg: 225, hard: 1, c: [1.0, 0.85, 0.35], god: true, note: 'ONE HIT  -  5x TOKEN LUCK  -  1.4x SPEED' }          // (v273) not for sale: made on the crafting bench from the three chalices and the God Fragment, kept no matter what
       ];
-      const SHOP_PICKS = 4, GOD_DMG = 58, GOD_TOKEN = 5, GOD_SPEED = 1.4, COL0 = 17, isCol = function (t) { return t >= COL0; }, BENCH = { x: 0, z: 0, y: 0, ok: false, W: 0.95, TOP: 0.95, sl: [], placed: [null, null, null, null], fl: [], t: -1, fx: null };      // (v273) the pickaxes in the shop; the God Pickaxe's blow (a rock has 20 to 40 hit points; the server takes up to 60), its luck for the PROTEX ore, its speed; the first collectable and a test for them
+      const SHOP_PICKS = 4, GOD_DMG = 225, GOD_TOKEN = 5, GOD_SPEED = 1.4, COL0 = 17, ICE0 = 21, isCol = function (t) { return t >= COL0 && t < COL0 + 4; }, isIce = function (t) { return t >= ICE0; }, ICE_LUCK = 2.5, ICE_ROCKS = 16, ICE_HP0 = 175, ICE_HP1 = 200, BENCH = { x: 0, z: 0, y: 0, ok: false, W: 0.95, TOP: 0.95, sl: [], placed: [null, null, null, null], fl: [], t: -1, fx: null };      // (v273) the pickaxes in the shop; the God Pickaxe's blow (a rock has 20 to 40 hit points; the server takes up to 60), its luck for the PROTEX ore, its speed; the first collectable and a test for them
       // the backpacks: price, how many ores they hold, colours, size (w, h, d)
       const BAGS = [
         { n: 'LEATHER', price: 50, cap: 15, c: [0.52, 0.31, 0.15], tr: [0.3, 0.17, 0.08], sz: [0.3, 0.36, 0.14] },
@@ -14685,11 +14807,11 @@ window.PX_EARLY = (function () {
       const pickMut = function (b, t) { const n = b.o[t], d = mcOf(b, t, 1), g = mcOf(b, t, 2), u = mcOf(b, t, 3), x = R() * n; return x < u ? 3 : (x < u + g ? 2 : (x < u + g + d ? 1 : 0)); };      // which kind of this ore comes out of a bag: by the share each kind makes up of them
       const mutTxt = function (b, t) { const q = []; for (let k = 3; k >= 1; k--) { const n = mcOf(b, t, k); if (n) q.push(n + ' ' + MUTN[k]); } return q.length ? '  (' + q.join(', ') + ')' : ''; };
       const dkArr = function (b) { return mArr(b, 1); };
-      let save = { god: false, bench: [0, 0, 0, 0], band: false, bandTix: false, belt: [null, null], potN: [0, 0, 0], luckT: [0, 0, 0], mapWorn: false, cash: 100, picks: PICKS.map(function () { return false; }), bags: BAGS.map(function () { return null; }), worn: -1, map: false, bagTix: BAGS.map(function () { return false; }), chest: { it: [], ores: zeroOres(), d: zeroOres(), g: zeroOres(), u: zeroOres() }, gifts: [], v: 2 };
+      let save = { god: false, bench: [0, 0, 0, 0], band: false, bandTix: false, belt: [null, null], potN: [0, 0, 0], luckT: [0, 0, 0], mapWorn: false, cash: 100, snow: 0, picks: PICKS.map(function () { return false; }), bags: BAGS.map(function () { return null; }), worn: -1, map: false, bagTix: BAGS.map(function () { return false; }), chest: { it: [], ores: zeroOres(), d: zeroOres(), g: zeroOres(), u: zeroOres() }, gifts: [], v: 2 };
       try {
         const j = JSON.parse(localStorage.getItem(KEY) || 'null');
         if (j && typeof j.cash === 'number' && isFinite(j.cash)) {
-          save.cash = Math.max(0, money(j.cash)); save.mapWorn = j.mapWorn === true; save.god = j.god === true; save.bench = [0, 1, 2, 3].map(function (i) { return Array.isArray(j.bench) && j.bench[i] ? 1 : 0; });
+          save.cash = Math.max(0, money(j.cash)); save.snow = Math.max(0, money(+j.snow || 0)); save.mapWorn = j.mapWorn === true; save.god = j.god === true; save.bench = [0, 1, 2, 3].map(function (i) { return Array.isArray(j.bench) && j.bench[i] ? 1 : 0; });
           save.band = j.band === true; save.bandTix = j.bandTix === true && !save.band; { const pn = Array.isArray(j.potN) ? j.potN : [j.pots, 0, 0], lt = Array.isArray(j.luckT) ? j.luckT : [j.luck, 0, 0]; save.potN = [0, 1, 2].map(function (i) { return Math.max(0, Math.min(POT_MAX, pn[i] | 0)); }); save.luckT = [0, 1, 2].map(function (i) { return Math.max(0, Math.min(LUCK_MAX, +lt[i] || 0)); }); }
           save.belt = [cleanBelt(j.belt && j.belt[0]), cleanBelt(j.belt && j.belt[1])];
           const picks = PICKS.map(function (_, i) { return Array.isArray(j.picks) && !!j.picks[i]; }), map = j.map === true, bags = BAGS.map(function () { return null; });
@@ -14727,7 +14849,7 @@ window.PX_EARLY = (function () {
       function saveSoon() { saveT = 0.5; }
       const bagN = function (i) { const b = save.bags[i]; let n = 0; if (b) for (let t = 0; t < b.o.length; t++) n += b.o[t]; return n; };      // how many ores are in bag i
       const bagOf = function (it) { return it.fo || save.bags[it.tier] || null; };                 // what is in this bag: a bag from somebody else carries its ores (it.fo); your own are in your save
-      const cntOf = function (b) { let n = 0; if (b) for (let t = 0; t < b.o.length; t++) n += b.o[t]; return n; }, valOf = function (b, tier) { let v = 0; if (b) for (let t = 0; t < b.o.length; t++) { const n = b.o[t], m = bagMult(tier), d = Math.min(n, mcOf(b, t, 1)), g = Math.min(n - d, mcOf(b, t, 2)), u = Math.min(n - d - g, mcOf(b, t, 3)); v += (n - d - g - u) * unitWorth(t, m, 0) + d * unitWorth(t, m, 1) + g * unitWorth(t, m, 2) + u * unitWorth(t, m, 3); } return money(v); };
+      const cntOf = function (b) { let n = 0; if (b) for (let t = 0; t < b.o.length; t++) n += b.o[t]; return n; }, valOf = function (b, tier, ice) { let v = 0; if (b) for (let t = 0; t < b.o.length; t++) { if (!!ORES[t].ice !== !!ice) continue; const n = b.o[t], m = bagMult(tier), d = Math.min(n, mcOf(b, t, 1)), g = Math.min(n - d, mcOf(b, t, 2)), u = Math.min(n - d - g, mcOf(b, t, 3)); v += (n - d - g - u) * unitWorth(t, m, 0) + d * unitWorth(t, m, 1) + g * unitWorth(t, m, 2) + u * unitWorth(t, m, 3); } return money(v); };
       const bagV = function (i) { return valOf(save.bags[i], i); };    // what they sell for
 
       /* ---- little pictures made in code ---- */
@@ -14748,10 +14870,10 @@ window.PX_EARLY = (function () {
       const oreLabelsX = {};
       const oreLabelX = function (it) {                                                          // the label of an ore with a bonus: what it sells for now, and why
         const mkd = (it.mut | 0) || (it.dark ? 1 : 0), key = (it.mult || 1) + '/' + mkd + '/' + it.t;
-        if (!oreLabelsX[key]) { const mk = mkd, why = (mk ? MUTN[mk] + ' ' + (MUTP[mk] || '+12%') : '') + (mk && it.mult > 1 ? '  ' : '') + (it.mult > 1 ? 'SUN +7%' : ''); oreLabelsX[key] = labelCanvas((mk ? MUTN[mk] + ' ' : '') + ORES[it.t].n.toUpperCase(), '$' + fm(unitWorth(it.t, it.mult, mk)) + '  \u00B7  ' + why, MUTC[mk] || '#ffe08a'); }
+        if (!oreLabelsX[key]) { const mk = mkd, why = (mk ? MUTN[mk] + ' ' + (MUTP[mk] || '+12%') : '') + (mk && it.mult > 1 ? '  ' : '') + (it.mult > 1 ? 'SUN +7%' : ''); oreLabelsX[key] = labelCanvas((mk ? MUTN[mk] + ' ' : '') + ORES[it.t].n.toUpperCase(), (ORES[it.t].ice ? '\u2744' : '$') + fm(unitWorth(it.t, it.mult, mk)) + '  \u00B7  ' + why, MUTC[mk] || '#ffe08a'); }
         return oreLabelsX[key];
       };
-      const oreLabels = ORES.map(function (o) { return labelCanvas(o.n.toUpperCase(), (o.col ? 'COLLECTABLE' : '$' + inN(o.p)) + '  \u00B7  1 in ' + inN(o.o), hex(o.c.map(function (v) { return Math.min(1, 0.45 + v * 0.7); }))); });
+      const oreLabels = ORES.map(function (o) { return labelCanvas(o.n.toUpperCase(), (o.col ? 'COLLECTABLE' : (o.ice ? '\u2744' : '$') + inN(o.p)) + '  \u00B7  1 in ' + inN(o.o), hex(o.c.map(function (v) { return Math.min(1, 0.45 + v * 0.7); }))); });
 
       /* ---- materials: the ones you find in the dark, and the ones in your paws (they do not go dark, or you could not see what you hold) ---- */
       const matG = new THREE.MeshBasicMaterial({ vertexColors: true });
@@ -14855,7 +14977,8 @@ window.PX_EARLY = (function () {
           const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); return outward(g);
         }
         const out = [];
-        function mk(i, seed, f) { const rnd = rng(seed), parts = []; f(rnd, parts, noise(rnd, 2.2)); out[i] = fit(merge(parts), TARGET[i]); }
+        const lazy = {};                                                                             // (v277) the ice ores are finished after all 15 are made: they get their frost first
+        function mk(i, seed, f) { const rnd = rng(seed), parts = []; f(rnd, parts, noise(rnd, 2.2)); if (i >= 21) lazy[i] = { parts: parts, seed: seed }; else out[i] = fit(merge(parts), TARGET[i]); }
 
         const lerp3 = mix, clamp01 = function (t) { return Math.max(0, Math.min(1, t)); };
         const dodeca = function (rnd, f, sx, sy, sz, amp) { const g = new THREE.DodecahedronGeometry(1, 0), v = new V3(); return each(g, function (p) { v.copy(p).normalize(); const k = 1 + amp * f(v.x * 1.8, v.y * 1.8, v.z * 1.8); p.multiplyScalar(k); p.x *= sx; p.y *= sy; p.z *= sz; }); };
@@ -15129,15 +15252,185 @@ window.PX_EARLY = (function () {
           [[0.2, 0.25, 0.2, RED], [-0.2, -0.1, 0.18, GRN], [0.05, 0.62, -0.16, BLU]].forEach(function (j) { P.push(paint(put(lump(0, 0, f, 1, 1, 1, 1, true), j[0], j[1], j[2], 0.4, 0.7, 0.2, 0.09, 0.13, 0.09), j[3], { rnd: rnd, gloss: 2.4, k: 1.3, grain: 0, ao: 0 })); });
           for (let k = 0; k < 6; k++) { const a = k * 1.9; P.push(paint(put(lump(0, 0, f, 1, 1, 1, 1, true), Math.cos(a) * 0.75, -0.5 + k * 0.32, Math.sin(a) * 0.75, k, a, 0, 0.06, 0.08, 0.06), HOT, { rnd: rnd, gloss: 2, k: 1.3, grain: 0, ao: 0 })); }
         });
+        /* ---- (v277) THE ICE ORES, 21 .. 35: each one its own little model, the common ones plain minerals, the rare ones glowing, veined, cracked and shining ---- */
+        const hsv = function (h) { h = ((h % 1) + 1) % 1; const i = Math.floor(h * 6), f = h * 6 - i, q = 1 - f; return [[1, f, 0], [q, 1, 0], [0, 1, f], [0, q, 1], [f, 0, 1], [1, 0, q]][i % 6]; };
+        const dirs = function (rnd, n, y0, y1) { const o = []; for (let i = 0; i < n; i++) { const y = y0 + (y1 - y0) * rnd(), a = rnd() * 6.2832, r = Math.sqrt(1 - y * y); o.push(new V3(Math.cos(a) * r, y, Math.sin(a) * r)); } return o; };
+        /* 21 PYRENTHIUM: rusty orange rock, dark where it has weathered, with ember-like specks all over it */
+        mk(21, 2101, function (rnd, P, f) {
+          const n2 = noise(rnd, 2.8), rust = [0.74, 0.34, 0.14], dark = [0.4, 0.17, 0.09], ember = [1.0, 0.62, 0.18];
+          let g = lump(2, 0.22, f, 1.6, 1.1, 0.85, 1); g = chip(chip(chip(g, new V3(0.7, 0.5, 0.2), 0.78), new V3(-0.5, 0.8, -0.3), 0.72), new V3(0.1, -1, 0.5), 0.62);
+          P.push(paint(g, rust, { rnd: rnd, jit: 0.06, grain: 0.07, fn: function (c) { const v = n2(c.x * 2, c.y * 2, c.z * 2); return v < -0.35 ? dark : (v > 0.55 ? [0.88, 0.48, 0.22] : null); } }));
+          [[0.8, -0.4, 0.3, 0.28], [-0.7, -0.45, 0.4, 0.22], [0.2, -0.5, -0.75, 0.24]].forEach(function (q, i) { P.push(paint(put(lump(1, 0.2, f, 2, 1, 0.8, 1, true), q[0], q[1], q[2], i, i * 2, 0, q[3]), i % 2 ? dark : rust, { rnd: rnd, jit: 0.08 })); });
+          dirs(rnd, 18, -0.2, 0.95).forEach(function (d) { P.push(paint(put(lump(0, 0, f, 1, 1, 1, 1, true), d.x * 0.98, d.y * 0.8, d.z * 0.95, rnd() * 6, rnd() * 6, 0, 0.05 + rnd() * 0.04), ember, { rnd: rnd, gloss: 2.4, k: 1.5, grain: 0, ao: 0 })); });
+        });
+        /* 22 VEXALITE: dull green metallic chunks with jagged edges (a heap of angular shards) */
+        mk(22, 2202, function (rnd, P, f) {
+          const mg = [0.34, 0.5, 0.3], dk = [0.2, 0.32, 0.2], hi = [0.64, 0.8, 0.56], ds = fib(7, -0.1, 0.9);
+          ds.forEach(function (d, i) { const len = 0.7 + rnd() * 0.6; crystal(4, 0.3 + rnd() * 0.1, 0.22, len * 0.55, len * 0.45, 0.01, rnd).forEach(function (g) { P.push(paint(aim(g, new V3(d.x, 0.7 + rnd() * 0.5, d.z), d.x * 0.3, -0.45, d.z * 0.3), i % 3 === 0 ? dk : mg, { rnd: rnd, gloss: 3, alt: 0.18, jit: 0.1, fn: function (c, n, k) { return k % 5 === 0 ? hi : null; } })); }); });
+          P.push(paint(put(lump(1, 0.25, f, 2, 1.1, 0.5, 1.1, true), 0, -0.45, 0, 0, 0.4, 0, 0.7), dk, { rnd: rnd, gloss: 2, jit: 0.08 }));
+        });
+        /* 23 DRAEVITE: a silver-blue stone, faceted, with a shimmer of bright facets and thin plates on its skin */
+        mk(23, 2303, function (rnd, P, f) {
+          const n2 = noise(rnd, 3), sv = [0.4, 0.52, 0.78], bright = [0.8, 0.9, 1.0], deep = [0.22, 0.3, 0.55];
+          let g = lump(1, 0.18, f, 1.8, 1, 0.82, 0.92, true); g = chip(chip(chip(g, new V3(0.5, 0.7, 0.3), 0.72), new V3(-0.6, 0.4, -0.4), 0.74), new V3(0, -1, 0), 0.62);
+          P.push(paint(g, sv, { rnd: rnd, gloss: 3.5, alt: 0.2, jit: 0.1, grain: 0.04, fn: function (c, n, k) { const v = n2(c.x * 3, c.y * 3, c.z * 3); return k % 6 === 0 ? bright : (v < -0.4 ? deep : null); } }));
+          dirs(rnd, 12, -0.3, 1).forEach(function (d) { P.push(paint(aim(flake(0.1 + rnd() * 0.06, 0.016), d, d.x * 0.88, d.y * 0.76, d.z * 0.84), bright, { rnd: rnd, gloss: 4, k: 1.3, grain: 0, ao: 0 })); });
+        });
+        /* 24 CRYTHIUM: pale cyan crystals like frozen needles, fanned out of a frosty base */
+        mk(24, 2404, function (rnd, P, f) {
+          const ice = [0.68, 0.94, 1.0], tip = [0.96, 1.0, 1.0], base = [0.55, 0.78, 0.9];
+          P.push(paint(put(lump(1, 0.2, f, 2, 1, 0.45, 1, true), 0, -0.6, 0, 0, 0.3, 0, 0.7), base, { rnd: rnd, gloss: 2, jit: 0.08, k: 1.1 }));
+          fib(12, 0.25, 0.95).forEach(function (d, i) { const len = 1.1 + rnd() * 0.9, w = 0.07 + rnd() * 0.04; crystal(6, w, w * 0.8, len * 0.6, len * 0.4, 0.004, rnd).forEach(function (g) { P.push(paint(aim(g, new V3(d.x * 0.9, 0.6 + d.y, d.z * 0.9), d.x * 0.18, -0.55, d.z * 0.18), i % 3 ? ice : tip, { rnd: rnd, gloss: 3, alt: 0.1, k: 1.15, grain: 0, ao: 0.05 })); }); });
+        });
+        /* 25 SOLVEXITE: a golden-yellow mineral covered in bright reflective flakes */
+        mk(25, 2505, function (rnd, P, f) {
+          const gold = [0.9, 0.7, 0.18], hi = [1.0, 0.93, 0.52], dk = [0.62, 0.45, 0.1], n2 = noise(rnd, 3);
+          let g = lump(2, 0.2, f, 1.6, 1, 0.9, 0.95); g = chip(chip(g, new V3(0.6, 0.6, 0.3), 0.8), new V3(-0.5, 0.6, -0.5), 0.78);
+          P.push(paint(g, gold, { rnd: rnd, gloss: 2.2, jit: 0.07, fn: function (c) { return n2(c.x * 2.6, c.y * 2.6, c.z * 2.6) < -0.35 ? dk : null; } }));
+          dirs(rnd, 24, -0.4, 1).forEach(function (d) { P.push(paint(aim(flake(0.1 + rnd() * 0.07, 0.014), d, d.x * 0.93, d.y * 0.84, d.z * 0.9), hi, { rnd: rnd, gloss: 3.5, k: 1.4, grain: 0, ao: 0 })); });
+        });
+        /* 26 ZENTHRYX: turquoise crystals that glow in the dark, a tall one in the middle and six round it */
+        mk(26, 2606, function (rnd, P, f) {
+          const tq = [0.1, 0.85, 0.78], hot = [0.78, 1.0, 0.96], deep = [0.04, 0.5, 0.5];
+          P.push(paint(put(lump(1, 0.2, f, 2, 1, 0.4, 1, true), 0, -0.62, 0, 0, 0.2, 0, 0.62), deep, { rnd: rnd, gloss: 2, jit: 0.08 }));
+          crystal(6, 0.26, 0.19, 1.0, 0.55, 0.005, rnd).forEach(function (g) { P.push(paint(put(g, 0, -0.6, 0), tq, { rnd: rnd, gloss: 3, alt: 0.12, k: 1.25, grain: 0, ao: 0.05, fn: function (c, n, k) { return k % 6 === 0 ? hot : null; } })); });
+          fib(6, 0.35, 0.8).forEach(function (d, i) { const len = 0.6 + rnd() * 0.5; crystal(6, 0.15, 0.1, len * 0.6, len * 0.4, 0.004, rnd).forEach(function (g) { P.push(paint(aim(g, new V3(d.x * 1.1, 0.8, d.z * 1.1), d.x * 0.35, -0.6, d.z * 0.35), i % 2 ? tq : hot, { rnd: rnd, gloss: 3, alt: 0.12, k: 1.25, grain: 0, ao: 0 })); }); });
+        });
+        /* 27 AETHERKRIS: translucent lavender crystals round a misty pale centre, with motes drifting about it */
+        mk(27, 2707, function (rnd, P, f) {
+          const lv = [0.72, 0.6, 0.98], pale = [0.94, 0.88, 1.0], deep = [0.5, 0.38, 0.8];
+          P.push(paint(put(lump(2, 0.1, f, 2, 1, 1, 1), 0, 0, 0, 0, 0, 0, 0.44), pale, { rnd: rnd, gloss: 1, k: 1.45, grain: 0, ao: 0 }));
+          fib(7, 0.1, 0.9).forEach(function (d, i) { const len = 0.9 + rnd() * 0.5; crystal(6, 0.17, 0.12, len * 0.6, len * 0.4, 0.004, rnd).forEach(function (g) { P.push(paint(aim(g, new V3(d.x * 1.0, 0.45 + d.y * 0.6, d.z * 1.0), d.x * 0.3, d.y * 0.3 - 0.2, d.z * 0.3), i % 2 ? lv : deep, { rnd: rnd, gloss: 3, alt: 0.1, k: 1.2, grain: 0, ao: 0 })); }); });
+          dirs(rnd, 8, -0.8, 0.9).forEach(function (d) { P.push(paint(put(lump(0, 0, f, 1, 1, 1, 1, true), d.x * 1.15, d.y * 1.0, d.z * 1.15, rnd() * 6, rnd() * 6, 0, 0.05), pale, { rnd: rnd, gloss: 2, k: 1.5, grain: 0, ao: 0 })); });
+        });
+        /* 28 OBSYNITE: a glossy black stone with violet reflections in its facets */
+        mk(28, 2808, function (rnd, P, f) {
+          let g = lump(2, 0.14, f, 1.6, 1, 0.85, 0.95); g = chip(chip(chip(chip(g, new V3(0.6, 0.6, 0.3), 0.74), new V3(-0.6, 0.5, -0.4), 0.76), new V3(0.1, -1, 0.3), 0.66), new V3(-0.2, 0.3, 0.9), 0.78);
+          P.push(paint(g, [0.05, 0.04, 0.08], { rnd: rnd, gloss: 5, alt: 0.25, jit: 0.1, grain: 0.02, fn: function (c, n, k) { return k % 11 === 0 ? [0.72, 0.5, 1.0] : (k % 5 === 0 ? [0.3, 0.12, 0.55] : null); } }));
+        });
+        /* 29 NYTHERIUM: deep-purple ore with energy veins that shine through it (and pulse) */
+        mk(29, 2909, function (rnd, P, f) {
+          const n2 = noise(rnd, 2.6), n3 = noise(rnd, 4.1), pu = [0.24, 0.08, 0.4], vein = [0.85, 0.45, 1.0], v2 = [0.6, 0.3, 1.0];
+          let g = lump(3, 0.2, f, 1.5, 1, 0.9, 0.95); g = chip(chip(g, new V3(0.6, 0.6, 0.3), 0.8), new V3(-0.4, -0.7, 0.5), 0.74);
+          P.push(paint(g, pu, { rnd: rnd, gloss: 2, jit: 0.05, fn: function (c) { const v = n2(c.x * 2.2, c.y * 2.2, c.z * 2.2); if (Math.abs(v) < 0.075) return vein; const w = n3(c.x * 2, c.y * 2, c.z * 2); return Math.abs(w) < 0.05 ? v2 : null; } }));
+          dirs(rnd, 5, 0.2, 1).forEach(function (d) { crystal(5, 0.12, 0.08, 0.3, 0.3, 0.004, rnd).forEach(function (g2) { P.push(paint(aim(g2, d, d.x * 0.86, d.y * 0.78, d.z * 0.82), pu, { rnd: rnd, gloss: 3, k: 1.2, grain: 0, ao: 0 })); }); });
+        });
+        /* 30 XYPHORIUM: electric-blue metal in angular plates, with sharp white markings across it */
+        mk(30, 3010, function (rnd, P, f) {
+          const bl = [0.12, 0.42, 1.0], dk = [0.06, 0.22, 0.7], wh = [1.0, 1.0, 1.0];
+          let g = dodeca(rnd, f, 1, 0.9, 0.95, 0.1); g = chip(chip(g, new V3(0.5, 0.8, 0.2), 0.78), new V3(-0.7, 0.2, -0.5), 0.8);
+          P.push(paint(g, bl, { rnd: rnd, gloss: 3.5, alt: 0.15, jit: 0.08, grain: 0.02, fn: function (c, n, k) { return k % 5 === 0 ? dk : null; } }));
+          dirs(rnd, 9, -0.3, 1).forEach(function (d, i) { P.push(paint(aim(new THREE.BoxGeometry(0.34 + rnd() * 0.3, 0.025, 0.07), d, d.x * 0.88, d.y * 0.8, d.z * 0.85).rotateY(0), wh, { rnd: rnd, k: 1.5, gloss: 1, grain: 0, ao: 0 })); });
+          P.push(paint(put(lump(0, 0.08, f, 2, 1, 1.6, 1, true), 0.2, 0.7, -0.1, 0.2, 0.5, 0.3, 0.26), bl, { rnd: rnd, gloss: 3.5, k: 1.3, alt: 0.15 }));
+        });
+        /* 31 VANTACITE: nearly pitch black: a smooth stone with a few thin shards, with almost nothing to catch the eye */
+        mk(31, 3111, function (rnd, P, f) {
+          let g = lump(3, 0.1, f, 1.4, 1, 0.9, 0.95); g = chip(chip(g, new V3(0.4, 0.8, 0.2), 0.84), new V3(-0.6, -0.3, 0.5), 0.8);
+          P.push(paint(g, [0.02, 0.02, 0.03], { rnd: rnd, gloss: 0.8, alt: 0.1, grain: 0.02, ao: 0, fn: function (c, n, k) { return k % 8 === 0 ? [0.09, 0.09, 0.13] : null; } }));
+          fib(5, 0.2, 0.9).forEach(function (d) { crystal(4, 0.12, 0.08, 0.35, 0.4, 0.004, rnd).forEach(function (g2) { P.push(paint(aim(g2, d, d.x * 0.8, d.y * 0.7, d.z * 0.8), [0.015, 0.015, 0.025], { rnd: rnd, gloss: 1.2, ao: 0, grain: 0 })); }); });
+        });
+        /* 32 VELKRITH: metallic black ore split by glowing crimson cracks */
+        mk(32, 3212, function (rnd, P, f) {
+          const n2 = noise(rnd, 2.6), n3 = noise(rnd, 3.9), bk = [0.09, 0.09, 0.11], cr = [1.0, 0.18, 0.12], hot = [1.0, 0.55, 0.3];
+          let g = lump(3, 0.2, f, 1.5, 1.05, 0.9, 0.95); g = chip(chip(chip(g, new V3(0.6, 0.6, 0.3), 0.78), new V3(-0.5, 0.5, -0.5), 0.76), new V3(0.2, -1, 0.1), 0.66);
+          P.push(paint(g, bk, { rnd: rnd, gloss: 3.5, alt: 0.12, jit: 0.05, fn: function (c) { const v = n2(c.x * 2.4, c.y * 2.4, c.z * 2.4); if (Math.abs(v) < 0.06) return cr; const w = n3(c.x * 2, c.y * 2, c.z * 2); return Math.abs(w) < 0.035 ? hot : null; } }));
+          dirs(rnd, 5, 0.1, 1).forEach(function (d) { crystal(4, 0.1, 0.07, 0.3, 0.35, 0.004, rnd).forEach(function (g2) { P.push(paint(aim(g2, d, d.x * 0.85, d.y * 0.78, d.z * 0.82), bk, { rnd: rnd, gloss: 3.5, ao: 0, grain: 0 })); }); });
+        });
+        /* 33 MORVETHIUM: dark red crystals round a hot core, with a spiral of glowing beads turning in it */
+        mk(33, 3313, function (rnd, P, f) {
+          const rd = [0.5, 0.05, 0.12], deep = [0.3, 0.02, 0.08], core = [1.0, 0.38, 0.28], bead = [1.0, 0.62, 0.4];
+          P.push(paint(put(lump(2, 0.06, f, 2, 1, 1, 1), 0, 0, 0, 0, 0, 0, 0.36), core, { rnd: rnd, gloss: 1, k: 1.6, grain: 0, ao: 0 }));
+          for (let k = 0; k < 16; k++) { const a = k * 0.9, y = -0.55 + k * 0.07, r = 0.46 + 0.05 * Math.sin(k); P.push(paint(put(lump(0, 0, f, 1, 1, 1, 1, true), Math.cos(a) * r, y, Math.sin(a) * r, k, a, 0, 0.065), bead, { rnd: rnd, gloss: 2, k: 1.6, grain: 0, ao: 0 })); }
+          for (let i = 0; i < 6; i++) { const a = i * 1.0472 + 0.3, len = 0.9 + rnd() * 0.4; crystal(5, 0.2, 0.13, len * 0.6, len * 0.4, 0.004, rnd).forEach(function (g) { P.push(paint(aim(g, new V3(Math.cos(a) * 0.35, 1, Math.sin(a) * 0.35), Math.cos(a) * 0.72, -0.6, Math.sin(a) * 0.72), i % 2 ? rd : deep, { rnd: rnd, gloss: 3, alt: 0.14, k: 1.15, grain: 0, ao: 0.05 })); }); }
+        });
+        /* 34 KORVAXIUM: a smooth dark-gold ore with patterns that look like liquid metal flowing over it, and drops hanging under it */
+        mk(34, 3414, function (rnd, P, f) {
+          const n2 = noise(rnd, 1.8), dk = [0.34, 0.2, 0.05], mid = [0.62, 0.42, 0.1], hi = [1.0, 0.8, 0.28];
+          P.push(paint(lump(3, 0.14, f, 1.3, 1, 0.92, 0.95), mid, { rnd: rnd, gloss: 3.5, grain: 0.02, fn: function (c) { const b = Math.sin(c.y * 9 + n2(c.x * 1.4, c.y * 1.4, c.z * 1.4) * 5 + c.x * 3); return b > 0.55 ? hi : (b < -0.45 ? dk : null); } }));
+          for (let k = 0; k < 5; k++) { const a = k * 1.2566 + 0.4; P.push(paint(put(lump(1, 0.05, f, 2, 1, 1.4, 1), Math.cos(a) * 0.62, -0.74 - 0.12 * (k % 2), Math.sin(a) * 0.62, 0, 0, 0, 0.12), hi, { rnd: rnd, gloss: 3.5, k: 1.2, grain: 0, ao: 0 })); }
+        });
+        /* 35 ZYRAKRON: an iridescent black crystal cluster, split by cracks of rainbow energy, with a rainbow gem on every tip */
+        mk(35, 3515, function (rnd, P, f) {
+          const n2 = noise(rnd, 2.8), bk = [0.035, 0.035, 0.065];
+          const cl = function (g, i) { P.push(paint(g, bk, { rnd: rnd, gloss: 3, alt: 0.12, grain: 0, ao: 0.05, fn: function (c) { const v = n2(c.x * 3, c.y * 3, c.z * 3); return Math.abs(v) < 0.16 ? hsv(c.x * 1.1 + c.y * 1.6 + c.z * 0.9).map(function (q) { return q * 1.4; }) : null; } })); };
+          crystal(6, 0.34, 0.24, 1.0, 0.6, 0.005, rnd).forEach(function (g, i) { cl(put(g, 0, -0.6, 0), i); });
+          fib(6, 0.2, 0.8).forEach(function (d, i) { const len = 0.7 + rnd() * 0.5; crystal(6, 0.2, 0.14, len * 0.6, len * 0.4, 0.004, rnd).forEach(function (g) { cl(aim(g, new V3(d.x * 0.9, 0.8, d.z * 0.9), d.x * 0.45, -0.58, d.z * 0.45), i); }); P.push(paint(put(lump(0, 0, f, 1, 1, 1, 1, true), d.x * 0.45 + d.x * 0.35, -0.58 + len + 0.04, d.z * 0.45 + d.z * 0.35, 0, 0, 0, 0.07), hsv(i / 6).map(function (q) { return q * 1.1; }), { rnd: rnd, k: 1.6, gloss: 2, grain: 0, ao: 0 })); });
+        });
+        /* (v277) FROST ON THE ICE ORES. When the 15 models are made each one gets its rime: needles of frost growing out of it, flakes of hoar lying on it, a few little caps of snow, and (the glowing ones) veins of light that run over its skin. Every piece is set ON the real surface (a ray is shot at the stone from outside and the piece stands where it lands, turned to face away from it), so nothing hangs in the air and nothing sinks in. The body is still sized by its own shape, the frost only adds to it */
+        {
+          const rcm = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })), rc = new THREE.Raycaster(), RO = new V3(), RD = new V3();
+          const FROST = [0.84, 0.94, 1.0], SNOW = [0.95, 0.98, 1.0], hexRGB = function (h) { return [((h >> 16) & 255) / 255, ((h >> 8) & 255) / 255, (h & 255) / 255]; };
+          const onSurf = function (c, R, d, jit) {                                                    // from outside along -d: where it lands and which way the surface faces there
+            RO.copy(d).multiplyScalar(R * 1.7 + 0.6).add(c); if (jit) RO.add(jit); RD.copy(d).multiplyScalar(-1);
+            rc.set(RO, RD); const h = rc.intersectObject(rcm, false)[0]; if (!h) return null;
+            const n = h.face.normal.clone().normalize(); if (n.dot(RD) > 0) n.negate();
+            return { p: h.point.clone(), n: n };
+          };
+          for (let i = 21; i < out.length || lazy[i]; i++) {
+            const L = lazy[i]; if (!L) break;
+            const P = L.parts, o = ORES[i], r = i - 21, rare = o.s === 3, rnd = rng(L.seed * 31 + 7), f = noise(rnd, 2.2);
+            const base = merge(P); base.computeBoundingSphere(); const bc = base.boundingSphere.center.clone(), R = Math.max(0.5, base.boundingSphere.radius);
+            rcm.geometry = base; rcm.updateMatrixWorld(true);
+            const X = [], jv = function (k) { return new V3((rnd() - 0.5) * R * k, (rnd() - 0.5) * R * k, (rnd() - 0.5) * R * k); };
+            const rd = function (y0) { const y = y0 + (1 - y0) * rnd(), a = rnd() * PI * 2, q = Math.sqrt(1 - y * y); return new V3(Math.cos(a) * q, y, Math.sin(a) * q); };
+            const fcol = function () { return mix(FROST, o.c, (rare ? 0.3 : 0.14) + rnd() * 0.1); };
+            const nN = 3 + Math.round(r * 0.7);
+            let made = 0;
+            for (let k = 0; k < nN * 3 && made < nN; k++) {                                                  // needles of frost
+              const h = onSurf(bc, R, rd(0), jv(0.8)); if (!h || h.p.y < bc.y - R * 0.45) continue; made++;                 // (none on the underside: that is in the floor)
+              const up = h.n.clone().multiplyScalar(0.62).addScaledVector(YV, 0.38).normalize(), ln = R * (0.14 + rnd() * 0.2), col = fcol();
+              crystal(6, R * 0.04, R * 0.024, ln * 0.7, ln * 0.5, R * 0.003, rnd).forEach(function (g) { g = aim(g, up, h.p.x - h.n.x * R * 0.03, h.p.y - h.n.y * R * 0.03, h.p.z - h.n.z * R * 0.03); X.push(paint(g, col, { rnd: rnd, gloss: 2.6, k: 1.12, grain: 0, ao: 0.05, alt: 0.08 })); });
+            }
+            const nF = 6 + r;
+            for (let k = 0; k < nF; k++) {                                                              // flakes of hoar
+              const h = onSurf(bc, R, rd(-0.2), jv(0.9)); if (!h || h.p.y < bc.y - R * 0.55) continue;
+              X.push(paint(aim(flake(R * (0.05 + rnd() * 0.06), R * 0.014), h.n, h.p.x + h.n.x * R * 0.008, h.p.y + h.n.y * R * 0.008, h.p.z + h.n.z * R * 0.008), SNOW, { rnd: rnd, gloss: 2.4, k: 1.15, grain: 0, ao: 0 }));
+            }
+            for (let k = 0; k < (rare ? 1 : 3); k++) {                                                  // caps of snow on the tops
+              const h = onSurf(bc, R, new V3(0, 1, 0), new V3((rnd() - 0.5) * R * 0.9, 0, (rnd() - 0.5) * R * 0.9)); if (!h || h.n.y < 0.6) continue;
+              const sc = R * (rare ? 0.11 + rnd() * 0.08 : 0.15 + rnd() * 0.11);
+              X.push(paint(aim(put(lump(1, 0.18, f, 2, 1, 0.34, 1, true), 0, 0, 0, 0, rnd() * 6, 0, sc, sc * 0.34, sc), h.n, h.p.x + h.n.x * sc * 0.06, h.p.y + h.n.y * sc * 0.06, h.p.z + h.n.z * sc * 0.06), SNOW, { rnd: rnd, gloss: 1.2, k: 1.05, grain: 0.02, ao: 0, jit: 0.03 }));
+            }
+            if (rare) {                                                                                 // veins of light running over the skin
+              const gc = hexRGB(o.fx[0]).map(function (v) { return Math.min(1, v * 0.85 + 0.15); }), nV = r >= 12 ? 3 : 2;
+              for (let v = 0; v < nV; v++) {
+                const a = rd(-0.1), b = rd(-0.1), pts = [];
+                for (let k = 0; k <= 10; k++) { const t = k / 10, d = a.clone().lerp(b, t).normalize(), h = onSurf(bc, R, d, null); if (h) pts.push(h); }
+                for (let k = 0; k + 1 < pts.length; k++) {
+                  const A = pts[k], B = pts[k + 1], tg = new V3().subVectors(B.p, A.p), len = tg.length(); if (len < 1e-4 || len > R * 0.7) continue; tg.normalize();
+                  const nn = A.n.clone().add(B.n).normalize(), z = new V3().crossVectors(tg, nn).normalize(), yy = new V3().crossVectors(z, tg).normalize(), mid = A.p.clone().add(B.p).multiplyScalar(0.5).addScaledVector(nn, R * 0.012);
+                  const g = new THREE.BoxGeometry(len * 1.1, R * 0.022, R * 0.05); g.applyMatrix4(new M4().makeBasis(tg, yy, z).setPosition(mid));
+                  X.push(paint(g, gc, { rnd: rnd, k: 1.35, grain: 0, ao: 0, gloss: 0 }));
+                }
+              }
+            }
+            const full = merge(P.concat(X.map(function (g) { return g.attributes.color ? g : null; }).filter(Boolean)));
+            full.translate(-bc.x, -bc.y, -bc.z); const sc2 = TARGET[i] / R; full.scale(sc2, sc2, sc2); full.computeBoundingSphere(); full.userData.hitR = TARGET[i] * (R / Math.max(0.5, base.boundingSphere.radius)); out[i] = full;
+          }
+        }
         return out;
       }
 
-      const ORE_SIZE = [0.09, 0.1, 0.092, 0.092, 0.092, 0.085, 0.095, 0.092, 0.1, 0.105, 0.098, 0.105, 0.11, 0.11, 0.105, 0.115, 0.13, 0.15, 0.15, 0.15, 0.17], oreR = [];        // (how big each one is: its radius in metres)
+      const ORE_SIZE = [0.09, 0.1, 0.092, 0.092, 0.092, 0.085, 0.095, 0.092, 0.1, 0.105, 0.098, 0.105, 0.11, 0.11, 0.105, 0.115, 0.13, 0.15, 0.15, 0.15, 0.17, 0.09, 0.095, 0.095, 0.1, 0.1, 0.105, 0.11, 0.11, 0.115, 0.12, 0.115, 0.125, 0.13, 0.135, 0.145], oreR = [];        // (how big each one is: its radius in metres)
       const oreGeo = buildOreGeos(THREE, ORE_SIZE);
-      oreGeo.forEach(function (g, i) { g.computeBoundingSphere(); oreR[i] = Math.max(0.05, g.boundingSphere.radius * 0.8); });       // (how far its middle stays above the floor)
+      oreGeo.forEach(function (g, i) { g.computeBoundingSphere(); oreR[i] = Math.max(0.05, (g.userData.hitR || g.boundingSphere.radius) * 0.8); });       // (how far its middle stays above the floor)
       oreR[16] = 0.02;                                                                           // (the PROTEX ticket is flat: it lies on the floor, so its middle is only a little above it)
       const ores = [];                                                                           // { m, t, v, rest, still, age, held: slot or -1 }
-      function oreMesh(t) { const m = new THREE.Mesh(oreGeo[t], matG); if (ORES[t].s === 3) { m.userData.glow = true; m.material = matH; } if (ORES[t].protex) m.rotation.order = 'YXZ'; return m; }          // (the ticket turns about the up axis first, so it can lie flat)
+      let STARTEX = null;
+      function starTex() {                                                                       // (v277) a four-pointed glint with two fainter points between: the rare ice ores wear one that turns slowly and twinkles
+        if (STARTEX) return STARTEX;
+        const c = cvs(128, 128), g = c.getContext('2d'); g.translate(64, 64);
+        const ray = function (len, w, a) { const gr = g.createLinearGradient(-len, 0, len, 0); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.5, 'rgba(255,255,255,' + a + ')'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.beginPath(); g.ellipse(0, 0, len, w, 0, 0, Math.PI * 2); g.fill(); };
+        ray(62, 2.4, 0.95); g.rotate(Math.PI / 2); ray(62, 2.4, 0.95); g.rotate(Math.PI / 4); ray(40, 1.7, 0.55); g.rotate(Math.PI / 2); ray(40, 1.7, 0.55);
+        g.setTransform(1, 0, 0, 1, 0, 0); const gr = g.createRadialGradient(64, 64, 0, 64, 64, 22); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+        STARTEX = new THREE.CanvasTexture(c); return STARTEX;
+      }
+      function starSprite(t) {
+        const fx = ORES[t].fx, key = 'icestar' + t;
+        if (!GLOWM[key]) { const m = new THREE.SpriteMaterial({ map: starTex(), color: fx[0], transparent: true, opacity: fx[1], blending: THREE.AdditiveBlending, depthWrite: false, fog: false }); m.onBeforeCompile = function () { /* glowing: not darkened */ }; GLOWM[key] = m; }
+        const s = new THREE.Sprite(GLOWM[key]); s.scale.set(fx[2] * 1.25, fx[2] * 1.25, 1); s.name = 'icestar'; return s;
+      }
+      function oreMesh(t) { const m = new THREE.Mesh(oreGeo[t], matG); if (ORES[t].s === 3) { m.userData.glow = true; m.material = matH; } if (ORES[t].protex) m.rotation.order = 'YXZ'; if (ORES[t].fx) { const fx = ORES[t].fx; m.add(glowSprite('icefx' + t, fx[0], fx[1], fx[2], 'icefx')); m.add(starSprite(t)); } return m; }          // (the ticket turns about the up axis first, so it can lie flat; v277: the rare ice ores have a glow that beats)
       let oreN = 0;
       function spawnOre(t, x, y, z, vx, vy, vz, ghost) {
         const m = oreMesh(t); m.position.set(x, y, z); m.rotation.set(R() * 6, R() * 6, R() * 6); root.add(m);
@@ -15940,6 +16233,12 @@ window.PX_EARLY = (function () {
         g.fillStyle = '#04110a'; g.font = '700 15px "Barlow Condensed", Arial, sans-serif'; g.textAlign = 'center'; g.fillText('HALL', px((HX0 + HX1) / 2), py((HZ0 + HZ1) / 2));
         g.fillStyle = '#9dffb8'; g.textAlign = 'left'; g.fillText('LOBBY \u2190', px(HX0 - 18), py(TZ0) - 9);
         if (BENCH.ok) { const bx2 = px(BENCH.x), bz2 = py(BENCH.z); g.fillStyle = '#ffd34a'; g.beginPath(); g.moveTo(bx2, bz2 - 7); g.lineTo(bx2 + 6, bz2); g.lineTo(bx2, bz2 + 7); g.lineTo(bx2 - 6, bz2); g.closePath(); g.fill(); g.font = '700 13px "Barlow Condensed", Arial, sans-serif'; g.textAlign = 'center'; g.fillText('BENCH', bx2, bz2 - 12); }          // (v273)
+        if (ICE.ok) {                                                                                                                                                // (v277) the ice cave: pale blue cells, the shop, the gate with its level, the name
+          g.fillStyle = '#9fe3ff'; for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (ICE.carved[j * N + i] && MX + i * CELL < ICE.lockX) g.fillRect(px(MX + i * CELL), py(MZ + j * CELL), CELL * s + 0.7, CELL * s + 0.7);
+          const S = ICE.shop; g.fillStyle = '#cdf3ff'; g.fillRect(px(S.x0), py(S.z0), (S.x1 - S.x0) * s, (S.z1 - S.z0) * s); g.fillRect(px(S.dx0), py(S.dz0), (S.dx1 - S.dx0) * s, (S.dz1 - S.dz0) * s);
+          g.fillStyle = '#ffffff'; g.fillRect(px(ICE.lockX) - 1, py(ICE.gz - 2), 3, 4 * s);
+          g.fillStyle = '#e8fbff'; g.font = '700 14px "Barlow Condensed", Arial, sans-serif'; g.textAlign = 'center'; g.fillText('ICE CAVE  LV ' + ICE_LVL, px(ICE.heart.x), py(ICE.heart.z - 6)); g.fillText('SHOP', px((S.x0 + S.x1) / 2), py((S.z0 + S.z1) / 2));
+        }
         const bar = 50 * s; g.fillStyle = '#9dffb8'; g.fillRect(18, 482, bar, 4); g.fillRect(18, 478, 2, 12); g.fillRect(18 + bar - 2, 478, 2, 12); g.fillText('50 M', 26 + bar, 484);
         g.textAlign = 'right'; g.fillStyle = '#3fa877'; g.fillText('YOU', 440, 484); g.fillStyle = '#ffd23c'; g.beginPath(); g.moveTo(452, 476); g.lineTo(458, 490); g.lineTo(452, 486); g.lineTo(446, 490); g.closePath(); g.fill();
         mapBaseTex.needsUpdate = true;
@@ -16020,11 +16319,11 @@ window.PX_EARLY = (function () {
       function dropMap(it) { const i = mapsW.indexOf(it); if (i >= 0) mapsW.splice(i, 1); if (it.g.parent) it.g.parent.remove(it.g); }
       let mapRack = null;
       function bagLab(it) {                                                                        // the label over a bag in a paw: what it is and what is in it
-        const bb = bagOf(it), sig = cntOf(bb) + '/' + valOf(bb, it.tier);
+        const bb = bagOf(it), sig = cntOf(bb) + '/' + valOf(bb, it.tier) + '/' + valOf(bb, it.tier, true);
         if (!it.lab) { it.lab = spriteOf(cvs(320, 128), 0.4, 0.16); root.add(it.lab); it.labSig = ''; }
         it.lab.visible = true;
         if (sig !== it.labSig) {
-          it.labSig = sig; const B = BAGS[it.tier], n = cntOf(bb), c = labelCanvas(B.n + ' BAG', n + ' / ' + B.cap + '  \u00B7  $' + fm(valOf(bb, it.tier)), n >= B.cap ? '#ff9a6a' : '#ffe9b0');
+          it.labSig = sig; const B = BAGS[it.tier], n = cntOf(bb), c = labelCanvas(B.n + ' BAG', n + ' / ' + B.cap + '  \u00B7  $' + fm(valOf(bb, it.tier)) + (valOf(bb, it.tier, true) ? '  \u2744' + fm(valOf(bb, it.tier, true)) : ''), n >= B.cap ? '#ff9a6a' : '#ffe9b0');
           const g = it.lab.material.map.image.getContext('2d'); g.clearRect(0, 0, 320, 128); g.drawImage(c, 0, 0); it.lab.material.map.needsUpdate = true;
         }
       }
@@ -16036,24 +16335,61 @@ window.PX_EARLY = (function () {
         const f = shade(g, [0.7, 0.69, 0.66], 0.1), fa = new Float32Array(f.attributes.position.count).fill(1);
         f.setAttribute('aFacet', new THREE.BufferAttribute(fa, 1)); f.computeVertexNormals(); return f;
       });
-      const rocks = ROCKCOL, rockPool = [], pend = [];                                                 // pend: when the next ones come back (seconds on the clock)
+      /* (v277) the ICE STONES: the rocks in the ice cave: crystal clumps, glowing pale blue, white at the tips (their own pool of meshes) */
+      const iceMerge = function (list) {
+        let n = 0; list.forEach(function (g) { n += g.attributes.position.count; });
+        const pos = new Float32Array(n * 3), col = new Float32Array(n * 3); let o = 0;
+        list.forEach(function (g) { pos.set(g.attributes.position.array, o * 3); col.set(g.attributes.color.array, o * 3); o += g.attributes.position.count; });
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); return g;
+      };
+      const icShade = function (geo, c, jit, rn) {                                               // like shade(), with its own random numbers (the cave's own sequence is left alone)
+        const g = geo.index ? geo.toNonIndexed() : geo, p = g.attributes.position, col = new Float32Array(p.count * 3), a = new V3(), b = new V3(), d = new V3(), n = new V3();
+        for (let i = 0; i < p.count; i += 3) {
+          a.fromBufferAttribute(p, i); b.fromBufferAttribute(p, i + 1); d.fromBufferAttribute(p, i + 2); n.subVectors(b, a).cross(d.sub(a)).normalize();
+          const k = (0.66 + 0.5 * Math.max(0, n.dot(LDIR)) + 0.12 * n.y) * (1 + (jit || 0) * (rn() - 0.5) * 2);
+          for (let j = 0; j < 3; j++) { col[(i + j) * 3] = Math.min(1, c[0] * k); col[(i + j) * 3 + 1] = Math.min(1, c[1] * k); col[(i + j) * 3 + 2] = Math.min(1, c[2] * k); }
+        }
+        g.setAttribute('color', new THREE.BufferAttribute(col, 3)); return g;
+      };
+      const icE = new THREE.Euler(), icQ = new THREE.Quaternion(), icM = new THREE.Matrix4(), icP = new V3(), icS = new V3(1, 1, 1);
+      const icXf = function (x, y, z, lx, lz, ry) { icE.set(lz, ry || 0, -lx); icQ.setFromEuler(icE); icP.set(x, y, z); return icM.compose(icP, icQ, icS); };
+      const icePal = [[0.72, 0.93, 1.0], [0.55, 0.82, 1.0], [0.92, 0.99, 1.0], [0.42, 0.72, 0.98], [0.62, 0.72, 1.0], [0.8, 0.66, 1.0], [0.6, 0.95, 0.98]];
+      const iceGeos = [1, 2, 3, 4].map(function (k) {                                              // (v277) an ice stone: darker ice, a cap of snow on it and crystals that grow out of it
+        const rs = mkRand(5150 + k * 17), L = [], Yv = new V3(0, 1, 0), dv = new V3();
+        const g = new THREE.IcosahedronGeometry(1, 1), p = g.attributes.position;
+        for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), h = hs(Math.round(x * 30) * 0.57 + Math.round(y * 30) * 1.33 + Math.round(z * 30) * 2.11 + k * 31), s2 = 0.62 + 0.75 * h * h; p.setXYZ(i, x * s2, y * s2 * (y > 0 ? 1.15 : 0.7), z * s2); }
+        L.push(icShade(g, [0.3, 0.52, 0.84], 0.16, rs));
+        const cap = new THREE.IcosahedronGeometry(1, 1), cp = cap.attributes.position;
+        for (let i = 0; i < cp.count; i++) { const x = cp.getX(i), y = cp.getY(i), z = cp.getZ(i), h = 0.85 + 0.3 * hs(Math.round(x * 20) * 0.7 + Math.round(y * 20) * 1.3 + Math.round(z * 20) * 2.3 + k * 13); cp.setXYZ(i, x * h * 0.72, Math.max(y, -0.25) * h * 0.3, z * h * 0.72); }
+        cap.translate(0, 0.86, 0); L.push(icShade(cap, [0.95, 0.98, 1.0], 0.04, rs));
+        for (let i = 0; i < 6; i++) {
+          const a = rs() * 6.28, el = 0.4 + rs() * 0.9; dv.set(Math.cos(a) * Math.cos(el), Math.sin(el), Math.sin(a) * Math.cos(el)).normalize();
+          const h = 0.25 + rs() * 0.4, r = 0.1 + rs() * 0.08, body = new THREE.CylinderGeometry(r * 0.7, r, h, 6, 1), tip = new THREE.ConeGeometry(r * 0.7, h * 0.45, 6);
+          body.translate(0, h / 2, 0); tip.translate(0, h + h * 0.225, 0); icQ.setFromUnitVectors(Yv, dv); icP.copy(dv).multiplyScalar(0.66); icM.compose(icP, icQ, icS); body.applyMatrix4(icM); tip.applyMatrix4(icM);
+          L.push(icShade(body, [0.66, 0.9, 1.0], 0.1, rs), icShade(tip, [0.92, 0.99, 1.0], 0.06, rs));
+        }
+        return iceMerge(L);
+      });
+      const icePool = [];
+      const rocks = ROCKCOL, rockPool = [], pend = [], pendI = [];                                                 // pend: when the next ones come back (seconds on the clock)
+      const iceN = function () { let n = 0; for (let i = 0; i < rocks.length; i++) if (rocks[i].ice) n++; return n; }, normN = function () { return rocks.length - iceN(); };
       function newRock(x, z, w) {                                                                // w: a rock somebody else made, [id, x, y, z, scale, sx, sy, sz, turn, shape, hp, max]
-        let m = rockPool.pop();
-        if (!m) { m = new THREE.Mesh(rockGeos[(R() * 4) | 0], rockMat); }
+        const ice = w ? inIce(w[1], w[3]) : inIce(x, z); let m = (ice ? icePool : rockPool).pop();          // (v277: a rock in the ice cave is an ice stone)
+        if (!m) { m = ice ? new THREE.Mesh(iceGeos[(R() * 4) | 0], matH) : new THREE.Mesh(rockGeos[(R() * 4) | 0], rockMat); }
         let gi, sc, sx, sy, sz, ry, gy, max, hp;
         if (w) { x = w[1]; z = w[3]; sc = w[4]; sx = w[5]; sy = w[6]; sz = w[7]; ry = w[8]; gi = w[9]; hp = w[10]; max = w[11]; gy = w[2] - sc * 0.62; }
-        else { gi = (R() * 4) | 0; sc = 0.42 + R() * 0.2; gy = groundAt(x, z); sx = sc * (0.9 + R() * 0.3); sy = sc * (0.85 + R() * 0.25); sz = sc * (0.9 + R() * 0.3); ry = R() * 6.28; max = 20 + ((R() * 21) | 0); hp = max; }
-        m.geometry = rockGeos[gi];
+        else { gi = (R() * 4) | 0; sc = (ice ? 0.5 : 0.42) + R() * 0.2; gy = groundAt(x, z); sx = sc * (0.9 + R() * 0.3); sy = sc * (0.85 + R() * 0.25); sz = sc * (0.9 + R() * 0.3); ry = R() * 6.28; max = ice ? ICE_HP0 + ((R() * (ICE_HP1 - ICE_HP0 + 1)) | 0) : 20 + ((R() * 21) | 0); hp = max; }      // (v277: an ice stone has 175 to 200 hit points, a rock 20 to 40)
+        m.geometry = (ice ? iceGeos : rockGeos)[gi];
         m.scale.set(sx, sy, sz); m.position.set(x, gy + sc * 0.62, z); m.rotation.set(0, ry, 0); m.visible = true; root.add(m);
-        const r = { m: m, x: x, y: m.position.y, z: z, r: sc * 1.05, hp: hp, max: max, sc: sc, pulse: 0, gi: gi, sx: sx, sy: sy, sz: sz, ry: ry };
+        const r = { m: m, x: x, y: m.position.y, z: z, r: sc * 1.05, hp: hp, max: max, sc: sc, pulse: 0, gi: gi, sx: sx, sy: sy, sz: sz, ry: ry, ice: ice };
         rocks.push(r); return r;
       }
-      function dropRock(r) { const i = rocks.indexOf(r); if (i >= 0) rocks.splice(i, 1); if (r.m.parent) r.m.parent.remove(r.m); rockPool.push(r.m); }
+      function dropRock(r) { const i = rocks.indexOf(r); if (i >= 0) rocks.splice(i, 1); if (r.m.parent) r.m.parent.remove(r.m); (r.ice ? icePool : rockPool).push(r.m); }
       function rockSpot(ax, az, dmin, dmax) {                                                   // an open place in the cave near (ax, az), away from the hall, other rocks and the tunnel
         for (let k = 0; k < 90; k++) {
           const a = R() * 6.2832, d = dmin + R() * (dmax - dmin), x = ax + Math.cos(a) * d, z = az + Math.sin(a) * d;
           if (x < MX + 8 || x > MX + WW - 8 || z < MZ + 8 || z > MZ + WW - 8) continue;
-          if (sdfAt(x, z) < 1.5 || Math.min(dRectH(x, z), dRectT(x, z)) < 5 || (BENCH.ok && Math.hypot(x - BENCH.x, z - BENCH.z) < 5)) continue;
+          if (sdfAt(x, z) < 1.5 || Math.min(dRectH(x, z), dRectT(x, z)) < 5 || (BENCH.ok && Math.hypot(x - BENCH.x, z - BENCH.z) < 5) || inIce(x, z)) continue;
           const g = groundAt(x, z); if (ceilAt(x, z) - g < 3) continue;
           if (Math.abs(groundAt(x + 0.5, z) - groundAt(x - 0.5, z)) > 0.3 || Math.abs(groundAt(x, z + 0.5) - groundAt(x, z - 0.5)) > 0.3) continue;
           let ok = true; for (let i = 0; i < rocks.length; i++) if (Math.hypot(rocks[i].x - x, rocks[i].z - z) < 3) { ok = false; break; }
@@ -16062,11 +16398,29 @@ window.PX_EARLY = (function () {
         return null;
       }
 
+      const iceBox = function () {                                                              // where the ice cave lies (the cells that were carved for it), for picking places
+        const b = { x0: 1e9, x1: -1e9, z0: 1e9, z1: -1e9 }; if (!ICE.ok) return b;
+        for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) if (ICE.carved[j * N + i]) { const x = MX + i * CELL, z = MZ + j * CELL; if (x < b.x0) b.x0 = x; if (x + CELL > b.x1) b.x1 = x + CELL; if (z < b.z0) b.z0 = z; if (z + CELL > b.z1) b.z1 = z + CELL; }
+        b.x1 = Math.min(b.x1, ICE.lockX - 0.3); b.x0 += 1; return b;
+      };
+      const iceBB = iceBox();
+      function iceSpot() {                                                                       // (v277) a place for an ice stone: open ground in the ice cave (2.2 m or more from any wall), 3 m or more from the other ice stones, and away from the gate, the heart and the shop
+        if (!ICE.ok) return null; let best = null, bd = 0;
+        for (let k = 0, n = 0; k < 600 && n < 25; k++) {
+          const x = iceBB.x0 + R() * (iceBB.x1 - iceBB.x0), z = iceBB.z0 + R() * (iceBB.z1 - iceBB.z0);
+          if (!inIce(x, z) || sdfAt(x, z) < 2.2 || inShopBox(x, z, 1.5) || inDoorBox(x, z, 1.5) || Math.hypot(x - ICE.gx, z - ICE.gz) < 7 || Math.hypot(x - ICE.heart.x, z - ICE.heart.z) < 6.5) continue;
+          const g = groundAt(x, z); if (ceilAt(x, z) - g < 3) continue;
+          if (Math.abs(groundAt(x + 0.5, z) - groundAt(x - 0.5, z)) > 0.3 || Math.abs(groundAt(x, z + 0.5) - groundAt(x, z - 0.5)) > 0.3) continue;
+          n++; let md = 1e9; for (let i = 0; i < rocks.length; i++) if (rocks[i].ice) { const dd = Math.hypot(rocks[i].x - x, rocks[i].z - z); if (dd < md) md = dd; }
+          if (md >= 3 && md > bd) { bd = md; best = { x: x, z: z }; }
+        }
+        return best;
+      }
       function evenSpot() {                                                                      // (v271) a place for a rock anywhere in the cave: of 40 open places the one that is farthest from the other rocks, so 60 rocks end up spread evenly
         let best = null, bd = 0;
         for (let k = 0, n = 0; k < 400 && n < 40; k++) {
           const x = MX + 8 + R() * (WW - 16), z = MZ + 8 + R() * (WW - 16);
-          if (sdfAt(x, z) < 1.5 || Math.min(dRectH(x, z), dRectT(x, z)) < 5 || (BENCH.ok && Math.hypot(x - BENCH.x, z - BENCH.z) < 5)) continue;
+          if (sdfAt(x, z) < 1.5 || Math.min(dRectH(x, z), dRectT(x, z)) < 5 || (BENCH.ok && Math.hypot(x - BENCH.x, z - BENCH.z) < 5) || inIce(x, z)) continue;
           const g = groundAt(x, z); if (ceilAt(x, z) - g < 3) continue;
           if (Math.abs(groundAt(x + 0.5, z) - groundAt(x - 0.5, z)) > 0.3 || Math.abs(groundAt(x, z + 0.5) - groundAt(x, z - 0.5)) > 0.3) continue;
           n++; let md = 1e9; for (let i = 0; i < rocks.length; i++) { const d = Math.hypot(rocks[i].x - x, rocks[i].z - z); if (d < md) md = d; }
@@ -16285,8 +16639,8 @@ window.PX_EARLY = (function () {
       }
       const shredZone = function (p) { const lx = p.x - SH.x, lz = p.z - SH.z; return p.y < 1.25 && p.y > 0.8 && lx > -0.9 && lx < 0.9 && lz > -0.62 && lz < 0.62; };      // inside the funnel, or between its slanted walls and the frame (the whole of the hopper's rim: anything let go there is sold)
       function shredFeed(o) {                                                                    // an ore goes into the hopper: it is paid for now, and slides down to the cutters
-        const pp = o.m.position, P = unitWorth(o.t, o.mult, o.mut); shRm(o);
-        save.cash = money(save.cash + P); hudDirty = true; persist(); popup(pp.x, 1.4, pp.z, '+$' + fm(P), o.mut === 3 ? '#ff7a6a' : (o.mut === 2 ? '#ffe27a' : (o.mut ? '#c98bff' : (o.mult ? '#ffd860' : '#6df08a')))); sound(0.35);
+        const pp = o.m.position, P = unitWorth(o.t, o.mult, o.mut), ice = !!ORES[o.t].ice; shRm(o);
+        if (ice) save.snow = money(save.snow + P); else save.cash = money(save.cash + P); hudDirty = true; persist(); popup(pp.x, 1.4, pp.z, (ice ? '+\u2744' : '+$') + fm(P), ice ? '#9fe8ff' : o.mut === 3 ? '#ff7a6a' : (o.mut === 2 ? '#ffe27a' : (o.mut ? '#c98bff' : (o.mult ? '#ffd860' : '#6df08a')))); sound(0.35);
         if (ORES[o.t].protex) pxSold(pp);
         o.sh = 0; o.s0 = pp.clone(); o.rest = true; o.v.set(0, 0, 0); SH.t = Math.max(SH.t, 1.5); SH.n++;
       }
@@ -16364,7 +16718,7 @@ window.PX_EARLY = (function () {
         else if (term.tab === 3) mapTabDraw(x, btn, now);
         else if (term.tab === 4) buyTabDraw(x, btn, now);
         else {
-        x.textAlign = 'right'; x.fillStyle = '#7dff9a'; x.fillText('$' + fm(save.cash), 500, 72);
+        cashLine(x);
         x.textAlign = 'left'; x.font = '400 15px ' + FONT_M;
         if (now - term.msgAt < 2500) { x.fillStyle = '#ff6a52'; x.fillText(term.msg, 16, 94); }
         else { x.fillStyle = '#2aa352'; x.fillText(term.tab === 0 ? 'BUY HERE, TAKE IT OFF THE WALL. LOST? BUY AGAIN' : 'BUY HERE, TAKE IT OFF ITS HOOK. LOST? BUY AGAIN', 16, 94, 484); }
@@ -16388,7 +16742,7 @@ window.PX_EARLY = (function () {
       function walletOf() { try { const sh = Facility.built.shop; return sh && sh.addXp && sh.addChips && sh.wallet && sh.xpNeed ? sh : null; } catch (e) { return null; } }
       function buySig() { const sh = walletOf(), W = sh && sh.wallet; return W ? [W.lvl, W.xp, W.chips].join() : '-'; }
       function buyTabDraw(x, btn, now) {                                                          // the BUY tab: five things to buy with the cash from the ores
-        x.textAlign = 'right'; x.fillStyle = '#7dff9a'; x.font = '700 22px ' + FONT_M; x.fillText('$' + fm(save.cash), 500, 72);
+        cashLine(x);
         x.textAlign = 'left'; x.font = '400 15px ' + FONT_M;
         const sh = walletOf(), W = sh && sh.wallet;
         if (now - term.msgAt < 2500) { x.fillStyle = term.msg.charAt(0) === '+' ? '#7dff9a' : '#ff6a52'; x.fillText(term.msg, 16, 94, 480); }
@@ -16396,7 +16750,7 @@ window.PX_EARLY = (function () {
         for (let i = 0; i < BUYS.length; i++) { const B = BUYS[i]; btn(8, 104 + i * 39, 496, 35, B.n + (B.k === 'xp' ? ' XP' : ' NEUROCHIPS') + '   $' + B.price + '   BUY', false, 'y' + i, 17); }
       }
       function mapTabDraw(x, btn, now) {                                                         // the ETC.. tab (v270): the map, the waist band and the luck potions (v271: three of them)
-        x.textAlign = 'right'; x.fillStyle = '#7dff9a'; x.font = '700 22px ' + FONT_M; x.fillText('$' + fm(save.cash), 500, 72);
+        cashLine(x);
         x.textAlign = 'left'; x.font = '400 15px ' + FONT_M;
         const sh = walletOf(), W = sh && sh.wallet;
         if (now - term.msgAt < 2500) { x.fillStyle = '#ff6a52'; x.fillText(term.msg, 16, 94, 484); }
@@ -16858,6 +17212,384 @@ window.PX_EARLY = (function () {
         box(BX + 1.45 - 0.26, Y0, BZ - 0.5 - 0.26, BX + 1.45 + 0.26, Y0 + 0.64, BZ - 0.5 + 0.26); box(BX - 1.55 - 0.32, Y0, BZ - 0.28, BX - 1.55 + 0.32, Y0 + 0.9, BZ + 0.28); box(BX + 1.1, Y0, BZ + 0.42, BX + 1.7, Y0 + 0.27, BZ + 0.86);
         listOut(); benchDraw();
       })();
+      /* ---- (v277) THE ICE CAVE: what is in it and round it. The gate (a sheet of frost across the way in that is there until you are level 50, a sign that says so, banks of crystals, icicles), crystals standing and
+         hanging everywhere along the walls, frozen waterfalls, snow drifts, the ice heart that hangs in the big chamber over a snowflake in the floor, an aurora under its roof, mist on the floor, sparkles that twinkle,
+         snow that falls where you are, and the shop room with its blue terminal (the same tabs as the green one, with nothing in them yet) ---- */
+      const ICE_LVL = 50, iceHv = new V3(), icePt = new V3();
+      let iceNow = false, iceFog = 0, iceFogOn = false, iceCool = 0, iceLvl = 0, iceLvlAt = -1e9, iceBarK = 1, iceSig = '', iceHeartT = 0;
+      const ICEC = { ready: false, sign: null, signC: null, bar: null, barGlow: null, heart: null, emb: null, embT: null, rings: [], shards: [], aur: [], mist: [], snow: null, spark: null, beam: null, lamps: [], bb: null, bw: 3, by0: 0, by1: 5 };
+      const icC1 = new THREE.Color(), icC2 = new THREE.Color(), ICEFOGH = 0x0b3050, ICE_DENS = 0.017, ICECAM = { value: new V3() };
+      const iceLevel = function () { const w = walletOf(); return w && w.wallet ? (w.wallet.lvl | 0) : 0; };
+      const iceLampM = noDark(new THREE.MeshBasicMaterial({ color: 0xe6fbff, fog: false }));
+      const iceGlass = noDark(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.72, depthWrite: false, side: THREE.DoubleSide }));
+      const iceAdd = function (hexc, op) { return noDark(new THREE.MeshBasicMaterial({ color: hexc, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })); };
+      /* the blue terminal in the shop (v277): the green one's tabs, in blue, and nothing in them */
+      const itT = makeTex(1024, 610, function () {}, { dynamic: true });
+      const IT = { tab: 0, regions: [], flash: '', flashAt: -1e9, sig: '', mesh: null, inv: new THREE.Matrix4(), lock: [false, false], W: 1.6, H: 1.6 * 305 / 512, x: 0, y: 0, z: 0, bz: 0, ok: false };
+      function itDraw() {
+        const x = itT.ctx, w = 512, h = 305, now = performance.now(); IT.regions = [];
+        x.setTransform(2, 0, 0, 2, 0, 0); x.fillStyle = '#03111c'; x.fillRect(0, 0, w, h); x.textBaseline = 'middle';
+        const gr = x.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(60,170,255,0.10)'); gr.addColorStop(1, 'rgba(60,170,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, w, h);
+        const btn = function (x0, y0, bw, bh, label, on, id, size) {
+          const hot = IT.flash === id && now - IT.flashAt < 220;
+          x.fillStyle = hot ? '#e6f8ff' : (on ? '#3fb4ff' : '#07202f'); x.fillRect(x0, y0, bw, bh);
+          x.strokeStyle = '#3fb4ff'; x.lineWidth = 2; x.strokeRect(x0 + 1, y0 + 1, bw - 2, bh - 2);
+          x.fillStyle = (on || hot) ? '#03111c' : '#7fd0ff'; x.font = '700 ' + size + 'px ' + FONT_M; x.textAlign = 'center'; x.fillText(label, x0 + bw / 2, y0 + bh / 2 + 1, bw - 12);
+          IT.regions.push({ id: id, x: x0, y: y0, w: bw, h: bh });
+        };
+        btn(8, 8, 96, 42, 'PICKAXES', IT.tab === 0, 'tab0', 14); btn(108, 8, 96, 42, 'BAGS', IT.tab === 1, 'tab1', 14); btn(208, 8, 96, 42, 'ETC..', IT.tab === 3, 'tab3', 14); btn(308, 8, 96, 42, 'BUY', IT.tab === 4, 'tab4', 14); btn(408, 8, 96, 42, 'PLAYERS', IT.tab === 2, 'tab2', 14);
+        x.fillStyle = '#3fb4ff'; x.textAlign = 'left'; x.font = '700 22px ' + FONT_M; x.fillText(['PICKAXES', 'BAGS', 'PLAYERS', 'ETC..', 'BUY'][IT.tab], 16, 72);
+        x.textAlign = 'right'; x.fillStyle = '#9fe8ff'; x.fillText('\u2744' + fm(save.snow), 500, 72);
+        x.strokeStyle = 'rgba(63,180,255,0.35)'; x.lineWidth = 1; x.beginPath(); x.moveTo(8, 88); x.lineTo(504, 88); x.stroke();
+        x.fillStyle = 'rgba(0,0,0,0.18)'; for (let y = 0; y < h; y += 4) x.fillRect(0, y, w, 1);
+        itT.tex.needsUpdate = true;
+      }
+      IT.press = function (id) { if (id.indexOf('tab') === 0) IT.tab = +id.charAt(3) | 0; IT.flash = id; IT.flashAt = performance.now(); IT.sig = ''; };
+      function iceTermPoke(slot, h) {                                                            // the tip of a paw touching the blue screen presses the tab under it
+        if (!IT.ok || !IT.mesh) return;
+        tipT.set(0, 0.03, -0.12).multiplyScalar(1.05 * Mon.k).applyQuaternion(h.mesh.quaternion).add(h.mesh.position).add(rig.position);
+        locT.copy(tipT).applyMatrix4(IT.inv);
+        const near = Math.abs(locT.x) <= IT.W / 2 + 0.05 && Math.abs(locT.y) <= IT.H / 2 + 0.05 && locT.z < 0.035 && locT.z > -0.08;
+        let hit = null;
+        if (Math.abs(locT.x) <= IT.W / 2 && Math.abs(locT.y) <= IT.H / 2 && locT.z <= 0.012 && locT.z >= -0.05) {
+          const px = (locT.x / IT.W + 0.5) * 512, py = (0.5 - locT.y / IT.H) * 305;
+          for (let k = 0; k < IT.regions.length; k++) { const r = IT.regions[k]; if (px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h) { hit = r.id; break; } }
+        }
+        if (hit === null) { if (!near) IT.lock[slot] = false; return; }
+        if (IT.lock[slot]) return;
+        IT.lock[slot] = true; Elevator.buzz(h); try { Ambience.click(); } catch (e) { /* audio is optional */ }
+        IT.press(hit);
+      }
+      const iceSignDraw = function (lvl) {                                                       // the sign at the gate: what it takes to go in, and where you stand
+        const c = ICEC.signC, g = c.getContext('2d'), open = lvl >= ICE_LVL; g.clearRect(0, 0, 512, 256);
+        g.fillStyle = 'rgba(5,22,38,0.86)'; roundRect(g, 6, 6, 500, 244, 30); g.fill(); g.strokeStyle = open ? '#7dffb0' : '#8fdcff'; g.lineWidth = 5; roundRect(g, 10, 10, 492, 236, 26); g.stroke();
+        g.textAlign = 'center'; g.fillStyle = '#d8f6ff'; g.font = 'bold 84px "Barlow Condensed", "Arial Narrow", Arial, sans-serif'; g.fillText('\u2744 ICE CAVE \u2744', 256, 98, 470);
+        g.fillStyle = open ? '#7dffb0' : '#ff9a86'; g.font = 'bold 64px "Barlow Condensed", "Arial Narrow", Arial, sans-serif'; g.fillText(open ? 'OPEN  -  WELCOME' : 'LEVEL ' + ICE_LVL + ' ONLY', 256, 170, 470);
+        g.fillStyle = '#9fe8ff'; g.font = 'bold 40px "Barlow Condensed", "Arial Narrow", Arial, sans-serif'; g.fillText(open ? '2.5x LUCK  \u00B7  NEW ORES  \u00B7  \u2744' : 'YOU ARE LEVEL ' + lvl, 256, 222, 470);
+        ICEC.sign.material.map.needsUpdate = true;
+      };
+      const ICEG = new THREE.Group();                                                            // everything the ice cave is made of that is not the rock itself: switched off as a whole when you are nowhere near it
+      root.add(ICEG);
+      function iceBuild() {
+        if (!ICE.ok) return;
+        const rn = mkRand(7717), LO = [], LG = [], ib = iceBox(); ICE.dec = []; ICEC.bb = ib;
+        /* where the way in is: the middle of the passage along the gate line, and how wide it is there */
+        (function () {
+          const x = ICE.lockX + 0.12; let best = -9, bz = ICE.gz;
+          for (let z = ICE.gz - 6; z <= ICE.gz + 6; z += 0.1) { const s = sdfAt(x, z); if (s > best) { best = s; bz = z; } }
+          let lo = bz, hi = bz; while (sdfAt(x, lo - 0.1) > 0.3 && lo > bz - 8) lo -= 0.1; while (sdfAt(x, hi + 0.1) > 0.3 && hi < bz + 8) hi += 0.1;
+          ICE.gz = bz; ICE.gx = ICE.lockX; ICEC.gw = [lo, hi]; ICEC.bw = hi - lo;
+          let y0 = 1e9, y1 = -1e9; for (let z = lo; z <= hi; z += 0.25) { y0 = Math.min(y0, groundAt(x, z)); y1 = Math.max(y1, ceilAt(x, z)); } ICEC.by0 = y0; ICEC.by1 = y1;
+        })();
+        const nrm = function (x, z) { const gx = sdfAt(x + 0.3, z) - sdfAt(x - 0.3, z), gz = sdfAt(x, z + 0.3) - sdfAt(x, z - 0.3), l = Math.hypot(gx, gz) || 1; return [gx / l, gz / l]; };
+        const spot = function (smin, smax, clear, gateFree) {                                    // a place in the ice cave: open ground between smin and smax metres from a wall, with this much room overhead
+          for (let k = 0; k < 400; k++) {
+            const x = ib.x0 + rn() * (ib.x1 - ib.x0), z = ib.z0 + rn() * (ib.z1 - ib.z0);
+            if (!inIce(x, z)) continue; const sd = sdfAt(x, z); if (sd < smin || sd > smax) continue;
+            if (ceilAt(x, z) - groundAt(x, z) < clear || inShopBox(x, z, 0.8) || inDoorBox(x, z, 0.8)) continue;
+            if (Math.hypot(x - ICE.gx, z - ICE.gz) < (gateFree || 4.5) || Math.hypot(x - ICE.heart.x, z - ICE.heart.z) < 4.2) continue;
+            return { x: x, z: z, sd: sd };
+          }
+          return null;
+        };
+        const cry = function (x, y, z, h, r, lx, lz, c, noCore) {                                // a six-sided crystal standing at (x, y, z), leaning (lx, lz), glassy, with a bright core
+          c = c || icePal[(rn() * icePal.length) | 0]; const ry = rn() * 6.28;
+          const body = new THREE.CylinderGeometry(r * 0.72, r, h, 6, 1), tip = new THREE.ConeGeometry(r * 0.72, h * 0.42, 6); body.translate(0, h / 2, 0); tip.translate(0, h + h * 0.21, 0);
+          icXf(x, y, z, lx, lz, ry); body.applyMatrix4(icM); tip.applyMatrix4(icM);
+          LG.push(icShade(body, c, 0.1, rn), icShade(tip, [Math.min(1, c[0] + 0.12), Math.min(1, c[1] + 0.08), 1], 0.06, rn));
+          if (!noCore && h > 0.45) {
+            const cb = new THREE.CylinderGeometry(r * 0.3, r * 0.42, h * 0.92, 5, 1), ct = new THREE.ConeGeometry(r * 0.3, h * 0.34, 5); cb.translate(0, h * 0.46, 0); ct.translate(0, h * 0.92 + h * 0.17, 0); cb.applyMatrix4(icM); ct.applyMatrix4(icM);
+            LO.push(icShade(cb, [c[0] * 0.55 + 0.1, c[1] * 0.7 + 0.1, 1], 0.08, rn), icShade(ct, [0.88, 0.98, 1], 0.05, rn));
+          }
+          ICE.dec.push({ t: 'cry', x: x, y: y, z: z, r: r, h: h * 1.42, lx: lx, lz: lz, up: true });
+        };
+        const icl = function (x, y, z, len, r, c) {                                              // an icicle hanging from (x, y, z)
+          const g = new THREE.ConeGeometry(r, len, 5); g.rotateX(Math.PI); g.translate(x, y - len / 2, z); LG.push(icShade(g, c || [0.66, 0.88, 1.0], 0.1, rn));
+          ICE.dec.push({ t: 'icl', x: x, y: y - len, z: z, r: r, h: len, up: false, top: y });
+        };
+        const glow = function (key, hexc, op, sc, x, y, z) { const s = glowSprite(key, hexc, op, sc, key); s.position.set(x, y, z); ICEG.add(s); return s; };
+
+        /* crystals standing along the walls: small clusters everywhere, tall spires in the big rooms */
+        for (let k = 0, n = 0; k < 900 && n < 84; k++) {
+          const s = spot(0.55, 1.7, 2.4); if (!s) continue; n++;
+          const nn = nrm(s.x, s.z), cnt = 3 + ((rn() * 5) | 0);
+          for (let i = 0; i < cnt; i++) {
+            const cx = s.x + (rn() - 0.5) * 1.1, cz = s.z + (rn() - 0.5) * 1.1; if (!inIce(cx, cz) || sdfAt(cx, cz) < 0.45) continue;
+            const room = ceilAt(cx, cz) - groundAt(cx, cz), h = Math.min(room * 0.3, 0.3 + rn() * (rn() < 0.22 ? 1.9 : 0.9)), r = 0.07 + h * 0.07 + rn() * 0.04, lean = 0.05 + rn() * 0.22;
+            cry(cx, groundAt(cx, cz) - 0.06, cz, h, r, nn[0] * lean + (rn() - 0.5) * 0.1, nn[1] * lean + (rn() - 0.5) * 0.1);
+          }
+        }
+        for (let k = 0, n = 0; k < 600 && n < 15; k++) {
+          const s = spot(0.95, 1.9, 7.5); if (!s) continue; n++;
+          const nn = nrm(s.x, s.z), room = ceilAt(s.x, s.z) - groundAt(s.x, s.z), h = Math.min(room * 0.34, 2.4 + rn() * 2.2) / 1.42 * 1.2, r = 0.2 + rn() * 0.18, g0 = groundAt(s.x, s.z), c = n % 4 === 0 ? [0.78, 0.66, 1.0] : (n % 3 === 0 ? [0.6, 0.95, 0.98] : [0.55, 0.82, 1.0]);
+          cry(s.x, g0 - 0.08, s.z, h, r, nn[0] * 0.07, nn[1] * 0.07, c);
+          for (let i = 0; i < 3; i++) { const a = rn() * 6.28, d = r + 0.15 + rn() * 0.3, cx = s.x + Math.cos(a) * d, cz = s.z + Math.sin(a) * d; if (sdfAt(cx, cz) < 0.5) continue; cry(cx, groundAt(cx, cz) - 0.06, cz, h * (0.25 + rn() * 0.3), r * 0.55, nn[0] * 0.14, nn[1] * 0.14, c); }
+          const sp = glow(n % 4 === 0 ? 'icespireV' : 'icespire', n % 4 === 0 ? 0xb59bff : 0x7fd8ff, 0.2, 3.6, s.x, g0 + h * 0.7, s.z); sp.userData.spire = true;
+        }
+        /* icicles hanging from the roof: clusters, single ones, and a few great ones in the big rooms */
+        for (let k = 0, n = 0; k < 900 && n < 64; k++) {
+          const s = spot(0.4, 6, 2.2); if (!s) continue; n++;
+          const cnt = 3 + ((rn() * 4) | 0);
+          for (let i = 0; i < cnt; i++) {
+            const cx = s.x + (rn() - 0.5) * 1.4, cz = s.z + (rn() - 0.5) * 1.4; if (!inIce(cx, cz) || sdfAt(cx, cz) < 0.3) continue;
+            const c = ceilAt(cx, cz), g = groundAt(cx, cz); if (c - g < 2.2) continue; const len = Math.min((c - g) * 0.4, 0.3 + rn() * rn() * 2.6);
+            icl(cx, c + 0.05, cz, len, 0.04 + len * 0.04 + rn() * 0.02);
+          }
+        }
+        for (let k = 0, n = 0; k < 900 && n < 150; k++) {
+          const s = spot(0.35, 99, 2.0); if (!s) continue; n++;
+          const c = ceilAt(s.x, s.z), g = groundAt(s.x, s.z); if (c - g < 2.2) continue; const len = Math.min((c - g) * 0.4, 0.25 + rn() * rn() * 1.9);
+          icl(s.x, c + 0.05, s.z, len, 0.035 + len * 0.045 + rn() * 0.02);
+        }
+        for (let k = 0, n = 0; k < 600 && n < 16; k++) {
+          const s = spot(1.0, 99, 8.5); if (!s) continue; n++;
+          const c = ceilAt(s.x, s.z), g = groundAt(s.x, s.z), len = Math.min((c - g) * 0.4, 2.2 + rn() * 3.0), r = 0.2 + rn() * 0.2;
+          icl(s.x, c + 0.08, s.z, len, r, [0.7, 0.9, 1.0]);
+          const ci = new THREE.ConeGeometry(r * 0.4, len * 0.9, 5); ci.rotateX(Math.PI); ci.translate(s.x, c + 0.08 - len * 0.45, s.z); LO.push(icShade(ci, [0.85, 0.97, 1], 0.05, rn));
+          glow('icehang', 0x9fe0ff, 0.2, 2.6, s.x, c - len, s.z);
+        }
+        /* snow drifts against the walls (smooth: every point has its own shade) */
+        const mound = function (x, z, r, hy, wz, rot, col, list, key) {
+          const g = new THREE.IcosahedronGeometry(1, 2), p = g.attributes.position, cl = new Float32Array(p.count * 3), nv = new V3(), ca = Math.cos(rot), sa = Math.sin(rot), sx = r, sy = r * hy, sz = r * wz, gy = groundAt(x, z);
+          for (let i = 0; i < p.count; i++) {
+            let ux = p.getX(i), uy = p.getY(i), uz = p.getZ(i); const l = Math.hypot(ux, uy, uz); ux /= l; uy /= l; uz /= l;
+            const h = 0.88 + 0.24 * hs(Math.round(ux * 5) * 0.57 + Math.round(uy * 5) * 1.33 + Math.round(uz * 5) * 2.11 + key * 7.1);
+            const px = ux * h * sx, py = Math.max(uy, -0.2) * h * sy, pz = uz * h * sz;
+            nv.set(ux / sx, uy / sy, uz / sz).normalize(); const nx = nv.x * ca + nv.z * sa, nz = -nv.x * sa + nv.z * ca; nv.x = nx; nv.z = nz;
+            p.setXYZ(i, x + px * ca + pz * sa, gy + 0.01 + py, z - px * sa + pz * ca);
+            const k = 0.74 + 0.4 * Math.max(0, nv.dot(LDIR)) + 0.12 * nv.y;
+            cl[i * 3] = Math.min(1, col[0] * k); cl[i * 3 + 1] = Math.min(1, col[1] * k); cl[i * 3 + 2] = Math.min(1, col[2] * k);
+          }
+          g.setAttribute('color', new THREE.BufferAttribute(cl, 3)); g.deleteAttribute('normal'); g.deleteAttribute('uv'); list.push(g);
+        };
+        for (let k = 0, n = 0; k < 700 && n < 70; k++) {
+          const s = spot(0.5, 1.4, 2.4, 3); if (!s) continue; n++;
+          const r = 0.5 + rn() * 1.0; mound(s.x, s.z, r, 0.2 + rn() * 0.12, 0.7 + rn() * 0.5, rn() * 6.28, [0.96, 0.985, 1.0], LO, n);
+          ICE.dec.push({ t: 'snow', x: s.x, y: groundAt(s.x, s.z), z: s.z, r: r, h: r * 0.32, up: true });
+        }
+        /* frozen waterfalls down the tall walls: a curtain of long icicles, a glow behind it and a mound at its foot */
+        for (let k = 0, n = 0; k < 900 && n < 14; k++) {
+          const s = spot(0.33, 0.55, 6.5, 6); if (!s) continue;
+          const nn = nrm(s.x, s.z), tx = -nn[1], tz = nn[0], cols = 7 + ((rn() * 5) | 0); let okc = 0, fine = true;
+          for (let i = 0; i < cols; i++) { const u = (i - (cols - 1) / 2) * 0.24, cx = s.x + tx * u, cz = s.z + tz * u; if (sdfAt(cx, cz) < 0.26 || sdfAt(cx, cz) > 0.9) { fine = false; break; } }
+          if (!fine) continue; n++;
+          for (let i = 0; i < cols; i++) {
+            const u = (i - (cols - 1) / 2) * 0.24, cx = s.x + tx * u, cz = s.z + tz * u, c = ceilAt(cx, cz), g = groundAt(cx, cz), m = 1 - Math.abs(u) / (cols * 0.14), len = (c - g - 0.7) * (0.5 + 0.5 * m) * (0.82 + rn() * 0.18), r = 0.11 + rn() * 0.08;
+            icl(cx, c - 0.15, cz, len, r, [0.6, 0.86, 1.0]); okc++;
+            const ci = new THREE.ConeGeometry(r * 0.38, len * 0.92, 5); ci.rotateX(Math.PI); ci.translate(cx, c - 0.15 - len * 0.46, cz); LO.push(icShade(ci, [0.88, 0.98, 1], 0.05, rn));
+          }
+          mound(s.x, s.z, 0.85 + cols * 0.12, 0.5, 0.62, Math.atan2(-tz, tx), [0.74, 0.92, 1.0], LG, 90 + n);
+          ICE.dec.push({ t: 'snow', x: s.x, y: groundAt(s.x, s.z), z: s.z, r: 0.85 + cols * 0.12, h: 0.4, up: true });
+          glow('icefall', 0x8fdcff, 0.22, 3.4, s.x + nn[0] * 0.5, groundAt(s.x, s.z) + (ceilAt(s.x, s.z) - groundAt(s.x, s.z)) * 0.5, s.z + nn[1] * 0.5);
+        }
+
+        /* the gate: banks of crystals either side of the way in, icicles over it, lamps, and the sign */
+        {
+          const gx = ICE.lockX, gz = ICE.gz, lo = ICEC.gw[0], hi = ICEC.gw[1], gy = groundAt(gx, gz), gc = ceilAt(gx, gz);
+          [[lo, 1], [hi, -1]].forEach(function (e) {
+            for (let k = 0; k < 11; k++) {
+              const x = gx + 0.4 + (rn() - 0.3) * 4.4, z = e[0] + e[1] * (0.2 + rn() * 0.3), h = Math.max(0.3, 0.7 + rn() * 1.9 * (1 - (x - gx) / 7)), r = 0.12 + rn() * 0.1;
+              if (sdfAt(x, z) < 0.42) continue; cry(x, groundAt(x, z) - 0.06, z, h, r, 0, -e[1] * Math.min(0.2, (sdfAt(x, z) - 0.2) / (h * 1.4)));
+            }
+          });
+          for (let k = 0; k < 22; k++) { const x = gx + 0.3 + rn() * 2.2, z = lo + 0.5 + rn() * (hi - lo - 1.0); icl(x, ceilAt(x, z) + 0.05, z, 0.5 + rn() * 1.5, 0.05 + rn() * 0.06); }
+          [[lo + 0.5, 1], [hi - 0.5, -1]].forEach(function (e, i) {                              // two lamps on short posts
+            const x = gx + 1.1, z = e[0], g = groundAt(x, z);
+            const post = new THREE.CylinderGeometry(0.035, 0.05, 1.5, 6); post.translate(x, g + 0.75, z); LO.push(icShade(post, [0.55, 0.72, 0.9], 0.05, rn));
+            const lamp = new THREE.Mesh(new THREE.OctahedronGeometry(0.17, 0), iceLampM); lamp.scale.set(1, 1.5, 1); lamp.position.set(x, g + 1.72, z); ICEG.add(lamp);
+            const gl = glow('icelamp', 0x9fe6ff, 0.55, 1.9, x, g + 1.72, z); gl.userData.lamp = i; ICEC.lamps.push(gl); ICE.dec.push({ t: 'lamp', x: x, y: g, z: z, r: 0.2, h: 1.9, up: true });
+          });
+          glow('icegate', 0x8fe0ff, 0.34, 6.5, gx + 0.6, gy + 1.8, gz);
+          ICEC.signC = cvs(512, 256); ICEC.sign = spriteOf(ICEC.signC, 2.1, 1.05); noDark(ICEC.sign.material); ICEC.sign.position.set(gx + 1.35, Math.min(gc - 1.0, gy + 3.35), gz); ICEG.add(ICEC.sign); iceSignDraw(0);
+          /* the sheet of frost across the way in */
+          const fc = cvs(256, 512), fg = fc.getContext('2d'), fr = mkRand(1717);
+          const gd = fg.createLinearGradient(0, 0, 0, 512); gd.addColorStop(0, 'rgba(170,225,255,0.62)'); gd.addColorStop(0.5, 'rgba(120,190,245,0.5)'); gd.addColorStop(1, 'rgba(200,240,255,0.7)'); fg.fillStyle = gd; fg.fillRect(0, 0, 256, 512);
+          fg.strokeStyle = 'rgba(235,250,255,0.55)'; fg.lineWidth = 1.5;
+          for (let i = 0; i < 70; i++) { const x0 = fr() * 256, y0 = fr() * 512, a = fr() * 6.28, L = 20 + fr() * 70; fg.beginPath(); fg.moveTo(x0, y0); fg.lineTo(x0 + Math.cos(a) * L, y0 + Math.sin(a) * L); for (let b = 1; b < 4; b++) { const bx = x0 + Math.cos(a) * L * b / 4, by = y0 + Math.sin(a) * L * b / 4; fg.moveTo(bx, by); fg.lineTo(bx + Math.cos(a + 0.9) * L * 0.2, by + Math.sin(a + 0.9) * L * 0.2); fg.moveTo(bx, by); fg.lineTo(bx + Math.cos(a - 0.9) * L * 0.2, by + Math.sin(a - 0.9) * L * 0.2); } fg.stroke(); }
+          fg.translate(128, 256); fg.strokeStyle = 'rgba(255,255,255,0.9)'; fg.lineWidth = 5; fg.shadowColor = '#8fe0ff'; fg.shadowBlur = 14;
+          for (let a = 0; a < 6; a++) { fg.save(); fg.rotate(a * Math.PI / 3); fg.beginPath(); fg.moveTo(0, 0); fg.lineTo(0, -72); for (let b = 1; b <= 3; b++) { fg.moveTo(0, -b * 20); fg.lineTo(14 + 0, -b * 20 - 14); fg.moveTo(0, -b * 20); fg.lineTo(-14, -b * 20 - 14); } fg.stroke(); fg.restore(); }
+          const ft = new THREE.CanvasTexture(fc), bw = ICEC.bw + 1.6, bh = ICEC.by1 - ICEC.by0 + 1.2;
+          const bm = noDark(new THREE.MeshBasicMaterial({ map: ft, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide, fog: true }));
+          ICEC.bar = new THREE.Mesh(new THREE.PlaneGeometry(bw, bh), bm); ICEC.bar.rotation.y = Math.PI / 2; ICEC.bar.position.set(gx + 0.12, (ICEC.by0 + ICEC.by1) / 2, (lo + hi) / 2); ICEC.bar.renderOrder = 5; ICEG.add(ICEC.bar);
+          ICEC.barGlow = glow('icebar', 0xa8e8ff, 0.3, Math.max(bw, bh) * 0.9, gx - 0.3, gy + 1.8, gz);
+        }
+
+        /* the shop room: the corners, the door, lamps on chains, a rug, and the blue terminal on the back wall */
+        {
+          const S = ICE.shop, sx = (S.x0 + S.x1) / 2, sz = (S.z0 + S.z1) / 2, gs = groundAt(sx, sz);
+          [[S.x0 + 0.75, S.z0 + 0.75], [S.x1 - 0.75, S.z0 + 0.75], [S.x0 + 0.7, S.z1 - 0.7], [S.x1 - 0.7, S.z1 - 0.7]].forEach(function (q, i) {
+            const nx = q[0] < sx ? 1 : -1, nz = q[1] < sz ? 1 : -1;
+            for (let k = 0; k < 4; k++) { const x = q[0] + (rn() - 0.5) * 0.5, z = q[1] + (rn() - 0.5) * 0.5, h = 0.4 + rn() * (k === 0 ? 1.7 : 0.7); cry(x, groundAt(x, z) - 0.06, z, h, 0.08 + h * 0.06, nx * 0.12, nz * 0.12); }
+          });
+          [[S.dx0 - 0.5, 1], [S.dx1 + 0.5, -1]].forEach(function (e) { for (let k = 0; k < 5; k++) { const x = e[0] + e[1] * (rn() - 0.3) * 0.3, z = S.dz0 + 0.7 + rn() * 3.6, h = 0.5 + rn() * 1.4; if (sdfAt(x, z) < 0.45) continue; cry(x, groundAt(x, z) - 0.06, z, h, 0.1 + h * 0.05, 0, 0); } });
+          for (let k = 0; k < 4; k++) {                                                          // four lamps hanging on chains
+            const x = sx + (k % 2 ? 2.2 : -2.2), z = sz - 0.4 + (k < 2 ? -1.2 : 1.6), c = ceilAt(x, z), y = gs + 3.1, ch = new THREE.CylinderGeometry(0.012, 0.012, c - y + 0.1, 4); ch.translate(x, (c + y) / 2, z); LO.push(icShade(ch, [0.55, 0.72, 0.9], 0.02, rn));
+            const lamp = new THREE.Mesh(new THREE.OctahedronGeometry(0.2, 0), iceLampM); lamp.scale.set(1, 1.5, 1); lamp.position.set(x, y, z); ICEG.add(lamp); glow('icelamp', 0x9fe6ff, 0.55, 2.0, x, y, z);
+            ICE.dec.push({ t: 'hang', x: x, y: y - 0.3, z: z, r: 0.2, h: c - y + 0.4, up: false, top: c });
+          }
+          /* the blue terminal, facing the door */
+          IT.x = sx; IT.bz = S.z1; IT.z = S.z1 - 0.25; IT.y = groundAt(sx, IT.z) + 1.3; const TW = IT.W, TH = IT.H;
+          const tg = new THREE.Group(); tg.position.set(IT.x, IT.y, IT.z); tg.rotation.y = Math.PI; ICEG.add(tg);
+          const bz = noDark(new THREE.MeshBasicMaterial({ color: 0x0b1c2c })), lg = noDark(new THREE.MeshBasicMaterial({ color: 0x1d3a56 })), sl = noDark(new THREE.MeshBasicMaterial({ color: 0x6fb0e6, transparent: true, opacity: 0.94 }));
+          const bezel = new THREE.Mesh(new THREE.BoxGeometry(TW + 0.16, TH + 0.16, 0.1), bz); bezel.position.set(0, 0, -0.06); tg.add(bezel);
+          const ledge = new THREE.Mesh(new THREE.BoxGeometry(TW + 0.3, 0.04, 0.14), lg); ledge.position.set(0, -TH / 2 - 0.1, -0.03); tg.add(ledge);
+          const slab = new THREE.Mesh(new THREE.BoxGeometry(TW + 0.5, TH + 0.62, 0.12), sl); slab.position.set(0, 0, -0.17); tg.add(slab);
+          const smat = new THREE.MeshBasicMaterial({ map: itT.tex }); smat.onBeforeCompile = function () { /* a lit screen: not darkened */ };
+          IT.mesh = new THREE.Mesh(new THREE.PlaneGeometry(TW, TH), smat); tg.add(IT.mesh); tg.updateMatrixWorld(true); IT.inv.copy(IT.mesh.matrixWorld).invert();
+          ibox.push({ x0: IT.x - TW / 2 - 0.3, y0: IT.y - TH / 2 - 0.35, z0: IT.z - 0.1, x1: IT.x + TW / 2 + 0.3, y1: IT.y + TH / 2 + 0.31, z1: S.z1 + 0.3 });
+          for (let k = 0; k < 2; k++) { const sd = k ? 1 : -1; for (let i = 0; i < 4; i++) { const x = IT.x + sd * (TW / 2 + 0.45 + rn() * 0.35), z = S.z1 - 0.45 - rn() * 0.3, h = 0.35 + rn() * (i === 0 ? 1.1 : 0.5); cry(x, groundAt(x, z) - 0.06, z, h, 0.07 + h * 0.06, sd * 0.1, -0.12); } }
+          const ps = spriteOf(labelCanvas('ICE SHOP', '\u2744 SNOWFLAKES', '#bff0ff', 'rgba(5,22,38,0.8)'), 0.95, 0.38); noDark(ps.material); ps.position.set(IT.x, IT.y + TH / 2 + 0.42, IT.z - 0.3); ICEG.add(ps);
+          const ds = spriteOf(labelCanvas('ICE SHOP', 'THIS WAY  \u2193', '#bff0ff', 'rgba(5,22,38,0.8)'), 1.2, 0.48); noDark(ds.material); ds.position.set((S.dx0 + S.dx1) / 2, groundAt((S.dx0 + S.dx1) / 2, S.dz0 + 1.2) + 2.35, S.dz0 + 1.2); ICEG.add(ds);
+          IT.ok = true; itDraw();
+        }
+        ICEC.chunks = [];                                                                           // the crystals, icicles and spires in pieces of about 14 m, so what is behind you (or far away) is not drawn
+        [[LO, matH, 0], [LG, iceGlass, 4]].forEach(function (L) {
+          const B = {}; L[0].forEach(function (g) { g.computeBoundingSphere(); const c = g.boundingSphere.center, k = Math.floor(c.x / 14) + ',' + Math.floor(c.z / 14); (B[k] = B[k] || []).push(g); });
+          Object.keys(B).forEach(function (k) { const m = new THREE.Mesh(iceMerge(B[k]), L[1]); m.geometry.computeBoundingSphere(); if (L[2]) m.renderOrder = L[2]; ICEG.add(m); ICEC.chunks.push(m); });
+        });
+
+        /* the big chamber: a snowflake in the floor, the ice heart over it, rings and shards turning round the heart, a pale beam up to the roof, an aurora under the roof, and mist on the floor */
+        {
+          const hx = ICE.heart.x, hz = ICE.heart.z, hg = groundAt(hx, hz), hc = ceilAt(hx, hz);
+          const mkEmb = function (R) {
+            const g = new THREE.PlaneGeometry(R * 2, R * 2, 36, 36); g.rotateX(-Math.PI / 2); const p = g.attributes.position;
+            for (let i = 0; i < p.count; i++) p.setY(i, groundAt(hx + p.getX(i), hz + p.getZ(i)) + 0.04); return g;
+          };
+          const ec = cvs(512, 512), eg = ec.getContext('2d'); eg.translate(256, 256);
+          const rg = eg.createRadialGradient(0, 0, 0, 0, 0, 250); rg.addColorStop(0, 'rgba(160,225,255,0.55)'); rg.addColorStop(0.6, 'rgba(120,200,255,0.25)'); rg.addColorStop(1, 'rgba(120,200,255,0)'); eg.fillStyle = rg; eg.beginPath(); eg.arc(0, 0, 250, 0, 6.2832); eg.fill();
+          eg.lineCap = 'round'; eg.shadowColor = '#bff0ff'; eg.shadowBlur = 8;
+          [[238, 3], [214, 2], [120, 2], [64, 3]].forEach(function (c) { eg.strokeStyle = 'rgba(60,150,235,0.85)'; eg.lineWidth = c[1]; eg.beginPath(); eg.arc(0, 0, c[0], 0, 6.2832); eg.stroke(); });
+          for (let a = 0; a < 72; a++) { eg.save(); eg.rotate(a * Math.PI / 36); eg.strokeStyle = 'rgba(60,150,235,0.8)'; eg.lineWidth = a % 6 === 0 ? 3 : 1.4; eg.beginPath(); eg.moveTo(0, -(a % 6 === 0 ? 226 : 232)); eg.lineTo(0, -240); eg.stroke(); eg.restore(); }
+          for (let a = 0; a < 6; a++) {
+            eg.save(); eg.rotate(a * Math.PI / 3); eg.strokeStyle = 'rgba(40,130,230,0.95)'; eg.lineWidth = 5; eg.beginPath(); eg.moveTo(0, -30); eg.lineTo(0, -205); eg.stroke();
+            [[70, 36], [110, 52], [150, 40], [182, 22]].forEach(function (b) { eg.lineWidth = 3.5; eg.beginPath(); eg.moveTo(0, -b[0]); eg.lineTo(b[1], -b[0] - b[1] * 0.7); eg.moveTo(0, -b[0]); eg.lineTo(-b[1], -b[0] - b[1] * 0.7); eg.stroke(); });
+            eg.fillStyle = '#e8f8ff'; eg.beginPath(); eg.arc(0, -214, 7, 0, 6.2832); eg.fill(); eg.restore();
+          }
+          eg.fillStyle = 'rgba(235,250,255,0.9)'; eg.beginPath(); eg.arc(0, 0, 18, 0, 6.2832); eg.fill();
+          const et = new THREE.CanvasTexture(ec); et.center.set(0.5, 0.5); ICEC.embT = et;
+          const emb = new THREE.Mesh(mkEmb(5.6), noDark(new THREE.MeshBasicMaterial({ map: et, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }))); emb.renderOrder = 2; emb.position.set(hx, 0, hz);
+          ICEG.add(emb); ICEC.emb = emb;
+          ICE.dec.push({ t: 'emb', x: hx, y: hg, z: hz, r: 5.6, h: 0.05, up: true, flat: true });
+          const H = new THREE.Group(); H.position.set(hx, hg + 3.6, hz); ICEG.add(H); ICEC.heart = H;
+          const hv = function (geo, col, mat, jit) { const m = new THREE.Mesh(icShade(geo, col, jit || 0.05, rn), mat); H.add(m); return m; };
+          const shell = new THREE.OctahedronGeometry(1.0, 0); shell.scale(0.78, 1.35, 0.78); hv(shell, [0.5, 0.82, 1.0], iceGlass, 0.07);
+          const core = new THREE.OctahedronGeometry(0.55, 0); core.scale(0.78, 1.35, 0.78); hv(core, [0.88, 0.98, 1.0], matH, 0.05);
+          const star = new THREE.OctahedronGeometry(0.28, 0); hv(star, [1, 1, 1], matH, 0);
+          const ringM = [0x8fe0ff, 0xb59bff, 0x7dffd8];
+          [[1.9, 0.025], [2.5, 0.02], [3.2, 0.018]].forEach(function (c, i) { const m = new THREE.Mesh(new THREE.TorusGeometry(c[0], c[1], 6, 72), iceAdd(ringM[i], 0.7)); m.rotation.set(0.4 + i * 0.7, i * 1.1, 0); H.add(m); ICEC.rings.push({ m: m, sx: 0.25 + i * 0.13, sy: 0.18 - i * 0.07, sz: 0.1 + i * 0.05 }); });
+          for (let i = 0; i < 9; i++) { const sg = new THREE.OctahedronGeometry(0.1 + rn() * 0.08, 0); sg.scale(1, 1.6, 1); const m = new THREE.Mesh(icShade(sg, icePal[i % icePal.length], 0.05, rn), matH); H.add(m); ICEC.shards.push({ m: m, r: 1.7 + (i % 3) * 0.7, a: i * 0.7, s: 0.5 + (i % 4) * 0.17, y: (rn() - 0.5) * 1.6, ph: rn() * 6 }); }
+          const hl = glowSprite('iceheart', 0x8fe8ff, 0.55, 9, 'iceheart'); H.add(hl); ICEC.hglow = hl; const hl2 = glowSprite('iceheart2', 0x6fa8ff, 0.16, 26, 'iceheart2'); H.add(hl2);
+          const bm = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.4, hc - hg - 3.6 - 0.2, 14, 1, true), iceAdd(0x9fe0ff, 0.09)); bm.position.set(hx, (hg + 3.6 + hc - 0.2) / 2 + 0.2, hz); ICEG.add(bm); ICEC.beam = bm;
+          [[0x58ffd0, -5, 3.0, 22], [0x6fb4ff, 5, 2.2, 26], [0xb48cff, 0, -5, 24]].forEach(function (a, i) { const s = glowSprite('iceaur' + i, a[0], 0.14, a[3], 'iceaur'); s.position.set(hx + a[1], hc - 2.4, hz + a[2]); ICEG.add(s); ICEC.aur.push({ s: s, x: hx + a[1], z: hz + a[2], y: hc - 2.4, i: i }); });
+          for (let k = 0, n = 0; k < 400 && n < 12; k++) {
+            const s = spot(1.5, 99, 3, 6); if (!s) continue; n++;
+            const m = glowSprite('icemist', 0xcfeaff, 0.1, 7 + rn() * 4, 'icemist'); m.position.set(s.x, groundAt(s.x, s.z) + 0.45, s.z); ICEG.add(m); ICEC.mist.push({ s: m, x: s.x, z: s.z, ph: rn() * 6 });
+          }
+        }
+        /* sparkles that twinkle (every one has its own beat), and the snow that falls where you are (all of it worked out on the graphics chip) */
+        {
+          const NS = 900, pos = new Float32Array(NS * 3), ph = new Float32Array(NS), sz = new Float32Array(NS), col = new Float32Array(NS * 3);
+          for (let i = 0, n = 0; i < 4000 && n < NS; i++) {
+            const s = spot(0.25, 99, 2.0, 1.5); if (!s) continue; const g = groundAt(s.x, s.z), c = ceilAt(s.x, s.z), t = rn(), y = g + 0.12 + (c - g - 0.4) * t * t * (rn() < 0.7 ? 0.55 : 1);
+            pos[n * 3] = s.x; pos[n * 3 + 1] = y; pos[n * 3 + 2] = s.z; ph[n] = rn(); sz[n] = 0.07 + rn() * 0.16; const cc = icePal[(rn() * icePal.length) | 0]; col[n * 3] = cc[0]; col[n * 3 + 1] = cc[1]; col[n * 3 + 2] = cc[2]; n++;
+          }
+          const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); sg.setAttribute('aPh', new THREE.BufferAttribute(ph, 1)); sg.setAttribute('aSz', new THREE.BufferAttribute(sz, 1)); sg.setAttribute('aCol', new THREE.BufferAttribute(col, 3));
+          const sm = new THREE.ShaderMaterial({
+            uniforms: { uT: ICET }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+            vertexShader: 'uniform float uT; attribute float aPh; attribute float aSz; attribute vec3 aCol; varying vec3 vC; varying float vA;\nvoid main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); float tw = 0.5 + 0.5 * sin(uT * (1.2 + aPh * 2.6) + aPh * 60.0); tw = tw * tw * tw; vA = 0.12 + 0.88 * tw; vC = aCol; gl_PointSize = clamp(aSz * (0.7 + 1.3 * tw) * 760.0 / max(0.5, -mv.z), 1.0, 64.0); gl_Position = projectionMatrix * mv; }',
+            fragmentShader: 'varying vec3 vC; varying float vA;\nvoid main(){ vec2 p = gl_PointCoord - 0.5; float d = length(p); float s = exp(-d * d * 30.0) + 0.55 * (exp(-abs(p.x) * 26.0) * exp(-abs(p.y) * 3.2) + exp(-abs(p.y) * 26.0) * exp(-abs(p.x) * 3.2)); if (d > 0.5) discard; gl_FragColor = vec4(vC * s * vA * 1.4, 1.0); }'
+          });
+          noDark(sm); const sp = new THREE.Points(sg, sm); sp.frustumCulled = false; sp.visible = false; ICEG.add(sp); ICEC.spark = sp;
+          const NF = 700, fpos = new Float32Array(NF * 3), fs = new Float32Array(NF * 4);
+          for (let i = 0; i < NF; i++) { fs[i * 4] = rn(); fs[i * 4 + 1] = rn(); fs[i * 4 + 2] = rn(); fs[i * 4 + 3] = rn(); }
+          const fg2 = new THREE.BufferGeometry(); fg2.setAttribute('position', new THREE.BufferAttribute(fpos, 3)); fg2.setAttribute('aS', new THREE.BufferAttribute(fs, 4));
+          const fm2 = new THREE.ShaderMaterial({
+            uniforms: { uT: ICET, uCam: ICECAM, uBox: { value: new V3(22, 10, 22) } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+            vertexShader: 'uniform float uT; uniform vec3 uCam; uniform vec3 uBox; attribute vec4 aS; varying float vA;\nvoid main(){ vec3 q = aS.xyz; q.y -= uT * (0.035 + 0.04 * aS.w); q.x += sin(uT * 0.5 + aS.w * 20.0) * 0.02; q.z += cos(uT * 0.43 + aS.w * 17.0) * 0.02; vec3 f = fract(q - uCam / uBox); vec3 w = uCam + (f - 0.5) * uBox; vec4 mv = modelViewMatrix * vec4(w, 1.0); vA = (1.0 - smoothstep(0.35, 0.5, max(abs(f.x - 0.5), abs(f.z - 0.5)))) * (1.0 - smoothstep(0.38, 0.5, abs(f.y - 0.5))); gl_PointSize = clamp((0.035 + 0.03 * aS.w) * 760.0 / max(0.5, -mv.z), 1.5, 14.0); gl_Position = projectionMatrix * mv; }',
+            fragmentShader: 'varying float vA;\nvoid main(){ float d = length(gl_PointCoord - 0.5); if (d > 0.5) discard; gl_FragColor = vec4(vec3(0.82, 0.94, 1.0) * (1.0 - d * 1.6) * vA * 0.95, 1.0); }'
+          });
+          noDark(fm2); const fp = new THREE.Points(fg2, fm2); fp.frustumCulled = false; fp.visible = false; ICEG.add(fp); ICEC.snow = fp;
+        }
+        ICEC.ready = true;
+      }
+      iceBuild();
+      /* (v277) motes of light that circle the glowing ice ores (one draw for all of them: 6 for each such ore lying near you or held, worked out here, twinkling on the graphics chip) */
+      const ICM = { K: 6, MAX: 40, pts: null, ph: [], rd: [], sp: [], hx: new V3() };
+      {
+        const N = ICM.K * ICM.MAX, pos = new Float32Array(N * 3), col = new Float32Array(N * 3), ph = new Float32Array(N), sz = new Float32Array(N); let sd = 4242;
+        const lr = function () { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
+        for (let i = 0; i < N; i++) { ph[i] = lr(); sz[i] = 0.0045 + lr() * 0.0045; ICM.ph.push(lr() * 6.2832); ICM.rd.push(1.35 + lr() * 0.8); ICM.sp.push((0.8 + lr() * 1.2) * (lr() < 0.5 ? -1 : 1)); }
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aPh', new THREE.BufferAttribute(ph, 1)); g.setAttribute('aSz', new THREE.BufferAttribute(sz, 1)); g.setAttribute('aCol', new THREE.BufferAttribute(col, 3)); g.setDrawRange(0, 0);
+        const m = new THREE.ShaderMaterial({
+          uniforms: { uT: ICET }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+          vertexShader: 'uniform float uT; attribute float aPh; attribute float aSz; attribute vec3 aCol; varying vec3 vC; varying float vA;\nvoid main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); float tw = 0.5 + 0.5 * sin(uT * (2.0 + aPh * 3.0) + aPh * 70.0); tw = tw * tw; vA = 0.25 + 0.75 * tw; vC = aCol; gl_PointSize = clamp(aSz * (0.7 + 0.9 * tw) * 760.0 / max(0.25, -mv.z), 1.5, 16.0); gl_Position = projectionMatrix * mv; }',
+          fragmentShader: 'varying vec3 vC; varying float vA;\nvoid main(){ vec2 p = gl_PointCoord - 0.5; float d = length(p); float s = exp(-d * d * 26.0) + 0.5 * (exp(-abs(p.x) * 24.0) * exp(-abs(p.y) * 3.0) + exp(-abs(p.y) * 24.0) * exp(-abs(p.x) * 3.0)); if (d > 0.5) discard; gl_FragColor = vec4(vC * s * vA * 1.5, 1.0); }'
+        });
+        noDark(m); const pts = new THREE.Points(g, m); pts.frustumCulled = false; pts.visible = false; root.add(pts); ICM.pts = pts;
+      }
+      function iceHead() { if (Desk.on || renderer.xr.isPresenting) return headLocal(iceHv); return iceHv.copy(camera.position); }      // (the head, from the headset or the mouse look; the plain camera when there is neither)
+      function iceOreFx() {
+        const pts = ICM.pts, K = ICM.K; let n = 0;
+        if (pts && ores.length) {
+          iceHead(); const px = iceHv.x + rig.position.x, py = iceHv.y + rig.position.y, pz = iceHv.z + rig.position.z, A = pts.geometry.attributes, pa = A.position.array, ca = A.aCol.array;
+          for (let i = 0; i < ores.length && n < ICM.MAX; i++) {
+            const o = ores[i], fx = ORES[o.t].fx; if (!fx || !o.m.parent) continue;
+            const e = o.m.matrixWorld.elements, dx = e[12] - px, dy = e[13] - py, dz = e[14] - pz; if (dx * dx + dy * dy + dz * dz > 900) continue;
+            const sc = Math.hypot(e[0], e[1], e[2]), R = ORE_SIZE[o.t] * sc, c0 = ((fx[0] >> 16) & 255) / 255, c1 = ((fx[0] >> 8) & 255) / 255, c2 = (fx[0] & 255) / 255;
+            for (let k = 0; k < K; k++) {
+              const j = n * K + k, a = ICM.ph[j] + clock * ICM.sp[j], r = R * ICM.rd[j], w = (k & 1) ? 0.45 : 0;
+              pa[j * 3] = e[12] + Math.cos(a) * r; pa[j * 3 + 1] = e[13] + R * 0.1 + Math.sin(clock * 1.3 + ICM.ph[j] * 3) * R * 0.85; pa[j * 3 + 2] = e[14] + Math.sin(a) * r;
+              ca[j * 3] = c0 + (1 - c0) * w; ca[j * 3 + 1] = c1 + (1 - c1) * w; ca[j * 3 + 2] = c2 + (1 - c2) * w;
+            }
+            n++;
+          }
+          if (n) { A.position.needsUpdate = true; A.aCol.needsUpdate = true; }
+        }
+        if (pts) { pts.geometry.setDrawRange(0, n * K); pts.visible = n > 0; }
+      }
+      function iceReset() { iceNow = false; iceFog = 0; iceFogOn = false; iceCool = 0; iceLvlAt = -1e9; iceSig = ''; IT.tab = 0; IT.lock[0] = IT.lock[1] = false; if (ICEC.snow) ICEC.snow.visible = false; if (ICEC.spark) ICEC.spark.visible = false; }
+      function iceBounce(nx, nz, say) {                                                          // not level 50: back to just outside the gate (every time; the words and the sound only now and then)
+        rig.position.x = nx - iceHv.x; rig.position.z = nz - iceHv.z; rig.position.y = groundAt(nx, nz) - floorY; arrive();
+        if (!say) return; iceCool = 1.4; sound(0.4);
+        iceHead(); const hy = iceHv.y + rig.position.y;
+        popup(nx + bFwd.x * 1.3, hy + 0.05, nz + bFwd.z * 1.3, 'ICE CAVE: LEVEL ' + ICE_LVL + ' ONLY  (YOU ARE ' + iceLvl + ')', '#9fe8ff', true);
+      }
+      function iceUpdate(dt) {                                                                   // the lock, the sign, the frost sheet, the fog, the banner and the wrist panel, the things that turn and drift, the snow, and the beat of the glowing ores
+        for (let t = ICE0; t < ORES.length; t++) { const fx = ORES[t].fx; if (!fx) continue; const m = GLOWM['icefx' + t]; if (m) m.opacity = fx[1] * (0.7 + 0.3 * Math.sin(clock * fx[3] + t)); const sm = GLOWM['icestar' + t]; if (sm) { sm.rotation = clock * (0.3 + 0.1 * (t % 3)) * (t % 2 ? 1 : -1) + t; sm.opacity = Math.min(1, fx[1] * 1.7) * (0.5 + 0.5 * Math.sin(clock * fx[3] * 1.3 + t * 2.1)); } }
+        iceOreFx();
+        if (!ICE.ok || !ICEC.ready) return;
+        ICET.value = clock; iceHead(); const hx = iceHv.x + rig.position.x, hy = iceHv.y + rig.position.y, hz = iceHv.z + rig.position.z, k = iceK(hx, hz), near = Math.hypot(hx - ICE.x, hz - ICE.z) < 75, now = inIce(hx, hz);
+        if (ICEC.chunks) {                                                                         // the crystals, icicles and spires are drawn only when you are in the ice cave or within 55 m of its gate (the rock all round hides them from anywhere else), and then only the pieces within 100 m
+          const bb = ICEC.bb, here = hx > bb.x0 - 10 && hx < bb.x1 + 10 && hz > bb.z0 - 10 && hz < bb.z1 + 10 || Math.hypot(hx - ICE.gx, hz - ICE.gz) < 55; ICEG.visible = here;
+          for (let q = 0; q < ICEC.chunks.length; q++) { const m = ICEC.chunks[q], c = m.geometry.boundingSphere.center; m.visible = here && Math.hypot(c.x - hx, c.z - hz) < 100 + m.geometry.boundingSphere.radius; }
+        }
+        if (clock - iceLvlAt > (Math.abs(hx - ICE.lockX) < 14 && Math.abs(hz - ICE.gz) < 14 ? 0.03 : 0.4)) { iceLvlAt = clock; iceLvl = iceLevel(); }                // (the level is looked at often near the gate, now and then elsewhere)
+        const open = iceLvl >= ICE_LVL; iceCool -= dt;
+        if (!open && hx < ICE.lockX + 0.12 && iceZ(hx, hz)) iceBounce(ICE.lockX + 2.6, ICE.gz, iceCool <= 0);
+        const target = open ? 0 : 1; iceBarK += (target - iceBarK) * Math.min(1, dt * 2.4); if (Math.abs(iceBarK - target) < 0.01) iceBarK = target;
+        if (ICEC.bar) { ICEC.bar.visible = iceBarK > 0.01; ICEC.bar.material.opacity = 0.85 * iceBarK * (0.92 + 0.08 * Math.sin(clock * 2.1)); ICEC.barGlow.visible = iceBarK > 0.01; ICEC.barGlow.material.opacity = 0.3 * iceBarK; }
+        const sig = iceLvl + (open ? 'o' : 'c'); if (sig !== iceSig) { iceSig = sig; iceSignDraw(iceLvl); }
+        if (now !== iceNow) {
+          iceNow = now; hudDirty = true;
+          if (now) { banner(hx + bFwd.x * 1.8, hy + 0.1, hz + bFwd.z * 1.8, 'ICE CAVE', '2.5x LUCK', 'ICE STONES GIVE NEW ORES  \u00B7  SELL THEM FOR \u2744 SNOWFLAKES', 5, 'ice'); sound(0.5); }
+          else popup(hx + bFwd.x * 1.4, hy, hz + bFwd.z * 1.4, 'LEFT THE ICE CAVE', '#9fe8ff');
+        }
+        iceFog += (k - iceFog) * Math.min(1, dt * 3);                                            // the fog turns icy blue (and thins) as you go in, and goes back as you come out
+        if (iceFog > 0.004) { iceFogOn = true; const fh = icC1.setHex(LOOK.fog).lerp(icC2.setHex(ICEFOGH), iceFog).getHex(); fog.color.setHex(fh); scene.background.setHex(fh); fog.density = LOOK.dens + (ICE_DENS - LOOK.dens) * iceFog; }
+        else if (iceFogOn) { iceFogOn = false; fog.color.setHex(LOOK.fog); scene.background.setHex(LOOK.fog); fog.density = LOOK.dens; }
+        ICEC.snow.visible = k > 0.02; ICEC.spark.visible = near; ICECAM.value.set(hx, hy, hz);
+        if (near) {
+          iceHeartT += dt; const H = ICEC.heart, t = clock;
+          H.rotation.y = t * 0.35; H.position.y = groundAt(ICE.heart.x, ICE.heart.z) + 3.6 + 0.16 * Math.sin(t * 0.8); const pu = 0.5 + 0.5 * Math.sin(t * 1.6); ICEC.hglow.material.opacity = 0.42 + 0.2 * pu;
+          ICEC.rings.forEach(function (r) { r.m.rotation.x += r.sx * dt; r.m.rotation.y += r.sy * dt; r.m.rotation.z += r.sz * dt; });
+          ICEC.shards.forEach(function (s) { const a = s.a + t * s.s; s.m.position.set(Math.cos(a) * s.r, s.y + 0.25 * Math.sin(t * 1.3 + s.ph), Math.sin(a) * s.r); s.m.rotation.y = a * 2; s.m.rotation.x = t * 0.7 + s.ph; });
+          ICEC.embT.rotation = t * 0.06; ICEC.beam.material.opacity = 0.07 + 0.05 * pu;
+          ICEC.aur.forEach(function (a) { a.s.position.set(a.x + Math.sin(t * 0.11 + a.i * 2.1) * 4.5, a.y + Math.sin(t * 0.17 + a.i) * 0.8, a.z + Math.cos(t * 0.09 + a.i * 1.7) * 4.5); a.s.material.opacity = 0.12 + 0.05 * Math.sin(t * 0.4 + a.i * 2); });
+          ICEC.mist.forEach(function (m) { m.s.position.x = m.x + Math.sin(t * 0.07 + m.ph) * 1.6; m.s.position.z = m.z + Math.cos(t * 0.06 + m.ph) * 1.6; });
+          ICEC.lamps.forEach(function (l, i) { l.material.opacity = 0.5 + 0.08 * Math.sin(t * 2.3 + i); });
+        }
+        if (IT.ok) { const hot = performance.now() - IT.flashAt < 260, s2 = IT.tab + '|' + save.snow + '|' + (hot ? IT.flash : ''); if (s2 !== IT.sig) { IT.sig = s2; itDraw(); } }
+      }
       const benchZone = function (p) { return BENCH.ok && Math.abs(p.x - BENCH.x) < 1.0 && Math.abs(p.z - BENCH.z) < 0.55 && p.y > BENCH.y + BENCH.TOP - 0.05 && p.y < BENCH.y + 1.9; };      // over the top of the bench (anything that lands on it too)
       function benchSync() {                                                                     // the pieces that are on the bench (from the save) stand over their sockets
         if (!BENCH.ok) return;
@@ -16997,7 +17729,7 @@ window.PX_EARLY = (function () {
           else if (it.k === 'x') L.push({ k: 'i', i: i, text: POTS[it.p].n + ' LUCK POTION' });
           else { let n = 0; for (let t = 0; t < it.o.length; t++) n += it.o[t]; L.push({ k: 'i', i: i, text: BAGS[it.t].n + ' BAG   ' + n + ' / ' + BAGS[it.t].cap + ' ORES' }); }
         });
-        for (let t = 0; t < COL0; t++) if (c.ores[t] > 0) L.push({ k: 'o', t: t, text: ORES[t].n.toUpperCase() + '   x' + c.ores[t].toLocaleString('en-US') + mutTxt(c, t) });
+        for (let t = 0; t < ORES.length; t++) if (!isCol(t) && c.ores[t] > 0) L.push({ k: 'o', t: t, text: ORES[t].n.toUpperCase() + '   x' + c.ores[t].toLocaleString('en-US') + mutTxt(c, t) });
         return L;
       }
       function cstDraw() {
@@ -17068,10 +17800,17 @@ window.PX_EARLY = (function () {
       const hudM = new THREE.Mesh(new THREE.PlaneGeometry(0.085, 0.0425), new THREE.MeshBasicMaterial({ map: hudT, transparent: true, side: THREE.DoubleSide }));
       hudM.material.onBeforeCompile = function () { /* always readable */ }; hudM.visible = false; rig.add(hudM);
       const hq = new Q(), hp3 = new V3(), hOff = new V3(0, -0.012, 0.012);
+      function cashLine(x) {                                                                      // (v277) the cash at the top right of the terminal, and the snowflakes (once you have some) to the left of it
+        x.textAlign = 'right'; x.fillStyle = '#7dff9a'; x.font = '700 22px ' + FONT_M; const t = '$' + fm(save.cash); x.fillText(t, 500, 72);
+        if (save.snow > 0) { const w = x.measureText(t).width; x.fillStyle = '#9fe8ff'; x.fillText('\u2744' + fm(save.snow), 500 - w - 22, 72); }
+      }
       function hudDraw() {
         hudDirty = false; hudG.clearRect(0, 0, 256, 128); hudG.fillStyle = 'rgba(6,8,6,0.82)'; roundRect(hudG, 3, 3, 250, 122, 16); hudG.fill();
         const lkk = luckKind(), lk = lkk >= 0;                                                    // (v270: with a luck potion in you the panel has a fourth line, "2x LUCK 9:41"; v271: the one that works, and a + for the others that wait)
-        hudG.textAlign = 'center'; hudG.fillStyle = '#7dff9a'; hudG.font = (lk ? 'bold 42px' : 'bold 50px') + ' "Barlow Condensed", Arial, sans-serif'; hudG.fillText('$' + fm(save.cash), 128, lk ? 38 : 50);
+        const snw = save.snow > 0 || iceNow;                                                       // (v277) once you have snowflakes (or stand in the ice cave) the top line shows both: the cash on the left, the snowflakes on the right
+        hudG.textAlign = 'center'; hudG.fillStyle = '#7dff9a'; hudG.font = (snw ? (lk ? 'bold 32px' : 'bold 38px') : (lk ? 'bold 42px' : 'bold 50px')) + ' "Barlow Condensed", Arial, sans-serif';
+        if (snw) { hudG.textAlign = 'left'; hudG.fillText('$' + fm(save.cash), 10, lk ? 36 : 46, 118); hudG.textAlign = 'right'; hudG.fillStyle = '#9fe8ff'; hudG.fillText('\u2744' + fm(save.snow), 246, lk ? 36 : 46, 118); hudG.textAlign = 'center'; }
+        else hudG.fillText('$' + fm(save.cash), 128, lk ? 38 : 50);
         const best = held[0] && held[0].kind === 'pick' ? held[0].it.tier : (held[1] && held[1].kind === 'pick' ? held[1].it.tier : -1);      // (v237: the one in your paw)
         hudG.fillStyle = '#d8d8d8'; hudG.font = (lk ? 'bold 22px' : 'bold 26px') + ' "Barlow Condensed", Arial, sans-serif'; hudG.fillText(best < 0 ? 'NO PICKAXE IN PAW' : PICKS[best].n + ' PICKAXE', 128, lk ? 64 : 80, 244);
         const wb = save.worn, full = wb >= 0 && bagN(wb) >= BAGS[wb].cap;
@@ -17419,7 +18158,7 @@ window.PX_EARLY = (function () {
       function shRockBreak(rid, by) {
         const r = Sh.rks.get(rid); if (!r) return; Sh.rks.delete(rid);
         emit(r.x, r.y, r.z, 14, 3.4); shSfx(r.x, r.z, 1);
-        if (by === shMe()) { popOres(r); pend.push(clock + 10 + R() * 10); }                    // (the one whose hit broke it gets the ores, and the rock comes back from his side)
+        if (by === shMe()) { popOres(r); (r.ice ? pendI : pend).push(clock + 10 + R() * 10); }                    // (the one whose hit broke it gets the ores, and the rock comes back from his side)
         dropRock(r);
       }
       function shAll(m) {                                                                        // the server's whole list for the cave: when we come in (or in again after a lost connection)
@@ -17529,14 +18268,14 @@ window.PX_EARLY = (function () {
           o.position.lerp(it.tp, k); if (it.sk !== 'o') o.quaternion.slerp(it.tq, k);
         });
         Sh.flush -= dt; if (Sh.flush <= 0) { Sh.flush = 0.1; shStream(); shFlush(); }
-        if (Sh.ready && rocks.length < ROCKS - 4) {                                              // the one with the lowest id tops the rocks up, near a player picked by chance
+        if (Sh.ready && (normN() < ROCKS - 4 || iceN() < ICE_ROCKS - 3)) {                                              // the one with the lowest id tops the rocks up, near a player picked by chance
           let low = 1e9; Sh.who.forEach(function (id) { if (id < low) low = id; });
           if (low === shMe()) {
             Sh.hostT -= dt;
             if (Sh.hostT <= 0) {
               Sh.hostT = 4; const ids = Array.from(Sh.who), pick = ids[(R() * ids.length) | 0]; let ax = rig.position.x, az = rig.position.z;
               if (pick !== shMe()) { const l = MP.Avatars.latest(pick); if (l) { ax = l.x; az = l.z; } }
-              const s = evenSpot() || rockSpot(ax, az, 12, 60); if (s) shRockPut(newRock(s.x, s.z));
+              const s = (iceN() < ICE_ROCKS - 3 && iceSpot()) || (normN() < ROCKS - 4 ? (evenSpot() || rockSpot(ax, az, 12, 60)) : null); if (s) shRockPut(newRock(s.x, s.z));
             }
           }
         }
@@ -17555,7 +18294,7 @@ window.PX_EARLY = (function () {
       }
       function breakRock(r) {
         emit(r.x, r.y, r.z, 14, 3.4); sound(1);
-        popOres(r); dropRock(r); pend.push(clock + 10 + R() * 10);
+        popOres(r); dropRock(r); (r.ice ? pendI : pend).push(clock + 10 + R() * 10);
       }
       /* ---- (v260) the PROTEX Ore: a banner over the shredder when it is sold (the shop is free for a week), and a short scene when one comes out of a rock: a red flash, a beam of light and rings on the floor,
          the ore rising to chest height and turning, embers, a banner and a sting; then it comes down and can be picked up as usual (the ore itself is made at once, so nothing is lost if you leave) ---- */
@@ -17565,7 +18304,8 @@ window.PX_EARLY = (function () {
         if (!BAN.s) { BAN.c = cvs(768, 320); BAN.s = spriteOf(BAN.c, 2.6, 1.083); noDark(BAN.s.material); BAN.s.material.depthTest = false; BAN.s.visible = false; root.add(BAN.s); }
         const g = BAN.c.getContext('2d'); g.clearRect(0, 0, 768, 320); g.textAlign = 'center'; g.textBaseline = 'alphabetic';
         const line = function (txt, y0, px, fill, glow, w) { g.font = 'bold ' + px + 'px Arial'; const mw = g.measureText(txt).width; if (mw > w) g.font = 'bold ' + Math.floor(px * w / mw) + 'px Arial'; g.shadowColor = glow; g.shadowBlur = 26; g.lineWidth = 12; g.strokeStyle = gold ? 'rgba(70,46,0,0.95)' : 'rgba(70,0,6,0.95)'; g.strokeText(txt, 384, y0); g.fillStyle = fill; g.fillText(txt, 384, y0); };
-        if (gold) { line(l1, 120, 124, '#fff6dc', '#ffcc33', 730); line(l2, 208, 62, '#ffd34a', '#ffcc33', 730); if (l3) line(l3, 276, 38, '#fff0b0', '#ffaa22', 730); }
+        if (gold === 'ice') { line(l1, 120, 124, '#effbff', '#4cc4ff', 730); line(l2, 208, 62, '#8fe4ff', '#4cc4ff', 730); if (l3) line(l3, 276, 38, '#d6f6ff', '#2aa0ff', 730); }
+        else if (gold) { line(l1, 120, 124, '#fff6dc', '#ffcc33', 730); line(l2, 208, 62, '#ffd34a', '#ffcc33', 730); if (l3) line(l3, 276, 38, '#fff0b0', '#ffaa22', 730); }
         else { line(l1, 120, 124, '#fff0e8', '#ff2a1a', 730); line(l2, 208, 62, '#ff5a48', '#ff2a1a', 730); if (l3) line(l3, 276, 38, '#ffd34a', '#ff8a1a', 730); }
         g.shadowBlur = 0; BAN.s.material.map.needsUpdate = true; BAN.s.position.set(x, y, z); BAN.t = 0; BAN.d = secs; BAN.s.visible = true; BAN.s.scale.set(0.01, 0.01, 1);
       }
@@ -17636,9 +18376,24 @@ window.PX_EARLY = (function () {
       }
       function luckKind() { for (let k = POTS.length - 1; k >= 0; k--) if (save.luckT[k] > 0) return k; return -1; }      // (v271: the strongest potion that has time left is the one that works; the others wait, their time does not run)
       function luckMul(k, t) { const P = POTS[k]; return t < P.zero ? 0 : (t < P.lowN ? P.low : P.high); }
-      function roll(voidRock, noFill, godRock) {                                                          // (v272) an ore that a potion makes impossible does not come, but the rock still gives its ore: the hit goes to one of the ores that can come, in proportion to their chances (noFill: the plain rolls, for the tests)
+      function iceRank(t) { return Math.round((t - ICE0) * 16 / (ORES.length - 1 - ICE0)); }       // (v277) an ice ore stands in for one of the 17 old ores where a potion or the Void pickaxe counts "the first five" and so on
+      function rollIce(voidRock, noFill) {                                                               // (v277) in an ice stone: only the ice ores (and the collectables) can come, with the ice cave's 2.5x luck on top of the potions and the Void pickaxe
         const out = [], lk = luckKind(), pr = []; let blocked = 0, wsum = 0;
         for (let t = 0; t < ORES.length; t++) {
+          if (isCol(t)) { pr.push(0); if (R() < 1 / ORES[t].o) out.push(t); continue; }
+          if (!isIce(t)) { pr.push(0); continue; }
+          const rk = iceRank(t), k = ICE_LUCK * (voidRock ? (rk < JUNK_N ? VOID_JUNK : VOID_LUCK) : 1), m = lk >= 0 ? luckMul(lk, rk) : 1;
+          if (m === 0) { pr.push(0); if (R() < k / ORES[t].o) blocked++; continue; }
+          const pt = k * m / ORES[t].o; pr.push(pt); wsum += pt; if (R() < pt) out.push(t);
+        }
+        while (!noFill && blocked-- > 0 && wsum > 0) { let x = R() * wsum, t = ICE0; for (; t < ORES.length - 1; t++) { x -= pr[t]; if (x < 0) break; } out.push(t); }
+        return out;
+      }
+      function roll(voidRock, noFill, godRock, iceRock) {                                                          // (v272) an ore that a potion makes impossible does not come, but the rock still gives its ore: the hit goes to one of the ores that can come, in proportion to their chances (noFill: the plain rolls, for the tests)
+        if (iceRock) return rollIce(voidRock, noFill);
+        const out = [], lk = luckKind(), pr = []; let blocked = 0, wsum = 0;
+        for (let t = 0; t < ORES.length; t++) {
+          if (isIce(t)) { pr.push(0); continue; }                                                     // (v277) the ice ores come only out of ice stones
           if (isCol(t)) { pr.push(0); if (R() < 1 / ORES[t].o) out.push(t); continue; }                // (v273) a collectable: its own plain chance, whatever potion, Void or God pickaxe is used
           let k = (voidRock ? (t < JUNK_N ? VOID_JUNK : VOID_LUCK) : 1) * (godRock && ORES[t].protex ? GOD_TOKEN : 1); const m = lk >= 0 ? luckMul(lk, t) : 1;       // (the God pickaxe: 5x for the PROTEX ticket)
           if (m === 0) { pr.push(0); if (R() < k / ORES[t].o) blocked++; continue; }
@@ -17648,11 +18403,11 @@ window.PX_EARLY = (function () {
         return out;
       }      // (v271: a luck potion in you: see POTS, on top of the Void pickaxe)          // every ore rolls on its own: 1 in N (in a rock the Void broke: x0.8 for the first five ores, x1.2 for the rest)
       function popOres(r) {
-        const vd = voidHit, gd = godHit, l = roll(vd, false, gd);
+        const vd = voidHit, gd = godHit, l = roll(vd, false, gd, r.ice);
         l.forEach(function (t) {
           const a = R() * 6.28, s = 0.5 + R() * 1.1, no = spawnOre(t, r.x + Math.cos(a) * 0.1, r.y + 0.28, r.z + Math.sin(a) * 0.1, Math.cos(a) * s, 2.4 + R() * 1.4, Math.sin(a) * s);
-          if (vd && !ORES[t].protex && !isCol(t) && R() < DARK_P) { markDark(no); popup(no.m.position.x, r.y + 0.55, no.m.position.z, 'DARKNESS!', '#b070ff'); }
-          if (gd && !ORES[t].protex && !isCol(t)) {                                                                                 // (v274) the God pickaxe: 3% CURSED (x3.7), else 30% GOD (x1.7): one roll, so it is 3% and 30%
+          if (vd && !ORES[t].protex && !isCol(t) && !isIce(t) && R() < DARK_P) { markDark(no); popup(no.m.position.x, r.y + 0.55, no.m.position.z, 'DARKNESS!', '#b070ff'); }
+          if (gd && !ORES[t].protex && !isCol(t) && !isIce(t)) {                                                                                 // (v274) the God pickaxe: 3% CURSED (x3.7), else 30% GOD (x1.7): one roll, so it is 3% and 30%
             const mr = R();
             if (mr < CM_P) { markMut(no, 3); popup(no.m.position.x, r.y + 0.6, no.m.position.z, 'CURSED!', '#ff4a3a', true); sound(0.9); setTimeout(function () { sound(0.6); }, 200); }
             else if (mr < CM_P + GM_P) { markMut(no, 2); popup(no.m.position.x, r.y + 0.6, no.m.position.z, 'GOD MUTATION!', '#ffd84a'); sound(0.6); }
@@ -17685,7 +18440,7 @@ window.PX_EARLY = (function () {
       }
 
       let clock = 0, relocT = 0, inside = false, hudHand = null;
-      function fill(ax, az, dmin, dmax) { while (rocks.length < ROCKS) { const s = evenSpot() || rockSpot(ax, az, dmin, dmax); if (!s) break; newRock(s.x, s.z); } }      // (v271: spread evenly over the whole cave)
+      function fill(ax, az, dmin, dmax) { while (normN() < ROCKS) { const s = evenSpot() || rockSpot(ax, az, dmin, dmax); if (!s) break; newRock(s.x, s.z); } while (iceN() < ICE_ROCKS) { const s = iceSpot(); if (!s) break; newRock(s.x, s.z); } }      // (v271: spread evenly over the whole cave)
 
       /* ---- the physics of loose things: gravity, the ground, the walls, a little bounce ---- */
       function itemFix(x, y, z, r) {                                                             // what a thing lying about is pushed off: the cave's ground, roof and walls, the rocks and posts, and the solid boxes of the hall (the shredder, the terminal, the frames): it used to fall through those, and an ore dropped by the shredder ended up under it
@@ -17779,11 +18534,12 @@ window.PX_EARLY = (function () {
           save.gifts.push(g.id); if (save.gifts.length > 20) save.gifts.shift(); save.cash = money(save.cash + g.cash); hudDirty = true; persist(); giftNote = '+$' + g.cash.toLocaleString('en-US') + ' GIFT'; if (inside) { popup(rig.position.x, 1.9, rig.position.z - 0.8, giftNote, '#ffd34a', true); giftNote = ''; sound(0.6); }
           return true;
         },
+        groundAt: groundAt, ceilAt: ceilAt, ICE: ICE, ICEC: ICEC, ICEG: ICEG, ICM: ICM, IT: IT, iceTermPoke: iceTermPoke, iceLevel: iceLevel, ICE_LVL: ICE_LVL, inIce: inIce, rollIce: rollIce, iceRank: iceRank, iceN: iceN, normN: normN, icePool: icePool, ICE0: ICE0, ICE_LUCK: ICE_LUCK, ICE_ROCKS: ICE_ROCKS, isIce: isIce, iceUpdate: iceUpdate, iceDbg: function () { return { fog: iceFog, on: iceFogOn, lvl: iceLvl, now: iceNow, bar: iceBarK, cool: iceCool }; }, iceSpot: iceSpot, getSnow: function () { return save.snow; }, setSnow: function (n) { save.snow = Math.max(0, Math.floor(n)); hudDirty = true; persist(); },
         setCash: function (n) { save.cash = Math.max(0, Math.floor(n)); hudDirty = true; persist(); },
         addCash: function (n) { save.cash = Math.max(0, money(save.cash + Math.floor(n))); hudDirty = true; persist(); },
         godSpeed: function () { return inside && ((held[0] && held[0].kind === 'pick' && held[0].it.tier === 4) || (held[1] && held[1].kind === 'pick' && held[1].it.tier === 4)) ? GOD_SPEED : 1; },          // (v273) 1.4x speed with the God pickaxe in a paw
         markMut: markMut, mcOf: mcOf, MUTX: MUTX, GM_P: GM_P, GM_X: GM_X, CM_P: CM_P, CM_X: CM_X, valOfBag: valOf, BENCH: BENCH, benchPut: benchPut, benchSync: benchSync, benchDraw: benchDraw, benchUpdate: benchUpdate, godUnlock: godUnlock, godRepair: godRepair, godHave: godHave, godCheck: godCheck, COL0: COL0, GOD_SPEED: GOD_SPEED, SHOP_PICKS: SHOP_PICKS,
-        enter: function () { inside = true; clock = 0; pend.length = 0; hudDirty = true; cst.ver++; mapBuild(); if (lostNote) { popup(PAD.x, 1.7, PAD.z + 0.6, lostNote, '#ff7a6a', true); lostNote = ''; } if (giftNote) { popup(PAD.x, 2.0, PAD.z + 0.6, giftNote, '#ffd34a', true); giftNote = ''; } if (save.worn >= 0 && save.bags[save.worn] && !wornBag()) wear(bagItem(save.worn, false)); if (save.mapWorn && !wornMap()) wearMap(mapItem(false)); bandShow(); beltRestore(); luckShown = -1; godRepair(); benchSync(); benchDraw(); if (!shStart()) fill(PAD.x, PAD.z, 18, 80); },
+        enter: function () { inside = true; clock = 0; pend.length = 0; pendI.length = 0; hudDirty = true; cst.ver++; mapBuild(); if (lostNote) { popup(PAD.x, 1.7, PAD.z + 0.6, lostNote, '#ff7a6a', true); lostNote = ''; } if (giftNote) { popup(PAD.x, 2.0, PAD.z + 0.6, giftNote, '#ffd34a', true); giftNote = ''; } if (save.worn >= 0 && save.bags[save.worn] && !wornBag()) wear(bagItem(save.worn, false)); if (save.mapWorn && !wornMap()) wearMap(mapItem(false)); bandShow(); beltRestore(); luckShown = -1; godRepair(); benchSync(); benchDraw(); if (!shStart()) fill(PAD.x, PAD.z, 18, 80); },
         leave: function () {
           cutEnd(); shLeave(); inside = false; beltClear(); bandShow();
           { for (let i = 0; i < mapsW.length; i++) { const k = mapsW[i]; if (k.sub === 'pot' && !k.rack && !k.bt && k.held < 0 && k.sim !== false) save.potN[k.pk | 0] = Math.min(POT_MAX, save.potN[k.pk | 0] + 1); }      // (v271: a potion is not lost, it goes back on the wall paid for)
@@ -17795,7 +18551,7 @@ window.PX_EARLY = (function () {
             for (let i = 0; i < ores.length; i++) if (ores[i].sim !== false && !ores[i].bt && !ores[i].kept) lost.o++;
             for (let i = 0; i < BAGS.length; i++) if (save.bags[i] && save.worn !== i) { lost.b++; lost.o += bagN(i); save.bags[i] = null; }
             lostNote = (lost.p + lost.b + lost.m + lost.o) ? 'LOST: ' + [lost.p ? lost.p + ' PICKAXE' + (lost.p > 1 ? 'S' : '') : '', lost.b ? lost.b + ' BAG' + (lost.b > 1 ? 'S' : '') : '', lost.m ? lost.m + ' MAP' + (lost.m > 1 ? 'S' : '') : '', lost.o ? lost.o + ' ORE' + (lost.o > 1 ? 'S' : '') : ''].filter(Boolean).join(', ') : ''; }
-          godRepair(); benchReset(); persist(); for (let s = 0; s < 2; s++) if (held[s]) { const c = held[s]; held[s] = null; if (c.kind === 'ore') dropOre(c.it); else if (c.kind === 'bag') dropBag(c.it); else if (c.kind === 'map') dropMap(c.it); else { const k = picks.indexOf(c.it); if (k >= 0) picks.splice(k, 1); if (c.it.g.parent) c.it.g.parent.remove(c.it.g); } }
+          godRepair(); benchReset(); iceReset(); persist(); for (let s = 0; s < 2; s++) if (held[s]) { const c = held[s]; held[s] = null; if (c.kind === 'ore') dropOre(c.it); else if (c.kind === 'bag') dropBag(c.it); else if (c.kind === 'map') dropMap(c.it); else { const k = picks.indexOf(c.it); if (k >= 0) picks.splice(k, 1); if (c.it.g.parent) c.it.g.parent.remove(c.it.g); } }
           for (let i = rocks.length - 1; i >= 0; i--) dropRock(rocks[i]); pend.length = 0;
           for (let i = ores.length - 1; i >= 0; i--) dropOre(ores[i]);
           for (let i = picks.length - 1; i >= 0; i--) if (!picks[i].rack) { root.remove(picks[i].g); picks.splice(i, 1); }
@@ -17815,15 +18571,16 @@ window.PX_EARLY = (function () {
         hud: hudM, popOres: popOres, roll: roll, newRock: newRock, hit: hitRock, tipOf: function (slot) { return tipP[slot][2]; }, dropRock: dropRock, relocate: function () { relocT = 0; },
         update: function (t, dt) {
           if (!inside) return;
-          clock += dt; if (hudDirty) hudDraw(); shUpdate(dt); cutUpdate(dt); voidFxUpdate(dt); animItems(clock); darkFxUpdate(dt); benchUpdate(dt); godT -= dt; if (godT <= 0) { godT = 2; godCheck(); }
+          clock += dt; if (hudDirty) hudDraw(); shUpdate(dt); cutUpdate(dt); voidFxUpdate(dt); animItems(clock); darkFxUpdate(dt); benchUpdate(dt); iceUpdate(dt); godT -= dt; if (godT <= 0) { godT = 2; godCheck(); }
           // rocks that were mined come back 10 to 20 s later, near where you are
-          if (pend.length) for (let i = pend.length - 1; i >= 0; i--) if (pend[i] <= clock && rocks.length < ROCKS) {
+          if (pendI.length) for (let i = pendI.length - 1; i >= 0; i--) if (pendI[i] <= clock && iceN() < ICE_ROCKS) { const s = iceSpot(); if (s) { shRockPut(newRock(s.x, s.z)); pendI.splice(i, 1); } else pendI[i] = clock + 3; }
+          if (pend.length) for (let i = pend.length - 1; i >= 0; i--) if (pend[i] <= clock && normN() < ROCKS) {
             const s = evenSpot() || rockSpot(rig.position.x, rig.position.z, 14, 70) || rockSpot(PAD.x, PAD.z, 18, 90); if (s) { shRockPut(newRock(s.x, s.z)); pend.splice(i, 1); } else pend[i] = clock + 3;
           }
           relocT -= dt;
           if (relocT <= 0) {                                                                      // a rock you have left far behind turns up near you instead
             relocT = 2.5; let far = null, fd = 1e9;                                                  // (v271: no rock is moved to you any more: they stay where they are, spread evenly)
-            for (let i = 0; i < rocks.length; i++) { const d = Math.hypot(rocks[i].x - rig.position.x, rocks[i].z - rig.position.z); if (d > fd) { fd = d; far = rocks[i]; } }
+            for (let i = 0; i < rocks.length; i++) { if (rocks[i].ice) continue; const d = Math.hypot(rocks[i].x - rig.position.x, rocks[i].z - rig.position.z); if (d > fd) { fd = d; far = rocks[i]; } }
             if (far) { const s = rockSpot(rig.position.x, rig.position.z, 20, 70); if (s) { dropRock(far); newRock(s.x, s.z); } }
           }
           for (let i = 0; i < rocks.length; i++) {
@@ -17923,7 +18680,7 @@ window.PX_EARLY = (function () {
               }
             }
             swing(slot, h, dt);
-            if (h.mesh.visible) { termPoke(slot, h); cstPoke(slot, h); }
+            if (h.mesh.visible) { termPoke(slot, h); cstPoke(slot, h); iceTermPoke(slot, h); }
             const hb = held[slot];
             if (hb && hb.kind === 'bag') {                                                         // upside down (160 degrees or more from upright): the ores pour out
               if (hb.it.hang) hangBag(slot, hb.it, h, dt);
@@ -17997,7 +18754,7 @@ window.PX_EARLY = (function () {
         inM = false; tp = false; fade.a = 0; fade.dir = 0; fade.cb = null; fadeM.visible = false; root.visible = false;
       },
       info: function () { return { open: openCount, cells: N * N, chambers: ch.length, solids: own.length, area: openCount * CELL * CELL, fineOpen: fineOpen, fineArea: fineOpen * FS * FS, walls: wallSegs, frames: paths.frames, chunks: chunkList.length, tris: tris, verts: vertsN, boulders: boulders.length, pillars: pillars.length, buildMs: buildMs }; },
-      geom: { CELL: CELL, N: N, MX: MX, MZ: MZ, DX: DX, DZ: DZ, HX0: HX0, HX1: HX1, HZ0: HZ0, HZ1: HZ1, TZ0: TZ0, TZ1: TZ1, TZC: TZC, CAVE_H: CAVE_H, STUB: STUB },
+      geom: { open: open, isOpen: isOpen, CELL: CELL, N: N, MX: MX, MZ: MZ, DX: DX, DZ: DZ, HX0: HX0, HX1: HX1, HZ0: HZ0, HZ1: HZ1, TZ0: TZ0, TZ1: TZ1, TZC: TZC, CAVE_H: CAVE_H, STUB: STUB },
       isOpen: isOpen, cellAt: function (x, z) { return { i: Math.floor((x - MX) / CELL), j: Math.floor((z - MZ) / CELL) }; },
       inHall: inHall, levelAt: levelAt, own: own, root: root, stubG: stubG, stubSol: stubSol, stubWorld: stubWorld,
       ROCK: { rc: ROCK_RC, top: ROCK_TOP }, posts: function () { const out = []; POSTCOL.forEach(function (a) { a.forEach(function (q) { out.push(q); }); }); return out; }, POST_R: POST_R,
