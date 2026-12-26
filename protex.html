@@ -4109,7 +4109,7 @@ window.PX_EARLY = (function () {
   const BRAMBLE = {
     name: 'BRAMBLE',
     price: { chips: 75, shards: 3 },                                  // what he costs in the pet shop (Tobxz pays nothing)
-    sizes: [0.75, 1.0, 1.35], sizeNames: ['SMALL', 'MEDIUM', 'BIG'], defSize: 1,   // the SIZE buttons (1.0 is 0.34 m tall: a baby next to the 1.9 m bear)
+    sizes: [0.75], sizeNames: ['SMALL'], defSize: 0,                   // he is always small (0.75 is 0.26 m tall: a baby next to the 1.9 m bear). More numbers here would bring the SIZE buttons back
     follow: { near: 0.8, start: 1.4, walk: 0.9, run: 4.2, runFrom: 3.4, teleport: 10, turn: 9, trail: 0.22 },   // metres, metres per second, turn speed per second
     gait: { rate: 7.5, swing: 0.75, lean: 0.1 },                      // the arm walk: steps per second, how far the arms swing (radians), how far he leans into it
     pet: { on: true, hover: 0.12, purrAfter: 0.25, heartEvery: 0.8, speed: 3 },   // hover: how far from his head a paw still pets him; speed: how fast he gets happy
@@ -4117,7 +4117,7 @@ window.PX_EARLY = (function () {
     climb: { on: true, reach: 0.3, speed: 0.24 },                     // reach: how close a paw squeezing the trigger must be; speed: metres per second up the arm
     shoulder: { on: true, up: 0.05, in: 0.05 },
     idle: { first: 5, min: 7, max: 16, sit: 3, wave: 3, stretch: 2, look: 3, sitTime: [5, 10] },   // how often he does things on his own and how likely each is
-    sound: { on: true, volume: 1, pitch: 1, range: 10, purr: true },
+    sound: { on: true, volume: 0.4, pitch: 1, range: 8, purr: true },                 // volume: how loud all his noises are (1 was far too loud)
     anim: { speed: 1, ears: 1, blink: [2.2, 5.5], hearts: true },
     voice: { on: true, range: 3.5, cooldown: 2, yes: 0.65, vad: 0.05 },         // he only hears his OWNER's microphone; range: how close the owner must be; yes: how often a yes-or-no question gets a nod
     net: { hz: 5, max: 6, far: 28 }                                   // how often his state is sent, how many other players' Brambles are drawn, how far away they are still drawn
@@ -5066,7 +5066,8 @@ window.PX_EARLY = (function () {
       } else {
         btn('peq', WAL.bpet ? 'PUT HIM AWAY' : 'EQUIP BRAMBLE', 168, 92, 336, 52, !!WAL.bpet, 20);
         btn('pcall', 'CALL HIM TO ME', 168, 150, 336, 30, false, 15, true);
-        for (let k = 0; k < 3; k++) btn('psz' + k, BRAMBLE.sizeNames[k], 168 + k * 114, 186, 108, 30, (WAL.bsz | 0) === k, 14);
+        if (BRAMBLE.sizes.length > 1) for (let k = 0; k < BRAMBLE.sizes.length; k++) btn('psz' + k, BRAMBLE.sizeNames[k], 168 + k * 114, 186, 108, 30, (WAL.bsz | 0) === k, 14);
+        else { x.fillStyle = '#39d46a'; x.font = '700 13px ' + FONT_M; x.textAlign = 'center'; x.fillText('HE STAYS SMALL AND CUTE', 336, 206); }
         btn('psnd', WAL.bsnd === 0 ? 'SOUND OFF' : 'SOUND ON', 168, 222, 164, 30, WAL.bsnd !== 0, 14);
         btn('pvc', WAL.bvc === 0 ? 'LISTENS OFF' : 'LISTENS ON', 340, 222, 164, 30, WAL.bvc !== 0, 14);
       }
@@ -20980,7 +20981,7 @@ window.PX_EARLY = (function () {
       if (kind === 'purr' && !C.sound.purr) return;
       const E = camera.matrixWorld.elements, dx = p.x - E[12], dy = p.y + 0.15 * p.scale - E[13], dz = p.z - E[14], d = Math.sqrt(dx * dx + dy * dy + dz * dz), f = 1 - d / C.sound.range;
       if (f <= 0) return;
-      Ambience.bear(kind, cl(C.sound.volume * (vol || 1) * f * f * 1.3, 0, 1.5), cl((dx * E[0] + dy * E[1] + dz * E[2]) / (d || 1), -1, 1) * 0.8, C.sound.pitch * (pitch || 1) / Math.sqrt(p.scale));
+      Ambience.bear(kind, cl(C.sound.volume * (vol || 1) * f * f, 0, 1.5), cl((dx * E[0] + dy * E[1] + dz * E[2]) / (d || 1), -1, 1) * 0.8, C.sound.pitch * (pitch || 1) / Math.sqrt(p.scale));
     }
     // ---- hearts: six sprites in one pool, shared by all the Brambles ----
     const hearts = [];
@@ -21055,7 +21056,7 @@ window.PX_EARLY = (function () {
       if (near && !p.wasPet && p.petT > 0.2) { snd(p, 'happy', 0.9); }
       p.wasPet = near && p.petT > 0.2;
       if (p.happy > C.pet.purrAfter) {
-        p.purrT -= dt; if (p.purrT <= 0) { snd(p, 'purr', 0.8); p.purrT = 0.9; }
+        p.purrT -= dt; if (p.purrT <= 0) { snd(p, 'purr', 0.5); p.purrT = 0.9; }
         p.heartT -= dt; if (p.heartT <= 0) { heart(headW.x, headW.y + 0.1 * p.scale, headW.z, p.scale); p.heartT = C.pet.heartEvery * rnd(0.8, 1.2); }
       } else p.purrT = 0;
       return near;
@@ -21088,7 +21089,11 @@ window.PX_EARLY = (function () {
     }
     // ---- the owner ----
     const TN = 48, tx = new Float32Array(TN), ty = new Float32Array(TN), tz = new Float32Array(TN); let th = 0, tn = 0;
-    let ox = 0, oy = 0, oz = 0;
+    let ox = 0, oy = 0, oz = 0, gy = 0, gOv = null;                    // gy: the floor he stands on. It follows your feet only while you are on the ground: pushing off with a paw lifts you, not him
+    function ownerGrounded() {
+      if (gOv !== null) return gOv;
+      try { return Desk.on ? !!DeskMode.peek().grounded : !!vrGrounded; } catch (e) { return true; }
+    }
     function trailPoint(D, out) {
       let px = ox, pz = oz, rem = D;
       for (let k = 0; k < tn; k++) { const i = (th - k + TN) % TN, dx = tx[i] - px, dz = tz[i] - pz, d = Math.sqrt(dx * dx + dz * dz); if (d >= rem) { const f = rem / (d || 1); out.set(px + dx * f, ty[i], pz + dz * f); return; } rem -= d; px = tx[i]; pz = tz[i]; }
@@ -21109,7 +21114,7 @@ window.PX_EARLY = (function () {
       }
     }
     function dropIn(p, x, y, z) { p.x = x; p.y = y; p.z = z; p.vy = 0; p.spd = 0; p.walking = false; p.popT = 0; p.mode = M_STAND; p.act = A_NONE; p.sleepy = 0; p.P.set(p.T); }
-    function nearOwner(p) { dropIn(p, ox + bRight.x * 0.55 - bFwd.x * 0.2, oy, oz + bRight.z * 0.55 - bFwd.z * 0.2); p.yaw = Math.atan2(-bFwd.x, -bFwd.z); snd(p, 'pop', 0.9); }
+    function nearOwner(p) { dropIn(p, ox + bRight.x * 0.55 - bFwd.x * 0.2, gy, oz + bRight.z * 0.55 - bFwd.z * 0.2); p.yaw = Math.atan2(-bFwd.x, -bFwd.z); snd(p, 'pop', 0.9); }
     // ---- the owner's own Bramble ----
     function stepMe(dt, t, playing) {
       const w = wal(), ok = !!(playing && w && w.bramble && w.bpet && !Mon.mon && !Rag.state && !Hold.active);
@@ -21117,13 +21122,14 @@ window.PX_EARLY = (function () {
       if (!me) me = mkPet('me');
       me.scale = C.sizes[cl(w.bsz | 0, 0, C.sizes.length - 1)] || 1;
       ox = rig.position.x + headL.x; oz = rig.position.z + headL.z; oy = rig.position.y + groundOffset();
+      const gnd = ownerGrounded(); if (gnd || !meWas) gy = oy;
       trailAdd();
       const p = me;
-      if (!p.g.visible || !meWas) { p.g.visible = true; meWas = true; nearOwner(p); }
+      if (!p.g.visible || !meWas) { p.g.visible = true; meWas = true; gy = oy; nearOwner(p); }
       if (p.popT < 1) p.popT += dt / 0.35;
       const dx = ox - p.x, dz = oz - p.z, d = Math.sqrt(dx * dx + dz * dz);
       if (p.mode === M_STAND) {
-        if (d > C.follow.teleport || Math.abs(oy - p.y) > 1.0) nearOwner(p);
+        if (d > C.follow.teleport || (gnd && Math.abs(gy - p.y) > 1.0)) { if (d > C.follow.teleport) gy = oy; nearOwner(p); }
         else {
           const near = petCheck(p, dt, t);
           if (!near) {
@@ -21140,13 +21146,13 @@ window.PX_EARLY = (function () {
             const ang = angDiff(p.yaw, Math.atan2(-dx, -dz)); if (Math.abs(ang) > 1.0) p.yaw += cl(ang, -2.5 * dt, 2.5 * dt);
           }
           // up and down: he stands where the owner's feet are (a slow climb, so a jump does not carry him into the air)
-          if (p.y < oy) p.y = Math.min(oy, p.y + 2.0 * dt);
-          else if (p.y > oy) { p.vy -= 9.8 * dt; p.y += p.vy * dt; if (p.y <= oy) { p.y = oy; if (p.vy < -1.5) p.sq = 0.18; p.vy = 0; } }
+          if (p.y < gy) p.y = Math.min(gy, p.y + 2.0 * dt);
+          else if (p.y > gy) { p.vy -= 9.8 * dt; p.y += p.vy * dt; if (p.y <= gy) { p.y = gy; if (p.vy < -1.5) p.sq = 0.18; p.vy = 0; } }
           tickActs(p, dt, !p.walking && !near && p.happy < 0.05 && d < C.follow.start);
         }
       }
       p.sq += (0 - p.sq) * (1 - Math.exp(-10 * dt));
-      poseStand(p, dt, t, ox, oy + 1.5, oz);
+      poseStand(p, dt, t, ox, rig.position.y + headL.y, oz);
       p.T[BQ] = p.sq;
       ease(p, dt); dress(p, t);
     }
@@ -21167,7 +21173,8 @@ window.PX_EARLY = (function () {
     }
     return {
       update: function (t, dt, playing) { readHands(dt); stepMe(dt, t, playing); stepShop(dt, t, playing); heartsStep(dt); },
-      callHim: function () { if (me && me.g.visible) { ox = rig.position.x + headL.x; oz = rig.position.z + headL.z; oy = rig.position.y + groundOffset(); nearOwner(me); return true; } return false; },
+      callHim: function () { if (me && me.g.visible) { ox = rig.position.x + headL.x; oz = rig.position.z + headL.z; oy = rig.position.y + groundOffset(); if (ownerGrounded()) gy = oy; nearOwner(me); return true; } return false; },
+      ground: function (v) { gOv = (v === null || v === undefined) ? null : !!v; },                   // (for tests: say whether the owner counts as standing)
       holds: function (slot) { return false; },
       act: function (a, dur) { if (me && me.mode === M_STAND && me.g.visible) { startAct(me, a, dur || 2); return true; } return false; },
       ACT: { NONE: A_NONE, SIT: A_SIT, WAVE: A_WAVE, STRETCH: A_STRETCH, LOOK: A_LOOK, HAPPY: A_HAPPY, NOD: A_NOD, SHAKE: A_SHAKE },

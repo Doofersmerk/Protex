@@ -1833,3 +1833,9 @@ Each ore used to be a plain chunk, gem or ring in its own colour. Now each one i
 - **Sounds** (new synth voices in `synthBear`): purr, happy, chirp, squeak, yawn, giggle, oof, sigh, pop. They come from his place, quieter with distance, panned, and lower for a bigger Bramble.
 - **Settings**: everything is in the `BRAMBLE` object above the shop (price, sizes, follow distances and speeds, the walk, petting, picking up, climbing, the shoulder, how often he does tricks, sound volume, pitch and range, animation speed, voice, network). Nothing he does can hurt a player or a monster: no hitbox, no collision, no force.
 - **Tests**: `pw_v280a` (38 checks: parts, cost, buying with too little and enough, saving and reloading, appearing, following, teleport, running, petting, purr, hearts, every trick, no clipping, the shop copy, sizes, sound off, equip).
+
+### v280 (update): always small, quieter, and he stays on the floor
+- **Always small**: `BRAMBLE.sizes` is now `[0.75]` (0.26 m tall) and the SIZE buttons are gone from the kiosk (they come back if more sizes are put in the list). The wallet key `bsz` is still saved but no longer used.
+- **Quieter**: `BRAMBLE.sound.volume` is 0.4 (was 1), the extra 1.3 boost is gone, the purr is lower than the other sounds, and the range is 8 m (was 10). All of it is in the `BRAMBLE` object.
+- **No more floating**: pushing off the ground with a paw lifts YOU, and he used to rise with you. He now remembers the floor he stands on (`gy`): it follows your feet only while you are standing (`vrGrounded`), so a jump or a push-off does not lift him, and a step or a lift still takes him along. He turns toward your head, not your feet.
+- **Tests**: `pw_v280a` is now 42 checks (a 1.5 m jump, a hop with every push, a step up and down, always small, quieter).
