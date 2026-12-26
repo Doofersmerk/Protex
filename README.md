@@ -1860,3 +1860,6 @@ Each ore used to be a plain chunk, gem or ring in its own colour. Now each one i
 ## v281 (fix): repeating chime
 
 - Speech recognition is off (`BRAMBLE.voice.speech`): it restarted every few seconds and the headset chimed each time. He still listens for talking and whistles.
+
+## v281 fix: taking Bramble off your shoulder
+Your paw reaches farther than your real arm, so reaching to your shoulder put the paw past him and the grip missed. Now a squeeze (grip, or a full fist) takes him when he is anywhere between your real hand and your paw, also in the mines.

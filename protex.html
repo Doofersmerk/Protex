@@ -4117,7 +4117,7 @@ window.PX_EARLY = (function () {
     pet: { on: true, hover: 0.12, purrAfter: 0.25, heartEvery: 0.8, speed: 3 },   // hover: how far from his head a paw still pets him; speed: how fast he gets happy
     hold: { on: true, grab: 0.2, throw: 0.8, gravity: 9.8, bounce: 0.3 },        // grab: how close a squeezing paw must be; throw: how much of the paw's speed he keeps when let go
     climb: { on: true, wait: 3, reach: 0.22, speed: 0.3, top: 0.8, down: 1.5, spread: 0.3 },   // an arm that rests next to him (within reach metres) for wait seconds: he climbs it (speed m/s) up to top (a fraction of the arm) and stays; a paw held low for down seconds sends him back down
-    shoulder: { on: true, snap: 0.22, up: 0.0, in: 0.05 },           // let go of him within snap metres of a shoulder and he sits on it (the only way onto a shoulder)
+    shoulder: { on: true, snap: 0.22, up: 0.0, in: 0.05, take: 0.22 },           // let go of him within snap metres of a shoulder and he sits on it (the only way onto a shoulder); squeeze within take metres to lift him off
     push: { on: true, depth: 1.6, swipe: 0.06 },                      // a paw in his head pushes it (a look only: he is never solid)
     whistle: { on: true, gesture: true, hold: 0.2, cooldown: 1.5 },   // whistle (into the microphone, or a paw at the mouth with the trigger squeezed) and he comes to you at once
     idle: { first: 5, min: 7, max: 16, sit: 3, wave: 3, stretch: 2, look: 3, sitTime: [5, 10] },   // how often he does things on his own and how likely each is
@@ -21144,7 +21144,7 @@ window.PX_EARLY = (function () {
     const UP = new V3(0, 1, 0);
     const tv = new V3(), tv2 = new V3(), headW = new V3(), tgt = new V3(), aF = new V3(), aU = new V3(), bx = new V3(), by = new V3(), bz = new V3(), bc = new V3();
     const qa = new Q4(), qi = new Q4(), mb = new THREE.Matrix4();
-    const hw = [new V3(), new V3()], hOld = [new V3(), new V3()], hvel = [new V3(), new V3()], hsm = [new V3(), new V3()], hok = [false, false], hgrip = [false, false], htrig = [false, false], gripT = [0, 0], whT = [0, 0];
+    const hr = [new V3(), new V3()], hw = [new V3(), new V3()], hOld = [new V3(), new V3()], hvel = [new V3(), new V3()], hsm = [new V3(), new V3()], hok = [false, false], hgrip = [false, false], htrig = [false, false], gripT = [0, 0], whT = [0, 0];
     const aE = [new V3(), new V3()], aOk = [false, false];
     let me = null, shopP = null, meWas = false, wkey = '', callT = -1, whCool = 0;
     const remote = new Map();
@@ -21383,7 +21383,7 @@ window.PX_EARLY = (function () {
       for (let i = 0; i < hands.length; i++) {
         const h = hands[i], s = Grab.slotOf(h); if (s < 0 || s > 1) continue;
         const gp = h.src && h.src.gamepad, b = gp && gp.buttons;
-        hok[s] = !!h.mesh.visible; hw[s].copy(h.mesh.position).add(rig.position);
+        hok[s] = !!h.mesh.visible; hw[s].copy(h.mesh.position).add(rig.position); hr[s].copy(h.grip.position).add(rig.position);   // (hw: the paw you see; hr: your real hand)
         if (dt > 0) { hvel[s].copy(hw[s]).sub(hOld[s]).multiplyScalar(1 / dt); hsm[s].lerp(hvel[s], 1 - Math.exp(-dt / 0.06)); } hOld[s].copy(hw[s]);
         htrig[s] = !!(b && b[0] && b[0].pressed); hgrip[s] = !!(b && b[1] && b[1].pressed);
         if (h.pts && h.arm && h.arm.visible && hok[s]) { aE[s].copy(h.pts[1]).add(rig.position); aOk[s] = true; }
@@ -21530,7 +21530,12 @@ window.PX_EARLY = (function () {
         if ((whT[0] > 0.3 || whT[1] > 0.3) && whCool <= 0) { whT[0] = whT[1] = 0; whistle(true); } }
       if (callT > 0) { callT -= dt; if (callT <= 0) { callT = -1; if (p.mode === M_STAND || p.mode === M_FALL) { gy = ownerGrounded() ? oy : gy; nearOwner(p); } } }
       // picking him up: a squeezed grip with a free paw next to him (not while a pickaxe is in the paw)
-      if (p.mode !== M_HELD && p.mode !== M_FALL && C.hold.on && p.popT >= 0.5 && !(Mines.active())) {
+      // off your shoulder: a fresh squeeze (with or without the trigger) by reaching your real hand to him, or with the paw on him. The paw reaches farther than your arm, so anywhere on the line between the two counts
+      if (p.mode === M_SHOULDER && C.hold.on && p.popT >= 0.5) {
+        bc.setFromMatrixPosition(p.R.body.matrixWorld);
+        for (let s = 0; s < 2; s++) if (hgrip[s] && gripT[s] < 0.5 && freeHand(s) && segDist(bc, hr[s], hw[s]) < C.shoulder.take) { startHold(p, s); break; }
+      }
+      if (p.mode !== M_SHOULDER && p.mode !== M_HELD && p.mode !== M_FALL && C.hold.on && p.popT >= 0.5 && !(Mines.active())) {
         bc.setFromMatrixPosition(p.R.body.matrixWorld);
         for (let s = 0; s < 2; s++) if (hgrip[s] && gripT[s] > 0.1 && !htrig[s] && freeHand(s) && hw[s].distanceTo(bc) < C.hold.grab * Math.max(1, p.scale)) { startHold(p, s); break; }
       }
