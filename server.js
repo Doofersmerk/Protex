@@ -820,6 +820,13 @@ function handle(conn, text) {
     case 'rtt':
       if (p && num(m.ms, 10000)) p.ping = Math.round(m.ms);
       return;
+    case 'mvo': {                                              // (v261) a monster's voice line (the monster's screen rolled the chance): only from a live monster, at most one every 1.5 s, told to the whole room
+      if (!p || !p.room || !p.state || !((p.state[29] | 0) & 32) || ((p.state[29] | 0) & 128)) return;
+      const k = m.k | 0; if (k < 1 || k > 3 || m.k !== k) return;
+      const nw = Date.now(); if (p.mvAt && nw - p.mvAt < 1500) return; p.mvAt = nw;
+      broadcast(p.room, { t: 'mvo', k: k, by: p.id });
+      return;
+    }
     case 'rtc': {                                              // voice chat set-up between two players of the same room (offers, answers): passed on as it is, never stored
       if (!p || !p.room || !Number.isInteger(m.to) || typeof m.d !== 'string' || m.d.length > 7000 || (m.k !== 'o' && m.k !== 'a')) return;
       const o = p.room.players.get(m.to);
@@ -1165,6 +1172,10 @@ const STATIC = {
   '/voice1.mp3': ['voice1.mp3', 'audio/mpeg'],                     // (v256) Darkness voice lines: 1 "Aren't you tired of fighting?" / 2 "You can't outrun the emptiness.." (erase kills) / 3 "You all know the truth." (turning into Darkness)
   '/voice2.mp3': ['voice2.mp3', 'audio/mpeg'],
   '/voice3.mp3': ['voice3.mp3', 'audio/mpeg'],
+  '/wendigo_ping.mp3': ['wendigo_ping.mp3', 'audio/mpeg'],         // (v261) monster voice lines: the wendigo's hunt, the stalker's kill, the snapper's neck snap, and the shy guy's crying (a loop)
+  '/stalker_kill.mp3': ['stalker_kill.mp3', 'audio/mpeg'],
+  '/snapper_snap.mp3': ['snapper_snap.mp3', 'audio/mpeg'],
+  '/shy_cry.mp3': ['shy_cry.mp3', 'audio/mpeg'],
   '/privacy': ['privacy.html', 'text/html; charset=utf-8'],
   '/.well-known/assetlinks.json': ['assetlinks.json', 'application/json', 'no-cache']
 };

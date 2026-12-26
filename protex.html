@@ -5341,6 +5341,7 @@ window.PX_EARLY = (function () {
       return true;
     }
     let wdT = 0;
+    const cryV = {}, cryB = { buf: null, loading: false, failed: false };                    // (v261) the Shy Guy's crying: one looping voice per crier; the recording is fetched and decoded once
     const shyV = {};                                                              // the Shy Guy's windup screams that are sounding now (one voice per screamer, its loudness set every frame)
     function watchdog() {                                                        // the audio cut out (the browser stopped the context): bring it back at once, not whenever something else wakes it
       if (!running || !ac) return;
@@ -5531,6 +5532,43 @@ window.PX_EARLY = (function () {
           if (v.pn) v.pn.pan.value = Math.max(-1, Math.min(1, pan || 0));
         } catch (err) { /* audio is optional */ }
       },
+      // (v261) the Shy Guy crying while his ability is not on: a recording (shy_cry.mp3) that loops, one voice per crier (key); level 0..1 is how loud it is for you, pan -1..1. Call it every frame while it should sound; cryTick() ends the voices that were not called for a moment.
+      cry: function (key, level, pan) {
+        if (!ac || !running || ac.state !== 'running') return;
+        if (!cryB.buf) {
+          if (!cryB.loading && !cryB.failed) {
+            cryB.loading = true;
+            try { fetch('shy_cry.mp3').then(function (r) { if (!r.ok) throw new Error('no file'); return r.arrayBuffer(); }).then(function (ab) { ac.decodeAudioData(ab, function (b) { cryB.buf = b; cryB.loading = false; }, function () { cryB.failed = true; cryB.loading = false; }); }).catch(function () { cryB.failed = true; cryB.loading = false; }); } catch (e) { cryB.failed = true; cryB.loading = false; }
+          }
+          return;
+        }
+        let v = cryV[key];
+        if (!v) {
+          let n = 0; for (const k in cryV) n++;
+          if (n >= 3 || level < 0.01) return;
+          try {
+            const pn = ac.createStereoPanner ? ac.createStereoPanner() : null;
+            if (pn) pn.connect(sfxLimiter(ac, sfxDest()));
+            const out = sfxOut(ac, pn || sfxDest(), 1, !!pn);
+            const g = ac.createGain(); g.gain.value = 0; g.connect(out);
+            const src = ac.createBufferSource(); src.buffer = cryB.buf; src.loop = true; src.connect(g); src.start(0, Math.random() * cryB.buf.duration);
+            v = cryV[key] = { src: src, g: g, pn: pn, last: 0 };
+          } catch (err) { return; }
+        }
+        v.last = performance.now();
+        try { v.g.gain.setTargetAtTime(Math.max(0, Math.min(1, level)), ac.currentTime, 0.08); if (v.pn) v.pn.pan.value = Math.max(-1, Math.min(1, pan || 0)); } catch (err) { /* audio is optional */ }
+      },
+      cryTick: function () {
+        if (!ac) return;
+        const ms = performance.now();
+        for (const k in cryV) {
+          const v = cryV[k];
+          if (ms - v.last < 250) continue;
+          try { v.g.gain.setTargetAtTime(0, ac.currentTime, 0.05); v.src.stop(ac.currentTime + 0.4); } catch (err) { /* ignore */ }
+          delete cryV[k];
+        }
+      },
+      cryState: function () { const o = {}; for (const k in cryV) o[k] = +cryV[k].g.gain.value.toFixed(3); return { voices: o, loaded: !!cryB.buf, failed: cryB.failed, dur: cryB.buf ? +cryB.buf.duration.toFixed(1) : 0 }; },
       shyTick: function () {                                                                    // ends the scream voices that nobody has called for a moment
         if (!ac) return;
         const ms = performance.now();
@@ -10212,6 +10250,7 @@ window.PX_EARLY = (function () {
         }
         case 'rtc': try { Voice.onRtc(m); } catch (err) { /* voice is optional */ } break;
         case 'er': try { SenErase.onErase(m.id | 0, m.by | 0, m.bot === undefined ? -1 : (m.bot | 0), m.vl | 0); } catch (err) { /* erase is optional */ } break;
+        case 'mvo': try { MonVoice.play(m.k | 0); } catch (err) { /* the voice line is optional */ } break;       // (v261) a monster's voice line (the server relays it to the room)
         case 'vl': try { VoiceLine.play(m.n | 0); } catch (err) { /* the voice line is optional */ } break;       // (v256) the server rolled a Darkness voice line       // (v253) Darkness erased somebody
         case 'snap':
           for (const id in m.p) if (+id !== net.id) Avatars.push(+id, m.p[id]);
@@ -10690,6 +10729,15 @@ window.PX_EARLY = (function () {
         try { const e = camera.matrixWorld.elements, l = Math.hypot(dx, dz) || 1; pan = (dx * e[0] + dz * e[2]) / l * 0.8; if (!isFinite(pan)) pan = 0; } catch (err) { pan = 0; }
         Ambience.thump(vol, pan);
       }
+      // (v261) another player's shy guy cries while his ability is off: heard from 22 m, louder the nearer
+      function cryRemote(av, s) {
+        const px = rig.position.x + headL.x, py = rig.position.y + headL.y, pz = rig.position.z + headL.z;
+        const dx = s[0] - px, dz = s[2] - pz, dist = Math.hypot(dx, dz, (s[1] - py) * 0.5), vol = 0.9 * Math.pow(Math.max(0, 1 - dist / 22), 1.5);
+        if (vol < 0.01) return;
+        let pan = 0;
+        try { const e = camera.matrixWorld.elements, l = Math.hypot(dx, dz) || 1; pan = (dx * e[0] + dz * e[2]) / l * 0.8; if (!isFinite(pan)) pan = 0; } catch (err) { pan = 0; }
+        Ambience.cry('r' + av.g.id, vol, pan);
+      }
       // another player's shy guy is screaming its windup (pose flag bit 23): the scream grows with the seconds it has been going, and carries further and further
       function shyRemote(av, s) {
         const now = performance.now();
@@ -10745,6 +10793,7 @@ window.PX_EARLY = (function () {
         if (av.sen) SenLook.darkRemote(av, ((s[29] | 0) & 134217728) !== 0, t); else if (av.dk && av.dk.act) SenLook.dark.end(av.dk);   // (v239: Sen turning into Darkness)
         if (av.mon && !((s[29] | 0) & 200)) remoteStep(av, s); else av.pf = undefined;
         if (av.mon && av.shy && ((s[29] | 0) & 8388608)) shyRemote(av, s); else av.shyT0 = 0;
+        if (av.mon && av.shy && av.g.visible && !((s[29] | 0) & (8388608 | 32768 | 200))) cryRemote(av, s);                    // (v261) crying while his ability (the windup and the violent visual) is not on
         av.k += ((av.mon ? MON_SIZE : 1) - av.k) * 0.15;
         if (av.mon) { if (av.stk) animateStalkerHead(av.stkH, t, av.g.id); else if (av.wdg) Wendigo.animate(av.wdgH, t, av.g.id); else if (av.shy) ShyLook.animate(av.shyH, t, av.g.id, !!((s[29] | 0) & 32768)); else if (av.spd) { SpiderLook.animateHead(av.spdH, t, av.g.id); SpiderLook.animateBody(av.spdB, t, av.g.id); } else animateMonHead(av.monH, t, av.g.id); }
         // falling over and getting up change the head's height by a metre or more in one update: ease the whole avatar through it (0.6 s) instead of popping
@@ -17254,6 +17303,7 @@ window.PX_EARLY = (function () {
         Ambience.crack(1); Ambience.thud(0.5);
         hands.forEach(function (x) { Elevator.buzz(x); });
         if (t.kind === 'p') { snapT = 1; snapId = t.id; MP.Avatars.neck(t.id, 0, true); } else if (t.bot) Bots.snap(t.bot);
+        try { MonVoice.trigger(3); } catch (e) { /* the voice line is optional */ }
         return true;
       },
       neckId: function () { return snapT > 0 && snapId ? snapId : (hold && hold.kind === 'p' ? hold.id : 0); },
@@ -17285,7 +17335,7 @@ window.PX_EARLY = (function () {
       // a stalker's spike has pierced this fox: it hangs on that spike until the other spike pushes it off
       pierce: function (slot, t) {
         if (!Mon.mon || hold || Hold.active || !Monsters.isStalker() || !t || (t.kind !== 'p' && t.kind !== 'b')) return false;
-        grab(slot, t); hold.spike = true; if (t.kind === 'b') Bots.spear(t.bot); return true;
+        grab(slot, t); hold.spike = true; if (t.kind === 'b') Bots.spear(t.bot); try { MonVoice.trigger(2); } catch (e) { /* the voice line is optional */ } return true;
       },
       // desktop: the paw has reached the fox it was aimed at
       grabKey: function (key, slot) {
@@ -20707,6 +20757,64 @@ function makeVote(env) {
       audio: function (n) { return els[n] || null; }
     };
   })();
+  // ---- MONSTER VOICE LINES (v261): three spoken lines (cut from the videos the owner sent) that play for EVERYBODY in the room, wherever they are (like the Darkness lines), and share ONE voice channel (a line that comes while another is speaking is skipped).
+  // 1 "You can run, but you can't hide." (1 in 6 when a wendigo starts its hunt / ping), 2 "I see you.." (1 in 25 when a stalker kills somebody with its spike), 3 the Snapper's line (1 in 16 when it snaps a neck with its ability).
+  // The monster's own screen rolls the chance and asks the server ({ t: 'mvo', k }); the server checks that it is a live monster, rate limits it and tells the whole room ({ t: 'mvo', k, by }); played alone, it plays at once.
+  const MonVoice = (function () {
+    const FILES = ['', 'wendigo_ping.mp3', 'stalker_kill.mp3', 'snapper_snap.mp3'], ODDS = [0, 6, 25, 16], LEVEL = 1;
+    const els = [null, null, null, null];
+    let g = null, failed = false, busyUntil = 0, cur = 0, played = 0, skipped = 0, sent = 0, lastK = 0;
+    function make() {
+      const ac = Ambience.ctx(), bus = Ambience.sfxOut();
+      if (g) return true;
+      if (failed || !ac || !bus) return false;
+      try {
+        g = ac.createGain(); g.gain.value = LEVEL; g.connect(bus);
+        for (let n = 1; n <= 3; n++) {
+          const el = new Audio(); el.preload = 'auto'; el.loop = false; el.src = FILES[n];
+          el.addEventListener('error', function () { els[n] = null; });
+          const src = ac.createMediaElementSource(el); src.connect(g);
+          els[n] = el;
+          try { el.load(); } catch (e) { /* ignore */ }
+        }
+      } catch (err) { failed = true; g = null; return false; }
+      return true;
+    }
+    function busy() {
+      if (!cur) return false;
+      const el = els[cur];
+      if (!el || el.ended || el.paused || performance.now() > busyUntil) { cur = 0; return false; }
+      return true;
+    }
+    function play(k) {
+      k = k | 0; if (k < 1 || k > 3) return false;
+      lastK = k;
+      if (busy()) { skipped++; return false; }
+      if (!make()) return false;
+      const el = els[k]; if (!el) return false;
+      const ac = Ambience.ctx(); if (ac && ac.state === 'suspended') { try { ac.resume(); } catch (e) { /* ignore */ } }
+      try { el.currentTime = 0; } catch (e) { /* ignore */ }
+      cur = k; busyUntil = performance.now() + ((isFinite(el.duration) && el.duration > 0 ? el.duration : 4.5) + 0.6) * 1000; played++;
+      try { const pr = el.play(); if (pr && pr.catch) pr.catch(function () { if (cur === k) cur = 0; }); } catch (e) { cur = 0; return false; }
+      return true;
+    }
+    return {
+      load: function () { make(); },
+      play: play,
+      odds: ODDS,
+      // the chance of line k came up on this screen (the monster's): in a room the server tells everybody, alone it plays here
+      trigger: function (k, force) {
+        k = k | 0; if (k < 1 || k > 3) return false;
+        if (!force && Math.random() >= 1 / ODDS[k]) return false;
+        sent++;
+        if (MP.inRoom()) { try { MP.send({ t: 'mvo', k: k }); } catch (e) { /* the voice line is optional */ } } else play(k);
+        return true;
+      },
+      busy: busy,
+      state: function () { return { cur: cur, busy: busy(), played: played, skipped: skipped, sent: sent, last: lastK, failed: failed, gain: g ? +g.gain.value.toFixed(2) : -1, ready: els.map(function (e) { return e ? e.readyState : -1; }), dur: els.map(function (e) { return e && isFinite(e.duration) ? +e.duration.toFixed(1) : -1; }) }; },
+      audio: function (n) { return els[n] || null; }
+    };
+  })();
   // ---- SEN SEES PEOPLE (v247): while you are Sen every survivor (players and the NPC foxes) shows through the walls as a flat light yellow figure at 60% opacity, always, like the wendigo's hunt but yellow and without the bullseye. As Darkness the colour turns to white at 50% (it follows the change, SenDark.p()). The figure is drawn over everything with no depth test, so a person behind a wall is a yellow shape; each pixel of one figure is drawn once (stencil) so the arms over the body do not make darker patches. A survivor who was pinged for standing still keeps the red ping with the bullseye (Hunter), and every mesh gets its own look back when it stops being shown. (Meshes that are already see-through, like the bruise patches whose opacity the hurt level drives, are left alone: they would write their own opacity into the shared material.)
   const SenSight = (function () {
     const cY = new THREE.Color(0xfff3a0), cW = new THREE.Color(0xffffff);
@@ -21123,10 +21231,12 @@ function makeVote(env) {
     ShySeen.tick(dt);
     if (ShyWind.tick(dt)) { rageT = rageDur(); Elevator.buzz(yHand); }                                 // (the windup is over: VIOLENT VISUAL begins)
     Ambience.shyTick();
+    if (Mon.mon && Monsters.isShy() && !ShyWind.active() && rageT <= 0 && !Rag.state && !Hold.active) Ambience.cry('me', 0.45, 0);       // (v261) you cry yourself (quieter) while your ability is off
+    Ambience.cryTick();
     const psx = Possess.active();                                                                  // a wendigo wearing a body: the button bursts out of it
     if (yDown && !rageHeld && psx) Possess.burst(yHand);
     else if (yDown && !rageHeld && Mon.mon && isWdg() && !Hold.active && !Rag.state && Possess.canStart()) Possess.start(yHand);       // holding a fox: the button becomes it
-    else if (yDown && !rageHeld && Mon.mon && !stk && !Monsters.isSpider() && !Monsters.isSen() && !Hold.active && !Rag.state && rageT <= 0 && rageCool <= 0 && (!isShy() || (!ShyWind.active() && ShySeen.ok()))) { if (isShy()) ShyWind.start(); else { rageT = rageDur(); Ambience.shriek(1); } Elevator.buzz(yHand); if (isWdg()) Hunter.start(); }
+    else if (yDown && !rageHeld && Mon.mon && !stk && !Monsters.isSpider() && !Monsters.isSen() && !Hold.active && !Rag.state && rageT <= 0 && rageCool <= 0 && (!isShy() || (!ShyWind.active() && ShySeen.ok()))) { if (isShy()) ShyWind.start(); else { rageT = rageDur(); Ambience.shriek(1); } Elevator.buzz(yHand); if (isWdg()) { Hunter.start(); MonVoice.trigger(1); } }
     else if (yDown && !rageHeld && isShy() && !Hold.active && !Rag.state && rageT <= 0 && rageCool <= 0) Elevator.buzz(yHand);                  // (nobody is looking at its face: nothing happens)
     if (yDown && !rageHeld && stk) Phantom.use(yHand);
     rageHeld = yDown;
@@ -22737,7 +22847,7 @@ function makeVote(env) {
     (function walk(o) { let lit = false; o.traverse(function (q) { if (q.isLight) lit = true; }); if (!lit) LOBBYSIDE.push(o); else o.children.forEach(walk); })(g);
   });
   // test hook: only with ?debug in the address
-  try { if (/[?&]debug\b/.test(location.search)) window.__protex = { Surf: Surf, Facility: Facility, Mines: Mines, stepVR: stepVR, vel: vel, Wrist: typeof Wrist !== 'undefined' ? Wrist : null, Perm: Perm, setAb: function (a, b) { abilityT = a; abilityCool = b; }, Survivors: Survivors, Monsters: Monsters, SenLook: SenLook, SenDark: SenDark, SenFly: SenFly, SenSlots: SenSlots, SenErase: SenErase, SenSight: SenSight, DarkSound: DarkSound, VoiceLine: VoiceLine, Stalker: Stalker, Phantom: Phantom, MedkitBling: MedkitBling, StillPing: StillPing, Hunter: Hunter, Cosmetics: Cosmetics, CaneBling: CaneBling, Hall: Hall, HatBling: HatBling, Quests: Quests, Possess: Possess, Escape: Escape, Hold: Hold, AiMon: AiMon, hands: hands, stats: function () { return { flash: shyFlash, glow: abilityGlow, spd: spdM(), thr: thrM(), pun: punM(), arm: armM(), reach: reach, rageT: rageT, rageCool: rageCool, dur: rageDur(), speed: curSpeed(), grav: gravM(), rm: rageM(), cool: rageCoolT() }; }, ShySeen: ShySeen, ShyWind: ShyWind, Ambience: Ambience, ShyLook: ShyLook, shyHeadG: shyHeadG, shyBodyG: shyBodyG, SpiderLook: SpiderLook, NeckTilt: NeckTilt, spdHeadG: spdHeadG, spdBodyG: spdBodyG, applyLocalForm: applyLocalForm, abilityTick: abilityTick, Hunter: Hunter, Wendigo: Wendigo, wdgHeadG: wdgHeadG, wdgBodyG: wdgBodyG, LOBBYSIDE: LOBBYSIDE, HALLV: HALLV, HALLDOOR: HALLDOOR, makeVote: makeVote, Limp: Limp, Rage: { t: function () { return rageT; }, cool: function () { return rageCool; }, m: rageM, set: function (a, b) { rageT = a; rageCool = b; } }, renderer: renderer, FoxLook: FoxLook, MP: MP, hands: hands, rig: rig, bodyG: bodyG, camera: camera, scene: scene, THREE: THREE, headL: headL, Desk: Desk, DeskMode: DeskMode, Mon: Mon, Elevator: Elevator, Backrooms: Backrooms, overlay: abilityOverlay, Grab: Grab, Bots: Bots, Hold: Hold, Rag: Rag, Punch: Punch, Prefs: Prefs, Grade: Grade, fog: fog, Ambience: Ambience, Steps: Steps, Gore: Gore, Rip: Rip, Carry: Carry, Headlight: Headlight, Lamp: Lamp, synth: { thud: synthThud, thump: synthThump, shriek: synthShriek, gore: synthGore, scream: synthScream, glass: synthGlass }, VRMenu: VRMenu, Admin: Admin, FishBowl: FishBowl, ModTitle: ModTitle, OwnerTitle: OwnerTitle, pushOut: pushOut, Forest: Forest, headG: headG, Settings: Settings, LIFT: LIFT, BR_Y: BR_Y, BR_OX: BR_OX, Poolrooms: Poolrooms, goBR: function () { const E = Elevator; E.at = 'br'; E.dest = 'br'; E.state = 'idle'; E.ox = BR_OX; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'br' ? 1 : 0; rig.position.set(LIFT.back + 1.4 + BR_OX, 0, LIFT.z); vel.set(0, 0, 0); Backrooms.enter(); }, leaveBR: function () { const E = Elevator; Backrooms.leave(); E.at = 'lobby'; E.dest = 'lobby'; E.state = 'idle'; E.ox = 0; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'lobby' ? 1 : 0; rig.position.set(LIFT.back + 1.4, 0, LIFT.z); vel.set(0, 0, 0); }, solids: solids, ab: function () { return [abilityT, abilityCool]; } }; } catch (e) { /* ignore */ }
+  try { if (/[?&]debug\b/.test(location.search)) window.__protex = { Surf: Surf, Facility: Facility, Mines: Mines, stepVR: stepVR, vel: vel, Wrist: typeof Wrist !== 'undefined' ? Wrist : null, Perm: Perm, setAb: function (a, b) { abilityT = a; abilityCool = b; }, Survivors: Survivors, Monsters: Monsters, SenLook: SenLook, SenDark: SenDark, SenFly: SenFly, SenSlots: SenSlots, SenErase: SenErase, SenSight: SenSight, DarkSound: DarkSound, VoiceLine: VoiceLine, Stalker: Stalker, Phantom: Phantom, MedkitBling: MedkitBling, StillPing: StillPing, Hunter: Hunter, Cosmetics: Cosmetics, CaneBling: CaneBling, Hall: Hall, HatBling: HatBling, Quests: Quests, Possess: Possess, Escape: Escape, Hold: Hold, AiMon: AiMon, hands: hands, stats: function () { return { flash: shyFlash, glow: abilityGlow, spd: spdM(), thr: thrM(), pun: punM(), arm: armM(), reach: reach, rageT: rageT, rageCool: rageCool, dur: rageDur(), speed: curSpeed(), grav: gravM(), rm: rageM(), cool: rageCoolT() }; }, ShySeen: ShySeen, ShyWind: ShyWind, Ambience: Ambience, ShyLook: ShyLook, shyHeadG: shyHeadG, shyBodyG: shyBodyG, SpiderLook: SpiderLook, NeckTilt: NeckTilt, spdHeadG: spdHeadG, spdBodyG: spdBodyG, applyLocalForm: applyLocalForm, abilityTick: abilityTick, Hunter: Hunter, Wendigo: Wendigo, wdgHeadG: wdgHeadG, wdgBodyG: wdgBodyG, LOBBYSIDE: LOBBYSIDE, HALLV: HALLV, HALLDOOR: HALLDOOR, makeVote: makeVote, Limp: Limp, Rage: { t: function () { return rageT; }, cool: function () { return rageCool; }, m: rageM, set: function (a, b) { rageT = a; rageCool = b; } }, renderer: renderer, FoxLook: FoxLook, MP: MP, hands: hands, rig: rig, bodyG: bodyG, camera: camera, scene: scene, THREE: THREE, headL: headL, Desk: Desk, DeskMode: DeskMode, Mon: Mon, Elevator: Elevator, Backrooms: Backrooms, overlay: abilityOverlay, Grab: Grab, Bots: Bots, Hold: Hold, Rag: Rag, Punch: Punch, Prefs: Prefs, Grade: Grade, fog: fog, Ambience: Ambience, Steps: Steps, Gore: Gore, Rip: Rip, Carry: Carry, Headlight: Headlight, Lamp: Lamp, synth: { thud: synthThud, thump: synthThump, shriek: synthShriek, gore: synthGore, scream: synthScream, glass: synthGlass }, VRMenu: VRMenu, Admin: Admin, FishBowl: FishBowl, ModTitle: ModTitle, OwnerTitle: OwnerTitle, MonVoice: MonVoice, pushOut: pushOut, Forest: Forest, headG: headG, Settings: Settings, LIFT: LIFT, BR_Y: BR_Y, BR_OX: BR_OX, Poolrooms: Poolrooms, goBR: function () { const E = Elevator; E.at = 'br'; E.dest = 'br'; E.state = 'idle'; E.ox = BR_OX; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'br' ? 1 : 0; rig.position.set(LIFT.back + 1.4 + BR_OX, 0, LIFT.z); vel.set(0, 0, 0); Backrooms.enter(); }, leaveBR: function () { const E = Elevator; Backrooms.leave(); E.at = 'lobby'; E.dest = 'lobby'; E.state = 'idle'; E.ox = 0; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'lobby' ? 1 : 0; rig.position.set(LIFT.back + 1.4, 0, LIFT.z); vel.set(0, 0, 0); }, solids: solids, ab: function () { return [abilityT, abilityCool]; } }; } catch (e) { /* ignore */ }
   renderer.setAnimationLoop(function (now) {
     const dt = last ? Math.min((now - last) / 1000, 1 / 30) : 1 / 60;
     last = now;
