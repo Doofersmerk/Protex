@@ -1803,3 +1803,6 @@ Each ore used to be a plain chunk, gem or ring in its own colour. Now each one i
 - **Map**: the ice cave is drawn pale blue with a white tick at its gate and the labels "ICE CAVE LV 50" and "SHOP".
 - **Tests**: `pw_v277` (60 checks) covers the ores and their table, the plan, the rolls, the stones and the damage, the lock, the shop, the terminal, clipping, the roof, the light, the fog and the map; `cmp_cave.js`, `perf_cave.js`, `ice_sheet.js`, `render_ice3.js` are the comparison, performance and picture tools.
 - Older tests that counted exactly 60 rocks or 4 collectables now count only the old rocks and the old collectables (`pw_dig`, `pw_v271`, `pw_share`, `pw_v273`). Failures that were already there in v276 and are unchanged: `pw_mines` (leaving puts the world back: solids -11), `pw_mines2` (stub tunnel posts), `pw_ores`, `pw_god` (4), `pw_pxore` and `pw_dark` (white eye dots).
+
+### v277.1
+- The sparkle motes around the glowing ice ores are switched off when you leave the mines (they were only ever hidden by the next ore check). Nothing else changed.

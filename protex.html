@@ -17547,7 +17547,7 @@ window.PX_EARLY = (function () {
         }
         if (pts) { pts.geometry.setDrawRange(0, n * K); pts.visible = n > 0; }
       }
-      function iceReset() { iceNow = false; iceFog = 0; iceFogOn = false; iceCool = 0; iceLvlAt = -1e9; iceSig = ''; IT.tab = 0; IT.lock[0] = IT.lock[1] = false; if (ICEC.snow) ICEC.snow.visible = false; if (ICEC.spark) ICEC.spark.visible = false; }
+      function iceReset() { iceNow = false; iceFog = 0; iceFogOn = false; iceCool = 0; iceLvlAt = -1e9; iceSig = ''; IT.tab = 0; IT.lock[0] = IT.lock[1] = false; if (ICEC.snow) ICEC.snow.visible = false; if (ICEC.spark) ICEC.spark.visible = false; if (ICM.pts) ICM.pts.visible = false; }
       function iceBounce(nx, nz, say) {                                                          // not level 50: back to just outside the gate (every time; the words and the sound only now and then)
         rig.position.x = nx - iceHv.x; rig.position.z = nz - iceHv.z; rig.position.y = groundAt(nx, nz) - floorY; arrive();
         if (!say) return; iceCool = 1.4; sound(0.4);
