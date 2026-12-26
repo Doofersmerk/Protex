@@ -15062,11 +15062,76 @@ window.PX_EARLY = (function () {
         }
         return on;
       }
-      const darkMat = new THREE.MeshBasicMaterial({ color: 0x14041f, transparent: true, opacity: 0.66, depthWrite: false }); darkMat.onBeforeCompile = function () { /* the game's darkness is left out: it is dark enough */ };
-      function markDark(o) {                                                                     // (v265) a darkness mutation: a violet-black skin over the ore and a violet glow round it
-        if (!o || o.dark) return; o.dark = true;
-        const sh = new THREE.Mesh(oreGeo[o.t], darkMat); sh.scale.setScalar(1.16); sh.userData.look = 0; sh.name = 'darkshell'; o.m.add(sh);
-        const gl = glowSprite('darkOre', 0x9b4dff, 0.55, oreR[o.t] * 6, 'darkglow'); o.m.add(gl);
+      /* (v266) DARKNESS, one look for each of the sixteen ores (the PROTEX Ore is a ticket and can not mutate): a dark skin in the ore's own shape tinted to the ore, a glow in its colour, and its own
+         mix of moving parts that follow it about in the world's up and down: dust and wisps rising, drips falling, shards or stars orbiting, turning rings, a halo, flames, crystal spikes, crackling sparks ---- */
+      const DFX = [
+        /* 0 Stone */ { sh: 0x1c1626, gl: 0x7a6a96, ac: 0xb8a8d8, dk: 0x2a2236, p: [['wisps', 5, 0.35, 0.9], ['drip', 3, 0.5, 0.6]] },
+        /* 1 Coal */ { sh: 0x0c0814, gl: 0x7a2ab0, ac: 0xff6ad0, dk: 0x15101c, p: [['sparks', 7, 1.2, 0.55], ['wisps', 4, 0.5, 1.0]] },
+        /* 2 Copper */ { sh: 0x2a1420, gl: 0xb0508a, ac: 0xff9a50, dk: 0x2a1018, p: [['ring', 1, 0.9, 1.0], ['sparks', 5, 1.0, 0.5]] },
+        /* 3 Aluminum */ { sh: 0x1c2030, gl: 0x8aa0d0, ac: 0xcfe0ff, dk: 0x20243a, p: [['orbit', 4, 1.4, 0.8]] },
+        /* 4 Iron */ { sh: 0x2a1814, gl: 0x9a4a3a, ac: 0xff7a50, dk: 0x2a1410, p: [['drip', 5, 0.7, 0.8], ['ring', 1, -0.6, 0.9]] },
+        /* 5 Lapis */ { sh: 0x101a3a, gl: 0x3a5aff, ac: 0x80a0ff, dk: 0x101640, p: [['orbit', 7, 0.9, 0.5]] },
+        /* 6 Gold */ { sh: 0x2a2010, gl: 0xffc040, ac: 0xffe080, dk: 0x2a1c18, p: [['halo', 1, 1.0, 1.0], ['sparks', 6, 1.4, 0.55]] },
+        /* 7 Platinum */ { sh: 0x20202e, gl: 0xcfd8ff, ac: 0xffffff, dk: 0x22222c, p: [['ring', 2, 1.1, 1.0]] },
+        /* 8 Diamond */ { sh: 0x102030, gl: 0x6adfff, ac: 0xaaf0ff, dk: 0x10243a, p: [['spikes', 8, 1.0, 1.0], ['sparks', 5, 1.5, 0.5]] },
+        /* 9 Amethyst */ { sh: 0x2a0a40, gl: 0xb44aff, ac: 0xd890ff, dk: 0x1a0630, p: [['wisps', 7, 0.6, 1.2], ['orbit', 4, 1.0, 0.7]] },
+        /* 10 Ruby */ { sh: 0x300814, gl: 0xff2a60, ac: 0xff6a80, dk: 0x2a0410, p: [['flame', 5, 1.0, 1.0]] },
+        /* 11 Emerald */ { sh: 0x082a1c, gl: 0x30e090, ac: 0x80ffc0, dk: 0x06201a, p: [['wisps', 5, 0.5, 1.1], ['ring', 1, 0.7, 1.1]] },
+        /* 12 Exotic */ { sh: 0x300a30, gl: 0xff40e0, ac: 0xff90f0, dk: 0x2a0830, p: [['orbit', 6, 2.0, 0.7], ['ring', 1, 1.6, 1.2]] },
+        /* 13 Fossil */ { sh: 0x2a261a, gl: 0xd8c890, ac: 0xf0e8c0, dk: 0x201c14, p: [['spikes', 6, 0.8, 1.1], ['drip', 4, 0.6, 0.7]] },
+        /* 14 Radioactive */ { sh: 0x0c2a0c, gl: 0x80ff30, ac: 0xc0ff60, dk: 0x0a200a, p: [['drip', 6, 0.9, 0.8], ['sparks', 6, 1.6, 0.6], ['wisps', 3, 0.7, 1.0]] },
+        /* 15 Godly */ { sh: 0x30280a, gl: 0xffe070, ac: 0xffffff, dk: 0x2a2008, p: [['halo', 1, 0.8, 1.2], ['orbit', 5, 1.1, 0.8], ['sparks', 8, 1.8, 0.6]] }
+      ];
+      const dkGeo = { oct: new THREE.OctahedronGeometry(1, 0), tet: new THREE.TetrahedronGeometry(1, 0), flame: new THREE.ConeGeometry(0.5, 2, 5), spike: new THREE.ConeGeometry(0.35, 2.4, 4), tor: new THREE.TorusGeometry(1, 0.045, 4, 28) };
+      const dkMats = {};
+      function dkMat(hex, add, op) {
+        const k = hex + (add ? 'a' : 'n'); if (!dkMats[k]) { const m = new THREE.MeshBasicMaterial(add ? { color: hex, transparent: true, opacity: op || 0.9, blending: THREE.AdditiveBlending, depthWrite: false } : { color: hex, transparent: true, opacity: op || 0.82, depthWrite: false }); m.onBeforeCompile = function () { /* the game's darkness is left out */ }; dkMats[k] = m; }
+        return dkMats[k];
+      }
+      const dkShell = {};
+      const dkHash = function (a, b) { const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return v - Math.floor(v); };
+      const dkQ = new THREE.Quaternion(), dkQ2 = new THREE.Quaternion(), dkUp = new THREE.Vector3(0, 1, 0), dkV = new THREE.Vector3();
+      function markDark(o) {                                                                     // (v266) a darkness mutation, in the style of this kind of ore
+        if (!o || o.dark || ORES[o.t].protex || !DFX[o.t]) return; o.dark = true;
+        const sp = DFX[o.t], r = oreR[o.t];
+        if (!dkShell[o.t]) { dkShell[o.t] = new THREE.MeshBasicMaterial({ color: sp.sh, transparent: true, opacity: 0.68, depthWrite: false }); dkShell[o.t].onBeforeCompile = function () { /* the game's darkness is left out: it is dark enough */ }; }
+        const sh = new THREE.Mesh(oreGeo[o.t], dkShell[o.t]); sh.scale.setScalar(1.16); sh.userData.look = 0; sh.name = 'darkshell'; o.m.add(sh);
+        const gl = glowSprite('darkOre' + o.t, sp.gl, 0.55, r * 6.5, 'darkglow'); o.m.add(gl);
+        const g = new THREE.Group(); g.name = 'darkfx'; o.m.add(g); const items = [];
+        const add = function (geo, mat, kind, i, n, spd, sz) { const m = new THREE.Mesh(geo, mat); m.userData.look = 0; g.add(m); items.push({ m: m, k: kind, i: i, n: n, sp: spd, sz: sz, ph: dkHash(o.t * 7 + i, n + 1) }); return m; };
+        sp.p.forEach(function (q) {
+          const kind = q[0], n = q[1], spd = q[2], sz = q[3];
+          for (let i = 0; i < n; i++) {
+            if (kind === 'wisps') add(i % 2 ? dkGeo.oct : dkGeo.tet, i % 2 ? dkMat(sp.ac, true, 0.75) : dkMat(sp.dk, false, 0.85), kind, i, n, spd, sz);
+            else if (kind === 'drip') add(dkGeo.tet, i % 2 ? dkMat(sp.ac, true, 0.8) : dkMat(sp.dk, false, 0.9), kind, i, n, spd, sz);
+            else if (kind === 'orbit') add(dkGeo.oct, i % 3 === 2 ? dkMat(sp.dk, false, 0.9) : dkMat(sp.ac, true, 0.9), kind, i, n, spd, sz);
+            else if (kind === 'ring' || kind === 'halo') add(dkGeo.tor, dkMat(sp.ac, true, 0.8), kind, i, n, spd, sz);
+            else if (kind === 'spikes') add(dkGeo.spike, i % 2 ? dkMat(sp.ac, true, 0.6) : dkMat(sp.dk, false, 0.9), kind, i, n, spd, sz);
+            else if (kind === 'flame') add(dkGeo.flame, i % 2 ? dkMat(sp.gl, true, 0.65) : dkMat(sp.dk, false, 0.9), kind, i, n, spd, sz);
+            else add(dkGeo.oct, dkMat(sp.ac, true, 1), kind, i, n, spd, sz);                      // sparks
+          }
+        });
+        o.fx = { g: g, items: items };
+      }
+      let dkT = 0;
+      function darkFxUpdate(dt) {                                                                // the moving parts: held in the world's up and down, whatever way the ore is turned
+        dkT += dt;
+        for (let a = 0; a < ores.length; a++) {
+          const o = ores[a], f = o.fx; if (!f) continue;
+          o.m.updateWorldMatrix(true, false); o.m.getWorldQuaternion(dkQ); f.g.quaternion.copy(dkQ).invert();
+          const r = oreR[o.t], t = dkT;
+          for (let j = 0; j < f.items.length; j++) {
+            const it = f.items[j], m = it.m, u = (t * it.sp * 0.5 + it.ph) % 1, k = it.k;
+            if (k === 'wisps') { const an = it.ph * 6.28 + u * 2.6, rd = r * (0.55 + 0.25 * Math.sin(u * 6)); m.position.set(Math.cos(an) * rd, r * (0.2 + u * 2.6), Math.sin(an) * rd); m.scale.setScalar(r * it.sz * 0.3 * Math.sin(Math.PI * u) + 0.001); m.rotation.set(u * 5, u * 7, 0); }
+            else if (k === 'drip') { const an = it.ph * 6.28; m.position.set(Math.cos(an) * r * 0.62, r * (1.5 - u * 2.7), Math.sin(an) * r * 0.62); const s = r * it.sz * 0.2 * Math.sin(Math.PI * u) + 0.001; m.scale.set(s * 0.6, s * 1.6, s * 0.6); m.rotation.set(0, u * 3, 0); }
+            else if (k === 'orbit') { const an = t * it.sp + it.ph * 6.28 + it.i * 6.28 / it.n, rd = r * (1.55 + 0.15 * Math.sin(t * 2 + it.ph * 9)); m.position.set(Math.cos(an) * rd, r * 0.3 * Math.sin(t * 1.7 + it.ph * 9), Math.sin(an) * rd); m.scale.setScalar(r * 0.17 * it.sz); m.rotation.set(t * 2, t * 3, 0); }
+            else if (k === 'ring') { m.position.set(0, 0, 0); m.scale.setScalar(r * (1.4 + 0.12 * it.i) * it.sz); m.rotation.set(0.9 + 0.8 * it.i, 0, t * it.sp * (it.i ? -1 : 1)); }
+            else if (k === 'halo') { m.position.set(0, r * (2.0 + 0.1 * Math.sin(t * 2)), 0); m.scale.setScalar(r * 0.95 * it.sz); m.rotation.set(Math.PI / 2, 0, t * it.sp * 2); }
+            else if (k === 'spikes') { const y = 1 - (it.i + 0.5) * 2 / it.n, rr = Math.sqrt(Math.max(0, 1 - y * y)), an = it.i * 2.399963; dkV.set(Math.cos(an) * rr, y, Math.sin(an) * rr); m.position.copy(dkV).multiplyScalar(r * 0.95); dkQ2.setFromUnitVectors(dkUp, dkV); m.quaternion.copy(dkQ2); m.scale.setScalar(r * 0.38 * it.sz * (1 + 0.12 * Math.sin(t * 3 + it.ph * 9))); }
+            else if (k === 'flame') { const an = it.i * 6.28 / it.n + 0.4; m.position.set(Math.cos(an) * r * 0.5, r * 1.0, Math.sin(an) * r * 0.5); const fl = 1 + 0.35 * Math.sin(t * 9 + it.ph * 20); m.scale.set(r * 0.3 * it.sz, r * 0.75 * it.sz * fl, r * 0.3 * it.sz); m.rotation.set(Math.sin(t * 3 + it.ph * 9) * 0.2, 0, Math.cos(t * 2.6 + it.ph * 9) * 0.2); }
+            else { const cy = t * it.sp + it.ph, kk = Math.floor(cy), ph = cy - kk; if (ph < 0.3) { m.visible = true; const hx = dkHash(kk + it.i * 3.1, it.ph * 50), hy = dkHash(kk * 1.7 + it.i, 5.3), hz = dkHash(kk + 9.1, it.i * 2.7 + it.ph * 30), a1 = hx * 6.28, rd = r * (0.9 + hy * 0.9); m.position.set(Math.cos(a1) * rd, (hz - 0.35) * r * 2.2, Math.sin(a1) * rd); m.scale.setScalar(r * 0.09 * it.sz * (1 - ph / 0.3) + 0.0005); m.rotation.set(a1, hx * 5, 0); } else m.visible = false; }
+          }
+        }
       }
       function dropOre(o) { const i = ores.indexOf(o); if (i >= 0) ores.splice(i, 1); if (o.m.parent) o.m.parent.remove(o.m); if (o.lab && o.lab.parent) o.lab.parent.remove(o.lab); }
 
@@ -16764,7 +16829,7 @@ window.PX_EARLY = (function () {
         const vd = voidHit, l = roll(vd);
         l.forEach(function (t) {
           const a = R() * 6.28, s = 0.5 + R() * 1.1, no = spawnOre(t, r.x + Math.cos(a) * 0.1, r.y + 0.28, r.z + Math.sin(a) * 0.1, Math.cos(a) * s, 2.4 + R() * 1.4, Math.sin(a) * s);
-          if (vd && R() < DARK_P) { markDark(no); popup(no.m.position.x, r.y + 0.55, no.m.position.z, 'DARKNESS!', '#b070ff'); }
+          if (vd && !ORES[t].protex && R() < DARK_P) { markDark(no); popup(no.m.position.x, r.y + 0.55, no.m.position.z, 'DARKNESS!', '#b070ff'); }
           if (ORES[t].protex) { const q = ores[ores.length - 1]; if (q && q.t === t) cutStart(r, q); }
           if (ORES[t].god) { popup(r.x, r.y + 0.75, r.z, 'GODLY ORE!!!', '#ffd34a', true); emit(r.x, r.y + 0.3, r.z, 30, 4.2); sound(1); setTimeout(function () { sound(1); }, 220); setTimeout(function () { sound(0.8); }, 480); }          // (the one in 950,000: a big gold sign, a burst of sparks and a few thuds)
         });
@@ -16873,7 +16938,7 @@ window.PX_EARLY = (function () {
       return {
         itemFix: function (x, y, z, r) { return itemFix(x, y, z, r) ? [FX.x, FX.y, FX.z] : null; }, ownBoxes: own,      // (for the tests: where a thing at that place is pushed to, and the solid boxes)
         term: term, TLB: TLB, TERM: { W: TERM_W, H: TERM_H, x: TERM_X, y: TERM_Y, z: TERM_Z },
-        markDark: markDark, unitWorth: unitWorth, oreLabelX: oreLabelX, storeOre: storeOre, pourOne: pourOne, shredFeed: shredFeed, DARK_P: DARK_P, DARK_X: DARK_X, makePick: makePick, makeBag: makeBag, matG: matG, matH: matH, animItems: animItems, voidFx: voidFx, vfx: vfx, BAGS: BAGS, bags: bagsW, bagRack: bagRack, BAG_Z: BAG_Z, bagN: bagN, bagV: bagV, worn: function () { const w = wornBag(); return w ? w.tier : -1; }, backPoint: function (out) { return backPoint(out || new V3()); },
+        markDark: markDark, darkFxUpdate: darkFxUpdate, DFX: DFX, unitWorth: unitWorth, oreLabelX: oreLabelX, storeOre: storeOre, pourOne: pourOne, shredFeed: shredFeed, DARK_P: DARK_P, DARK_X: DARK_X, makePick: makePick, makeBag: makeBag, matG: matG, matH: matH, animItems: animItems, voidFx: voidFx, vfx: vfx, BAGS: BAGS, bags: bagsW, bagRack: bagRack, BAG_Z: BAG_Z, bagN: bagN, bagV: bagV, worn: function () { const w = wornBag(); return w ? w.tier : -1; }, backPoint: function (out) { return backPoint(out || new V3()); },
         saved: function () { return JSON.parse(JSON.stringify(save)); }, mouth: function (slot) { const c = held[slot], h = handOf(slot); return c && c.kind === 'bag' && h ? mouthOf(c.it, h, new V3()) : null; },
         giveBag: function (slot, tier) { if (held[slot]) letGo(slot); if (!save.bags[tier]) save.bags[tier] = { o: ORES.map(function () { return 0; }), d: ORES.map(function () { return 0; }) }; hudDirty = true; persist(); const it = bagItem(tier, false); look(it.g, false); return take(slot, 'bag', it); },
         fillBag: function (tier, t, n) { if (!save.bags[tier]) save.bags[tier] = { o: ORES.map(function () { return 0; }), d: ORES.map(function () { return 0; }) }; const b = save.bags[tier]; n = Math.min(n, BAGS[tier].cap - bagN(tier)); b.o[t] += n; hudDirty = true; persist(); return n; },
@@ -16916,7 +16981,7 @@ window.PX_EARLY = (function () {
         hud: hudM, popOres: popOres, roll: roll, newRock: newRock, hit: hitRock, tipOf: function (slot) { return tipP[slot][2]; }, dropRock: dropRock, relocate: function () { relocT = 0; },
         update: function (t, dt) {
           if (!inside) return;
-          clock += dt; if (hudDirty) hudDraw(); shUpdate(dt); cutUpdate(dt); voidFxUpdate(dt); animItems(clock);
+          clock += dt; if (hudDirty) hudDraw(); shUpdate(dt); cutUpdate(dt); voidFxUpdate(dt); animItems(clock); darkFxUpdate(dt);
           // rocks that were mined come back 10 to 20 s later, near where you are
           if (pend.length) for (let i = pend.length - 1; i >= 0; i--) if (pend[i] <= clock && rocks.length < ROCKS) {
             const s = rockSpot(rig.position.x, rig.position.z, 14, 70) || rockSpot(PAD.x, PAD.z, 18, 90); if (s) { shRockPut(newRock(s.x, s.z)); pend.splice(i, 1); } else pend[i] = clock + 3;

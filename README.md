@@ -1698,3 +1698,9 @@ Each ore used to be a plain chunk, gem or ring in its own colour. Now each one i
 - **Cash has cents now** (the 7% makes $3.21): kept to the cent, shown with cents only when there are some. Old whole-dollar saves load unchanged. Bags, the chest and loose ores remember which ores are dark (`d`, never more than the count of that kind). Old 3-slot saves load into 4 slots.
 - The tool wall is wider (about 6 m on the flat part of the south wall): four pickaxes and four bags, nothing overlapping; the terminal rows are 46 px so four fit.
 - Test: `pw_v265` (59 checks: tables, models and their animations, the wall, terminal rows and buying, taking both off the wall, one-hit breaks, the implosion effect, the 150 capacity, the 7% never stacking, darkness odds (about 1 in 10, only from the Void), luck x0.8 / x1.2 measured, selling prices to the cent, old saves). The older tests were updated from 3 to 4 items.
+
+## (v266) A Darkness look for each of the 16 ores
+
+- A Darkness ore (10% of the ores of a rock the Void pickaxe breaks) now looks different for every ore, not one shared skin: a dark skin in the ore's own shape tinted to the ore, a glow in its colour, and its own mix of moving parts that stay upright in the world however the ore is turned: rising dust and wisps, falling drips, orbiting shards or stars, turning rings, a halo (Gold, Godly), flames (Ruby), crystal spikes (Diamond, Monster Fossil), crackling sparks (Coal, Copper, Gold, Diamond, Radioactive, Godly). Table `DFX` (one line per ore).
+- The PROTEX Ore (the ticket) can not get the mutation.
+- Test: `pw_v265` now has 63 checks (16 looks exist and move, they differ from ore to ore, the ticket has none).
