@@ -7394,7 +7394,7 @@ window.PX_EARLY = (function () {
         x.chain.position.copy(w); x.chain.position.y -= r * 1.35; x.chain.scale.setScalar(K); x.chain.rotation.set(Math.cos(tn + w.x * 4) * 0.12, 0, Math.sin(tn + w.z * 4) * 0.16);
       } else {
         placeLimb(u.cuff, spB.copy(w).addScaledVector(spA, -0.1), spC.copy(w).addScaledVector(spA, 0.012), r * 1.32);
-        if (u.bx) { u.bx.pad.position.copy(a); u.bx.pad.scale.copy(u.shoulder.scale).multiplyScalar(1.05); u.bx.knob.position.copy(e); u.bx.knob.scale.copy(u.elbow.scale).multiplyScalar(1.06); }
+        if (u.stkX) { u.stkX.pad.position.copy(a); u.stkX.pad.scale.copy(u.shoulder.scale).multiplyScalar(1.05); u.stkX.knob.position.copy(e); u.stkX.knob.scale.copy(u.elbow.scale).multiplyScalar(1.06); }
       }
       // the spike points the way the paw does (the controller's forward, -z), so it points forward when the controller is held normally; with no paw given it carries on from the forearm
       // (it follows where the controller points and is always its full length)
@@ -8356,8 +8356,8 @@ window.PX_EARLY = (function () {
       return SD;
     }
     function stExtras(u, arm, on) {
-      if (!u.bx) { if (!on) return; const D = stDeco(); u.bx = { pad: new THREE.Mesh(D.pad, D.m), knob: new THREE.Mesh(D.knob, D.m) }; arm.add(u.bx.pad); arm.add(u.bx.knob); }
-      u.bx.pad.visible = u.bx.knob.visible = !!on;
+      if (!u.stkX) { if (!on) return; const D = stDeco(); u.stkX = { pad: new THREE.Mesh(D.pad, D.m), knob: new THREE.Mesh(D.knob, D.m) }; arm.add(u.stkX.pad); arm.add(u.stkX.knob); }
+      u.stkX.pad.visible = u.stkX.knob.visible = !!on;
     }
     function kHead(g) {
       const K = krKit(), N = krSculpt();

@@ -1920,3 +1920,7 @@ A sharper floor (slabs with bevels and anchor bolts, cracks, stains, drag marks,
 
 ## v295
 - The stalker bar is detailed: clawed iron frame, an eye that opens as it fills, a notch per second, drips, and it throbs when marked.
+
+## v296
+
+- Fixed the crash when transforming into the stalker: the new shoulder and elbow parts were stored under a name the arm already used (`userData.bx`), renamed to `stkX`.
