@@ -641,7 +641,7 @@ function roundCap(r) { return ROUND_CAP[r.mode] - (genMode(r) ? 60000 * genCount
 function makeVote(env) {
   const S = env.scale || 1;
   const T_MAP = 12000 * S, T_MODE = 8000 * S, T_IDLE = 40000 * S, T_READY = 0;     // 12 s to vote for a map, 8 s for a mode, then the round starts at once
-  const MAPS = ['forest', 'park'], MODES = ['kill', 'mon', 'ai'];
+  const MAPS = ['forest', 'station', 'park'], MODES = ['kill', 'mon', 'ai'];
   const st = { ph: 'map', t0: 0, dur: 0, votes: {}, q: [], all: [], mapWin: null, modeWin: null, readyAt: 0, idleAt: 0, round: null, seq: 0, lastMon: 0 };
   let lastSig = '';
   function reset() { st.ph = 'map'; st.t0 = 0; st.dur = 0; st.votes = {}; st.mapWin = null; st.modeWin = null; st.readyAt = 0; st.idleAt = 0; st.round = null; }
@@ -861,7 +861,8 @@ function validState(a, prev, dt) {
   for (const h of [7, 14]) {                                   // hands stay within arm's reach of the head
     const dx = s[h] - s[0], dy = s[h + 1] - s[1], dz = s[h + 2] - s[2];
     const d = Math.hypot(dx, dy, dz);
-    if (d > MAX_REACH) { const k = MAX_REACH / d; s[h] = s[0] + dx * k; s[h + 1] = s[1] + dy * k; s[h + 2] = s[2] + dz * k; }
+    const far = (s[29] & 335544320) === 335544320 ? MAX_REACH * 1.6 : MAX_REACH;       // (v313: the Misplaced's arms are 45% longer)
+    if (d > far) { const k = far / d; s[h] = s[0] + dx * k; s[h + 1] = s[1] + dy * k; s[h + 2] = s[2] + dz * k; }
   }
   return s;
 }
@@ -891,7 +892,7 @@ function handle(conn, text) {
     }
     case 'mim': {                                              // (v312) the Misplaced is a thing now (k: which, p: [x, y, z, turn]), or has come out of it (k: -1): only from a live monster of that kind, near where it stands; told to the others
       if (!p || !p.room || !p.state || !((p.state[29] | 0) & 32) && m.k !== -1) return;
-      const k = m.k; if (!Number.isInteger(k) || k < -1 || k > 7) return;
+      const k = m.k; if (!Number.isInteger(k) || k < -1 || k > 40) return;
       const nw = Date.now(); if (k >= 0 && p.mimAt && nw - p.mimAt < 300) return;
       if (k < 0) { if (!p.mim) return; p.mim = 0; broadcast(p.room, { t: 'mim', id: p.id, k: -1 }, p.id); return; }
       const q = m.p; if (((p.state[29] | 0) & 335544320) !== 335544320 || ((p.state[29] | 0) & 128)) return;
