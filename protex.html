@@ -616,6 +616,7 @@ window.PX_EARLY = (function () {
       isSpider: function () { return cur === 'spider'; },
       isSen: function () { return cur === 'sen'; },
       isCrusher: function () { return cur === 'crusher'; },
+      warmEach: function (fn) { const was = cur; LIST.forEach(function (m) { cur = m.id; try { fn(m.id); } catch (e) { console.error('warm ' + m.id, e); } }); cur = was; },   // (at load: every monster is made once)
       crusherCode: function () { return cur === 'crusher' ? 268435456 : 0; },          // bit 28 of the pose flags
       crusherOf: function (flags) { return (flags & 268435456) !== 0; },
       rect: function (n, i) {                                                                       // where row i of n goes on the inventory screen (512 x 305): up to five in one column, six in two columns of three
@@ -12047,6 +12048,14 @@ window.PX_EARLY = (function () {
       if (bloodOn) for (let i = 0; i < 38; i++) { const x = p.x + (R() - 0.5) * 3.2 + d.x / dl * R(), z = p.z + (R() - 0.5) * 3.2 + d.z / dl * R(), f = floorBelow(x, p.y, z); if (f !== null) splat(x, f, z, 0, 1, 0, 0.14 + R() * 0.42); }
       return n;
     }
+    // at load: the pieces are made once for each kind of survivor, so the first hit does not stop the game to make them
+    function warmGib() {
+      const G = new THREE.Group();
+      ['fox', 'cat', 'bear'].forEach(function (sp) { const M = modelParts(sp, Survivors.cssFor(sp)); ['head', 'arm', 'top', 'bottom'].forEach(function (k) { G.add(modelPiece(k, M, 0).g); }); });
+      const fm = new THREE.MeshLambertMaterial({ color: 0xc96a25 });
+      ['rib', 'spine', 'gut', 'organ', 'hunk', 'eye', 'bit', 'half'].forEach(function (k) { G.add(gibPiece(k, fm).g); });
+      return G;
+    }
     function gibStep(dt) {
       for (let i = gibs.length - 1; i >= 0; i--) {
         const c = gibs[i];
@@ -12085,7 +12094,7 @@ window.PX_EARLY = (function () {
     function gibClear() { gibs.forEach(function (c) { root.remove(c.g); }); gibs.length = 0; }
 
     return {
-      gib: gib, gibCount: function () { return gibs.length; },
+      gib: gib, warmGib: warmGib, gibCount: function () { return gibs.length; },
       setBlood: setBlood, blood: function () { return bloodOn; },
       wipe: function (on) { wipeKey = !!on; }, root: root, rip: rip, spray: spray, chunks: chunks, splat: splat, pool: pool, floorBelow: floorBelow, screen: screen,
       stumpFor: makeStump, stains: makeStains, bruises: makeBruises, setBruises: setBruises, piece: function (kind, fur, css) { return kind === 3 ? makeHead(fur, css) : makeArm(fur); },
@@ -15054,6 +15063,7 @@ window.PX_EARLY = (function () {
         frame(t, rig.position.x + headL.x, rig.position.z + headL.z);
       },
       reset: function () { if (inP || peeking) restoreLook(); inP = false; tp = false; peeking = false; root.visible = false; listOut(); },
+      warm: function () { build(); },
       ownSolids: own, info: function () { return { built: built, solids: own.length, lamps: LAMPS.length, meshes: root.children.length }; }
     };
   })();
@@ -20348,6 +20358,12 @@ window.PX_EARLY = (function () {
         gift: function (g) {                                                                    // v237: a gift of cash from the server (only the verified Tobxz gets one): added once per device
           if (g && g.god === true && typeof g.id === 'string' && g.id.length <= 39 && save.gifts.indexOf(g.id) < 0) {          // (v279: the God Pickaxe for the verified Tobxz: made if he has not got it, put back in the chest if it is missing; once per device)
             save.gifts.push(g.id); if (save.gifts.length > 20) save.gifts.shift(); if (!save.god) godUnlock(); else godRepair(); hudDirty = true; persist(); giftNote = 'GOD PICKAXE GIFT: IT IS IN YOUR CHEST'; if (inside) { popup(rig.position.x, 1.9, rig.position.z - 0.8, giftNote, '#7dff9a', true); giftNote = ''; sound(0.6); }
+            return true;
+          }
+          if (g && typeof g.id === 'string' && g.id.length <= 39 && (g.pick === 2 || g.bag === 3) && save.gifts.indexOf(g.id) < 0) {          // a gift of a thing: it waits on the wall of the Mines, paid for, like a bought one
+            save.gifts.push(g.id); if (save.gifts.length > 20) save.gifts.shift();
+            if (g.pick === 2) save.picks[2] = true; else if (!save.bags[3]) save.bagTix[3] = true;
+            hudDirty = true; persist(); giftNote = (g.pick === 2 ? 'VOID PICKAXE' : 'SUN BAG') + ' GIFT: TAKE IT FROM THE WALL'; if (inside) popup(rig.position.x, 1.9, rig.position.z - 0.6, giftNote, '#ffd86a', true);
             return true;
           }
           if (!g || typeof g.id !== 'string' || g.id.length > 39 || !Number.isInteger(g.cash) || g.cash < 1 || g.cash > 10000000 || save.gifts.indexOf(g.id) >= 0) return false;
@@ -27623,6 +27639,28 @@ function makeVote(env) {
     if (!list) return;
     (function walk(o) { let lit = false; o.traverse(function (q) { if (q.isLight) lit = true; }); if (!lit) list.push(o); else o.children.forEach(walk); })(g);
   });
+  // NOTHING IS MADE IN THE MIDDLE OF PLAY that can be made now: every monster's body, head and arms, the pieces of a mace hit, and the park. Each is also drawn once, into a picture nobody sees, which
+  // puts its shapes and textures on the graphics card (compiling alone does not). Without this the first change into each monster stopped the game for a second or more.
+  let warmG = null;
+  try {
+    const rt = new THREE.WebGLRenderTarget(8, 8), was = Mon.mon, roots = [bodyG, headG].concat(hands.map(function (h) { return h.mesh; }), hands.map(function (h) { return h.arm; }));
+    const drawAll = function (list) {
+      const undo = [], xr = renderer.xr.enabled, old = renderer.getRenderTarget();
+      list.forEach(function (g) { let top = g; while (top.parent && top.parent !== scene) top = top.parent; const loose = !top.parent; if (loose) { scene.add(top); undo.push(function () { scene.remove(top); }); }
+        for (let a = g; a && a !== scene; a = a.parent) if (!a.visible) { a.visible = true; (function (o) { undo.push(function () { o.visible = false; }); })(a); }
+        g.traverseVisible(function (o) { if (o.frustumCulled) { o.frustumCulled = false; undo.push(function () { o.frustumCulled = true; }); } }); });
+      camera.layers.enable(HEAD_LAYER); renderer.xr.enabled = false; renderer.setRenderTarget(rt); renderer.render(scene, camera); renderer.setRenderTarget(old); renderer.xr.enabled = xr; camera.layers.disable(HEAD_LAYER);
+      undo.reverse().forEach(function (f) { f(); });
+    };
+    const fog0 = scene.fog; scene.fog = fog;                 // (as it is in play: a shader made without the fog would be made again)
+    Monsters.warmEach(function () { Mon.mon = true; applyLocalForm(); noShadow(bodyG); drawAll(roots); Mon.mon = false; applyLocalForm(); });
+    noShadow(bodyG);
+    Mon.mon = was; applyLocalForm();
+    warmG = Gore.warmGib(); drawAll([warmG]);
+    Gore.gib({ x: 0, y: 0.6, z: -1 }, { x: 0, y: 0, z: -1 }, '#d9672a', 'fox'); drawAll([Gore.root]); Gore.clear();        // (and the blood: splats, chunks and drops have shaders of their own)
+    Park.warm();
+    scene.fog = fog0; rt.dispose();
+  } catch (e) { console.error('warm', e); }
   // test hook: only with ?debug in the address
   try { if (/[?&]debug\b/.test(location.search)) window.__protex = { FoxLook: FoxLook, Pets: Pets, updateArm: updateArm, bodyG: bodyG, bRight: bRight, bFwd: bFwd, Mon: Mon, solids: solids, MP: MP, Prefs: Prefs, Carry: Carry, Ambience: Ambience, wake: wake, Surf: Surf, Facility: Facility, Mines: Mines, stepVR: stepVR, vel: vel, Wrist: typeof Wrist !== 'undefined' ? Wrist : null, Perm: Perm, setAb: function (a, b) { abilityT = a; abilityCool = b; }, Survivors: Survivors, Monsters: Monsters, SenLook: SenLook, SenDark: SenDark, SenFly: SenFly, SenSlots: SenSlots, SenErase: SenErase, SenSight: SenSight, DarkSound: DarkSound, VoiceLine: VoiceLine, Stalker: Stalker, Phantom: Phantom, MedkitBling: MedkitBling, StillPing: StillPing, Hunter: Hunter, Cosmetics: Cosmetics, CaneBling: CaneBling, Hall: Hall, HatBling: HatBling, Quests: Quests, Possess: Possess, Escape: Escape, Hold: Hold, AiMon: AiMon, hands: hands, stats: function () { return { flash: shyFlash, glow: abilityGlow, spd: spdM(), thr: thrM(), pun: punM(), arm: armM(), reach: reach, rageT: rageT, rageCool: rageCool, dur: rageDur(), speed: curSpeed(), grav: gravM(), rm: rageM(), cool: rageCoolT() }; }, ShySeen: ShySeen, ShyWind: ShyWind, Ambience: Ambience, ShyLook: ShyLook, shyHeadG: shyHeadG, shyBodyG: shyBodyG, SpiderLook: SpiderLook, NeckTilt: NeckTilt, spdHeadG: spdHeadG, spdBodyG: spdBodyG, applyLocalForm: applyLocalForm, abilityTick: abilityTick, Hunter: Hunter, Wendigo: Wendigo, wdgHeadG: wdgHeadG, wdgBodyG: wdgBodyG, LOBBYSIDE: LOBBYSIDE, SHOPSIDE: SHOPSIDE, Shadows: Shadows, SHU: SHU, HALLV: HALLV, HALLDOOR: HALLDOOR, makeVote: makeVote, Limp: Limp, Rage: { t: function () { return rageT; }, cool: function () { return rageCool; }, m: rageM, set: function (a, b) { rageT = a; rageCool = b; } }, renderer: renderer, FoxLook: FoxLook, MP: MP, hands: hands, rig: rig, bodyG: bodyG, camera: camera, scene: scene, THREE: THREE, headL: headL, Desk: Desk, DeskMode: DeskMode, Mon: Mon, Elevator: Elevator, ElevatorB: ElevatorB, Backrooms: Backrooms, overlay: abilityOverlay, Grab: Grab, Bots: Bots, Hold: Hold, Rag: Rag, Punch: Punch, Prefs: Prefs, Grade: Grade, fog: fog, Ambience: Ambience, Steps: Steps, Gore: Gore, Rip: Rip, Carry: Carry, Headlight: Headlight, Lamp: Lamp, synth: { thud: synthThud, thump: synthThump, shriek: synthShriek, gore: synthGore, scream: synthScream, glass: synthGlass }, VRMenu: VRMenu, Admin: Admin, FishBowl: FishBowl, ModTitle: ModTitle, OwnerTitle: OwnerTitle, MonVoice: MonVoice, pushOut: pushOut, Forest: Forest, headG: headG, Settings: Settings, LIFT: LIFT, BR_Y: BR_Y, BR_OX: BR_OX, Poolrooms: Poolrooms, goBR: function () { const E = Elevator; E.at = 'br'; E.dest = 'br'; E.state = 'idle'; E.ox = BR_OX; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'br' ? 1 : 0; rig.position.set(LIFT.back + 1.4 + BR_OX, 0, LIFT.z); vel.set(0, 0, 0); Backrooms.enter(); }, leaveBR: function () { const E = Elevator; Backrooms.leave(); E.at = 'lobby'; E.dest = 'lobby'; E.state = 'idle'; E.ox = 0; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'lobby' ? 1 : 0; rig.position.set(LIFT.back + 1.4, 0, LIFT.z); vel.set(0, 0, 0); }, solids: solids, ab: function () { return [abilityT, abilityCool]; } }; } catch (e) { /* ignore */ }
   renderer.setAnimationLoop(function (now) {

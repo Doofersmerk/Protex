@@ -1951,3 +1951,7 @@ A sharper floor (slabs with bevels and anchor bolts, cracks, stains, drag marks,
 - A gravel path under lamp posts, a huge old tree, golden leaves, benches, iron railings, lit brick houses beyond them (backdrop only, the railing is the edge), and a light rain with its sound.
 - All its lighting is worked out once when it is first opened, so there are no real-time lamps to slow the headset.
 - Needs the server update in this version (the vote lists both maps).
+
+## v302: no more freeze on transforming
+- Every monster, the mace-hit pieces, the blood and the park are now made and sent to the graphics card on the loading screen, so changing form or the first kill no longer stops the game. Loading takes a little longer.
+- Gift for Textr: the Void pickaxe and the Sun bag (taken from the wall in the Mines).
