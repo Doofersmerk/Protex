@@ -1889,3 +1889,9 @@ A sharper floor (slabs with bevels and anchor bolts, cracks, stains, drag marks,
 - Some ice cave icicles drip.
 - Small details in the lobby (conduits, junction boxes, vents, extinguishers, pillar collars, scraps), shop (conduits, boxes) and forest (mushrooms, some glowing).
 - Krampus: chains, bells, gold braid, a basket on his back, more face detail; his jaw, teeth and tongue no longer clip.
+
+## v288 — Krampus rebuilt
+- New sculpted head (muzzle, fangs, long tongue), great curled ram's horns through a ripped Santa hat, fur mantle with bone spikes, torn coat, chains, bells and a tail; darker navy.
+- Blood on his mouth, horns, chest, coat and tail.
+- Detailed wicker basket (woven, braided rim) with bones, a horned skull, candy canes, a doll, a gingerbread man and a present.
+- The neck reaches up into the head.

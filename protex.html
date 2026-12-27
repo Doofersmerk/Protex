@@ -7025,7 +7025,7 @@ window.PX_EARLY = (function () {
      a cord belt, black fuzz on the shoulders, a thin black waist and ragged black shorts (no legs); long thin arms wound with cord, black at the elbow and the wrist.
      The left hand is a human hand; the right arm carries on past the wrist as a long black spike (as long as the arm). */
   const Stalker = (function () {
-    const SKIN = 0xc27d6b, KFUR = 0x121c52, HS = 0.72, ND = 0.28, SF = 0.6, KSF = 0.88, KHS = 0.88;                       // HS: the head is smaller than a fox's; ND: how far the body hangs below the head (the neck); SF: the arms are thinner
+    const SKIN = 0xc27d6b, KFUR = 0x0c1238, HS = 0.72, ND = 0.28, SF = 0.6, KSF = 0.88, KHS = 0.88;                       // HS: the head is smaller than a fox's; ND: how far the body hangs below the head (the neck); SF: the arms are thinner
     const dark = new THREE.MeshLambertMaterial({ color: 0x0b0908, emissive: 0x050404 });
     const spikeM = new THREE.MeshLambertMaterial({ color: 0x141416, emissive: 0x0b0b0e });
     let KIT = null;
@@ -7469,7 +7469,7 @@ window.PX_EARLY = (function () {
         c.fillStyle = 'rgba(0,0,0,0.14)'; c.fillRect(0, 0, 7, h);
       });
       const SPH = new THREE.SphereGeometry(1, 16, 12);
-      const furC = ramp(0x060b28, 0x101a50, 0x2a3f86), darkC = ramp(0x050920, 0x0d1642);
+      const furC = ramp(0x03071b, 0x0a1136, 0x1b295b), darkC = ramp(0x030515, 0x080e2c);
       const whiteC = ramp(0xdad4c6, 0xf6f2ea), whiteT = ramp(0xcfc9bb, 0xfffdf8);
       // ---- the horns (both, one geometry): ribbed, dark at the root and pale bone at the tip
       const hornP = strands(), hornC = ramp(0x2a1e16, 0x7a6650, 0xf2e8cc);
@@ -7497,7 +7497,7 @@ window.PX_EARLY = (function () {
         let x = s * (0.02 + r1() * 0.052), y = y0, z = 0.06 + r1() * 0.04, dx = s * 0.25, dy = -0.85, dz = 0.35 + r1() * 0.3;
         const len = 0.17 + r1() * 0.2, sh = r1() * 0.4;
         for (let i = 0; i <= 10; i++) { pts.push({ x: x, y: y, z: z }); x += dx * len / 10; y += dy * len / 10; z += dz * len / 10; dx += (r1() - 0.5) * 0.5 - s * 0.04; dz += (r1() - 0.5) * 0.3 - 0.02; const l = Math.hypot(dx, dy, dz) || 1; dx /= l; dy /= l; dz /= l; }
-        strand(hs, pts, 5, function (t) { return 0.0105 * (1 - t * 0.85) * (t > 0.97 ? 0.3 : 1); }, (function (q) { return function (t) { return q(t * 0.6 + sh * 0.4); }; })(ramp(0x050a24, 0x0e184a, 0x26397e)));
+        strand(hs, pts, 5, function (t) { return 0.0105 * (1 - t * 0.85) * (t > 0.97 ? 0.3 : 1); }, (function (q) { return function (t) { return q(t * 0.6 + sh * 0.4); }; })(ramp(0x030618, 0x090f32, 0x192555)));
       }
       hl.push(strandGeo(hs));
       // ---- the body: the tail (navy), and the white fur of the coat: a ragged hem and a collar
@@ -7589,16 +7589,16 @@ window.PX_EARLY = (function () {
       [0.082, 0.098].forEach(function (y, i) { add(face, new THREE.TorusGeometry(0.02 - i * 0.006, 0.0022, 4, 10, Math.PI), IR2, 0, y - 0.02, -0.036 + i * 0.012, 0, 0, 0, 1, 0.6, 1); });   // forehead furrows
       KR = {
         gearM: mL({ vertexColors: true, emissive: 0x1c1712, side: THREE.DoubleSide }), gearG: merge(gear), faceG: merge(face),
-        glow: new THREE.MeshBasicMaterial({ color: 0xff8a10, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false }),
+        glow: new THREE.MeshBasicMaterial({ color: 0xff8a10, transparent: true, opacity: 0.11, blending: THREE.AdditiveBlending, depthWrite: false }),
         face: mT(faceT, 0.34), coat: mT(coatT, 0.42), arm: mT(armT, 0.46),
-        fur: mL({ color: 0x121c52, emissive: 0x070c2a }),                         // navy blue fur (the snout, the ears, the neck)
-        vc: mL({ vertexColors: true, emissive: 0x0a1138, side: THREE.DoubleSide }),   // the navy fur that is made of many pieces
+        fur: mL({ color: 0x0b1237, emissive: 0x04071c }),                         // navy blue fur (the snout, the ears, the neck)
+        vc: mL({ vertexColors: true, emissive: 0x060b26, side: THREE.DoubleSide }),   // the navy fur that is made of many pieces
         vcw: mL({ vertexColors: true, emissive: 0x7c786f, side: THREE.DoubleSide }),  // white fur
         red: mL({ color: 0xc41e2b, emissive: 0x4a0c12, side: THREE.DoubleSide }), white: mL({ color: 0xf3efe6, emissive: 0x77736a }),
         black: mL({ color: 0x1a1a1c, emissive: 0x0e0e10 }), gold: mL({ color: 0xd4a62a, emissive: 0x5e4510 }),
         iron: mL({ color: 0x858b96, emissive: 0x383c43 }),
         mouth: mL({ color: 0x5c0b10, emissive: 0x2c0508 }), tongue: mL({ color: 0xc81d33, emissive: 0x640d1a }), bone: mL({ color: 0xece3c8, emissive: 0x5e5944 }),
-        nose: mL({ color: 0x05071a, emissive: 0x04060f }), rope: mL({ color: 0xa88e62, emissive: 0x4a3c24 }),
+        nose: mL({ color: 0x030411, emissive: 0x04060f }), rope: mL({ color: 0xa88e62, emissive: 0x4a3c24 }),
         eye: new THREE.MeshBasicMaterial({ color: 0xffa51a }), pupil: new THREE.MeshBasicMaterial({ color: 0x070000 }),
         sph: SPH, hornG: strandGeo(hornP), headFur: merge(hl), tailFur: merge(bl), whiteG: merge(wh), twigG: strandGeo(ts), wristG: merge(wl), spikeG: spikeG, ruffG: merge(rl),
         spikeM: mL({ vertexColors: true, emissive: 0x34281e, side: THREE.DoubleSide }),      // horns and twigs (colours of their own)
@@ -7607,55 +7607,370 @@ window.PX_EARLY = (function () {
       return KR;
     }
     function kel(g, mat, sx, sy, sz, x, y, z) { const m = new THREE.Mesh(krKit().sph, mat); m.scale.set(sx, sy, sz); m.position.set(x, y, z); g.add(m); return m; }
-    function kHead(g) {
-      const K = krKit();
-      g.scale.setScalar(KHS);
-      const sk = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 24), K.face); sk.scale.set(0.066, 0.108, 0.072); sk.position.set(0, 0, 0.03); g.add(sk);
-      kel(g, K.fur, 0.034, 0.036, 0.052, 0, -0.044, -0.05);                          // the snout
-      kel(g, K.nose, 0.0185, 0.0125, 0.0125, 0, -0.028, -0.099);                      // the wet dark nose
-      kel(g, K.mouth, 0.028, 0.009, 0.046, 0, -0.077, -0.05);                        // the inside of the mouth
-      const jaw = new THREE.Group(); jaw.position.set(0, -0.076, -0.012); jaw.rotation.x = -0.45; g.add(jaw);   // the lower jaw hangs open
-      kel(jaw, K.fur, 0.026, 0.013, 0.046, 0, -0.008, -0.04);
-      const cone = function (par, mat, r, len, x, y, z, flip) { const m = new THREE.Mesh(new THREE.ConeGeometry(r, len, 6), mat); m.position.set(x, y + (flip ? -len / 2 : len / 2), z); if (flip) m.rotation.x = Math.PI; par.add(m); return m; };
-      for (let i = -3; i <= 3; i++) {
-        const a = i * 0.36, big = Math.abs(i) === 2;
-        cone(g, K.bone, big ? 0.0054 : 0.0034, big ? 0.021 : 0.01, 0.021 * Math.sin(a), -0.07, -0.05 - 0.034 * Math.cos(a), true);         // the upper teeth, two long fangs among them
-        if (Math.abs(i) > 1) cone(jaw, K.bone, big ? 0.0048 : 0.003, big ? 0.024 : 0.01, 0.022 * Math.sin(a), -0.001, -0.04 - 0.034 * Math.cos(a), false);   // the lower ones point up
+    /* ---- (v288) Krampus, sculpted: a head, muzzle, jaw, ram's horns, mane, and a hunched body in a torn Santa coat. Built once, welded into a few meshes (few draw calls), shared by every one on the screen. ---- */
+    let KN = null;
+    function smooth(a, b, x) { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
+    function surf(nu, nv, fn, wrap) {                                              // a skin over fn(u, v) -> [x, y, z, colour]; wrap: u closes on itself
+      const pos = [], col = [], idx = [], W = wrap ? nu : nu + 1;
+      for (let j = 0; j <= nv; j++) for (let i = 0; i < W; i++) { const q = fn(i / nu, j / nv), k = q[3]; pos.push(q[0], q[1], q[2]); col.push(k.r, k.g, k.b); }
+      for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
+        const a = j * W + i, b = j * W + (i + 1) % W, c = a + W, d = b + W; idx.push(a, c, b, b, c, d);
       }
-      const tg = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([v3([0, -0.078, -0.045]), v3([0, -0.09, -0.072]), v3([0, -0.101, -0.091]), v3([0, -0.117, -0.106]), v3([0, -0.142, -0.109]), v3([0, -0.165, -0.103]), v3([0.004, -0.186, -0.096])]), 20, 0.0085, 8, false);
-      g.add(new THREE.Mesh(tg, K.tongue));                                           // the long red tongue hanging out
-      kel(g, K.tongue, 0.0085, 0.0085, 0.0085, 0.004, -0.186, -0.096);
-      [-1, 1].forEach(function (s) {
-        const ey = kel(g, K.eye, 0.0175, 0.0098, 0.0075, s * 0.027, 0.034, -0.0318); ey.rotation.z = s * 0.38;      // the glowing amber eyes, slanted
-        const pu = kel(g, K.pupil, 0.0092, 0.0027, 0.002, s * 0.027, 0.034, -0.0375); pu.rotation.z = s * 0.38;      // with a flat goat's pupil
-        const br = kel(g, K.fur, 0.028, 0.0085, 0.016, s * 0.031, 0.056, -0.026); br.rotation.z = s * 0.42;           // the heavy brow
-        const ea = new THREE.Mesh(new THREE.ConeGeometry(0.024, 0.085, 10), K.fur); ea.scale.z = 0.3;                   // the pointed ears
-        ea.position.set(s * 0.095, 0.036, 0.04); ea.rotation.set(0.3, 0, -s * 1.2); g.add(ea);
-        const ei = new THREE.Mesh(new THREE.ConeGeometry(0.014, 0.06, 8), K.mouth); ei.scale.z = 0.3;
-        ei.position.set(s * 0.09, 0.034, 0.034); ei.rotation.set(0.3, 0, -s * 1.2); g.add(ei);
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
+      return g;
+    }
+    function along(T, y) {                                                         // a smooth value of each column of a table whose first column only goes down (or up)
+      const n = T.length, up = T[n - 1][0] > T[0][0]; let i = 0;
+      while (i < n - 2 && (up ? y > T[i + 1][0] : y < T[i + 1][0])) i++;
+      const a = T[Math.max(0, i - 1)], b = T[i], c = T[i + 1], d = T[Math.min(n - 1, i + 2)], t = Math.max(0, Math.min(1, (y - b[0]) / (c[0] - b[0]))), o = [y];
+      for (let k = 1; k < b.length; k++) { const m1 = (c[k] - a[k]) / 2, m2 = (d[k] - b[k]) / 2, t2 = t * t, t3 = t2 * t; o[k] = (2 * t3 - 3 * t2 + 1) * b[k] + (t3 - 2 * t2 + t) * m1 + (-2 * t3 + 3 * t2) * c[k] + (t3 - t2) * m2; }
+      return o;
+    }
+    function krSculpt() {
+      if (KN) return KN;
+      const K = krKit(), PI2 = Math.PI * 2, col = function (h) { return new THREE.Color(h); };
+      const paintG = function (g, h) { if (!g.attributes.normal) g.computeVertexNormals(); return paint(g, 0, 1, flat(h)); };
+      const noise = function (x, y, z) { return Math.sin(x * 310 + Math.sin(y * 170) * 2) * Math.sin(y * 260 + z * 190) * Math.sin(z * 330 + x * 90); };
+      const furC = ramp(0x03071b, 0x0c143e, 0x213068), darkC = ramp(0x020513, 0x090f2f), whiteT = ramp(0xbdb6a8, 0xfffdf8);
+      const ell2 = function (L, h, x, y, z, sx, sy, sz, rz) { const g = new THREE.SphereGeometry(1, 14, 10); g.scale(sx, sy, sz); if (rz) g.rotateZ(rz); g.translate(x, y, z); L.push(paintG(g, h)); return g; };
+      const rope = function (L, pts, sides, r0, r1, cf, ridge) {                  // a tapering tube through the points
+        const P = new THREE.CatmullRomCurve3(pts.map(v3)).getPoints(ridge ? 60 : 18), S = strands();
+        strand(S, P, sides, function (t, i) { return (r1 + (r0 - r1) * Math.pow(1 - t, 0.8)) * (ridge ? 1 + ridge * (i % 4 === 0 ? -1 : i % 4 === 2 ? 0.6 : 0) : 1); }, cf);
+        const g = strandGeo(S); L.push(g); return g;
+      };
+
+      /* ================= the head ================= */
+      const H = [], E = [], HORNS = [];
+      const gs = function (p, x, y, z, r) { const dx = Math.abs(p[0]) - x, dy = p[1] - y, dz = p[2] - z; return Math.exp(-(dx * dx + dy * dy + dz * dz) / (r * r)); };
+      const skin = col(0x111a46), deep = col(0x010311), lite = col(0x2d3f74), tmp = col(0);
+      const skull = surf(96, 72, function (u, v) {
+        const a = u * PI2, b = v * Math.PI, d = [Math.sin(b) * Math.sin(a), Math.cos(b), -Math.sin(b) * Math.cos(a)];
+        const p = [d[0] * 0.063, 0.006 + d[1] * 0.088, 0.028 + d[2] * 0.07];
+        const sock = gs(p, 0.028, 0.031, -0.034, 0.018), brow = gs(p, 0.03, 0.056, -0.034, 0.017), cheek = gs(p, 0.05, 0.004, -0.016, 0.017), hollow = gs(p, 0.046, -0.036, -0.012, 0.018), bridge = gs(p, 0.0, 0.022, -0.043, 0.017);
+        const furrow = gs(p, 0.009, 0.052, -0.042, 0.011) * Math.cos(p[0] * 700);
+        const k = 0.011 * brow + 0.01 * cheek + 0.009 * bridge - 0.015 * sock - 0.009 * hollow - 0.003 * furrow + 0.0008 * noise(p[0], p[1], p[2]);
+        tmp.copy(skin).lerp(lite, Math.min(1, brow * 0.55 + cheek * 0.6 + bridge * 0.7 + Math.max(0, noise(p[0] * 0.6, p[1] * 0.6, p[2] * 0.6)) * 0.25)).lerp(deep, Math.min(0.92, sock * 1.15 + hollow * 0.75 + Math.max(0, furrow) * 0.7 + smooth(-0.04, -0.085, p[1]) * 0.6));
+        return [p[0] + d[0] * k, p[1] + d[1] * k, p[2] + d[2] * k, tmp.clone()];
+      }, true);
+      H.push(skull);
+      const frontZ = function (x, y) { const P = skull.attributes.position; let z = 0; for (let i = 0; i < P.count; i++) if (Math.abs(P.getX(i) - x) < 0.006 && Math.abs(P.getY(i) - y) < 0.006) z = Math.min(z, P.getZ(i)); return z; };
+      // the muzzle: one long snarling shape with wrinkles over the top
+      const MZ = [[0.012, 0.048, 0.022, -0.056], [-0.025, 0.043, 0.016, -0.064], [-0.052, 0.031, 0.0, -0.065], [-0.08, 0.026, -0.009, -0.064], [-0.102, 0.022, -0.012, -0.06], [-0.114, 0.014, -0.02, -0.052], [-0.119, 0.001, -0.033, -0.04]];
+      const leather = col(0x161d45), tip = col(0x07091d);
+      const loft = function (T, z0, z1, fn) {
+        return surf(48, 36, function (u, v) {
+          const z = z0 + (z1 - z0) * v, r = along(T, z), a = u * PI2, sa = Math.sin(a), ca = Math.cos(a), cy = (r[2] + r[3]) / 2, ry = (r[2] - r[3]) / 2;
+          return fn(z, a, Math.sign(sa) * Math.pow(Math.abs(sa), 0.85) * r[1], cy + Math.sign(ca) * Math.pow(Math.abs(ca), ca < 0 ? 0.55 : 0.85) * ry, ca);
+        }, true);
+      };
+      H.push(loft(MZ, 0.012, -0.119, function (z, a, x, y, ca) {
+        const wr = ca > 0 ? Math.sin(z * 520 + Math.abs(x) * 160) * smooth(-0.035, -0.055, z) * smooth(-0.098, -0.08, z) * ca : 0;
+        tmp.copy(skin).lerp(leather, smooth(-0.02, -0.06, z)).lerp(tip, smooth(-0.075, -0.112, z) * 0.75).lerp(lite, Math.max(0, wr) * 0.6 + (ca > 0.9 ? 0.25 : 0)).lerp(deep, Math.max(0, -wr) * 0.6);
+        return [x * (1 + 0.03 * wr), y + 0.0022 * wr, z, tmp.clone()];
+      }));
+      ell2(H, 0x05060f, 0, -0.022, -0.111, 0.017, 0.0115, 0.011);                  // the nose
+      [-1, 1].forEach(function (s) { ell2(H, 0x000000, s * 0.0085, -0.025, -0.12, 0.0045, 0.0034, 0.003, s * 0.5); });
+      const nr = new THREE.TorusGeometry(0.0135, 0.0028, 6, 18); nr.translate(0, -0.045, -0.121); H.push(paintG(nr, 0xe0ac30));
+      // the mouth, the hanging lower jaw, teeth and tongue
+      ell2(H, 0x4a060e, 0, -0.07, -0.038, 0.023, 0.012, 0.038);
+      const ang = 0.5, JM = new THREE.Matrix4().makeRotationX(-ang).setPosition(0, -0.068, -0.012);
+      const JW = [[0.014, 0.036, 0.004, -0.02], [-0.025, 0.03, 0.0, -0.026], [-0.055, 0.022, 0.0, -0.02], [-0.078, 0.018, 0.001, -0.017], [-0.091, 0.001, -0.007, -0.01]];
+      const jaw = loft(JW, 0.014, -0.091, function (z, a, x, y, ca) {
+        tmp.copy(skin).lerp(leather, 0.7).lerp(tip, smooth(-0.05, -0.09, z) * 0.5); if (ca > 0.6) tmp.setHex(0x3a0610);
+        return [x, y, z, tmp.clone()];
       });
-      g.add(new THREE.Mesh(K.hornG, K.spikeM));
-      g.add(new THREE.Mesh(K.faceG, K.gearM));
-      [-1, 1].forEach(function (s) { const gl = kel(g, K.glow, 0.019, 0.011, 0.008, s * 0.027, 0.034, -0.031); gl.rotation.z = s * 0.38; });     // the eyes burn
-      g.add(new THREE.Mesh(K.headFur, K.vc));
-      const hat = Cosmetics.makeSanta(); hat.scale.setScalar(0.98); hat.position.set(0, 0.052, 0.03); hat.rotation.set(0.12, 0, 0); g.add(hat);      // the Santa hat (the horns come out through it)
+      jaw.applyMatrix4(JM); H.push(jaw);
+      const tooth = function (x, y, z, len, r, down, M) {
+        const g = new THREE.ConeGeometry(r, len, 7); if (down) g.rotateX(Math.PI); g.translate(x, y + (down ? -len / 2 : len / 2), z);
+        paint(g, down ? y - len : y, down ? y : y + len, down ? ramp(0xfff8e2, 0xb89a68) : ramp(0xb89a68, 0xfff8e2)); if (M) g.applyMatrix4(M); H.push(g);
+      };
+      [-1, 1].forEach(function (s) {
+        [[-0.05, 0.01], [-0.063, 0.012], [-0.077, 0.011], [-0.093, 0.027], [-0.106, 0.012]].forEach(function (t) { const r = along(MZ, t[0]); tooth(s * r[1] * 0.74, r[3] + 0.005, t[0], t[1], t[1] > 0.02 ? 0.0058 : 0.0034, true); });
+        [[-0.03, 0.009], [-0.043, 0.01], [-0.057, 0.011], [-0.073, 0.023]].forEach(function (t) { const r = along(JW, t[0]); tooth(s * r[1] * 0.8, -0.003, t[0], t[1], t[1] > 0.02 ? 0.005 : 0.0031, false, JM); });
+        tooth(s * 0.0065, -0.063, -0.11, 0.009, 0.0028, true);
+      });
+      const J = function (y, z) { return new THREE.Vector3(0, y, z).applyMatrix4(JM).toArray(); };
+      const tp = J(0.004, -0.09);
+      rope(H, [J(0.002, -0.012), J(0.006, -0.045), J(0.007, -0.072), tp, [0, tp[1] - 0.016, tp[2] - 0.012], [0.002, tp[1] - 0.042, tp[2] - 0.015], [0.008, tp[1] - 0.064, tp[2] - 0.006], [0.012, tp[1] - 0.07, tp[2] + 0.006]], 9, 0.0095, 0.0022, ramp(0x8c0e24, 0xe02a44, 0xd01c38));
+      // eyes, brows
+      [-1, 1].forEach(function (s) {
+        const z = frontZ(s * 0.027, 0.031);
+        ell2(E, 0xff9a10, s * 0.027, 0.031, z - 0.001, 0.0155, 0.009, 0.007, s * 0.36);
+        ell2(E, 0xffe060, s * 0.027, 0.031, z - 0.0035, 0.009, 0.0062, 0.0055, s * 0.36);
+        ell2(E, 0x100000, s * 0.027, 0.031, z - 0.0088, 0.0085, 0.0021, 0.0016, s * 0.36);
+        const br = [[0.004, 0.04], [0.02, 0.047], [0.04, 0.058], [0.056, 0.062]].map(function (q) { return [s * q[0], q[1], frontZ(s * q[0], q[1]) - 0.003]; });
+        rope(H, br, 9, 0.0088, 0.0035, ramp(0x060a23, 0x192451, 0x0d1337));
+        const lid = [[0.011, 0.022], [0.028, 0.019], [0.044, 0.033]].map(function (q) { return [s * q[0], q[1], frontZ(s * q[0], q[1]) - 0.002]; });
+        rope(H, lid, 6, 0.003, 0.0016, ramp(0x070d2b, 0x16214c));
+        // the great ram's horns, curling back, down and forward again, and a short pair above the brow
+        const hc = ramp(0x221710, 0x6e5a40, 0xf0e2bc);
+        const horn = [[0.028, 0.066, 0.004], [0.062, 0.13, 0.002], [0.118, 0.17, 0.028], [0.17, 0.152, 0.072], [0.19, 0.098, 0.088], [0.173, 0.052, 0.062], [0.148, 0.044, 0.02], [0.15, 0.072, -0.014], [0.178, 0.096, -0.03]].map(function (q) { return [s * q[0], q[1], q[2]]; });
+        rope(H, horn, 12, 0.027, 0.0012, function (t) { const c = hc(t).clone(); if (Math.round(t * 60) % 4 === 0) c.multiplyScalar(0.55); return c; }, 0.12);
+        const cv = new THREE.CatmullRomCurve3(horn.map(v3));
+        HORNS.push({ c: cv, r0: 0.027, r1: 0.0012 });
+        [[0.17, 0xe0ac30], [0.26, 0x777e8a]].forEach(function (q) {
+          const g = new THREE.TorusGeometry(0.027 * Math.pow(1 - q[0], 0.8) + 0.0038, 0.0035, 6, 18);
+          g.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), cv.getTangentAt(q[0]).normalize())));
+          const p = cv.getPointAt(q[0]); g.translate(p.x, p.y, p.z); H.push(paintG(g, q[1]));
+        });
+        // long pointed ears with a gold ring
+        const ear = new THREE.ConeGeometry(0.022, 0.095, 10); put(H, paint(ear, -0.05, 0.05, ramp(0x090f30, 0x17214c)), s * 0.101, -0.002, 0.028, s, -0.22, 0.12, 1, 1, 0.34);
+        const ei = new THREE.ConeGeometry(0.012, 0.068, 8); put(H, paintG(ei, 0x641020), s * 0.099, -0.002, 0.02, s, -0.22, 0.12, 1, 1, 0.3);
+        const er = new THREE.TorusGeometry(0.012, 0.0024, 5, 14); er.translate(s * 0.108, -0.022, 0.022); H.push(paintG(er, 0xe0ac30));
+        const wart = new THREE.ConeGeometry(0.0065, 0.03, 6); put(H, paint(wart, -0.015, 0.015, ramp(0x6e5a40, 0xf0e2bc)), s * 0.063, -0.01, -0.014, s, -0.25, -0.45);
+      });
+      // fur: over the skull, cheek ruffs, the long mane, the beard on the jaw
+      const r1 = rng(31);
+      for (let n = 0; n < 260; n++) {
+        let vx = r1() * 2 - 1, vy = r1() * 2 - 1, vz = r1() * 2 - 1; const l = Math.hypot(vx, vy, vz) || 1; vx /= l; vy /= l; vz /= l;
+        const x = 0.062 * vx, y = 0.006 + 0.086 * vy, z = 0.028 + 0.069 * vz;
+        if ((z < 0.012 && y < 0.07) || y > 0.062) continue;
+        tuft(H, x, y, z, vx * 0.7, vy * 0.5 - 0.35, vz * 0.7 + 0.5, 0.028 + r1() * 0.036, 0.0085, furC);
+      }
+      [-1, 1].forEach(function (s) {
+        for (let n = 0; n < 16; n++) tuft(H, s * (0.052 + (n % 3) * 0.005), -0.012 - (n % 8) * 0.009, -0.006 + (n >> 3) * 0.022 + (n % 3) * 0.006, s * (0.7 - (n % 8) * 0.04), -0.75, 0.2, 0.038 + (n % 4) * 0.012, 0.0085, n % 3 ? darkC : furC);
+      });
+      for (let n = 0; n < 34; n++) {                                               // the goat's beard, hanging from under the jaw
+        const u = (n % 7 - 3) / 3, row = Math.floor(n / 7), z = -0.018 - row * 0.013, r = along(JW, z), p = new THREE.Vector3(u * r[1] * 0.75, r[3] + 0.006, z).applyMatrix4(JM);
+        tuft(H, p.x, p.y, p.z, u * 0.25, -1, -0.12 + r1() * 0.2, 0.028 + (1 - Math.abs(u)) * 0.045 + row * 0.006 + r1() * 0.012, 0.0062, darkC);
+      }
+      const hs = strands(), mane = ramp(0x030618, 0x0b123b, 0x1f2d6a);
+      for (let n = 0; n < 70; n++) {
+        const s = n % 2 ? 1 : -1, pts = [];
+        let x = s * (0.012 + r1() * 0.055), y = 0.056 - r1() * 0.11, z = 0.064 + r1() * 0.03, dx = s * 0.28, dy = -0.8, dz = 0.4 + r1() * 0.3;
+        const len = 0.13 + r1() * 0.17, sh = r1() * 0.4;
+        for (let i = 0; i <= 8; i++) { pts.push({ x: x, y: y, z: z }); x += dx * len / 8; y += dy * len / 8; z += dz * len / 8; dx += (r1() - 0.5) * 0.55 - s * 0.04; dz += (r1() - 0.5) * 0.3 - 0.05; const l = Math.hypot(dx, dy, dz) || 1; dx /= l; dy /= l; dz /= l; }
+        strand(hs, pts, 5, function (t) { return 0.0105 * (1 - t * 0.88) * (t > 0.97 ? 0.3 : 1); }, (function (q) { return function (t) { return mane(t * 0.6 + q * 0.4); }; })(sh));
+      }
+      H.push(strandGeo(hs));
+
+      /* ================= the body (its top is 12 cm under the middle of the head, 9 cm behind it) ================= */
+      const B = [], W = [];
+      const TR = [[-0.02, 0.05, 0.042, 0.05, 0.0], [-0.055, 0.122, 0.07, 0.092, 0.012], [-0.1, 0.142, 0.092, 0.1, 0.012], [-0.15, 0.116, 0.082, 0.085, 0.01], [-0.205, 0.097, 0.066, 0.068, 0.008], [-0.255, 0.092, 0.064, 0.066, 0.008], [-0.29, 0.103, 0.068, 0.072, 0.008]];
+      const open = function (y) { return 0.16 + 0.7 * smooth(-0.21, -0.03, y); };  // half the angle of the coat's opening
+      const red = col(0xb4141f), redD = col(0x48040c), redL = col(0xe23a3e), chest = col(0x0f1741), chestD = col(0x03071d), chestL = col(0x222f68);
+      const body = function (a, y, out) {                                          // a point of the trunk; a: 0 is the front, out: lifted off the skin
+        const r = along(TR, y), ca = Math.cos(a), sa = Math.sin(a), o = open(y), da = Math.abs(Math.atan2(sa, ca));
+        const inside = smooth(o + 0.05, o - 0.05, da), lapel = Math.exp(-Math.pow((da - o - 0.14) / 0.11, 2));
+        const pec = Math.exp(-Math.pow((da - 0.38) / 0.3, 2) - Math.pow((y + 0.1) / 0.032, 2)), line = Math.exp(-Math.pow(da / 0.07, 2));
+        const abs = (y < -0.14 && y > -0.23) ? Math.sin((y + 0.14) * 150) * Math.exp(-Math.pow(da / 0.3, 2)) : 0;
+        const fold = Math.sin(a * 13 + y * 40) * smooth(-0.11, -0.23, y) + 0.5 * Math.sin(a * 7 - y * 70);
+        const lift = (out || 0) + (inside ? inside * (0.009 * pec - 0.004 * line + 0.0022 * abs - 0.003) : 0) + (1 - inside) * (0.007 * lapel + 0.0022 * fold);
+        const p = [sa * (r[1] + lift), y, r[4] - ca * ((ca > 0 ? r[2] : r[3]) + lift)];
+        const c = red.clone().lerp(redD, Math.max(0, -fold) * 0.45 + smooth(0.9, 2.2, da) * 0.25).lerp(redL, Math.max(0, fold) * 0.22 + lapel * 0.3);
+        const f = chest.clone().lerp(chestL, Math.min(1, pec * 0.8 + Math.max(0, abs) * 0.5 + Math.max(0, noise(p[0] * 0.7, y * 0.5, p[2])) * 0.4)).lerp(chestD, Math.min(1, line * 0.8 + Math.max(0, -abs) * 0.7 + smooth(-0.12, -0.14, y) * pec));
+        p.push(c.lerp(f, inside)); return p;
+      };
+      B.push(surf(112, 64, function (u, v) { return body((u - 0.5) * PI2, -0.02 - v * 0.27); }, true));
+      // fur on the bare chest, and the white trim down the edges of the coat
+      const r2 = rng(77);
+      for (let n = 0; n < 150; n++) {
+        const y = -0.05 - r2() * 0.17, a = (r2() * 2 - 1) * (open(y) - 0.09), p = body(a, y, -0.003);
+        tuft(B, p[0], p[1], p[2], Math.sin(a) * 0.4, -1, -Math.cos(a) * 0.45, 0.018 + r2() * 0.016, 0.0048, y < -0.14 ? darkC : furC);
+      }
+      [-1, 1].forEach(function (s) {
+        for (let i = 0; i < 34; i++) for (let k = 0; k < 2; k++) {
+          const y = -0.045 - i * 0.0057, a = s * (open(y) + 0.02 + k * 0.035), p = body(a, y, 0.006);
+          tuft(W, p[0], p[1], p[2], Math.sin(a) * 0.5 + (r2() - 0.5) * 0.6 + s * (k ? 0.5 : -0.5), -0.8, -Math.cos(a) * 0.3, 0.014 + r2() * 0.008, 0.0062, whiteT);
+        }
+      });
+      // the wide belt, its buckle (a little horned face of gold), bells
+      B.push(surf(72, 4, function (u, v) { const p = body((u - 0.5) * PI2, -0.226 - v * 0.038, 0.0085 + 0.002 * Math.sin(v * Math.PI)); p[3] = col(v < 0.12 || v > 0.88 ? 0x3a2c14 : 0x120f10); return p; }, true));
+      const bz = body(0, -0.245, 0.012)[2];
+      const bk = new THREE.BoxGeometry(0.044, 0.042, 0.008); bk.translate(0, -0.245, bz); B.push(paintG(bk, 0xd9a82c));
+      ell2(B, 0x8a6412, 0, -0.247, bz - 0.005, 0.013, 0.015, 0.006);
+      [-1, 1].forEach(function (s) { ell2(B, 0xd01828, s * 0.0052, -0.243, bz - 0.0105, 0.0028, 0.0022, 0.002, s * 0.5); rope(B, [[s * 0.007, -0.236, bz - 0.008], [s * 0.017, -0.228, bz - 0.01], [s * 0.019, -0.217, bz - 0.006]], 6, 0.0038, 0.0004, ramp(0xb88820, 0xffe9a0)); });
+      [-1.25, -0.85, -0.48, 0.48, 0.85, 1.25, 2.2, -2.2].forEach(function (a) {
+        const p = body(a, -0.268, 0.017), q = body(a, -0.252, 0.012);
+        ell2(B, 0xe0b030, p[0], p[1] - 0.008, p[2], 0.0125, 0.0125, 0.0125); ell2(B, 0x120c04, p[0] * 1.02, p[1] - 0.018, p[2] - Math.cos(a) * 0.004, 0.007, 0.0028, 0.007);
+        rope(B, [[q[0], q[1], q[2]], [p[0], p[1] + 0.002, p[2]]], 4, 0.0022, 0.0022, flat(0x8a6412));
+      });
+      // iron chains crossed over the chest, lying on it, with a seal where they cross
+      const link = function (p, t, n, i) {
+        const g = new THREE.TorusGeometry(0.0085, 0.0027, 5, 10); g.scale(1.4, 1, 1);
+        const T = t.clone().normalize(), N = n.clone().addScaledVector(T, -n.dot(T)).normalize(), S = new THREE.Vector3().crossVectors(N, T);
+        g.applyMatrix4(i % 2 ? new THREE.Matrix4().makeBasis(T, N, S.negate()) : new THREE.Matrix4().makeBasis(T, S, N)); g.translate(p.x, p.y, p.z); B.push(paintG(g, i % 2 ? 0xa3aab6 : 0x6b717d));
+      };
+      [-1, 1].forEach(function (s) {
+        const at = function (t) { const y = -0.058 - 0.16 * t, a = s * (1.15 - 2.3 * t) * (1 - 0.25 * t), p = body(a, y, 0.01 + (s > 0 ? 0.003 : 0)); return new THREE.Vector3(p[0], p[1], p[2]); };
+        const curve = new THREE.CatmullRomCurve3([0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1].map(at));
+        const N = Math.round(curve.getLength() / 0.0148);
+        for (let i = 0; i <= N; i++) { const p = curve.getPointAt(i / N); link(p, curve.getTangentAt(i / N), new THREE.Vector3(p.x, 0, p.z - 0.008), i); }
+      });
+      const sm = body(0, -0.138, 0.018);
+      ell2(B, 0xd9a82c, 0, -0.138, sm[2], 0.022, 0.022, 0.007); ell2(B, 0xc01426, 0, -0.138, sm[2] - 0.006, 0.01, 0.01, 0.005);
+      // the torn coat tails: ragged points, open in front, with a fur edge
+      const hemY = function (a) { const t = Math.abs(((a * 11 / PI2) % 1 + 1) % 1 - 0.5) * 2; return -0.375 - 0.066 * t * t - 0.008 * Math.sin(a * 5); };
+      const skirt = function (a, v, out) {
+        const y = -0.262 + (hemY(a) + 0.262) * v, f = v * v * 0.3 + v * 0.7, fold = Math.sin(a * 11) * v, r = [0.1 + 0.058 * f + 0.008 * fold + (out || 0), 0.073 + 0.044 * f + 0.008 * fold + (out || 0)];
+        const c = red.clone().lerp(redD, Math.max(0, -fold) * 0.6 + v * 0.35).lerp(redL, Math.max(0, fold) * 0.25);
+        return [Math.sin(a) * r[0], y, 0.008 - Math.cos(a) * r[1], c];
+      };
+      B.push(surf(132, 12, function (u, v) { const gap = 0.14 + 0.36 * v; return skirt(gap + u * (PI2 - 2 * gap), v); }, false));
+      for (let n = 0; n < 130; n++) { const a = 0.52 + n / 129 * (PI2 - 1.04), p = skirt(a, 0.97, 0.002); tuft(W, p[0], p[1] + 0.004, p[2], Math.sin(a) * 0.35, -1, -Math.cos(a) * 0.35, 0.012 + r2() * 0.012, 0.0065, whiteT); }
+      for (let n = 0; n < 80; n++) { const a = (r2() * 2 - 1) * 0.75, p = body(a, -0.268 - r2() * 0.012, -0.004); tuft(B, p[0], p[1], p[2], Math.sin(a) * 0.3, -1, -Math.cos(a) * 0.15, 0.06 + r2() * 0.065, 0.009, r2() < 0.5 ? darkC : furC); }   // shaggy legs' fur
+      rope(B, [[0.004, -0.268, 0.045], [0.014, -0.286, 0.105], [0.034, -0.335, 0.178], [0.072, -0.388, 0.222], [0.122, -0.39, 0.242], [0.15, -0.35, 0.25]], 8, 0.019, 0.0045, furC);   // the tail
+      for (let n = 0; n < 9; n++) tuft(B, 0.15, -0.35, 0.25, (n % 3 - 1) * 0.5 + 0.3, 0.6 + (n % 2) * 0.4, (Math.floor(n / 3) - 1) * 0.5, 0.045, 0.01, darkC);
+      // the great fur mantle over the shoulders, with bone spikes standing out of it
+      const MT = function (a, v, out) {
+        const ca = Math.cos(a), sa = Math.sin(a), rx = 0.05 + 0.125 * Math.sin(v * Math.PI / 2), rz = 0.044 + (ca > 0 ? 0.048 : 0.072) * Math.sin(v * Math.PI / 2);
+        return [sa * (rx + (out || 0)), -0.012 - 0.082 * v * v - (ca > 0.55 ? 0 : 0.006 * v) + (out || 0) * 0.6, 0.012 - ca * (rz + (out || 0))];
+      };
+      const gapM = function (v) { return 0.5 + 0.7 * (1 - v); };                  // open over the chest
+      B.push(surf(72, 10, function (u, v) { const g = gapM(v), p = MT(g + u * (PI2 - 2 * g), v); p.push(col(0x060b26).lerp(col(0x0f173d), Math.abs(Math.sin(u * 60 + v * 9)))); return p; }, false));
+      const fm = strands();
+      for (let row = 0; row < 5; row++) {
+        const v = 0.28 + row * 0.18, N = 18 + row * 8, g = gapM(v);
+        for (let n = 0; n <= N; n++) {
+          const a = g + (n + (r2() - 0.5) * 0.7) / N * (PI2 - 2 * g), p = MT(a, v, 0.002), q = MT(a, Math.min(1.25, v + 0.22), 0.026), len = (0.038 + row * 0.006 + r2() * 0.024) * (1 - 0.5 * smooth(0.2, 0.9, Math.cos(a))), d = new THREE.Vector3(q[0] - p[0], q[1] - p[1], q[2] - p[2]).normalize();
+          const pts = [0, 0.33, 0.66, 1].map(function (t) { return { x: p[0] + d.x * len * t, y: p[1] + d.y * len * t - 0.018 * t * t, z: p[2] + d.z * len * t }; });
+          strand(fm, pts, 5, function (t) { return 0.0125 * (1 - t * 0.94); }, (function (s) { return function (t) { return mane(t * 0.65 + s); }; })(r2() * 0.3));
+        }
+      }
+      B.push(strandGeo(fm));
+      const bone = ramp(0x6e5a40, 0xd9ccaa, 0xfff6dc);
+      [-1, 1].forEach(function (s) {
+        [[0.128, -0.035, -0.012, 0.075, 0.0155], [0.15, -0.05, 0.028, 0.058, 0.012], [0.1, -0.022, 0.044, 0.048, 0.01]].forEach(function (q) {
+          rope(B, [[s * q[0], q[1] - 0.012, q[2]], [s * (q[0] + q[3] * 0.45), q[1] + q[3] * 0.5, q[2]], [s * (q[0] + q[3] * 0.62), q[1] + q[3] * 1.05, q[2] + 0.01]], 8, q[4], 0.0006, bone);
+        });
+      });
+      // the wicker basket on his back: woven strips over upright ribs, a braided rim, a base ring, lashed leather straps; in it bones, a horned skull, candy canes, a doll, a gingerbread man and a present
+      const BZ = 0.166, BY = -0.235, BT = -0.065, bR = function (y) { return 0.046 + 0.02 * (y - BY) / (BT - BY); };
+      const ringAt = function (y, rad, wave, ph, thick, h, sides) {
+        const S = strands(), pts = [];
+        for (let i = 0; i <= 84; i++) { const a = i / 84 * PI2, r = rad + wave * Math.sin(a * 14 + ph); pts.push({ x: Math.sin(a) * r, y: y, z: BZ + Math.cos(a) * r }); }
+        const c = col(h); strand(S, pts, sides || 5, function () { return thick; }, function (t) { return c.clone().multiplyScalar(0.86 + 0.14 * Math.sin(t * 176 + ph)); }); B.push(strandGeo(S));
+      };
+      const liner = new THREE.CylinderGeometry(bR(BT) - 0.005, bR(BY) - 0.005, BT - BY, 20, 1, true); liner.translate(0, (BT + BY) / 2, BZ); B.push(paintG(liner, 0x2c1a0a));
+      const bot = new THREE.CircleGeometry(0.046, 20); bot.rotateX(Math.PI / 2); bot.translate(0, BY, BZ); B.push(paintG(bot, 0x3a2410));
+      for (let j = 0; j < 15; j++) { const y = BY + 0.008 + j * 0.0107; ringAt(y, bR(y), 0.0032, j % 2 ? Math.PI : 0, 0.0047, [0x9a6c34, 0x845a2a, 0xa87a40][j % 3]); }
+      for (let i = 0; i < 14; i++) { const a = (i + 0.5) / 14 * PI2; rope(B, [[Math.sin(a) * bR(BY), BY - 0.004, BZ + Math.cos(a) * bR(BY)], [Math.sin(a) * bR(BT), BT + 0.006, BZ + Math.cos(a) * bR(BT)]], 5, 0.0029, 0.0029, flat(0x4a2e14)); }
+      [0, 1].forEach(function (k) {                                                 // the braided rim
+        const S = strands(), pts = [];
+        for (let i = 0; i <= 168; i++) { const a = i / 168 * PI2, t = a * 24 + k * Math.PI, r = bR(BT) + 0.0042 * Math.cos(t); pts.push({ x: Math.sin(a) * r, y: BT + 0.008 + 0.0042 * Math.sin(t), z: BZ + Math.cos(a) * r }); }
+        const c = col(k ? 0x6d4520 : 0x94662f); strand(S, pts, 6, function () { return 0.0046; }, function () { return c; }); B.push(strandGeo(S));
+      });
+      ringAt(BY, bR(BY) + 0.002, 0, 0, 0.0062, 0x4a2e14, 7); ringAt(-0.148, bR(-0.148) + 0.0055, 0, 0, 0.0036, 0x2a1a0c, 6);    // the foot and a leather band
+      [0, 1, 2, 3, 4, 5, 6, 7].forEach(function (i) { const a = i / 8 * PI2 + 0.2; ell2(B, 0xc89a34, Math.sin(a) * (bR(-0.148) + 0.0088), -0.148, BZ + Math.cos(a) * (bR(-0.148) + 0.0088), 0.0042, 0.0042, 0.0042); });   // brass studs
+      [-1, 1].forEach(function (s) {
+        rope(B, [[s * 0.045, -0.085, BZ - 0.045], [s * 0.066, -0.03, 0.09], [s * 0.082, -0.018, 0.03], body(s * 0.85, -0.075, 0.012).slice(0, 3), body(s * 1.0, -0.14, 0.008).slice(0, 3), body(s * 1.25, -0.23, 0.01).slice(0, 3)], 6, 0.0065, 0.0065, flat(0x3a2412));
+        const bk = new THREE.TorusGeometry(0.009, 0.0024, 5, 4); bk.rotateZ(Math.PI / 4); bk.translate(s * 0.066, -0.028, 0.091); B.push(paintG(bk, 0xc89a34));
+      });
+      [[-0.038, 0.34, BZ - 0.008], [0.014, -0.2, BZ + 0.034], [-0.006, 0.08, BZ - 0.038]].forEach(function (b) {      // bones
+        const top = [b[0] - Math.sin(b[1]) * 0.08, -0.07 + Math.cos(b[1]) * 0.08, b[2]];
+        rope(B, [[b[0], -0.085, b[2]], top], 7, 0.0062, 0.0062, flat(0xe8dec2)); [-1, 1].forEach(function (k) { ell2(B, 0xf2e9cf, top[0] + k * 0.0065, top[1], top[2], 0.0088, 0.0088, 0.0088); });
+      });
+      [[0.04, -0.25, BZ - 0.01], [0.024, -0.55, BZ + 0.022]].forEach(function (q) {                                    // candy canes
+        const d = [-Math.sin(q[1]), Math.cos(q[1])], P = [];
+        for (let i = 0; i <= 5; i++) P.push([q[0] + d[0] * i * 0.019, -0.09 + d[1] * i * 0.019, q[2]]);
+        P.push([P[5][0] + 0.012, P[5][1] + 0.015, q[2]], [P[5][0] + 0.029, P[5][1] + 0.007, q[2]], [P[5][0] + 0.031, P[5][1] - 0.012, q[2]]);
+        rope(B, P, 8, 0.0068, 0.0068, function (t) { return col(Math.floor(t * 18) % 2 ? 0xd01c2c : 0xf6f2ea); });
+      });
+      // a horned skull on top
+      ell2(B, 0xe6dcc0, 0.004, -0.042, BZ + 0.004, 0.026, 0.024, 0.025); ell2(B, 0xd8ccac, 0.004, -0.06, BZ + 0.018, 0.016, 0.012, 0.014);
+      [-1, 1].forEach(function (s) { ell2(B, 0x140c06, 0.004 + s * 0.01, -0.04, BZ + 0.027, 0.0068, 0.0072, 0.004); rope(B, [[0.004 + s * 0.018, -0.028, BZ], [0.004 + s * 0.04, -0.014, BZ], [0.004 + s * 0.046, 0.01, BZ + 0.006]], 7, 0.0062, 0.0006, ramp(0x6e5a40, 0xf0e2bc)); });
+      ell2(B, 0x241408, 0.004, -0.05, BZ + 0.029, 0.003, 0.004, 0.002);
+      for (let i = -2; i <= 2; i++) { const t = new THREE.BoxGeometry(0.0034, 0.006, 0.003); t.translate(0.004 + i * 0.0048, -0.069, BZ + 0.029); B.push(paintG(t, 0xf4ecd4)); }
+      // the doll, one arm over the rim
+      ell2(B, 0xd9b08c, -0.04, -0.045, BZ + 0.03, 0.02, 0.02, 0.019); ell2(B, 0x6a3a14, -0.04, -0.033, BZ + 0.028, 0.023, 0.016, 0.021);
+      [-1, 1].forEach(function (s) { ell2(B, 0x151010, -0.04 + s * 0.0075, -0.043, BZ + 0.048, 0.003, 0.0038, 0.002); });
+      rope(B, [[-0.048, -0.066, BZ + 0.034], [-0.062, -0.058, BZ + 0.052], [-0.07, -0.095, BZ + 0.048]], 7, 0.0058, 0.005, flat(0x3f7a52)); ell2(B, 0xd9b08c, -0.07, -0.1, BZ + 0.048, 0.0064, 0.0064, 0.0064);
+      // a gingerbread man and a wrapped present
+      const GB = 0x9a5a22; ell2(B, GB, 0.042, -0.04, BZ + 0.036, 0.013, 0.013, 0.005); ell2(B, GB, 0.042, -0.062, BZ + 0.036, 0.011, 0.017, 0.005);
+      [-1, 1].forEach(function (s) { ell2(B, GB, 0.042 + s * 0.016, -0.057, BZ + 0.036, 0.011, 0.0055, 0.0045, s * 0.5); ell2(B, 0x1a0e06, 0.042 + s * 0.0045, -0.037, BZ + 0.042, 0.0019, 0.0019, 0.0015); });
+      [-0.058, -0.066].forEach(function (y) { ell2(B, 0xf6f2ea, 0.042, y, BZ + 0.042, 0.0024, 0.0024, 0.0018); });
+      const gift = function (w, h, d, x, y, z, hx) { const g = new THREE.BoxGeometry(w, h, d); g.rotateZ(-0.3); g.rotateY(0.5); g.translate(x, y, z); B.push(paintG(g, hx)); };
+      gift(0.036, 0.034, 0.034, 0.03, -0.055, BZ - 0.026, 0x1f7a44); gift(0.008, 0.036, 0.036, 0.03, -0.055, BZ - 0.026, 0xe0b030); gift(0.038, 0.036, 0.008, 0.03, -0.055, BZ - 0.026, 0xe0b030);
+      [-1, 1].forEach(function (s) { ell2(B, 0xf0c840, 0.035 + s * 0.008, -0.034, BZ - 0.026, 0.0095, 0.0048, 0.0058, s * 0.6); });
+      // a name tag ("the naughty list") and a bauble hanging from the rim
+      rope(B, [[0.05, -0.06, BZ + 0.044], [0.058, -0.095, BZ + 0.056]], 4, 0.0012, 0.0012, flat(0xc8b080));
+      const tag = new THREE.BoxGeometry(0.026, 0.032, 0.003); tag.rotateY(0.72); tag.rotateZ(0.12); tag.translate(0.059, -0.11, BZ + 0.057); B.push(paintG(tag, 0xe8d8a8));
+      [-0.103, -0.11, -0.117].forEach(function (y) { const l = new THREE.BoxGeometry(0.018, 0.0022, 0.001); l.rotateY(0.72); l.translate(0.0605, y, BZ + 0.0588); B.push(paintG(l, 0x8a0a10)); });
+      rope(B, [[-0.066, -0.06, BZ - 0.012], [-0.074, -0.1, BZ - 0.014]], 4, 0.0012, 0.0012, flat(0xc8b080)); ell2(B, 0xb4141f, -0.075, -0.116, BZ - 0.014, 0.0145, 0.0145, 0.0145); ell2(B, 0xe0b030, -0.075, -0.101, BZ - 0.014, 0.005, 0.004, 0.005);
+
+      // blood: splashes soaked into the colours (mouth, chin, horns, chest, coat), with droplets round them, and drips hanging from the fangs, chin and hem
+      const r9 = rng(666), B1 = col(0xa1040c), B2 = col(0x4c0004);
+      const drops = function (list, n, spread) { const out = list.slice(); list.forEach(function (b) { for (let i = 0; i < n; i++) out.push([b[0] + (r9() - 0.5) * b[3] * spread, b[1] + (r9() - 0.5) * b[3] * spread, b[2] + (r9() - 0.5) * b[3] * spread, 0.0035 + r9() * 0.0045]); }); return out; };
+      const stain = function (g, blobs) {
+        const P = g.attributes.position, C = g.attributes.color, c = col(0);
+        for (let i = 0; i < P.count; i++) {
+          const x = P.getX(i), y = P.getY(i), z = P.getZ(i), wob = 1 + 0.55 * noise(x * 0.55, y * 0.55, z * 0.55) + 0.25 * noise(z * 1.4, x * 1.4, y * 1.4);
+          let k = 0;
+          for (let j = 0; j < blobs.length; j++) { const b = blobs[j], d = Math.hypot(x - b[0], y - b[1], z - b[2]) / (b[3] * wob); if (d < 1) k = Math.max(k, Math.min(1, (1 - d) * 3.2)); }
+          if (k > 0) { c.setRGB(C.getX(i), C.getY(i), C.getZ(i)).lerp(noise(y, z, x) > 0.1 ? B2 : B1, k * 0.93); C.setXYZ(i, c.r, c.g, c.b); }
+        }
+      };
+      const drip = function (L, x, y, z, len) { rope(L, [[x, y, z], [x, y - len * 0.5, z - 0.0008], [x, y - len, z]], 6, 0.0022, 0.0009, flat(0x8c030a)); ell2(L, 0x9a040c, x, y - len - 0.002, z, 0.0026, 0.0038, 0.0026); };
+      const headG = merge(H), bodyM = merge(B), whiteM = merge(W);
+      stain(headG, drops([[0.008, -0.068, -0.098, 0.026], [-0.014, -0.075, -0.09, 0.018], [0.014, -0.108, -0.078, 0.024], [0.024, -0.045, -0.084, 0.014], [-0.045, -0.015, -0.038, 0.016], [0.03, 0.062, -0.04, 0.012], [0.18, 0.098, -0.03, 0.042], [-0.178, 0.094, -0.028, 0.03]], 9, 3.2));
+      const chestAt = function (a, y) { return body(a, y, 0.004); };
+      const blobsB = [[0.5, -0.095, 0.038], [-0.25, -0.155, 0.024], [0.85, -0.21, 0.03], [-0.9, -0.115, 0.02]].map(function (q) { const p = chestAt(q[0], q[1]); return [p[0], p[1], p[2], q[2]]; });
+      [[0.75, 0.55, 0.036], [-1.0, 0.95, 0.05], [2.4, 0.6, 0.03]].forEach(function (q) { const p = skirt(q[0], q[1], 0); blobsB.push([p[0], p[1], p[2], q[2]]); });
+      blobsB.push([-0.02, -0.215, 0.215, 0.034], [0.05, -0.085, 0.226, 0.018], [0.008, -0.03, 0.194, 0.016]);   // and the basket
+      blobsB.push([-0.158, 0.01, 0.038, 0.028], [0.176, 0.012, -0.012, 0.024]);
+      blobsB.push([0.15, -0.34, 0.25, 0.05], [0.085, -0.39, 0.228, 0.026], [0.028, -0.32, 0.155, 0.022]);   // and the tail    // the tips of the shoulder spikes
+      const allB = drops(blobsB, 10, 3);
+      stain(bodyM, allB); stain(whiteM, allB);
+      const D = [], JP = function (x, y, z) { return new THREE.Vector3(x, y, z).applyMatrix4(JM); };
+      [[-0.017, -0.091, -0.093, 0.022], [0.017, -0.091, -0.093, 0.036]].forEach(function (q) { drip(D, q[0], q[1], q[2], q[3]); });
+      [[0.009, -0.085, 0.03], [-0.006, -0.079, 0.018]].forEach(function (q) { const p = JP(q[0], -0.016, q[1]); drip(D, p.x, p.y, p.z, q[2]); });
+      const headAll = merge([headG].concat(D));
+      const skinM = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x0d0b12, side: THREE.DoubleSide });
+      KN = { horns: HORNS, tears: null, head: headAll, eyes: merge(E), body: bodyM, white: whiteM, skin: skinM, eyeM: new THREE.MeshBasicMaterial({ vertexColors: true }), glow: K.glow };
+      return KN;
+    }
+    // where a horn goes through the hat the cloth is ripped: ragged flaps pushed up round it, and broken stitches
+    function hatTears(hat, horns) {
+      const tmp = new THREE.Group(); tmp.add(hat); tmp.updateMatrixWorld(true);
+      const meshes = []; hat.traverse(function (o) { if (o.isMesh) meshes.push(o); });
+      const ray = new THREE.Raycaster(), L = [], found = [], r = rng(57);
+      const tri = function (a, b, c, h) {
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z], 3)); g.computeVertexNormals(); L.push(paint(g, 0, 1, flat(h)));
+      };
+      horns.forEach(function (H) {
+        for (let i = 0; i < 80; i++) {
+          const t = i / 80, a = H.c.getPoint(t), b = H.c.getPoint((i + 1) / 80), d = b.clone().sub(a), len = d.length(); d.normalize();
+          [[a, d], [b, d.clone().negate()]].forEach(function (q) {
+            ray.set(q[0], q[1]); ray.far = len;
+            ray.intersectObjects(meshes, false).forEach(function (hit) {
+              if (found.some(function (p) { return p.distanceTo(hit.point) < 0.045; })) return;
+              found.push(hit.point.clone());
+              const rad = (H.r1 + (H.r0 - H.r1) * Math.pow(1 - t, 0.8)) * 1.12, ax = d.clone();
+              const u = new THREE.Vector3().crossVectors(ax, Math.abs(ax.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0)).normalize(), w = new THREE.Vector3().crossVectors(ax, u);
+              const at = function (an, out, up) { return hit.point.clone().addScaledVector(u, Math.cos(an) * out).addScaledVector(w, Math.sin(an) * out).addScaledVector(ax, up); };
+              const white = hit.object.material.color && hit.object.material.color.g > 0.5, N = 11;
+              for (let k = 0; k < N; k++) {
+                const an = k / N * Math.PI * 2, da = Math.PI / N * 1.25, lift = 0.007 + r() * 0.012;
+                tri(at(an - da, rad + 0.009 + r() * 0.004, 0), at(an + da, rad + 0.009 + r() * 0.004, 0), at(an + (r() - 0.5) * 0.2, rad + 0.001 + r() * 0.003, lift), white ? (k % 3 === 0 ? 0xf6f2ea : k % 3 === 1 ? 0xc9c2b4 : 0x8c0a12) : (k % 2 ? 0xc81622 : 0x74070f));
+                tri(at(an - da, rad + 0.0015, 0.0005), at(an + da, rad + 0.0015, 0.0005), at(an, rad + 0.0085, 0.0015), 0x1c0204);    // the dark edge of the hole
+              }
+              for (let k = 0; k < 4; k++) {                                         // broken threads of the seam
+                const an = k * 1.6 + r(), p0 = at(an, rad + 0.009, 0.003), p1 = at(an + 0.12, rad + 0.026 + r() * 0.008, 0.006), e = w.clone().multiplyScalar(0.0014);
+                tri(p0.clone().add(e), p0.clone().sub(e), p1, 0xf0d9a0);
+              }
+            });
+          });
+        }
+      });
+      tmp.remove(hat);
+      return L.length ? merge(L) : null;
+    }
+    function kHead(g) {
+      const K = krKit(), N = krSculpt();
+      g.scale.setScalar(KHS);
+      g.add(new THREE.Mesh(N.head, N.skin)); g.add(new THREE.Mesh(N.eyes, N.eyeM));
+      [-1, 1].forEach(function (s) { const gl = kel(g, N.glow, 0.018, 0.0095, 0.004, s * 0.027, 0.031, -0.043); gl.rotation.z = s * 0.36; });     // the eyes burn
+      const hat = Cosmetics.makeSanta(); hat.scale.setScalar(0.86); hat.position.set(0, 0.062, 0.042); hat.rotation.set(0.28, 0, 0);
+      if (N.tears === null) N.tears = hatTears(hat, N.horns) || false;
+      g.add(hat); if (N.tears) g.add(new THREE.Mesh(N.tears, N.skin));
     }
     function kBody(g) {
-      const K = krKit();
-      g.position.set(0, -0.07, 0.03); g.scale.set(1.62, 1.1, 1.8);                  // (a chunky build: wider and deeper than the thin stalker)
-      const rib = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 20), K.coat); rib.scale.set(0.1, 0.125, 0.06); rib.position.set(0, -0.115, 0); g.add(rib);       // the coat
-      kel(g, K.red, 0.15, 0.03, 0.05, 0, -0.03, 0);                                    // the shoulders of the coat
-      g.add(new THREE.Mesh(K.tailFur, K.vc));
-      g.add(new THREE.Mesh(K.whiteG, K.vcw));
-      g.add(new THREE.Mesh(K.gearG, K.gearM));
-      const col = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.013, 8, 24), K.white); col.rotation.x = Math.PI / 2; col.scale.set(1, 0.78, 1); col.position.set(0, -0.022, 0); g.add(col);   // the white collar
-      const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.076, 0.1, 0.14, 20, 1, true), K.red); skirt.scale.z = 0.86; skirt.position.set(0, -0.305, 0.005); g.add(skirt);          // the skirt of the coat
-      const hem = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.0135, 8, 28), K.white); hem.rotation.x = Math.PI / 2; hem.scale.set(1, 0.86, 1); hem.position.set(0, -0.375, 0.005); g.add(hem);   // the white fur hem
-      const belt = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 24, 1, true), K.black); belt.scale.set(0.0775, 0.044, 0.0505); belt.position.set(0, -0.228, 0); g.add(belt);        // the wide black belt
-      const bo = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.034, 0.006), K.gold); bo.position.set(0, -0.228, -0.0515); g.add(bo);                                                 // the gold buckle
-      const bi = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.02, 0.007), K.black); bi.position.set(0, -0.228, -0.0518); g.add(bi);
-      const tw = new THREE.Mesh(K.twigG, K.spikeM); tw.position.set(0.078, -0.25, -0.012); tw.rotation.z = -0.1; g.add(tw);   // the birch twigs tied on at the right hip
-      const tie = new THREE.Mesh(new THREE.CylinderGeometry(0.0125, 0.0125, 0.016, 10), K.rope); tie.position.set(0.078, -0.267, -0.012); g.add(tie);
+      const K = krKit(), N = krSculpt();
+      g.position.set(0, 0, 0); g.scale.set(1, 1, 1);
+      g.add(new THREE.Mesh(N.body, N.skin)); g.add(new THREE.Mesh(N.white, K.vcw));
+      const tw = new THREE.Mesh(K.twigG, K.spikeM); tw.position.set(0.108, -0.262, -0.012); tw.rotation.z = 0.12; g.add(tw);   // the birch twigs tied on at the right hip
+      const tie = new THREE.Mesh(new THREE.CylinderGeometry(0.0125, 0.0125, 0.016, 10), K.rope); tie.position.set(0.108, -0.265, -0.012); g.add(tie);
     }
     // the extra parts of one arm in the Krampus skin (made the first time, then shown or hidden): the white fur cuff, the horn spur, the chain at the wrist
     function krExtras(u, arm, on) {
@@ -11465,9 +11780,9 @@ window.PX_EARLY = (function () {
         // neck: from under the back of the jaw to the top of the chest (with the head torn off: a stump)
         const fl = s[29] | 0, headOff = !!(fl & 2048);
         av.head.visible = !headOff;
-        const nkA = headOff ? nkTA.set(0, -0.02, 0.035).applyMatrix4(av.body.matrix) : (av.stk ? nkTA.set(0, -0.1, 0.02) : av.sen ? nkTA.set(0, -0.04, 0.08) : nkTA.set(0, -0.08, 0.1)).applyQuaternion(av.head.quaternion).add(av.head.position);
+        const nkA = headOff ? nkTA.set(0, -0.02, 0.035).applyMatrix4(av.body.matrix) : (av.stk && av.sk ? nkTA.set(0, -0.03, 0.042) : av.stk ? nkTA.set(0, -0.1, 0.02) : av.sen ? nkTA.set(0, -0.04, 0.08) : nkTA.set(0, -0.08, 0.1)).applyQuaternion(av.head.quaternion).add(av.head.position);
         const nkB = nkTB.set(0, -0.1, 0.03).applyMatrix4(av.body.matrix);
-        { const nl = nkA.distanceTo(nkB), thin = (av.plW > 0 && nl > 0.16) ? Math.max(0.4, Math.sqrt(0.16 / nl)) : 1; placeLimb(av.neck, nkA, nkB, 0.045 * K * thin * (av.stk ? (av.sk ? 1.7 : 1.25) : 1));   // (pulled long it gets thinner)
+        { const nl = nkA.distanceTo(nkB), thin = (av.plW > 0 && nl > 0.16) ? Math.max(0.4, Math.sqrt(0.16 / nl)) : 1; placeLimb(av.neck, nkA, nkB, 0.045 * K * thin * (av.stk ? 1.25 : 1));   // (pulled long it gets thinner)
           const pd = av.plP0 ? av.plP.distanceTo(av.plP0) : 0, onN = av.plK === 3 && av.plW > 0.2 && pd > 0.01 && nl > 0.1 && !headOff, fN = Math.min(1, pd / (av.plS || 0.35));
           stretchTendons(av, 2, nkB, nkA, fN, onN, false); bD.copy(nkA).sub(nkB).normalize(); pullBlood(av, 2, nkB, bD, fN, onN, t); }
         av.sh[2].copy(nkA); av.sd[2].set(0, 1, 0); av.tp[2].copy(nkA);
@@ -22700,7 +23015,7 @@ function makeVote(env) {
     bodyLean += (leanTarget - bodyLean) * Math.min(1, 10 * dt);
     bodyG.rotation.x = bodyLean;
     bodyG.updateMatrix();
-    ((Mon.mon && Monsters.isStalker()) ? nkA.set(0, -0.1, 0.02) : (Mon.mon && Monsters.isSen()) ? nkA.set(0, -0.04, 0.08) : nkA.set(0, -0.08, 0.1)).applyQuaternion(headG.quaternion).add(headG.position);                          // under the back of the jaw
+    ((Mon.mon && Monsters.isStalker()) ? (stkSkin ? nkA.set(0, -0.03, 0.042) : nkA.set(0, -0.1, 0.02)) : (Mon.mon && Monsters.isSen()) ? nkA.set(0, -0.04, 0.08) : nkA.set(0, -0.08, 0.1)).applyQuaternion(headG.quaternion).add(headG.position);                          // under the back of the jaw
     nkB.set(0, -0.1, 0.03).applyMatrix4(bodyG.matrix);                                             // just inside the top of the chest (follows the lean)
     placeLimb(neckM, nkA, nkB, 0.045 * Mon.k * ((Mon.mon && Monsters.isStalker()) ? (Monsters.skin() ? 1.7 : 1.25) : 1));
     neckM.visible = true;
