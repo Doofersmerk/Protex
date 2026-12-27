@@ -889,6 +889,17 @@ function handle(conn, text) {
       broadcast(p.room, { t: 'mvo', k: k, by: p.id });
       return;
     }
+    case 'mim': {                                              // (v312) the Misplaced is a thing now (k: which, p: [x, y, z, turn]), or has come out of it (k: -1): only from a live monster of that kind, near where it stands; told to the others
+      if (!p || !p.room || !p.state || !((p.state[29] | 0) & 32) && m.k !== -1) return;
+      const k = m.k; if (!Number.isInteger(k) || k < -1 || k > 7) return;
+      const nw = Date.now(); if (k >= 0 && p.mimAt && nw - p.mimAt < 300) return;
+      if (k < 0) { if (!p.mim) return; p.mim = 0; broadcast(p.room, { t: 'mim', id: p.id, k: -1 }, p.id); return; }
+      const q = m.p; if (((p.state[29] | 0) & 335544320) !== 335544320 || ((p.state[29] | 0) & 128)) return;
+      if (!Array.isArray(q) || q.length !== 4 || !q.every(function (v) { return typeof v === 'number' && isFinite(v); }) || Math.abs(q[3]) > 13) return;
+      if (Math.hypot(q[0] - p.state[0], q[2] - p.state[2]) > 6 || Math.abs(q[1] - p.state[1]) > 5) return;
+      p.mimAt = nw; p.mim = 1; broadcast(p.room, { t: 'mim', id: p.id, k: k, p: q }, p.id);
+      return;
+    }
     case 'rtc': {                                              // voice chat set-up between two players of the same room (offers, answers): passed on as it is, never stored
       if (!p || !p.room || !Number.isInteger(m.to) || typeof m.d !== 'string' || m.d.length > 7000 || (m.k !== 'o' && m.k !== 'a')) return;
       const o = p.room.players.get(m.to);
