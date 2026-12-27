@@ -1917,3 +1917,6 @@ A sharper floor (slabs with bevels and anchor bolts, cracks, stains, drag marks,
 ## v294 — stalker passive
 - Stand still and look at one survivor for 10 s without being stared at: a red bar fills. A glance from them does not count; a 1 s stare empties it. Looking away or moving drains it over about 3 s.
 - Full bar = that survivor is marked, and the next ability use dashes straight to them, at any distance (normal 8 s cooldown).
+
+## v295
+- The stalker bar is detailed: clawed iron frame, an eye that opens as it fills, a notch per second, drips, and it throbs when marked.

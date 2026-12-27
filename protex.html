@@ -23800,18 +23800,70 @@ function makeVote(env) {
       return true;
     }
     function targets() { list.length = 0; MP.Avatars.targets(list); Bots.targets(list); return list; }
+    // (v295) the bar is drawn on its own little canvas: a clawed iron frame, an eye that opens as it fills, a notch for each second, blood that drips from it; marked: the eye flares and it throbs
+    let cv = null, cx = null, tex = null, key = '';
+    function paintBar(p, full, beat) {
+      const x = cx, W = 640, H = 160, L = 150, R = 600, Y = 62, HH = 34;
+      x.clearRect(0, 0, W, H);
+      const poly = function (pts, f, st, wd) { x.beginPath(); pts.forEach(function (q, i) { if (i) x.lineTo(q[0], q[1]); else x.moveTo(q[0], q[1]); }); x.closePath(); if (f) { x.fillStyle = f; x.fill(); } if (st) { x.strokeStyle = st; x.lineWidth = wd || 2; x.stroke(); } };
+      // the frame: dark iron with a lit top edge, pointed ends and thorns
+      const iron = x.createLinearGradient(0, Y - 14, 0, Y + HH + 14); iron.addColorStop(0, '#6d6a70'); iron.addColorStop(0.18, '#35323a'); iron.addColorStop(0.8, '#141216'); iron.addColorStop(1, '#3a363e');
+      poly([[L - 20, Y - 10], [R + 4, Y - 10], [R + 34, Y + HH / 2], [R + 4, Y + HH + 10], [L - 20, Y + HH + 10]], iron, '#050406', 4);
+      for (let i = 0; i < 6; i++) { const tx = L + 30 + i * 78; poly([[tx, Y - 10], [tx + 9, Y - 27 - (i % 2) * 6], [tx + 17, Y - 10]], '#4a464e', '#050406', 2); poly([[tx + 34, Y + HH + 10], [tx + 41, Y + HH + 24], [tx + 49, Y + HH + 10]], '#2c2930', '#050406', 2); }
+      poly([[L - 4, Y], [R, Y], [R + 14, Y + HH / 2], [R, Y + HH], [L - 4, Y + HH]], '#0c0305', '#000', 3);
+      // the fill: wet red, lighter along the top, veins through it, a hot front edge
+      const end = L + (R - L) * p;
+      if (p > 0.004) {
+        x.save(); x.beginPath(); x.rect(L - 4, Y + 2, end - L + 4 + (full ? 14 : 0), HH - 4); x.clip();
+        const g = x.createLinearGradient(0, Y, 0, Y + HH); g.addColorStop(0, full && beat ? '#ff9a8a' : '#ff5a4a'); g.addColorStop(0.3, full && beat ? '#ff2a20' : '#d2121c'); g.addColorStop(1, '#4c0308');
+        x.fillStyle = g; x.fillRect(L - 4, Y, R - L + 22, HH);
+        x.strokeStyle = 'rgba(40,0,4,0.75)'; x.lineWidth = 2;
+        for (let v = 0; v < 3; v++) { x.beginPath(); for (let k = L; k <= R + 14; k += 18) { const y = Y + 9 + v * 8 + Math.sin(k * 0.045 + v * 2.1) * 6 + Math.sin(k * 0.13 + v) * 2.5; if (k === L) x.moveTo(k, y); else x.lineTo(k, y); } x.stroke(); }
+        x.fillStyle = 'rgba(255,220,210,0.35)'; x.fillRect(L, Y + 6, R - L, 3);
+        x.restore();
+        if (!full) { x.fillStyle = 'rgba(255,190,170,0.95)'; x.fillRect(end - 3, Y + 3, 3, HH - 6); }
+      }
+      for (let i = 1; i < NEED; i++) { const nx = L + (R - L) * i / NEED; x.fillStyle = 'rgba(0,0,0,0.75)'; x.fillRect(nx - 1.5, Y + 2, 3, HH - 4); x.fillStyle = 'rgba(255,255,255,0.16)'; x.fillRect(nx + 1.5, Y + 2, 1, HH - 4); }
+      // drips hanging from the filled part
+      [0.12, 0.31, 0.55, 0.74, 0.93].forEach(function (u, i) {
+        if (p < u) return;
+        const dx = L + (R - L) * u, len = Math.min(1, (p - u) * 4) * (14 + (i * 11) % 19);
+        x.fillStyle = '#8c050c'; x.fillRect(dx - 2.5, Y + HH + 8, 5, len); x.beginPath(); x.arc(dx, Y + HH + 9 + len, 4.5, 0, Math.PI * 2); x.fill(); x.fillStyle = 'rgba(255,170,160,0.8)'; x.fillRect(dx - 2, Y + HH + 6 + len, 2, 3);
+      });
+      // rivets
+      [[L - 10, Y - 4], [L - 10, Y + HH + 4], [R + 2, Y - 4], [R + 2, Y + HH + 4]].forEach(function (q) { x.fillStyle = '#0a090b'; x.beginPath(); x.arc(q[0], q[1], 4.5, 0, Math.PI * 2); x.fill(); x.fillStyle = '#a9a4ae'; x.beginPath(); x.arc(q[0] - 1, q[1] - 1, 2, 0, Math.PI * 2); x.fill(); });
+      // the eye at the front: shut slit -> wide open
+      const ex = 74, ey = Y + HH / 2;
+      if (full) { const gl = x.createRadialGradient(ex, ey, 20, ex, ey, 74); gl.addColorStop(0, beat ? 'rgba(255,30,30,0.85)' : 'rgba(200,10,20,0.5)'); gl.addColorStop(1, 'rgba(200,0,0,0)'); x.fillStyle = gl; x.fillRect(0, 0, 160, H); }
+      x.fillStyle = iron; x.beginPath(); x.arc(ex, ey, 52, 0, Math.PI * 2); x.fill(); x.strokeStyle = '#050406'; x.lineWidth = 4; x.stroke();
+      for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 + 0.3; poly([[ex + Math.cos(a - 0.14) * 50, ey + Math.sin(a - 0.14) * 50], [ex + Math.cos(a) * 68, ey + Math.sin(a) * 68], [ex + Math.cos(a + 0.14) * 50, ey + Math.sin(a + 0.14) * 50]], '#45414a', '#050406', 2); }
+      const op = 5 + 27 * p;
+      const lens = function () { x.beginPath(); x.moveTo(ex - 40, ey); x.quadraticCurveTo(ex, ey - op * 1.7, ex + 40, ey); x.quadraticCurveTo(ex, ey + op * 1.7, ex - 40, ey); x.closePath(); };
+      lens(); x.fillStyle = full ? '#3a0004' : '#d9cfc4'; x.fill();
+      x.save(); lens(); x.clip();
+      x.strokeStyle = 'rgba(170,20,30,0.8)'; x.lineWidth = 1.6; for (let i = 0; i < 8; i++) { const a = i * 0.8 + 0.2; x.beginPath(); x.moveTo(ex + Math.cos(a) * 40, ey + Math.sin(a) * 24); x.lineTo(ex + Math.cos(a + 0.2) * 27, ey + Math.sin(a + 0.2) * 14); x.lineTo(ex + Math.cos(a) * 16, ey + Math.sin(a) * 9); x.stroke(); }
+      const ir = x.createRadialGradient(ex, ey, 2, ex, ey, 19); ir.addColorStop(0, '#ffd070'); ir.addColorStop(0.35, '#ff2a14'); ir.addColorStop(1, '#4a0004'); x.fillStyle = ir; x.beginPath(); x.arc(ex, ey, 19, 0, Math.PI * 2); x.fill();
+      x.fillStyle = '#000'; x.beginPath(); x.ellipse(ex, ey, full ? 3 : 8 - 4 * p, 15, 0, 0, Math.PI * 2); x.fill();
+      x.fillStyle = '#fff'; x.beginPath(); x.arc(ex - 7, ey - 8, 3.5, 0, Math.PI * 2); x.fill();
+      x.restore(); lens(); x.strokeStyle = '#12040a'; x.lineWidth = 4; x.stroke();
+      // the words
+      x.font = '900 25px ' + FONT_D; x.textAlign = 'center'; x.lineWidth = 6; x.strokeStyle = 'rgba(0,0,0,0.9)';
+      const word = full ? 'MARKED  -  DASH' : 'WATCHING  ' + Math.floor(p * NEED) + ' / ' + NEED;
+      x.lineJoin = 'round'; x.strokeText(word, (L + R) / 2, 26); x.lineJoin = 'miter'; x.fillStyle = full ? (beat ? '#ffffff' : '#ff4a40') : '#e9dcd2'; x.fillText(word, (L + R) / 2, 26);
+    }
     function makeBar() {
-      const m = function (c, w, h, o) { const x = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthTest: false, depthWrite: false, fog: false, toneMapped: false })); x.frustumCulled = false; return x; };
-      bar = new THREE.Group(); bar.position.set(0, -0.15, -0.6);
-      const edge = m(0x000000, 0.214, 0.022, 0.75); edge.renderOrder = 997; bar.add(edge);
-      fill = m(0xe0101c, 0.2, 0.012, 0.95); fill.renderOrder = 999; mat = fill.material; bar.add(fill);
-      bar.visible = false; camera.add(bar);
+      cv = document.createElement('canvas'); cv.width = 640; cv.height = 160; cx = cv.getContext('2d');
+      tex = new THREE.CanvasTexture(cv); tex.anisotropy = 4;
+      bar = new THREE.Mesh(new THREE.PlaneGeometry(0.256, 0.064), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, fog: false, toneMapped: false }));
+      bar.position.set(0, -0.15, -0.6); bar.renderOrder = 999; bar.frustumCulled = false; bar.visible = false; camera.add(bar);
     }
     function draw() {
       if (!bar) { if (show <= 0.005) return; makeBar(); }
       bar.visible = show > 0.005;
-      const p = Math.max(0.001, Math.min(1, show)); fill.scale.x = p; fill.position.x = -0.1 * (1 - p);
-      if (mark) mat.color.setHex((performance.now() % 500) < 250 ? 0xff2a2a : 0x9a0610); else mat.color.setHex(0xe0101c);
+      if (!bar.visible) return;
+      const full = !!mark, beat = full && (performance.now() % 600) < 260, p = Math.max(0, Math.min(1, show)), k = Math.round(p * 100) + (full ? 'f' : '') + (beat ? 'b' : '');
+      if (k !== key) { key = k; paintBar(p, full, beat); tex.needsUpdate = true; }         // (only painted again when something on it changes)
+      bar.scale.setScalar(beat ? 1.05 : 1);
     }
     function reset() { ch.clear(); mark = null; show = 0; dash = null; have = false; speed = 9; if (bar) bar.visible = false; }
     // the spot to arrive at: 0.8 m short of them on your side (or another side, if that is inside something)
@@ -23892,7 +23944,7 @@ function makeVote(env) {
       show = mark ? 1 : top;
       draw();
     }
-    return { use: use, tick: tick, reset: reset, dashing: function () { return !!dash; }, marked: function () { return mark; }, fill: function () { return show; } };
+    return { use: use, tick: tick, reset: reset, canvas: function () { return cv; }, dashing: function () { return !!dash; }, marked: function () { return mark; }, fill: function () { return show; } };
   })();
 
   const Phantom = (function () {
