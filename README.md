@@ -1955,3 +1955,6 @@ A sharper floor (slabs with bevels and anchor bolts, cracks, stains, drag marks,
 ## v302: no more freeze on transforming
 - Every monster, the mace-hit pieces, the blood and the park are now made and sent to the graphics card on the loading screen, so changing form or the first kill no longer stops the game. Loading takes a little longer.
 - Gift for Textr: the Void pickaxe and the Sun bag (taken from the wall in the Mines).
+
+## v304
+- Textr's void pickaxe gift now goes straight into the chest instead of waiting on the wall.
