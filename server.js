@@ -26,6 +26,7 @@ const http = require('http');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
+const zlib = require('zlib');
 
 const PORT = +process.env.PORT || 8080;
 const BOOT = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);   // (v248) one id for this run of the server: every deploy or restart is a new one, and the page reloads itself when it sees the id change
@@ -196,12 +197,15 @@ function nameBlock(name, dev) {
 }
 function claimName(name, dev) { const l = name.toLowerCase(); if (!claimed.has(l)) { claimed.set(l, dev); saveNames(); } }
 const REPORTS_FILE = process.env.REPORTS_FILE || path.join(__dirname, 'reports.json');
-let reports = [];
-try { const o = JSON.parse(fs.readFileSync(REPORTS_FILE, 'utf8')); if (Array.isArray(o)) reports = o.slice(-500); } catch (e) { /* no reports file yet */ }
+let reports = [], reportNo = 1;                                  // { id, at, room, by, byDev, reported, reportedDev, st: '' | 'ban' | 'no', mod }
+try { const o = JSON.parse(fs.readFileSync(REPORTS_FILE, 'utf8')); if (Array.isArray(o)) reports = o.filter(function (r) { return r && typeof r === 'object'; }).slice(-500); } catch (e) { /* no reports file yet */ }
+reports.forEach(function (r) { if (!Number.isInteger(r.id)) r.id = reportNo; reportNo = Math.max(reportNo, r.id + 1); });
+function saveReports() { try { fs.writeFileSync(REPORTS_FILE, JSON.stringify(reports)); } catch (e) { console.log('reports file not saved:', e.message); } }
 function addReport(r) {                                         // player reports (the newest 500 are kept)
+  r.id = reportNo++; r.st = '';
   reports.push(r); if (reports.length > 500) reports.shift();
   console.log('REPORT', JSON.stringify(r));
-  try { fs.writeFileSync(REPORTS_FILE, JSON.stringify(reports)); } catch (e) { console.log('reports file not saved:', e.message); }
+  saveReports();
 }
 function err(conn, code, msg) { conn.send({ t: 'err', code: code, msg: msg }); }
 
@@ -254,6 +258,62 @@ function admList(admin) {                                      // everybody on t
   rooms.forEach(function (rm) { rm.players.forEach(function (q) { if (q.id !== admin.id && a.length < 120) a.push({ id: q.id, name: q.name, room: rm.code, on: !!q.conn, fr: !!q.frozen }); }); });
   a.sort(function (x, y) { const l = x.name.toLowerCase(), r = y.name.toLowerCase(); return l < r ? -1 : l > r ? 1 : x.id - y.id; });
   return { t: 'admlist', players: a };
+}
+
+/* ------------------------------------------------------------------ THE STAFF ROOM (behind the STAFF ONLY door of the lobby)
+   Moderators only: a pose inside it from anybody else is not taken. Its computer shows every report of the whole server and can ban the reported player's device from there (also when he is not
+   playing), or let him back in. What the moderators look like (for the WALL OF MODS) is remembered from the last time each was seen. */
+const STAFF = { x0: 6.75, x1: 16.7, z0: -17.2, z1: -10.95, y0: -1, y1: 3.4 };       // must match the room in protex.html
+const MOD_NAMES = (process.env.ADMIN_NAMES || 'Tobxz,Textr,Brick,Meyahhh,Xlyric').split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+const MODS_FILE = process.env.MODS_FILE || path.join(__dirname, 'mods.json');
+let modLook = {};                                               // name (small letters) -> { sp: 'fox' | 'cat' | 'bear', fur: [r, g, b] | null, c: '#rrggbb' }
+try { const o = JSON.parse(fs.readFileSync(MODS_FILE, 'utf8')); if (o && typeof o === 'object') modLook = o; } catch (e) { /* no file yet */ }
+function inStaff(s) { return s[0] > STAFF.x0 && s[0] < STAFF.x1 && s[2] > STAFF.z0 && s[2] < STAFF.z1 && s[1] > STAFF.y0 && s[1] < STAFF.y1; }
+function seeMod(p) {
+  if (!p.state || p.disguised || ((p.state[29] | 0) & 32)) return;                   // (a monster has no face of its own, and a disguise is not his)
+  const v = p.state[32], bits = Math.round((v - Math.floor(v)) * 100), l = String(p.real).toLowerCase();
+  const o = { sp: (bits & 4) ? 'cat' : ((p.state[29] | 0) & 16777216) ? 'bear' : 'fox', fur: p.fur || null, c: p.color };
+  if (JSON.stringify(modLook[l]) === JSON.stringify(o)) return;
+  modLook[l] = o;
+  try { fs.writeFileSync(MODS_FILE, JSON.stringify(modLook)); } catch (e) { /* it is only the picture */ }
+}
+function cofNow(room) {                                          // the coffee machine as it is by now (the brewing goes on while nobody looks)
+  const c = room && room.cof; if (!c) return undefined;
+  const s = c.s.slice(), el = (Date.now() - c.at) / 1000;
+  if (s[3] > 0) { const left = Math.max(0, s[3] - el), k = Math.min(1, el / s[3]); s[4] = Math.round((s[4] + (1 - s[4]) * k) * 100) / 100; s[3] = Math.round(left * 10) / 10; }
+  return s;
+}
+function staffMsg(p) {
+  let players = 0; const on = new Set();
+  rooms.forEach(function (r) { r.players.forEach(function (q) { if (!q.conn) return; players++; if (isAdmin(q)) { seeMod(q); if (!q.disguised) on.add(String(q.real).toLowerCase()); } }); });
+  const cnt = {}; reports.forEach(function (r) { const k = r.reportedDev || r.reported; cnt[k] = (cnt[k] || 0) + 1; });
+  const open = reports.filter(function (r) { return !r.st; }).length;
+  const row = function (r) { const q = r.reportedDev && playerOf(r.reportedDev); return { id: r.id, at: r.at, room: r.room, by: r.by, name: r.reported, n: cnt[r.reportedDev || r.reported], st: r.st || '', mod: r.mod || undefined, on: q ? q.room.code : undefined, dev: r.reportedDev ? undefined : 0 }; };
+  const list = reports.filter(function (r) { return !r.st; }).slice(-60).reverse().map(row), done = reports.filter(function (r) { return r.st; }).slice(-60).reverse().map(row);
+  return { t: 'staff', players: players, rooms: rooms.size, up: Math.round(process.uptime()), open: open, total: reports.length, bans: bans.size, list: list, done: done, cof: cofNow(p && p.room),
+    mods: MOD_NAMES.map(function (n) { const l = n.toLowerCase(), o = modLook[l]; return { n: n, on: on.has(l), sp: o ? o.sp : undefined, fur: o ? o.fur : undefined, c: o ? o.c : undefined }; }) };
+}
+function playerOf(dev) { let f = null; rooms.forEach(function (r) { r.players.forEach(function (q) { if (q.dev === dev) f = q; }); }); return f; }
+function staffAct(p, conn, m) {                                  // { k: 'repban' | 'repno' | 'repun', id }: ban the reported device, set the report aside, or take the ban back
+  const r = reports.find(function (q) { return q.id === m.id; });
+  const no = function (why) { conn.send({ t: 'staffres', ok: false, k: m.k, why: why, name: r ? r.reported : '' }); conn.send(staffMsg(p)); };
+  if (!r) return no('gone');
+  if (m.k === 'repban') {
+    if (!r.reportedDev) return no('nodev');
+    const nm = String(r.reported).toLowerCase(), q = playerOf(r.reportedDev);
+    if (r.reportedDev === p.dev || (q && isAdmin(q)) || ADMIN_NAMES.some(function (n) { return claimed.get(n) === r.reportedDev; }) || (ADMIN_NAMES.indexOf(nm) >= 0 && claimed.get(nm) === r.reportedDev)) return no('mod');
+    bans.set(r.reportedDev, { name: r.reported, at: new Date().toISOString(), by: p.real }); saveBans(); frozenDevs.delete(r.reportedDev);
+    reports.forEach(function (x) { if (x.reportedDev === r.reportedDev && !x.st) { x.st = 'ban'; x.mod = p.real; } });
+    console.log('ADMIN', p.real, 'banned', r.reported, 'from report', r.id);
+    if (q) { if (q.conn) q.conn.send({ t: 'kicked', why: 'ban' }); removePlayer(q, 'banned'); }
+  } else if (m.k === 'repno') { if (!r.st) { r.st = 'no'; r.mod = p.real; } }
+  else {
+    if (r.reportedDev && bans.has(r.reportedDev)) { bans.delete(r.reportedDev); saveBans(); console.log('ADMIN', p.real, 'unbanned', r.reported); }
+    reports.forEach(function (x) { if (x === r || (x.reportedDev && x.reportedDev === r.reportedDev && x.st === 'ban')) { x.st = ''; x.mod = undefined; } });
+  }
+  saveReports();
+  conn.send({ t: 'staffres', ok: true, k: m.k, name: r.reported });
+  conn.send(staffMsg(p));
 }
 
 function freeSlot(room) {
@@ -869,6 +929,24 @@ function handle(conn, text) {
     case 'adm': {                                              // the admin menu: { k: 'list' } or { k: 'freeze' | 'kick' | 'ban', id } (anybody who is not an admin is ignored)
       if (!p || !isAdmin(p)) return;
       if (m.k === 'list') { conn.send(admList(p)); return; }
+      if (m.k === 'staff') { conn.send(staffMsg(p)); return; }                                    // the staff room's computer, TV and wall ask for the news
+      if (m.k === 'repban' || m.k === 'repno' || m.k === 'repun') { if (Number.isInteger(m.id)) staffAct(p, conn, m); return; }
+      if (m.k === 'door') {                                                                     // he is at the staff door: it opens on every screen of his room
+        const nw = Date.now(); if (!p.room || (p.doorAt && nw - p.doorAt < 600)) return; p.doorAt = nw;
+        broadcast(p.room, { t: 'staffdoor' }, p.id); return;
+      }
+      if (m.k === 'mug') {                                                                      // what he holds of the coffee things: { h: 0 | 1 | -1 (nothing), l: how full 0..10, c: 0-4 a mug, 5 the scoop, 6 the jug, 7 the cream, 8 the pot, -1 nothing in this paw, q: how it is turned in his paw }
+        if (!p.room || [0, 1, -1].indexOf(m.h) < 0 || !Number.isInteger(m.l) || m.l < 0 || m.l > 10 || !Number.isInteger(m.c) || m.c < -1 || m.c > 8) return;
+        const q = Array.isArray(m.q) && m.q.length === 4 && m.q.every(function (v) { return typeof v === 'number' && v >= -1 && v <= 1; }) ? m.q.map(function (v) { return Math.round(v * 100) / 100; }) : undefined;
+        const nw = Date.now(); if (m.h >= 0 && p.mugAt && nw - p.mugAt < 90) return; p.mugAt = nw;
+        broadcast(p.room, { t: 'mug', id: p.id, h: m.h, l: m.l, c: m.c, q: q }, p.id); return;
+      }
+      if (m.k === 'cof') {                                                                      // the coffee machine of this room: [scoops of beans 0..2, water 0..1, cream 0..1, seconds left of the brewing, the pot 0..1]
+        const s = m.s, top = [2, 1, 1, 600, 1];
+        if (!p.room || !Array.isArray(s) || s.length !== 5 || !s.every(function (v, i) { return typeof v === 'number' && v >= 0 && v <= top[i]; })) return;
+        p.room.cof = { s: s.map(function (v) { return Math.round(v * 100) / 100; }), at: Date.now() };
+        broadcast(p.room, { t: 'cof', s: p.room.cof.s }, p.id); return;
+      }
       if (m.k === 'disguise') {                                // { k: 'disguise', on: true | false }: a random callsign for everybody else to see (and the real one back)
         if (typeof m.on !== 'boolean') return;
         if (m.on && !p.disguised) {
@@ -1148,6 +1226,7 @@ function handle(conn, text) {
       const now = Date.now();
       const s = validState(m.s, p.state, (now - p.stateAt) / 1000);
       if (!s) { conn.strikes++; return; }
+      if (inStaff(s) && !isAdmin(p)) return;                                       // (the staff room: moderators only)
       const wasDark = !p.state || ((p.state[29] | 0) & 134217728);                      // (v256) the moment the flags say Darkness: a 1 in 3 chance of the voice line "You all know the truth."
       p.state = s; p.stateAt = now; p.dirty = true;
       if (!wasDark && ((s[29] | 0) & 134217728) && p.room && Math.random() < 1 / 3) broadcast(p.room, { t: 'vl', n: 3 });
@@ -1178,17 +1257,29 @@ setInterval(function () {                                       // refresh every
 }, 4000);
 
 /* ------------------------------------------------------------------ HTTP + upgrade */
-let gameCache = null, gameMtime = 0;
+// the page is read once, and kept as it is and packed (about a third of the size): packed with gzip at once, with brotli a moment later. Its ETag lets a headset that already has this version skip the download
+let game = null;
 function gameHtml() {
   try {
     const st = fs.statSync(GAME_FILE);
-    if (!gameCache || st.mtimeMs !== gameMtime) { gameCache = fs.readFileSync(GAME_FILE); gameMtime = st.mtimeMs; }
-    return gameCache;
+    if (!game || st.mtimeMs !== game.mtime) {
+      const raw = fs.readFileSync(GAME_FILE), g = game = { mtime: st.mtimeMs, raw: raw, gz: zlib.gzipSync(raw, { level: 7 }), br: null, tag: crypto.createHash('sha1').update(raw).digest('hex').slice(0, 20) };
+      zlib.brotliCompress(raw, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 9, [zlib.constants.BROTLI_PARAM_SIZE_HINT]: raw.length } }, function (e, out) { if (!e) g.br = out; });
+    }
+    return game;
   } catch (e) { return null; }
+}
+function sendGame(req, res, g) {
+  const hdr = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'ETag': '"' + g.tag + '"', 'Vary': 'Accept-Encoding', 'X-Content-Type-Options': 'nosniff' };
+  if (String(req.headers['if-none-match'] || '').indexOf(g.tag) >= 0) { res.writeHead(304, hdr); return res.end(); }
+  const ae = String(req.headers['accept-encoding'] || ''), br = g.br && /\bbr\b/.test(ae), gz = /\bgzip\b/.test(ae), body = br ? g.br : (gz ? g.gz : g.raw);
+  if (br) hdr['Content-Encoding'] = 'br'; else if (gz) hdr['Content-Encoding'] = 'gzip';
+  hdr['Content-Length'] = body.length; res.writeHead(200, hdr); res.end(req.method === 'HEAD' ? undefined : body);
 }
 const STATIC = {
   '/manifest.webmanifest': ['manifest.webmanifest', 'application/manifest+json', 'no-cache'],
   '/sw.js': ['sw.js', 'application/javascript; charset=utf-8', 'no-cache'],
+  '/three.min.js': ['three.min.js', 'application/javascript; charset=utf-8', 'public, max-age=604800'],     // (the 3D library, r128: used only when its own host does not answer)
   '/icon-192.png': ['icon-192.png', 'image/png'],
   '/icon-512.png': ['icon-512.png', 'image/png'],
   '/icon-512-maskable.png': ['icon-512-maskable.png', 'image/png'],
@@ -1330,10 +1421,9 @@ const server = http.createServer(function (req, res) {
     return res.end(JSON.stringify({ ok: true, rooms: rooms.size, players: players, connections: conns.size, uptime: Math.round(process.uptime()) }));
   }
   if (url === '/' || url === '/index.html' || url === '/protex.html') {
-    const html = gameHtml();
-    if (!html) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('protex.html not found next to server.js (or set GAME_FILE).'); }
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
-    return res.end(html);
+    const g = gameHtml();
+    if (!g) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('protex.html not found next to server.js (or set GAME_FILE).'); }
+    return sendGame(req, res, g);
   }
   const asset = STATIC[url];
   if (asset) {                                                  // the web app files (manifest, icons, service worker, privacy page, the store link file)
@@ -1378,7 +1468,9 @@ server.on('upgrade', function (req, socket) {
   conn.send({ t: 'hello', max: MAX_PLAYERS, tick: TICK_HZ, now: Date.now(), boot: BOOT });
 });
 
+gameHtml();                                                     // (read and packed before anybody asks)
 server.listen(PORT, BIND, function () {
   console.log('PROTEX server on http://' + BIND + ':' + PORT + '  (rooms of up to ' + MAX_PLAYERS + ', ' + TICK_HZ + ' Hz)');
 });
 process.on('SIGTERM', function () { process.exit(0); });
+process.on('uncaughtException', function (e) { console.error('unexpected error (the server goes on):', e && e.stack || e); if (e && (e.code === 'EADDRINUSE' || e.code === 'EACCES')) process.exit(1); });

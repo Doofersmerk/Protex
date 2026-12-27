@@ -197,7 +197,7 @@ const st = (x, y, z, extra) => { const a = new Array(33).fill(0); a[0] = x; a[1]
   LB.send({ t: 'join', name: 'LB', code: lcode }); await sleep(150);
   const w0 = LA.all('lift')[0];
   ok(w0 && w0.full === true && w0.at === 'lobby' && w0.st === 'idle' && w0.p === 1, 'a new room starts with its lift at the lobby, doors open (sent with the welcome)');
-  ok(LB.all('lift').length === 1 && LB.all('lift')[0].full === true, 'a joining player is sent the lift\'s state too');
+  ok(LB.all('lift').length === 2 && LB.all('lift').every(m => m.full === true), 'a joining player is sent the state of both lifts too');
   LA.clear(); LB.clear();
   LA.send({ t: 'lift', dest: 'shop' }); await sleep(200);
   ok(LA.all('lift').length === 0, 'a button press from a player with no position yet (so not near the lift) is ignored');
@@ -215,8 +215,8 @@ const st = (x, y, z, extra) => { const a = new Array(33).fill(0); a[0] = x; a[1]
   ok(!LA.all('lift').some(m => m.dest === 'br' || m.dest === 'lobby'), 'while the cab is busy nobody can change its mind');
   const mv = await waitFor(LA, m => m.t === 'lift' && m.st === 'moving', 3000);
   const tMv = Date.now() - tReq;
-  ok(mv && tMv > 1200 && tMv < 1900, 'the doors take about 1.4 s to shut, then it moves (' + tMv + ' ms)');
-  ok(mv && mv.from === 0 && mv.to === -8 && Math.abs(mv.dur - 6.5) < 0.01, 'the ride to the shop is 8 m and takes 6.5 s: from ' + (mv && mv.from) + ' to ' + (mv && mv.to) + ' in ' + (mv && mv.dur));
+  ok(mv && tMv > 1000 && tMv < 1700, 'the doors take about 1.2 s to shut, then it moves (' + tMv + ' ms)');
+  ok(mv && mv.from === 0 && mv.to === -8 && Math.abs(mv.dur - 6.5 / 1.2) < 0.01, 'the ride to the shop is 8 m and takes 5.4 s: from ' + (mv && mv.from) + ' to ' + (mv && mv.to) + ' in ' + (mv && mv.dur));
   await sleep(3200);
   const mid = LB.all('lift').filter(m => m.st === 'moving').pop();
   ok(mid && mid.tm > 2.0 && mid.tm < 4.0, 'while it moves the server keeps sending how far along it is (tm=' + (mid && mid.tm) + ')');
@@ -228,7 +228,7 @@ const st = (x, y, z, extra) => { const a = new Array(33).fill(0); a[0] = x; a[1]
   ok(op && op.at === 'shop' && op.dest === 'shop' && op.p < 0.2, 'it arrives at the shop and the doors start to open');
   const idl = await waitFor(LA, m => m.t === 'lift' && m.st === 'idle', 3000);
   const tIdle = Date.now() - tReq;
-  ok(idl && idl.at === 'shop' && idl.p === 1 && tIdle > 9000 && tIdle < 10200, 'doors open, it is idle at the shop after about 9.3 s (' + tIdle + ' ms)');
+  ok(idl && idl.at === 'shop' && idl.p === 1 && tIdle > 7400 && tIdle < 8700, 'doors open, it is idle at the shop after about 7.8 s (' + tIdle + ' ms)');
   const phases = c => { const out = []; c.all('lift').forEach(m => { if (!out.length || out[out.length - 1].split(':')[0] !== m.st) out.push(m.st + ':' + m.at); }); return out; };
   const pa = phases(LA), pb = phases(LB), seqs = LB.all('lift').map(m => m.seq);
   ok(pa.join() === pb.join() && pa.map(x => x.split(':')[0]).join('>') === 'closing>moving>opening>idle' && seqs.every((v, i) => i === 0 || v >= seqs[i - 1]), 'both players saw the same phases, in the same order: ' + pa.join(' > '));
@@ -238,22 +238,16 @@ const st = (x, y, z, extra) => { const a = new Array(33).fill(0); a[0] = x; a[1]
   LC.send({ t: 'st', s: st(120, 1.5, 120, { 29: 16 }) }); await sleep(100);
   LA.clear(); LC.send({ t: 'lift', dest: 'lobby' }); await sleep(250);
   ok(LA.all('lift').length === 0, 'a player 150 m away cannot call the lift');
-  // the Backrooms stop: the cab rides to y=-16 and is then set down in the bay 66.9 m east
+  // the Backrooms are gone: their stop is not there any more
   LA.clear();
   LA.send({ t: 'st', s: st(-14.4, -6.5, -1, { 29: 16 }) }); await sleep(100);
-  LA.send({ t: 'lift', dest: 'br' });
-  const mv2 = await waitFor(LA, m => m.t === 'lift' && m.st === 'moving', 3000);
-  ok(mv2 && mv2.from === -8 && mv2.to === -16 && Math.abs(mv2.dur - 6.5) < 0.01, 'shop to B2 is one more floor: 8 m, 6.5 s');
-  const op2 = await waitFor(LA, m => m.t === 'lift' && m.st === 'opening', 9000);
-  ok(op2 && op2.at === 'br', 'it arrives at the Backrooms stop');
-  const id2 = await waitFor(LA, m => m.t === 'lift' && m.st === 'idle', 3000);
-  ok(id2 && id2.at === 'br' && id2.p === 1, 'and sits there idle with its doors open');
-  LA.send({ t: 'st', s: st(52, 1.5, -1, { 29: 16 }) }); await sleep(100);        // standing in the Backrooms' bay
-  LA.clear(); LA.send({ t: 'lift', dest: 'lobby' });
+  LA.send({ t: 'lift', dest: 'br' }); await sleep(300);
+  ok(LA.all('lift').length === 0, 'the Backrooms stop was taken out: a request for it changes nothing');
+  LA.send({ t: 'lift', dest: 'lobby' });
   const mv3 = await waitFor(LA, m => m.t === 'lift' && m.st === 'moving', 3000);
-  ok(mv3 && mv3.at === 'br' && mv3.from === -16 && mv3.to === 0 && Math.abs(mv3.dur - 10.56) < 0.05, 'calling it back from the Backrooms: B2 to the lobby is 16 m, ' + (mv3 && mv3.dur) + ' s');
+  ok(mv3 && mv3.at === 'shop' && mv3.from === -8 && mv3.to === 0, 'and it rides back up to the lobby');
   await waitFor(LA, m => m.t === 'lift' && m.st === 'idle', 16000);
-  // there is no stop below the Backrooms any more: a request for one changes nothing
+  // a stop that never existed
   LA.send({ t: 'st', s: st(-14.4, 1.5, -1, { 29: 16 }) }); await sleep(100);
   LA.clear(); LA.send({ t: 'lift', dest: 'fac' }); await sleep(250);
   ok(LA.all('lift').length === 0, 'a request for a stop that no longer exists changes nothing');

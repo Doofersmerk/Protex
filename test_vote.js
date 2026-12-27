@@ -33,7 +33,7 @@ function client(name) {
   A.at(0, 1.2, 5); B.at(0, 1.2, 6); C.at(2, 1.2, 5); await sleep(400);
   ok(A.last('vote').q.length === 0, 'nobody in the lobby: queue is empty');
   // an empty hall has no vote going: whatever is cast then is dropped
-  A.send({ t: 'vote', k: 'map', v: 'br' }); await sleep(300);
+  A.send({ t: 'vote', k: 'map', v: 'forest' }); await sleep(300);
   ok(!A.last('vote').v[ida], 'a vote while nobody is in the hall is dropped (the vote starts over)');
   // A walks in, then B: queue order
   A.at(0, 1.2, -15); await sleep(400);
@@ -45,21 +45,21 @@ function client(name) {
   A.send({ t: 'vote', k: 'mode', v: 'kill' }); await sleep(300);
   ok(!A.last('vote').v[ida] || !A.last('vote').v[ida][1], 'mode votes are refused during the map vote');
   ok(A.last('vote').rem === 0, 'no timer until somebody votes');
-  A.send({ t: 'vote', k: 'map', v: 'pool' }); await sleep(300);
+  A.send({ t: 'vote', k: 'map', v: 'park' }); await sleep(300);
   let v = A.last('vote');
   ok(v.rem > 0 && v.rem <= 12000, 'first vote starts the 12 s timer (' + v.rem + ' ms)');
-  B.send({ t: 'vote', k: 'map', v: 'br' }); await sleep(100);
-  B.send({ t: 'vote', k: 'map', v: 'pool' }); await sleep(300);
+  B.send({ t: 'vote', k: 'map', v: 'forest' }); await sleep(100);
+  B.send({ t: 'vote', k: 'map', v: 'park' }); await sleep(300);
   v = B.last('vote');
-  ok(v.v[ida][0] === 'pool' && v.v[idb][0] === 'pool', 'both votes are counted');
+  ok(v.v[ida][0] === 'park' && v.v[idb][0] === 'park', 'both votes are counted');
   // C walks out again: leaving removes the vote
-  C.send({ t: 'vote', k: 'map', v: 'br' }); await sleep(300);
-  ok(C.last('vote').v[idc][0] === 'br', 'third player votes');
+  C.send({ t: 'vote', k: 'map', v: 'forest' }); await sleep(300);
+  ok(C.last('vote').v[idc][0] === 'forest', 'third player votes');
   C.at(2, 1.2, 5); await sleep(450);
-  ok(A.last('vote').v[idc] && A.last('vote').v[idc][0] === 'br', 'a player who walks out of the hall keeps their vote (everybody in the game votes, in the hall or not)');
+  ok(A.last('vote').v[idc] && A.last('vote').v[idc][0] === 'forest', 'a player who walks out of the hall keeps their vote (everybody in the game votes, in the hall or not)');
   await sleep(2000);
   v = A.last('vote');
-  ok(v.ph === 'mode' && v.mapWin === 'pool', 'after the timer the most-voted map wins (' + v.ph + ' ' + v.mapWin + ')');
+  ok(v.ph === 'mode' && v.mapWin === 'park', 'after the timer the most-voted map wins (' + v.ph + ' ' + v.mapWin + ')');
   // modes
   A.send({ t: 'vote', k: 'mode', v: 'mon' }); await sleep(300);
   v = A.last('vote');
@@ -69,7 +69,7 @@ function client(name) {
   ok(v.ph === 'round' && v.modeWin === 'mon', 'mode picked by the timer: 1 MONSTER, and the round starts at once, no countdown (' + v.ph + ' ' + v.modeWin + ')');
   await sleep(1000);
   const r = A.last('round');
-  ok(r && r.map === 'pool' && r.mode === 'mon' && r.ids.length === 2 && (r.mon === ida || r.mon === idb), 'round starts with the map, the mode and one monster chosen among the queue');
+  ok(r && r.map === 'park' && r.mode === 'mon' && r.ids.length === 2 && (r.mon === ida || r.mon === idb), 'round starts with the map, the mode and one monster chosen among the queue');
   ok(B.last('round') && !C.last('round') === false, 'everybody gets the round message');
   // the round: foxes all dead -> monster wins
   const mon = r.mon === ida ? A : B, fox = r.mon === ida ? B : A;
@@ -82,12 +82,12 @@ function client(name) {
   // everybody IN THE GAME picks the same: the vote moves on at once (the real timers here are 1.2 s and 0.8 s). C stands in the lobby and votes from there.
   A.at(0, 1.2, -15); B.at(1, 1.2, -16); C.at(2, 1.2, 5); await sleep(500);
   ok(A.last('vote').ph === 'map' && A.last('vote').q.length === 2, 'two in the hall, one in the lobby: a fresh map vote');
-  A.send({ t: 'vote', k: 'map', v: 'br' }); await sleep(150);
+  A.send({ t: 'vote', k: 'map', v: 'forest' }); await sleep(150);
   ok(A.last('vote').ph === 'map', 'one of three has voted: the vote waits');
-  B.send({ t: 'vote', k: 'map', v: 'br' }); await sleep(150);
+  B.send({ t: 'vote', k: 'map', v: 'forest' }); await sleep(150);
   ok(A.last('vote').ph === 'map', 'both in the hall agree but the one in the lobby has not voted: it waits');
-  C.send({ t: 'vote', k: 'map', v: 'br' }); await sleep(150);
-  ok(A.last('vote').ph === 'mode' && A.last('vote').mapWin === 'br', 'the player in the lobby votes too: all three agree, the mode vote opens at once');
+  C.send({ t: 'vote', k: 'map', v: 'forest' }); await sleep(150);
+  ok(A.last('vote').ph === 'mode' && A.last('vote').mapWin === 'forest', 'the player in the lobby votes too: all three agree, the mode vote opens at once');
   A.send({ t: 'vote', k: 'mode', v: 'kill' }); B.send({ t: 'vote', k: 'mode', v: 'mon' }); C.send({ t: 'vote', k: 'mode', v: 'kill' }); await sleep(250);
   ok(A.last('vote').ph === 'mode', 'different modes: the vote waits for the timer');
   B.send({ t: 'vote', k: 'mode', v: 'kill' }); await sleep(350);
@@ -97,23 +97,23 @@ function client(name) {
   // solo: 1 MONSTER cannot win with one player
   A.at(0, 1.2, -15); B.at(0, 1.2, 5); await sleep(500);
   ok(A.last('vote').can === false, '1 MONSTER is not available with one player in the hall');
-  A.send({ t: 'vote', k: 'map', v: 'br' }); await sleep(300);
+  A.send({ t: 'vote', k: 'map', v: 'forest' }); await sleep(300);
   ok(A.last('vote').ph === 'map', 'alone in the hall, but the other two in the game have not voted: it waits');
-  B.send({ t: 'vote', k: 'map', v: 'br' }); C.send({ t: 'vote', k: 'map', v: 'br' }); await sleep(300);
+  B.send({ t: 'vote', k: 'map', v: 'forest' }); C.send({ t: 'vote', k: 'map', v: 'forest' }); await sleep(300);
   ok(A.last('vote').ph === 'mode', 'everybody in the game has voted: the mode vote opens at once');
   A.send({ t: 'vote', k: 'mode', v: 'mon' }); await sleep(300);
   v = A.last('vote');
   ok(!v.v[ida] || !v.v[ida][1], 'a vote for 1 MONSTER is refused with one player');
   A.send({ t: 'vote', k: 'mode', v: 'kill' }); B.send({ t: 'vote', k: 'mode', v: 'kill' }); C.send({ t: 'vote', k: 'mode', v: 'kill' }); await sleep(500);
   const r2 = A.last('round');
-  ok(r2 && r2.mode === 'kill' && r2.map === 'br' && r2.ids.length === 1 && r2.mon === 0, 'KILL THE NPCS round starts (' + JSON.stringify(r2) + ')');
+  ok(r2 && r2.mode === 'kill' && r2.map === 'forest' && r2.ids.length === 1 && r2.mon === 0, 'KILL THE NPCS round starts (' + JSON.stringify(r2) + ')');
   A.at(56, 0, -1); await sleep(300);
   A.send({ t: 'npcdone' }); await sleep(300);
   ok(A.last('roundend') && A.last('roundend').why === 'npcs' && A.last('roundend').who === ida, 'first player to clear the NPCs ends the round');
   // ---- dying in a round: the client sends 'out' 5 s after a death (it is back in the lobby), and the server counts that player as out
   async function startRound(mode) {
     A.at(0, 1.2, -15); B.at(1, 1.2, -16); C.at(2, 1.2, 5); await sleep(500);
-    for (const c of [A, B, C]) c.send({ t: 'vote', k: 'map', v: 'br' }); await sleep(250);
+    for (const c of [A, B, C]) c.send({ t: 'vote', k: 'map', v: 'forest' }); await sleep(250);
     for (const c of [A, B, C]) c.send({ t: 'vote', k: 'mode', v: mode }); await sleep(450);
     const rd = A.last('round'); A.clear();                  // (forget the old messages: the checks below look for a fresh 'roundend')
     return rd;
@@ -134,21 +134,21 @@ function client(name) {
   ok(!A.last('roundend'), 'somebody who is not in the round cannot knock it out');
   B.send({ t: 'out' }); await sleep(600);
   ok(A.last('roundend') && A.last('roundend').why === 'allout', 'everybody in the round is out: it ends (' + (A.last('roundend') && A.last('roundend').why) + ')');
-  // the 1 MONSTER time limit is 5 minutes (300 s; here x0.1 = 30 s), and then the monster wins
+  // the 1 MONSTER time limit is 10 minutes (600 s; here x0.1 = 60 s), and then the monster wins
   rr = await startRound('mon');
   ok(rr && rr.mode === 'mon', 'another 1 MONSTER round starts');
   const t0 = Date.now(), mon3 = rr.mon === ida ? A : B, fox3 = rr.mon === ida ? B : A;
   mon3.at(150, 0, 0, 32); fox3.at(150, 0, 3, 0);
-  await sleep(27500);
-  ok(!A.last('roundend'), 'still running after 27 s (the cap is 30 s here)');
+  await sleep(57000);
+  ok(!A.last('roundend'), 'still running after 57 s (the cap is 60 s here)');
   await sleep(4000);
   const te = A.last('roundend');
-  ok(te && te.why === 'time' && Date.now() - t0 < 34000, 'time is up after 5 minutes (30 s scaled) (' + (te && te.why) + ')');
+  ok(te && te.why === 'time' && Date.now() - t0 < 64000, 'time is up after 10 minutes (60 s scaled) (' + (te && te.why) + ')');
   // ---- the monster is chosen in turns: p1, p2, p3, p1, ... (everybody stands in the hall here)
   const mons = [];
   for (let i = 0; i < 4; i++) {
     A.at(0, 1.2, -15, 0); B.at(1, 1.2, -16, 0); C.at(2, 1.2, -15.5, 0); await sleep(500);
-    for (const c of [A, B, C]) c.send({ t: 'vote', k: 'map', v: 'br' }); await sleep(250);
+    for (const c of [A, B, C]) c.send({ t: 'vote', k: 'map', v: 'forest' }); await sleep(250);
     for (const c of [A, B, C]) c.send({ t: 'vote', k: 'mode', v: 'mon' }); await sleep(450);
     const rd = A.last('round'); A.clear();
     mons.push(rd && rd.mon);
@@ -163,7 +163,7 @@ function client(name) {
   // ---- there is no SHAPESHIFTER mode any more: voting for it does nothing (the wendigo is the shapeshifter now)
   A.send({ t: 'out' }); B.send({ t: 'out' }); C.send({ t: 'out' }); await sleep(1500); A.clear();
   A.at(0, 1.2, -15, 0); B.at(1, 1.2, -16, 0); C.at(2, 1.2, 5, 0); await sleep(500);
-  for (const c of [A, B, C]) c.send({ t: 'vote', k: 'map', v: 'br' }); await sleep(250);
+  for (const c of [A, B, C]) c.send({ t: 'vote', k: 'map', v: 'forest' }); await sleep(250);
   A.clear();
   for (const c of [A, B, C]) c.send({ t: 'vote', k: 'mode', v: 'shape' }); await sleep(900);
   const sh = A.last('round');
@@ -175,7 +175,7 @@ function client(name) {
   A.at(0, 1.2, -15, 0); B.at(1, 1.2, -16, 0); C.at(2, 1.2, -15.5, 0); await sleep(500);
   A.send({ t: 'vote', k: 'map', v: 'forest' }); await sleep(300);
   ok(A.last('vote').v[ida] && A.last('vote').v[ida][0] === 'forest', 'a vote for the forest is counted');
-  B.send({ t: 'vote', k: 'map', v: 'forest' }); C.send({ t: 'vote', k: 'map', v: 'br' }); await sleep(300);
+  B.send({ t: 'vote', k: 'map', v: 'forest' }); C.send({ t: 'vote', k: 'map', v: 'forest' }); await sleep(300);
   A.send({ t: 'vote', k: 'map', v: 'nowhere' }); await sleep(300);
   ok(A.last('vote').v[ida][0] === 'forest', 'a vote for a map that does not exist is refused (the old vote stays)');
   await sleep(12500);

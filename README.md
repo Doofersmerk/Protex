@@ -1971,3 +1971,25 @@ A sharper floor (slabs with bevels and anchor bolts, cracks, stains, drag marks,
 - The rain: many more streaks of different sizes, fading tails, leaning with a gusting wind, splashes on the floor and the sound of rain.
 - Wipe it off or be blinded: enough blood left on the screen turns it solid red. Wiping takes a smaller patch and only part of the blood each stroke, so you have to go back and forth.
 - The wings have a joint: a hard downstroke with the tips trailing, then a slower lift with the wings folding.
+
+## v308: the staff room, a working coffee machine, solid walls, a safer engine
+**The staff room** (the door to the right of the voting hall, moderators only)
+- Quartz floor, light concrete walls, the WALL OF MODS (every moderator's face, name and whether he is on), a dark red couch, a low table, a TV with four channels (touch it), an oak desk with a computer and a chair that rolls.
+- The computer shows every report of the whole server. BAN (two touches), DISMISS, and HANDLED with UNDO. A ban works on a player in any room, and also when he is not playing. A moderator cannot be banned.
+- The door opens by itself for a moderator. Everybody else sees red beams that are solid, is put out if he gets in anyway, and the server does not show him in there.
+- Coffee, made by hand: two scoops of ground beans in the middle opening, water from the jug (fill it at the tap) in the left one, cream in the right one, START, three minutes. Take the pot, pour a mug, drink it slowly. A full mug gives 1.2x speed for ten minutes on every map (the time is on the right wrist). The room shares one machine.
+
+**Collisions**
+- A fast body can no longer go through a wall, a door or a table when the frame rate is low (it is moved in steps of at most 11 cm). Standing still on a slope no longer slides or shakes.
+- New solid parts: lift and mine door frames, the checkpoint gate's beam, the vote stands' screens and signs, the park tree's roots, the big ice crystals.
+
+**Engine**
+- Every part of the game runs on its own: when one fails, the rest goes on and the picture does not freeze.
+- The page is sent packed (0.75 MB instead of 2.7 MB) and is not downloaded again when it has not changed. If the 3D library's host does not answer, the game's own server sends its copy.
+- The test page (`?debug`) only works on the computer the game is tested on.
+- 80 unused variables, functions and pictures are gone. The Sun Bag no longer touches the shoulders.
+- `privacy.html` and `STORE_LISTING.md` say what the game really does (voice chat, device code, reports, purchases).
+
+**Tests**: `node test_staff.js` (the staff room on the server) is new. `test_vote.js` and `test_server.js` follow the present maps and lifts.
+
+**For the host**: the server's names, bans and reports are files next to it. On a host whose disk is emptied at each restart they are lost with it, and with them who owns a moderator's name. Set `ADMIN_DEVS` (the server's log prints a moderator's device code when he joins) so that nobody else can take one.
