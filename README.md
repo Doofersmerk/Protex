@@ -2018,6 +2018,9 @@ A sharper floor (slabs with bevels and anchor bolts, cracks, stains, drag marks,
 - **Ores have weight**: each ore in the backpack you wear or hold takes 0.6% off your speed, and they add up, down to 40% at the lowest. The panel on the wrist shows it. Jump height does not change.
 - Tools: `prof.js` (time per frame), `draws.js` (draw calls by kind), `ab.js` (the same views in two versions).
 
+## v316: THE CRUSHER'S MACE BALL
+- **The ball on the Crusher's mace has weight**: it hangs on a chain of ten links from the head of the mace, swings when the arm moves, runs out when he strikes and does not go through the head of the mace (`CrushLook.swing(dt)`, Verlet steps, 0.014 ms a frame). Test: `maceball`.
+
 ## v315: FIVE NEW THINGS TO WEAR
 - Scarf (90 chips), headphones (120), neon visor (140), halo (180), gold crown (300), on the stands of the shop and in its list (TRY ON works). `Gear`. Each head (fox, cat, bear, chameleon) has its own fit. The crown and the two hats cannot be worn together.
 - What you wear goes to the server with the fur colour: `{ t: 'fur', c, g }`, one bit each; the roster carries `gear`. A PROTEX week makes them free like the others.
