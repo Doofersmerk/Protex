@@ -7428,9 +7428,9 @@ window.PX_EARLY = (function () {
     }
     function empty(g) { while (g.children.length) g.remove(g.children[g.children.length - 1]); }       // (the pieces are shared and made once, so nothing is freed)
     // the body must fit between the head and the floor: in the headset the head is only 0.68 m up. BOT: how far the lowest spike of the body hangs below its top, per unit of size; DROP_MIN: the least the body hangs below the head
-    const BOT = 0.51, DROP_MIN = 0.12, GAP = 0.06;
-    function room(K, headAbove) {
-      const d0 = ND * Math.max(0, Math.min(1, (K - 1) / 0.5));
+    const BOT = 0.51, DROP_MIN = 0.12, GAP = 0.06, ND_PLAIN = 0.07;   // (v293: the plain stalker's neck is much shorter)
+    function room(K, headAbove, sk) {
+      const d0 = (sk ? ND : ND_PLAIN) * Math.max(0, Math.min(1, (K - 1) / 0.5));
       const budget = headAbove - 0.12 - GAP;                                   // from the top of the body (0.12 under the head) down to 6 cm above the floor
       if (d0 + BOT * K <= budget) return { drop: d0, sy: 1 };
       const drop = Math.min(d0, DROP_MIN);
@@ -12152,7 +12152,7 @@ window.PX_EARLY = (function () {
           let drp = 0, sy = 1, lean = 0;
           if (av.stk) {                                                         // a stalker: its body must fit between its head and the floor (see Stalker.room)
             if (t - (av.gT === undefined ? -9 : av.gT) > 0.25) { av.gT = t; av.gy = groundUnder(s[0], s[1], s[2]); av.hs[0].gy = av.hs[1].gy = av.gy; }
-            const r = Stalker.room(K, s[1] - av.gy);
+            const r = Stalker.room(K, s[1] - av.gy, av.stkSk);
             const ds = av.sT === undefined ? 1 : Math.min(1, 12 * Math.max(0, t - av.sT)); av.sT = t;           // (eased over about a tenth of a second, whatever the frame rate)
             const rsy = r.sy < 1 ? 1 : 1, rl = r.sy < 1 ? Math.min(0.7, r.lean) : 0;   // (full size, leaning back at most 40 degrees: what is left of it under the floor is the hips)
             if (av.sy === undefined) { av.sy = rsy; av.dr = r.drop; av.ln = rl; } else { av.sy += (rsy - av.sy) * ds; av.dr += (r.drop - av.dr) * ds; av.ln += (rl - av.ln) * ds; }
@@ -23407,7 +23407,7 @@ function makeVote(env) {
     headG.visible = true;
     headG.position.copy(headL); headG.position.y -= 0.04;   // head sits 4 cm lower, which halves the visible neck
     headG.scale.setScalar(1.25 * Mon.k);
-    const sb = (Mon.mon && Monsters.isStalker()) ? Stalker.room(Mon.k, headL.y - groundOffset()) : null;   // a stalker's body has to fit between the head and the floor
+    const sb = (Mon.mon && Monsters.isStalker()) ? Stalker.room(Mon.k, headL.y - groundOffset(), stkSkin) : null;   // a stalker's body has to fit between the head and the floor
     bodyG.scale.set(Mon.k, Mon.k * (sb ? sb.sy : 1), Mon.k);
     if (Mon.mon) { if (Monsters.isStalker()) animateStalkerHead(stkHeadG, performance.now() / 1000, 7.3); else if (Monsters.isWendigo()) Wendigo.animate(wdgHeadG, performance.now() / 1000, 7.3); else if (Monsters.isShy()) ShyLook.animate(shyHeadG, performance.now() / 1000, 7.3, rageT > 0); else if (Monsters.isSpider()) { SpiderLook.animateHead(spdHeadG, performance.now() / 1000, 7.3); SpiderLook.animateBody(spdBodyG, performance.now() / 1000, 7.3); SpiderLook.reach(spdBodyG, Mon.k, headL.y - groundOffset()); } else animateMonHead(monHeadG, performance.now() / 1000, 7.3); }
     headG.quaternion.setFromRotationMatrix(camMat());

@@ -1910,3 +1910,6 @@ A sharper floor (slabs with bevels and anchor bolts, cracks, stains, drag marks,
 - Arms: wound cords with knots, veins, a stitched cut, black wrist straps, furry shoulders and elbows, black nails, a notched fluted spike.
 - His face and hair keep their shape, with finer detail: pores, veins, creases, cracks, sewn mouth corners, shaded teeth and eyes, strand texture in the hair.
 - Hitboxes are unchanged.
+
+## v293
+- The plain stalker has a much shorter neck (the Krampus skin is unchanged).
