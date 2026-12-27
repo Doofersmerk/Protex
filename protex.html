@@ -7292,11 +7292,12 @@ window.PX_EARLY = (function () {
           u.upper.material = KK ? KK.arm : K.up; u.fore.material = KK ? KK.arm : K.fo; u.shoulder.material = u.elbow.material = u.wrist.material = KK ? KK.red : dark;
           u.sf = KK ? KSF : SF;
           if (!u.cuff) { u.cuff = new THREE.Mesh(K.tube, dark); arm.add(u.cuff); }
-          u.cuff.material = KK ? KK.iron : dark;
+          u.cuff.material = KK ? krCane().m : dark; u.cuff.geometry = KK ? krCane().cuff : K.tube;
+          if (KK) { const C = krCane(); u.upper.geometry = C.upper; u.fore.geometry = C.fore; u.upper.material = u.fore.material = C.m; }
           u.cuff.visible = true;
           if (mode === 2) {
             if (!u.spkMesh) { u.spkMesh = new THREE.Mesh(K.spike, spikeM); arm.add(u.spkMesh); }
-            u.spkMesh.geometry = KK ? KK.spikeG : K.spike; u.spkMesh.material = KK ? KK.candyM : spikeM; u.spkMesh.visible = true;
+            u.spkMesh.geometry = KK ? krCane().g : K.spike; u.spkMesh.material = KK ? krCane().m : spikeM; u.spkMesh.visible = true;
           }
           else if (u.spkMesh) u.spkMesh.visible = false;
           krExtras(u, arm, !!KK);
@@ -7319,6 +7320,7 @@ window.PX_EARLY = (function () {
         placeLimb(x.ruff, spB.copy(w).addScaledVector(spA, -0.2), spC.copy(w).addScaledVector(spA, -0.045), r * 1.6);
         spD.copy(e).addScaledVector(a, -0.5).addScaledVector(w, -0.5); if (spD.lengthSq() < 1e-4) spD.set(0.2, 0.3, 1);
         spD.normalize(); placeLimb(x.spur, e, spC.copy(e).addScaledVector(spD, 0.07 * K), 0.015 * K);
+        x.pad.position.copy(a); x.pad.scale.copy(u.shoulder.scale).multiplyScalar(1.04); x.knob.position.copy(e); x.knob.scale.copy(u.elbow.scale).multiplyScalar(1.1);
         const tn = performance.now() * 0.004;
         x.chain.position.copy(w); x.chain.position.y -= r * 1.35; x.chain.scale.setScalar(K); x.chain.rotation.set(Math.cos(tn + w.x * 4) * 0.12, 0, Math.sin(tn + w.z * 4) * 0.16);
       } else placeLimb(u.cuff, spB.copy(w).addScaledVector(spA, -0.1), spC.copy(w).addScaledVector(spA, 0.012), r * 1.32);
@@ -8027,6 +8029,132 @@ window.PX_EARLY = (function () {
       tmp.remove(hat);
       return { cloth: merge(L), fur: merge(W) };
     }
+    // the candy cane blade on his arm: twisted red and white ridges with a green pinstripe, iron and gold collars, a ribbon, holly, barbs, a splintered bloody point.
+    // It is drawn 1 long and 1 wide and stretched about 14 times more along than across (see fit), so the small pieces are made round first and then squashed by that.
+    let KC = null;
+    function krCane() {
+      if (KC) return KC;
+      const PI2 = Math.PI * 2, AR = 14, L = [], r = rng(203), V = THREE.Vector3, col = function (h) { return new THREE.Color(h); };
+      const rad = function (t) { return t < 0.55 ? 0.9 - 0.12 * t : (0.9 - 0.12 * 0.55) * Math.pow(Math.max(0, (1 - t) / 0.45), 0.8) + 0.012; };
+      const red = col(0xcc1022), white = col(0xf7f1e4), green = col(0x1d7a3a), blood = col(0x6e0208);
+      // (the columns of the mesh follow the twist, with a pair at each colour edge, so the stripes come out crisp)
+      const PH = [0, 0.07, 0.14, 0.21, 0.28, 0.35, 0.412, 0.428, 0.5, 0.58, 0.652, 0.668, 0.71, 0.752, 0.768, 0.85, 0.93], NC = PH.length * 3;
+      L.push(surf(NC, 120, function (u, v) {
+        const i = Math.round(u * NC), ph = PH[i % PH.length], t = v, a = (Math.floor(i / PH.length) + ph - t * 8) / 3 * PI2, ridge = Math.sin(ph * PI2), R = rad(t) * (1 + 0.11 * ridge);
+        const c = (ph < 0.42 ? red : (ph > 0.66 && ph < 0.76 ? green : white)).clone();
+        c.multiplyScalar(0.84 + 0.16 * Math.max(0, ridge + 0.6));
+        const wet = smooth(0.66, 0.86, t + 0.11 * Math.sin(a * 3 + t * 31) + 0.06 * Math.sin(a * 7 - t * 53));
+        c.lerp(blood, wet * 0.93);
+        return [Math.sin(a) * R, t - 0.5, Math.cos(a) * R, c];
+      }, true));
+      const put2 = function (g, h, t, a, out, dir, twist) {                        // a round-made piece, turned to point along dir, squashed, and set on the blade
+        if (!g.attributes.normal) g.computeVertexNormals();
+        if (dir) g.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new V(0, 1, 0), dir.clone().normalize())));
+        if (twist) g.rotateY(twist);
+        g.scale(1, 1 / AR, 1); g.translate(Math.sin(a) * out, t - 0.5, Math.cos(a) * out);
+        L.push(paint(g, 0, 1, flat(h)));
+      };
+      const band = function (t, thick, h, studs, sh, len) {
+        const g = new THREE.TorusGeometry(rad(t) + thick * 0.6, thick, 8, 30); g.rotateX(Math.PI / 2); put2(g, h, t, 0, 0);
+        for (let i = 0; i < studs; i++) { const a = i / studs * PI2, d = new V(Math.sin(a), 0.5, Math.cos(a)).normalize(), c = new THREE.ConeGeometry(0.2, len, 6); c.translate(0, len / 2, 0); put2(c, sh, t, a, rad(t) + thick, d); }
+      };
+      band(0.015, 0.2, 0x5e636d, 8, 0xc9ced8, 0.8);
+      band(0.06, 0.1, 0xd9ab2e, 0, 0, 0);
+      band(0.185, 0.085, 0xd9ab2e, 0, 0, 0);
+      band(0.55, 0.12, 0x6b717d, 6, 0xc9ced8, 0.55);
+      // a red and green ribbon tied in a bow, with its tails
+      const bt = 0.14;
+      { const g = new THREE.TorusGeometry(rad(bt) + 0.08, 0.13, 6, 30); g.rotateX(Math.PI / 2); put2(g, 0x135c2c, bt, 0, 0); }
+      [-1, 1].forEach(function (k) {
+        const lp = new THREE.TorusGeometry(0.42, 0.13, 6, 16); lp.scale(1.3, 0.8, 1); lp.rotateZ(k * 0.5); lp.translate(k * 0.55, 0.15, 0); put2(lp, 0xb80f1e, bt, 0, rad(bt) + 0.14);
+        const tl = new THREE.BoxGeometry(0.3, 1.5, 0.07); tl.translate(0, -0.75, 0); tl.rotateZ(k * 0.42); put2(tl, k > 0 ? 0xb80f1e : 0x135c2c, bt, 0, rad(bt) + 0.16);
+      });
+      { const kn = new THREE.SphereGeometry(0.24, 10, 8); put2(kn, 0xe0b030, bt, 0, rad(bt) + 0.2); }
+      // holly on the far side: leaves and berries
+      [-1, 0, 1].forEach(function (k) { const lf = new THREE.ConeGeometry(0.3, 1.25, 4); lf.scale(1, 1, 0.18); lf.translate(0, 0.62, 0); put2(lf, k ? 0x1d7038 : 0x2a8a48, bt, Math.PI, rad(bt) + 0.14, new V(k * 0.9, 0.75, 0)); });
+      [[-0.22, 0], [0.22, 0], [0, -0.3]].forEach(function (q) { const b = new THREE.SphereGeometry(0.19, 8, 6); b.translate(q[0], q[1], 0); put2(b, 0xd8101c, bt, Math.PI, rad(bt) + 0.3); });
+      // thorn barbs winding toward the point, and splinters round the tip
+      for (let i = 0; i < 11; i++) {
+        const t = 0.24 + i * 0.047, a = i * 2.2, d = new V(Math.sin(a), 0.9, Math.cos(a)).normalize(), c = new THREE.ConeGeometry(0.17, 0.9 - i * 0.025, 5); c.translate(0, 0.42, 0);
+        put2(c, t > 0.6 ? 0x7a0a10 : (i % 2 ? 0xf7f1e4 : 0xcc1022), t, a, rad(t) * 0.82, d);
+      }
+      for (let i = 0; i < 9; i++) {
+        const t = 0.74 + r() * 0.2, a = r() * PI2, d = new V(Math.sin(a) * 0.35, 1, Math.cos(a) * 0.35), c = new THREE.ConeGeometry(0.1, 0.7 + r() * 0.7, 4); c.translate(0, 0.35, 0);
+        put2(c, r() < 0.5 ? 0x8c030a : 0xd8c8b8, t, a, rad(t) * 0.85, d.normalize());
+      }
+      // wet beads of blood clinging to it
+      for (let i = 0; i < 14; i++) { const t = 0.66 + r() * 0.3, a = r() * PI2, g = new THREE.SphereGeometry(0.06 + r() * 0.05, 6, 5); g.scale(1, 2.4, 0.4); g.rotateY(a); put2(g, 0x8c030a, t, a, rad(t) * 1.07); }
+      // ---- the arm itself: a torn red velvet sleeve, shaggy fur, an iron manacle. Same idea: 1 long, 1 wide, then stretched
+      const velvet = col(0x9c101c), deep = col(0x55060e), gold = col(0xe0b030), fur = col(0xf1ede4), furD = col(0xb9b2a6), iron = col(0x595f6a), ironL = col(0xb9c0cb);
+      const piece = function (M, g, h, y, a, out, AS, dir, roll) {
+        if (!g.attributes.normal) g.computeVertexNormals();
+        if (roll) g.rotateY(roll);
+        if (dir) g.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new V(0, 1, 0), dir.clone().normalize())));
+        g.scale(1, 1 / AS, 1); g.translate(Math.sin(a) * out, y, Math.cos(a) * out); M.push(paint(g, 0, 1, flat(h)));
+      };
+      const tuft = function (M, h, y, a, out, AS, dir, len, w) { const c = new THREE.ConeGeometry(w, len, 4); c.translate(0, len / 2, 0); piece(M, c, h, y, a, out, AS, dir); };
+      const sleeve = function (fore) {
+        const M = [], AS = 6, R = function (a, t) { return 0.98 + 0.1 * Math.sin(t * 34 + 2.5 * Math.sin(a * 2 + (fore ? 1 : 0))) * (0.5 + 0.5 * Math.sin(a * 3 + t * 9)) + 0.06 * Math.sin(a * 5 + t * 6); };
+        M.push(surf(28, 44, function (u, t) {
+          const a = u * PI2, rr = R(a, t), c = deep.clone().lerp(velvet, smooth(0.86, 1.05, rr));
+          c.lerp(blood, smooth(0.55, 0.95, Math.sin(a * 2 + t * 11 + (fore ? 2 : 0)) * Math.sin(t * 17 - a * 3)) * 0.85);
+          return [Math.sin(a) * rr, t - 0.5, Math.cos(a) * rr, c];
+        }, true));
+        for (let i = 0; i < 17; i++) { const t = 0.06 + i * 0.055, a = 1.1;                    // the stitched seam down it
+          const st = new THREE.BoxGeometry(0.42, 0.07, 0.07); st.rotateZ(i % 2 ? 0.4 : -0.4); st.rotateY(a); piece(M, st, 0xe0b030, t - 0.5, a, R(a, t) + 0.04, AS); }
+        [[0.42, 3.9, 0x1d5c30], [0.68, 5.4, 0x5a3a22]].forEach(function (q, k) {            // patches sewn over holes
+          if (fore && k) return;
+          const t = fore ? 0.55 : q[0], a = q[1], o = R(a, t) + 0.03, g = new THREE.BoxGeometry(0.75, 0.9, 0.1); g.rotateY(a); piece(M, g, q[2], t - 0.5, a, o, AS);
+          for (let j = 0; j < 8; j++) { const s2 = new THREE.BoxGeometry(j % 4 < 2 ? 0.07 : 0.24, j % 4 < 2 ? 0.2 : 0.06, 0.07); s2.translate(j % 4 === 0 ? -0.37 : j % 4 === 1 ? 0.37 : (j < 4 ? -0.15 : 0.15), j % 4 < 2 ? (j < 4 ? -0.2 : 0.2) : (j % 4 === 2 ? 0.45 : -0.45), 0); s2.rotateY(a); piece(M, s2, 0xf1ede4, t - 0.5, a, o + 0.05, AS); }
+        });
+        for (let i = 0; i < 7; i++) {                                                          // claw slashes showing dark underneath
+          const t = 0.15 + r() * 0.7, a = 2 + r() * 1.2, g = new THREE.BoxGeometry(0.09, 1.1, 0.06); g.rotateZ(0.6); g.rotateY(a); piece(M, g, 0x22030a, t - 0.5, a, R(a, t) + 0.02, AS);
+        }
+        // ragged hems and tufts of his own fur poking through
+        for (let i = 0; i < 22; i++) { const a = i / 22 * PI2 + r() * 0.2; tuft(M, i % 3 ? 0x9c101c : 0x55060e, fore ? -0.42 : 0.42, a, 0.98, AS, new V(Math.sin(a) * 0.35, fore ? 1 : -1, Math.cos(a) * 0.35), 0.8 + r() * 1.1, 0.22); }
+        for (let i = 0; i < 40; i++) { const a = r() * PI2, y = -0.38 + r() * 0.76; tuft(M, i % 2 ? 0x1c2450 : 0x0c1238, y, a, 0.96, AS, new V(Math.sin(a), fore ? -0.8 : 0.8, Math.cos(a)), 0.35 + r() * 0.35, 0.11); }
+        const band = new THREE.TorusGeometry(1.08, 0.13, 6, 26); band.rotateX(Math.PI / 2); piece(M, band, 0xd9ab2e, fore ? 0.22 : -0.18, 0, 0, AS);
+        for (let i = 0; i < 8; i++) { const a = i / 8 * PI2, g = new THREE.SphereGeometry(0.15, 6, 5); piece(M, g, 0xf5d060, fore ? 0.22 : -0.18, a, 1.2, AS); }
+        return merge(M);
+      };
+      // the fur trim above the manacle: hundreds of locks all combed toward the elbow
+      const ruff = (function () {
+        const M = [], AS = 2.2;
+        M.push(surf(26, 8, function (u, t) { const a = u * PI2, rr = 0.82 + 0.16 * Math.sin(t * Math.PI); return [Math.sin(a) * rr, t - 0.5, Math.cos(a) * rr, furD.clone()]; }, true));
+        for (let row = 0; row < 7; row++) for (let i = 0; i < 22; i++) {
+          const a = (i + (row % 2) * 0.5 + r() * 0.4) / 22 * PI2, y = -0.3 + row * 0.125 + r() * 0.05, len = 0.42 + r() * 0.34;
+          const red2 = row > 3 && r() < (row - 3) * 0.16;
+          tuft(M, red2 ? 0x8c030a : (r() < 0.3 ? 0xcfc8bc : 0xf1ede4), y, a, 0.84 + 0.12 * Math.sin((y + 0.5) * Math.PI), AS, new V(Math.sin(a) * (0.55 + r() * 0.4), -1, Math.cos(a) * (0.55 + r() * 0.4)), len, 0.15);
+        }
+        return merge(M);
+      })();
+      // the iron manacle: rims, plates, rivets, a padlock and short spikes
+      const cuff = (function () {
+        const M = [], AS = 1;
+        M.push(surf(32, 6, function (u, t) { const a = u * PI2, plate = Math.floor(u * 8) % 2, c = iron.clone().multiplyScalar(plate ? 1.12 : 0.88); if (Math.sin(a * 7 + t * 9) * Math.sin(a * 3 - t * 13) > 0.6) c.lerp(col(0x6e3014), 0.6); return [Math.sin(a) * 0.95, (t - 0.5) * 0.9, Math.cos(a) * 0.95, c]; }, true));
+        [-0.45, 0.45].forEach(function (y) { const g = new THREE.TorusGeometry(0.97, 0.09, 8, 32); g.rotateX(Math.PI / 2); piece(M, g, 0x8a919d, y, 0, 0, AS); });
+        for (let i = 0; i < 16; i++) { const a = i / 16 * PI2; [-0.27, 0.27].forEach(function (y) { piece(M, new THREE.SphereGeometry(0.075, 6, 5), 0xb9c0cb, y, a, 0.96, AS); }); }
+        for (let i = 0; i < 8; i++) { const a = (i + 0.5) / 8 * PI2; tuft(M, 0xb9c0cb, 0, a, 0.94, AS, new V(Math.sin(a), 0, Math.cos(a)), 0.42, 0.13); }
+        piece(M, new THREE.BoxGeometry(0.46, 0.42, 0.22), 0xc9982a, -0.08, Math.PI, 1.08, AS);
+        piece(M, new THREE.TorusGeometry(0.14, 0.045, 6, 12, Math.PI), 0xb9c0cb, 0.14, Math.PI, 1.1, AS);
+        piece(M, new THREE.BoxGeometry(0.07, 0.17, 0.05), 0x1a1208, -0.09, Math.PI, 1.2, AS);
+        return merge(M);
+      })();
+      // round tufted pieces for the shoulder (white fur with bone thorns) and the elbow
+      const puff = function (white, n, thorns) {
+        const M = [], core = new THREE.SphereGeometry(0.98, 14, 10); core.computeVertexNormals(); M.push(paint(core, 0, 1, flat(white ? 0xb9b2a6 : 0x55060e)));
+        for (let i = 0; i < n; i++) { const y = 1 - 2 * (i + 0.5) / n, q = Math.sqrt(1 - y * y), a = i * 2.399963, d = new V(Math.sin(a) * q, y, Math.cos(a) * q);
+          const len = 0.28 + r() * 0.26, c = new THREE.ConeGeometry(0.13, len, 4); c.translate(0, len / 2, 0); c.computeVertexNormals();
+          const lie = new V(d.x * 0.55, d.y * 0.55 - 0.85, d.z * 0.55).normalize();   // (the locks lie down, not stand out)
+          c.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new V(0, 1, 0), lie))); c.translate(d.x * 0.94, d.y * 0.94, d.z * 0.94);
+          M.push(paint(c, 0, 1, flat(white ? (r() < 0.25 ? 0xcfc8bc : 0xf1ede4) : (i % 4 ? 0x9c101c : 0xf1ede4)))); }
+        for (let i = 0; i < thorns; i++) { const a = i / thorns * PI2, d = new V(Math.sin(a) * 0.8, 0.6, Math.cos(a) * 0.8).normalize(), c = new THREE.ConeGeometry(0.16, 0.85, 6); c.translate(0, 0.42, 0); c.computeVertexNormals();
+          c.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new V(0, 1, 0), d))); c.translate(d.x * 0.9, d.y * 0.9, d.z * 0.9); M.push(paint(c, 0, 1, flat(0xd8c8a8))); }
+        return merge(M);
+      };
+      KC = { g: merge(L), m: new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x241414, side: THREE.DoubleSide }), upper: sleeve(false), fore: sleeve(true), ruff: ruff, cuff: cuff, pad: puff(true, 150, 5), knob: puff(false, 90, 0) };
+      return KC;
+    }
     function kHead(g) {
       const K = krKit(), N = krSculpt();
       g.scale.setScalar(KHS);
@@ -8047,8 +8175,8 @@ window.PX_EARLY = (function () {
     }
     // the extra parts of one arm in the Krampus skin (made the first time, then shown or hidden): the white fur cuff, the horn spur, the chain at the wrist
     function krExtras(u, arm, on) {
-      if (!u.kx) { if (!on) return; const K = krKit(); u.kx = { ruff: new THREE.Mesh(K.ruffG, K.vcw), spur: new THREE.Mesh(K.spikeG, K.candyM), chain: new THREE.Mesh(K.wristG, K.vc) }; arm.add(u.kx.ruff); arm.add(u.kx.spur); arm.add(u.kx.chain); }
-      u.kx.ruff.visible = u.kx.spur.visible = u.kx.chain.visible = !!on;
+      if (!u.kx) { if (!on) return; const K = krKit(); u.kx = { ruff: new THREE.Mesh(K.ruffG, K.vcw), spur: new THREE.Mesh(K.spikeG, K.candyM), chain: new THREE.Mesh(K.wristG, K.vc), pad: new THREE.Mesh(krCane().pad, krCane().m), knob: new THREE.Mesh(krCane().knob, krCane().m) }; u.kx.ruff.geometry = krCane().ruff; u.kx.ruff.material = krCane().m; for (const n in u.kx) arm.add(u.kx[n]); }
+      for (const n in u.kx) u.kx[n].visible = !!on;
     }
     return {
       SKIN: SKIN, KFUR: KFUR, empty: empty, dark: dark, limb: limb, fit: fit, at: at, aimFrom: aimFrom, aim: function () { return aimOff; }, neck: neck, avatar: avatar, fillHead: fillHead, fillBody: fillBody, room: room,

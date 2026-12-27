@@ -1899,3 +1899,8 @@ A sharper floor (slabs with bevels and anchor bolts, cracks, stains, drag marks,
 ## v289 — Krampus piercings and hat
 - The nose and ear rings now go through his nose and ears.
 - Hat: shaggy trim and bobble, stitched seams, patches, holly, a jingle bell and blood.
+
+## v290 — Krampus's candy cane arm
+- The candy cane blade is new: twisted red and white ridges with a green pinstripe, iron and gold collars, a bow, holly, thorn barbs, a splintered bloody point.
+- The arm too: torn velvet sleeve with patches, stitches, claw slashes and gold bands, combed fur trim, a riveted rusty manacle with a padlock, furry shoulder (bone thorns) and elbow.
+- Same size and hitbox as before.
