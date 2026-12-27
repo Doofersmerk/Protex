@@ -2018,6 +2018,14 @@ A sharper floor (slabs with bevels and anchor bolts, cracks, stains, drag marks,
 - **Ores have weight**: each ore in the backpack you wear or hold takes 0.6% off your speed, and they add up, down to 40% at the lowest. The panel on the wrist shows it. Jump height does not change.
 - Tools: `prof.js` (time per frame), `draws.js` (draw calls by kind), `ab.js` (the same views in two versions).
 
+## v315: FIVE NEW THINGS TO WEAR
+- Scarf (90 chips), headphones (120), neon visor (140), halo (180), gold crown (300), on the stands of the shop and in its list (TRY ON works). `Gear`. Each head (fox, cat, bear, chameleon) has its own fit. The crown and the two hats cannot be worn together.
+- What you wear goes to the server with the fur colour: `{ t: 'fur', c, g }`, one bit each; the roster carries `gear`. A PROTEX week makes them free like the others.
+- The shop's and the inventory's cosmetics are in two columns.
+- **Bramble has his own floor**: he stood at his owner's height, so he hung in the air beside every crate, container or walkway his owner stood on. Now it is what is really under him, or the way his owner walked up. Test: `pw_bram`.
+- **The Misplaced is 12% slower** (x 0.88, also when the computer plays him).
+- Bodies that have just appeared are merged at once, one surface a frame (it took some seconds after entering a map).
+
 ## v314: THE CHAMELEON
 - A fourth survivor, 25 core shards in the shop (SURVIVORS). A tall helmet with ridges and a comb of spines, turret eyes that look about each for itself, bands and spots, a rolled tail. The fur colour of the shop changes all of his tones. `FoxLook.chamHead`, `chamBody`.
 - **Camouflage** (`Camo`): Y makes him 92% invisible for 15 s, then it rests for 35 s; Y again comes out early. His name goes too. It ends when he is grabbed, knocked out or transforms. He sees his own paws at 30%. The computer's monster sees him from 2.6 m only. A soft rustle tells people within 9 m.

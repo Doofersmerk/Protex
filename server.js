@@ -162,7 +162,7 @@ function roomInfo(room) {
   return {
     t: 'room', code: room.code, phase: room.phase, host: room.hostId, max: MAX_PLAYERS,
     players: Array.from(room.players.values()).map(function (p) {
-      return { id: p.id, name: p.name, ping: p.ping, color: p.color, slot: p.slot, online: !!p.conn, fur: p.fur || null, bowl: hasBowl(p) || undefined, title: hasTitle(p) || undefined, owner: hasOwner(p) || undefined, pet: (p.conn && p.pet) || undefined };
+      return { id: p.id, name: p.name, ping: p.ping, color: p.color, slot: p.slot, online: !!p.conn, fur: p.fur || null, gear: p.gear || undefined, bowl: hasBowl(p) || undefined, title: hasTitle(p) || undefined, owner: hasOwner(p) || undefined, pet: (p.conn && p.pet) || undefined };
     })
   };
 }
@@ -934,8 +934,9 @@ function handle(conn, text) {
       if (!p) return;
       let f = null;
       if (Array.isArray(m.c) && m.c.length === 3 && m.c.every(function (v) { return Number.isInteger(v) && v >= 1 && v <= 9; })) f = m.c.slice();
-      if ((p.fur || null) === f || (p.fur && f && p.fur.join() === f.join())) return;
-      p.fur = f; sendRoom(p.room);
+      const g = Number.isInteger(m.g) && m.g >= 0 && m.g < 32 ? m.g : (p.gear || 0);                      // (v315: and what he wears: a bit each for the scarf, the headphones, the visor, the halo and the crown)
+      if (((p.fur || null) === f || (p.fur && f && p.fur.join() === f.join())) && g === (p.gear || 0)) return;
+      p.fur = f; p.gear = g; sendRoom(p.room);
       return;
     }
     case 'adm': {                                              // the admin menu: { k: 'list' } or { k: 'freeze' | 'kick' | 'ban', id } (anybody who is not an admin is ignored)
