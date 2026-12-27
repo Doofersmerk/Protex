@@ -2018,6 +2018,11 @@ A sharper floor (slabs with bevels and anchor bolts, cracks, stains, drag marks,
 - **Ores have weight**: each ore in the backpack you wear or hold takes 0.6% off your speed, and they add up, down to 40% at the lowest. The panel on the wrist shows it. Jump height does not change.
 - Tools: `prof.js` (time per frame), `draws.js` (draw calls by kind), `ab.js` (the same views in two versions).
 
+## v314: THE CHAMELEON
+- A fourth survivor, 25 core shards in the shop (SURVIVORS). A tall helmet with ridges and a comb of spines, turret eyes that look about each for itself, bands and spots, a rolled tail. The fur colour of the shop changes all of his tones. `FoxLook.chamHead`, `chamBody`.
+- **Camouflage** (`Camo`): Y makes him 92% invisible for 15 s, then it rests for 35 s; Y again comes out early. His name goes too. It ends when he is grabbed, knocked out or transforms. He sees his own paws at 30%. The computer's monster sees him from 2.6 m only. A soft rustle tells people within 9 m.
+- In the pose: the cat's bit and the bear's bit together are the chameleon; bit 26 on somebody who is no monster is the camouflage. Bodies are made see-through by `Fuse.ghost(body, k)`.
+
 ## v313: NULL STATION, disguises of each map, and much less lag
 - **Null Station** (`Station`): a third round map, on the middle plinth of the voting hall. 88 x 64 m indoors on a grid of 4 m: a hub with a hologram table, a laboratory with specimen tanks, a med bay, the crew's quarters, a cargo bay, a reactor with a walkway, two airlocks and a long observation deck in front of an unknown planet. The light is worked out once for every corner and stops at walls; four faults (two bad tubes, the red alarm, the reactor) are turned up and down in the shader. 14 to 32 draw calls.
 - **The Misplaced's things depend on the map** (`Mimic` SETS, `map.thing()`): forest: tree, spruce, dead tree, log, rock; park: tree, bench, lamp post, trash can, crate; station: sleep pod, specimen tank, shelf, console, space suit, container, locker; and a generator where there are generators. They are made from the map's own shapes and surfaces and lit from the place where they stand. A false lamp drops out now and then. It cannot slip through a wall by becoming a thing on the other side. The computer uses them too.

@@ -657,7 +657,7 @@ window.PX_EARLY = (function () {
       list.forEach(function (o) { if (o.layers.mask === 0) return; const e = o.matrixWorld.elements, d = e[0] * (e[5] * e[10] - e[6] * e[9]) - e[4] * (e[1] * e[10] - e[2] * e[9]) + e[8] * (e[1] * e[6] - e[2] * e[5]); if (o._fn === undefined) o._fn = 0; if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); const c = o.geometry.boundingSphere; l.push({ o: o, i: l.length, m: o.material, g: o.geometry, pv: o.geometry.attributes.position.version, map: o.material.map || null, mask: o.layers.mask, neg: d < 0, hid: true, hat: 0, dead: false, r: c ? c.center.length() + c.radius : 1 }); });
       if (l.length < 2) return; const s = shape(l, !!(m0.map || m0.emissiveMap), !!m0.vertexColors), g = new THREE.BufferGeometry(); for (const k in s.a) g.setAttribute(k, s.a[k]); g.setIndex(s.i); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 3); s.geos.push(g);
       const D = new Float32Array(l.length * T * 4), tex = new THREE.DataTexture(D, l.length * T, 1, THREE.RGBAFormat, THREE.FloatType); tex.minFilter = tex.magFilter = THREE.NearestFilter; tex.generateMipmaps = false; tex.needsUpdate = true;
-      const o = { map: m0.map || null, side: m0.side, fog: m0.fog, alphaTest: m0.alphaTest, vertexColors: m0.vertexColors, depthWrite: m0.depthWrite, depthTest: m0.depthTest, toneMapped: m0.toneMapped, polygonOffset: m0.polygonOffset, polygonOffsetFactor: m0.polygonOffsetFactor, polygonOffsetUnits: m0.polygonOffsetUnits }, m = m0.isMeshLambertMaterial ? new THREE.MeshLambertMaterial(o) : new THREE.MeshBasicMaterial(o); m.userData.tex = tex; m.onBeforeCompile = hook; if (m0.emissiveMap) m.emissiveMap = m0.emissiveMap; if (m0.defines) m.defines = Object.assign({}, m0.defines);
+      const o = { map: m0.map || null, side: m0.side, fog: m0.fog, alphaTest: m0.alphaTest, vertexColors: m0.vertexColors, depthWrite: m0.depthWrite, depthTest: m0.depthTest, toneMapped: m0.toneMapped, polygonOffset: m0.polygonOffset, polygonOffsetFactor: m0.polygonOffsetFactor, polygonOffsetUnits: m0.polygonOffsetUnits }, m = m0.isMeshLambertMaterial ? new THREE.MeshLambertMaterial(o) : new THREE.MeshBasicMaterial(o); m.userData.tex = tex; m.onBeforeCompile = hook; if (u.gh < 1) { m.transparent = true; m.opacity = u.gh; } if (m0.emissiveMap) m.emissiveMap = m0.emissiveMap; if (m0.defines) m.defines = Object.assign({}, m0.defines);
       const q = new THREE.Mesh(g, m); q.name = 'fused'; q._nw = q._nf = true; q.matrixAutoUpdate = false; q.layers.mask = l[0].mask; q.frustumCulled = u.cull; scene.add(q); l.forEach(function (p) { p.o._fz = p; p.o.layers.mask = 0; }); u.groups.set(key, { key: key, l: l, s: s, D: D, tex: tex, mesh: q }); stat.groups++; stat.parts += l.length;
     }
     /* ---- every picture: where each part is now ---- */
@@ -694,7 +694,13 @@ window.PX_EARLY = (function () {
       step: function () { n++; if (!on || !units.length) return;
         if (n % 30 === 0) for (let i = 0; i < units.length; i++) { let bad = false; units[i].groups.forEach(function (G) { try { const q = renderer.properties.get(G.mesh.material).currentProgram; if (q && q.diagnostics && q.diagnostics.runnable === false) bad = true; } catch (e) { /* cannot be asked */ } }); if (bad) { console.error('PROTEX: bodies are drawn in parts on this device'); this.set(false); return; } }       // (a headset that cannot run the program draws the parts by themselves, as before: nobody is ever invisible)
         if (n % 3) return; if (!(units[at] && units[at].more)) at = (at + 1) % units.length; look(units[at]); },            // (called once a frame)
-      now: function (top) { if (on && top._fu) { top.updateMatrixWorld(true); look(top._fu); } }, mask: function (o) { return o._fz ? o._fz.mask : o.layers.mask; }, cover: function (o) { const p = o._fz; if (p) { units.forEach(function (u) { u.groups.forEach(function (G) { if (G.l[p.i] === p) { free(p, G); o._fn--; } }); }); } o.layers.mask = 0; }, on: function () { return on; }, set: function (v) { if (!v) units.forEach(function (u) { Array.from(u.groups.keys()).forEach(function (k) { undo(u, k); }); }); on = !!v; }, units: units, stat: stat
+      now: function (top) { if (on && top._fu) { top.updateMatrixWorld(true); look(top._fu); } }, ghost: function (top, k, own) {                                           // (v314) how much of a body can be seen: 1 = all of it. own: only the parts drawn as one (your own rig also carries your watch and your tools)
+        const u = top._fu; if (u) { u.gh = k; u.groups.forEach(function (G) { const m = G.mesh.material; m.transparent = k < 1; m.opacity = k; }); } if (own) return;
+        if (k >= 1) { if (top._gh) { top._gh.forEach(function (o) { if (o.material === o._gc) o.material = o._gm; o._gc.dispose(); o._gc = o._gm = null; }); top._gh = null; } return; }
+        const l = top._gh = top._gh || []; l.forEach(function (o) { o._gc.opacity = k; }); if ((top._gn = (top._gn || 0) + 1) % 10 !== 1) return;
+        (function go(o) { if (!o.visible) return; if (o.isMesh && !o._fz && o.layers.mask && o.material && !Array.isArray(o.material) && o.material !== o._gc) { const m = o.material, c = new THREE.MeshLambertMaterial({ color: m.color || 0x888888, map: m.map || null, transparent: true, opacity: k, side: m.side, vertexColors: m.vertexColors }); if (m.emissive) c.emissive.copy(m.emissive); if (l.indexOf(o) < 0) l.push(o); else o._gc.dispose(); o._gm = m; o._gc = c; o.material = c; } for (let i = 0; i < o.children.length; i++) go(o.children[i]); })(top);
+      },
+      mask: function (o) { return o._fz ? o._fz.mask : o.layers.mask; }, cover: function (o) { const p = o._fz; if (p) { units.forEach(function (u) { u.groups.forEach(function (G) { if (G.l[p.i] === p) { free(p, G); o._fn--; } }); }); } o.layers.mask = 0; }, on: function () { return on; }, set: function (v) { if (!v) units.forEach(function (u) { Array.from(u.groups.keys()).forEach(function (k) { undo(u, k); }); }); on = !!v; }, units: units, stat: stat
     };
   })();
 
@@ -713,14 +719,14 @@ window.PX_EARLY = (function () {
 
   /* ---- survivors: the fox (always owned), the cat and the bear. The one you pick is saved in this browser; other players see it through the pose. ---- */
   const Survivors = (function () {
-    const LIST = [{ id: 'fox', name: 'FOX', cost: 0, fur: '#d9672a' }, { id: 'cat', name: 'CAT', cost: 1, fur: '#8c7a68' }, { id: 'bear', name: 'BEAR', cost: 1, fur: '#8a5a30' }];            // the fox is always yours; the cat and the bear are bought in the shop (the wallet says if they are yours)
-    const own = { fox: true, cat: false, bear: false };
+    const LIST = [{ id: 'fox', name: 'FOX', cost: 0, fur: '#d9672a' }, { id: 'cat', name: 'CAT', cost: 1, fur: '#8c7a68' }, { id: 'bear', name: 'BEAR', cost: 1, fur: '#8a5a30' }, { id: 'cham', name: 'CHAMELEON', cost: 1, fur: '#5ea83a' }];            // the fox is always yours; the cat and the bear are bought in the shop (the wallet says if they are yours)
+    const own = { fox: true, cat: false, bear: false, cham: false };
     let cur = 'fox', mim = null, dis = null;                                // dis: the fur levels of an admin's disguise (null = none); mim: the look of the player a wendigo is wearing { cat, bear, css } (null = your own)
-    try { const sv = localStorage.getItem('protex_survivor'); if (sv === 'cat' || sv === 'bear') cur = sv; } catch (e) { /* storage is optional */ }
+    try { const sv = localStorage.getItem('protex_survivor'); if (sv === 'cat' || sv === 'bear' || sv === 'cham') cur = sv; } catch (e) { /* storage is optional */ }
     const subs = [], fsubs = [];
     function find(id) { for (let i = 0; i < LIST.length; i++) if (LIST[i].id === id) return LIST[i]; return null; }
     // the fur colour a survivor picked in the shop: three levels 1 to 9 (red, green, blue); none = the usual coat
-    const lv = { fox: null, cat: null, bear: null };
+    const lv = { fox: null, cat: null, bear: null, cham: null };
     function valid(a) { return Array.isArray(a) && a.length === 3 && a.every(function (v) { return Number.isInteger(v) && v >= 1 && v <= 9; }); }
     function css(a) { return valid(a) ? '#' + a.map(function (v) { return ('0' + Math.round((v - 1) * 255 / 8).toString(16)).slice(-2); }).join('') : ''; }
     try { const o = JSON.parse(localStorage.getItem('protex_fur') || '{}') || {}; for (const k in lv) if (valid(o[k])) lv[k] = o[k].slice(); } catch (e) { /* storage is optional */ }
@@ -730,6 +736,7 @@ window.PX_EARLY = (function () {
       current: function () { return cur; },
       isCat: function () { return mim ? mim.cat : cur === 'cat'; },
       isBear: function () { return mim ? !!mim.bear : cur === 'bear'; },
+      isCham: function () { return mim ? !!mim.cham : cur === 'cham'; },
       fur: function () { return mim ? mim.css : (dis ? css(dis) : (css(lv[cur]) || find(cur).fur)); },
       furOf: function (id) { return find(id).fur; },                       // (the usual coat)
       cssFor: function (id) { return mim ? mim.css : (dis ? css(dis) : (css(lv[id]) || find(id).fur)); },       // (the coat that survivor wears: the picked colour or the usual one)
@@ -744,7 +751,7 @@ window.PX_EARLY = (function () {
         for (const k in lv) lv[k] = lv[cur].slice();                                 // one colour for every survivor
         saveFur();
       },
-      resetFur: function () { if (lv.fox || lv.cat || lv.bear) { lv.fox = null; lv.cat = null; lv.bear = null; saveFur(); } },
+      resetFur: function () { if (lv.fox || lv.cat || lv.bear || lv.cham) { lv.fox = null; lv.cat = null; lv.bear = null; lv.cham = null; saveFur(); } },
       onFur: function (fn) { fsubs.push(fn); },
       owned: function (id) { return !!own[id]; },
       setOwned: function (id, v) {                                                   // the wallet says what is bought; a survivor you do not own is not the one you play
@@ -760,14 +767,29 @@ window.PX_EARLY = (function () {
       },
       on: function (fn) { subs.push(fn); },
       mimic: function (m) { mim = m || null; fsubs.forEach(function (fn) { fn(); }); },     // look like somebody else on this screen (the wendigo in a fox's skin); null puts your own back
-      code: function () { return (mim ? mim.cat : cur === 'cat') ? 4 : 0; },                 // bit 4 of the small fraction in slot 32 of the pose
-      flag: function () { return (mim ? !!mim.bear : cur === 'bear') ? 16777216 : 0; },     // the bear: bit 24 of the flags in slot 29 (the fraction of slot 32 is full)
+      code: function () { return (mim ? mim.cat || mim.cham : cur === 'cat' || cur === 'cham') ? 4 : 0; },                 // bit 4 of the small fraction in slot 32 of the pose
+      flag: function () { return ((mim ? !!(mim.bear || mim.cham) : cur === 'bear' || cur === 'cham') ? 16777216 : 0) | Camo.code(); },     // (v314: the cat's sign and the bear's together are the chameleon)
+          // the bear: bit 24 of the flags in slot 29 (the fraction of slot 32 is full)
       catOf: function (v) { return (Math.round((v - Math.floor(v)) * 100) & 4) !== 0; }
+    };
+  })();
+  /* ---- (v314) THE CHAMELEON'S CAMOUFLAGE: Y (or Q) makes him 92% invisible for 15 seconds; then it rests for 35. Y again comes out early. The others learn it from bit 26 of the pose flags (on somebody who is no monster). ---- */
+  const Camo = (function () {
+    const DUR = 15, COOL = 35, SEE = 0.08; let left = 0, cool = 0, held = false, k = 1;
+    function off(h) { if (left <= 0) return; left = 0; cool = COOL; try { Ambience.shimmer(false, 1); } catch (e) { /* audio is optional */ } if (h) Elevator.buzz(h); }
+    return {
+      DUR: DUR, COOL: COOL, SEE: SEE, on: function () { return left > 0; }, left: function () { return left; }, cool: function () { return cool; }, k: function () { return k; }, code: function () { return left > 0 && !Mon.mon ? 67108864 : 0; }, of: function (fl) { return (fl & 67108864) !== 0 && (fl & 32) === 0; }, reset: function () { left = 0; cool = 0; },
+      tick: function (dt, y, h) {
+        if (left > 0) { left -= dt; if (left <= 0) { left = 0.0001; off(h); } } else if (cool > 0) cool = Math.max(0, cool - dt);
+        const can = Survivors.isCham() && !Mon.mon && !Hold.active && !Rag.state && !Possess.active(); if (left > 0 && !can) off(null);
+        if (y && !held && can) { if (left > 0) off(h); else if (cool <= 0) { left = DUR; Elevator.buzz(h); try { Ambience.shimmer(true, 1); } catch (e) { /* audio is optional */ } const nw = performance.now(); if (nw - (stepVR.qAb || -1e9) > 8000) { stepVR.qAb = nw; Quests.add('ability', 1); } } }
+        held = y; const w = left > 0 ? 0.3 : 1; if (k !== w) { k += Math.max(-dt * 1.8, Math.min(dt * 1.8, w - k)); if (Math.abs(k - w) < 0.004) k = w; } Fuse.ghost(rig, k, true);              // (you see your own paws a little better than the others see you)
+      }
     };
   })();
   CONFIG.bodyColor = Survivors.fur();
   // the fur an avatar really wears on this screen: the colour its player picked, else a cat's coat, else its player colour
-  function avatarFur(av) { return av.cf || (av.cat ? Survivors.furOf('cat') : av.bear ? Survivors.furOf('bear') : (av.dc || av.color)); }
+  function avatarFur(av) { return av.cf || (av.cham ? Survivors.furOf('cham') : av.cat ? Survivors.furOf('cat') : av.bear ? Survivors.furOf('bear') : (av.dc || av.color)); }
   function clearGroup(g) { for (let i = g.children.length - 1; i >= 0; i--) { const c = g.children[i]; g.remove(c); c.traverse(function (o) { if (o.geometry) o.geometry.dispose(); }); } }
 
   /* ---- monsters: the monster (always owned) and the stalker (free). The one you pick is saved in this browser; other players see it through the pose (bit 32 of the small fraction in slot 32). ---- */
@@ -4750,7 +4772,7 @@ window.PX_EARLY = (function () {
     // the big touch screen on the west wall, south of the lift: two tabs, SHOP and INVENTORY (drawn in a 512 x 305 layout on a canvas twice as big, so it stays sharp)
     const termT = c.makeTex(1024, 610, function () {}, { dynamic: true });
     // what each thing in the shop costs (the wallet holds whether you bought it). Tobxz pays nothing.
-    const PRICE = { cane: { chips: 150, pep: 20 }, hat: { chips: 150 }, suit: { chips: 175 }, santa: { chips: 100, pep: 30 }, krampus: { pep: 200 }, cat: { shards: 5, chips: 50 }, bear: { shards: 15 } };
+    const PRICE = { cane: { chips: 150, pep: 20 }, hat: { chips: 150 }, suit: { chips: 175 }, santa: { chips: 100, pep: 30 }, krampus: { pep: 200 }, cat: { shards: 5, chips: 50 }, bear: { shards: 15 }, cham: { shards: 25 } };
     const CUR = { chips: ['NEUROCHIPS', 'CHIPS'], shards: ['CORE SHARDS', 'SHARDS'], pep: ['PEPPERMINTS', 'PEPPERMINTS'] };
     function isTobxz() { try { return String((MP.net.id && MP.net.code) ? MP.net.name : MP.ui.name).trim().toLowerCase() === 'tobxz'; } catch (e) { return false; } }          // (in a game it is the name the server gave: it is never given twice)
     // (v260) the extra monsters are unlocked by LEVEL, not bought: the Monster is level 0 (always yours), the Stalker 15, the Wendigo 30, the Shy Guy 40, the Snapper 50. Whoever already bought one (the wallet remembers it) keeps it; Tobxz has them all.
@@ -4764,7 +4786,7 @@ window.PX_EARLY = (function () {
     function missing(id) { const p = priceOf(id); for (const k in p) if (!(WAL[k] >= p[k])) return k; return ''; }
     function canPay(id) { return id in PRICE && !WAL[id] && !missing(id); }
     function priceText(id) { const p = priceOf(id), a = []; for (const k in p) a.push(p[k] + ' ' + CUR[k][1]); return a.length ? a.join(' + ') : 'FREE'; }
-    function syncOwned() { Cosmetics.setBought('cane', WAL.cane === 1); Cosmetics.setBought('hat', WAL.hat === 1); Cosmetics.setBought('suit', WAL.suit === 1); Cosmetics.setBought('santa', WAL.santa === 1); Monsters.setOwned('stalker', monOwn('stalker')); Monsters.setOwned('wendigo', monOwn('wendigo')); Monsters.setOwned('shy', monOwn('shy')); Monsters.setOwned('spider', monOwn('spider')); Monsters.setOwned('crusher', monOwn('crusher')); Monsters.setOwned('mis', monOwn('mis')); Monsters.setSkinOwned('krampus', WAL.krampus === 1); Survivors.setOwned('cat', WAL.cat === 1); Survivors.setOwned('bear', WAL.bear === 1); }
+    function syncOwned() { Cosmetics.setBought('cane', WAL.cane === 1); Cosmetics.setBought('hat', WAL.hat === 1); Cosmetics.setBought('suit', WAL.suit === 1); Cosmetics.setBought('santa', WAL.santa === 1); Monsters.setOwned('stalker', monOwn('stalker')); Monsters.setOwned('wendigo', monOwn('wendigo')); Monsters.setOwned('shy', monOwn('shy')); Monsters.setOwned('spider', monOwn('spider')); Monsters.setOwned('crusher', monOwn('crusher')); Monsters.setOwned('mis', monOwn('mis')); Monsters.setSkinOwned('krampus', WAL.krampus === 1); Survivors.setOwned('cat', WAL.cat === 1); Survivors.setOwned('bear', WAL.bear === 1); Survivors.setOwned('cham', WAL.cham === 1); }
     function buyItem(id) {
       if (!canPay(id)) return false;
       const p = priceOf(id); for (const k in p) WAL[k] -= p[k];
@@ -4885,7 +4907,7 @@ window.PX_EARLY = (function () {
           const tg = mine.length > 2;                                            // (three rows are tighter, like the monsters')
           mine.forEach(function (it, i) {
             const on = Survivors.current() === it.id;
-            tabBtn(8, tg ? 200 + i * 35 : 204 + i * 48, 496, tg ? 31 : 42, it.name + '   ' + (it.id === 'fox' ? 'DEFAULT' : 'BOUGHT') + '   ' + (on ? 'SELECTED' : 'SELECT'), on, 'pick_' + it.id, 15);
+            tabBtn(8, mine.length > 3 ? 197 + i * 27 : (tg ? 200 + i * 35 : 204 + i * 48), 496, mine.length > 3 ? 24 : (tg ? 31 : 42), it.name + '   ' + (it.id === 'fox' ? 'DEFAULT' : 'BOUGHT') + '   ' + (on ? 'SELECTED' : 'SELECT'), on, 'pick_' + it.id, 15);
           });
         } else if (term.sub === 4) {
           const lvl = Survivors.levels();                                          // COLOR: red, green and blue, 1 to 9 each, for every survivor
@@ -4948,7 +4970,7 @@ window.PX_EARLY = (function () {
       term.mesh = plane(termT, WW, WH, bx, by, 4.395, Math.PI, 0xf0f0f0);
     }
     /* ---- ATM (east wall, south of the mirror): shows how many NEUROCHIPS, CORE SHARDS and PEPPERMINTS you hold ---- */
-    const WAL = { chips: 0, shards: 0, pep: 0, xp: 0, lvl: 1, g: 0, cane: 0, hat: 0, suit: 0, santa: 0, stalker: 0, wendigo: 0, shy: 0, spider: 0, krampus: 0, cat: 0, bear: 0, px: 0, bramble: 0, bpet: 0, bsz: 1, bsnd: 1, bvc: 1 };            // px: when the PROTEX Ore week ends (ms); g: 1 once the starting gift has been given                         // what the player holds (kept on this device)
+    const WAL = { chips: 0, shards: 0, pep: 0, xp: 0, lvl: 1, g: 0, cane: 0, hat: 0, suit: 0, santa: 0, stalker: 0, wendigo: 0, shy: 0, spider: 0, krampus: 0, cat: 0, bear: 0, cham: 0, px: 0, bramble: 0, bpet: 0, bsz: 1, bsnd: 1, bvc: 1 };            // px: when the PROTEX Ore week ends (ms); g: 1 once the starting gift has been given                         // what the player holds (kept on this device)
     let walSeq = 0;                                                              // counts every save, so the newest copy wins when two copies differ
     function walGrant() { if (WAL.g < 1) { WAL.g = 1; WAL.chips += 250; WAL.shards += 3; saveWal(); } }     // everybody starts with 250 Neurochips and 3 Core Shards (once, also for a wallet saved before this)
     function walTake(o) { if (!o || !(o.seq >= walSeq)) return false; for (const k in WAL) if (isFinite(o[k]) && o[k] >= 0) WAL[k] = Math.floor(o[k]); walSeq = o.seq; syncOwned(); walGrant(); return true; }
@@ -4959,7 +4981,7 @@ window.PX_EARLY = (function () {
     function idb(fn) { try { const rq = indexedDB.open('protex', 1); rq.onupgradeneeded = function () { rq.result.createObjectStore('kv'); }; rq.onsuccess = function () { try { fn(rq.result); } catch (e) { /* ignore */ } }; } catch (e) { /* no storage */ } }
     function saveWal() {
       walSeq++;
-      const o = { chips: WAL.chips, shards: WAL.shards, pep: WAL.pep, xp: WAL.xp, lvl: WAL.lvl, g: WAL.g, cane: WAL.cane, hat: WAL.hat, suit: WAL.suit, santa: WAL.santa, stalker: WAL.stalker, wendigo: WAL.wendigo, shy: WAL.shy, spider: WAL.spider, krampus: WAL.krampus, cat: WAL.cat, bear: WAL.bear, px: WAL.px, bramble: WAL.bramble, bpet: WAL.bpet, bsz: WAL.bsz, bsnd: WAL.bsnd, bvc: WAL.bvc, seq: walSeq };
+      const o = { chips: WAL.chips, shards: WAL.shards, pep: WAL.pep, xp: WAL.xp, lvl: WAL.lvl, g: WAL.g, cane: WAL.cane, hat: WAL.hat, suit: WAL.suit, santa: WAL.santa, stalker: WAL.stalker, wendigo: WAL.wendigo, shy: WAL.shy, spider: WAL.spider, krampus: WAL.krampus, cat: WAL.cat, bear: WAL.bear, cham: WAL.cham, px: WAL.px, bramble: WAL.bramble, bpet: WAL.bpet, bsz: WAL.bsz, bsnd: WAL.bsnd, bvc: WAL.bvc, seq: walSeq };
       try { localStorage.setItem('protex_wallet', JSON.stringify(o)); } catch (e) { /* no storage */ }
       idb(function (db) { db.transaction('kv', 'readwrite').objectStore('kv').put(o, 'wallet'); });
     }
@@ -5951,6 +5973,10 @@ window.PX_EARLY = (function () {
         try { synthGore(ac, sfxDest(), ac.currentTime, vol === undefined ? 1 : vol, pan || 0, !!head); } catch (err) { /* audio is optional */ }
       },
       // (v280) Bramble: kind (see synthBear), vol 0..1, pan -1..1, pitch
+      shimmer: function (inn, vol) {                                                   // (v314) the camouflage: a glassy rustle of small scales turning over, down when he goes, up when he comes back
+        if (!ac || !running || ac.state !== 'running') return; const t = ac.currentTime, G = ac.createGain(); G.gain.value = 0.16 * vol; G.connect(this.sfxOut());
+        for (let i = 0; i < 16; i++) { const o = ac.createOscillator(), g = ac.createGain(), u = i / 15, at = t + u * 0.5 + Math.random() * 0.03, f = (inn ? 2600 - 1900 * u : 700 + 2100 * u) * (0.92 + Math.random() * 0.16); o.type = 'triangle'; o.frequency.setValueAtTime(f, at); o.frequency.exponentialRampToValueAtTime(f * (inn ? 0.8 : 1.2), at + 0.09); g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.4, at + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.11); o.connect(g); g.connect(G); o.start(at); o.stop(at + 0.13); }
+      },
       bear: function (kind, vol, pan, pitch) {
         if (!ac || !running || ac.state !== 'running' || !admit('bear' + kind, kind === 'purr' ? 0.5 : 0.7, kind === 'purr' ? 1.0 : (kind === 'yawn' ? 0.9 : 0.5))) return false;
         try { synthBear(ac, sfxDest(), ac.currentTime, kind, vol === undefined ? 1 : vol, pan || 0, pitch || 1); return true; } catch (err) { /* audio is optional */ }
@@ -6987,7 +7013,79 @@ window.PX_EARLY = (function () {
       return R;
     }
 
-    return { bramble: brambleBuild, brambleKit: brambleKit, head: head, catHead: catHead, bearHead: bearHead, bellyMat: bellyMat, bellyPaint: bellyPaint, torso: torso, torsoPoint: torsoPoint, makeSuit: makeSuit, suitMats: suitMats, torsoFront: torsoFront, skullZ: skullZ, white: white, claw: claw, furMap: furMap, whiteMap: whiteMap, PAW_K: PAW_K,
+    /* ---- (v314) THE CHAMELEON: a wide head under a tall helmet of bone, a long mouth that seems to smile, eyes in turrets of rings that look about each for itself, a comb of small spines from the brow down the back,
+       a fringe under the chin, bands and spots in the skin, and a tail rolled up like a spring. All of the head is one shape (and the two eyes), so it costs three drawings. ---- */
+    let chamM = null, chamE = null;
+    function chamKit() {
+      if (chamM) return;
+      const t = makeTex(128, 128, function (x, w, h) {                               // small round scales in rows, each a little lighter in the middle (it tiles)
+        x.fillStyle = '#8d8d8d'; x.fillRect(0, 0, w, h); const r = mkRand(616);
+        for (let j = -1; j < 17; j++) for (let i = -1; i < 17; i++) { const px = i * 8 + (j & 1 ? 4 : 0), py = j * 8, v = 205 + Math.floor(r() * 50), g = x.createRadialGradient(px + 3, py + 3, 0.5, px + 4, py + 4, 5); g.addColorStop(0, 'rgb(' + v + ',' + v + ',' + v + ')'); g.addColorStop(0.75, 'rgb(' + (v - 26) + ',' + (v - 26) + ',' + (v - 26) + ')'); g.addColorStop(1, 'rgba(110,110,110,0)'); x.fillStyle = g; x.beginPath(); x.arc(px + 4, py + 4, 4.4, 0, 6.3); x.fill(); }
+      });
+      t.tex.wrapS = t.tex.wrapT = THREE.RepeatWrapping; chamM = new THREE.MeshLambertMaterial({ map: t.tex, vertexColors: true, emissive: 0x141a10 }); chamE = new THREE.MeshLambertMaterial({ color: 0x050505, emissive: 0x030303 });
+    }
+    function chamTone(css) { const c = new THREE.Color(css || '#5ea83a'), h = { h: 0, s: 0, l: 0 }; c.getHSL(h); const mk = function (dh, ds, dl) { const q = new THREE.Color().setHSL((h.h + dh + 1) % 1, Math.max(0, Math.min(1, h.s * ds)), Math.max(0.04, Math.min(0.9, h.l * dl))); return [q.r, q.g, q.b]; }; return { base: [c.r, c.g, c.b], dark: mk(0.045, 1.1, 0.42), light: mk(-0.05, 1.05, 1.5), belly: mk(-0.06, 0.65, 1.75), spot: mk(-0.17, 1.35, 1.35) }; }
+    function chamSkin(K, p, o, body) {                                             // the bands go round, the spots sit between them, the jaw and the belly are pale
+      const u = body ? p.y * 9.5 + nz(p.x * 0.3, p.y * 0.3, p.z * 0.3) * 0.5 : p.z * 24 + p.y * 9 + nz(p.x * 0.4, p.y * 0.4, p.z * 0.4) * 0.7, b = ss(0.25, 0.75, Math.sin(u * 2.4) * 0.5 + 0.5), q = Math.sin(p.x * 71 + 1.3) * Math.sin(p.y * 67 + p.z * 23) * Math.sin(p.z * 73 + 0.4), s = ss(0.42, 0.56, q);
+      for (let i = 0; i < 3; i++) o[i] = lerp(lerp(K.base[i], K.dark[i], b * 0.62), K.spot[i], s * 0.8);
+    }
+    function chamMerge(list) {
+      let n = 0, m = 0; list.forEach(function (g) { n += g.attributes.position.count; m += g.index ? g.index.count : g.attributes.position.count; }); const P = new Float32Array(n * 3), N = new Float32Array(n * 3), U = new Float32Array(n * 2), C = new Float32Array(n * 3), I = new Uint16Array(m); let v = 0, i0 = 0;
+      list.forEach(function (g) { const A = g.attributes, c = A.position.count; P.set(A.position.array, v * 3); N.set(A.normal.array, v * 3); U.set(A.uv.array, v * 2); C.set(A.color.array, v * 3); const q = g.index ? g.index.count : c; for (let i = 0; i < q; i++) I[i0 + i] = v + (g.index ? g.index.array[i] : i); v += c; i0 += q; g.dispose(); });
+      const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.BufferAttribute(P, 3)); G.setAttribute('normal', new THREE.BufferAttribute(N, 3)); G.setAttribute('uv', new THREE.BufferAttribute(U, 2)); G.setAttribute('color', new THREE.BufferAttribute(C, 3)); G.setIndex(new THREE.BufferAttribute(I, 1)); return G;
+    }
+    function chamCone(x, y, z, r, h, rx, rz, col, flat) { const g = new THREE.ConeGeometry(r, h, 6, 1); if (flat) g.scale(flat, 1, 1); g.translate(0, h / 2, 0); g.rotateX(rx || 0); g.rotateZ(rz || 0); g.translate(x, y, z); paint(g, function (p, o) { o[0] = col[0]; o[1] = col[1]; o[2] = col[2]; }); return g; }
+    function chamHead(g, css) {
+      chamKit(); const K = chamTone(css), L = [], root = new THREE.Group(); root.position.z = 0.02; g.add(root);
+      // the skull with its helmet: it rises to the back and ends in a blunt point
+      const hel = function (p) { return ss(0.0, 0.055, p.y) * ss(-0.05, 0.11, p.z) * (1 - ss(0.03, 0.085, Math.abs(p.x))); };
+      const bend = function (p) { const h = hel(p); p.y += h * 0.098; p.z += h * 0.05; p.x *= (1 - 0.35 * h) * (1 - 0.18 * ss(0.0, -0.11, p.z)); p.y += 0.004; p.z += 0.03; };
+      const on = function (x, y, z) { const s = Math.pow(Math.pow(Math.abs(x), 2.15) + Math.pow(Math.abs(y), 2.15) + Math.pow(Math.abs(z), 2.15), 1 / 2.15) || 1, p = new V3(x / s * 0.106, y / s * 0.086, z / s * 0.112); bend(p); return p; };          // (a point on the skin of the skull)
+      const sk = blobGeo(0.106, 0.086, 0.112, 2.15, bend, 44, 32, 5, 3);
+      paint(sk, function (p, o) { chamSkin(K, p, o); const j = ss(-0.012, -0.05, p.y); for (let i = 0; i < 3; i++) o[i] = lerp(o[i], K.belly[i], j * 0.85); const e = ss(0.07, 0.11, p.y) * ss(0.02, 0.1, p.z); for (let i = 0; i < 3; i++) o[i] = lerp(o[i], K.light[i], e * 0.55); }); L.push(sk);
+      // the snout: flat and broad, blunt in front
+      const sn = blobGeo(0.069, 0.043, 0.074, 2.35, function (p) { p.x *= 1 - 0.22 * ss(0.0, -0.075, p.z); p.y *= 1 - 0.12 * ss(0.0, -0.07, p.z); p.y += -0.026; p.z += -0.076; }, 34, 22, 3, 2);
+      paint(sn, function (p, o) { chamSkin(K, p, o); const j = ss(-0.026, -0.04, p.y); for (let i = 0; i < 3; i++) o[i] = lerp(o[i], K.belly[i], j * 0.9); }); L.push(sn);
+      const nk = blobGeo(0.098, 0.074, 0.074, 2.1, function (p) { p.y += -0.068; p.z += 0.072; }, 28, 16, 3, 2); paint(nk, function (p, o) { chamSkin(K, p, o); const j = ss(0.02, -0.02, p.z) * ss(-0.03, -0.07, p.y); for (let i = 0; i < 3; i++) o[i] = lerp(o[i], K.belly[i], j * 0.8); }); L.push(nk);
+      // two ridges from the snout over the eyes to the point of the helmet
+      [-1, 1].forEach(function (sd) {
+        const rp = [new V3(sd * 0.031, 0.0075, -0.132), new V3(sd * 0.044, 0.0165, -0.103)]; for (let i = 0; i <= 13; i++) { const q = i / 13, a = 0.42 + q * 1.5, w = 0.66 - 0.5 * q * q; rp.push(on(sd * w, Math.sin(a), -Math.cos(a))); } const cv = new THREE.CatmullRomCurve3(rp), t = new THREE.TubeGeometry(cv, 46, 0.0056, 7, false); paint(t, function (p, o) { const k = 0.9 + 0.25 * Math.sin(p.z * 210); for (let i = 0; i < 3; i++) o[i] = K.light[i] * k; }); L.push(t);
+        // the mouth: long, up at the end; and the lip over it
+        const mc = new THREE.CatmullRomCurve3([new V3(0, -0.037, -0.1505), new V3(sd * 0.034, -0.038, -0.139), new V3(sd * 0.0605, -0.04, -0.098), new V3(sd * 0.079, -0.037, -0.05), new V3(sd * 0.0945, -0.018, -0.008)]), mt = new THREE.TubeGeometry(mc, 26, 0.0021, 5, false); paint(mt, function (p, o) { o[0] = K.dark[0] * 0.25; o[1] = K.dark[1] * 0.25; o[2] = K.dark[2] * 0.25; }); L.push(mt);
+        const ns = blobGeo(0.0036, 0.0028, 0.0036, 2, function (p) { p.x += sd * 0.021; p.y += -0.006; p.z += -0.1445; }, 8, 6); paint(ns, function (p, o) { o[0] = o[1] = o[2] = 0.02; }); L.push(ns);
+        // cheek bumps
+        for (let i = 0; i < 7; i++) { const a = i / 7 * 6.283, px = sd * (0.098 + 0.004 * Math.cos(a * 3)), py = -0.03 + Math.sin(a) * 0.02, pz = 0.03 + Math.cos(a) * 0.022, r = 0.0052 + 0.002 * ((i * 7) % 3) / 2, b = blobGeo(r * 0.7, r, r, 2, function (p) { p.x += px; p.y += py; p.z += pz; }, 8, 6); paint(b, function (p, o) { for (let q = 0; q < 3; q++) o[q] = i % 2 ? K.spot[q] : K.light[q]; }); L.push(b); }
+        // the turret of the eye turns (its own group), the ring round it stays
+        const ring = new THREE.TorusGeometry(0.031, 0.0052, 8, 22); ring.rotateY(sd * 1.02); ring.rotateX(-0.12); ring.translate(sd * 0.0695, 0.031, -0.038); paint(ring, function (p, o) { for (let i = 0; i < 3; i++) o[i] = K.dark[i] * 1.2; }); L.push(ring);
+      });
+      // the comb over the helmet and the fringe under the chin
+      for (let i = 0; i < 13; i++) { const a = 0.75 + i / 12 * 2.1, p = on(0, Math.sin(a), -Math.cos(a)), q = on(0, Math.sin(a + 0.05), -Math.cos(a + 0.05)), tn = Math.atan2(q.y - p.y, q.z - p.z); L.push(chamCone(0, p.y - 0.002 * Math.cos(tn), p.z + 0.002 * Math.sin(tn), 0.0075, 0.021 + 0.008 * Math.sin(i / 12 * 3.14), -tn + 0.35, 0, i % 2 ? K.light : K.spot, 0.55)); }
+      for (let i = 0; i < 8; i++) { const t = i / 7, z = -0.128 + t * 0.12, y = z < -0.075 ? -0.026 - 0.04 * Math.sqrt(Math.max(0, 1 - Math.pow((z + 0.076) / 0.074, 2))) : -0.066 - 0.012 * ss(-0.075, 0, z); L.push(chamCone(0, y + 0.004, z, 0.0062, 0.018, Math.PI + 0.12, 0, i % 2 ? K.belly : K.light, 0.6)); }
+      root.add(new THREE.Mesh(chamMerge(L), chamM)); root.userData.eyes = [];
+      [-1, 1].forEach(function (sd) {
+        const E = new THREE.Group(); E.position.set(sd * 0.063, 0.031, -0.034); E.rotation.set(0, -sd * 1.02, 0); root.add(E); const l = [], tr = blobGeo(0.0315, 0.0315, 0.036, 2, function (p) { const f = ss(0.0, -0.036, p.z); p.x *= 1 - 0.38 * f; p.y *= 1 - 0.38 * f; p.z -= 0.012; }, 24, 18, 2, 2);
+        paint(tr, function (p, o) { const k = 0.78 + 0.3 * Math.sin(p.z * 620), a = ss(-0.02, -0.044, p.z); for (let i = 0; i < 3; i++) o[i] = lerp(K.base[i], K.spot[i], a * 0.85) * k; }); l.push(tr);
+        const rim = new THREE.TorusGeometry(0.0098, 0.0024, 7, 18); rim.translate(0, 0, -0.0462); paint(rim, function (p, o) { for (let i = 0; i < 3; i++) o[i] = K.light[i]; }); l.push(rim); E.add(new THREE.Mesh(chamMerge(l), chamM));
+        const pu = new THREE.Mesh(new THREE.SphereGeometry(0.0088, 14, 10), chamE); pu.position.z = -0.0445; pu.scale.z = 0.62; E.add(pu); const gl = new THREE.Mesh(new THREE.SphereGeometry(0.0021, 6, 5), bearGlintMat); gl.position.set(sd * 0.0028, 0.0038, -0.0496); E.add(gl); E.userData.y0 = -sd * 1.02; root.userData.eyes.push(E);
+      });
+      return root;
+    }
+    function chamBody(g, css) {                                                     // the comb down the back, bands on the sides, and the rolled tail
+      chamKit(); const K = chamTone(css), L = [], p = new V3(), root = new THREE.Group(); g.add(root);
+      for (let i = 0; i < 15; i++) { const v = 0.07 + i * 0.06; torsoPoint(0, v, -0.004, p); L.push(chamCone(0, p.y, p.z, 0.012, 0.038 - i * 0.0012, 1.35 + v * 0.35, 0, i % 2 ? K.light : K.spot, 0.5)); }
+      const band = new THREE.BufferGeometry(), P = [], U = [], C = [], I = []; for (let b = 0; b < 6; b++) { const v0 = 0.14 + b * 0.125; [-1, 1].forEach(function (sd) { const n0 = P.length / 3, m = 9; for (let i = 0; i <= m; i++) { const t = i / m, a = sd * (0.12 + t * 1.75), w = 0.024 * Math.sin((0.1 + 0.9 * (1 - t)) * 1.571) * (1 + 0.25 * Math.sin(i * 2.1 + b)), dv = 0.03 * Math.sin(t * 3 + b); [-1, 1].forEach(function (k) { torsoPoint(a, Math.min(0.93, v0 + dv + k * w), 0.0028, p); P.push(p.x, p.y, p.z); U.push(t * 3, k); C.push(K.dark[0] * 1.15, K.dark[1] * 1.15, K.dark[2] * 1.15); }); if (i) { const q = n0 + i * 2; if (sd < 0) I.push(q - 2, q - 1, q, q, q - 1, q + 1); else I.push(q - 2, q, q - 1, q, q + 1, q - 1); } } }); }
+      band.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); band.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); band.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); band.setIndex(I); band.computeVertexNormals(); L.push(band); root.add(new THREE.Mesh(chamMerge(L), chamM));
+      const T = new THREE.Group(); T.position.set(0, -0.4, 0.125); root.add(T); root.userData.tail = T; const pts = []; for (let i = 0; i <= 9; i++) { const t = i / 9; pts.push(new V3(0, 0.0 + 0.045 * t * t, -0.03 + t * 0.155)); }
+      const cy = 0.122, cz = 0.165; for (let i = 1; i <= 46; i++) { const t = i / 46, a = -1.35 + t * 12.2, r = 0.083 * (1 - t * 0.84); pts.push(new V3(0.012 * Math.sin(t * 3), cy + Math.sin(a) * r - 0.0, cz + Math.cos(a) * r)); }
+      const cv = new THREE.CatmullRomCurve3(pts), N = 110, M = 9, tb = new THREE.TubeGeometry(cv, N, 1, M, false), A = tb.attributes.position, c0 = new V3(); for (let i = 0; i <= N; i++) { cv.getPointAt(i / N, c0); const r = 0.034 * Math.pow(1 - i / N, 0.62) + 0.0055; for (let j = 0; j <= M; j++) { const q = i * (M + 1) + j; A.setXYZ(q, c0.x + (A.getX(q) - c0.x) * r, c0.y + (A.getY(q) - c0.y) * r, c0.z + (A.getZ(q) - c0.z) * r); } }
+      tb.computeVertexNormals(); for (let i = 0; i < tb.attributes.uv.count; i++) tb.attributes.uv.setXY(i, tb.attributes.uv.getX(i) * 9, tb.attributes.uv.getY(i) * 1.5); { const c = new Float32Array(A.count * 3); for (let i = 0; i < A.count; i++) { const u = Math.floor(i / (M + 1)) / N, b = ss(0.3, 0.7, Math.sin(u * 62) * 0.5 + 0.5); for (let q = 0; q < 3; q++) c[i * 3 + q] = lerp(K.base[q], K.dark[q], b * 0.7) * (1 - u * 0.1) + K.light[q] * u * 0.15; } tb.setAttribute('color', new THREE.BufferAttribute(c, 3)); } T.add(new THREE.Mesh(chamMerge([tb]), chamM)); return root;
+    }
+    function chamBelly(m, css) { const b = chamTone(css).belly; m.color.setRGB(b[0], b[1], b[2]); m.emissive.setRGB(b[0] * 0.28, b[1] * 0.28, b[2] * 0.28); }
+    function chamEyes(h, b, t, ph) {                                                 // each eye has its own mind: it rests, then jumps to something else; the tail rolls a little
+      const r = h.children[0], E = r && r.userData.eyes; if (E) for (let i = 0; i < 2; i++) { const e = E[i], u = t * (i ? 0.71 : 0.93) + ph + i * 7.3, k = Math.floor(u), f = Math.min(1, (u - k) * 7), q = function (n, s) { const v = Math.sin((n + i * 31) * s) * 43758.5453; return (v - Math.floor(v)) * 2 - 1; }, y = lerp(q(k - 1, 12.9), q(k, 12.9), f), x = lerp(q(k - 1, 78.2), q(k, 78.2), f); e.rotation.set(x * 0.5, e.userData.y0 + y * 0.55, 0); }
+      const T = b && b.children[0] && b.children[0].userData.tail; if (T) T.rotation.set(Math.sin(t * 1.3 + ph) * 0.05, Math.sin(t * 0.8 + ph) * 0.12, 0);
+    }
+    return { chamHead: chamHead, chamBody: chamBody, chamBelly: chamBelly, chamEyes: chamEyes, bramble: brambleBuild, brambleKit: brambleKit, head: head, catHead: catHead, bearHead: bearHead, bellyMat: bellyMat, bellyPaint: bellyPaint, torso: torso, torsoPoint: torsoPoint, makeSuit: makeSuit, suitMats: suitMats, torsoFront: torsoFront, skullZ: skullZ, white: white, claw: claw, furMap: furMap, whiteMap: whiteMap, PAW_K: PAW_K,
       furMat: function (css) { const c = new THREE.Color(css); return new THREE.MeshLambertMaterial({ color: c, map: furMap.tex, emissive: c.clone().multiplyScalar(0.3) }); } };
   })();
 
@@ -11260,8 +11358,9 @@ window.PX_EARLY = (function () {
   const foxHeadG = new THREE.Group(); fillFoxHead(foxHeadG, shirtMat, Survivors.cssFor('fox')); headG.add(foxHeadG);
   const catHeadG = new THREE.Group(); FoxLook.catHead(catHeadG, Survivors.cssFor('cat')); headG.add(catHeadG);
   const bearHeadG = new THREE.Group(); FoxLook.bearHead(bearHeadG, Survivors.cssFor('bear')); headG.add(bearHeadG);
+  const chamHeadG = new THREE.Group(), chamTailG = new THREE.Group(), chamBellyM = FoxLook.bellyMat(Survivors.cssFor('cham')); FoxLook.chamHead(chamHeadG, Survivors.cssFor('cham')); FoxLook.chamBody(chamTailG, Survivors.cssFor('cham')); headG.add(chamHeadG); bodyG.add(chamTailG);
   const bellyM = FoxLook.bellyMat(Survivors.cssFor('bear'));                                 // (the bear's tan belly and neck)
-  foxHeadG.visible = !Survivors.isCat() && !Survivors.isBear(); catHeadG.visible = Survivors.isCat(); bearHeadG.visible = Survivors.isBear();
+  foxHeadG.visible = !Survivors.isCat() && !Survivors.isBear() && !Survivors.isCham(); catHeadG.visible = Survivors.isCat(); bearHeadG.visible = Survivors.isBear(); chamHeadG.visible = chamTailG.visible = Survivors.isCham();
   const monHeadG = new THREE.Group(); fillMonsterHead(monHeadG); monHeadG.visible = false; headG.add(monHeadG);
   const stkHeadG = new THREE.Group(); stkHeadG.visible = false; headG.add(stkHeadG);
   const stkBodyG = new THREE.Group(); stkBodyG.visible = false; bodyG.add(stkBodyG);
@@ -11502,13 +11601,14 @@ window.PX_EARLY = (function () {
       shirtMat.color.setHex(0x0c0c0f); shirtMat.emissive.setHex(0x060608);
       hands.forEach(function (h) { h.mat.color.setHex(0x09090b); h.mat.emissive.setHex(0x040405); });
       neckM.material = shirtMat;
-      tailG.visible = false; foxHeadG.visible = false; catHeadG.visible = false; bearHeadG.visible = false; monHeadG.visible = !Monsters.isStalker() && !Monsters.isWendigo() && !Monsters.isShy() && !Monsters.isSpider() && !Monsters.isSen() && !Monsters.isCrusher() && !Monsters.isMis();
+      tailG.visible = false; foxHeadG.visible = false; catHeadG.visible = false; bearHeadG.visible = false; chamHeadG.visible = chamTailG.visible = false; monHeadG.visible = !Monsters.isStalker() && !Monsters.isWendigo() && !Monsters.isShy() && !Monsters.isSpider() && !Monsters.isSen() && !Monsters.isCrusher() && !Monsters.isMis();
       hands.forEach(function (h) { setMonFingers(h.mesh, true, Monsters.isSen() ? 'sen' : (Monsters.isShy() || Monsters.isSpider()) ? 'shy' : Monsters.isWendigo()); });
     } else {
       applyBodyColor(CONFIG.bodyColor);
       FoxLook.bellyPaint(bellyM, Survivors.cssFor('bear'));
-      bibMesh.material = Survivors.isBear() ? bellyM : creamMat; neckM.material = Survivors.isBear() ? shirtMat : creamMat;
-      tailG.visible = true; foxHeadG.visible = !Survivors.isCat() && !Survivors.isBear(); catHeadG.visible = Survivors.isCat(); bearHeadG.visible = Survivors.isBear(); monHeadG.visible = false;
+      FoxLook.chamBelly(chamBellyM, Survivors.cssFor('cham')); chamHeadG.visible = chamTailG.visible = Survivors.isCham();
+      bibMesh.material = Survivors.isBear() ? bellyM : (Survivors.isCham() ? chamBellyM : creamMat); neckM.material = Survivors.isBear() || Survivors.isCham() ? shirtMat : creamMat;
+      tailG.visible = true; foxHeadG.visible = !Survivors.isCat() && !Survivors.isBear() && !Survivors.isCham(); catHeadG.visible = Survivors.isCat(); bearHeadG.visible = Survivors.isBear(); monHeadG.visible = false;
       hands.forEach(function (h) { setMonFingers(h.mesh, false); });
     }
     const stk = Mon.mon && Monsters.isStalker();                  // the stalker: a small face in a bundle of hair on a long neck, a bare ribcage, a human left hand and a spike for the right
@@ -11561,7 +11661,7 @@ window.PX_EARLY = (function () {
     const el = document.getElementById('deskKeys');
     if (!el || !deskKeysHtml) return;
     let h = deskKeysHtml;
-    if (Survivors.isCat()) h = h.replace('Q sprint', 'Q medkit');
+    if (Survivors.isCat()) h = h.replace('Q sprint', 'Q medkit'); if (Survivors.isCham()) h = h.replace('Q sprint', 'Q camouflage');
     if (Monsters.isStalker()) h = h.replace('monster: RAGE', 'monster: PHANTOM TELEPORT');
     if (Monsters.isWendigo()) h = h.replace('monster: RAGE', 'monster: HUNTER, or while holding a fox: BECOME THEM and again to burst out');
     if (Monsters.isShy()) h = h.replace('monster: RAGE', 'monster: VIOLENT VISUAL (only while someone is looking at your face)');
@@ -11575,6 +11675,7 @@ window.PX_EARLY = (function () {
     clearGroup(foxHeadG); fillFoxHead(foxHeadG, shirtMat, Survivors.cssFor('fox'));
     clearGroup(catHeadG); FoxLook.catHead(catHeadG, Survivors.cssFor('cat'));
     clearGroup(bearHeadG); FoxLook.bearHead(bearHeadG, Survivors.cssFor('bear'));
+    clearGroup(chamHeadG); FoxLook.chamHead(chamHeadG, Survivors.cssFor('cham')); clearGroup(chamTailG); FoxLook.chamBody(chamTailG, Survivors.cssFor('cham')); chamHeadG.traverse(function (o) { o.layers.set(HEAD_LAYER); });
     foxHeadG.traverse(function (o) { o.layers.set(HEAD_LAYER); }); catHeadG.traverse(function (o) { o.layers.set(HEAD_LAYER); }); bearHeadG.traverse(function (o) { o.layers.set(HEAD_LAYER); });
     applyLocalForm();
   });
@@ -12569,7 +12670,7 @@ window.PX_EARLY = (function () {
       if (modelCache[key]) return modelCache[key];
       let fur; try { fur = FoxLook.furMat(css); } catch (e) { css = '#d9672a'; fur = FoxLook.furMat(css); }
       const head = new THREE.Group();
-      if (sp === 'cat') FoxLook.catHead(head, css); else if (sp === 'bear') FoxLook.bearHead(head, css); else FoxLook.head(head, fur, css);
+      if (sp === 'cham') FoxLook.chamHead(head, css); else if (sp === 'cat') FoxLook.catHead(head, css); else if (sp === 'bear') FoxLook.bearHead(head, css); else FoxLook.head(head, fur, css);
       const tmp = new THREE.Group(), T = FoxLook.torso(tmp, fur);
       if (sp === 'bear') T.patch.material = FoxLook.bellyMat(css);
       const MID = -0.24;
@@ -12668,7 +12769,7 @@ window.PX_EARLY = (function () {
       const n = 14 + Math.floor(R() * 9);
       const kinds = ['head', 'arm', 'arm', 'top', 'bottom', 'rib', 'rib', 'spine', 'gut', 'gut', 'organ', 'hunk', 'hunk', 'eye'], extra = ['bit', 'organ', 'gut', 'rib', 'hunk', 'eye', 'bit', 'organ'];
       for (let i = kinds.length; i < n; i++) kinds.push(extra[i - 14]);
-      let M = null; try { M = modelParts(sp === 'cat' || sp === 'bear' ? sp : 'fox', key); } catch (e) { M = null; }
+      let M = null; try { M = modelParts(sp === 'cat' || sp === 'bear' || sp === 'cham' ? sp : 'fox', key); } catch (e) { M = null; }
       const dl = Math.hypot(d.x, d.y, d.z) || 1;
       let arms = 0;
       for (let i = 0; i < n; i++) {
@@ -12695,7 +12796,7 @@ window.PX_EARLY = (function () {
     // at load: the pieces are made once for each kind of survivor, so the first hit does not stop the game to make them
     function warmGib() {
       const G = new THREE.Group();
-      ['fox', 'cat', 'bear'].forEach(function (sp) { const M = modelParts(sp, Survivors.cssFor(sp)); ['head', 'arm', 'top', 'bottom'].forEach(function (k) { G.add(modelPiece(k, M, 0).g); }); });
+      ['fox', 'cat', 'bear', 'cham'].forEach(function (sp) { const M = modelParts(sp, Survivors.cssFor(sp)); ['head', 'arm', 'top', 'bottom'].forEach(function (k) { G.add(modelPiece(k, M, 0).g); }); });
       const fm = new THREE.MeshLambertMaterial({ color: 0xc96a25 });
       ['rib', 'spine', 'gut', 'organ', 'hunk', 'eye', 'bit', 'half'].forEach(function (k) { G.add(gibPiece(k, fm).g); });
       return G;
@@ -13255,7 +13356,7 @@ window.PX_EARLY = (function () {
           let pl = null; for (let i = 0; i < net.players.length; i++) if (net.players[i].id === id) pl = net.players[i];
           if (!pl) return null;
           const v = e.buf[e.buf.length - 1].s[32], bits = Math.round((v - Math.floor(v)) * 100) & 71;
-          return { id: id, name: pl.name, bits: bits, cat: (bits & 4) !== 0, cane: (bits & 3) !== 0, hat: (bits & 64) !== 0, suit: ((e.buf[e.buf.length - 1].s[29] | 0) & 524288) !== 0, santa: ((e.buf[e.buf.length - 1].s[29] | 0) & 1048576) !== 0, bear: ((e.buf[e.buf.length - 1].s[29] | 0) & 16777216) !== 0, css: Survivors.cssOf(pl.fur) || ((bits & 4) ? Survivors.furOf('cat') : ((e.buf[e.buf.length - 1].s[29] | 0) & 16777216) ? Survivors.furOf('bear') : pl.color) };
+          return { id: id, name: pl.name, bits: bits, cat: (bits & 4) !== 0, cane: (bits & 3) !== 0, hat: (bits & 64) !== 0, suit: ((e.buf[e.buf.length - 1].s[29] | 0) & 524288) !== 0, santa: ((e.buf[e.buf.length - 1].s[29] | 0) & 1048576) !== 0, bear: ((e.buf[e.buf.length - 1].s[29] | 0) & 16777216) !== 0, css: Survivors.cssOf(pl.fur) || ((bits & 4) && ((e.buf[e.buf.length - 1].s[29] | 0) & 16777216) ? Survivors.furOf('cham') : (bits & 4) ? Survivors.furOf('cat') : ((e.buf[e.buf.length - 1].s[29] | 0) & 16777216) ? Survivors.furOf('bear') : pl.color) };
         },
         // is a wendigo wearing our body? (its newest pose says so: slot 31 = 9000 + our id, and it is in fox form)
         wearerOf: function (myId) {
@@ -13440,7 +13541,7 @@ window.PX_EARLY = (function () {
               if (fe & 128) av.erDead = true;
               if ((av.erDead && !(fe & 128)) || tn > av.erUntil || (!av.erDead && tn > av.erT0 + 8)) { av.erUntil = 0; av.erDead = false; }
             }
-            if (flags & 536870912) { if (!av.crushed) { av.crushed = true; if (av.g.visible) { const ga = Math.random() * 6.2832, hp = av.head.position; Gore.gib({ x: hp.x, y: hp.y - 0.35, z: hp.z }, { x: Math.sin(ga), y: 0, z: Math.cos(ga) }, '#' + av.fur.color.getHexString(), av.cat ? 'cat' : av.bear ? 'bear' : 'fox'); Ambience.crack(0.5); } } } else av.crushed = false;      // (taken apart by the crusher's mace)
+            if (flags & 536870912) { if (!av.crushed) { av.crushed = true; if (av.g.visible) { const ga = Math.random() * 6.2832, hp = av.head.position; Gore.gib({ x: hp.x, y: hp.y - 0.35, z: hp.z }, { x: Math.sin(ga), y: 0, z: Math.cos(ga) }, '#' + av.fur.color.getHexString(), av.cham ? 'cham' : av.cat ? 'cat' : av.bear ? 'bear' : 'fox'); Ambience.crack(0.5); } } } else av.crushed = false;      // (taken apart by the crusher's mace)
             av.g.visible = !(flags & 8) && !Mimic.hides(wid) && !wornIds.has(wid) && !Safety.blocked(wid) && !av.erUntil && !av.crushed;    // bit 3: that player left VR; a body a wendigo is wearing is not drawn
             if (!av.g.visible) return;
             pose(av, sm, t);
@@ -13449,18 +13550,20 @@ window.PX_EARLY = (function () {
       };
       // switch a remote player between the fox look and the monster look
       function setLook(av, mon, cat, stk, wdg, sk, shy, bear, spd, sen, crs, mis) {
-        crs = !!(mon && crs); mis = !!(mon && mis);
+        crs = !!(mon && crs); mis = !!(mon && mis); const cham = !!cat && !!bear; if (cham) { cat = false; bear = false; }          // (v314)
         cat = !!cat; bear = !!bear && !cat; stk = !!(mon && stk); wdg = !!(mon && wdg && !stk); shy = !!(mon && shy && !stk && !wdg); spd = !!(mon && spd && !stk && !wdg && !shy); sen = !!(mon && sen && !stk && !wdg && !shy && !spd); sk = stk ? (sk || '') : '';
         const lk = (av.dc || '') + '|' + (av.cf || '');
-        if (av.mon === mon && av.cat === cat && !!av.bear === bear && av.lcol === lk && av.stk === stk && av.wdg === wdg && av.shy === shy && !!av.spd === spd && !!av.sen === sen && !!av.crs === crs && !!av.mis === mis && (av.sk || '') === sk) return;
-        av.mon = mon; av.cat = cat; av.bear = bear; av.lcol = lk; av.stk = stk; av.wdg = wdg; av.shy = shy; av.spd = spd; av.sen = sen; av.sk = sk; av.crs = crs; av.mis = mis;
+        if (av.mon === mon && av.cat === cat && !!av.bear === bear && !!av.cham === cham && av.lcol === lk && av.stk === stk && av.wdg === wdg && av.shy === shy && !!av.spd === spd && !!av.sen === sen && !!av.crs === crs && !!av.mis === mis && (av.sk || '') === sk) return;
+        av.mon = mon; av.cat = cat; av.bear = bear; av.cham = cham; av.lcol = lk; av.stk = stk; av.wdg = wdg; av.shy = shy; av.spd = spd; av.sen = sen; av.sk = sk; av.crs = crs; av.mis = mis;
         const fc = avatarFur(av);
         if (cat && (!av.catH || av.catC !== fc)) { if (av.catH) clearGroup(av.catH); else { av.catH = new THREE.Group(); av.head.add(av.catH); } FoxLook.catHead(av.catH, fc); av.catC = fc; av.catH.visible = !mon && cat; }
         if (bear && (!av.bearH || av.bearC !== fc)) { if (av.bearH) clearGroup(av.bearH); else { av.bearH = new THREE.Group(); av.head.add(av.bearH); } FoxLook.bearHead(av.bearH, fc); av.bearC = fc; }
         if (bear) { if (!av.bellyM) av.bellyM = FoxLook.bellyMat(fc); else FoxLook.bellyPaint(av.bellyM, fc); }
+        if (cham && (!av.chamH || av.chamC !== fc)) { if (av.chamH) { clearGroup(av.chamH); clearGroup(av.chamT); } else { av.chamH = new THREE.Group(); av.head.add(av.chamH); av.chamT = new THREE.Group(); av.body.add(av.chamT); } FoxLook.chamHead(av.chamH, fc); FoxLook.chamBody(av.chamT, fc); av.chamC = fc; }
+        if (av.chamH) { av.chamH.visible = av.chamT.visible = !mon && cham; } if (cham) { if (!av.chamB) av.chamB = FoxLook.bellyMat(fc); FoxLook.chamBelly(av.chamB, fc); }
         const fx = av.cf || av.dc || av.color;      // (a wendigo wearing somebody: the head in that person's colour, like the body)
         if (av.foxC !== fx) { clearGroup(av.foxFill); fillFoxHead(av.foxFill, av.fur, fx); av.foxC = fx; }   // (the bruises on the head stay: they are not part of the fill)
-        av.foxH.visible = !mon && !cat && !bear; if (av.catH) av.catH.visible = !mon && cat; if (av.bearH) av.bearH.visible = !mon && bear;
+        av.foxH.visible = !mon && !cat && !bear && !cham; if (av.catH) av.catH.visible = !mon && cat; if (av.bearH) av.bearH.visible = !mon && bear;
         av.hs[1].mesh.userData.bandana.visible = !mon && bear;                       // (the bear's bandana: the right paw) av.monH.visible = mon; av.tail.visible = !mon;
         if (mon) {
           av.fur.color.setHex(0x0c0c0f); av.fur.emissive.setHex(0x060608);
@@ -13470,7 +13573,7 @@ window.PX_EARLY = (function () {
         } else {
           av.fur.color.set(fc); av.fur.emissive.set(fc).multiplyScalar(0.3);
           av.hs.forEach(function (h) { h.mat.color.set(fc).multiplyScalar(FoxLook.PAW_K); h.mat.emissive.set(fc).multiplyScalar(0.3 * FoxLook.PAW_K); });
-          av.bib.material = bear ? av.bellyM : creamMat; av.neck.material = bear ? av.fur : creamMat;
+          av.bib.material = bear ? av.bellyM : (cham ? av.chamB : creamMat); av.neck.material = bear || cham ? av.fur : creamMat;
           av.hs.forEach(function (h) { setMonFingers(h.mesh, false); });
         }
         av.hs.forEach(function (h) { MisLook.limb(h.arm, false, h.mesh); CrushLook.limb(h.arm, false, h.mesh); MonLook.limb(h.arm, false, h.mesh); ShyLook.limb(h.arm, false, h.mesh); SpiderLook.limb(h.arm, false, h.mesh); SenLook.limb(h.arm, false, h.mesh); });                       // (scales off first, so the other monsters' arms save the plain fur)
@@ -13574,9 +13677,14 @@ window.PX_EARLY = (function () {
         return g;
       }
       function pose(av, s, t) {
-        if (!av.tagOff) av.tag.visible = !((s[29] | 0) & 32) || !!av.dis;                                 // (v252: a monster has no name tag; a wendigo wearing a body shows the name of the body)
+        if (!av.tagOff) av.tag.visible = (!((s[29] | 0) & 32) || !!av.dis) && !(av.ghK < 0.95);                                 // (v252: a monster has no name tag; a wendigo wearing a body shows the name of the body)
         av.png = !!((s[29] | 0) & 4194304);                                                    // (bit 22: this survivor stood still for 20 s and is pinged for 5 s: monsters see it through the walls)
         setLook(av, !!((s[29] | 0) & 32), Survivors.catOf(av.dis ? av.disV : s[32]), Monsters.stalkerOf(s[32]), Monsters.wendigoOf(s[32]), Monsters.skinOf(s[29] | 0), Monsters.shyOf(s[32]), av.dis ? (av.disS & 16777216) !== 0 : ((s[29] | 0) & 16777216) !== 0, Monsters.spiderOf(s[29] | 0), Monsters.senOf(s[29] | 0, s[32]), Monsters.crusherOf(s[29] | 0), Monsters.misOf(s[29] | 0));
+        {                                                                              // (v314) the chameleon: his eyes look about, each for itself; and his camouflage
+          if (av.cham && av.chamH.visible && !av.far) FoxLook.chamEyes(av.chamH, av.chamT, t, av.ey0 === undefined ? (av.ey0 = Math.random() * 40) : av.ey0);
+          const gh = Camo.of(av.dis ? av.disS | (s[29] & 32) : s[29] | 0), d0 = av.ghT === undefined ? 0 : Math.min(0.1, Math.max(0, t - av.ghT)), k0 = av.ghK === undefined ? 1 : av.ghK, w = gh ? Camo.SEE : 1; av.ghT = t; av.ghK = k0 + Math.max(-d0 * 1.8, Math.min(d0 * 1.8, w - k0)); if (av.ghK < 1 || k0 < 1) { Fuse.ghost(av.g, av.ghK); if (av.ghK < 0.95) av.tag.visible = false; }       // (and no name over his head)
+          if (gh !== !!av.gh) { av.gh = gh; try { const q = Math.hypot(av.head.position.x - rig.position.x, av.head.position.z - rig.position.z); if (q < 9) Ambience.shimmer(gh, Math.pow(1 - q / 9, 1.5) * 0.8); } catch (e) { /* audio is optional */ } }
+        }
         if (av.crs && av.crsB) { const fly = !!((s[29] | 0) & 32768) && av.g.visible && !((s[29] | 0) & 192); CrsFx.flap(av.crsB.userData.wings, fly); if (fly) CrsFx.source(av, av.head.position); }
         if (av.sen) SenLook.darkRemote(av, ((s[29] | 0) & 134217728) !== 0, t); else if (av.dk && av.dk.act) SenLook.dark.end(av.dk);   // (v239: Sen turning into Darkness)
         if (av.mon && !((s[29] | 0) & 200)) remoteStep(av, s); else av.pf = undefined;
@@ -21909,7 +22017,7 @@ window.PX_EARLY = (function () {
           const b = list[i];
           if (b.erased && b.dead <= 0 && performance.now() / 1000 > b.erMin) b.erased = false;       // (back again: it was not erased for good)
           if (b.crush && b.dead <= 0) b.crush = false;
-          if (b.crush && !b.gibbed && on && b.av.g.visible) { b.gibbed = true; Gore.gib({ x: b.x, y: b.y - 0.25, z: b.z }, { x: b.cdx || 0, y: 0, z: b.cdz || 1 }, b.av.color, b.av.cat ? 'cat' : b.av.bear ? 'bear' : 'fox'); }
+          if (b.crush && !b.gibbed && on && b.av.g.visible) { b.gibbed = true; Gore.gib({ x: b.x, y: b.y - 0.25, z: b.z }, { x: b.cdx || 0, y: 0, z: b.cdz || 1 }, b.av.color, b.av.cham ? 'cham' : b.av.cat ? 'cat' : b.av.bear ? 'bear' : 'fox'); }
           if (!b.crush) b.gibbed = false;
           const vis = on && (role !== 2 || b.got) && !MP.Avatars.isWornBot(i) && !b.erased && !b.crush;
           if (b.av.g.visible !== vis) b.av.g.visible = vis;
@@ -22469,7 +22577,7 @@ window.PX_EARLY = (function () {
         if (hd.av.crs && hd.hand === 1) {                                                 // the crusher's mace: we come apart
           const ax = tmp.x - hd.av.head.position.x, az = tmp.z - hd.av.head.position.z, al = Math.hypot(ax, az) || 1;
           Ambience.thud(1); Ambience.crack(1);
-          Gore.gib({ x: tmp.x, y: tmp.y - 0.35, z: tmp.z }, { x: ax / al, y: 0, z: az / al }, '#' + shirtMat.color.getHexString(), Survivors.isCat() ? 'cat' : Survivors.isBear() ? 'bear' : 'fox');
+          Gore.gib({ x: tmp.x, y: tmp.y - 0.35, z: tmp.z }, { x: ax / al, y: 0, z: az / al }, '#' + shirtMat.color.getHexString(), Survivors.isCham() ? 'cham' : Survivors.isCat() ? 'cat' : Survivors.isBear() ? 'bear' : 'fox');
           Rag.hits = Rag.max; Rag.hitT = 0.35; Rag.state = 2; Rag.t = DEAD_T; Rag.crushed = true;
           hands.forEach(function (h) { Elevator.buzz(h); Elevator.buzz(h); });
           return;
@@ -22861,7 +22969,7 @@ window.PX_EARLY = (function () {
           if (mode === 'wait') { av.g.visible = false; return; }
         }
         if (mode !== 'hold' && mode !== 'hide' && bodyHit(x, z)) relocate();
-        const youOk = !Rag.state && !Hold.active;
+        const youOk = !Rag.state && !Hold.active && !(Camo.on() && Math.hypot(hx - x, hz - z) > 2.6);              // (v314: a camouflaged chameleon is seen from close by only)
         if (mode === 'lurk' || mode === 'hide') {                                      // (the Misplaced: on its way to a hiding place, or a thing among things)
           let nd = youOk ? Math.hypot(hx - x, hz - z) : 99, px = hx, pz = hz; const vs = Bots.victims(); for (let i = 0; i < vs.length; i++) { const q = Math.hypot(vs[i].x - x, vs[i].z - z); if (q < nd) { nd = q; px = vs[i].x; pz = vs[i].z; } }
           if (mode === 'hide') {
@@ -25936,7 +26044,7 @@ function makeVote(env) {
       if (big) { const f = Gore.floorBelow(p.x, p.y, p.z); if (f !== null && f !== undefined) Gore.pool(p.x, f, p.z, 0.9); }
     }
     function look(on, lk) {
-      Survivors.mimic(on ? { cat: lk.cat, bear: lk.bear, css: lk.css } : null);
+      Survivors.mimic(on ? { cat: lk.cat && !lk.bear, bear: lk.bear && !lk.cat, cham: lk.cat && lk.bear, css: lk.css } : null);
       Cosmetics.mimic(on ? { cane: lk.cane, hat: lk.hat, suit: lk.suit, santa: lk.santa } : null);
     }
     function form(on) { possQuiet = true; try { setForm(on); } finally { possQuiet = false; } }
@@ -27095,6 +27203,7 @@ function makeVote(env) {
     CrsFly.tick(dt);
     CrsFx.tick(dt);
     Mimic.tick(dt, yDown, yHand);
+    Camo.tick(dt, yDown, yHand);
     SenDark.tick(dt, yDown, yHand);
     SenSlots.tick(dt);                                                                 // (v251) the trigger of each hand cycles its slot while he is Darkness
     const stk = Mon.mon && Monsters.isStalker();                                                // the stalker has no rage: its ability is the phantom teleport
@@ -27130,7 +27239,7 @@ function makeVote(env) {
     if (abilityT > 1e8 && (!Survivors.isCat() || Mon.mon || Hold.active || Rag.state)) abilityT = 0;     // the cat's medkit has no timer; it is put away if you change character, transform, are grabbed or are knocked out
     let kitOff = false;
     if (yDown && !abilityHeld && !psx && Survivors.isCat() && !Mon.mon && abilityT > 0) { if (MedkitBling.heal()) { kitOff = true; Elevator.buzz(yHand); } else { abilityT = 0; kitOff = true; Elevator.buzz(yHand); } }       // pressing the button again puts the medkit away
-    if (yDown && !abilityHeld && !kitOff && !psx && !Mon.mon && !Hold.active && !Rag.state && abilityT <= 0 && abilityCool <= 0) { abilityT = Survivors.isCat() ? 1e9 : CHARACTER.ability.duration; Elevator.buzz(yHand); { const nw = performance.now(); if (nw - (stepVR.qAb || -1e9) > 8000) { stepVR.qAb = nw; Quests.add('ability', 1); } } }
+    if (yDown && !abilityHeld && !kitOff && !psx && !Mon.mon && !Survivors.isCham() && !Hold.active && !Rag.state && abilityT <= 0 && abilityCool <= 0) { abilityT = Survivors.isCat() ? 1e9 : CHARACTER.ability.duration; Elevator.buzz(yHand); { const nw = performance.now(); if (nw - (stepVR.qAb || -1e9) > 8000) { stepVR.qAb = nw; Quests.add('ability', 1); } } }
     abilityHeld = yDown;
     if (abilityT > 0 && !Survivors.isCat()) {                       // fast heartbeat (164 beats a minute) while the ability is on; fades out over the last 2 s
       abilityBeat -= dt;
@@ -27139,10 +27248,10 @@ function makeVote(env) {
       abilityBeat = 0;
     }
     { const rdy = isShy() && rageT <= 0 && rageCool <= 0 && ShySeen.seen(); if (rdy && !shyRdy) shyFlash = 0.6; shyRdy = rdy; if (!isShy()) shyFlash = 0; else shyFlash = Math.max(0, shyFlash - dt); }   // the Shy Guy's screen flashes red for 0.6 s each time its ability becomes ready (someone sees its face)
-    abilityGlow += (((isShy() ? shyFlash > 0 : ((abilityT > 0 && !Survivors.isCat()) || rageT > 0)) ? 1 : 0) - abilityGlow) * Math.min(1, 14 * dt);
+    abilityGlow += (((isShy() ? shyFlash > 0 : ((abilityT > 0 && !Survivors.isCat()) || rageT > 0)) ? 1 : (Camo.on() ? 0.7 : 0)) - abilityGlow) * Math.min(1, 14 * dt);
     abilityOverlay.material.opacity = abilityGlow;
     rageTint += ((rageT > 0 && !isShy() ? 1 : 0) - rageTint) * Math.min(1, 6 * dt);
-    { const c = abilityOverlay.material.color; if (c && c.setRGB) c.setRGB(1 - 0.5 * rageTint, 1 - 0.85 * rageTint, 1 - 0.85 * rageTint); }   // the sprint's bright red, or the rage's dark blood red (the texture is multiplied by this)
+    { const c = abilityOverlay.material.color; if (c && c.setRGB) { if (Camo.on() || Camo.k() < 1) c.setRGB(0.12, 0.75, 0.3); else c.setRGB(1 - 0.5 * rageTint, 1 - 0.85 * rageTint, 1 - 0.85 * rageTint); } }   // the sprint's bright red, or the rage's dark blood red (the texture is multiplied by this)
     abilityOverlay.visible = abilityGlow > 0.01;
   }
 
@@ -27744,6 +27853,7 @@ function makeVote(env) {
         else if (rageCool > 0) { ab = (isWdg() ? 'HUNTER' : (isShy() ? 'VIOLENT VISUAL' : 'RAGE')) + ' RECHARGING ' + Math.ceil(rageCool) + 's'; frac = 1 - rageCool / rageCoolT(); }
         else { ab = isWdg() ? 'HUNTER READY' : (isShy() ? (ShySeen.seen() ? 'VIOLENT VISUAL READY' : 'WAITING FOR A WITNESS') : 'RAGE READY'); frac = isShy() && !ShySeen.seen() ? 0 : 1; }
       }
+      else if (Survivors.isCham()) { if (Camo.on()) { ab = 'CAMOUFLAGE ' + Math.ceil(Camo.left()) + 's'; frac = Camo.left() / Camo.DUR; } else if (Camo.cool() > 0) { ab = 'CAMOUFLAGE RECHARGING ' + Math.ceil(Camo.cool()) + 's'; frac = 1 - Camo.cool() / Camo.COOL; } else { ab = 'CAMOUFLAGE READY'; frac = 1; } }
       else if (abilityT > 0) { if (Survivors.isCat()) { ab = 'MEDKIT OUT'; frac = 1; } else { ab = 'SPRINT ' + abilityT.toFixed(1) + 's'; frac = abilityT / CHARACTER.ability.duration; } }
       else if (abilityCool > 0) { ab = 'RECHARGING ' + Math.ceil(abilityCool) + 's'; frac = 1 - abilityCool / CHARACTER.ability.cooldown; }
       else { ab = (Survivors.isCat() ? 'MEDKIT READY' : 'SPRINT READY'); frac = 1; }
@@ -29260,7 +29370,7 @@ function makeVote(env) {
         pS.add(new THREE.HemisphereLight(0xffffff, 0x6a5c50, 0.75)); const k = new THREE.DirectionalLight(0xfff0dc, 0.75); k.position.set(0.7, 0.9, -1); pS.add(k); const b = new THREE.DirectionalLight(0x8fb4ff, 0.4); b.position.set(-1, 0.4, 0.6); pS.add(b);
       }
       const g = new THREE.Group(), hd = new THREE.Group(); g.add(hd);
-      if (sp === 'cat') FoxLook.catHead(hd, css); else if (sp === 'bear') FoxLook.bearHead(hd, css); else FoxLook.head(hd, null, css);
+      if (sp === 'cham') FoxLook.chamHead(hd, css); else if (sp === 'cat') FoxLook.catHead(hd, css); else if (sp === 'bear') FoxLook.bearHead(hd, css); else FoxLook.head(hd, null, css);
       const sh = new THREE.Mesh(new THREE.SphereGeometry(1, 30, 20), new THREE.MeshLambertMaterial({ color: 0x1c2532, emissive: 0x05070a })); sh.scale.set(0.2, 0.15, 0.11); sh.position.set(0, -0.235, 0.075); g.add(sh);                          // a dark uniform with a gold badge
       const cl = new THREE.Mesh(new THREE.TorusGeometry(0.066, 0.018, 10, 26), new THREE.MeshLambertMaterial({ color: 0x2c3a4e })); cl.rotation.x = PI / 2 - 0.2; cl.position.set(0, -0.107, 0.05); g.add(cl);
       const bd = new THREE.Mesh(new THREE.CircleGeometry(0.02, 6), new THREE.MeshLambertMaterial({ color: 0xe2b13a, emissive: 0x4a3608, side: THREE.DoubleSide })); bd.position.set(0.082, -0.17, -0.034); bd.rotation.set(-0.45, PI - 0.42, 0); g.add(bd);
@@ -30053,7 +30163,7 @@ function makeVote(env) {
     scene.fog = fog0; rt.dispose();
   } catch (e) { console.error('warm', e); }
   // test hook: only with ?debug in the address, on the computer the game is tested on
-  try { if (DEBUG) window.__protex = { get WARM() { return WARM; }, Fuse: Fuse, get Fit() { return Fit; }, lightState: lightState, Station: Station, Props: Props, MisLook: MisLook, Mimic: Mimic, AiMon: AiMon, Weld: Weld, FAC_KIDS: FAC_KIDS, Details: Details, CoffeeUp: CoffeeUp, curSpeed: curSpeed, StaffRoom: StaffRoom, STAFFDOOR: STAFFDOOR, CrsFly: CrsFly, CrsFx: CrsFx, FoxLook: FoxLook, Pets: Pets, updateArm: updateArm, bodyG: bodyG, bRight: bRight, bFwd: bFwd, Mon: Mon, solids: solids, MP: MP, Prefs: Prefs, Carry: Carry, Ambience: Ambience, wake: wake, Surf: Surf, Facility: Facility, Mines: Mines, stepVR: stepVR, vel: vel, Wrist: typeof Wrist !== 'undefined' ? Wrist : null, Perm: Perm, setAb: function (a, b) { abilityT = a; abilityCool = b; }, Survivors: Survivors, Monsters: Monsters, SenLook: SenLook, SenDark: SenDark, SenFly: SenFly, SenSlots: SenSlots, SenErase: SenErase, SenSight: SenSight, DarkSound: DarkSound, VoiceLine: VoiceLine, Stalker: Stalker, Phantom: Phantom, MedkitBling: MedkitBling, StillPing: StillPing, Hunter: Hunter, Cosmetics: Cosmetics, CaneBling: CaneBling, Hall: Hall, HatBling: HatBling, Quests: Quests, Possess: Possess, Escape: Escape, Hold: Hold, AiMon: AiMon, hands: hands, stats: function () { return { flash: shyFlash, glow: abilityGlow, spd: spdM(), thr: thrM(), pun: punM(), arm: armM(), reach: reach, rageT: rageT, rageCool: rageCool, dur: rageDur(), speed: curSpeed(), grav: gravM(), rm: rageM(), cool: rageCoolT() }; }, ShySeen: ShySeen, ShyWind: ShyWind, Ambience: Ambience, ShyLook: ShyLook, shyHeadG: shyHeadG, shyBodyG: shyBodyG, SpiderLook: SpiderLook, NeckTilt: NeckTilt, spdHeadG: spdHeadG, spdBodyG: spdBodyG, applyLocalForm: applyLocalForm, abilityTick: abilityTick, Hunter: Hunter, Wendigo: Wendigo, wdgHeadG: wdgHeadG, wdgBodyG: wdgBodyG, LOBBYSIDE: LOBBYSIDE, SHOPSIDE: SHOPSIDE, Shadows: Shadows, SHU: SHU, HALLV: HALLV, HALLDOOR: HALLDOOR, makeVote: makeVote, Limp: Limp, Rage: { t: function () { return rageT; }, cool: function () { return rageCool; }, m: rageM, set: function (a, b) { rageT = a; rageCool = b; } }, renderer: renderer, FoxLook: FoxLook, MP: MP, hands: hands, rig: rig, bodyG: bodyG, camera: camera, scene: scene, THREE: THREE, headL: headL, Desk: Desk, DeskMode: DeskMode, Mon: Mon, Elevator: Elevator, ElevatorB: ElevatorB, Backrooms: Backrooms, overlay: abilityOverlay, Grab: Grab, Bots: Bots, Hold: Hold, Rag: Rag, Punch: Punch, Prefs: Prefs, Grade: Grade, fog: fog, Ambience: Ambience, Steps: Steps, Gore: Gore, Rip: Rip, Carry: Carry, Headlight: Headlight, Lamp: Lamp, synth: { thud: synthThud, thump: synthThump, shriek: synthShriek, gore: synthGore, scream: synthScream, glass: synthGlass }, VRMenu: VRMenu, Admin: Admin, FishBowl: FishBowl, ModTitle: ModTitle, OwnerTitle: OwnerTitle, MonVoice: MonVoice, pushOut: pushOut, Forest: Forest, headG: headG, Settings: Settings, LIFT: LIFT, BR_Y: BR_Y, BR_OX: BR_OX, Poolrooms: Poolrooms, goBR: function () { const E = Elevator; E.at = 'br'; E.dest = 'br'; E.state = 'idle'; E.ox = BR_OX; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'br' ? 1 : 0; rig.position.set(LIFT.back + 1.4 + BR_OX, 0, LIFT.z); vel.set(0, 0, 0); Backrooms.enter(); }, leaveBR: function () { const E = Elevator; Backrooms.leave(); E.at = 'lobby'; E.dest = 'lobby'; E.state = 'idle'; E.ox = 0; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'lobby' ? 1 : 0; rig.position.set(LIFT.back + 1.4, 0, LIFT.z); vel.set(0, 0, 0); }, solids: solids, ab: function () { return [abilityT, abilityCool]; } }; } catch (e) { /* ignore */ }
+  try { if (DEBUG) window.__protex = { Camo: Camo, chamHeadG: chamHeadG, get WARM() { return WARM; }, Fuse: Fuse, get Fit() { return Fit; }, lightState: lightState, Station: Station, Props: Props, MisLook: MisLook, Mimic: Mimic, AiMon: AiMon, Weld: Weld, FAC_KIDS: FAC_KIDS, Details: Details, CoffeeUp: CoffeeUp, curSpeed: curSpeed, StaffRoom: StaffRoom, STAFFDOOR: STAFFDOOR, CrsFly: CrsFly, CrsFx: CrsFx, FoxLook: FoxLook, Pets: Pets, updateArm: updateArm, bodyG: bodyG, bRight: bRight, bFwd: bFwd, Mon: Mon, solids: solids, MP: MP, Prefs: Prefs, Carry: Carry, Ambience: Ambience, wake: wake, Surf: Surf, Facility: Facility, Mines: Mines, stepVR: stepVR, vel: vel, Wrist: typeof Wrist !== 'undefined' ? Wrist : null, Perm: Perm, setAb: function (a, b) { abilityT = a; abilityCool = b; }, Survivors: Survivors, Monsters: Monsters, SenLook: SenLook, SenDark: SenDark, SenFly: SenFly, SenSlots: SenSlots, SenErase: SenErase, SenSight: SenSight, DarkSound: DarkSound, VoiceLine: VoiceLine, Stalker: Stalker, Phantom: Phantom, MedkitBling: MedkitBling, StillPing: StillPing, Hunter: Hunter, Cosmetics: Cosmetics, CaneBling: CaneBling, Hall: Hall, HatBling: HatBling, Quests: Quests, Possess: Possess, Escape: Escape, Hold: Hold, AiMon: AiMon, hands: hands, stats: function () { return { flash: shyFlash, glow: abilityGlow, spd: spdM(), thr: thrM(), pun: punM(), arm: armM(), reach: reach, rageT: rageT, rageCool: rageCool, dur: rageDur(), speed: curSpeed(), grav: gravM(), rm: rageM(), cool: rageCoolT() }; }, ShySeen: ShySeen, ShyWind: ShyWind, Ambience: Ambience, ShyLook: ShyLook, shyHeadG: shyHeadG, shyBodyG: shyBodyG, SpiderLook: SpiderLook, NeckTilt: NeckTilt, spdHeadG: spdHeadG, spdBodyG: spdBodyG, applyLocalForm: applyLocalForm, abilityTick: abilityTick, Hunter: Hunter, Wendigo: Wendigo, wdgHeadG: wdgHeadG, wdgBodyG: wdgBodyG, LOBBYSIDE: LOBBYSIDE, SHOPSIDE: SHOPSIDE, Shadows: Shadows, SHU: SHU, HALLV: HALLV, HALLDOOR: HALLDOOR, makeVote: makeVote, Limp: Limp, Rage: { t: function () { return rageT; }, cool: function () { return rageCool; }, m: rageM, set: function (a, b) { rageT = a; rageCool = b; } }, renderer: renderer, FoxLook: FoxLook, MP: MP, hands: hands, rig: rig, bodyG: bodyG, camera: camera, scene: scene, THREE: THREE, headL: headL, Desk: Desk, DeskMode: DeskMode, Mon: Mon, Elevator: Elevator, ElevatorB: ElevatorB, Backrooms: Backrooms, overlay: abilityOverlay, Grab: Grab, Bots: Bots, Hold: Hold, Rag: Rag, Punch: Punch, Prefs: Prefs, Grade: Grade, fog: fog, Ambience: Ambience, Steps: Steps, Gore: Gore, Rip: Rip, Carry: Carry, Headlight: Headlight, Lamp: Lamp, synth: { thud: synthThud, thump: synthThump, shriek: synthShriek, gore: synthGore, scream: synthScream, glass: synthGlass }, VRMenu: VRMenu, Admin: Admin, FishBowl: FishBowl, ModTitle: ModTitle, OwnerTitle: OwnerTitle, MonVoice: MonVoice, pushOut: pushOut, Forest: Forest, headG: headG, Settings: Settings, LIFT: LIFT, BR_Y: BR_Y, BR_OX: BR_OX, Poolrooms: Poolrooms, goBR: function () { const E = Elevator; E.at = 'br'; E.dest = 'br'; E.state = 'idle'; E.ox = BR_OX; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'br' ? 1 : 0; rig.position.set(LIFT.back + 1.4 + BR_OX, 0, LIFT.z); vel.set(0, 0, 0); Backrooms.enter(); }, leaveBR: function () { const E = Elevator; Backrooms.leave(); E.at = 'lobby'; E.dest = 'lobby'; E.state = 'idle'; E.ox = 0; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'lobby' ? 1 : 0; rig.position.set(LIFT.back + 1.4, 0, LIFT.z); vel.set(0, 0, 0); }, solids: solids, ab: function () { return [abilityT, abilityCool]; } }; } catch (e) { /* ignore */ }
   // EVERY PART OF THE GAME RUNS ON ITS OWN: when one of them fails, it is reported (three times at most) and the rest of the frame goes on, so that a small fault can never freeze the picture in a headset
   let fT = 0, fDt = 0, fPres = false, fPlay = false;
   const stepFails = {};

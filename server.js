@@ -272,7 +272,7 @@ function inStaff(s) { return s[0] > STAFF.x0 && s[0] < STAFF.x1 && s[2] > STAFF.
 function seeMod(p) {
   if (!p.state || p.disguised || ((p.state[29] | 0) & 32)) return;                   // (a monster has no face of its own, and a disguise is not his)
   const v = p.state[32], bits = Math.round((v - Math.floor(v)) * 100), l = String(p.real).toLowerCase();
-  const o = { sp: (bits & 4) ? 'cat' : ((p.state[29] | 0) & 16777216) ? 'bear' : 'fox', fur: p.fur || null, c: p.color };
+  const o = { sp: (bits & 4) && ((p.state[29] | 0) & 16777216) ? 'cham' : (bits & 4) ? 'cat' : ((p.state[29] | 0) & 16777216) ? 'bear' : 'fox', fur: p.fur || null, c: p.color };
   if (JSON.stringify(modLook[l]) === JSON.stringify(o)) return;
   modLook[l] = o;
   try { fs.writeFileSync(MODS_FILE, JSON.stringify(modLook)); } catch (e) { /* it is only the picture */ }
