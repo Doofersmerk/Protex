@@ -1993,3 +1993,14 @@ A sharper floor (slabs with bevels and anchor bolts, cracks, stains, drag marks,
 **Tests**: `node test_staff.js` (the staff room on the server) is new. `test_vote.js` and `test_server.js` follow the present maps and lifts.
 
 **For the host**: the server's names, bans and reports are files next to it. On a host whose disk is emptied at each restart they are lost with it, and with them who owns a moderator's name. Set `ADMIN_DEVS` (the server's log prints a moderator's device code when he joins) so that nobody else can take one.
+
+## v309: details everywhere, lantern light, new steps on gravel
+- **Lobby**: a waiting corner (benches, a notice board with the missing foxes, a newspaper, a cup, plants, bins), an unpacked delivery with a hand truck, a wet floor sign with mop and bucket, traffic cones, a fire hose, a breaker box with conduits, a first aid box, a pipe with a valve, paw prints by the voting hall door.
+- **Shop**: a stock rack (boxes, folded shirts, bottles, tins, hat boxes), a clothes rail, a gumball machine, hat boxes, plants, posters, an OPEN sign, a warm lamp over every stand, two strings of little lights, pipes.
+- **Mines**: a lantern on every third timber frame. Its light is real: the cave's light map now carries a colour, so the ground, the rock and the players near it turn orange (and teal near the glowing mushrooms). Along the walls: crates, barrels, ore carts on rails, rubble, tools, signs, stalagmites; stone hangs from the roof. 118 places in all.
+- **Ice cave**: two camps with a tent and a fire, snowmen, sledges, snowy crates and barrels, signs. 22 places in all.
+- Everything is solid, and no ore stone ever appears inside it. The things of a place are joined into a few meshes.
+- **Steps**: gravel is made of more than a hundred little stone knocks per step (many as the paw lands, a grind, a few that roll away); dirt and snow the same way. Snow in the ice cave, gravel on the park's paths. No two steps sound the same.
+- **Staff**: Cosh is a moderator (menu, wall of mods, locker, his own mug). The staff room's door stays open until its moderator is well away, and it never shuts on somebody who stands in it; the lobby is drawn whether it is open or shut (hiding it made the door vanish for a moment).
+- **Disguises**: a new name means a new body on the others' screens. The old one threw away pictures that are shared, which could stop the new one from being made, and a new body waited for the next message before it was drawn. Now only the name tag's picture is thrown away, and the new body starts where the old one stood.
+- **Blood on the lens** is a little easier to wipe off: a wider paw, and more comes off with each stroke.

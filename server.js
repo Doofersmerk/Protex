@@ -210,11 +210,11 @@ function addReport(r) {                                         // player report
 function err(conn, code, msg) { conn.send({ t: 'err', code: code, msg: msg }); }
 
 /* ------------------------------------------------------------------ ADMINS: ban, kick and freeze
-   Only the players named in ADMIN_NAMES (Tobxz, Textr, Brick, Meyahhh and Xlyric) can use them, and only when this device is the one that owns that name (names are reserved for the first device that used them),
+   Only the players named in ADMIN_NAMES (Tobxz, Textr, Brick, Meyahhh, Xlyric and Cosh) can use them, and only when this device is the one that owns that name (names are reserved for the first device that used them),
    so nobody else can get the menu by typing the name while the real Tobxz has been here. Every admin message is checked here again: the game only shows the menu to an admin, it decides nothing.
    Set ADMIN_DEVS (comma-separated device ids, written to the log when an admin joins) to also pin the menu to those devices: on a host whose disk is wiped on restart, names.json is wiped too
    and the first device to type "Tobxz" after that would own the name. */
-const ADMIN_NAMES = (process.env.ADMIN_NAMES || 'Tobxz,Textr,Brick,Meyahhh,Xlyric').split(',').map(function (s) { return s.trim().toLowerCase(); }).filter(Boolean);
+const ADMIN_NAMES = (process.env.ADMIN_NAMES || 'Tobxz,Textr,Brick,Meyahhh,Xlyric,Cosh').split(',').map(function (s) { return s.trim().toLowerCase(); }).filter(Boolean);
 const ADMIN_DEVS = (process.env.ADMIN_DEVS || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean);
 function isAdmin(p) {
   if (!p || !p.dev) return false;
@@ -264,7 +264,7 @@ function admList(admin) {                                      // everybody on t
    Moderators only: a pose inside it from anybody else is not taken. Its computer shows every report of the whole server and can ban the reported player's device from there (also when he is not
    playing), or let him back in. What the moderators look like (for the WALL OF MODS) is remembered from the last time each was seen. */
 const STAFF = { x0: 6.75, x1: 16.7, z0: -17.2, z1: -10.95, y0: -1, y1: 3.4 };       // must match the room in protex.html
-const MOD_NAMES = (process.env.ADMIN_NAMES || 'Tobxz,Textr,Brick,Meyahhh,Xlyric').split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+const MOD_NAMES = (process.env.ADMIN_NAMES || 'Tobxz,Textr,Brick,Meyahhh,Xlyric,Cosh').split(',').map(function (s) { return s.trim(); }).filter(Boolean);
 const MODS_FILE = process.env.MODS_FILE || path.join(__dirname, 'mods.json');
 let modLook = {};                                               // name (small letters) -> { sp: 'fox' | 'cat' | 'bear', fur: [r, g, b] | null, c: '#rrggbb' }
 try { const o = JSON.parse(fs.readFileSync(MODS_FILE, 'utf8')); if (o && typeof o === 'object') modLook = o; } catch (e) { /* no file yet */ }
@@ -935,8 +935,8 @@ function handle(conn, text) {
         const nw = Date.now(); if (!p.room || (p.doorAt && nw - p.doorAt < 600)) return; p.doorAt = nw;
         broadcast(p.room, { t: 'staffdoor' }, p.id); return;
       }
-      if (m.k === 'mug') {                                                                      // what he holds of the coffee things: { h: 0 | 1 | -1 (nothing), l: how full 0..10, c: 0-4 a mug, 5 the scoop, 6 the jug, 7 the cream, 8 the pot, -1 nothing in this paw, q: how it is turned in his paw }
-        if (!p.room || [0, 1, -1].indexOf(m.h) < 0 || !Number.isInteger(m.l) || m.l < 0 || m.l > 10 || !Number.isInteger(m.c) || m.c < -1 || m.c > 8) return;
+      if (m.k === 'mug') {                                                                      // what he holds of the coffee things: { h: 0 | 1 | -1 (nothing), l: how full 0..10, c: 0-5 a mug, 6 the scoop, 7 the jug, 8 the cream, 9 the pot, -1 nothing in this paw, q: how it is turned in his paw }
+        if (!p.room || [0, 1, -1].indexOf(m.h) < 0 || !Number.isInteger(m.l) || m.l < 0 || m.l > 10 || !Number.isInteger(m.c) || m.c < -1 || m.c > 15) return;
         const q = Array.isArray(m.q) && m.q.length === 4 && m.q.every(function (v) { return typeof v === 'number' && v >= -1 && v <= 1; }) ? m.q.map(function (v) { return Math.round(v * 100) / 100; }) : undefined;
         const nw = Date.now(); if (m.h >= 0 && p.mugAt && nw - p.mugAt < 90) return; p.mugAt = nw;
         broadcast(p.room, { t: 'mug', id: p.id, h: m.h, l: m.l, c: m.c, q: q }, p.id); return;
