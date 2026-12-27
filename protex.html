@@ -19269,7 +19269,7 @@ window.PX_EARLY = (function () {
             if (!sq) { gripT[slot] = 0; if (held[slot]) letGo(slot); }
             else {
               gripT[slot] += dt;
-              if (!held[slot] && gripT[slot] < 0.5 && h.mesh.visible && !Hold.active && !Rag.state && !Carry.has(slot) && !CaneBling.has(slot) && !(Grab.holding() && Grab.hand() === slot)) {
+              if (!held[slot] && gripT[slot] < 0.5 && h.mesh.visible && !Hold.active && !Rag.state && !Carry.has(slot) && !CaneBling.has(slot) && !Pets.inPaw(slot) && !(Grab.holding() && Grab.hand() === slot)) {
                 const pw = hpos[slot].clone().add(tv.copy(GRAB_AT).applyQuaternion(h.mesh.quaternion)), g = nearestGrab(slot, pw);
                 if (g) { if (g.kind === 'pick') { if (!grabPick(slot, g.it)) gripT[slot] = 9; } else if (g.kind === 'bag') { if (!grabBag(slot, g.it)) gripT[slot] = 9; } else if (g.kind === 'map') { if (!grabMap(slot, g.it)) gripT[slot] = 9; } else take(slot, 'ore', g.it); }
               }
@@ -21256,6 +21256,7 @@ window.PX_EARLY = (function () {
     // ---- the floor: the owner's floor (gy), or the top of something he can stand on (a table, a counter) up to a hand above his feet ----
     function floorAt(x, y, z, base) {
       let g = base;
+      try { if (Mines.active()) g = Mines.groundAt(x, z); } catch (e) { /* (not made yet) */ }   // (the caves are bumpy: he stands on the rock under him, not at your height)
       for (let i = 0; i < solids.length; i++) { const s = solids[i]; if (s.y1 <= y + 0.12 && s.y1 > g && x >= s.x0 && x <= s.x1 && z >= s.z0 && z <= s.z1) g = s.y1; }
       return g;
     }
@@ -21293,6 +21294,7 @@ window.PX_EARLY = (function () {
     }
     function freeHand(s) {                                                           // a paw that holds nothing and is not busy
       if (!hok[s] || Hold.active || Rag.state) return false;
+      try { if (Mines.active() && Mines.dig.holding(s)) return false; } catch (e) { return false; }      // (a pickaxe, bag, map or ore is in that paw)
       try { if (Rip.lost(s) || Carry.hasPart(s) || CaneBling.has(s) || (Grab.holding() && Grab.hand() === s)) return false; } catch (e) { return false; }
       return true;
     }
@@ -21395,6 +21397,7 @@ window.PX_EARLY = (function () {
       }
       // up and down: he stands on the floor (or on a table he was put on); a slow climb up a step, gravity down
       const fy = floorAt(p.x, p.y, p.z, gy);
+      if (Mines.active() && Math.abs(p.y - fy) < 0.2) { p.y = fy; p.vy = 0; }                  // (small bumps: stay right on the ground)
       if (p.y < fy) p.y = Math.min(fy, p.y + 2.0 * dt);
       else if (p.y > fy + 0.001) { p.vy -= 9.8 * dt; p.y += p.vy * dt; if (p.y <= fy) { p.y = fy; if (p.vy < -1.5) p.sq = 0.18; p.vy = 0; } }
       tickActs(p, dt, !p.walking && !near && p.happy < 0.05 && p.rch < 0.05 && d < C.follow.start);
@@ -21436,7 +21439,7 @@ window.PX_EARLY = (function () {
         bc.setFromMatrixPosition(p.R.body.matrixWorld);
         for (let s = 0; s < 2; s++) if (hgrip[s] && gripT[s] < 0.5 && freeHand(s) && segDist(bc, hr[s], hw[s]) < C.shoulder.take) { startHold(p, s); break; }
       }
-      if (p.mode !== M_SHOULDER && p.mode !== M_HELD && p.mode !== M_FALL && C.hold.on && p.popT >= 0.5 && !(Mines.active())) {
+      if (p.mode !== M_SHOULDER && p.mode !== M_HELD && p.mode !== M_FALL && C.hold.on && p.popT >= 0.5) {
         bc.setFromMatrixPosition(p.R.body.matrixWorld);
         for (let s = 0; s < 2; s++) if (hgrip[s] && gripT[s] > 0.1 && !htrig[s] && freeHand(s) && hw[s].distanceTo(bc) < C.hold.grab * Math.max(1, p.scale)) { startHold(p, s); break; }
       }
@@ -21643,6 +21646,7 @@ window.PX_EARLY = (function () {
       update: function (t, dt, playing) {
         readHands(dt); const vis = stepMe(dt, t, playing); stepShop(dt, t, playing); stepRemotes(dt, t, playing); listen(dt, playing); netSend(t, vis); heartsStep(dt);
       },
+      inPaw: function (s) { return !!(me && me.g.visible && me.mode === M_HELD && me.slot === s); },
       callHim: function () { if (me && me.g.visible && (me.mode === M_STAND || me.mode === M_FALL)) { ox = rig.position.x + headL.x; oz = rig.position.z + headL.z; oy = rig.position.y + groundOffset(); if (ownerGrounded()) gy = oy; nearOwner(me); return true; } return false; },
       holds: function (slot) { return !!(me && me.mode === M_HELD && me.slot === slot && me.g.visible); },
       act: function (a, dur) { if (me && (me.mode === M_STAND || me.mode === M_SHOULDER) && me.g.visible) { startAct(me, a, dur || 2); return true; } return false; },

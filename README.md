@@ -1924,3 +1924,8 @@ A sharper floor (slabs with bevels and anchor bolts, cracks, stains, drag marks,
 ## v296
 
 - Fixed the crash when transforming into the stalker: the new shoulder and elbow parts were stored under a name the arm already used (`userData.bx`), renamed to `stkX`.
+
+## v297
+
+- Bramble can be picked up in the caves and ice cave (with a paw that is not holding a pickaxe, bag, map or ore).
+- Bramble stands on the bumpy cave floor instead of floating at your height.
