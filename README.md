@@ -1904,3 +1904,9 @@ A sharper floor (slabs with bevels and anchor bolts, cracks, stains, drag marks,
 - The candy cane blade is new: twisted red and white ridges with a green pinstripe, iron and gold collars, a bow, holly, thorn barbs, a splintered bloody point.
 - The arm too: torn velvet sleeve with patches, stitches, claw slashes and gold bands, combed fur trim, a riveted rusty manacle with a padlock, furry shoulder (bone thorns) and elbow.
 - Same size and hitbox as before.
+
+## v291 — the plain stalker's body and arms
+- Solid ribs, collarbones, spine knobs and shoulder blades, a sewn wound, cord wraps with a key and teeth, ragged shorts.
+- Arms: wound cords with knots, veins, a stitched cut, black wrist straps, furry shoulders and elbows, black nails, a notched fluted spike.
+- His face and hair keep their shape, with finer detail: pores, veins, creases, cracks, sewn mouth corners, shaded teeth and eyes, strand texture in the hair.
+- Hitboxes are unchanged.
