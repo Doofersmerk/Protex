@@ -2018,7 +2018,13 @@ A sharper floor (slabs with bevels and anchor bolts, cracks, stains, drag marks,
 - **Ores have weight**: each ore in the backpack you wear or hold takes 0.6% off your speed, and they add up, down to 40% at the lowest. The panel on the wrist shows it. Jump height does not change.
 - Tools: `prof.js` (time per frame), `draws.js` (draw calls by kind), `ab.js` (the same views in two versions).
 
-## v316: THE CRUSHER'S MACE BALL
+## v316: THE HOLLOW MAW, and the Crusher's mace ball
+- **The Hollow Maw** (level 150, `MawLook`): a starved black body bent forward, no eyes and no legs. His face is one tall mouth of white teeth with light behind them; spikes sweep back from the head and stand out of the spine, the ribs lie open, and below the waist there are shreds and smoke. The left hand is long and thin, the right one is the Consume Claw: five curved blades with a white edge. About 22,000 triangles, 15 draw calls on another player's screen.
+- **Reach**: 15% longer than the other monsters' (`MawLook.ARM`).
+- **What he can do** (`MawArt`), all on Y. *Devour*: Y while a survivor hangs from a hand; the mouth opens and he is gone at once (rests 10 s). *Shadow Rush*: a click; he sinks into his shadow, a black pool with a grin that runs 2.3 times as fast for 5 s, cannot be seen and cannot touch anybody; a click or the end lets him out (rests 16 s). *Teleport*: hold Y, look, let go; up to 16 m, to the first solid thing he looks at, never through a wall (rests 14 s). He *emerges* from the wall or from the ground in a crown of black blades.
+- In the pose: bit 30 is the Maw (the server's `FLAG_MAX` is now 2^31 - 1), with it bit 15 the shadow and bit 27 the mouth; a survivor's own bits 29 and 27 together: devoured (no pieces). The computer's foxes: `eat`, and 512 in their flags.
+- The list of monsters in the shop fits on the screen again (the Misplaced's row was below its edge).
+- Tests: `pw_maw`, `mawshot`, `mawview`.
 - **The ball on the Crusher's mace has weight**: it hangs on a chain of ten links from the head of the mace, swings when the arm moves, runs out when he strikes and does not go through the head of the mace (`CrushLook.swing(dt)`, Verlet steps, 0.014 ms a frame). Test: `maceball`.
 
 ## v315: FIVE NEW THINGS TO WEAR

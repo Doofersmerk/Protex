@@ -462,11 +462,11 @@ window.PX_EARLY = (function () {
   function rageCoolT() { return Monsters.isWendigo() ? HUNTER.cool : (Monsters.isShy() ? SHY.cool : RAGE.cool); }   // (the wendigo keeps its own 60 s)
   function rageDur() { return isWdg() ? HUNTER.dur : (isShy() ? SHY.dur : RAGE.dur); }
   function rageM() { return rageT > 0 && !isWdg() ? (isShy() ? SHY.mul : RAGE.mul) : 1; }                       // 1.5 while raging (reach, grab range, jump); the wendigo's hunt does not change those
-  function spdM() { return isWdg() ? (rageT > 0 ? HUNTER.spd : WDG_SPD) : (isShy() ? (rageT > 0 ? SHY.spd : SHY.base) : rageM() * (Mon.mon && Monsters.isMis() ? Mimic.speed() * 0.88 : 1)); }   // how much faster it moves
+  function spdM() { return isWdg() ? (rageT > 0 ? HUNTER.spd : WDG_SPD) : (isShy() ? (rageT > 0 ? SHY.spd : SHY.base) : rageM() * (Mon.mon && Monsters.isMis() ? Mimic.speed() * 0.88 : (Mon.mon && Monsters.isMaw() ? MawArt.speed() : 1))); }   // how much faster it moves
   function thrM() { return rageT > 0 ? (isWdg() ? HUNTER.thr : (isShy() ? SHY.mul : RAGE.mul)) : 1; }            // how much harder it throws
   function punM() { return rageT > 0 ? (isWdg() ? HUNTER.pun : (isShy() ? SHY.mul : RAGE.mul)) : 1; }            // how much harder it punches
   function plainMon() { return Mon.mon && Monsters.current() === 'monster'; }                                       // (v280) THE MONSTER keeps its own arms; every other player body has LONG_ARM longer ones
-  function armM() { return (isWdg() ? WDG_ARM : (isShy() ? SHY.arm : 1)) * (plainMon() ? 1 : LONG_ARM) * (Mon.mon && Monsters.isCrusher() ? 1.1 : (Mon.mon && Monsters.isMis() ? MisLook.ARM / LONG_ARM : 1)); }          // arm length (the crusher reaches another 10% further)
+  function armM() { return (isWdg() ? WDG_ARM : (isShy() ? SHY.arm : 1)) * (plainMon() ? 1 : LONG_ARM) * (Mon.mon && Monsters.isCrusher() ? 1.1 : (Mon.mon && Monsters.isMis() ? MisLook.ARM / LONG_ARM : (Mon.mon && Monsters.isMaw() ? MawLook.ARM / LONG_ARM : 1))); }          // arm length (the crusher reaches another 10% further)
   function gravM() { return isShy() && rageT > 0 ? SHY.grav : 1; }                                                // more gravity while the shy guy's ability is on
   function godM() { try { return Mines.godSpeed(); } catch (e) { return 1; } }                                    // (v273) 1.4x with the God pickaxe in a paw (the mines)
   // A MUG OF COFFEE from the staff room, drunk to the last drop: 1.2x speed for ten minutes, on every map (it goes on when the game is opened again within that time)
@@ -794,10 +794,10 @@ window.PX_EARLY = (function () {
 
   /* ---- monsters: the monster (always owned) and the stalker (free). The one you pick is saved in this browser; other players see it through the pose (bit 32 of the small fraction in slot 32). ---- */
   const Monsters = (function () {
-    const LIST = [{ id: 'monster', name: 'THE MONSTER', def: true }, { id: 'stalker', name: 'THE STALKER', def: false }, { id: 'wendigo', name: 'THE WENDIGO', def: false }, { id: 'shy', name: 'THE SHY GUY', def: false }, { id: 'spider', name: 'THE SNAPPER', def: false }, { id: 'crusher', name: 'THE CRUSHER', def: false }, { id: 'mis', name: 'THE MISPLACED', def: false }, { id: 'sen', name: 'SEN', def: false, mod: true }];
-    const own = { monster: true, stalker: false, wendigo: false, shy: false, spider: false, crusher: false, mis: false, sen: false };           // the monster is always yours; the others are bought in the shop
+    const LIST = [{ id: 'monster', name: 'THE MONSTER', def: true }, { id: 'stalker', name: 'THE STALKER', def: false }, { id: 'wendigo', name: 'THE WENDIGO', def: false }, { id: 'shy', name: 'THE SHY GUY', def: false }, { id: 'spider', name: 'THE SNAPPER', def: false }, { id: 'crusher', name: 'THE CRUSHER', def: false }, { id: 'mis', name: 'THE MISPLACED', def: false }, { id: 'maw', name: 'THE HOLLOW MAW', def: false }, { id: 'sen', name: 'SEN', def: false, mod: true }];
+    const own = { monster: true, stalker: false, wendigo: false, shy: false, spider: false, crusher: false, mis: false, maw: false, sen: false };           // the monster is always yours; the others are bought in the shop
     let cur = 'monster', wantSen = false;                                                          // (wantSen: Sen was the one picked last time; he is given back when the server says he is yours)
-    try { const sv = localStorage.getItem('protex_monster'); if (sv === 'stalker' || sv === 'wendigo' || sv === 'shy' || sv === 'spider' || sv === 'crusher' || sv === 'mis') cur = sv; else if (sv === 'sen') wantSen = true; } catch (e) { /* storage is optional */ }
+    try { const sv = localStorage.getItem('protex_monster'); if (sv === 'stalker' || sv === 'wendigo' || sv === 'shy' || sv === 'spider' || sv === 'crusher' || sv === 'mis' || sv === 'maw') cur = sv; else if (sv === 'sen') wantSen = true; } catch (e) { /* storage is optional */ }
     const subs = [];
     const SK = [{ id: 'krampus', name: 'KRAMPUS', mon: 'stalker' }];              // the monster skins: each is for one monster
     const skOwn = { krampus: false };
@@ -834,11 +834,15 @@ window.PX_EARLY = (function () {
       isSen: function () { return cur === 'sen'; },
       isCrusher: function () { return cur === 'crusher'; },
       isMis: function () { return cur === 'mis'; },
+      isMaw: function () { return cur === 'maw'; },
+      mawCode: function () { return Mon.mon && cur === 'maw' ? 1073741824 : 0; },                          // (v316) bit 30 of the pose flags, the last one
+      mawOf: function (flags) { return (flags & 1073741824) !== 0; },
       misOf: function (flags) { return (flags & 335544320) === 335544320; },                                        // (the snapper's bit and the crusher's together: 26 and 28)
       warmEach: function (fn) { const was = cur; LIST.forEach(function (m) { cur = m.id; try { fn(m.id); } catch (e) { console.error('warm ' + m.id, e); } }); cur = was; },   // (at load: every monster is made once)
       crusherCode: function () { return cur === 'crusher' || cur === 'mis' ? 268435456 : 0; },          // bit 28 of the pose flags
       crusherOf: function (flags) { return (flags & 335544320) === 268435456; },
       rect: function (n, i) {                                                                       // where row i of n goes on the inventory screen (512 x 305): up to five in one column, six in two columns of three
+        if (n > 8) return { x: 8 + (i % 2) * 252, y: 197 + Math.floor(i / 2) * 21.4, w: 244, h: 19.5, f: 11 };
         if (n > 6) return { x: 8 + (i % 2) * 252, y: 198 + Math.floor(i / 2) * 27, w: 244, h: 24, f: 11 };
         if (n > 5) return { x: 8 + (i % 2) * 252, y: 200 + Math.floor(i / 2) * 34, w: 244, h: 30, f: 11 };
         const sm = n > 3, sm2 = n > 4;
@@ -4783,7 +4787,7 @@ window.PX_EARLY = (function () {
     const CUR = { chips: ['NEUROCHIPS', 'CHIPS'], shards: ['CORE SHARDS', 'SHARDS'], pep: ['PEPPERMINTS', 'PEPPERMINTS'] };
     function isTobxz() { try { return String((MP.net.id && MP.net.code) ? MP.net.name : MP.ui.name).trim().toLowerCase() === 'tobxz'; } catch (e) { return false; } }          // (in a game it is the name the server gave: it is never given twice)
     // (v260) the extra monsters are unlocked by LEVEL, not bought: the Monster is level 0 (always yours), the Stalker 15, the Wendigo 30, the Shy Guy 40, the Snapper 50. Whoever already bought one (the wallet remembers it) keeps it; Tobxz has them all.
-    const MON_LVL = { stalker: 15, wendigo: 30, shy: 40, spider: 50, crusher: 75, mis: 110 };
+    const MON_LVL = { stalker: 15, wendigo: 30, shy: 40, spider: 50, crusher: 75, mis: 110, maw: 150 };
     function monOwn(id) { return WAL[id] === 1 || isTobxz() || WAL.lvl >= MON_LVL[id]; }
     // (v260) the PROTEX Ore: sold at the shredder, it makes every cosmetic and every skin in the shop FREE for a week (7 days; a second one adds another week). What is bought in that week stays yours.
     const PX_FREE = { cane: 1, hat: 1, suit: 1, santa: 1, krampus: 1, scarf: 1, phones: 1, visor: 1, halo: 1, crown: 1 }, PX_WEEK = 7 * 86400000;
@@ -4793,7 +4797,7 @@ window.PX_EARLY = (function () {
     function missing(id) { const p = priceOf(id); for (const k in p) if (!(WAL[k] >= p[k])) return k; return ''; }
     function canPay(id) { return id in PRICE && !WAL[id] && !missing(id); }
     function priceText(id) { const p = priceOf(id), a = []; for (const k in p) a.push(p[k] + ' ' + CUR[k][1]); return a.length ? a.join(' + ') : 'FREE'; }
-    function syncOwned() { Cosmetics.setBought('cane', WAL.cane === 1); Cosmetics.setBought('hat', WAL.hat === 1); Cosmetics.setBought('suit', WAL.suit === 1); Cosmetics.setBought('santa', WAL.santa === 1); ['scarf', 'phones', 'visor', 'halo', 'crown'].forEach(function (g) { Cosmetics.setBought(g, WAL[g] === 1); }); Monsters.setOwned('stalker', monOwn('stalker')); Monsters.setOwned('wendigo', monOwn('wendigo')); Monsters.setOwned('shy', monOwn('shy')); Monsters.setOwned('spider', monOwn('spider')); Monsters.setOwned('crusher', monOwn('crusher')); Monsters.setOwned('mis', monOwn('mis')); Monsters.setSkinOwned('krampus', WAL.krampus === 1); Survivors.setOwned('cat', WAL.cat === 1); Survivors.setOwned('bear', WAL.bear === 1); Survivors.setOwned('cham', WAL.cham === 1); }
+    function syncOwned() { Cosmetics.setBought('cane', WAL.cane === 1); Cosmetics.setBought('hat', WAL.hat === 1); Cosmetics.setBought('suit', WAL.suit === 1); Cosmetics.setBought('santa', WAL.santa === 1); ['scarf', 'phones', 'visor', 'halo', 'crown'].forEach(function (g) { Cosmetics.setBought(g, WAL[g] === 1); }); Monsters.setOwned('stalker', monOwn('stalker')); Monsters.setOwned('wendigo', monOwn('wendigo')); Monsters.setOwned('shy', monOwn('shy')); Monsters.setOwned('spider', monOwn('spider')); Monsters.setOwned('crusher', monOwn('crusher')); Monsters.setOwned('mis', monOwn('mis')); Monsters.setOwned('maw', monOwn('maw')); Monsters.setSkinOwned('krampus', WAL.krampus === 1); Survivors.setOwned('cat', WAL.cat === 1); Survivors.setOwned('bear', WAL.bear === 1); Survivors.setOwned('cham', WAL.cham === 1); }
     function buyItem(id) {
       if (!canPay(id)) return false;
       const p = priceOf(id); for (const k in p) WAL[k] -= p[k];
@@ -4847,11 +4851,11 @@ window.PX_EARLY = (function () {
           const have = term.ssub === 2 ? Monsters : Survivors;
           const tight = items.length > 3;                                      // (four rows: a little tighter, so the last one is still on the screen)
           items.forEach(function (it, i) {
-            const many = items.length > 4, y0 = many ? 162 + i * 28 : 164 + i * (tight ? 34 : 46), rh = many ? 25 : (tight ? 30 : 40);
+            const many = items.length > 4, y0 = many ? 160 + i * 20.6 : 164 + i * (tight ? 34 : 46), rh = many ? 18.5 : (tight ? 30 : 40);          // (v316: seven rows; the last ones were below the edge of the screen)
             if (term.ssub === 2) {                                                // (v260) the monsters come with the level: not for sale
               const need = MON_LVL[it.id] || 0;
-              if (have.owned(it.id)) tabBtn(8, y0, 496, rh, it.name + '   LEVEL ' + need + '   UNLOCKED', false, 'none_' + it.id, tight ? 14 : 15);
-              else tabBtn(8, y0, 496, rh, it.name + '   LEVEL ' + need + '   (YOU ARE LEVEL ' + WAL.lvl + ')', false, 'none_' + it.id, tight ? 13 : 14);
+              if (have.owned(it.id)) tabBtn(8, y0, 496, rh, it.name + '   LEVEL ' + need + '   UNLOCKED', false, 'none_' + it.id, many ? 12 : tight ? 14 : 15);
+              else tabBtn(8, y0, 496, rh, it.name + '   LEVEL ' + need + '   (YOU ARE LEVEL ' + WAL.lvl + ')', false, 'none_' + it.id, many ? 12 : tight ? 13 : 14);
               term.regions.pop();
             }
             else if (have.owned(it.id)) { tabBtn(8, y0, 496, rh, it.name + '   OWNED', false, 'none_' + it.id, tight ? 14 : 15); term.regions.pop(); }
@@ -5980,6 +5984,15 @@ window.PX_EARLY = (function () {
         try { synthGore(ac, sfxDest(), ac.currentTime, vol === undefined ? 1 : vol, pan || 0, !!head); } catch (err) { /* audio is optional */ }
       },
       // (v280) Bramble: kind (see synthBear), vol 0..1, pan -1..1, pitch
+      maw: function (kind, vol, pan) {                                                 // (v316) the Hollow Maw: sinking away, coming out, the mouth opening, the bite, the shadow running by
+        if (!ac || !running || ac.state !== 'running' || !admit('maw' + kind, 1.5, 0.3)) return; const t = ac.currentTime, G = ac.createGain(); G.gain.value = 0.9 * vol; let end = this.sfxOut(); if (pan && ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = pan; p.connect(end); end = p; } G.connect(end);
+        const growl = function (at, f0, f1, d, k) { [1, 1.51, 2.02].forEach(function (q, i) { const s = ac.createOscillator(), g = ac.createGain(), l = ac.createBiquadFilter(), w = ac.createOscillator(), wg = ac.createGain(); s.type = 'sawtooth'; s.frequency.setValueAtTime(f0 * q, at); s.frequency.exponentialRampToValueAtTime(f1 * q, at + d); w.frequency.value = 23 + 7 * i; wg.gain.value = f0 * 0.22; w.connect(wg); wg.connect(s.frequency); l.type = 'lowpass'; l.frequency.setValueAtTime(300, at); l.frequency.linearRampToValueAtTime(900, at + d * 0.4); l.frequency.linearRampToValueAtTime(180, at + d); g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(k / (1 + i), at + d * 0.25); g.gain.exponentialRampToValueAtTime(0.0001, at + d); s.connect(l); l.connect(g); g.connect(G); s.start(at); s.stop(at + d + 0.05); w.start(at); w.stop(at + d + 0.05); }); };
+        if (kind === 'sink') { sfxNoiseBurst(ac, G, t, 'bandpass', 1100, 110, 0.9, 0.8, 0.08, 0.6); sfxSine(ac, G, t, 130, 34, 0.6, 0.6, 0.05, 0.6); }
+        else if (kind === 'rise') { sfxNoiseBurst(ac, G, t, 'bandpass', 120, 1500, 0.9, 0.9, 0.22, 0.4); sfxSine(ac, G, t + 0.12, 38, 74, 0.4, 0.8, 0.03, 0.6); for (let i = 0; i < 7; i++) sfxNoiseBurst(ac, G, t + 0.14 + i * 0.035 + Math.random() * 0.02, 'bandpass', 2400 - i * 160, 900, 2.5, 0.8, 0.002, 0.05); growl(t + 0.18, 74, 46, 1.0, 0.5); }
+        else if (kind === 'maw') { growl(t, 40, 96, 0.55, 0.6); sfxNoiseBurst(ac, G, t, 'bandpass', 260, 700, 1.2, 0.5, 0.3, 0.25); }
+        else if (kind === 'eat') { [0, 0.05, 0.12, 0.2].forEach(function (d, i) { sfxNoiseBurst(ac, G, t + d, 'lowpass', 1900 - i * 300, 260, 0.8, 0.9, 0.003, 0.1); }); sfxSine(ac, G, t + 0.24, 170, 48, 0.3, 0.9, 0.02, 0.4); growl(t + 0.1, 88, 38, 1.2, 0.55); }
+        else sfxNoiseBurst(ac, G, t, 'bandpass', 260, 420, 1.4, 0.4, 0.2, 0.35);
+      },
       shimmer: function (inn, vol) {                                                   // (v314) the camouflage: a glassy rustle of small scales turning over, down when he goes, up when he comes back
         if (!ac || !running || ac.state !== 'running') return; const t = ac.currentTime, G = ac.createGain(); G.gain.value = 0.16 * vol; G.connect(this.sfxOut());
         for (let i = 0; i < 16; i++) { const o = ac.createOscillator(), g = ac.createGain(), u = i / 15, at = t + u * 0.5 + Math.random() * 0.03, f = (inn ? 2600 - 1900 * u : 700 + 2100 * u) * (0.92 + Math.random() * 0.16); o.type = 'triangle'; o.frequency.setValueAtTime(f, at); o.frequency.exponentialRampToValueAtTime(f * (inn ? 0.8 : 1.2), at + 0.09); g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.4, at + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.11); o.connect(g); g.connect(G); o.start(at); o.stop(at + 0.13); }
@@ -11007,6 +11020,181 @@ window.PX_EARLY = (function () {
     return { ARM: ARM, fillHead: fillHead, fillBody: fillBody, animate: animate, sway: sway, limb: limb, avatar: avatar, skin: function () { return kit().skin; } };
   })();
 
+  /* ---- THE HOLLOW MAW (v316, level 150): "It doesn't hunt... it consumes." A starved black thing, bent forward, without eyes and without legs. Its face is one tall mouth full of long white teeth with light behind them, spikes sweep back
+     from its head and stand out of its back, its ribs lie open, and below the waist there are only shreds that end in smoke. One hand is long and thin; the other is the CONSUME CLAW: five curved blades as long as a fox, white along the edge.
+     Everything is made of facets like a rough painting, coloured by the corner: near black, a violet grey on the ridges, pale on the edges. ---- */
+  const MawLook = (function () {
+    const V = THREE.Vector3, PI = Math.PI, ARM = 1.15 * 1.15; let K = null;
+    const DARK = [0.088, 0.083, 0.1], MID = [0.185, 0.172, 0.208], RIDGE = [0.43, 0.402, 0.468], PALE = [0.78, 0.74, 0.86], NONE = [0.012, 0.01, 0.016];
+    const mix = function (a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; };
+    function kit() {
+      if (K) return K;
+      const t = makeTex(128, 256, function (x, w, h) {                               // dry brush strokes, long and downward, with bare scratches (it tiles)
+        const r = mkRand(1501); x.fillStyle = '#9a969e'; x.fillRect(0, 0, w, h);
+        for (let i = 0; i < 900; i++) { const px = r() * w, py = r() * h, l = 14 + r() * 80, v = r(), c = v < 0.56 ? 'rgba(18,14,24,' + (0.12 + r() * 0.35).toFixed(2) + ')' : 'rgba(' + (205 + r() * 50 | 0) + ',' + (200 + r() * 45 | 0) + ',' + (215 + r() * 40 | 0) + ',' + (0.08 + r() * 0.3).toFixed(2) + ')'; x.strokeStyle = c; x.lineWidth = 0.6 + r() * r() * 5; for (let o = -h; o <= h; o += h) { x.beginPath(); x.moveTo(px, py + o); x.quadraticCurveTo(px + (r() - 0.5) * 9, py + o + l / 2, px + (r() - 0.5) * 12, py + o + l); x.stroke(); } }
+      });
+      t.tex.wrapS = t.tex.wrapT = THREE.RepeatWrapping; const wt = makeTex(64, 64, function (x) { const g = x.createRadialGradient(32, 32, 2, 32, 32, 31); g.addColorStop(0, 'rgba(6,4,9,0.85)'); g.addColorStop(0.5, 'rgba(8,6,12,0.4)'); g.addColorStop(1, 'rgba(8,6,12,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); }), ht = makeTex(64, 64, function (x) { const g = x.createRadialGradient(32, 32, 1, 32, 32, 31); g.addColorStop(0, 'rgba(240,234,255,0.75)'); g.addColorStop(0.35, 'rgba(200,190,235,0.22)'); g.addColorStop(1, 'rgba(180,170,220,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); });
+      K = { geo: {}, skin: new THREE.MeshLambertMaterial({ map: t.tex, vertexColors: true, emissive: 0x0b0910, side: THREE.DoubleSide }), glow: new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: false }), plain: new THREE.MeshLambertMaterial({ map: t.tex, color: 0x2a2632, emissive: 0x08070c }), wisp: new THREE.PointsMaterial({ map: wt.tex, size: 0.34, transparent: true, depthWrite: false, sizeAttenuation: true, opacity: 0.55 }), halo: new THREE.SpriteMaterial({ map: ht.tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, opacity: 0.3 }) }; return K;
+    }
+    /* ---- the chisel: everything ends up in flat lists; every face has its own corners, so it is lit as a facet ---- */
+    function Cut(seed, tx) {
+      const P = [], C = [], U = [], r = mkRand(seed), a = new V(), b = new V(), n = new V(), T = tx || 2.1, noise = function (c, k) { const q = 1 + (r() - 0.5) * k; return [c[0] * q, c[1] * q, c[2] * q]; };
+      function tri(A, B, D, ca, cb, cd) { a.subVectors(B, A); b.subVectors(D, A); n.crossVectors(a, b); const x = Math.abs(n.x), y = Math.abs(n.y), z = Math.abs(n.z); [[A, ca], [B, cb || ca], [D, cd || ca]].forEach(function (q) { const p = q[0], c = q[1]; P.push(p.x, p.y, p.z); C.push(c[0], c[1], c[2]); if (y >= x && y >= z) U.push(p.x * T, p.z * T); else if (x >= z) U.push(p.z * T, p.y * T); else U.push(p.x * T, p.y * T); }); }
+      function quad(A, B, D, E, ca, cb, cd, ce) { tri(A, B, D, ca, cb, cd); tri(A, D, E, ca, cd, ce); }
+      const api = {
+        r: r, tri: tri, quad: quad,
+        // rings of corners joined by faces. ring: [middle, half x, half z, turn, colour, shape(angle) -> stretch]; along y (or z when axis is 'z')
+        loft: function (rings, m, rough, o) {
+          o = o || {}; const pts = rings.map(function (q) { const l = []; for (let i = 0; i < m; i++) { const t = i / m * 2 * PI + (q[3] || 0), k = (1 + (r() - 0.5) * rough) * (q[5] ? q[5](t) : 1), u = Math.cos(t) * q[1] * k, v = Math.sin(t) * q[2] * k; l.push(o.z ? new V(q[0][0] + u, q[0][1] + v, q[0][2]) : new V(q[0][0] + u, q[0][1] + (r() - 0.5) * rough * 0.1, q[0][2] + v)); } return l; });
+          const cs = rings.map(function (q) { const l = []; for (let i = 0; i < m; i++) l.push(noise(r() < 0.24 ? mix(q[4] || DARK, RIDGE, 0.5 * r()) : (q[4] || DARK), 0.5)); return l; });
+          for (let k = 0; k + 1 < pts.length; k++) for (let i = 0; i < m; i++) { const j = (i + 1) % m; quad(pts[k][i], pts[k][j], pts[k + 1][j], pts[k + 1][i], cs[k][i], cs[k][j], cs[k + 1][j], cs[k + 1][i]); }
+          (o.open ? [] : [0, pts.length - 1]).forEach(function (k) { const c = new V(rings[k][0][0], rings[k][0][1], rings[k][0][2]); for (let i = 0; i < m; i++) tri(c, pts[k][i], pts[k][(i + 1) % m], cs[k][i]); }); return pts;
+        },
+        // a curved blade: along a path, wide in the direction 'edge' (its sharp side), thin across. w, th: half width and thickness at the root (they run out to the tip). ec: the colour of the sharp side
+        blade: function (path, edge, w, th, o) {
+          o = o || {}; const cv = new THREE.CatmullRomCurve3(path.map(function (p) { return new V(p[0], p[1], p[2]); })), N = o.n || 7, E = new V(edge[0], edge[1], edge[2]).normalize(), rg = [], tg = new V(), ed = new V(), th2 = new V(), base = o.c || DARK, ec = o.ec || RIDGE, bk = o.bk || mix(base, MID, 0.5);
+          for (let i = 0; i <= N; i++) { const t = i / N, p = cv.getPoint(t); cv.getTangent(t, tg); ed.copy(E).addScaledVector(tg, -E.dot(tg)).normalize(); th2.crossVectors(tg, ed); const f = (o.belly ? Math.pow(1 - t, 0.7) * (0.72 + o.belly * Math.sin(Math.min(1, t * 1.35) * PI)) : Math.pow(1 - t, o.pow || 0.85)) * (1 + (r() - 0.5) * (o.rough === undefined ? 0.16 : o.rough)), W = w * f, H = th * Math.pow(1 - t, 0.8); rg.push([p.clone().addScaledVector(ed, W), p.clone().addScaledVector(th2, H).addScaledVector(ed, W * 0.1), p.clone().addScaledVector(ed, -W * 0.8), p.clone().addScaledVector(th2, -H).addScaledVector(ed, W * 0.1)]); }
+          for (let i = 0; i < N; i++) { const t = i / N, A = rg[i], B = rg[i + 1], cE = noise(mix(base, ec, o.even ? 1 : 0.35 + 0.65 * t), 0.3), cS = noise(base, 0.5), cB = noise(bk, 0.4), cs = [cE, cS, cB, noise(base, 0.5)]; for (let k = 0; k < 4; k++) { const j = (k + 1) % 4; quad(A[k], A[j], B[j], B[k], cs[k], cs[j], cs[j], cs[k]); } } return cv;
+        },
+        // a strand: a thin tube along a path
+        cord: function (path, r0, r1, c, m, N) { const cv = new THREE.CatmullRomCurve3(path.map(function (p) { return new V(p[0], p[1], p[2]); })); N = N || 8; m = m || 5; const tg = new V(), x = new V(), y = new V(), up = new V(0.31, 0.2, 0.93), rg = []; for (let i = 0; i <= N; i++) { const t = i / N, p = cv.getPoint(t); cv.getTangent(t, tg); x.crossVectors(up, tg).normalize(); y.crossVectors(tg, x); const l = [], R = (r0 + (r1 - r0) * t) * (1 + (r() - 0.5) * 0.3); for (let j = 0; j < m; j++) { const a2 = j / m * 2 * PI; l.push(p.clone().addScaledVector(x, Math.cos(a2) * R).addScaledVector(y, Math.sin(a2) * R)); } rg.push(l); } for (let i = 0; i < N; i++) for (let j = 0; j < m; j++) { const q = (j + 1) % m, k = noise(r() < 0.2 ? mix(c, RIDGE, 0.5) : c, 0.45); quad(rg[i][j], rg[i][q], rg[i + 1][q], rg[i + 1][j], k, k, k, k); } },
+        geo: function () { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.computeVertexNormals(); return g; }
+      }; return api;
+    }
+    function joinG(l) { const g = new THREE.BufferGeometry(); ['position', 'normal', 'color', 'uv'].forEach(function (k) { const a = []; l.forEach(function (q) { const v = q.attributes[k].array; for (let i = 0; i < v.length; i++) a.push(v[i]); }); g.setAttribute(k, new THREE.Float32BufferAttribute(a, k === 'uv' ? 2 : 3)); }); return g; }
+    function mesh(key, make, mat) { const k = kit(); if (!k.geo[key]) k.geo[key] = make(); return new THREE.Mesh(k.geo[key], mat || k.skin); }
+
+    /* ---- the head ---- */
+    const MY = -0.016, MW = 0.078, MH = 0.17, MZ = -0.152;                          // the mouth: its middle, half its width and height, how far forward
+    // the face is not flat: it bends back to both sides, and down to the chin
+    function bend(g, ox, oy, oz) { const P = g.attributes.position; for (let i = 0; i < P.count; i++) { const x = P.getX(i) + (ox || 0), y = P.getY(i) + (oy || 0), z = P.getZ(i) + (oz || 0), q = Math.max(0, Math.min(1, (0.07 - z) / 0.17)), w = q * q * (3 - 2 * q), d = Math.max(0, Math.abs(y - 0.05) - 0.02); P.setZ(i, P.getZ(i) + w * (3.6 * x * x + (y < 0.05 ? 1.75 : 1.2) * d * d)); P.setX(i, P.getX(i) * (1 - 0.16 * w * Math.max(0, Math.min(1, -(y + 0.02) / 0.2)))); } g.computeVertexNormals(); return g; }
+    function skull() {
+      const B = Cut(3), chin = function (t) { const s = Math.sin(t), c = Math.abs(Math.cos(t)); return s < 0 ? 1 - 0.3 * c * -s : 1 + 0.07 * (1 - c); };
+      B.loft([[[0, 0.055, 0.25], 0.03, 0.035, 0.1, NONE], [[0, 0.05, 0.215], 0.085, 0.09, 0.1, DARK], [[0, 0.044, 0.14], 0.126, 0.145, 0, DARK], [[0, 0.03, 0.05], 0.142, 0.182, 0.12, DARK, chin], [[0, 0.014, -0.035], 0.132, 0.202, 0, DARK, chin], [[0, 0.002, -0.095], 0.12, 0.206, 0.1, MID, chin], [[0, -0.006, -0.14], 0.1, 0.19, 0, MID, chin], [[0, MY, -0.158], MW + 0.008, MH + 0.01, 0.08, RIDGE], [[0, MY, -0.128], MW * 0.92, MH * 0.93, 0, NONE], [[0, MY, -0.07], MW * 0.6, MH * 0.7, 0, NONE], [[0, MY, -0.03], 0.012, 0.03, 0, NONE]], 18, 0.13, { z: true });
+      // plates that overlap from the brow to the back of the head
+      for (let k = 0; k < 5; k++) [-1, 1].forEach(function (s) { const a = 0.42 + k * 0.33, y = Math.sin(a) * 0.19 + 0.01, x = s * Math.cos(a) * 0.137, z = -0.11 + k * 0.035; B.blade([[x * 0.98, y, z], [x * 1.09, y + 0.022, z + 0.07], [x * 1.05, y + 0.03, z + 0.15], [x * 0.82, y + 0.035, z + 0.235]], [s * 0.2, 1, 0.1], 0.03 - k * 0.002, 0.014, { ec: RIDGE, n: 6 }); });
+      // the crest: long spikes that sweep back
+      [[0, 0.196, -0.075, 0.13, 0.62], [0, 0.205, -0.01, 0.22, 0.7], [0, 0.2, 0.06, 0.29, 0.62], [0, 0.165, 0.13, 0.27, 0.42], [0, 0.12, 0.19, 0.2, 0.22]].forEach(function (q) { const L = q[3], u = q[4]; B.blade([[q[0], q[1] - 0.03, q[2]], [q[0], q[1] + L * u * 0.45, q[2] + L * 0.3], [q[0] + 0.004, q[1] + L * u * 0.8, q[2] + L * 0.72], [q[0], q[1] + L * u * 0.92, q[2] + L * 1.12]], [0, 0.4, -1], 0.026, 0.0135, { ec: PALE, n: 8 }); });
+      [-1, 1].forEach(function (s) { [[0.062, 0.182, -0.07, 0.17, 0.55, 0.14], [0.09, 0.158, 0.0, 0.24, 0.5, 0.2], [0.112, 0.112, 0.07, 0.25, 0.34, 0.28], [0.124, 0.05, 0.1, 0.21, 0.12, 0.34], [0.122, -0.02, 0.1, 0.19, -0.1, 0.36], [0.104, -0.088, 0.07, 0.16, -0.32, 0.3]].forEach(function (q) { const L = q[3], u = q[4], w = q[5] * s; B.blade([[q[0] * s * 0.9, q[1] - 0.01, q[2]], [q[0] * s + w * L * 0.45, q[1] + L * u * 0.42, q[2] + L * 0.34], [q[0] * s + w * L * 0.8, q[1] + L * u * 0.78, q[2] + L * 0.74], [q[0] * s + w * L * 0.7, q[1] + L * u * 0.95, q[2] + L * 1.1]], [s * 0.35, 0.6, -0.8], 0.024, 0.012, { ec: PALE, n: 7 }); }); });
+      // black splinters round the mouth, over the roots of the teeth
+      for (let i = 0; i < 23; i++) { const a = -0.75 + i / 22 * (PI + 1.5), c = Math.cos(a), sn = Math.sin(a), k = i % 3, o = 0.022 + 0.012 * (k === 1 ? 1 : 0), x = c * (MW + o), y = MY + sn * (MH + o), L = [0.034, 0.052, 0.024][k] * (0.8 + 0.5 * B.r()), dn = -0.25 - 0.5 * B.r(); B.blade([[x * 1.12, y + sn * 0.012, MZ + 0.045], [x * 1.03, y, MZ - 0.012], [x - c * L * 0.62, y - sn * L * 0.8 + dn * L * 0.3 * Math.abs(c), MZ - 0.03], [x - c * L * 0.88, y - sn * L * 1.35 + dn * L * 0.8 * Math.abs(c), MZ - 0.022]], [-sn, c, 0], 0.0165 + 0.006 * B.r(), 0.0095, { ec: k === 1 ? PALE : RIDGE, n: 6, rough: 0.3 }); }
+      gums(B, 1, 11);
+      // cords of the neck
+      [-1, 1].forEach(function (s) { [0.03, 0.062, 0.088].forEach(function (x, i) { B.cord([[s * x, -0.06 - i * 0.012, 0.16 - i * 0.03], [s * x * 1.15, -0.14, 0.17 - i * 0.02], [s * x * 1.25, -0.24, 0.16]], 0.019, 0.024, MID, 6, 6); }); }); return bend(B.geo());
+    }
+    function gums(B, dir, n) { for (let i = 0; i < n; i++) { const u = ((i + 0.5) / n * 2 - 1) * 0.97, x = u * MW * 0.98, y = MY + dir * MH * Math.sqrt(Math.max(0.02, 1 - u * u * 0.94)), L = (i % 2 ? 0.062 : 0.04) * (0.85 + 0.4 * B.r()); B.blade([[x * 1.05, y + dir * 0.03, MZ + 0.012], [x, y + dir * 0.008, MZ - 0.022], [x * 0.95, y - dir * L * 0.55, MZ - 0.021], [x * 0.88, y - dir * L, MZ - 0.012]], [1, 0, 0], 0.0145, 0.0085, { ec: i % 3 ? MID : RIDGE, n: 5, rough: 0.3 }); } }
+    function fang(B, x, y, len, dir, w, lean, br) {                                // one tooth: a long blade, grey at the root and white to the tip, a little bent, no two alike
+      const tx = x * 0.55 + lean, z = MZ + 0.01, q = function (v) { return [v * br, v * br * 0.985, Math.min(1, v * br * 1.03)]; }; B.blade([[x, y, z + 0.02], [x * 0.99 + lean * 0.2, y + dir * len * 0.34, z - 0.008], [x * 0.8 + lean * 0.75, y + dir * len * 0.72, z - 0.011], [tx, y + dir * len, z + 0.001]], [1, 0, 0.1], w, w * 0.6, { c: q(0.9), ec: q(1), bk: q(0.97), even: true, n: 8, rough: 0.26, pow: 1.1 });
+    }
+    function upperTeeth() {
+      const B = Cut(17); [[-0.93, 0.085, 0.012, 0.006, 0.7], [-0.72, 0.15, 0.0155, 0.004, 0.94], [-0.45, 0.115, 0.0125, -0.003, 0.8], [-0.2, 0.225, 0.0185, 0.002, 1], [0.08, 0.15, 0.0125, -0.004, 0.86], [0.33, 0.235, 0.0185, -0.006, 1], [0.62, 0.12, 0.0135, -0.004, 0.8], [0.84, 0.15, 0.0145, -0.003, 0.92]].forEach(function (q) { fang(B, q[0] * MW * 0.94, MY + MH * Math.sqrt(Math.max(0.03, 1 - q[0] * q[0] * 0.94)), q[1], -1, q[2], q[3], q[4]); });
+      // two slits where eyes might have been
+      [-1, 1].forEach(function (s) { B.blade([[s * 0.093, 0.052, -0.118], [s * 0.108, 0.071, -0.1], [s * 0.121, 0.098, -0.07]], [0, 1, 0], 0.0042, 0.003, { c: [0.5, 0.47, 0.6], ec: [0.9, 0.88, 1], bk: [0.9, 0.88, 1], even: true, n: 4 }); }); return bend(B.geo());
+    }
+    function throat() {
+      const B = Cut(19);
+      // the light in the throat: flames of facets behind the teeth
+      [[-0.55, 0.62, 0.3], [-0.26, 0.86, 0.5], [0.04, 0.95, 0.72], [0.32, 0.8, 0.46], [0.6, 0.55, 0.28]].forEach(function (q) { const x = q[0] * MW * 0.8, h = MH * q[1] * 0.92, b = q[2]; B.blade([[x, MY - h, -0.112], [x * 1.15, MY - h * 0.3, -0.118], [x * 1.05 + 0.004, MY + h * 0.4, -0.116], [x * 0.9, MY + h, -0.11]], [1, 0, 0], 0.016, 0.002, { c: [b * 0.62, b * 0.56, b * 0.8], ec: [b, b * 0.94, Math.min(1, b * 1.12)], bk: [b, b * 0.94, Math.min(1, b * 1.12)], even: true, n: 9, rough: 0.16, belly: 0.5 }); });
+      return bend(B.geo());
+    }
+    const JAW = [0, -0.075, 0.075];                                                  // where the lower jaw hangs
+    function jawBone() {
+      const B = Cut(29), o = JAW; [-1, 1].forEach(function (s) { B.blade([[s * 0.118 - o[0], -0.055 - o[1], 0.08 - o[2]], [s * 0.121, -0.125 - o[1], 0.0 - o[2]], [s * 0.088, -0.195 - o[1], -0.1 - o[2]], [s * 0.022, -0.238 - o[1], -0.178 - o[2]]], [s * 0.3, -1, 0.1], 0.036, 0.022, { ec: RIDGE, n: 9, pow: 0.4 });
+        B.blade([[s * 0.07, -0.19 - o[1], -0.095 - o[2]], [s * 0.082, -0.23 - o[1], -0.06 - o[2]], [s * 0.07, -0.275 - o[1], -0.01 - o[2]]], [0, -0.4, -1], 0.018, 0.01, { ec: PALE, n: 5 }); B.blade([[s * 0.1, -0.14 - o[1], -0.02 - o[2]], [s * 0.125, -0.18 - o[1], 0.03 - o[2]], [s * 0.115, -0.215 - o[1], 0.09 - o[2]]], [0, -0.4, -1], 0.02, 0.01, { ec: PALE, n: 5 }); });
+      B.blade([[0, -0.205 - o[1], -0.135 - o[2]], [0, -0.25 - o[1], -0.165 - o[2]], [0, -0.3 - o[1], -0.165 - o[2]], [0, -0.345 - o[1], -0.14 - o[2]]], [0, 0, -1], 0.028, 0.02, { ec: PALE, n: 6 });
+      B.loft([[[0, -0.15 - o[1], 0.06 - o[2]], 0.09, 0.03, 0, NONE], [[0, -0.175 - o[1], -0.02 - o[2]], 0.082, 0.03, 0.3, DARK], [[0, -0.2 - o[1], -0.1 - o[2]], 0.058, 0.026, 0, MID], [[0, -0.215 - o[1], -0.155 - o[2]], 0.024, 0.016, 0.2, MID]], 9, 0.18, { z: true }); const g = bend(B.geo(), o[0], o[1], o[2]), G = Cut(31); gums(G, -1, 10); const q = bend(G.geo()); q.translate(-o[0], -o[1], -o[2]); return joinG([g, q]);
+    }
+    function lowerTeeth() { const B = Cut(37); [[-0.85, 0.095, 0.012, 0.004, 0.78], [-0.6, 0.17, 0.016, 0.004, 0.96], [-0.32, 0.105, 0.0125, 0.004, 0.8], [-0.05, 0.19, 0.0175, 0.003, 1], [0.22, 0.12, 0.0125, 0.003, 0.84], [0.48, 0.185, 0.0165, -0.003, 1], [0.78, 0.1, 0.0125, -0.004, 0.78]].forEach(function (q) { fang(B, q[0] * MW * 0.92, MY - MH * Math.sqrt(Math.max(0.03, 1 - q[0] * q[0] * 0.94)), q[1], 1, q[2], q[3], q[4]); }); const g = bend(B.geo()); g.translate(-JAW[0], -JAW[1], -JAW[2]); return g; }
+    function fillHead(g) {
+      const h = new THREE.Group(), j = new THREE.Group(); g.add(h); h.position.set(0, 0.0, -0.05); const tU = mesh('teethU', upperTeeth, kit().glow), tL = mesh('teethL', lowerTeeth, kit().glow); h.add(mesh('skull', skull), tU, mesh('throat', throat, kit().glow)); j.position.set(JAW[0], JAW[1], JAW[2]); j.add(mesh('jaw', jawBone), tL); h.add(j);
+      const s = new THREE.Sprite(kit().halo); s.position.set(0, MY, MZ - 0.05); s.scale.set(0.34, 0.62, 1); h.add(s); g.userData.maw = { h: h, j: j, s: s, tU: tU, tL: tL, at: 0, tw: 0, tz: 0, open: 0 };
+    }
+    // it breathes through its teeth, tilts its head as if it listened, snaps; open: 0 to 1, how wide the mouth is pulled open (Devour)
+    function animate(g, t, seed, open) {
+      const u = g.userData.maw; if (!u) return; seed = seed || 0; const dt = u.t === undefined ? 0 : Math.min(0.1, Math.max(0, t - u.t)); u.t = t; if (t > u.at) { u.at = t + 2.2 + 4.5 * Math.abs(Math.sin(seed + t * 5.3)); u.tw = 0.22; u.tz = Math.sin(t * 77 + seed) * 0.4; } u.tw = Math.max(0, u.tw - dt); const k = u.tw > 0 ? Math.sin(u.tw / 0.22 * PI) : 0; u.open += ((open || 0) - u.open) * Math.min(1, dt * 14);
+      u.h.rotation.set(0.12 + Math.sin(t * 0.9 + seed) * 0.05 - u.open * 0.3, Math.sin(t * 0.37 + seed) * 0.12, Math.sin(t * 0.5 + seed * 2) * 0.07 + k * u.tz); u.j.rotation.x = -(0.05 + 0.045 * Math.sin(t * 1.7 + seed) + k * 0.16) * (1 - u.open); u.h.scale.set(1 + 0.05 * u.open, 1 + 0.2 * u.open, 1); { const a = 1 - 0.52 * u.open, b = 1 - 0.58 * u.open; u.tU.scale.y = a; u.tU.position.y = (MY + MH) * (1 - a); u.tL.scale.y = b; u.tL.position.y = (MY - MH - JAW[1]) * (1 - b); } const f = 0.85 + 0.15 * Math.sin(t * 9 + seed) * Math.sin(t * 3.1) + u.open * 0.7; u.s.scale.set(0.34 * f, 0.62 * f, 1);
+    }
+
+    /* ---- the body: a chest of open ribs bent forward, a waist that is hardly there, shreds ---- */
+    function trunk() {
+      const B = Cut(43); B.loft([[[0, 0.2, 0.13], 0.055, 0.05, 0, MID], [[0, 0.165, 0.135], 0.13, 0.1, 0.2, DARK], [[0, 0.09, 0.125], 0.185, 0.13, 0, DARK], [[0, 0.0, 0.105], 0.165, 0.115, 0.2, NONE], [[0, -0.09, 0.08], 0.13, 0.092, 0, NONE], [[0, -0.175, 0.062], 0.088, 0.072, 0.2, DARK], [[0, -0.25, 0.055], 0.056, 0.054, 0, DARK], [[0, -0.315, 0.056], 0.072, 0.062, 0.2, MID], [[0, -0.37, 0.06], 0.05, 0.045, 0, DARK], [[0, -0.47, 0.075], 0.026, 0.024, 0.2, DARK], [[0, -0.585, 0.1], 0.005, 0.005, 0, NONE]], 15, 0.17);
+      // the ribs: from the spine round the side and forward, open in the middle
+      for (let i = 0; i < 7; i++) { const y = 0.1 - i * 0.041, R = 0.205 - Math.abs(i - 1.6) * 0.0165, D = 0.135 - Math.abs(i - 1.5) * 0.009, z0 = 0.12 - i * 0.0085; [-1, 1].forEach(function (s) { B.blade([[s * 0.012, y + 0.03, z0 + D * 0.92], [s * R * 0.72, y + 0.022, z0 + D * 0.66], [s * R, y - 0.004, z0 - 0.0], [s * R * 0.8, y - 0.035, z0 - D * 0.74], [s * (0.052 + 0.006 * i), y - 0.055 - 0.004 * (i % 2), z0 - D * 1.08]], [0, 1, 0], 0.0145, 0.0095, { ec: RIDGE, bk: MID, n: 10, pow: 0.32 }); }); }
+      // breastbone and collar
+      [0, 1, 2, 3].forEach(function (i) { B.blade([[0.004 * (i % 2 ? 1 : -1), 0.105 - i * 0.052, -0.022 + i * 0.004], [0, 0.075 - i * 0.052, -0.045 + i * 0.004], [0, 0.03 - i * 0.052, -0.03 + i * 0.006]], [1, 0, 0], 0.026 - i * 0.004, 0.012, { ec: RIDGE, n: 4 }); });
+      [-1, 1].forEach(function (s) { B.blade([[s * 0.018, 0.118, -0.018], [s * 0.09, 0.145, 0.0], [s * 0.165, 0.128, 0.05], [s * 0.225, 0.06, 0.085]], [0, 1, -0.4], 0.02, 0.014, { ec: RIDGE, n: 7, pow: 0.3 });
+        // the shoulders: a knot of plates
+        B.loft([[[s * 0.2, 0.085, 0.078], 0.018, 0.02, 0, MID], [[s * 0.21, 0.066, 0.075], 0.046, 0.048, 0.2, DARK], [[s * 0.216, 0.03, 0.07], 0.058, 0.058, 0, DARK], [[s * 0.214, -0.012, 0.065], 0.054, 0.054, 0.2, DARK], [[s * 0.206, -0.05, 0.06], 0.034, 0.034, 0, NONE]], 13, 0.34);
+        for (let i = 0; i < 7; i++) { const a = -0.9 + i * 0.52, c = Math.cos(a), n2 = Math.sin(a); B.cord([[s * 0.196, 0.088, 0.078], [s * (0.212 + 0.05 * c), 0.05, 0.072 + 0.062 * n2], [s * (0.214 + 0.052 * c), -0.012, 0.065 + 0.06 * n2], [s * (0.204 + 0.026 * c), -0.066, 0.06 + 0.032 * n2]], 0.011, 0.008, i % 2 ? RIDGE : MID, 5, 7); }
+        [[0.1, 0.1, 0.1], [0.05, 0.14, 0.03], [0.0, 0.12, -0.04]].forEach(function (q, i) { B.blade([[s * 0.19, 0.07 - i * 0.03, 0.06 - i * 0.012], [s * (0.24 + q[0] * 0.2), 0.09 - i * 0.02, 0.09], [s * (0.29 + q[0] * 0.3), 0.1 + q[2] * 0.4, 0.13], [s * (0.31 + q[0] * 0.4), 0.13 + q[2], 0.2]], [0, 1, -0.3], 0.03 - i * 0.004, 0.012, { ec: PALE, n: 6 }); });
+        // the great spikes behind them, and flesh hanging on the flanks
+        [[0.075, 0.15, 0.19, 0.31, 0.95, 0.22], [0.125, 0.115, 0.185, 0.26, 0.72, 0.42], [0.06, 0.055, 0.215, 0.2, 0.42, 0.2]].forEach(function (q) { const L = q[3], u = q[4], w = q[5] * s; B.blade([[s * q[0], q[1] - 0.03, q[2] - 0.03], [s * q[0] + w * L * 0.3, q[1] + L * u * 0.4, q[2] + L * 0.3], [s * q[0] + w * L * 0.6, q[1] + L * u * 0.82, q[2] + L * 0.5], [s * q[0] + w * L * 0.72, q[1] + L * u * 1.08, q[2] + L * 0.52]], [0, 0.3, -1], 0.032, 0.017, { ec: PALE, n: 8 }); });
+        for (let i = 0; i < 4; i++) B.cord([[s * (0.15 - i * 0.02), 0.03 - i * 0.05, 0.02 + i * 0.03], [s * (0.115 - i * 0.012), -0.12 - i * 0.03, 0.03 + i * 0.02], [s * (0.05 + i * 0.004), -0.27, 0.04 + i * 0.012]], 0.011, 0.007, i % 2 ? MID : DARK, 5, 6); });
+      // the spine: a knuckle and a thorn at every step
+      for (let i = 0; i < 11; i++) { const t = i / 10, y = 0.185 - t * 0.52, z = 0.235 - 0.02 * i + 0.0012 * i * i + (i < 3 ? 0.01 * i : 0.03) - 0.02, L = 0.15 * (1 - t * 0.62) * (i % 2 ? 0.78 : 1); B.blade([[0, y, z - 0.03], [0.003, y + L * 0.18, z + L * 0.45], [0, y + L * 0.5, z + L * 0.95]], [0, 1, -0.3], 0.02 - t * 0.008, 0.011, { ec: PALE, n: 5 }); B.loft([[[0, y + 0.014, z - 0.02], 0.012, 0.012, 0, MID], [[0, y, z - 0.018], 0.024 - t * 0.008, 0.024 - t * 0.008, 0.4, MID], [[0, y - 0.016, z - 0.02], 0.012, 0.012, 0, DARK]], 6, 0.2); }
+      return B.geo();
+    }
+    function shreds(k) {                                                          // what hangs from the waist: three curtains that swing each for itself
+      const B = Cut(61 + k * 7), n = 9; for (let i = 0; i < n; i++) { const a = (i + k / 3) / n * 2 * PI, s = Math.sin(a), c = Math.cos(a), top = -0.02 + 0.02 * B.r(), L = 0.15 + 0.17 * B.r() + (k === 1 ? 0.03 : 0), R = 0.058 + 0.012 * k, sp = 0.35 + 0.5 * B.r(); B.blade([[s * R, top, c * R * 0.85], [s * (R + 0.03 * sp), top - L * 0.35, c * (R + 0.03 * sp)], [s * (R + 0.034 * sp) + (B.r() - 0.5) * 0.03, top - L * 0.72, c * (R + 0.03 * sp) + 0.012], [s * (R + 0.012) + (B.r() - 0.5) * 0.05, top - L, c * R + 0.03]], [c, 0, -s], 0.021 + 0.01 * B.r(), 0.0045, { ec: B.r() < 0.3 ? RIDGE : MID, n: 6, pow: 0.55, rough: 0.55 }); } return B.geo();
+    }
+    const NW = 24;
+    function fillBody(g) {
+      const b = new THREE.Group(), T = []; g.add(b); b.add(mesh('trunk', trunk)); for (let k = 0; k < 3; k++) { const q = new THREE.Group(); q.position.set(0, -0.27 - k * 0.022, 0.056); q.add(mesh('shred' + k, function () { return shreds(k); })); b.add(q); T.push(q); }
+      const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(NW * 3), 3)); const w = new THREE.Points(pg, kit().wisp); w.frustumCulled = false; b.add(w); g.userData.maw = { b: b, T: T, w: w };
+    }
+    function sway(g, t, seed) {
+      const u = g.userData.maw; if (!u) return; seed = seed || 0; u.b.position.y = Math.sin(t * 1.25 + seed) * 0.014; u.b.rotation.set(0.17 + Math.sin(t * 0.8 + seed) * 0.03, 0, Math.sin(t * 0.55 + seed) * 0.03); for (let k = 0; k < 3; k++) u.T[k].rotation.set(Math.sin(t * (1.3 + k * 0.23) + seed + k * 2) * 0.13 - 0.1, Math.sin(t * 0.4 + k) * 0.12, Math.sin(t * (1.05 + k * 0.3) + seed * 2 + k) * 0.12);
+      const P = u.w.geometry.attributes.position; for (let i = 0; i < NW; i++) { const v = (t * (0.32 + 0.05 * (i % 4)) + i * 0.137) % 1, a = i * 2.4 + t * 0.5; P.setXYZ(i, Math.sin(a) * (0.02 + 0.13 * v), -0.33 - 0.25 * v + 0.02 * Math.sin(t * 2 + i), 0.075 + Math.cos(a) * (0.02 + 0.12 * v)); } P.needsUpdate = true;
+    }
+
+    /* ---- the arms. They hang on the ordinary arm bones, in the bones' own measure: 1 across is the arm's radius, 1 along is its length ---- */
+    function press(g, k) { g.scale(1, 1 / k, 1); return g; }
+    function strands(B, n, prof, tw, rr, Q) { for (let i = 0; i < n; i++) { const a = i / n * 2 * PI, k = 1 + 0.22 * Math.sin(i * 2.7), f = function (y, w, q) { return [Math.cos(a + w) * q * k, y, Math.sin(a + w) * q * k]; }; B.cord(prof.map(function (q, h) { return f(q[0] * Q, tw * h, q[1]); }), rr[0], rr[1], i % 3 === 0 ? RIDGE : (i % 3 === 1 ? DARK : MID), 5, 12); } }
+    function thorn(B, a, y, L, w, Q, c, up) { const x = Math.cos(a), z = Math.sin(a); B.blade([[x * 0.7, y * Q, z * 0.7], [x * (1 + L * 0.45), y * Q + L * 0.22 * up, z * (1 + L * 0.45)], [x * (1 + L * 0.72), y * Q + L * up, z * (1 + L * 0.72)]], [0, 1, 0], w, w * 0.45, { ec: c, n: 5 }); }
+    function upperArm() { const B = Cut(71, 0.12), Q = 13; strands(B, 6, [[-0.5, 0.45], [-0.36, 1.0], [-0.1, 1.35], [0.16, 0.95], [0.36, 0.8], [0.5, 0.5]], 0.42, [0.62, 0.5], Q); [[-0.34, 0.4, 2.2, 1], [-0.16, 2.4, 2.8, 1], [0.04, 4.4, 2.4, 1], [0.18, 5.4, 2, 1], [0.32, 1.3, 1.8, 1]].forEach(function (q, i) { thorn(B, q[1], q[0], q[2], 0.7, Q, i % 2 ? PALE : RIDGE, q[3]); }); return press(B.geo(), Q); }
+    function foreArm() { const B = Cut(73, 0.12), Q = 20; strands(B, 7, [[-0.5, 0.5], [-0.4, 0.7], [-0.12, 0.95], [0.16, 1.5], [0.34, 1.45], [0.5, 0.6]], 0.36, [0.55, 0.7], Q); for (let i = 0; i < 11; i++) thorn(B, i * 2.4, 0.4 - i * 0.075, 3.8 - i * 0.2, 0.85 - i * 0.03, Q, i % 2 ? PALE : RIDGE, 1); return press(B.geo(), Q); }
+    function joint(sp) { const B = Cut(79 + sp, 0.12); B.loft([[[0, 1.7, 0], 0.4, 0.4, 0, MID], [[0, 0.9, 0], 1.55, 1.5, 0.3, DARK], [[0, -0.4, 0], 1.75, 1.7, 0, MID], [[0, -1.6, 0], 0.6, 0.6, 0.2, NONE]], 9, 0.34); if (sp) [[0, 1, 0.5, 4.6], [0.8, 0.5, 0.6, 3.4], [-0.8, 0.5, 0.6, 3.4], [0, -0.2, 1, 3]].forEach(function (q) { const n = new V(q[0], q[1], q[2]).normalize(), L = q[3]; B.blade([[n.x * 0.5, n.y * 0.5, n.z * 0.5], [n.x * (0.6 + L * 0.5), n.y * (0.6 + L * 0.5), n.z * (0.6 + L * 0.5)], [n.x * (0.7 + L * 0.85), n.y * (0.7 + L * 0.85) + 0.3, n.z * (0.7 + L * 0.85)]], [0.2, 0.2, 1], 0.72, 0.46, { ec: PALE, n: 5 }); }); return B.geo(); }
+
+    /* ---- the hands (the paw points along -z and closes towards +x) ---- */
+    function palm(big) { const B = Cut(big ? 97 : 89), k = big ? 1.55 : 1; B.loft([[[0, 0, 0.05 * k], 0.02 * k, 0.026 * k, 0, DARK], [[0, 0, 0.0], 0.03 * k, 0.045 * k, 0.3, DARK], [[0, 0.002, -0.045 * k], 0.03 * k, 0.06 * k, 0, MID], [[0, 0.002, -0.078 * k], 0.018 * k, 0.05 * k, 0.3, DARK]], 10, 0.2, { z: true }); for (let i = 0; i < 4; i++) { const y = (0.045 - i * 0.03) * k; B.cord([[-0.014 * k, y * 0.45, 0.04 * k], [-0.034 * k, y * 0.85, -0.02 * k], [-0.02 * k, y, -0.076 * k]], 0.008 * k, 0.011 * k, i % 2 ? RIDGE : MID, 5, 6); B.blade([[-0.02 * k, y, -0.06 * k], [-0.05 * k, y * 1.1, -0.05 * k], [-0.075 * k, y * 1.15, -0.015 * k]], [0, 0, -1], 0.014 * k, 0.007 * k, { ec: PALE, n: 4 }); } return B.geo(); }
+    function bone(l, r0, r1, seed, tip) { const B = Cut(seed); if (tip) { B.blade([[0, 0, 0.006], [-0.006, 0, -l * 0.35], [0.0, 0, -l * 0.72], [0.02, 0, -l]], [1, 0, 0], r0 * 1.25, r0 * 0.8, { ec: PALE, n: 6 }); } else { B.loft([[[0, 0, 0.01], r0 * 0.6, r0 * 0.6, 0, MID], [[0, 0, -0.002], r0 * 1.3, r0 * 1.3, 0.3, MID], [[0, 0, -l * 0.25], r0 * 0.8, r0 * 0.8, 0, DARK], [[0, 0, -l * 0.75], r1 * 0.85, r1 * 0.85, 0.3, DARK], [[0, 0, -l], r1 * 1.2, r1 * 1.2, 0, MID]], 7, 0.2, { z: true }); B.blade([[-r0, 0, -l * 0.1], [-r0 * 2.4, 0, -l * 0.02], [-r0 * 3.2, 0, l * 0.12]], [0, 0, -1], r0 * 0.8, r0 * 0.4, { ec: RIDGE, n: 3 }); } return B.geo(); }
+    function finger(hnd, F, made, y, z, l, r, like, seed, th) {                      // three bones; the first two joints follow the paw's own
+      const f = new THREE.Group(), j = new THREE.Group(), e = new THREE.Group(); f.position.set(0, y, z); j.position.z = -l[0]; e.position.z = -l[1]; e.rotation.y = -0.35; f.add(mesh('b' + seed + 'a', function () { return bone(l[0], r, r * 0.85, seed); }), j); j.add(mesh('b' + seed + 'b', function () { return bone(l[1], r * 0.85, r * 0.72, seed + 1); }), e); e.add(mesh('b' + seed + 'c', function () { return bone(l[2], r * 0.8, 0, seed + 2, true); }));
+      f.userData = { j: j, rest: -0.42, restBase: th ? -0.5 : 0.18, base: th ? 0.35 : 1 }; f.rotation.x = y * 5.2; if (th) f.rotation.x = 1.05; hnd.add(f); made.push(f); like.userData.mir = (like.userData.mir || []).concat([f]); return f;
+    }
+    function thinHand(hnd) { const made = [], F = hnd.userData.fingers, p = mesh('palmL', function () { return palm(false); }); hnd.add(p); made.push(p); [[0.05, -0.066, 0.088, F.pointer, 101], [0.018, -0.078, 0.102, F.pointer, 111], [-0.016, -0.077, 0.098, F.pinky, 121], [-0.048, -0.064, 0.084, F.pinky, 131]].forEach(function (q) { finger(hnd, F, made, q[0], q[1], [q[2], q[2] * 0.86, q[2] * 1.05], 0.0098, q[3], q[4]); }); finger(hnd, F, made, 0.052, -0.012, [0.062, 0.055, 0.075], 0.0105, F.thumb, 141, true); return made; }
+    // the CONSUME CLAW: each blade is a scythe that grows out of a knuckle; its inner side is white hot
+    function scythe(L, w, seed) { const B = Cut(seed); B.loft([[[0, 0, 0.03], w * 0.4, w * 0.35, 0, DARK], [[-0.004, 0, 0.005], w * 0.95, w * 0.62, 0.3, MID], [[-0.012, 0, -0.03], w * 0.8, w * 0.5, 0, DARK]], 8, 0.22, { z: true }); B.blade([[-0.006, 0, 0.0], [-L * 0.2, 0, -L * 0.27], [-L * 0.215, 0, -L * 0.58], [-L * 0.06, 0, -L * 0.86], [L * 0.2, 0, -L * 1.02]], [1, 0, 0.12], w * 1.45, w * 0.4, { belly: 0.62, n: 18, ec: PALE, bk: RIDGE, rough: 0.13, c: MID }); for (let i = 0; i < 2; i++) { const t = 0.1 + i * 0.17, x = -L * (0.13 + 0.12 * Math.sin(t * 3)) - w * 0.7, z = -L * t; B.blade([[x + w * 0.5, 0, z], [x - w * 0.5, 0, z + L * 0.03], [x - w * 1.3, 0, z + L * 0.11]], [0, 0, -1], w * 0.42, w * 0.16, { ec: PALE, n: 4 }); } return B.geo(); }
+    function hotEdge(L, w, seed) { const B = Cut(seed), cv = new THREE.CatmullRomCurve3([[-0.006, 0, 0.0], [-L * 0.2, 0, -L * 0.27], [-L * 0.215, 0, -L * 0.58], [-L * 0.06, 0, -L * 0.86], [L * 0.2, 0, -L * 1.02]].map(function (p) { return new V(p[0], p[1], p[2]); })), N = 16, tg = new V(), a = [], W = [1, 1, 1], G = [0.55, 0.5, 0.68]; for (let i = 0; i <= N; i++) { const t = 0.16 + 0.82 * i / N, p = cv.getPoint(t); cv.getTangent(t, tg); const n = new V(-tg.z, 0, tg.x).normalize(); if (n.x < 0) n.negate(); const f = Math.pow(1 - t, 0.7) * (0.72 + 0.62 * Math.sin(Math.min(1, t * 1.35) * PI)), o = w * 1.45 * f, k = o * (0.36 + 0.42 * ((i * 7) % 5) / 4); a.push([p.clone().addScaledVector(n, o * 1.04), p.clone().addScaledVector(n, k).add(new V(0, w * (0.05 + 0.36 * (1 - k / o)) * Math.pow(1 - t, 0.8) + 0.0012, 0)), p.clone().addScaledVector(n, k).add(new V(0, -w * (0.05 + 0.36 * (1 - k / o)) * Math.pow(1 - t, 0.8) - 0.0012, 0))]); } for (let i = 0; i < N; i++) { const A = a[i], C = a[i + 1]; B.quad(A[0], A[1], C[1], C[0], W, G, G, W); B.quad(A[0], C[0], C[2], A[2], W, W, G, G); } return B.geo(); }
+    function claw(hnd) { const made = [], F = hnd.userData.fingers, p = mesh('palmR', function () { return palm(true); }); hnd.add(p); made.push(p); const one = function (y, z, L, w, like, seed, rx, th) { const f = new THREE.Group(), j = new THREE.Group(); f.position.set(0, y, z); f.add(j); j.add(mesh('sc' + seed, function () { return scythe(L, w, seed); }), mesh('he' + seed, function () { return hotEdge(L, w, seed + 1); }, kit().glow)); f.userData = { j: j, rest: th ? -0.1 : 0.12, restBase: th ? -0.4 : 0.12, base: 0.4 }; f.rotation.x = rx; hnd.add(f); made.push(f); like.userData.mir = (like.userData.mir || []).concat([f]); };
+      one(0.078, -0.098, 0.4, 0.036, F.pointer, 151, 0.3); one(0.03, -0.12, 0.47, 0.041, F.pointer, 161, 0.1); one(-0.024, -0.118, 0.45, 0.04, F.pinky, 171, -0.09); one(-0.074, -0.094, 0.36, 0.034, F.pinky, 181, -0.3); one(0.086, 0.005, 0.27, 0.032, F.thumb, 191, 1.15, true); return made; }
+    function hang(part, key, make, on) { let m = part.userData.maw; if (!m) { if (!on) return; m = part.userData.maw = mesh(key, make); m.layers.mask = Fuse.mask(part); part.add(m); } m.visible = on; }
+    // right: which hand it is (the claw is the right one). On a headset the controllers say late which side they are, so this may change while he is on
+    function limb(arm, on, hnd, right) {
+      const u = arm.userData; if (!on && !u.mawOn) return; const N = ['upper', 'fore', 'shoulder', 'elbow', 'wrist'];
+      if (on && !u.mawOn) {
+        u.mawM = N.map(function (k) { const m = u[k].material; u[k].material = kit().plain; return m; }); u.mawF = u.sf; u.sf = 0.42;
+        const pw = hnd && hnd.userData.paw; if (pw) { u.mawP = pw; pw[0].visible = pw[1].visible = false; for (let i = 2; i < 5; i++) { pw[i].children.forEach(function (c) { if (c.isMesh) Fuse.cover(c); }); pw[i].userData.j.children.forEach(function (c) { if (c.isMesh) Fuse.cover(c); }); } }
+      } else if (!on) {
+        N.forEach(function (k, i) { u[k].material = u.mawM[i]; }); u.sf = u.mawF === undefined ? 1 : u.mawF;
+        const pw = u.mawP; if (pw) { pw[0].visible = pw[1].visible = true; for (let i = 2; i < 5; i++) { pw[i].children.forEach(function (c) { if (c.isMesh) c.layers.mask = 1; }); pw[i].userData.j.children.forEach(function (c) { if (c.isMesh) c.layers.mask = 1; }); } }
+      }
+      u.mawOn = on; u.mawR = !!right;
+      hang(u.upper, 'armU', upperArm, on); hang(u.fore, 'armF', foreArm, on); hang(u.shoulder, 'jS', function () { return joint(0); }, on); hang(u.elbow, 'jE', function () { return joint(1); }, on); hang(u.wrist, 'jW', function () { return joint(0); }, on);
+      if (!hnd) return; const want = !on ? '' : (right ? 'mawR' : 'mawL');
+      if (want && !hnd.userData[want]) { hnd.userData[want] = right ? claw(hnd) : thinHand(hnd); hnd.userData[want].forEach(function (m) { m.traverse(function (q) { q.layers.mask = Fuse.mask(hnd); }); }); }
+      ['mawR', 'mawL'].forEach(function (k) { (hnd.userData[k] || []).forEach(function (m) { m.visible = k === want; }); });
+    }
+    function avatar(av, on) {
+      if (on && !av.mawH) { av.mawH = new THREE.Group(); fillHead(av.mawH); av.head.add(av.mawH); av.mawB = new THREE.Group(); fillBody(av.mawB); av.body.add(av.mawB); }
+      if (av.mawH) { av.mawH.visible = on; av.mawB.visible = on; } if (on) { av.monH.visible = false; av.tbody.visible = false; av.bib.visible = false; av.neck.material = kit().plain; }
+      av.hs.forEach(function (h, i) { limb(h.arm, on, h.mesh, i === 1); });
+    }
+    // what shoots up where he comes out: a crown of black blades and shreds, one metre high, about the way it points (+y)
+    function crown() { const B = Cut(211); for (let i = 0; i < 26; i++) { const a = i * 2.4, q = i % 3, R = [0.16, 0.3, 0.42][q] * (0.85 + 0.3 * B.r()), L = [1, 0.72, 0.46][q] * (0.75 + 0.5 * B.r()), c = Math.cos(a), s = Math.sin(a), o = [0.12, 0.34, 0.5][q]; B.blade([[c * R, -0.06, s * R], [c * (R + o * 0.25), L * 0.4, s * (R + o * 0.25)], [c * (R + o * 0.7), L * 0.75, s * (R + o * 0.7)], [c * (R + o * 0.75), L, s * (R + o * 0.75)]], [c, 0, s], 0.05 - 0.008 * q, 0.02, { ec: i % 4 ? RIDGE : PALE, n: 6 }); } return B.geo(); }
+    return { ARM: ARM, crown: function () { return mesh('crown', crown); }, wisp: function () { return kit().wisp; }, fillHead: fillHead, fillBody: fillBody, animate: animate, sway: sway, limb: limb, avatar: avatar, skin: function () { return kit().plain; } };
+  })();
+
   /* ---- THE CRUSHER (level 75): a knight grown out of blood and stone: a tall barred helmet, layered plate, spiked shoulders, two torn wings, a clawed left hand and a
      great square mace where the right hand should be. Everything is flat-faced and speckled, and baked into a few meshes (a few thousand triangles). ---- */
   const CrushLook = (function () {
@@ -11418,6 +11606,8 @@ window.PX_EARLY = (function () {
   const crsBodyG = new THREE.Group(); crsBodyG.visible = false; bodyG.add(crsBodyG);
   const misHeadG = new THREE.Group(); misHeadG.visible = false; headG.add(misHeadG);
   const misBodyG = new THREE.Group(); misBodyG.visible = false; bodyG.add(misBodyG); let misBuilt = false;
+  const mawHeadG = new THREE.Group(); mawHeadG.visible = false; headG.add(mawHeadG);
+  const mawBodyG = new THREE.Group(); mawBodyG.visible = false; bodyG.add(mawBodyG); let mawBuilt = false;
   const crsOwn = CrushLook.owner(crsBodyG);
   let crsBuilt = false;
   const senHeadG = new THREE.Group(); senHeadG.visible = false; headG.add(senHeadG);
@@ -11642,7 +11832,7 @@ window.PX_EARLY = (function () {
       shirtMat.color.setHex(0x0c0c0f); shirtMat.emissive.setHex(0x060608);
       hands.forEach(function (h) { h.mat.color.setHex(0x09090b); h.mat.emissive.setHex(0x040405); });
       neckM.material = shirtMat;
-      tailG.visible = false; foxHeadG.visible = false; catHeadG.visible = false; bearHeadG.visible = false; chamHeadG.visible = chamTailG.visible = false; monHeadG.visible = !Monsters.isStalker() && !Monsters.isWendigo() && !Monsters.isShy() && !Monsters.isSpider() && !Monsters.isSen() && !Monsters.isCrusher() && !Monsters.isMis();
+      tailG.visible = false; foxHeadG.visible = false; catHeadG.visible = false; bearHeadG.visible = false; chamHeadG.visible = chamTailG.visible = false; monHeadG.visible = !Monsters.isStalker() && !Monsters.isWendigo() && !Monsters.isShy() && !Monsters.isSpider() && !Monsters.isSen() && !Monsters.isCrusher() && !Monsters.isMis() && !Monsters.isMaw();
       hands.forEach(function (h) { setMonFingers(h.mesh, true, Monsters.isSen() ? 'sen' : (Monsters.isShy() || Monsters.isSpider()) ? 'shy' : Monsters.isWendigo()); });
     } else {
       applyBodyColor(CONFIG.bodyColor);
@@ -11673,17 +11863,21 @@ window.PX_EARLY = (function () {
     const mis = Mon.mon && Monsters.isMis();                      // the Misplaced: a dark body without legs, arms far too long, a pale mask
     if (mis && !misBuilt) { misBuilt = true; MisLook.fillHead(misHeadG); MisLook.fillBody(misBodyG); misHeadG.traverse(function (o) { o.layers.set(HEAD_LAYER); }); }
     misHeadG.visible = mis; misBodyG.visible = mis;
-    wdgHeadG.visible = wdg; wdgBodyG.visible = wdg; foxBody.body.visible = !stk && !wdg && !shy && !spd && !sen && !crs && !mis; bibMesh.visible = !stk && !wdg && !shy && !spd && !sen && !crs && !mis;
-    hands.forEach(function (h) { MisLook.limb(h.arm, false, h.mesh); CrushLook.limb(h.arm, false, h.mesh); MonLook.limb(h.arm, false, h.mesh); ShyLook.limb(h.arm, false, h.mesh); SpiderLook.limb(h.arm, false, h.mesh); SenLook.limb(h.arm, false, h.mesh); });                          // (the scales come off first, so the other monsters' arms save the plain fur as the one to put back)
+    const maw = Mon.mon && Monsters.isMaw();                      // the Hollow Maw: a starved black body without legs, a mouth for a face, one hand of scythes
+    if (maw && !mawBuilt) { mawBuilt = true; MawLook.fillHead(mawHeadG); MawLook.fillBody(mawBodyG); mawHeadG.traverse(function (o) { o.layers.set(HEAD_LAYER); }); }
+    mawHeadG.visible = maw; mawBodyG.visible = maw;
+    wdgHeadG.visible = wdg; wdgBodyG.visible = wdg; foxBody.body.visible = !stk && !wdg && !shy && !spd && !sen && !crs && !mis && !maw; bibMesh.visible = !stk && !wdg && !shy && !spd && !sen && !crs && !mis && !maw;
+    hands.forEach(function (h) { MawLook.limb(h.arm, false, h.mesh); MisLook.limb(h.arm, false, h.mesh); CrushLook.limb(h.arm, false, h.mesh); MonLook.limb(h.arm, false, h.mesh); ShyLook.limb(h.arm, false, h.mesh); SpiderLook.limb(h.arm, false, h.mesh); SenLook.limb(h.arm, false, h.mesh); });                          // (the scales come off first, so the other monsters' arms save the plain fur as the one to put back)
     Stalker.neck(neckM, stk, stkSk);
     if (stk) { const hc = stkSk ? Stalker.KFUR : Stalker.SKIN; hands.forEach(function (h) { h.mat.color.setHex(hc); h.mat.emissive.setHex(hc).multiplyScalar(0.3); }); }
     if (!wdg) hands.forEach(function (h) { Wendigo.limb(h.mesh, h.arm, false); });         // (the wendigo's arms are put back before the stalker's are set, and set after it)
     stalkerSync();
-    { const dm = Mon.mon && !stk && !wdg && !shy && !spd && !sen && !crs && !mis; MonLook.body(foxBody.body, bibMesh, dm); bibMesh.visible = !stk && !wdg && !shy && !spd && !sen && !crs && !mis && !dm; if (dm) neckM.material = MonLook.skin(); hands.forEach(function (h) { MonLook.limb(h.arm, dm, h.mesh); }); }      // (the default monster: body, neck, arms and paws in the face's skin, no pale chest patch)
+    { const dm = Mon.mon && !stk && !wdg && !shy && !spd && !sen && !crs && !mis && !maw; MonLook.body(foxBody.body, bibMesh, dm); bibMesh.visible = !stk && !wdg && !shy && !spd && !sen && !crs && !mis && !maw && !dm; if (dm) neckM.material = MonLook.skin(); hands.forEach(function (h) { MonLook.limb(h.arm, dm, h.mesh); }); }      // (the default monster: body, neck, arms and paws in the face's skin, no pale chest patch)
     if (shy) { hands.forEach(function (h) { ShyLook.limb(h.arm, true, h.mesh, shyS); }); neckM.material = shyS.skin; }
     if (spd) { hands.forEach(function (h) { SpiderLook.limb(h.arm, true, h.mesh); }); neckM.material = SpiderLook.skin(); }
     if (sen) { hands.forEach(function (h) { SenLook.limb(h.arm, true, h.mesh); }); neckM.material = SenLook.skin(); }
     if (mis) { foxBody.body.visible = false; hands.forEach(function (h) { MisLook.limb(h.arm, true, h.mesh); }); neckM.material = MisLook.skin(); }
+    if (maw) { foxBody.body.visible = false; hands.forEach(function (h) { MawLook.limb(h.arm, true, h.mesh, h.side === 'right' || (!h.side && h.i === 1)); }); neckM.material = MawLook.skin(); }
     if (crs) { foxBody.body.visible = false; hands.forEach(function (h) { h.mat.color.setHex(CrushLook.PAW); h.mat.emissive.setHex(CrushLook.PAW).multiplyScalar(0.3); CrushLook.limb(h.arm, true, h.mesh, h.side === 'right' || (!h.side && h.i === 1), crsOwn); }); neckM.material = CrushLook.neck(); }
     if (wdg) { hands.forEach(function (h) { Wendigo.limb(h.mesh, h.arm, true); h.mat.color.setHex(Wendigo.SKIN); h.mat.emissive.setHex(Wendigo.SKIN).multiplyScalar(0.3); }); neckM.material = Wendigo.neckMat(); }
   }
@@ -11693,6 +11887,7 @@ window.PX_EARLY = (function () {
     const stk = Mon.mon && Monsters.isStalker();
     const sk = stk ? Monsters.skin() : '';
     hands.forEach(function (h) { Stalker.limb(h.mesh, h.arm, stk ? 2 : 0, sk); });
+    if (Mon.mon && Monsters.isMaw()) hands.forEach(function (h) { const r = h.side === 'right' || (!h.side && h.i === 1); if (h.arm.userData.mawOn && h.arm.userData.mawR !== r) MawLook.limb(h.arm, true, h.mesh, r); });
     if (Mon.mon && Monsters.isCrusher()) hands.forEach(function (h) { const r = h.side === 'right' || (!h.side && h.i === 1); if (h.arm.userData.crsOn && h.arm.userData.crsR !== r) CrushLook.limb(h.arm, true, h.mesh, r, crsOwn); });   // (the controllers say which side they are late)
   }
 
@@ -13037,7 +13232,7 @@ window.PX_EARLY = (function () {
     // v238: Sen is for Tobxz. The server says he is yours when the verified Tobxz joins a room (and the device remembers that), and a callsign of Tobxz is enough on this device too: nobody else can join a room under that
     // name (the server keeps it for the device that owns it), so he is also there in your lobby and offline, not only while you are in a room.
     function senKnown() { try { if (localStorage.getItem('protex_sen') === '1') return true; } catch (e) { /* storage is optional */ } return String(ui.name || '').trim().toLowerCase() === 'tobxz'; }
-    function senSync() { try { const t = net.senOk === true || senKnown(); Monsters.setOwned('sen', t); if (t) ['stalker', 'wendigo', 'shy', 'spider', 'crusher', 'mis'].forEach(function (id) { Monsters.setOwned(id, true); }); } catch (e) { /* Sen is optional */ } }       // (v260: Tobxz has every monster)
+    function senSync() { try { const t = net.senOk === true || senKnown(); Monsters.setOwned('sen', t); if (t) ['stalker', 'wendigo', 'shy', 'spider', 'crusher', 'mis', 'maw'].forEach(function (id) { Monsters.setOwned(id, true); }); } catch (e) { /* Sen is optional */ } }       // (v260: Tobxz has every monster)
     senSync();
     function isHost() { return inRoom() && net.hostId === net.id; }
     function serverUrl() {
@@ -13419,7 +13614,7 @@ window.PX_EARLY = (function () {
             const last = e.buf[e.buf.length - 1], s = last.s, f = s[29] | 0;
             if ((f & 32) && !(f & 8) && (s[30] | 0) === myId && ((s[31] | 0) < 5000 || ((s[31] | 0) >= 20000 && (s[31] | 0) < 21000)) && now - last.t < 2.5) {
               const c0 = s[31] | 0, hp = c0 >= 20000, c = hp ? c0 - 20000 : c0, r = c >= 1000 ? c - 1000 : 0;                    // 1000 and up: a limb torn off (see Rip), otherwise paw + 2 x the punch number
-              res = { id: id, av: e.av, nk: Math.round((s[31] - Math.floor(s[31])) * 1000), hp: hp, hand: r ? r & 1 : c & 1, pun: r ? 0 : c >> 1, rk: r ? (r >> 1) & 3 : 0, rs: r >> 3, thr: (s[32] | 0) % 1000, rage: !!(f & 32768), all: !!(r && !((r >> 1) & 3)), q: [s[3], s[4], s[5], s[6]] };
+              res = { id: id, av: e.av, nk: Math.round((s[31] - Math.floor(s[31])) * 1000), hp: hp, hand: r ? r & 1 : c & 1, pun: r ? 0 : c >> 1, rk: r ? (r >> 1) & 3 : 0, rs: r >> 3, thr: (s[32] | 0) % 1000, rage: !!(f & 32768) && !(f & 1073741824), dv: (f & 1207959552) === 1207959552, all: !!(r && !((r >> 1) & 3)), q: [s[3], s[4], s[5], s[6]] };
             }
           });
           return res;
@@ -13463,7 +13658,7 @@ window.PX_EARLY = (function () {
           return res;
         },
         // the avatar of this player and its newest flags (for the monster's tearing)
-        anyDark: function () { let r = false; const now = performance.now() / 1000; map.forEach(function (e) { if (r || !e.buf.length) return; const l = e.buf[e.buf.length - 1]; if (now - l.t < 6 && (((l.s[29] | 0) & 134217728) !== 0)) r = true; }); return r; },   // (v250) is some player (Sen) turning into or being Darkness? (bit 27; one whose poses stopped coming 6 s ago, a dropped connection, does not count)
+        anyDark: function () { let r = false; const now = performance.now() / 1000; map.forEach(function (e) { if (r || !e.buf.length) return; const l = e.buf[e.buf.length - 1]; if (now - l.t < 6 && (((l.s[29] | 0) & 1744830464) === 134217728)) r = true; }); return r; },   // (v250) is some player (Sen) turning into or being Darkness? (bit 27; one whose poses stopped coming 6 s ago, a dropped connection, does not count)
         ground: function (x, y, z) { return groundUnder(x, y, z); },                       // (v253) the top of the highest thing under a point
         info: function (id) { const e = map.get(id); if (!e || !e.buf.length) return null; return { av: e.av, fl: e.buf[e.buf.length - 1].s[29] | 0 }; },
         avatarOf: function (id) { const e = map.get(id); return e ? e.av : null; },                                   // (the avatar drawn for a player: for the tests)
@@ -13583,20 +13778,21 @@ window.PX_EARLY = (function () {
               if (fe & 128) av.erDead = true;
               if ((av.erDead && !(fe & 128)) || tn > av.erUntil || (!av.erDead && tn > av.erT0 + 8)) { av.erUntil = 0; av.erDead = false; }
             }
-            if (flags & 536870912) { if (!av.crushed) { av.crushed = true; if (av.g.visible) { const ga = Math.random() * 6.2832, hp = av.head.position; Gore.gib({ x: hp.x, y: hp.y - 0.35, z: hp.z }, { x: Math.sin(ga), y: 0, z: Math.cos(ga) }, '#' + av.fur.color.getHexString(), av.cham ? 'cham' : av.cat ? 'cat' : av.bear ? 'bear' : 'fox'); Ambience.crack(0.5); } } } else av.crushed = false;      // (taken apart by the crusher's mace)
-            av.g.visible = !(flags & 8) && !Mimic.hides(wid) && !wornIds.has(wid) && !Safety.blocked(wid) && !av.erUntil && !av.crushed;    // bit 3: that player left VR; a body a wendigo is wearing is not drawn
+            const inShade = MawArt.remote(av, sm, t);                                          // (v316: a Hollow Maw that is a shadow just now)
+            if (flags & 536870912) { if (!av.crushed) { av.crushed = true; if (av.g.visible && (flags & 134217728)) { const hp = av.head.position; MawArt.gone(hp.x, hp.y, hp.z); } else if (av.g.visible) { const ga = Math.random() * 6.2832, hp = av.head.position; Gore.gib({ x: hp.x, y: hp.y - 0.35, z: hp.z }, { x: Math.sin(ga), y: 0, z: Math.cos(ga) }, '#' + av.fur.color.getHexString(), av.cham ? 'cham' : av.cat ? 'cat' : av.bear ? 'bear' : 'fox'); Ambience.crack(0.5); } } } else av.crushed = false;      // (taken apart by the crusher's mace)
+            av.g.visible = !(flags & 8) && !Mimic.hides(wid) && !wornIds.has(wid) && !Safety.blocked(wid) && !av.erUntil && !av.crushed && !inShade;    // bit 3: that player left VR; a body a wendigo is wearing is not drawn
             if (!av.g.visible) return;
             pose(av, sm, t);
           });
         }
       };
       // switch a remote player between the fox look and the monster look
-      function setLook(av, mon, cat, stk, wdg, sk, shy, bear, spd, sen, crs, mis) {
-        crs = !!(mon && crs); mis = !!(mon && mis); const cham = !!cat && !!bear; if (cham) { cat = false; bear = false; }          // (v314)
+      function setLook(av, mon, cat, stk, wdg, sk, shy, bear, spd, sen, crs, mis, maw) {
+        crs = !!(mon && crs); mis = !!(mon && mis); maw = !!(mon && maw); const cham = !!cat && !!bear; if (cham) { cat = false; bear = false; }          // (v314)
         cat = !!cat; bear = !!bear && !cat; stk = !!(mon && stk); wdg = !!(mon && wdg && !stk); shy = !!(mon && shy && !stk && !wdg); spd = !!(mon && spd && !stk && !wdg && !shy); sen = !!(mon && sen && !stk && !wdg && !shy && !spd); sk = stk ? (sk || '') : '';
         const lk = (av.dc || '') + '|' + (av.cf || '');
-        if (av.mon === mon && av.cat === cat && !!av.bear === bear && !!av.cham === cham && av.lcol === lk && av.stk === stk && av.wdg === wdg && av.shy === shy && !!av.spd === spd && !!av.sen === sen && !!av.crs === crs && !!av.mis === mis && (av.sk || '') === sk) return;
-        av.mon = mon; av.cat = cat; av.bear = bear; av.cham = cham; av.lcol = lk; av.stk = stk; av.wdg = wdg; av.shy = shy; av.spd = spd; av.sen = sen; av.sk = sk; av.crs = crs; av.mis = mis;
+        if (av.mon === mon && av.cat === cat && !!av.bear === bear && !!av.cham === cham && av.lcol === lk && av.stk === stk && av.wdg === wdg && av.shy === shy && !!av.spd === spd && !!av.sen === sen && !!av.crs === crs && !!av.mis === mis && !!av.maw === maw && (av.sk || '') === sk) return;
+        av.mon = mon; av.cat = cat; av.bear = bear; av.cham = cham; av.lcol = lk; av.stk = stk; av.wdg = wdg; av.shy = shy; av.spd = spd; av.sen = sen; av.sk = sk; av.crs = crs; av.mis = mis; av.maw = maw;
         const fc = avatarFur(av);
         if (cat && (!av.catH || av.catC !== fc)) { if (av.catH) clearGroup(av.catH); else { av.catH = new THREE.Group(); av.head.add(av.catH); } FoxLook.catHead(av.catH, fc); av.catC = fc; av.catH.visible = !mon && cat; }
         if (bear && (!av.bearH || av.bearC !== fc)) { if (av.bearH) clearGroup(av.bearH); else { av.bearH = new THREE.Group(); av.head.add(av.bearH); } FoxLook.bearHead(av.bearH, fc); av.bearC = fc; }
@@ -13618,7 +13814,7 @@ window.PX_EARLY = (function () {
           av.bib.material = bear ? av.bellyM : (cham ? av.chamB : creamMat); av.neck.material = bear || cham ? av.fur : creamMat;
           av.hs.forEach(function (h) { setMonFingers(h.mesh, false); });
         }
-        av.hs.forEach(function (h) { MisLook.limb(h.arm, false, h.mesh); CrushLook.limb(h.arm, false, h.mesh); MonLook.limb(h.arm, false, h.mesh); ShyLook.limb(h.arm, false, h.mesh); SpiderLook.limb(h.arm, false, h.mesh); SenLook.limb(h.arm, false, h.mesh); });                       // (scales off first, so the other monsters' arms save the plain fur)
+        av.hs.forEach(function (h) { MawLook.limb(h.arm, false, h.mesh); MisLook.limb(h.arm, false, h.mesh); CrushLook.limb(h.arm, false, h.mesh); MonLook.limb(h.arm, false, h.mesh); ShyLook.limb(h.arm, false, h.mesh); SpiderLook.limb(h.arm, false, h.mesh); SenLook.limb(h.arm, false, h.mesh); });                       // (scales off first, so the other monsters' arms save the plain fur)
         Wendigo.pre(av, wdg);
         Stalker.avatar(av, stk, sk);
         Wendigo.avatar(av, wdg);
@@ -13626,8 +13822,8 @@ window.PX_EARLY = (function () {
         SpiderLook.avatar(av, spd);
         SenLook.avatar(av, sen);
         if (mon) av.hs.forEach(function (h) { setMonFingers(h.mesh, true, sen ? 'sen' : (shy || spd) ? 'shy' : wdg); });
-        { const dm = mon && !stk && !wdg && !shy && !spd && !sen && !crs && !mis; MonLook.body(av.tbody, av.bib, dm); if (dm) { av.bib.visible = false; av.neck.material = MonLook.skin(); } av.hs.forEach(function (h) { MonLook.limb(h.arm, dm, h.mesh); }); }      // (the default monster: body, neck, arms and paws in the face's skin, no pale chest patch)
-        MisLook.avatar(av, mis); CrushLook.avatar(av, crs); if (crs) av.hs.forEach(function (h) { h.mat.color.setHex(CrushLook.PAW); h.mat.emissive.setHex(CrushLook.PAW).multiplyScalar(0.3); });
+        { const dm = mon && !stk && !wdg && !shy && !spd && !sen && !crs && !mis && !maw; MonLook.body(av.tbody, av.bib, dm); if (dm) { av.bib.visible = false; av.neck.material = MonLook.skin(); } av.hs.forEach(function (h) { MonLook.limb(h.arm, dm, h.mesh); }); }      // (the default monster: body, neck, arms and paws in the face's skin, no pale chest patch)
+        MawLook.avatar(av, maw); MisLook.avatar(av, mis); CrushLook.avatar(av, crs); if (crs) av.hs.forEach(function (h) { h.mat.color.setHex(CrushLook.PAW); h.mat.emissive.setHex(CrushLook.PAW).multiplyScalar(0.3); });
       }
       // a monster is twisting this fox's head (tw = how far the head is turned, in radians, -pi .. pi) or has snapped its neck (snap): every screen draws the head turned,
       // and a snapped neck hangs limp with the head turned right round. Whoever tells it (the holder's pose, or our own paw) calls this every frame.
@@ -13721,7 +13917,7 @@ window.PX_EARLY = (function () {
       function pose(av, s, t) {
         if (!av.tagOff) av.tag.visible = (!((s[29] | 0) & 32) || !!av.dis) && !(av.ghK < 0.95);                                 // (v252: a monster has no name tag; a wendigo wearing a body shows the name of the body)
         av.png = !!((s[29] | 0) & 4194304);                                                    // (bit 22: this survivor stood still for 20 s and is pinged for 5 s: monsters see it through the walls)
-        setLook(av, !!((s[29] | 0) & 32), Survivors.catOf(av.dis ? av.disV : s[32]), Monsters.stalkerOf(s[32]), Monsters.wendigoOf(s[32]), Monsters.skinOf(s[29] | 0), Monsters.shyOf(s[32]), av.dis ? (av.disS & 16777216) !== 0 : ((s[29] | 0) & 16777216) !== 0, Monsters.spiderOf(s[29] | 0), Monsters.senOf(s[29] | 0, s[32]), Monsters.crusherOf(s[29] | 0), Monsters.misOf(s[29] | 0));
+        setLook(av, !!((s[29] | 0) & 32), Survivors.catOf(av.dis ? av.disV : s[32]), Monsters.stalkerOf(s[32]), Monsters.wendigoOf(s[32]), Monsters.skinOf(s[29] | 0), Monsters.shyOf(s[32]), av.dis ? (av.disS & 16777216) !== 0 : ((s[29] | 0) & 16777216) !== 0, Monsters.spiderOf(s[29] | 0), Monsters.senOf(s[29] | 0, s[32]), Monsters.crusherOf(s[29] | 0), Monsters.misOf(s[29] | 0), Monsters.mawOf(s[29] | 0));
         {                                                                              // (v314) the chameleon: his eyes look about, each for itself; and his camouflage
           if (av.cham && av.chamH.visible && !av.far) FoxLook.chamEyes(av.chamH, av.chamT, t, av.ey0 === undefined ? (av.ey0 = Math.random() * 40) : av.ey0);
           const gh = Camo.of(av.dis ? av.disS | (s[29] & 32) : s[29] | 0), d0 = av.ghT === undefined ? 0 : Math.min(0.1, Math.max(0, t - av.ghT)), k0 = av.ghK === undefined ? 1 : av.ghK, w = gh ? Camo.SEE : 1; av.ghT = t; av.ghK = k0 + Math.max(-d0 * 1.8, Math.min(d0 * 1.8, w - k0)); if (av.ghK < 1 || k0 < 1) { Fuse.ghost(av.g, av.ghK); if (av.ghK < 0.95) av.tag.visible = false; }       // (and no name over his head)
@@ -13733,7 +13929,7 @@ window.PX_EARLY = (function () {
         if (av.mon && av.shy && ((s[29] | 0) & 8388608)) shyRemote(av, s); else av.shyT0 = 0;
         if (av.mon && av.shy && av.g.visible && !((s[29] | 0) & (8388608 | 32768 | 200))) cryRemote(av, s);                    // (v261) crying while his ability (the windup and the violent visual) is not on
         av.k += ((av.mon ? MON_SIZE : 1) - av.k) * 0.15;
-        if (av.mon) { if (av.stk) animateStalkerHead(av.stkH, t, av.g.id); else if (av.wdg) Wendigo.animate(av.wdgH, t, av.g.id); else if (av.shy) ShyLook.animate(av.shyH, t, av.g.id, !!((s[29] | 0) & 32768)); else if (av.spd) { SpiderLook.animateHead(av.spdH, t, av.g.id); SpiderLook.animateBody(av.spdB, t, av.g.id); } else if (av.mis) { MisLook.animate(av.misH, t, av.g.id); MisLook.sway(av.misB, t, av.g.id); } else animateMonHead(av.monH, t, av.g.id); }
+        if (av.mon) { if (av.stk) animateStalkerHead(av.stkH, t, av.g.id); else if (av.wdg) Wendigo.animate(av.wdgH, t, av.g.id); else if (av.shy) ShyLook.animate(av.shyH, t, av.g.id, !!((s[29] | 0) & 32768)); else if (av.spd) { SpiderLook.animateHead(av.spdH, t, av.g.id); SpiderLook.animateBody(av.spdB, t, av.g.id); } else if (av.mis) { MisLook.animate(av.misH, t, av.g.id); MisLook.sway(av.misB, t, av.g.id); } else if (av.maw) { MawLook.animate(av.mawH, t, av.g.id, ((s[29] | 0) & 134217728) ? 1 : 0); MawLook.sway(av.mawB, t, av.g.id); } else animateMonHead(av.monH, t, av.g.id); }
         // falling over and getting up change the head's height by a metre or more in one update: ease the whole avatar through it (0.6 s) instead of popping
         {
           const lie = ((s[29] | 0) & 192) ? 1 : 0;
@@ -13895,7 +14091,7 @@ window.PX_EARLY = (function () {
           const pdA = av.plP0 ? av.plP.distanceTo(av.plP0) : 0, onA = pulled && av.plW > 0.2 && pdA > 0.01, fA = Math.min(1, pdA / (av.plS || 0.35));
           if (onA) { pullSepV.copy(h.mesh.position).sub(av.sh[i]); if (pullSepV.lengthSq() > 1e-6) { pullSepV.normalize().multiplyScalar(0.14 * Math.pow(Math.min(1, pdA / 0.34), 1.3)); pullSepOn = true; } }
           h.arm.userData.bandOn = !lost && !!(fl & (131072 << i));
-          poseArmM = (av.wdg ? WDG_ARM : (av.shy ? SHY.arm : 1)) * (av.mon && !(av.wdg || av.shy || av.stk || av.spd || av.sen) ? 1 : LONG_ARM) * (av.crs ? 1.1 : (av.mis ? MisLook.ARM : 1)); poseUp = !!av.mis;
+          poseArmM = (av.wdg ? WDG_ARM : (av.shy ? SHY.arm : 1)) * (av.mon && !(av.wdg || av.shy || av.stk || av.spd || av.sen) ? 1 : LONG_ARM) * (av.crs ? 1.1 : (av.mis ? MisLook.ARM : (av.maw ? MawLook.ARM : 1))); poseUp = !!av.mis;
           poseArm(h, h.mesh.position, side, av.body.position, rx, rz, fx, fz, K, limpE, limpW, av.sh[i]);
           pullSepOn = false;
           { const E = h.arm.userData.shoulder.position; stretchTendons(av, i, av.sh[i], E, fA, onA, true); bD.copy(h.mesh.position).sub(E).normalize(); pullBlood(av, i, E, bD, fA, onA, t); }
@@ -14022,7 +14218,7 @@ window.PX_EARLY = (function () {
       s[0] = rp.x + headL.x; s[1] = rp.y + headL.y; s[2] = rp.z + headL.z;
       if (Rag.state && !Hold.active) s[1] = rp.y + groundOffset() + 0.3;   // knocked out: lying on the ground (in a headset the virtual ground is floorY above the rig's origin); held in a monster's paw: hanging from it
       s[3] = myQ.x; s[4] = myQ.y; s[5] = myQ.z; s[6] = myQ.w;
-      let flags = (abilityT > 0 && !Survivors.isCat() ? 1 : 0) | (away ? 8 : 0) | ((Backrooms.takeFlag() | Poolrooms.takeFlag() | Forest.takeFlag() | Park.takeFlag() | Station.takeFlag() | Mines.takeFlag() | Hall.takeFlag() | Phantom.takeFlag()) ? 16 : 0) | (Mon.mon ? 32 : 0) | (rageT > 0 || CrsFly.on() ? 32768 : 0) | SenDark.code() | (Steps.parity() ? 256 : 0) | ShyWind.code() | (Rag.state === 1 ? 64 : 0) | (Rag.state === 2 ? 128 : 0);   // bit 6/7: knocked out / dead.  bit 4: just teleported (the server lets this one jump); bit 5: you are the monster
+      let flags = (abilityT > 0 && !Survivors.isCat() ? 1 : 0) | (away ? 8 : 0) | ((Backrooms.takeFlag() | Poolrooms.takeFlag() | Forest.takeFlag() | Park.takeFlag() | Station.takeFlag() | Mines.takeFlag() | Hall.takeFlag() | Phantom.takeFlag() | MawArt.takeFlag()) ? 16 : 0) | (Mon.mon ? 32 : 0) | (rageT > 0 || CrsFly.on() ? 32768 : 0) | SenDark.code() | (Steps.parity() ? 256 : 0) | ShyWind.code() | (Rag.state === 1 ? 64 : 0) | (Rag.state === 2 ? 128 : 0);   // bit 6/7: knocked out / dead.  bit 4: just teleported (the server lets this one jump); bit 5: you are the monster
       for (let i = 0; i < hands.length; i++) {
         const h = hands[i];
         const left = h.side === 'left' || (!h.side && h.i === 0);
@@ -14039,7 +14235,7 @@ window.PX_EARLY = (function () {
         flags |= 6;
       }
       for (const q of [10, 17]) if (!s[q + 3] && !s[q] && !s[q + 1] && !s[q + 2]) s[q + 3] = 1;   // a hand that is not tracked still sends a valid rotation
-      s[21] = bodyYaw; s[22] = bodyLean; s[29] = flags | Rip.flags() | Rip.pullFlag() | Grab.thrownFlag() | SuitBling.code() | SantaBling.code() | Monsters.skinCode() | Monsters.spiderCode() | Monsters.crusherCode() | (Rag.state === 2 && Rag.crushed ? 536870912 : 0) | StillPing.code() | Survivors.flag() | Escape.flag();   // (Rip: arms or head torn off, bleeding out; and which limb we are pulling: bits 13-14)
+      s[21] = bodyYaw; s[22] = bodyLean; s[29] = flags | Rip.flags() | Rip.pullFlag() | Grab.thrownFlag() | SuitBling.code() | SantaBling.code() | Monsters.skinCode() | Monsters.spiderCode() | Monsters.crusherCode() | Monsters.mawCode() | MawArt.code() | (Rag.state === 2 && Rag.crushed ? (Rag.eaten ? 671088640 : 536870912) : 0) | StillPing.code() | Survivors.flag() | Escape.flag();   // (Rip: arms or head torn off, bleeding out; and which limb we are pulling: bits 13-14)
       const gT = Grab.targetId();
       s[30] = Heal.id() || gT || Punch.targetId() || Grab.hitId(); s[31] = Heal.id() ? Heal.code() : (!gT && !Punch.targetId() && Grab.hitId()) ? 5000 + Grab.hitSeq() : ((gT && Rip.code() && Rip.id() === gT) ? Rip.code() : ((gT && Punch.targetId() === gT) ? 20000 : 0) + (gT ? Grab.hand() : Punch.hand()) + 2 * ((gT && Punch.targetId() !== gT) ? 0 : Punch.seq())); s[32] = Grab.throwSeq() + 1000 * Carry.code() + (Mon.mon && Monsters.isShy() ? 96 : CaneBling.code() + Survivors.code() + MedkitBling.code() + (Mon.mon ? Monsters.code() : 0) + HatBling.code()) / 100;   // (and the pieces we carry, above 1000) the monster's grab: which player is held, in which paw, and the number of the throw that is happening (0 = none)
       { const nk = Grab.neckCode(); if (nk) { const nid = Grab.neckId(); if (nid && (!s[30] || s[30] === nid)) { s[30] = nid; s[31] = (s[31] | 0) + nk / 1000; } } }       // (the neck of the fox we hold: how far we have twisted its head, in the fraction of slot 31)
@@ -21965,6 +22161,7 @@ window.PX_EARLY = (function () {
     }
     function doSnap(b) { if (b.dead > 0) return false; b.hits = Rag.max; b.dead = 5; b.rag = 0; b.bleed = 0; b.snap = true; return true; }   // (its neck is snapped: dead at once, limp, the head turned right round)
     function doCrush(b, dx, dz) { if (b.dead > 0) return false; b.hits = Rag.max; b.dead = 5; b.rag = 0; b.bleed = 0; b.crush = true; b.held = false; b.fall = false; b.vx = b.vz = b.vy = 0; b.cdx = dx; b.cdz = dz; return true; }
+    function doEat(b) { if (!doCrush(b, 0, 1)) return false; b.eaten = true; return true; }                 // (v316: devoured: gone, no pieces)
     function doSpear(b) { b.spear = true; b.hits = Rag.max; b.dead = 5; b.rag = 0; b.bleed = 0; b.held = true; b.fall = false; b.vx = b.vz = b.vy = 0; }
     function doDrop(b) { b.spear = false; b.held = false; b.fall = true; b.vy = 0; b.vx = 0; b.vz = 0; b.stun = 0; }
     function doRip(b, kind) {
@@ -21985,7 +22182,7 @@ window.PX_EARLY = (function () {
     }
     function applyFlags(b) {
       const f = b.sf | 0;
-      b.la = !!(f & 4); b.ra = !!(f & 8); b.hd = !!(f & 16); b.snap = !!(f & 128); b.crush = !!(f & 256); b.hits = b.sh; b.dead = b.sd; b.bleed = b.sbl;
+      b.la = !!(f & 4); b.ra = !!(f & 8); b.hd = !!(f & 16); b.snap = !!(f & 128); b.crush = !!(f & 256); b.eaten = !!(f & 512); b.hits = b.sh; b.dead = b.sd; b.bleed = b.sbl;
       if (b.lock <= 0) { b.rag = b.sr; b.held = !!(f & 1); b.fall = !!(f & 2); b.spear = !!(f & 32); b.thrown = (f & 64) ? 1 : 0; }
     }
     function repStep(b, dt) {
@@ -22013,7 +22210,7 @@ window.PX_EARLY = (function () {
     function sendState() {
       const a = [];
       for (let i = 0; i < list.length; i++) {
-        const b = list[i], f = (b.held ? 1 : 0) | (b.fall ? 2 : 0) | (b.la ? 4 : 0) | (b.ra ? 8 : 0) | (b.hd ? 16 : 0) | (b.spear ? 32 : 0) | (b.thrown > 0 ? 64 : 0) | (b.snap && b.dead > 0 ? 128 : 0) | (b.crush && b.dead > 0 ? 256 : 0);
+        const b = list[i], f = (b.held ? 1 : 0) | (b.fall ? 2 : 0) | (b.la ? 4 : 0) | (b.ra ? 8 : 0) | (b.hd ? 16 : 0) | (b.spear ? 32 : 0) | (b.thrown > 0 ? 64 : 0) | (b.snap && b.dead > 0 ? 128 : 0) | (b.crush && b.dead > 0 ? 256 : 0) | (b.crush && b.eaten && b.dead > 0 ? 512 : 0);
         a.push([r3(b.x), r3(b.y), r3(b.z), r3(Math.atan2(Math.sin(b.yaw), Math.cos(b.yaw))), r3(b.hits), b.dead > 0 ? r3(b.dead) : 0, b.rag > 0 ? r3(b.rag) : 0, f, r3(b.sp), b.dead > 0 ? (b.act | 0) : 0, r3(b.bleed)]);
       }
       MP.send({ t: 'nb', b: a });
@@ -22058,8 +22255,8 @@ window.PX_EARLY = (function () {
         for (let i = 0; i < list.length; i++) {
           const b = list[i];
           if (b.erased && b.dead <= 0 && performance.now() / 1000 > b.erMin) b.erased = false;       // (back again: it was not erased for good)
-          if (b.crush && b.dead <= 0) b.crush = false;
-          if (b.crush && !b.gibbed && on && b.av.g.visible) { b.gibbed = true; Gore.gib({ x: b.x, y: b.y - 0.25, z: b.z }, { x: b.cdx || 0, y: 0, z: b.cdz || 1 }, b.av.color, b.av.cham ? 'cham' : b.av.cat ? 'cat' : b.av.bear ? 'bear' : 'fox'); }
+          if (b.crush && b.dead <= 0) b.crush = b.eaten = false;
+          if (b.crush && !b.gibbed && on && b.av.g.visible) { b.gibbed = true; if (b.eaten) MawArt.gone(b.x, b.y + 0.3, b.z); else Gore.gib({ x: b.x, y: b.y - 0.25, z: b.z }, { x: b.cdx || 0, y: 0, z: b.cdz || 1 }, b.av.color, b.av.cham ? 'cham' : b.av.cat ? 'cat' : b.av.bear ? 'bear' : 'fox'); }
           if (!b.crush) b.gibbed = false;
           const vis = on && (role !== 2 || b.got) && !MP.Avatars.isWornBot(i) && !b.erased && !b.crush;
           if (b.av.g.visible !== vis) b.av.g.visible = vis;
@@ -22102,6 +22299,11 @@ window.PX_EARLY = (function () {
         if (role === 2) { if (b.dead > 0) return false; send('crush', b, { dx: r3(dx), dz: r3(dz) }); return true; }
         b.act = actor();
         return doCrush(b, dx, dz);
+      },
+      eat: function (b) {                                                                   // (v316) the Hollow Maw's mouth
+        if (role === 2) { if (b.dead > 0) return false; b.lock = 0; b.mh = 0; send('eat', b, {}); return true; }
+        b.act = actor();
+        return doEat(b);
       },
       // its neck is snapped (a paw twisted its head right round): dead at once, and it hangs limp with the head turned round (it comes back after 5 s)
       snap: function (b) {
@@ -22160,6 +22362,7 @@ window.PX_EARLY = (function () {
           else if (m.k === 'rip') doRip(b, m.kind | 0);
           else if (m.k === 'snap') doSnap(b);
           else if (m.k === 'crush') doCrush(b, +m.dx || 0, +m.dz || 0);
+          else if (m.k === 'eat') doEat(b);
         }
       }
     };
@@ -22179,7 +22382,7 @@ window.PX_EARLY = (function () {
     // NECK SNAPPING: while you hold a fox, turning your paw round (the roll of your wrist, about the way the forearm points, seen from your head so that turning round on the spot does not count)
     // twists its head; about 160 degrees of twist snaps the neck. The head on every screen turns with the twist (0 .. 180 degrees); the snap kills at once.
     const NECK_SNAP = 1.5;                              // radians of wrist twist that snap a neck (v222: 86 degrees, it was 160 and nobody's wrist does that; the head still turns the whole 180 degrees by then)
-    let snapMeT = -9;
+    let snapMeT = -9, devT = 0;
     let twQ = new THREE.Quaternion(), twOk = false, twAcc = 0, twArm = 0, twTick = 0, snapT = 0, snapId = 0;     // the paw's last turn, the twist so far (signed: about the paw's own forward axis, and about the arm, from the shoulder to the paw), how many tenths the buzz has told, the snap that is still being told (and to whom)
     const tq1 = new THREE.Quaternion(), tq2 = new THREE.Quaternion(), tq3 = new THREE.Quaternion(), tq4 = new THREE.Quaternion(), twS = new THREE.Vector3(), twD = new THREE.Vector3();
     function twVal() { return Math.abs(twArm) > Math.abs(twAcc) ? twArm : twAcc; }              // the twist that counts: whichever of the two ways of measuring it has turned further
@@ -22378,7 +22581,7 @@ window.PX_EARLY = (function () {
           pk[slot] = Math.max(fwd, pk[slot] * Math.exp(-dt / 0.12));                 // (the best of the last moments: you let go as the thrust ends)
           if (!sq) { gripT[slot] = 0; noGrab[slot] = false; } else gripT[slot] += dt;
           // a squeeze (grip, with or without the trigger: a full fist) grabs when the paw is next to a fox and not mid-thrust, so a punch comes first
-          if (sq && !(Mon.mon && Monsters.isStalker()) && !hold && !noGrab[slot] && gripT[slot] > 0.15 && pv[slot].length() < 1.5 && !Hold.active && h.mesh.visible && !Carry.has(slot)) {   // (a paw with a severed limb in it cannot also take a fox)
+          if (sq && !MawArt.calm() && !(Mon.mon && Monsters.isStalker()) && !hold && !noGrab[slot] && gripT[slot] > 0.15 && pv[slot].length() < 1.5 && !Hold.active && h.mesh.visible && !Carry.has(slot)) {   // (a paw with a severed limb in it cannot also take a fox)
             mh.copy(h.mesh.position).add(rig.position);
             const t = nearest(mh, GRAB_R * Mon.k * rageM() * armM() / (Mon.mon && Monsters.isMis() ? 1.45 : 1));
             if (t) grab(slot, t);
@@ -22441,6 +22644,7 @@ window.PX_EARLY = (function () {
           if (!holder.hp) holder = null;
         }
         if (holder && holder.nk === 999 && Rag.state !== 2 && performance.now() / 1000 - snapMeT > 3) { snapMeT = performance.now() / 1000; Punch.snapMe(holder); }   // (its paw has snapped our neck: the tell lasts a second, so we cannot be snapped twice)
+        if (holder && holder.dv && Rag.state !== 2) { devT += 1 / 72; if (devT > 0.2) Punch.eatMe(holder); } else devT = 0;             // (v316: a moment to see the mouth open)
         if (holder && (holder.rk || holder.all)) Rip.hitMe(holder);       // something torn off us (it still holds us, unless it was the head: that kills us and the next line lets go)
         if (Rag.state === 2 && !(holder && holder.av.stk)) holder = null;               // dead: nobody holds us (a knocked-out fox can be held: it hangs limp from the paw)
         if (holder && holder.thr) {                       // the holder is throwing us (every throw has its own number)
@@ -22592,7 +22796,7 @@ window.PX_EARLY = (function () {
         for (let i = 0; i < hands.length; i++) {
           const h = hands[i], slot = Grab.slotOf(h);
           if (pcool[slot] > 0) pcool[slot] -= dt;
-          if (pcool[slot] > 0 || !Mon.mon || Mimic.calm() || Hold.active || Rag.state || (Grab.holding() && Grab.hand() === slot) || !h.mesh.visible) continue;
+          if (pcool[slot] > 0 || !Mon.mon || Mimic.calm() || MawArt.calm() || Hold.active || Rag.state || (Grab.holding() && Grab.hand() === slot) || !h.mesh.visible) continue;
           if (slot === 1 && Monsters.isCrusher()) { if (api.mace(h, slot)) { pcool[slot] = 0.8; Grab.blockGrab(slot); } continue; }
           const gp = h.src && h.src.gamepad;
           if (!(gp && gp.buttons && gp.buttons[0] && gp.buttons[0].pressed && gp.buttons[1] && gp.buttons[1].pressed)) continue;
@@ -22620,7 +22824,7 @@ window.PX_EARLY = (function () {
           const ax = tmp.x - hd.av.head.position.x, az = tmp.z - hd.av.head.position.z, al = Math.hypot(ax, az) || 1;
           Ambience.thud(1); Ambience.crack(1);
           Gore.gib({ x: tmp.x, y: tmp.y - 0.35, z: tmp.z }, { x: ax / al, y: 0, z: az / al }, '#' + shirtMat.color.getHexString(), Survivors.isCham() ? 'cham' : Survivors.isCat() ? 'cat' : Survivors.isBear() ? 'bear' : 'fox');
-          Rag.hits = Rag.max; Rag.hitT = 0.35; Rag.state = 2; Rag.t = DEAD_T; Rag.crushed = true;
+          Rag.hits = Rag.max; Rag.hitT = 0.35; Rag.state = 2; Rag.t = DEAD_T; Rag.crushed = true; Rag.eaten = false;
           hands.forEach(function (h) { Elevator.buzz(h); Elevator.buzz(h); });
           return;
         }
@@ -22662,6 +22866,14 @@ window.PX_EARLY = (function () {
         hands.forEach(function (h) { Elevator.buzz(h); Elevator.buzz(h); });
         Hall.say('YOUR NECK WAS SNAPPED', 3);
       },
+      // (v316) the Hollow Maw that holds us opens its mouth: gone at once, nothing is left
+      eatMe: function (hd) {
+        if (Mon.mon || Possess.active() || Rag.state === 2) return;
+        headLocal(headL); MawArt.gone(rig.position.x + headL.x, rig.position.y + headL.y, rig.position.z + headL.z);
+        Rag.hits = Rag.max; Rag.hitT = 0.35; Rag.state = 2; Rag.t = DEAD_T; Rag.crushed = Rag.eaten = true;
+        hands.forEach(function (h) { Elevator.buzz(h); Elevator.buzz(h); });
+        Hall.say('THE HOLLOW MAW CONSUMED YOU', 3);
+      },
       // the thrown body that hit someone dies (it comes back at the spawn after 5 s like after a fifth punch)
       // (v253) erased by Darkness: dead at once, no knock-back, no thud
       erased: function () {
@@ -22686,7 +22898,7 @@ window.PX_EARLY = (function () {
           if (Rag.t <= 0) {
             let hr = 0;
             if (Rag.state === 2) { hr = Hall.onDeath(); if (!hr) { Backrooms.reset(); Poolrooms.reset(); Forest.reset(); Park.reset(); Station.reset(); Mines.reset(); restart(); } if (hr !== 1) { Rag.hits = 0; Rip.reset(); } }      // dead: back at the spawn, whole again (in a round: back in the fight, or out until the round ends)
-            Rag.crushed = false;
+            Rag.crushed = Rag.eaten = false;
             if (hr === 1) Rag.t = 1e6; else Rag.state = 0;
           }
         }
@@ -22694,7 +22906,7 @@ window.PX_EARLY = (function () {
         Rag.f += (tg - Rag.f) * Math.min(1, (tg ? 14 : 5) * dt);
         if (Math.abs(Rag.f - tg) < 0.002) Rag.f = tg;
       },
-      reset: function () { Rag.crushed = false; Rag.state = 0; Rag.t = 0; Rag.hits = 0; Rag.f = 0; Rag.hitT = 0; Rag.cool = 0; pun = null; pcool[0] = pcool[1] = 0; Rip.reset(); Carry.reset(); Gore.clear(); }
+      reset: function () { Rag.crushed = Rag.eaten = false; Rag.state = 0; Rag.t = 0; Rag.hits = 0; Rag.f = 0; Rag.hitT = 0; Rag.cool = 0; pun = null; pcool[0] = pcool[1] = 0; Rip.reset(); Carry.reset(); Gore.clear(); }
     };
     return api;
   })();
@@ -25907,13 +26119,12 @@ function makeVote(env) {
     bFwd.set(-Math.sin(bodyYaw), 0, -Math.cos(bodyYaw));
     bRight.set(Math.cos(bodyYaw), 0, -Math.sin(bodyYaw));
     const torsoH = Math.max(0.12, Math.min(0.22, bodyEye - 0.5));
-    bodyG.visible = true;
-    headG.visible = true;
+    bodyG.visible = headG.visible = !MawArt.on();                       // (as a shadow he has no body)
     headG.position.copy(headL); headG.position.y -= 0.04;   // head sits 4 cm lower, which halves the visible neck
     headG.scale.setScalar(1.25 * Mon.k);
     const sb = (Mon.mon && Monsters.isStalker()) ? Stalker.room(Mon.k, headL.y - groundOffset(), stkSkin) : null;   // a stalker's body has to fit between the head and the floor
     bodyG.scale.set(Mon.k, Mon.k * (sb ? sb.sy : 1), Mon.k);
-    if (Mon.mon) { if (Monsters.isStalker()) animateStalkerHead(stkHeadG, performance.now() / 1000, 7.3); else if (Monsters.isWendigo()) Wendigo.animate(wdgHeadG, performance.now() / 1000, 7.3); else if (Monsters.isShy()) ShyLook.animate(shyHeadG, performance.now() / 1000, 7.3, rageT > 0); else if (Monsters.isSpider()) { SpiderLook.animateHead(spdHeadG, performance.now() / 1000, 7.3); SpiderLook.animateBody(spdBodyG, performance.now() / 1000, 7.3); SpiderLook.reach(spdBodyG, Mon.k, headL.y - groundOffset()); } else if (Monsters.isMis()) { MisLook.animate(misHeadG, performance.now() / 1000, 7.3); MisLook.sway(misBodyG, performance.now() / 1000, 7.3); } else animateMonHead(monHeadG, performance.now() / 1000, 7.3); }
+    if (Mon.mon) { if (Monsters.isStalker()) animateStalkerHead(stkHeadG, performance.now() / 1000, 7.3); else if (Monsters.isWendigo()) Wendigo.animate(wdgHeadG, performance.now() / 1000, 7.3); else if (Monsters.isShy()) ShyLook.animate(shyHeadG, performance.now() / 1000, 7.3, rageT > 0); else if (Monsters.isSpider()) { SpiderLook.animateHead(spdHeadG, performance.now() / 1000, 7.3); SpiderLook.animateBody(spdBodyG, performance.now() / 1000, 7.3); SpiderLook.reach(spdBodyG, Mon.k, headL.y - groundOffset()); } else if (Monsters.isMis()) { MisLook.animate(misHeadG, performance.now() / 1000, 7.3); MisLook.sway(misBodyG, performance.now() / 1000, 7.3); } else if (Monsters.isMaw()) { MawLook.animate(mawHeadG, performance.now() / 1000, 7.3, MawArt.open()); MawLook.sway(mawBodyG, performance.now() / 1000, 7.3); } else animateMonHead(monHeadG, performance.now() / 1000, 7.3); }
     headG.quaternion.setFromRotationMatrix(camMat());
     bodyG.position.set(headL.x, headL.y - 0.12 - (sb ? sb.drop : 0), headL.z).addScaledVector(bFwd, -0.09);
     bodyG.rotation.order = 'YXZ';
@@ -26918,6 +27129,104 @@ function makeVote(env) {
       tick: function (dt) { if (t > 0) { t -= Math.min(dt, 0.1); if (t <= 0 || !SenFly.on()) land(); } else if (cool > 0) cool = Math.max(0, cool - dt); }
     };
   })();
+  /* ---- (v316) WHAT THE HOLLOW MAW CAN DO, all on Y.
+       DEVOUR (Y while a survivor hangs from a hand): the mouth opens and he is gone, at once.
+       SHADOW RUSH (a click): he sinks into his own shadow, which runs over the floor more than twice as fast, for five seconds. He cannot be seen and cannot touch anybody. A click, or the end, lets him out of the ground.
+       TELEPORT (hold Y, look, let go): he goes to where he looks, up to 16 m, never through anything solid, and comes out of the wall there, or out of the ground.
+     The others learn it from the pose: bit 30 he is the Maw, with it bit 15 the shadow and bit 27 the mouth; a survivor's own bits 29 and 27 together: he was devoured. ---- */
+  const MawArt = (function () {
+    const RUSH = 5, RCOOL = 16, TCOOL = 14, DCOOL = 10, HOLD = 0.35, FAR = 16, FAST = 2.3, EAT = 0.85, BITE = 0.32, V = THREE.Vector3, UP = new V(0, 1, 0);
+    let rush = 0, rc = 0, tc = 0, dc = 0, held = 0, was = false, spot = null, spotAt = 0, tp = false, eat = 0, bit = false, now = 0, calmT = 0, mark = null, tex = null, whisper = 0; const shades = new Map(), pops = [], d = new V(), o = new V(), q1 = new THREE.Quaternion();
+    function me() { return Mon.mon && Monsters.isMaw(); }
+    function ear(x, y, z, far) { const dx = x - rig.position.x - headL.x, dz = z - rig.position.z - headL.z, dy = y - rig.position.y - headL.y, l = Math.hypot(dx, dy, dz), v = Math.pow(Math.max(0, 1 - l / far), 1.6); const m = camMat().elements; return [v, l > 0.3 ? Math.max(-0.8, Math.min(0.8, (dx * m[0] + dz * m[2]) / l)) : 0]; }
+    function sound(kind, x, y, z, far, k) { try { const e = ear(x, y, z, far); if (e[0] > 0.02) Ambience.maw(kind, e[0] * (k || 1), e[1]); } catch (e) { /* audio is optional */ } }
+    /* ---- the shadow: a ragged black pool with a grin of teeth in it that looks the way it runs, and smoke ---- */
+    function pics() {
+      if (tex) return tex; const r = mkRand(77), T = makeTex(256, 256, function (x) {
+        x.save(); x.translate(128, 128); for (let l = 0; l < 4; l++) { x.fillStyle = 'rgba(4,2,7,' + [0.35, 0.5, 0.7, 0.95][l] + ')'; x.beginPath(); for (let i = 0; i <= 72; i++) { const a = i / 72 * 2 * Math.PI, k = ([112, 100, 88, 74][l]) * (0.72 + 0.28 * Math.abs(Math.sin(a * 6.5 + l)) * (0.6 + 0.4 * r()) + 0.08 * Math.sin(a * 3)); if (i) x.lineTo(Math.cos(a) * k, Math.sin(a) * k); else x.moveTo(k, 0); } x.fill(); }
+        x.strokeStyle = 'rgba(190,176,225,0.16)'; for (let i = 0; i < 60; i++) { const a = r() * 6.28, k = 20 + r() * 70; x.lineWidth = 0.6 + r() * 1.6; x.beginPath(); x.arc(0, 0, k, a, a + 0.15 + r() * 0.6); x.stroke(); } x.restore();
+      }), G = makeTex(256, 128, function (x) {
+        const n = 11; for (let s = 0; s < 2; s++) for (let i = 0; i < n; i++) { const u = (i + (s ? 0.5 : 0)) / (n - 1) * 2 - 1; if (Math.abs(u) > 1) continue; const cx = 128 + u * 104, cy = 40 + 34 * (1 - u * u) + (s ? 26 * (1 - u * u) + 6 : 0) - (s ? 0 : 8), h = (s ? -1 : 1) * (12 + 26 * (1 - u * u)) * (0.7 + 0.5 * r()), w = 7.5; const g = x.createLinearGradient(0, cy, 0, cy + h); g.addColorStop(0, 'rgba(150,140,180,0.5)'); g.addColorStop(1, '#ffffff'); x.fillStyle = g; x.beginPath(); x.moveTo(cx - w, cy); x.lineTo(cx + w, cy); x.lineTo(cx + (r() - 0.5) * 5, cy + h); x.fill(); }
+      }); tex = { pool: new THREE.MeshBasicMaterial({ map: T.tex, transparent: true, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), grin: new THREE.MeshBasicMaterial({ map: G.tex, transparent: true, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 }) }; return tex;
+    }
+    const N = 14;
+    function shade(key) {
+      let s = shades.get(key); if (s) return s; const g = new THREE.Group(), t = pics(), pl = new THREE.PlaneGeometry(1, 1); pl.rotateX(-Math.PI / 2); const a = new THREE.Mesh(pl, t.pool), b = new THREE.Mesh(pl, t.pool), m = new THREE.Mesh(pl, t.grin); a.scale.set(1.75, 1, 1.75); b.scale.set(1.35, 1, 1.35); m.scale.set(0.92, 1, 0.46); a.position.y = 0.012; b.position.y = 0.016; m.position.set(0, 0.02, -0.12); a.renderOrder = 3; b.renderOrder = 4; m.renderOrder = 5;
+      const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3)); const w = new THREE.Points(pg, MawLook.wisp()); w.frustumCulled = false; const f = new THREE.Group(); f.add(a, b, m); g.add(f, w); g.visible = false; scene.add(g); s = { g: g, f: f, a: a, b: b, m: m, w: w, k: 0, seen: -9, x: 0, y: 0, z: 0, yaw: 0 }; shades.set(key, s); return s;
+    }
+    // called every frame while somebody is a shadow: (x, y, z) is his head, yaw the way he looks
+    function cast(key, x, y, z, yaw, dt) {
+      const s = shade(key), f = Gore.floorBelow(x, y, z), fl = f === null ? y - 1.2 : f; if (s.seen < now - 0.3) { s.k = 0; s.x = x; s.z = z; s.yaw = yaw; } const mx = x - s.x, mz = z - s.z; if (Math.hypot(mx, mz) > 0.02) { let e = Math.atan2(-mx, -mz) - s.yaw; e = Math.atan2(Math.sin(e), Math.cos(e)); s.yaw += e * Math.min(1, 9 * dt); } s.seen = now; s.x = x; s.y = fl; s.z = z;
+    }
+    function drawShades(dt) { shades.forEach(function (s) { const on = s.seen > now - 0.25; if (!on && !s.g.visible) return; s.k += ((on ? 1 : 0) - s.k) * Math.min(1, 10 * dt); if (!on && s.k < 0.03) { s.g.visible = false; return; } s.g.visible = true; s.g.position.set(s.x, s.y, s.z); const k = Math.max(0.01, s.k); s.f.scale.set(k, 1, k); s.f.rotation.y = s.yaw; s.a.rotation.y = now * 1.1; s.b.rotation.y = -now * 1.7; const j = 1 + 0.06 * Math.sin(now * 13); s.m.scale.set(0.92 * j, 1, 0.46 * (0.75 + 0.35 * Math.abs(Math.sin(now * 5)))); const P = s.w.geometry.attributes.position; for (let i = 0; i < N; i++) { const v = (now * 0.9 + i * 0.137) % 1, a = i * 2.4 + now; P.setXYZ(i, Math.cos(a) * 0.55 * k, 0.04 + v * 0.42 * k, Math.sin(a) * 0.55 * k); } P.needsUpdate = true; }); }
+    /* ---- coming out: a crown of black blades, along n (up, or away from the wall) ---- */
+    function pop(x, y, z, nx, ny, nz, big) { let p = pops.find(function (q) { return q.t < 0; }); if (!p) { if (pops.length >= 6) p = pops.shift(); else { p = { m: MawLook.crown(), t: -1 }; p.m.visible = false; scene.add(p.m); } pops.push(p); } p.t = 0; p.k = big || 1; p.m.position.set(x, y, z); d.set(nx, ny, nz).normalize(); p.m.quaternion.setFromUnitVectors(UP, d); q1.setFromAxisAngle(UP, Math.random() * 6); p.m.quaternion.multiply(q1); }
+    function drawPops(dt) { for (let i = 0; i < pops.length; i++) { const p = pops[i]; if (p.t < 0) continue; p.t += dt; const u = p.t / 0.75; if (u >= 1) { p.t = -1; p.m.visible = false; continue; } const h = u < 0.22 ? Math.sin(u / 0.22 * Math.PI / 2) : Math.pow(1 - (u - 0.22) / 0.78, 1.5); p.m.visible = true; p.m.scale.set((0.7 + 0.5 * u) * p.k, Math.max(0.01, h) * p.k, (0.7 + 0.5 * u) * p.k); } }
+    // a wall within arm's reach of this place: [the way out of it, a point on it], or null
+    function wall(x, y, z, far) { let best = far, r = null; for (let i = 0; i < solids.length; i++) { const b = solids[i]; if (b.y0 > y - 0.2 || b.y1 < y + 0.25) continue; const qx = Math.max(b.x0, Math.min(b.x1, x)), qz = Math.max(b.z0, Math.min(b.z1, z)), dx = x - qx, dz = z - qz, l = Math.hypot(dx, dz); if (l < 1e-4 || l > best) continue; best = l; r = [dx / l, dz / l, qx, qz]; } return r; }
+    function out(x, y, z, far, viaWall) { const w = viaWall ? wall(x, y - 0.3, z, 0.95) : null, f = Gore.floorBelow(x, y, z), fl = f === null ? y - 1.2 : f; if (w) pop(w[2], y - 0.3, w[3], w[0], 0, w[1], 0.95); else pop(x, fl, z, 0, 1, 0, 1.1); sound('rise', x, y, z, far || 24); return w; }
+    /* ---- where would he come out? Along the look, to the first solid thing (or 16 m), then back until the body fits and there is a floor ---- */
+    function ray(ox, oy, oz, dx, dy, dz, far) {
+      let best = far, n = null; const test = function (b) { let t0 = 0, t1 = best, ax = 0, sg = 0; const O = [ox, oy, oz], D = [dx, dy, dz], A = [b.x0, b.y0, b.z0], B = [b.x1, b.y1, b.z1]; for (let k = 0; k < 3; k++) { if (Math.abs(D[k]) < 1e-7) { if (O[k] < A[k] || O[k] > B[k]) return; continue; } let p = (A[k] - O[k]) / D[k], q = (B[k] - O[k]) / D[k], s = -1; if (p > q) { const h = p; p = q; q = h; s = 1; } if (p > t0) { t0 = p; ax = k; sg = s; } if (q < t1) t1 = q; if (t0 > t1) return; } if (sg && t0 < best) { best = t0; n = [ax === 0 ? sg : 0, ax === 1 ? sg : 0, ax === 2 ? sg : 0]; } };
+      for (let i = 0; i < solids.length; i++) test(solids[i]); if (cano.on) { const c = cano.query(Math.min(ox, ox + dx * far), Math.min(oz, oz + dz * far), Math.max(ox, ox + dx * far), Math.max(oz, oz + dz * far)); for (let i = 0; i < c; i++) test(cano.near[i]); } return [best, n];
+    }
+    function clear(x, f, z) {
+      const S = [[0.36, 0.34], [0.8, 0.27], [1.12, 0.27]], hit = function (b) { for (let i = 0; i < 3; i++) { const y = f + S[i][0], r = S[i][1], qx = x - Math.max(b.x0, Math.min(b.x1, x)), qy = y - Math.max(b.y0, Math.min(b.y1, y)), qz = z - Math.max(b.z0, Math.min(b.z1, z)); if (qx * qx + qy * qy + qz * qz < r * r) return true; } return false; };
+      for (let i = 0; i < solids.length; i++) if (hit(solids[i])) return false; const n = cano.on ? cano.query(x - 0.4, z - 0.4, x + 0.4, z + 0.4) : 0; for (let i = 0; i < n; i++) if (hit(cano.near[i])) return false; return !(Bots.over && Bots.over(x, z, 0.3));
+    }
+    function find() {
+      const m = camMat().elements; d.set(-m[8], -m[9], -m[10]).normalize(); const ox = rig.position.x + headL.x, oy = rig.position.y + headL.y, oz = rig.position.z + headL.z, dx = d.x, dy = d.y, dz = d.z, h = ray(ox, oy, oz, dx, dy, dz, FAR), n = h[1]; let L = h[0];
+      for (let i = 0; i < 26 && L > 1.2; i++, L -= 0.3) { let x = ox + dx * L, y = oy + dy * L, z = oz + dz * L; if (i === 0 && n) { x += n[0] * 0.42; z += n[2] * 0.42; y += n[1] > 0 ? 0.3 : -0.1; } const f = Gore.floorBelow(x, y, z); if (f === null || f > y + 0.36 || oy - f > 14 || !clear(x, f, z)) continue; if (Math.hypot(x - ox, z - oz) < 1.2) return null; return { x: x, y: f, z: z, wall: !!(n && !n[1] && i < 3) }; } return null;
+    }
+    function marker(s) {
+      if (!mark) { const t = pics(), pl = new THREE.PlaneGeometry(1, 1); pl.rotateX(-Math.PI / 2); const g = new THREE.Group(), p = new THREE.Mesh(pl, t.pool), ring = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.56, 40), new THREE.MeshBasicMaterial({ color: 0xe8e0ff, transparent: true, opacity: 0.9, depthWrite: false, fog: false, side: THREE.DoubleSide })), c = MawLook.crown(); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; p.position.y = 0.02; p.scale.set(1.5, 1, 1.5); c.scale.set(0.8, 0.3, 0.8); g.add(p, ring, c); g.visible = false; scene.add(g); mark = { g: g, p: p, c: c, ring: ring }; }
+      mark.g.visible = !!s; if (s) { mark.g.position.set(s.x, s.y, s.z); mark.p.rotation.y = now * 1.4; mark.c.rotation.y = -now * 0.7; mark.c.scale.y = 0.3 + 0.08 * Math.sin(now * 7); mark.ring.scale.setScalar(1 + 0.05 * Math.sin(now * 7)); }
+    }
+    function go(s, hand) {
+      const hx = rig.position.x + headL.x, hy = rig.position.y + headL.y, hz = rig.position.z + headL.z; if (Grab.holding()) Grab.releaseHeld(); const f0 = Gore.floorBelow(hx, hy, hz); pop(hx, f0 === null ? hy - 1.2 : f0, hz, 0, 1, 0, 0.8);
+      rig.position.x += s.x - hx; rig.position.z += s.z - hz; rig.position.y = s.y - groundOffset() + 0.01; vel.set(0, 0, 0); hands.forEach(function (h) { h.has = false; setTouch(h, false); }); tp = true; tc = TCOOL; calmT = 0.4; out(s.x, s.y + 1, s.z, 24, s.wall); Elevator.buzz(hand);
+    }
+    function sink(hand) { rush = RUSH; if (Grab.holding()) Grab.releaseHeld(); const x = rig.position.x + headL.x, y = rig.position.y + headL.y, z = rig.position.z + headL.z, f = Gore.floorBelow(x, y, z); pop(x, f === null ? y - 1.2 : f, z, 0, 1, 0, 0.7); sound('sink', x, y, z, 20); Elevator.buzz(hand); }
+    function rise(hand) { if (rush <= 0) return; rush = 0; rc = RCOOL; calmT = 0.35; out(rig.position.x + headL.x, rig.position.y + headL.y, rig.position.z + headL.z, 26, false); if (hand) Elevator.buzz(hand); }
+    function reset() { rush = 0; held = 0; eat = 0; spot = null; bit = false; if (mark) mark.g.visible = false; }
+    // somebody was devoured: black smoke and blades where he hung, no pieces
+    function gone(x, y, z) { pop(x, y - 0.5, z, 0, 1, 0, 0.55); sound('eat', x, y, z, 26); }
+    return {
+      RUSH: RUSH, RCOOL: RCOOL, TCOOL: TCOOL, DCOOL: DCOOL, FAR: FAR, find: find, gone: gone, reset: function () { reset(); rc = tc = dc = 0; },
+      on: function () { return rush > 0 && me(); }, speed: function () { return rush > 0 ? FAST : 1; }, calm: function () { return me() && (rush > 0 || calmT > 0 || eat > 0); }, open: function () { return eat > 0 ? 1 : 0; }, shades: shades, pops: pops, state: function () { return { rush: rush, rc: rc, tc: tc, dc: dc, eat: eat, spot: spot }; },
+      code: function () { return me() ? (rush > 0 ? 32768 : 0) | (eat > 0 ? 134217728 : 0) : 0; }, takeFlag: function () { const f = tp; tp = false; return f; },
+      hud: function () { if (eat > 0) return ['DEVOUR', 1]; if (Grab.holding() && dc <= 0) return ['Y: DEVOUR', 1]; if (rush > 0) return ['SHADOW ' + Math.ceil(rush) + 's  -  Y: COME OUT', rush / RUSH]; if (held > HOLD) return [spot ? 'LET GO OF Y TO COME OUT THERE' : 'NO ROOM THERE', 1]; return [(rc > 0 ? 'SHADOW ' + Math.ceil(rc) + 's' : 'CLICK Y: SHADOW RUSH') + '  -  ' + (tc > 0 ? 'TELEPORT ' + Math.ceil(tc) + 's' : 'HOLD Y: TELEPORT'), rc > 0 ? 1 - rc / RCOOL : 1]; },
+      tick: function (dt, y, hand) {
+        rc = Math.max(0, rc - dt); tc = Math.max(0, tc - dt); dc = Math.max(0, dc - dt); calmT = Math.max(0, calmT - dt);
+        if (!me() || Hold.active || Rag.state) { if (rush > 0 || held || eat > 0 || spot) reset(); was = y; return; }
+        if (rush > 0) { rush -= dt; if (rush <= 0) { rush = 0.001; rise(hand); } }
+        if (eat > 0) { eat -= dt; if (!bit && eat < EAT - BITE) { bit = true; const h = Grab.holding(); if (h) { hands.forEach(function (x) { Elevator.buzz(x); }); if (h.kind === 'b' && h.bot) { const b = h.bot; Grab.take(); Bots.eat(b); } try { MonVoice.trigger(3); } catch (e) { /* the voice line is optional */ } } } if (eat <= 0) { eat = 0; if (Grab.holding()) Grab.releaseHeld(); } }
+        if (y && !was) {
+          if (Grab.holding()) { held = -1; if (dc <= 0 && eat <= 0) { eat = EAT; bit = false; dc = DCOOL; sound('maw', rig.position.x + headL.x, rig.position.y + headL.y, rig.position.z + headL.z, 20); Elevator.buzz(hand); } else if (eat <= 0) Hall.say('STILL SWALLOWING: ' + Math.ceil(dc) + ' s', 1.6); }
+          else if (rush > 0) { held = -1; rise(hand); } else held = 0.0001;
+        } else if (y && held > 0) {
+          held += dt; if (held > HOLD) { if (tc > 0) { if (held - dt <= HOLD) Hall.say('TELEPORT IN ' + Math.ceil(tc) + ' s', 1.6); } else if (now - spotAt > 0.05) { spotAt = now; spot = find(); } }
+        } else if (!y && was) {
+          if (held > HOLD) { if (tc <= 0) { spot = find(); if (spot) go(spot, hand); else Hall.say('NO ROOM THERE', 1.4); } }
+          else if (held > 0) { if (rc <= 0) sink(hand); else Hall.say('SHADOW RUSH IN ' + Math.ceil(rc) + ' s', 1.6); } held = 0; spot = null;
+        }
+        if (!y) held = 0; was = y;
+      },
+      // another player's Maw, every frame, before it is known whether his body is drawn. True: he is a shadow, do not draw him
+      remote: function (av, s, t) {
+        const f = s[29] | 0, m = (f & 1073741824) !== 0 && (f & 32) !== 0 && !(f & 8), u = av.mwS || (m ? av.mwS = { r: false, x: s[0], z: s[2], t: t, up: -9, w: null } : null); if (!u) return false; if (!m) { if (u.up > 0) av.g.position.set(0, 0, 0); av.mwS = null; return false; }
+        const dt = Math.min(0.1, Math.max(0, t - u.t)), hop = Math.hypot(s[0] - u.x, s[2] - u.z) > 2.2, r = (f & 32768) !== 0; u.t = t;
+        if (r !== u.r) { if (r) { const fl = Gore.floorBelow(s[0], s[1], s[2]); pop(s[0], fl === null ? s[1] - 1.2 : fl, s[2], 0, 1, 0, 0.7); sound('sink', s[0], s[1], s[2], 20); } else { u.w = out(s[0], s[1], s[2], 26, false); u.up = t; } u.r = r; }
+        else if (hop && !r) { const fl = Gore.floorBelow(u.x, s[1], u.z); if (fl !== null) pop(u.x, fl, u.z, 0, 1, 0, 0.8); u.w = out(s[0], s[1], s[2], 26, true); u.up = t; }
+        u.x = s[0]; u.z = s[2]; if (r) { cast(av, s[0], s[1], s[2], s[21], dt); if (now > (u.wh || 0)) { u.wh = now + 0.55; sound('slide', s[0], s[1], s[2], 9, 0.8); } }
+        const e = Math.min(1, (t - u.up) / 0.4); if (u.up > 0) { const k = Math.pow(1 - e, 2) * 1.5; if (u.w) av.g.position.set(-u.w[0] * k, 0, -u.w[1] * k); else av.g.position.set(0, -k, 0); if (e >= 1) { u.up = -9; av.g.position.set(0, 0, 0); } } return r;
+      },
+      warmList: function () { shade('warm'); marker({ x: 0, y: -50, z: 0 }); marker(null); pop(0, -50, 0, 0, 1, 0, 1); const l = [shades.get('warm').g, mark.g, pops[0].m]; pops[0].t = -1; return l; },
+      update: function (dt) {
+        now = performance.now() / 1000; if (rush > 0 && me()) cast('me', rig.position.x + headL.x, rig.position.y + headL.y, rig.position.z + headL.z, bodyYaw, dt); if (shades.size) { drawShades(dt); shades.forEach(function (s, k) { if (k !== 'me' && s.seen < now - 20) { scene.remove(s.g); s.w.geometry.dispose(); shades.delete(k); } }); } if (pops.length) drawPops(dt); if (mark || spot) marker(me() ? spot : null);
+      }
+    };
+  })();
   /* ---- (v312) THE MISPLACED'S ABILITY: ENVIRONMENTAL MIMICRY. Hold Y to go through the things it can be (the thing stands there as a ghost: green where it fits, red where it does not), let go to become it; a quick click
      takes the last one again. While it is a thing it is locked: place, turn and size stand still, there is no gravity, nothing can push it, and it cannot touch anybody. Y, or somebody who comes too near or lays a paw on it,
      brings it out. The others see the very same shape as the real ones on the map, solid, with small faults for whoever looks closely. ---- */
@@ -27322,6 +27631,7 @@ function makeVote(env) {
     CrsFly.tick(dt);
     CrsFx.tick(dt);
     Mimic.tick(dt, yDown, yHand);
+    MawArt.tick(dt, yDown, yHand);
     Camo.tick(dt, yDown, yHand);
     SenDark.tick(dt, yDown, yHand);
     SenSlots.tick(dt);                                                                 // (v251) the trigger of each hand cycles its slot while he is Darkness
@@ -27342,7 +27652,7 @@ function makeVote(env) {
     const psx = Possess.active();                                                                  // a wendigo wearing a body: the button bursts out of it
     if (yDown && !rageHeld && psx) Possess.burst(yHand);
     else if (yDown && !rageHeld && Mon.mon && isWdg() && !Hold.active && !Rag.state && Possess.canStart()) Possess.start(yHand);       // holding a fox: the button becomes it
-    else if (yDown && !rageHeld && Mon.mon && !stk && !Monsters.isSpider() && !Monsters.isSen() && !Monsters.isCrusher() && !Monsters.isMis() && !Hold.active && !Rag.state && rageT <= 0 && rageCool <= 0 && (!isShy() || (!ShyWind.active() && ShySeen.ok()))) { if (isShy()) ShyWind.start(); else { rageT = rageDur(); Ambience.shriek(1); } Elevator.buzz(yHand); if (isWdg()) { Hunter.start(); MonVoice.trigger(1); } }
+    else if (yDown && !rageHeld && Mon.mon && !stk && !Monsters.isSpider() && !Monsters.isSen() && !Monsters.isCrusher() && !Monsters.isMis() && !Monsters.isMaw() && !Hold.active && !Rag.state && rageT <= 0 && rageCool <= 0 && (!isShy() || (!ShyWind.active() && ShySeen.ok()))) { if (isShy()) ShyWind.start(); else { rageT = rageDur(); Ambience.shriek(1); } Elevator.buzz(yHand); if (isWdg()) { Hunter.start(); MonVoice.trigger(1); } }
     else if (yDown && !rageHeld && isShy() && !Hold.active && !Rag.state && rageT <= 0 && rageCool <= 0) { Elevator.buzz(yHand); Hall.say('NOBODY IS LOOKING AT YOUR FACE', 1.6); }                  // (nobody is looking at its face: nothing happens, and now it says so)
     if (yDown && !rageHeld && !psx && Mon.mon && Monsters.isCrusher() && !Hold.active && !Rag.state) CrsFly.press(yHand);
     if (yDown && !rageHeld && stk) { if (!StalkMark.use(yHand)) Phantom.use(yHand); }
@@ -27965,6 +28275,7 @@ function makeVote(env) {
         else if (Monsters.isSen()) { const sd = SenDark.hud(); ab = sd[0] + (SenFly.on() ? '  -  FLYING' : ''); frac = sd[1]; }
         else if (Monsters.isCrusher()) { const fl = CrsFly.left(), fc = CrsFly.cool(); if (fl > 0) { ab = 'FLYING ' + Math.ceil(fl) + 's'; frac = fl / CrsFly.DUR; } else if (fc > 0) { ab = 'WINGS RESTING ' + Math.ceil(fc) + 's'; frac = 1 - fc / CrsFly.COOL; } else { ab = 'BLOOD FLIGHT READY'; frac = 1; } }
         else if (Monsters.isMis()) { const mh = Mimic.hud(); ab = mh[0]; frac = mh[1]; }
+        else if (Monsters.isMaw()) { const mh = MawArt.hud(); ab = mh[0]; frac = mh[1]; }
         else if (Monsters.isStalker()) { const pc = Phantom.cool(); if (pc <= 0 && StalkMark.marked()) { ab = 'DASH TO MARKED READY'; frac = 1; } else if (pc > 0) { ab = 'PHANTOM TELEPORT ' + Math.ceil(pc) + 's'; frac = 1 - pc / Phantom.COOL; } else { ab = 'PHANTOM TELEPORT READY'; frac = 1; } }
         else if (Monsters.isSpider()) { const nc = NeckTilt.cool(); if (nc > 0) { ab = 'NECK SNAP RECHARGING ' + Math.ceil(nc) + 's'; frac = 1 - nc / NeckTilt.COOL; } else { ab = 'NECK SNAP READY'; frac = 1; } }
         else if (ShyWind.active()) { ab = 'SCREAMING ' + ShyWind.left().toFixed(1) + 's'; frac = ShyWind.prog(); }
@@ -28075,7 +28386,7 @@ function makeVote(env) {
         hud.hidden = false;
         floorY = 0; calib = 30;
         Backrooms.reset(); Poolrooms.reset(); Forest.reset(); Park.reset(); Station.reset(); Mines.reset(); Headlight.reset();
-        Mon.mon = false; Mon.k = 1; Mon.target = 1; formHeld = false; rageT = 0; rageCool = 0; Phantom.reset(); NeckTilt.reset(); Possess.end(); Possess.reset(); applyLocalForm();
+        Mon.mon = false; Mon.k = 1; Mon.target = 1; formHeld = false; rageT = 0; rageCool = 0; Phantom.reset(); MawArt.reset(); NeckTilt.reset(); Possess.end(); Possess.reset(); applyLocalForm();
         hands[0].side = 'left'; hands[1].side = 'right';
         applyBodyColor(CONFIG.bodyColor);
         yaw = 0; pitch = 0; vy = 0; wv.set(0, 0, 0); ext.set(0, 0, 0); gArm = false; grounded = false; phase = 0; stepIdx = -1; moveAmt = 0; groundY = rig.position.y;
@@ -28788,7 +29099,7 @@ function makeVote(env) {
     calib = 0;
     Backrooms.reset(); Poolrooms.reset(); Forest.reset(); Park.reset(); Station.reset(); Mines.reset(); Headlight.reset();
     Grab.reset();
-    Mon.mon = false; Mon.k = 1; Mon.target = 1; formHeld = false; rageT = 0; rageCool = 0; Phantom.reset(); NeckTilt.reset(); Possess.end(); Possess.reset(); applyLocalForm();
+    Mon.mon = false; Mon.k = 1; Mon.target = 1; formHeld = false; rageT = 0; rageCool = 0; Phantom.reset(); MawArt.reset(); NeckTilt.reset(); Possess.end(); Possess.reset(); applyLocalForm();
     Turn.start();
     applyBodyColor(CONFIG.bodyColor);
     restart();
@@ -30276,13 +30587,13 @@ function makeVote(env) {
     warmG = Gore.warmGib(); drawAll([warmG]);
     Gore.gib({ x: 0, y: 0.6, z: -1 }, { x: 0, y: 0, z: -1 }, '#d9672a', 'fox'); drawAll([Gore.root]); Gore.clear();        // (and the blood: splats, chunks and drops have shaders of their own)
     drawAll(CrsFx.warmList());
-    drawAll([StaffRoom.warm()]);
+    drawAll([StaffRoom.warm()]); drawAll(MawArt.warmList());
     Park.warm(); Forest.warm(); Station.warm(); Object.keys(STEP_MIX).forEach(stepBank1);
     FAC_KIDS.forEach(function (g) { Weld.now(g, 40); }); Weld.now(Park.root, 60); Weld.now(Forest.root, 64); Weld.now(Mines.root, 40);          // (what stands still is drawn as a few big shapes)
     scene.fog = fog0; rt.dispose();
   } catch (e) { console.error('warm', e); }
   // test hook: only with ?debug in the address, on the computer the game is tested on
-  try { if (DEBUG) window.__protex = { CrushLook: CrushLook, Gear: Gear, Cosmetics: Cosmetics, Camo: Camo, chamHeadG: chamHeadG, get WARM() { return WARM; }, Fuse: Fuse, get Fit() { return Fit; }, lightState: lightState, Station: Station, Props: Props, MisLook: MisLook, Mimic: Mimic, AiMon: AiMon, Weld: Weld, FAC_KIDS: FAC_KIDS, Details: Details, CoffeeUp: CoffeeUp, curSpeed: curSpeed, StaffRoom: StaffRoom, STAFFDOOR: STAFFDOOR, CrsFly: CrsFly, CrsFx: CrsFx, FoxLook: FoxLook, Pets: Pets, updateArm: updateArm, bodyG: bodyG, bRight: bRight, bFwd: bFwd, Mon: Mon, solids: solids, MP: MP, Prefs: Prefs, Carry: Carry, Ambience: Ambience, wake: wake, Surf: Surf, Facility: Facility, Mines: Mines, stepVR: stepVR, vel: vel, Wrist: typeof Wrist !== 'undefined' ? Wrist : null, Perm: Perm, setAb: function (a, b) { abilityT = a; abilityCool = b; }, Survivors: Survivors, Monsters: Monsters, SenLook: SenLook, SenDark: SenDark, SenFly: SenFly, SenSlots: SenSlots, SenErase: SenErase, SenSight: SenSight, DarkSound: DarkSound, VoiceLine: VoiceLine, Stalker: Stalker, Phantom: Phantom, MedkitBling: MedkitBling, StillPing: StillPing, Hunter: Hunter, Cosmetics: Cosmetics, CaneBling: CaneBling, Hall: Hall, HatBling: HatBling, Quests: Quests, Possess: Possess, Escape: Escape, Hold: Hold, AiMon: AiMon, hands: hands, stats: function () { return { flash: shyFlash, glow: abilityGlow, spd: spdM(), thr: thrM(), pun: punM(), arm: armM(), reach: reach, rageT: rageT, rageCool: rageCool, dur: rageDur(), speed: curSpeed(), grav: gravM(), rm: rageM(), cool: rageCoolT() }; }, ShySeen: ShySeen, ShyWind: ShyWind, Ambience: Ambience, ShyLook: ShyLook, shyHeadG: shyHeadG, shyBodyG: shyBodyG, SpiderLook: SpiderLook, NeckTilt: NeckTilt, spdHeadG: spdHeadG, spdBodyG: spdBodyG, applyLocalForm: applyLocalForm, abilityTick: abilityTick, Hunter: Hunter, Wendigo: Wendigo, wdgHeadG: wdgHeadG, wdgBodyG: wdgBodyG, LOBBYSIDE: LOBBYSIDE, SHOPSIDE: SHOPSIDE, Shadows: Shadows, SHU: SHU, HALLV: HALLV, HALLDOOR: HALLDOOR, makeVote: makeVote, Limp: Limp, Rage: { t: function () { return rageT; }, cool: function () { return rageCool; }, m: rageM, set: function (a, b) { rageT = a; rageCool = b; } }, renderer: renderer, FoxLook: FoxLook, MP: MP, hands: hands, rig: rig, bodyG: bodyG, camera: camera, scene: scene, THREE: THREE, headL: headL, Desk: Desk, DeskMode: DeskMode, Mon: Mon, Elevator: Elevator, ElevatorB: ElevatorB, Backrooms: Backrooms, overlay: abilityOverlay, Grab: Grab, Bots: Bots, Hold: Hold, Rag: Rag, Punch: Punch, Prefs: Prefs, Grade: Grade, fog: fog, Ambience: Ambience, Steps: Steps, Gore: Gore, Rip: Rip, Carry: Carry, Headlight: Headlight, Lamp: Lamp, synth: { thud: synthThud, thump: synthThump, shriek: synthShriek, gore: synthGore, scream: synthScream, glass: synthGlass }, VRMenu: VRMenu, Admin: Admin, FishBowl: FishBowl, ModTitle: ModTitle, OwnerTitle: OwnerTitle, MonVoice: MonVoice, pushOut: pushOut, Forest: Forest, headG: headG, Settings: Settings, LIFT: LIFT, BR_Y: BR_Y, BR_OX: BR_OX, Poolrooms: Poolrooms, goBR: function () { const E = Elevator; E.at = 'br'; E.dest = 'br'; E.state = 'idle'; E.ox = BR_OX; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'br' ? 1 : 0; rig.position.set(LIFT.back + 1.4 + BR_OX, 0, LIFT.z); vel.set(0, 0, 0); Backrooms.enter(); }, leaveBR: function () { const E = Elevator; Backrooms.leave(); E.at = 'lobby'; E.dest = 'lobby'; E.state = 'idle'; E.ox = 0; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'lobby' ? 1 : 0; rig.position.set(LIFT.back + 1.4, 0, LIFT.z); vel.set(0, 0, 0); }, solids: solids, ab: function () { return [abilityT, abilityCool]; } }; } catch (e) { /* ignore */ }
+  try { if (DEBUG) window.__protex = { CrushLook: CrushLook, Gear: Gear, Cosmetics: Cosmetics, Camo: Camo, chamHeadG: chamHeadG, get WARM() { return WARM; }, Fuse: Fuse, get Fit() { return Fit; }, lightState: lightState, Station: Station, Props: Props, MisLook: MisLook, MawLook: MawLook, MawArt: MawArt, Mimic: Mimic, AiMon: AiMon, Weld: Weld, FAC_KIDS: FAC_KIDS, Details: Details, CoffeeUp: CoffeeUp, curSpeed: curSpeed, StaffRoom: StaffRoom, STAFFDOOR: STAFFDOOR, CrsFly: CrsFly, CrsFx: CrsFx, FoxLook: FoxLook, Pets: Pets, updateArm: updateArm, bodyG: bodyG, bRight: bRight, bFwd: bFwd, Mon: Mon, solids: solids, MP: MP, Prefs: Prefs, Carry: Carry, Ambience: Ambience, wake: wake, Surf: Surf, Facility: Facility, Mines: Mines, stepVR: stepVR, vel: vel, Wrist: typeof Wrist !== 'undefined' ? Wrist : null, Perm: Perm, setAb: function (a, b) { abilityT = a; abilityCool = b; }, Survivors: Survivors, Monsters: Monsters, SenLook: SenLook, SenDark: SenDark, SenFly: SenFly, SenSlots: SenSlots, SenErase: SenErase, SenSight: SenSight, DarkSound: DarkSound, VoiceLine: VoiceLine, Stalker: Stalker, Phantom: Phantom, MedkitBling: MedkitBling, StillPing: StillPing, Hunter: Hunter, Cosmetics: Cosmetics, CaneBling: CaneBling, Hall: Hall, HatBling: HatBling, Quests: Quests, Possess: Possess, Escape: Escape, Hold: Hold, AiMon: AiMon, hands: hands, stats: function () { return { flash: shyFlash, glow: abilityGlow, spd: spdM(), thr: thrM(), pun: punM(), arm: armM(), reach: reach, rageT: rageT, rageCool: rageCool, dur: rageDur(), speed: curSpeed(), grav: gravM(), rm: rageM(), cool: rageCoolT() }; }, ShySeen: ShySeen, ShyWind: ShyWind, Ambience: Ambience, ShyLook: ShyLook, shyHeadG: shyHeadG, shyBodyG: shyBodyG, SpiderLook: SpiderLook, NeckTilt: NeckTilt, spdHeadG: spdHeadG, spdBodyG: spdBodyG, applyLocalForm: applyLocalForm, abilityTick: abilityTick, Hunter: Hunter, Wendigo: Wendigo, wdgHeadG: wdgHeadG, wdgBodyG: wdgBodyG, LOBBYSIDE: LOBBYSIDE, SHOPSIDE: SHOPSIDE, Shadows: Shadows, SHU: SHU, HALLV: HALLV, HALLDOOR: HALLDOOR, makeVote: makeVote, Limp: Limp, Rage: { t: function () { return rageT; }, cool: function () { return rageCool; }, m: rageM, set: function (a, b) { rageT = a; rageCool = b; } }, renderer: renderer, FoxLook: FoxLook, MP: MP, hands: hands, rig: rig, bodyG: bodyG, camera: camera, scene: scene, THREE: THREE, headL: headL, Desk: Desk, DeskMode: DeskMode, Mon: Mon, Elevator: Elevator, ElevatorB: ElevatorB, Backrooms: Backrooms, overlay: abilityOverlay, Grab: Grab, Bots: Bots, Hold: Hold, Rag: Rag, Punch: Punch, Prefs: Prefs, Grade: Grade, fog: fog, Ambience: Ambience, Steps: Steps, Gore: Gore, Rip: Rip, Carry: Carry, Headlight: Headlight, Lamp: Lamp, synth: { thud: synthThud, thump: synthThump, shriek: synthShriek, gore: synthGore, scream: synthScream, glass: synthGlass }, VRMenu: VRMenu, Admin: Admin, FishBowl: FishBowl, ModTitle: ModTitle, OwnerTitle: OwnerTitle, MonVoice: MonVoice, pushOut: pushOut, Forest: Forest, headG: headG, Settings: Settings, LIFT: LIFT, BR_Y: BR_Y, BR_OX: BR_OX, Poolrooms: Poolrooms, goBR: function () { const E = Elevator; E.at = 'br'; E.dest = 'br'; E.state = 'idle'; E.ox = BR_OX; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'br' ? 1 : 0; rig.position.set(LIFT.back + 1.4 + BR_OX, 0, LIFT.z); vel.set(0, 0, 0); Backrooms.enter(); }, leaveBR: function () { const E = Elevator; Backrooms.leave(); E.at = 'lobby'; E.dest = 'lobby'; E.state = 'idle'; E.ox = 0; E.cabY = 0; E.carrying = false; for (const n in E.levels) E.levels[n].p = n === 'lobby' ? 1 : 0; rig.position.set(LIFT.back + 1.4, 0, LIFT.z); vel.set(0, 0, 0); }, solids: solids, ab: function () { return [abilityT, abilityCool]; } }; } catch (e) { /* ignore */ }
   // EVERY PART OF THE GAME RUNS ON ITS OWN: when one of them fails, it is reported (three times at most) and the rest of the frame goes on, so that a small fault can never freeze the picture in a headset
   let fT = 0, fDt = 0, fPres = false, fPlay = false;
   const stepFails = {};
@@ -30304,7 +30615,7 @@ function makeVote(env) {
     ['medkit', function () { MedkitBling.update(fDt); }], ['heal', function () { Heal.update(fDt); }]
   ];
   const MENU_STEPS = [['staff room', function () { StaffRoom.update(fDt, fT, false); }]];
-  const LAST_STEPS = [['online', function () { MP.update(fT, fDt, fPlay); }], ['the ball on the mace', function () { CrushLook.swing(fDt); }], ['staff paws', function () { StaffRoom.after(fDt); }], ['the misplaced', function () { Mimic.update(fT, fDt); }], ['pets', function () { Pets.update(fT, fDt, fPlay); }]];
+  const LAST_STEPS = [['online', function () { MP.update(fT, fDt, fPlay); }], ['the ball on the mace', function () { CrushLook.swing(fDt); }], ['staff paws', function () { StaffRoom.after(fDt); }], ['the misplaced', function () { Mimic.update(fT, fDt); }], ['the hollow maw', function () { MawArt.update(fDt); }], ['pets', function () { Pets.update(fT, fDt, fPlay); }]];
   /* ---- (v313) the picture's size follows the headset: when the frames come too slowly for a second, the picture is made 10% smaller (the headset stretches it), down to 70%; when that does not help, it is not the picture's fault and it goes back;
      and when there is time to spare it grows again, step by step. ---- */
   const Fit = (function () {

@@ -768,7 +768,7 @@ function voteNew(room) {
 /* KILL THE NPCS: the server owns the NPCs. It names one player in the round whose game walks them (the maps' walls live in the game, so that is where they can be moved),
    keeps their latest state, hands it to everybody else, decides who may do what to them, and ends the round itself when the last one is dead. If that player leaves or
    dies, the next one takes over from the state the server holds. */
-const NPC_MAX = 16, NPC_ACTS = { hit: 1, carry: 1, drop: 1, fling: 1, rip: 1, spear: 1, snap: 1, crush: 1 };
+const NPC_MAX = 16, NPC_ACTS = { hit: 1, carry: 1, drop: 1, fling: 1, rip: 1, spear: 1, snap: 1, crush: 1, eat: 1 };
 function pickOwner(room, r) {
   const ok = function (id) { const q = room.players.get(id); return !!(q && q.conn && !(r.out && r.out[id])); };
   if (r.own && r.ids.indexOf(r.own) >= 0 && ok(r.own)) return r.own;
@@ -826,8 +826,8 @@ setInterval(function () { rooms.forEach(voteStep); }, 250);
 /* ------------------------------------------------------------------ state validation */
 function num(v, lim) { return typeof v === 'number' && isFinite(v) && Math.abs(v) <= lim; }
 // the pose flags in slot 29 are a bit field and the game keeps adding bits (bit 26 is the snapper, bit 27 is Sen's Darkness, v239). A pose with a flag above this limit is thrown away whole, so the player freezes on everybody else's screen:
-// v239 shipped with the limit at 2^27 - 1 and Darkness (2^27) made the server drop every update. Keep this high; the client reads the flags with `| 0`, so 30 bits is the most that is safe to use.
-const FLAG_MAX = 1073741823;
+// v239 shipped with the limit at 2^27 - 1 and Darkness (2^27) made the server drop every update. Keep this high; the client reads the flags with `| 0`, so 31 bits is the most that is safe to use.
+const FLAG_MAX = 2147483647;                                          // (v316: bit 30 is the Hollow Maw; the client reads the flags with `| 0`, which is right up to here)
 const STATE_LEN = 33;
 // (v256) Darkness voice lines, rolled here so the whole room hears the same one: an erase kill plays line 1 with a 1 in 4 chance and line 2 with a 1 in 3 chance (never both); turning into Darkness plays line 3 with a 1 in 3 chance
 const VOICE1_MS = 4200;                                                // line 1 ("Aren't you tired of fighting?") is 4.13 s long
@@ -861,7 +861,7 @@ function validState(a, prev, dt) {
   for (const h of [7, 14]) {                                   // hands stay within arm's reach of the head
     const dx = s[h] - s[0], dy = s[h + 1] - s[1], dz = s[h + 2] - s[2];
     const d = Math.hypot(dx, dy, dz);
-    const far = (s[29] & 335544320) === 335544320 ? MAX_REACH * 1.6 : MAX_REACH;       // (v313: the Misplaced's arms are 45% longer)
+    const far = (s[29] & 335544320) === 335544320 ? MAX_REACH * 1.6 : (s[29] & 1073741824) ? MAX_REACH * 1.15 : MAX_REACH;       // (v313: the Misplaced's arms are 45% longer)
     if (d > far) { const k = far / d; s[h] = s[0] + dx * k; s[h + 1] = s[1] + dy * k; s[h + 2] = s[2] + dz * k; }
   }
   return s;
