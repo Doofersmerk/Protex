@@ -1958,3 +1958,6 @@ A sharper floor (slabs with bevels and anchor bolts, cracks, stains, drag marks,
 
 ## v304
 - Textr's void pickaxe gift now goes straight into the chest instead of waiting on the wall.
+
+## v305
+- Fixed the Textr gift: it gave the Ruby pickaxe by mistake. It is the Void pickaxe now, and the mistaken Ruby in the chest is turned into it.

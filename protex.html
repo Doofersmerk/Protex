@@ -20360,15 +20360,16 @@ window.PX_EARLY = (function () {
             save.gifts.push(g.id); if (save.gifts.length > 20) save.gifts.shift(); if (!save.god) godUnlock(); else godRepair(); hudDirty = true; persist(); giftNote = 'GOD PICKAXE GIFT: IT IS IN YOUR CHEST'; if (inside) { popup(rig.position.x, 1.9, rig.position.z - 0.8, giftNote, '#7dff9a', true); giftNote = ''; sound(0.6); }
             return true;
           }
-          if (g && typeof g.id === 'string' && g.id.length <= 39 && g.pick === 2 && g.inv === true && save.gifts.indexOf(g.id) < 0) {          // v304: a gift pickaxe that goes straight into the chest (not marked as given while the chest is full, so it comes later)
-            if (save.chest.it.length >= CHEST_MAX) return false;
-            save.gifts.push(g.id); if (save.gifts.length > 20) save.gifts.shift(); save.chest.it.push({ k: 'p', t: 2 }); cst.ver++; hudDirty = true; persist(); giftNote = 'VOID PICKAXE GIFT: IT IS IN YOUR CHEST'; if (inside) { popup(rig.position.x, 1.9, rig.position.z - 0.8, giftNote, '#ffd86a', true); giftNote = ''; sound(0.6); }
+          if (g && typeof g.id === 'string' && g.id.length <= 39 && g.pick === 3 && g.inv === true && save.gifts.indexOf(g.id) < 0) {          // v304: a gift pickaxe that goes straight into the chest (not marked as given while the chest is full, so it comes later)
+            const wrong = save.gifts.indexOf('textr-void-inv') < 0 ? null : save.chest.it.find(function (c) { return c.k === 'p' && c.t === 2; });        // (the Ruby that an earlier gift put there by mistake is turned into the Void)
+            if (!wrong && save.chest.it.length >= CHEST_MAX) return false;
+            save.gifts.push(g.id); if (save.gifts.length > 20) save.gifts.shift(); if (wrong) wrong.t = 3; else save.chest.it.push({ k: 'p', t: 3 }); cst.ver++; hudDirty = true; persist(); giftNote = 'VOID PICKAXE GIFT: IT IS IN YOUR CHEST'; if (inside) { popup(rig.position.x, 1.9, rig.position.z - 0.8, giftNote, '#ffd86a', true); giftNote = ''; sound(0.6); }
             return true;
           }
-          if (g && typeof g.id === 'string' && g.id.length <= 39 && (g.pick === 2 || g.bag === 3) && save.gifts.indexOf(g.id) < 0) {          // a gift of a thing: it waits on the wall of the Mines, paid for, like a bought one
+          if (g && typeof g.id === 'string' && g.id.length <= 39 && g.bag === 3 && save.gifts.indexOf(g.id) < 0) {          // a gift of a thing: it waits on the wall of the Mines, paid for, like a bought one
             save.gifts.push(g.id); if (save.gifts.length > 20) save.gifts.shift();
-            if (g.pick === 2) save.picks[2] = true; else if (!save.bags[3]) save.bagTix[3] = true;
-            hudDirty = true; persist(); giftNote = (g.pick === 2 ? 'VOID PICKAXE' : 'SUN BAG') + ' GIFT: TAKE IT FROM THE WALL'; if (inside) popup(rig.position.x, 1.9, rig.position.z - 0.6, giftNote, '#ffd86a', true);
+            if (!save.bags[3]) save.bagTix[3] = true;
+            hudDirty = true; persist(); giftNote = 'SUN BAG GIFT: TAKE IT FROM THE WALL'; if (inside) popup(rig.position.x, 1.9, rig.position.z - 0.6, giftNote, '#ffd86a', true);
             return true;
           }
           if (!g || typeof g.id !== 'string' || g.id.length > 39 || !Number.isInteger(g.cash) || g.cash < 1 || g.cash > 10000000 || save.gifts.indexOf(g.id) >= 0) return false;
