@@ -2018,6 +2018,11 @@ A sharper floor (slabs with bevels and anchor bolts, cracks, stains, drag marks,
 - **Ores have weight**: each ore in the backpack you wear or hold takes 0.6% off your speed, and they add up, down to 40% at the lowest. The panel on the wrist shows it. Jump height does not change.
 - Tools: `prof.js` (time per frame), `draws.js` (draw calls by kind), `ab.js` (the same views in two versions).
 
+## v317: MORE IN THE FOREST AND THE PARK
+- **Forest** (`Dress`, `makeDress`): an empty camp with a tent, a lantern and a fire that still glows (the ground round it is lit); figures of sticks hanging from the pines; claw marks in the bark; bones of deer; crows on logs, boulders and dead trees; ferns, roots, fallen branches, mossy stones. One shape for every square of 20 m, drawn only within about 20 m: 5 to 12 draw calls more. Only the tent, the fire's stones and the rucksack are solid.
+- **Park**: a dry fountain with a hooded figure and flowers round it (solid), notices about missing foxes on trunks and lamp posts, a picnic nobody came back for, a bicycle against a lamp post, a red balloon on a bench, a kite in the great tree, crows, heaps of leaves, tufts of grass, newspapers. It all goes into the shapes the benches are in, so it adds one draw call.
+- Tests and pictures: `dressshots forest|park`, `coll_sweep forest|park`.
+
 ## v316: THE HOLLOW MAW, and the Crusher's mace ball
 - **The Hollow Maw** (level 150, `MawLook`): a starved black body bent forward, no eyes and no legs. His face is one tall mouth of white teeth with light behind them; spikes sweep back from the head and stand out of the spine, the ribs lie open, and below the waist there are shreds and smoke. The left hand is long and thin, the right one is the Consume Claw: five curved blades with a white edge. About 22,000 triangles, 15 draw calls on another player's screen.
 - **Reach**: 15% longer than the other monsters' (`MawLook.ARM`).
