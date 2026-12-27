@@ -1929,3 +1929,8 @@ A sharper floor (slabs with bevels and anchor bolts, cracks, stains, drag marks,
 
 - Bramble can be picked up in the caves and ice cave (with a paw that is not holding a pickaxe, bag, map or ore).
 - Bramble stands on the bumpy cave floor instead of floating at your height.
+
+## v298
+
+- Base monster: much more detail (plated skin, ringed horns, stitched scars, glowing cracks, ribs and a torn wound, spine and arm spikes, broken shackles).
+- Lag: fixed foveation now turns on (three r128 has no setFoveation), render scale 0.8, 72 Hz, the two animated lobby screens redraw far less, Krampus grids about half the triangles.
