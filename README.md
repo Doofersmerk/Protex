@@ -1961,3 +1961,8 @@ A sharper floor (slabs with bevels and anchor bolts, cracks, stains, drag marks,
 
 ## v305
 - Fixed the Textr gift: it gave the Ruby pickaxe by mistake. It is the Void pickaxe now, and the mistaken Ruby in the chest is turned into it.
+
+## v306: the Crusher flies
+- His ability (Y, left controller) is now flight for 20 s, with Sen's controls (left stick to fly where you look, right grip up, left grip down, Y again to land). It replaces the rage. 45 s of rest after.
+- His wings flap while he flies.
+- Blood rains in a 20 m radius round him. It gathers on other players' screens until they wipe it off by moving a paw across their face.
