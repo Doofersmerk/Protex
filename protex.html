@@ -539,7 +539,7 @@ window.PX_EARLY = (function () {
         if (!a) { a = o._at = new Float64Array(10); a[0] = NaN; }
         if (a[0] !== p.x || a[1] !== p.y || a[2] !== p.z || a[3] !== q._x || a[4] !== q._y || a[5] !== q._z || a[6] !== q._w || a[7] !== k.x || a[8] !== k.y || a[9] !== k.z) {
           if (a[0] === a[0]) o._mv = clock;
-          o.matrix.compose(p, q, k); a[0] = p.x; a[1] = p.y; a[2] = p.z; a[3] = q._x; a[4] = q._y; a[5] = q._z; a[6] = q._w; a[7] = k.x; a[8] = k.y; a[9] = k.z; o.matrixWorldNeedsUpdate = true;
+          o.matrix.compose(p, q, k); if (o._bend) o._bend(); a[0] = p.x; a[1] = p.y; a[2] = p.z; a[3] = q._x; a[4] = q._y; a[5] = q._z; a[6] = q._w; a[7] = k.x; a[8] = k.y; a[9] = k.z; o.matrixWorldNeedsUpdate = true;
           if (o._w && moved(o)) brk(o); if (o._wd && moved(o)) brkAll(o);
         }
       }
@@ -4377,7 +4377,7 @@ window.PX_EARLY = (function () {
     pet: { on: true, hover: 0.12, purrAfter: 0.25, heartEvery: 0.8, speed: 3 },   // hover: how far from his head a paw still pets him; speed: how fast he gets happy
     hold: { on: true, grab: 0.2, throw: 0.8, gravity: 9.8, bounce: 0.3 },        // grab: how close a squeezing paw must be; throw: how much of the paw's speed he keeps when let go
     climb: { on: true, wait: 3, reach: 0.22, speed: 0.3, top: 0.8, down: 1.5, spread: 0.3 },   // an arm that rests next to him (within reach metres) for wait seconds: he climbs it (speed m/s) up to top (a fraction of the arm) and stays; a paw held low for down seconds sends him back down
-    shoulder: { on: true, snap: 0.22, up: 0.0, in: 0.05, take: 0.22 },           // let go of him within snap metres of a shoulder and he sits on it (the only way onto a shoulder); squeeze within take metres to lift him off
+    shoulder: { on: false, snap: 0.22, up: 0.0, in: 0.05, take: 0.22 },           // let go of him within snap metres of a shoulder and he sits on it (the only way onto a shoulder); squeeze within take metres to lift him off
     push: { on: true, depth: 1.6, swipe: 0.06 },                      // a paw in his head pushes it (a look only: he is never solid)
     whistle: { on: true, gesture: true, hold: 0.2, cooldown: 1.5 },   // whistle (into the microphone, or a paw at the mouth with the trigger squeezed) and he comes to you at once
     idle: { first: 5, min: 7, max: 16, sit: 3, wave: 3, stretch: 2, look: 3, sitTime: [5, 10] },   // how often he does things on his own and how likely each is
@@ -5036,12 +5036,14 @@ window.PX_EARLY = (function () {
         if (r) lb.regions.push({ id: 'lrow' + i, x: 8, y: y - 10, w: 496, h: 21 });
       }
       x.fillStyle = '#39d46a'; x.fillRect(8, 248, 496, 2);
-      [['lmute', sr && sr.muted && !sr.blocked ? 'UNMUTE' : 'MUTE', ok, '#39d46a'], ['lblock', sr && sr.blocked ? 'UNBLOCK' : 'BLOCK', ok, '#39d46a'],
-        ['lreport', sr && sr.reported ? 'REPORTED' : (lb.armed > now ? 'TOUCH AGAIN' : 'REPORT'), ok && !(sr && sr.reported), '#e0b52a']].forEach(function (b, i) {
-        const x0 = 8 + i * 169, hot = lb.flash === b[0] && now - lb.flashAt < 220;
-        x.fillStyle = !b[2] ? '#06200f' : (hot ? '#d8ffe4' : b[3]); x.fillRect(x0, 256, 158, 34);
-        x.fillStyle = b[2] ? '#04110a' : '#1f6b38'; x.font = '700 17px ' + FONT_M; x.textAlign = 'center'; x.fillText(b[1], x0 + 79, 274, 150);
-        if (b[2]) lb.regions.push({ id: b[0], x: x0, y: 256, w: 158, h: 34 });
+      const ask = ok && !sr.reported && lb.armed > now;                           // (v319: REPORT was touched: the three buttons give way to the reasons)
+      if (ask) { x.fillStyle = '#04110a'; x.fillRect(8, 8, 496, 40); x.fillStyle = '#e0b52a'; x.fillRect(8, 8, 496, 40); x.fillStyle = '#04110a'; x.font = '700 22px ' + FONT_M; x.textAlign = 'center'; x.fillText('WHY DO YOU REPORT ' + sr.name.slice(0, 12).toUpperCase() + '?', 256, 29, 480); }
+      (ask ? [['lr:cheat', 'CHEATING', true, '#e0b52a'], ['lr:hate', 'HATE SPEECH', true, '#e0762a'], ['lr:toxic', 'TOXICITY', true, '#d65a8a'], ['lr:no', 'CANCEL', true, '#39d46a']] : [['lmute', sr && sr.muted && !sr.blocked ? 'UNMUTE' : 'MUTE', ok, '#39d46a'], ['lblock', sr && sr.blocked ? 'UNBLOCK' : 'BLOCK', ok, '#39d46a'],
+        ['lreport', sr && sr.reported ? 'REPORTED (' + sr.rh + ' H)' : 'REPORT', ok && !(sr && sr.reported), '#e0b52a']]).forEach(function (b, i) {
+        const bw = ask ? 118 : 158, x0 = 8 + i * (ask ? 126 : 169), hot = lb.flash === b[0] && now - lb.flashAt < 220;
+        x.fillStyle = !b[2] ? '#06200f' : (hot ? '#d8ffe4' : b[3]); x.fillRect(x0, 256, bw, 34);
+        x.fillStyle = b[2] ? '#04110a' : '#1f6b38'; x.font = '700 17px ' + FONT_M; x.textAlign = 'center'; x.fillText(b[1], x0 + bw / 2, 274, bw - 8);
+        if (b[2]) lb.regions.push({ id: b[0], x: x0, y: 256, w: bw, h: 34 });
       });
       x.fillStyle = '#39d46a'; x.font = '700 13px ' + FONT_M; x.textAlign = 'left'; x.fillText('YOUR LEVEL ' + WAL.lvl, 18, 304);
       x.textAlign = 'right'; x.fillText(WAL.xp + ' / ' + xpNeed(WAL.lvl) + ' XP', 496, 304);
@@ -5058,7 +5060,8 @@ window.PX_EARLY = (function () {
       const now = performance.now(); let msg = '';
       if (id.indexOf('lrow') === 0) { const r = lb.rows[+id.slice(4)]; if (r) { lb.sel = r.id; lb.armed = 0; } }
       else if (lb.hook && lb.sel) {
-        if (id === 'lreport') { if (lb.armed > now) { msg = lb.hook.act('report', lb.sel); lb.armed = 0; } else lb.armed = now + 4000; }       // (a report needs two touches)
+        if (id === 'lreport') lb.armed = now + 12000;                               // (it asks why; nothing touched for 12 seconds: never mind)
+        else if (id.indexOf('lr:') === 0) { if (id !== 'lr:no' && lb.armed > now) msg = lb.hook.act('report', lb.sel, id.slice(3)); lb.armed = 0; }
         else { msg = lb.hook.act(id === 'lmute' ? 'mute' : 'block', lb.sel); lb.armed = 0; }
       }
       if (msg) { lb.msg = msg; lb.msgAt = now; }
@@ -6228,16 +6231,17 @@ window.PX_EARLY = (function () {
   const tmpP = new THREE.Vector3();
 
   // (from: where p was a moment ago; with it a thin slab cannot be jumped through however far p moved: see v86)
+  let pushSub = null;                                                                                    // (v319) a short list of boxes to look at instead of all of them (the blood and the bodies: whoever sets it puts it back to null)
   let lastB = null;                                                                                      // (v260) the solid that pushed last: what a paw or a foot has landed on (its .mat says what it is made of, for the sound)
   const FLDB = { mat: null };                                                                            // (the Mines' ground, ceiling and walls are a field, not boxes: the place decides what it sounds like)
   function pushOut(p, r, out, from, ref) {
     let x = p.x, y = p.y, z = p.z;
     let any = false;
-    const ns = solids.length, nc = cano.on ? cano.query(x - 2 * r - 0.3, z - 2 * r - 0.3, x + 2 * r + 0.3, z + 2 * r + 0.3) : 0, cn = cano.near;       // (the world's boxes, then the few forest needle boxes near the body)
+    const SL = pushSub || solids, ns = SL.length, nc = cano.on ? cano.query(x - 2 * r - 0.3, z - 2 * r - 0.3, x + 2 * r + 0.3, z + 2 * r + 0.3) : 0, cn = cano.near;       // (the world's boxes, then the few forest needle boxes near the body)
     for (let pass = 0; pass < 2; pass++) {
       let hit = false;
       for (let i = 0, n = ns + nc; i < n; i++) {
-        const b = i < ns ? solids[i] : cn[i - ns];
+        const b = i < ns ? SL[i] : cn[i - ns];
         if (from && x + r >= b.x0 && x - r <= b.x1 && z + r >= b.z0 && z - r <= b.z1) {
           if (from.y >= b.y1 && y <= b.y1) { y = b.y1 + r; hit = true; any = true; lastB = b; continue; }           // it was above this box and is now at its top or inside or under it: back on top
           if (from.y <= b.y0 && y >= b.y0) { y = b.y0 - r; hit = true; any = true; lastB = b; continue; }           // it was under it and is now at its bottom or inside or over it: back under
@@ -6365,6 +6369,38 @@ window.PX_EARLY = (function () {
       if (pushOut(lm.Hd, 0.24 * K, TC)) { lm.Hd.add(TC); lm.pHd.lerp(lm.Hd, 0.45); lm.touchT = 0.25; }
       if (pushOut(lm.Sd, 0.13 * K, TC)) { lm.Sd.add(TC); lm.pSd.lerp(lm.Sd, 0.4); }
     }
+    // (v319) a body that belongs to nobody any more: four points (chest, hips, head, side) with weight, tied to each other; whatever touches something loses its speed into it and slides, and the part somebody holds (lm.grab)
+    // stays at the paw while the rest hangs from it
+    const FN = new THREE.Vector3(), FV = new THREE.Vector3(), FS = new THREE.Vector3(), FT = new THREE.Vector3();
+    function tie(p, q, len, wp, wq) { TA.copy(q).sub(p); const l = TA.length() || 1e-6, d = (l - len) / l / (wp + wq); p.addScaledVector(TA, d * wp); q.addScaledVector(TA, -d * wq); }
+    function bump(lm, p, pr, r) {
+      FV.copy(p).sub(pr); if (!pushOut(p, r, TC)) return;
+      p.add(TC); const l = TC.length() || 1e-6; FN.copy(TC).multiplyScalar(1 / l); const vn = FV.dot(FN); if (vn < 0) FV.addScaledVector(FN, -vn * 1.12);
+      FV.addScaledVector(FN, -FV.dot(FN) * 0.4); FV.multiplyScalar(FN.y > 0.5 ? 0.93 : 0.97); if (FV.lengthSq() < 4e-8) FV.set(0, 0, 0); pr.copy(p).sub(FV); lm.touch = true;
+    }
+    function freeSub(lm, K, h, u) {
+      const g = GRAV * CONFIG.gravity * FIX * FIX; integrate(lm.C, lm.pC, g, 0.995); integrate(lm.Hp, lm.pHp, g, 0.995); integrate(lm.Hd, lm.pHd, g, 0.993); integrate(lm.Sd, lm.pSd, g, 0.993);
+      const spine = 0.475 * K, neck = 0.14 * K, side = 0.2 * K, diag = Math.hypot(0.2, 0.475) * K;
+      const pin = h ? (h.pt === 0 ? lm.Hd : (h.pt === 1 ? lm.C : (h.pt === 2 ? lm.Hp : null))) : null, pinP = pin === lm.Hd ? lm.pHd : (pin === lm.C ? lm.pC : lm.pHp);
+      if (h) { FT.copy(h.q).lerp(h.p, u); if (pin) FT.lerpVectors(pin, FT, h.k); }
+      const wC = pin === lm.C ? 0 : 1, wH = pin === lm.Hp ? 0 : 1, wD = pin === lm.Hd ? 0 : 1.5;
+      for (let it = 0; it < 7; it++) {
+        if (pin) pin.copy(FT);
+        tie(lm.C, lm.Hp, spine, wC, wH); tie(lm.C, lm.Hd, neck, wC, wD); tie(lm.C, lm.Sd, side, wC, 1.5); tie(lm.Hp, lm.Sd, diag, wH, 1.5);
+        TA.copy(lm.Hd).sub(lm.Hp); if (TA.length() < 0.88 * (spine + neck)) tie(lm.Hp, lm.Hd, 0.88 * (spine + neck), wH * 0.5, wD);                    // (the neck bends, but the head does not fold into the chest)
+        if (h && h.pt > 2) {                                                                                                                              // held by an arm: the shoulder cannot be farther from the paw than the arm is long
+          const sd = h.pt === 3 ? -1 : 1; FS.copy(lm.Sd).sub(lm.C).multiplyScalar(0.75 * sd).add(lm.C); TA.copy(lm.Hp).sub(lm.C).multiplyScalar(0.21); FS.add(TA);
+          TA.copy(FT).sub(FS); const l = TA.length(), L = h.L * K * (1.6 - 0.6 * h.k); if (l > L) { TA.multiplyScalar((l - L) / l); lm.C.addScaledVector(TA, 0.85); lm.Sd.addScaledVector(TA, sd > 0 ? 1 : 0.6); lm.Hp.addScaledVector(TA, 0.25); lm.Hd.addScaledVector(TA, 0.6); }
+        }
+      }
+      if (pin) { pin.copy(FT); pinP.copy(FT); }
+      bump(lm, lm.C, lm.pC, 0.16 * K); bump(lm, lm.Hp, lm.pHp, 0.14 * K); bump(lm, lm.Hd, lm.pHd, 0.15 * K); bump(lm, lm.Sd, lm.pSd, 0.1 * K);
+    }
+    // the arm somebody holds the body by: the wrist is in the paw, the elbow hangs between the two
+    function pulled(a, S, seg, h) {
+      a.w.copy(h.p); a.pw.copy(a.w); TA.copy(a.w).sub(S); let l = TA.length() || 1e-6; if (l > seg * 1.99) { a.w.copy(S).addScaledVector(TA, seg * 1.99 / l); TA.copy(a.w).sub(S); l = seg * 1.99; }
+      TB.set(0, -1, 0).addScaledVector(TA, TA.y / (l * l)); if (TB.lengthSq() < 1e-6) TB.set(1, 0, 0); TB.normalize(); a.e.copy(S).addScaledVector(TA, 0.5).addScaledVector(TB, Math.sqrt(Math.max(0, seg * seg - l * l / 4))); a.pe.copy(a.e);
+    }
     function rag(lm, P, yaw, lean, K, dt) {
       if (!lm.rok) {                                                   // it starts from the standing pose, moving the way the head was moving
         const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
@@ -6377,7 +6413,10 @@ window.PX_EARLY = (function () {
         lm.qh.copy(lm.qb); lm.racc = 0; lm.rok = true;
       }
       lm.racc = Math.min(0.1, lm.racc + dt);
-      while (lm.racc >= FIX) { lm.racc -= FIX; ragSub(lm, P, K); }
+      if (lm.free) {
+        const n = Math.floor(lm.racc / FIX), h = lm.grab && lm.grab.ok ? lm.grab : null; if (h) h.k = Math.min(1, h.k + dt / 0.16); if (n) lm.touch = false;
+        for (let i = 1; i <= n; i++) { lm.racc -= FIX; freeSub(lm, K, h, i / n); } if (h && n) h.q.copy(h.p);
+      } else while (lm.racc >= FIX) { lm.racc -= FIX; ragSub(lm, P, K); }
       // the torso's turn comes straight from the three points (chest, hips, side): the spine gives "up", the side point gives "right", so it rolls and twists as a rigid body
       TD.copy(lm.C).sub(lm.Hp); if (TD.lengthSq() < 1e-8) TD.set(0, 1, 0); TD.normalize();              // up along the torso
       TB.copy(lm.Sd).sub(lm.C); TB.addScaledVector(TD, -TB.dot(TD));                                      // right, flat to the spine
@@ -6397,7 +6436,7 @@ window.PX_EARLY = (function () {
     function make() {
       return { C: new THREE.Vector3(), Hp: new THREE.Vector3(), Hd: new THREE.Vector3(), Sd: new THREE.Vector3(), pC: new THREE.Vector3(), pHp: new THREE.Vector3(), pHd: new THREE.Vector3(), pSd: new THREE.Vector3(), qb: new THREE.Quaternion(), qh: new THREE.Quaternion(), rok: false, racc: 0, w: 0, spinW: 0, spinAx: new THREE.Vector3(1, 0, 0), touchT: 0, t: undefined, arms: [arm(), arm()], px: 0, py: 0, pz: 0, pOk: false, vx: 0, vy: 0, vz: 0, lp: 0, lpv: 0, lr: 0, lrv: 0, bp: 0, bpv: 0, br: 0, brv: 0 };
     }
-    return { thrF: 0, arm: arm, init: init, step: step, paw: paw, spring: spring, make: make, rag: rag, shoulder: shoulder };
+    return { pulled: pulled, thrF: 0, arm: arm, init: init, step: step, paw: paw, spring: spring, make: make, rag: rag, shoulder: shoulder };
   })();
   // slide the velocity along a surface we were pushed away from
   function slideVel(cv) {
@@ -7140,10 +7179,18 @@ window.PX_EARLY = (function () {
     g.translate(0, 0, -len / 2);
     return new THREE.Mesh(g, mat);
   }
+  // (v319) a monster's finger is the fox's drawn out (thinner, up to 2.5 times as long). A joint that turns inside something stretched gets sheared: the end of the finger went flat and stuck to the rest of it.
+  // So the turn is taken out of the stretch: the bones keep their own length and thickness however far they are bent.
+  function bendMatrix() { THREE.Object3D.prototype.updateMatrix.call(this); this._bend(); }
+  function bendFix() {
+    const s = this.parent ? this.parent.scale : null; if (!s || (s.x === s.y && s.y === s.z)) return;
+    const e = this.matrix.elements, xy = s.x / s.y, xz = s.x / s.z, yz = s.y / s.z;
+    e[1] *= xy; e[2] *= xz; e[4] /= xy; e[6] *= yz; e[8] /= xz; e[9] /= yz;
+  }
   function finger(l1, l2, r, curl, mat) {
     const f = new THREE.Group();
     f.add(seg(l1, r, mat));
-    const j = new THREE.Group();
+    const j = new THREE.Group(); j.updateMatrix = bendMatrix; j._bend = bendFix;
     j.position.z = -l1;
     j.rotation.y = curl;
     j.add(seg(l2, r * 0.9, mat));
@@ -7157,6 +7204,7 @@ window.PX_EARLY = (function () {
     const claw = new THREE.Mesh(clawG, FoxLook.claw); claw.scale.set(0.6, 0.6, 0.6);
     claw.position.z = -l2 - r * 0.6;
     j.add(claw);
+    const kn = new THREE.Mesh(new THREE.SphereGeometry(r * 0.99, 10, 8), mat); j.add(kn); f.userData.kn = kn; f.userData.claw = claw;                  // (the knuckle: it fills the bend. The last of the joint's pieces: the monsters' looks count on the order of the others)
     f.add(j);
     f.userData.j = j; f.userData.rest = curl; f.userData.restBase = 0;
     return f;
@@ -7164,8 +7212,9 @@ window.PX_EARLY = (function () {
   // curl a finger: v = 0 is the relaxed pose, v = 1 is a closed fist
   function curlFinger(f, v) {
     const d = f.userData;
-    f.rotation.y = d.restBase - 1.25 * v * d.base;
-    d.j.rotation.y = d.rest - 1.35 * v;
+    f.rotation.y = d.restBase - (d.ra || 1.25) * v * d.base;                          // (ra, ja: how far the root and the joint of this finger go in a closed fist)
+    if (d.rx !== undefined) f.rotation.x = d.rx - 0.3 * v;                            // (a thumb swings forward over the others as it closes)
+    d.j.rotation.y = d.rest - (d.ja || 1.35) * v;
     if (d.j2) d.j2.rotation.y = d.rest2 - 1.0 * v;                                   // (a finger of three bones: Sen's)
     if (d.mir) for (let i = 0; i < d.mir.length; i++) curlFinger(d.mir[i], v);
   }
@@ -7212,7 +7261,7 @@ window.PX_EARLY = (function () {
     thumb.rotation.set(1.0, -0.5, 0);
     hnd.add(thumb);
     pointer.userData.base = 1; pinky.userData.base = 1;
-    thumb.userData.base = 0.35; thumb.userData.restBase = -0.5;
+    thumb.userData.base = 0.35; thumb.userData.restBase = -0.5; thumb.userData.rx = 1.0; pointer.userData.ra = pinky.userData.ra = 1.12; pointer.userData.ja = pinky.userData.ja = 1.1; thumb.userData.ja = 0.7;
     hnd.userData.fingers = { pointer: pointer, pinky: pinky, thumb: thumb };
     hnd.userData.paw = [palm, pad, pointer, pinky, thumb]; hnd.userData.mat = mat;
     hnd.userData.bandana = makeBandana(); hnd.add(hnd.userData.bandana);
@@ -7617,9 +7666,10 @@ window.PX_EARLY = (function () {
   function setMonFingers(mesh, on, long) {                                          // (long: the wendigo's, longer still)
     const f = mesh.userData.fingers;
     if (!f) return;
-    if (long === 'sen') { for (const k in f) f[k].scale.set(1, 1, 1); return; }    // ('sen': a normal person's hands)
+    for (const k in f) { const d = f[k].userData, big = on && long !== 'sen'; d.ra = k === 'thumb' ? 1.25 : (big ? 1.42 : 1.12); d.ja = k === 'thumb' ? (big ? 0.6 : 0.7) : (big ? 1.05 : 1.1); }          // (a long finger has to bend further to close)
+    if (long === 'sen') { for (const k in f) { f[k].scale.set(1, 1, 1); f[k].userData.j.updateMatrix(); f[k].userData.kn.scale.z = 1; } return; }    // ('sen': a normal person's hands)
     const th = long === 'shy' ? 0.55 : (long ? 0.7 : 0.78);                        // ('shy': thinner still, plain fingers)
-    for (const k in f) f[k].scale.set(on ? th : 1, on ? th : 1, on ? (long ? 2.5 : 1.9) : 1);
+    for (const k in f) { f[k].scale.set(on ? th : 1, on ? th : 1, on ? (long ? 2.5 : 1.9) : 1); f[k].userData.j.updateMatrix(); f[k].userData.kn.scale.z = on ? th / (long ? 2.5 : 1.9) : 1; }
   }
 
   /* ---- THE STALKER: the look of the second monster (used for your own body and for everybody else's view of it) ----
@@ -9681,7 +9731,7 @@ window.PX_EARLY = (function () {
       const pw = hnd && hnd.userData.paw; if (!pw) return;
       pw[1].visible = !on;
       pw[0].scale.set(on ? 0.75 : 1, on ? 0.8 : 1, on ? 0.9 : 1);
-      [pw[2], pw[3], pw[4]].forEach(function (f) { const j = f.userData.j; if (j && j.children.length) j.children[j.children.length - 1].visible = !on; });
+      [pw[2], pw[3], pw[4]].forEach(function (f) { if (f.userData.claw) f.userData.claw.visible = !on; });
     }
     // another player's avatar: the head and body are made the first time it is the shy guy
     function avatar(av, on) {
@@ -11221,7 +11271,7 @@ window.PX_EARLY = (function () {
       }); });
       const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
       const m = new THREE.MeshPhongMaterial({ map: t, vertexColors: true, emissive: 0x0e0304, specular: 0x4a3432, shininess: 34, side: THREE.DoubleSide });
-      KIT = { m: m, glow: new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, color: 0xff2a1a }), blood: new THREE.MeshPhongMaterial({ color: 0x55020a, emissive: 0x120001, specular: 0x3a1414, shininess: 40, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), neck: new THREE.MeshPhongMaterial({ map: t, color: 0x7a2023, emissive: 0x0e0304, specular: 0x3a2826, shininess: 34 }), geo: {} };
+      KIT = { m: m, glow: new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, color: 0xff2a1a }), blood: new THREE.MeshPhongMaterial({ color: 0x4a0208, emissive: 0x120001, specular: 0x3a1414, shininess: 40, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), neck: new THREE.MeshPhongMaterial({ map: t, color: 0x7a2023, emissive: 0x0e0304, specular: 0x3a2826, shininess: 34 }), geo: {} };
       return KIT;
     }
     // many flat-faced pieces as one geometry, the speckle laid on each face by its own direction
@@ -11521,14 +11571,25 @@ window.PX_EARLY = (function () {
       B.box(1, 0.04, 0.078, 0.062, 0, 0, -0.038); B.box(1.2, 0.012, 0.07, 0.05, -0.024, 0, -0.036);
       for (let k = 0; k < 3; k++) B.box(1.4, 0.007, 0.072, 0.009, -0.031, 0, -0.02 - k * 0.018);
       for (let k = 0; k < 8; k++) { const a = k * 0.785; B.rivet(1.6, Math.cos(a) * 0.05, Math.sin(a) * 0.05, 0.02, 0.0045); }
-      for (let k = 0; k < 4; k++) {
-        const y = -0.028 + k * 0.0187, y1 = y * 1.35, y2 = y * 1.6, z = k === 0 || k === 3 ? 0.008 : 0;
-        B.rod(1, [-0.006, y, -0.066], [-0.006, y1, -0.1 + z], 0.0095, 0.0085); B.rod(1.1, [-0.006, y1, -0.1 + z], [0.008, y2, -0.128 + z], 0.0082, 0.007);
-        B.rivet(1.5, -0.006, y, -0.068, 0.011); B.rivet(1.4, -0.006, y1, -0.1 + z, 0.0098);
-        B.spike(0.45, 0.008, y2, -0.127 + z, 0.0065, 0.048, 0.7, y * 3, -1); B.spike(1.45, -0.018, y, -0.064, 0.0065, 0.026, -1, 0, -0.35);
-      }
-      B.rod(1, [0.004, 0.035, -0.022], [0.022, 0.062, -0.058], 0.012, 0.01); B.rod(1.1, [0.022, 0.062, -0.058], [0.035, 0.056, -0.09], 0.01, 0.008); B.rivet(1.4, 0.022, 0.062, -0.058, 0.011); B.spike(0.45, 0.035, 0.056, -0.09, 0.0065, 0.042, 0.45, -0.35, -1);
+      for (let k = 0; k < 4; k++) { const y = -0.028 + k * 0.0187; B.rivet(1.5, -0.006, y, -0.068, 0.0125); B.spike(1.45, -0.018, y, -0.064, 0.0065, 0.026, -1, 0, -0.35); }
+      B.rivet(1.4, 0.004, 0.036, -0.022, 0.0135);
       return B.geo();
+    }
+    // one finger of it: the first bone, plated, from the knuckle; and the second with the claw on it, from the joint (both along -z)
+    function gFinger(l, tip) {
+      const B = Bake(tip ? 16 : 15);
+      if (!tip) { B.rod(1, [0, 0, 0.004], [0, 0, -l], 0.0098, 0.0086); B.box(1.25, 0.006, 0.015, l * 0.62, -0.0085, 0, -l * 0.5); B.rivet(1.4, 0, 0, -l, 0.0102); B.spike(1.3, -0.009, 0, -l * 0.86, 0.004, 0.014, -1, 0, -0.3); }
+      else { B.rod(1.1, [0, 0, 0], [0.0035, 0, -l], 0.0084, 0.0072); B.box(1.3, 0.005, 0.0125, l * 0.6, -0.0068, 0, -l * 0.5); B.rivet(1.2, 0.0035, 0, -l, 0.0078); B.spike(0.45, 0.0035, 0, -l + 0.002, 0.0066, 0.047, 0.42, 0, -1); }
+      return B.geo();
+    }
+    function gHand(gt, hnd) {
+      const F = hnd.userData.fingers, mk = Fuse.mask(hnd), one = function (x, y, z, l1, l2, ry, rx, lead, th) {
+        const f = new THREE.Group(), j = new THREE.Group(), a = mesh('gf' + l1, function () { return gFinger(l1, false); }), b = mesh('gt' + l2, function () { return gFinger(l2, true); });
+        a.layers.mask = b.layers.mask = mk; f.position.set(x, y, z); f.rotation.x = rx; j.position.z = -l1; f.add(a); f.add(j); j.add(b); gt.add(f);
+        f.userData = { j: j, rest: -0.3, restBase: ry, base: 1, ra: th ? 0.5 : 1.16, ja: th ? 1.0 : 1.5, rx: th ? rx : undefined }; (lead.userData.mir || (lead.userData.mir = [])).push(f); return f;
+      };
+      const l = [one(-0.004, -0.0285, -0.066, 0.036, 0.03, 0, 0.2, F.pinky), one(-0.006, -0.0095, -0.068, 0.041, 0.034, 0, 0.07, F.pinky), one(-0.006, 0.0095, -0.068, 0.041, 0.034, 0, -0.07, F.pointer), one(-0.004, 0.0285, -0.066, 0.038, 0.031, 0, -0.2, F.pointer), one(0.008, 0.038, -0.02, 0.041, 0.03, -0.45, 0.72, F.thumb, true)];
+      l.forEach(function (f) { f.rotation.y = f.userData.restBase; f.userData.j.rotation.y = f.userData.rest; });
     }
     const HEAD_SPOTS = [[0, -0.02, -0.096, 0, 0, -1, 0.05], [0, 0.11, -0.075, 0, 0.7, -0.7, 0.03], [0.07, 0, -0.065, 0.7, 0, -0.7, 0.035], [-0.07, 0, -0.065, -0.7, 0, -0.7, 0.035], [0, 0.07, -0.098, 0, 0.2, -1, 0.04]];
     const BODY_SPOTS = [[0.07, -0.11, -0.104, 0.35, 0, -1, 0.05], [-0.07, -0.11, -0.104, -0.35, 0, -1, 0.05], [0, -0.2, -0.1, 0, 0, -1, 0.05], [0.05, -0.27, -0.064, 0.3, 0, -1, 0.035], [-0.05, -0.3, -0.064, -0.3, 0, -1, 0.035], [0, -0.415, -0.06, 0, 0, -1, 0.06], [0.14, -0.14, -0.05, 1, 0, -0.6, 0.03], [-0.14, -0.14, -0.05, -1, 0, -0.6, 0.03]];
@@ -11568,7 +11629,7 @@ window.PX_EARLY = (function () {
         const rn = mesh('runes', runes, kit().glow); rn.layers.mask = Fuse.mask(hnd); mc.add(rn);
         if (S) { coat(S, mc, 'bm', function () { return bloodGeo(5, MACE_SPOTS, 0.024, 36, 0.07); }, Fuse.mask(hnd)); drip(mc, S, -0.13); }
       }
-      if (on && !right && !gt) { gt = hnd.userData.crsGaunt = mesh('gaunt', gauntlet); gt.layers.mask = Fuse.mask(hnd); hnd.add(gt); }
+      if (on && !right && !gt) { gt = hnd.userData.crsGaunt = mesh('gaunt', gauntlet); gt.layers.mask = Fuse.mask(hnd); hnd.add(gt); gHand(gt, hnd); }
       if (mc) mc.visible = on && right; if (gt) gt.visible = on && !right;
       // the paw itself is inside the mace or the gauntlet: its pieces are not drawn
       const hid = hnd.userData.crsHid || (hnd.userData.crsHid = []);
@@ -11650,7 +11711,7 @@ window.PX_EARLY = (function () {
 
   /* ---- v306: the Crusher in the air: flapping wings, a rain of blood 20 m round him, and the drops that gather on the screens of everybody under it until they wipe them off with a paw ---- */
   const CrsFx = (function () {
-    const RAD = 20, N = 2600, NS = 160, W = 256, H = 224, CW = 8, CH = 7;
+    const RAD = 20, N = 2600, NS = 160, W = 384, H = 336, CW = 8, CH = 7;
     const now = function () { return performance.now() / 1000; };
     const srcs = new Map(), rains = [], wp = new THREE.Vector3(), cp = new THREE.Vector3(), hp = new THREE.Vector3(), prev = [new THREE.Vector3(), new THREE.Vector3()], has = [false, false];
     // each wing has a joint at the elbow: the material bends everything outboard of it, so the tip trails on the way down and folds on the way up
@@ -11758,30 +11819,57 @@ window.PX_EARLY = (function () {
     function mark(px, py) { const i = Math.min(CH - 1, Math.max(0, py * CH / H | 0)) * CW + Math.min(CW - 1, Math.max(0, px * CW / W | 0)); if (cover[i] < 3) cover[i]++; }
     function soak() { let n = 0; for (let i = 0; i < cover.length; i++) n += cover[i]; return Math.min(1, n / (CW * CH * 2)); }
     function any() { for (let i = 0; i < cover.length; i++) if (cover[i]) return true; return false; }
-    function drop() {
-      const px = Math.random() * W, py = Math.random() * H, r = 3.5 + Math.random() * 7;
+    // (v319) one blot on the glass: a wet lump with a dark rim, light coming through its lower side, a glint above, and beads round it. Some of them start to run
+    const rnd = Math.random, runs = []; let runT = 0;
+    function shape(px, py, r, j, n, an, st) { const p = [], c = Math.cos(an || 0), s = Math.sin(an || 0); for (let i = 0; i < n; i++) { const a = i / n * 6.2832, q = r * (1 + (rnd() - 0.5) * j), u = Math.cos(a) * q * (Math.cos(a) > 0 ? 1 : 1 + (st || 0)), v = Math.sin(a) * q * (Math.cos(a) > 0 ? 1 : 1 - 0.35 * Math.min(1, (st || 0)) * -Math.cos(a)); p.push([px + u * c - v * s, py + u * s + v * c]); } x.beginPath(); for (let i = 0; i < n; i++) { const a = p[i], b = p[(i + 1) % n]; if (!i) { const z = p[n - 1]; x.moveTo((a[0] + z[0]) / 2, (a[1] + z[1]) / 2); } x.quadraticCurveTo(a[0], a[1], (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); } x.closePath(); }
+    function blot(px, py, r, beads, an, st) {                              // an, st: the way it was thrown and how far it is drawn out
       x.globalCompositeOperation = 'source-over';
-      const red = 110 + Math.random() * 45 | 0, al = 0.74 + Math.random() * 0.18, body = x.createRadialGradient(px - r * 0.2, py - r * 0.25, r * 0.1, px, py, r * 1.15);
-      body.addColorStop(0, 'rgba(' + red + ',6,12,' + (al * 0.82).toFixed(2) + ')'); body.addColorStop(0.7, 'rgba(' + (red - 25) + ',3,9,' + al.toFixed(2) + ')'); body.addColorStop(1, 'rgba(48,0,4,' + al.toFixed(2) + ')');
-      x.fillStyle = body; x.beginPath();
-      for (let i = 0; i <= 14; i++) { const a = i / 14 * 6.2832, q = r * (0.86 + Math.random() * 0.28); if (i) x.lineTo(px + Math.cos(a) * q, py + Math.sin(a) * q); else x.moveTo(px + Math.cos(a) * q, py + Math.sin(a) * q); }
-      x.fill(); x.fillStyle = 'rgba(' + (red - 30) + ',3,9,' + al.toFixed(2) + ')';
-      for (let i = 0; i < 5; i++) { const a = Math.random() * 6.2832, d = r * (1.1 + Math.random()); x.beginPath(); x.arc(px + Math.cos(a) * d, py + Math.sin(a) * d, r * (0.12 + Math.random() * 0.22), 0, 6.2832); x.fill(); }
-      if (Math.random() < 0.6) { const l = 8 + Math.random() * 30, w = r * 0.45; x.fillRect(px - w / 2, py, w, l); x.beginPath(); x.arc(px, py + l, w * 0.75, 0, 6.2832); x.fill(); mark(px, py + l); }
-      x.fillStyle = 'rgba(255,190,190,0.34)'; x.beginPath(); x.arc(px - r * 0.32, py - r * 0.36, r * 0.17, 0, 6.2832); x.fill();
-      mark(px, py); drops++; dirty = true;
+      const red = 30 + rnd() * 16 | 0, g = x.createRadialGradient(px, py + r * 0.15, r * 0.1, px, py, r * 1.15);
+      g.addColorStop(0, 'rgba(' + (red + 16) + ',2,4,0.72)'); g.addColorStop(0.62, 'rgba(' + red + ',1,3,0.86)'); g.addColorStop(1, 'rgba(' + (red - 20) + ',0,2,0.93)');
+      x.shadowColor = 'rgba(30,0,2,0.7)'; x.shadowBlur = 2 + Math.min(9, r * 0.22); x.fillStyle = g;
+      if (r > 11) { const n = 3 + (rnd() * 3 | 0); for (let i = 0; i < n; i++) { const a = rnd() * 6.2832, d = i ? r * 0.55 * rnd() : 0; shape(px + Math.cos(a) * d, py + Math.sin(a) * d, r * (i ? 0.4 + 0.4 * rnd() : 0.8), 0.6, 11 + (rnd() * 5 | 0), an === undefined ? rnd() * 6 : an, st); x.fill(); } } else { shape(px, py, r, 0.35, 8, an, st); x.fill(); }
+      for (let i = 0; i < beads; i++) { const a = an === undefined ? rnd() * 6.2832 : an + (rnd() - 0.5) * 2.2, d = r * (1.05 + rnd() * rnd() * 2.6); x.fillStyle = 'rgba(' + (red - 6) + ',1,3,0.88)'; shape(px + Math.cos(a) * d, py + Math.sin(a) * d, Math.max(0.8, r * (0.04 + rnd() * rnd() * rnd() * 0.3)), 0.3, 6, an, (st || 0) * 1.5); x.fill(); }
+      x.shadowBlur = 0; if (r > 5) { x.fillStyle = 'rgba(255,170,160,' + (0.05 + 0.05 * rnd()).toFixed(2) + ')'; x.beginPath(); x.ellipse(px - r * 0.3, py - r * 0.34, r * 0.13, r * 0.05, -0.6, 0, 6.2832); x.fill(); } dirty = true;
+    }
+    function run(px, py, w) { if (runs.length < 16) runs.push({ x: px, y: py, w: w, v: 14 + rnd() * 50, end: py + 26 + rnd() * rnd() * H * 0.8, st: 0, ph: rnd() * 6 }); }
+    function runStep(dt) {                                                 // the runs creep down, stop, and go on (drawn fifteen times a second, and only while something runs)
+      if (!runs.length) return; runT += dt; if (runT < 0.066) return; const q = Math.min(0.12, runT); runT = 0; x.globalCompositeOperation = 'source-over'; x.lineCap = 'round';
+      for (let i = runs.length - 1; i >= 0; i--) {
+        const r = runs[i]; if (r.st > 0) { r.st -= q; continue; } if (rnd() < 0.05) { r.st = 0.2 + rnd() * 0.9; r.v = 14 + rnd() * 60; }
+        const oy = r.y, ox = r.x; r.y += r.v * q; r.x += Math.sin(r.y * 0.045 + r.ph) * 0.7; r.w *= 0.994;
+        x.strokeStyle = 'rgba(28,0,2,0.86)'; x.lineWidth = r.w; x.beginPath(); x.moveTo(ox, oy); x.lineTo(r.x, r.y); x.stroke(); x.strokeStyle = 'rgba(80,8,10,0.25)'; x.lineWidth = Math.max(0.8, r.w * 0.25); x.beginPath(); x.moveTo(ox - r.w * 0.2, oy); x.lineTo(r.x - r.w * 0.2, r.y); x.stroke();
+        one(r.x, r.y); dirty = true; if (r.y > r.end || r.y > H + 4) { blot(r.x, r.y, r.w * 0.85, 0); runs.splice(i, 1); }
+      }
+    }
+    function one(px, py) { const i = Math.min(CH - 1, Math.max(0, py * CH / H | 0)) * CW + Math.min(CW - 1, Math.max(0, px * CW / W | 0)); if (cover[i] < 1) cover[i] = 1; }
+    function drop() {                                                      // a drop of the Crusher's rain
+      const px = rnd() * W, py = rnd() * H, s = 22 + rnd() * rnd() * 62; x.globalCompositeOperation = 'source-over'; Gore.stamp(x, rnd() < 0.55 ? 12 : (rnd() * 4 | 0), px, py, s, rnd() * 6.2832); mark(px, py); if (rnd() < 0.5) run(px, py + s * 0.12, 2.5 + s * 0.05); drops++; dirty = true;
+    }
+    function burst(a) {                                                    // a whole gush of it in the face
+      const cx = W * (0.3 + rnd() * 0.4), cy = H * (0.25 + rnd() * 0.4), n = Math.round(3 + 6 * a); x.globalCompositeOperation = 'source-over';
+      for (let i = 0; i < 2 + a * 3; i++) Gore.stamp(x, 4 + (rnd() * 2 | 0), cx + (rnd() - 0.5) * W * 0.7, cy + (rnd() - 0.5) * H * 0.7, W * (0.4 + 0.5 * rnd()), rnd() * 6.2832);
+      for (let i = 0; i < n; i++) {
+        const b = rnd() * 6.2832, d = Math.pow(rnd(), 0.6) * W * 0.5, px = cx + Math.cos(b) * d, py = cy + Math.sin(b) * d * 0.8, s = W * (0.16 + rnd() * rnd() * 0.42) * (0.6 + 0.4 * a), far = d > W * 0.24 && rnd() < 0.6; Gore.stamp(x, far ? 6 + (rnd() * 2 | 0) : (rnd() < 0.8 ? rnd() * 4 | 0 : 13), px, py, s, far ? b : rnd() * 6.2832);
+        const q = s * 0.14; one(px, py); one(px + q, py); one(px - q, py); one(px, py + q); if (rnd() < 0.8) run(px + (rnd() - 0.5) * q, py + q * 0.4, 3.5 + s * 0.028); if (s > 90) run(px + (rnd() - 0.5) * q * 1.6, py + q * 0.3, 3 + s * 0.02);
+      }
+      for (let i = 0; i < 4 + a * 5; i++) { const px = rnd() * W, py = rnd() * H, r = 5 + rnd() * rnd() * 20; blot(px, py, r, 6); one(px, py); }
+      drops += n; dirty = true;
+    }
+    function fade(k) {                                                      // a little of all of it comes off
+      if (k <= 0) return; x.globalCompositeOperation = 'destination-out'; x.fillStyle = 'rgba(0,0,0,' + Math.min(1, k).toFixed(3) + ')'; x.fillRect(0, 0, W, H); for (let c = 0; c < cover.length; c++) if (cover[c]) { cover[c] *= 1 - k; if (cover[c] < 0.12) cover[c] = 0; }
+      if (!any()) { x.clearRect(0, 0, W, H); runs.length = 0; } dirty = true;
     }
     function wipeAt(px, py, k) {              // k: how much this bit of the stroke takes off (by how far the paw moved): it takes several passes to come clean
-      const R0 = 38, g = x.createRadialGradient(px, py, R0 * 0.5, px, py, R0);
+      const R0 = 60, g = x.createRadialGradient(px, py, R0 * 0.5, px, py, R0);
       g.addColorStop(0, 'rgba(0,0,0,' + k.toFixed(3) + ')'); g.addColorStop(1, 'rgba(0,0,0,0)');
       x.globalCompositeOperation = 'destination-out'; x.fillStyle = g; x.beginPath(); x.arc(px, py, R0, 0, 6.2832); x.fill();
-      for (let j = 0; j < CH; j++) for (let i = 0; i < CW; i++) { const c = j * CW + i; if (cover[c] > 0 && Math.hypot((i + 0.5) * W / CW - px, (j + 0.5) * H / CH - py) < R0 + 8) { cover[c] *= 1 - k; if (cover[c] < 0.12) cover[c] = 0; } }
-      if (!any()) x.clearRect(0, 0, W, H);
-      dirty = true;
+      for (let j = 0; j < CH; j++) for (let i = 0; i < CW; i++) { const c = j * CW + i; if (cover[c] > 0 && Math.hypot((i + 0.5) * W / CW - px, (j + 0.5) * H / CH - py) < R0 + 12) { cover[c] *= 1 - k; if (cover[c] < 0.12) cover[c] = 0; } }
+      for (let i = runs.length - 1; i >= 0; i--) if (Math.hypot(runs[i].x - px, runs[i].y - py) < R0) runs.splice(i, 1);
+      fade(k * 0.3);
     }
-    function clear() { x.clearRect(0, 0, W, H); cover.fill(0); drops = 0; blind = 0; dirty = true; ov.visible = false; red.visible = false; }
+    function clear() { x.clearRect(0, 0, W, H); runs.length = 0; cover.fill(0); drops = 0; blind = 0; dirty = true; ov.visible = false; red.visible = false; }
     return {
-      RAD: RAD, flap: flap, clear: clear,
+      RAD: RAD, flap: flap, clear: clear, burst: burst, wet: function () { return any() ? Math.max(0.05, Math.min(1, soak() * 2)) : 0; },
       source: function (key, pos) { let e = srcs.get(key); if (!e) { e = { p: new THREE.Vector3(), t: 0 }; srcs.set(key, e); } e.p.copy(pos); e.t = now(); },
       tick: function (dt) {
         const t = now(), mine = CrsFly.on();
@@ -11811,6 +11899,8 @@ window.PX_EARLY = (function () {
           const d = hp.length();
           if (moved > 0.004 && moved < 0.6 && d < 0.6 && hp.z < 0 && -hp.z / (d || 1) > 0.4 && any()) wipeAt((hp.x / -hp.z * 0.985 / 2.6 + 0.5) * W, (0.5 - hp.y / -hp.z * 0.985 / 2.3) * H, Math.min(0.13, moved * 2.7));                                                    // (v309: a wider patch and more of it at each stroke than in v307)
         }
+        if (Gore.wiping()) fade(dt * 0.9);
+        runStep(dt);
         const vis = any(); ov.visible = vis;
         const want = Math.max(0, Math.min(1, (soak() - 0.42) / 0.45));
         blind += (want - blind) * Math.min(1, Math.min(dt, 0.1) * (want > blind ? 2.2 : 9));
@@ -11953,139 +12043,200 @@ window.PX_EARLY = (function () {
     scene.add(root);
     const tv = new V3(), tv2 = new V3(), tn = new V3(), tcor = new V3(), tw = new V3(), tq = new THREE.Quaternion(), tq2 = new THREE.Quaternion(), tdum = new THREE.Object3D(), tcol = new THREE.Color();
     const ZAX = new V3(0, 0, 1), DOWN = new V3(0, -1, 0);
-    const bloodMat = new THREE.MeshLambertMaterial({ color: 0x7a0a10, emissive: 0x2a0305 });
+    const bloodMat = new THREE.MeshLambertMaterial({ color: 0x64060c, emissive: 0x1e0204 });
     const fleshMat = new THREE.MeshLambertMaterial({ color: 0xa8343c, emissive: 0x3a0b0f });
     // BLOOD OFF: the droplets, splats, pools, flesh chunks and the blood on the lens are never made, and bloodMat (the red smears on stumps, torn-off pieces and fox chests) is not drawn.
     // The torn-off arms and heads, the raw flesh and bone at the tears, the sounds and the red edge of the view while bleeding out (a warning, not blood) stay as they are.
     let bloodOn = Prefs.v.blood !== 0; bloodMat.visible = bloodOn;
+    let clock = 0;
+    const UT = { value: 0 };                                             // (the blood's own clock, in every blood shader)
 
-    /* ---- textures (drawn once; deterministic, because the static ones are redrawn after the fonts load) ---- */
-    function blobPath(x, cx, cy, rad, jit, n, r) {
-      x.beginPath();
-      for (let i = 0; i < n; i++) {
-        const a = i / n * 6.2832, rr = rad * (1 + (r() - 0.5) * jit);
-        if (i) x.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr); else x.moveTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr);
+    /* ---- (v319) THE SHEET OF SHAPES: sixteen shapes of blood on one picture, 4 x 4. Drawn once as white on black, then turned into: red = how thick it lies, green and blue = the way its surface leans
+       (so it catches the light like something wet), alpha = where it is. 0-3 thrown hard, 4-5 fine spray, 6-7 thrown sideways (it flew toward +x), 8-9 running down a wall, 10 a smear (toward +x), 11 a paw,
+       12 one fat drop, 13 a clot, 14 a few drops, 15 a line pumped out of an artery. ---- */
+    const SHEET = (function () {
+      const N = 1024, C = 256, cv = document.createElement('canvas'); cv.width = cv.height = N;
+      const x = cv.getContext('2d', { willReadFrequently: true }), r = mkRand(90210), TAU = 6.2832;
+      x.fillStyle = '#000'; x.fillRect(0, 0, N, N); x.fillStyle = '#fff'; x.strokeStyle = '#fff'; x.lineCap = 'round'; x.lineJoin = 'round';
+      const dot = function (px, py, a) { x.beginPath(); x.arc(px, py, a, 0, TAU); x.fill(); };
+      const blob = function (px, py, rx, ry, jit, n, rot) {              // a smooth wobbly outline
+        const p = []; for (let i = 0; i < n; i++) { const a = i / n * TAU, k = 1 + (r() - 0.5) * jit, u = Math.cos(a) * rx * k, v = Math.sin(a) * ry * k, c = Math.cos(rot || 0), s = Math.sin(rot || 0); p.push([px + u * c - v * s, py + u * s + v * c]); }
+        x.beginPath(); for (let i = 0; i < n; i++) { const a = p[i], b = p[(i + 1) % n], mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2; if (!i) { const z = p[n - 1]; x.moveTo((a[0] + z[0]) / 2, (a[1] + z[1]) / 2); } x.quadraticCurveTo(a[0], a[1], mx, my); } x.closePath(); x.fill();
+      };
+      const tear = function (px, py, a, len, w0, w1, head) {             // thick at the root, a thread in the middle, a drop at the end
+        const c = Math.cos(a), s = Math.sin(a), k = len * 0.55;
+        x.beginPath(); x.moveTo(px - s * w0, py + c * w0); x.quadraticCurveTo(px + c * k * 0.5 - s * w1 * 0.7, py + s * k * 0.5 + c * w1 * 0.7, px + c * len - s * w1, py + s * len + c * w1);
+        x.lineTo(px + c * len + s * w1, py + s * len - c * w1); x.quadraticCurveTo(px + c * k * 0.5 + s * w1 * 0.7, py + s * k * 0.5 - c * w1 * 0.7, px + s * w0, py - c * w0); x.closePath(); x.fill();
+        if (head) { x.beginPath(); x.ellipse(px + c * (len + head * 0.6), py + s * (len + head * 0.6), head * 1.35, head, a, 0, TAU); x.fill(); }
+      };
+      const run = function (px, py, len, w) {                            // a run going down: it wanders a little, thins, and ends in a bead
+        let q = px, y = py, t = 0; const ph = r() * 6; while (t < 1) { t = Math.min(1, t + 1.1 / len); q = px + Math.sin(ph + t * 5) * 2.2 * t; y = py + len * t; dot(q, y, w * (1 - 0.55 * t) * (0.9 + 0.2 * Math.sin(t * 23 + ph))); }
+        x.beginPath(); x.ellipse(q, y, w * 0.78, w * 1.25, 0, 0, TAU); x.fill();
+      };
+      const draw = [];
+      for (let k = 0; k < 4; k++) draw.push(function () {                // thrown hard: a lopsided mass, most of it gone one way, threads and beads flung past it
+        const R0 = 21 + 6 * k, dir = r() * TAU; for (let i = 0; i < 6 + k; i++) { const a = r() * TAU, d = R0 * 0.75 * Math.sqrt(r()); blob(Math.cos(a) * d + Math.cos(dir) * 5, Math.sin(a) * d + Math.sin(dir) * 5, R0 * (0.45 + 0.5 * r()), R0 * (0.35 + 0.4 * r()), 0.45, 9 + (r() * 4 | 0), r() * 3); }
+        const n = 13 + k * 3; for (let i = 0; i < n; i++) {
+          const a = dir + (r() + r() + r() - 1.5) * (i % 4 === 0 ? 4.2 : 1.7), side = Math.max(0.25, 0.5 + 0.5 * Math.cos(a - dir)), l = (10 + (r() * r()) * (98 - R0)) * side, w = 1.6 + r() * r() * 7; tear(Math.cos(a) * R0 * 0.7, Math.sin(a) * R0 * 0.7, a + (r() - 0.5) * 0.3, l + 6, w + 1.6, 0.4 + r() * 0.7, r() < 0.45 ? 0.9 + r() * 2.4 : 0);
+          let d = R0 + l + 6 + r() * 12; for (let j = 0; j < 5 && d < 121; j++) { if (r() < 0.7) { x.beginPath(); x.ellipse(Math.cos(a) * d, Math.sin(a) * d, 0.9 + r() * r() * 7, 0.6 + r() * r() * 2.6, a, 0, TAU); x.fill(); } d += 5 + r() * 16; }
+        }
+        for (let i = 0; i < 130; i++) { const a = r() < 0.6 ? dir + (r() + r() - 1) * 1.5 : r() * TAU, d = R0 * 0.8 + Math.pow(r(), 0.7) * (120 - R0); dot(Math.cos(a) * d, Math.sin(a) * d, 0.4 + Math.pow(r(), 5) * 5); }
+      });
+      for (let k = 0; k < 2; k++) draw.push(function () { for (let i = 0; i < 150; i++) { const a = r() * TAU, d = Math.pow(r(), 0.75) * 118, q = 0.6 + Math.pow(r(), 4) * 7.5 * (1 - d / 160); x.beginPath(); x.ellipse(Math.cos(a) * d, Math.sin(a) * d, q * (1 + r() * 0.9), q, a, 0, TAU); x.fill(); } });
+      for (let k = 0; k < 2; k++) draw.push(function () {
+        blob(-58, 0, 40, 15 + k * 5, 0.3, 11); for (let i = 0; i < 9 + k * 3; i++) { const o = (r() - 0.5) * (20 + k * 10); tear(-44 + r() * 24, o * 0.7, o * 0.012 + (r() - 0.5) * 0.12, 40 + r() * 88, 3 + r() * 4, 0.7 + r(), 1.2 + r() * 2.6); }
+        for (let i = 0; i < 34; i++) { const d = r() * 150 - 34, o = (r() - 0.5) * (16 + (d + 40) * 0.42); x.beginPath(); x.ellipse(d, o, 2 + r() * 6, 0.7 + r() * 1.7, o * 0.01, 0, TAU); x.fill(); }
+      });
+      for (let k = 0; k < 2; k++) draw.push(function () {
+        blob(0, -84, 40 - k * 6, 24, 0.4, 13); blob(-20 + 40 * k, -92, 24, 18, 0.4, 9); for (let i = 0; i < 26; i++) { const a = r() * TAU, d = 34 + r() * 42; dot(Math.cos(a) * d, -84 + Math.sin(a) * d * 0.45, 0.7 + r() * r() * 3); }
+        const n = 5 + k; for (let i = 0; i < n; i++) run((i / (n - 1) - 0.5) * (62 - k * 8) + (r() - 0.5) * 6, -80 + r() * 10, 46 + r() * 140, 2.8 + r() * 4.4);
+      });
+      draw.push(function () { for (let i = 0; i < 95; i++) { const o = (r() + r() - 1) * 46, a = -120 + r() * 60, l = 40 + r() * 175 * (1 - Math.abs(o) / 70); x.globalAlpha = 0.35 + r() * 0.65; x.lineWidth = 0.8 + r() * 4.2; x.beginPath(); x.moveTo(a, o); x.quadraticCurveTo(a + l * 0.5, o + (r() - 0.5) * 7, Math.min(120, a + l), o + (r() - 0.5) * 9); x.stroke(); } x.globalAlpha = 1; blob(-88, 0, 28, 34, 0.4, 11); });
+      draw.push(function () {
+        blob(0, 34, 46, 36, 0.12, 12); blob(-24, 50, 22, 19, 0.1, 9); blob(24, 50, 22, 19, 0.1, 9); [[-58, -8, 15, 22, -0.45], [-22, -48, 17, 26, -0.12], [22, -48, 17, 26, 0.12], [58, -8, 15, 22, 0.45]].forEach(function (q) { blob(q[0], q[1], q[2], q[3], 0.1, 10, q[4]); dot(q[0] * 1.12, q[1] - 34, 3.4); });
+        x.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 70; i++) { x.globalAlpha = 0.25 + r() * 0.6; dot((r() - 0.5) * 150, (r() - 0.5) * 170, 0.8 + r() * 3.4); } x.globalAlpha = 1; x.globalCompositeOperation = 'source-over';
+      });
+      draw.push(function () { blob(0, 0, 62, 60, 0.07, 22); for (let i = 0; i < 30; i++) { const a = i / 30 * TAU + r() * 0.1; dot(Math.cos(a) * 62, Math.sin(a) * 60, 2 + r() * 5); if (r() < 0.35) { const d = 78 + r() * 34; dot(Math.cos(a) * d, Math.sin(a) * d, 1 + r() * 4); } } });
+      draw.push(function () { for (let i = 0; i < 15; i++) { const a = r() * TAU, d = r() * 52; blob(Math.cos(a) * d, Math.sin(a) * d * 0.8, 18 + r() * 24, 16 + r() * 18, 0.4, 9); } for (let i = 0; i < 20; i++) { const a = r() * TAU, d = 74 + r() * 40; dot(Math.cos(a) * d, Math.sin(a) * d * 0.85, 1 + r() * 4); } });
+      draw.push(function () { for (let i = 0; i < 13; i++) { const a = r() * TAU, d = Math.sqrt(r()) * 96, q = 5 + r() * r() * 22; blob(Math.cos(a) * d, Math.sin(a) * d, q, q * 0.94, 0.1, 10); for (let j = 0; j < 4; j++) { const b = r() * TAU; dot(Math.cos(a) * d + Math.cos(b) * q * 1.6, Math.sin(a) * d + Math.sin(b) * q * 1.6, 0.8 + r() * 1.6); } } });
+      draw.push(function () { for (let i = 0; i < 40; i++) { const u = i / 39, px = -112 + 224 * u, py = Math.sin(u * 9.5) * 34 - 20; blob(px, py, 5 + 7 * Math.abs(Math.sin(u * 14)), 4 + 5 * Math.abs(Math.sin(u * 14)), 0.3, 8); if (r() < 0.16) run(px, py, 24 + r() * 66, 2 + r() * 2); if (r() < 0.6) dot(px + (r() - 0.5) * 26, py + (r() - 0.5) * 34, 0.8 + r() * 2.6); } });
+      draw.forEach(function (f, i) { x.save(); x.beginPath(); x.rect((i % 4) * C + 5, (i >> 2) * C + 5, C - 10, C - 10); x.clip(); x.translate((i % 4) * C + C / 2, (i >> 2) * C + C / 2); f(); x.restore(); });
+      const im = x.getImageData(0, 0, N, N).data, A = new Float32Array(N * N), out = new Uint8Array(N * N * 4);
+      for (let i = 0; i < N * N; i++) A[i] = im[i * 4] * im[i * 4 + 3] / 65025;
+      const blur = function (src, q) {                                   // a box blur, along the rows and then down the columns
+        const a = new Float32Array(N * N), b = new Float32Array(N * N), k = 1 / (2 * q + 1);
+        for (let y = 0; y < N; y++) { let s = 0; const o = y * N; for (let i = -q; i <= q; i++) s += src[o + (i < 0 ? 0 : i)]; for (let i = 0; i < N; i++) { a[o + i] = s * k; s += src[o + Math.min(N - 1, i + q + 1)] - src[o + Math.max(0, i - q)]; } }
+        for (let i = 0; i < N; i++) { let s = 0; for (let y = -q; y <= q; y++) s += a[(y < 0 ? 0 : y) * N + i]; for (let y = 0; y < N; y++) { b[y * N + i] = s * k; s += a[Math.min(N - 1, y + q + 1) * N + i] - a[Math.max(0, y - q) * N + i]; } }
+        return b;
+      };
+      const b1 = blur(blur(A, 2), 2), b2 = blur(b1, 9), H = new Float32Array(N * N); for (let i = 0; i < N * N; i++) H[i] = 0.42 * b1[i] + 0.58 * b2[i];
+      for (let y = 0; y < N; y++) for (let i = 0; i < N; i++) {
+        const k = y * N + i, d = ((N - 1 - y) * N + i) * 4, gx = (H[y * N + Math.min(N - 1, i + 1)] - H[y * N + Math.max(0, i - 1)]) * 5, gy = (H[Math.min(N - 1, y + 1) * N + i] - H[Math.max(0, y - 1) * N + i]) * 5;
+        out[d] = Math.min(255, H[k] * 255); out[d + 1] = Math.max(0, Math.min(255, 127.5 - gx * 127)); out[d + 2] = Math.max(0, Math.min(255, 127.5 + gy * 127)); out[d + 3] = Math.min(255, A[k] * 255);
       }
-      x.closePath();
+      // the same shapes in colour, half as big, for the canvas that is the player's glass (see stamp)
+      const M = N / 2, sc = document.createElement('canvas'); sc.width = sc.height = M; const sx = sc.getContext('2d'), sd = sx.createImageData(M, M);
+      for (let y = 0; y < M; y++) for (let i = 0; i < M; i++) { const k = (y * 2) * N + i * 2, a = (A[k] + A[k + 1] + A[k + N] + A[k + N + 1]) / 4, h = Math.min(1, H[k] * 1.25), o = (y * M + i) * 4; sd.data[o] = 66 - 42 * h; sd.data[o + 1] = 1; sd.data[o + 2] = 3 - 2 * h; sd.data[o + 3] = 255 * a * (0.74 + 0.22 * h); }
+      sx.putImageData(sd, 0, 0);
+      const t = new THREE.DataTexture(out, N, N, THREE.RGBAFormat); t.userData = { stamp: sc }; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
+      return t;
+    })();
+    // draws shape c on a 2D canvas: its middle at (px, py), s pixels wide, turned by a
+    function stamp(x, c, px, py, s, a) { const q = SHEET.userData.stamp, C = q.width / 4; x.save(); x.translate(px, py); x.rotate(a); x.drawImage(q, (c % 4) * C, (c >> 2) * C, C, C, -s / 2, -s / 2, s, s); x.restore(); }
+    // the wet look, shared by what lies on things: bN = the way the surface leans (seen from the eye), wet = 1 fresh .. 0 dry
+    const WET = 'vec3 bV = normalize(vVp);\n  float bNV = max(dot(bN, bV), 0.0);\n  vec3 bGl = vec3(1.0, 0.86, 0.83) * wet * (pow(max(dot(bN, normalize(bV + vUp * 0.8)), 0.0), 70.0) * 0.85 + pow(bNV, 160.0) * 0.5 + pow(1.0 - bNV, 4.0) * 0.2);\n';
+    const BVERT = 'attribute vec4 aB;\nuniform float uT;\nvarying vec4 vB;\nvarying vec2 vQ;\nvarying vec3 vVp;\nvarying vec3 vTx;\nvarying vec3 vTy;\nvarying vec3 vTn;\nvarying vec3 vUp;\n';
+    const BFRAG = 'varying vec4 vB;\nvarying vec2 vQ;\nvarying vec3 vVp;\nvarying vec3 vTx;\nvarying vec3 vTy;\nvarying vec3 vTn;\nvarying vec3 vUp;\n';
+    const BTAIL = '#include <project_vertex>\n  vVp = -mvPosition.xyz; vUp = (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz; vTx = normalize((viewMatrix * vec4(instanceMatrix[0].xyz, 0.0)).xyz); vTy = normalize((viewMatrix * vec4(instanceMatrix[1].xyz, 0.0)).xyz); vTn = normalize((viewMatrix * vec4(instanceMatrix[2].xyz, 0.0)).xyz);';
+    function wetMat(key, o, begin, frag) {
+      const m = new THREE.MeshLambertMaterial(Object.assign({ transparent: true, depthWrite: false, polygonOffset: true, emissive: 0x160102 }, o));
+      m.onBeforeCompile = function (sh) {
+        sh.uniforms.uT = UT;
+        sh.vertexShader = BVERT + sh.vertexShader.replace('#include <begin_vertex>', begin).replace('#include <project_vertex>', BTAIL);
+        sh.fragmentShader = BFRAG + sh.fragmentShader.replace('#include <map_fragment>', frag);
+        THREE.Material.prototype.onBeforeCompile.call(this, sh);
+      };
+      m.customProgramCacheKey = function () { return 'blood-' + key; };
+      return m;
     }
-    function drawSplat(x, w, h, seed) {
-      const r = mkRand(seed), cx = w / 2, cy = h / 2;
-      x.clearRect(0, 0, w, h);
-      x.fillStyle = '#640609';
-      const ns = 9 + Math.floor(r() * 6);
-      for (let i = 0; i < ns; i++) {                                   // streaks thrown outward, thin and ending in a drop
-        const a = r() * 6.2832, len = w * (0.2 + r() * 0.26), wid = 2.5 + r() * 5, ca = Math.cos(a), sa = Math.sin(a), b = w * 0.04;
-        x.beginPath();
-        x.moveTo(cx + ca * b - sa * wid, cy + sa * b + ca * wid);
-        x.lineTo(cx + ca * len - sa * wid * 0.25, cy + sa * len + ca * wid * 0.25);
-        x.lineTo(cx + ca * len + sa * wid * 0.25, cy + sa * len - ca * wid * 0.25);
-        x.lineTo(cx + ca * b + sa * wid, cy + sa * b - ca * wid);
-        x.closePath(); x.fill();
-        x.beginPath(); x.arc(cx + ca * (len + 3), cy + sa * (len + 3), 1.8 + r() * 3.2, 0, 6.2832); x.fill();
+    function drawBleedV(x, w, h) {                                     // a dark red frame that closes in: clear in the middle, with veins creeping in from the edge
+      const img = x.createImageData(w, h), r = mkRand(515), vn = new Float32Array(w * h);
+      for (let k = 0; k < 46; k++) {                                    // each vein starts at the edge and wanders inward, thinner and thinner, now and then splitting
+        const a0 = k / 46 * 6.2832 + r() * 0.1, st = [[w / 2 + Math.cos(a0) * w * 0.56, h / 2 + Math.sin(a0) * h * 0.56, a0 + Math.PI, 1.9 + r() * 1.2, 40 + r() * 46]];
+        while (st.length) {
+          let q = st.pop(), px = q[0], py = q[1], a = q[2], wd = q[3], l = q[4];
+          for (let i = 0; i < l && wd > 0.35; i++) {
+            a += (r() - 0.5) * 0.7; px += Math.cos(a) * 1.5; py += Math.sin(a) * 1.5; wd *= 0.982;
+            for (let yy = -3; yy <= 3; yy++) for (let xx = -3; xx <= 3; xx++) { const ix = (px + xx) | 0, iy = (py + yy) | 0; if (ix < 0 || iy < 0 || ix >= w || iy >= h) continue; const d = Math.hypot(px - ix, py - iy), v = Math.max(0, 1 - d / wd); if (v > vn[iy * w + ix]) vn[iy * w + ix] = v; }
+            if (r() < 0.05 && st.length < 5) st.push([px, py, a + (r() < 0.5 ? 0.7 : -0.7), wd * 0.8, l * 0.5]);
+          }
+        }
       }
-      for (let i = 0; i < 26; i++) {                                   // fine spray
-        const a = r() * 6.2832, d = w * (0.2 + r() * 0.28);
-        x.beginPath(); x.arc(cx + Math.cos(a) * d, cy + Math.sin(a) * d, 0.8 + r() * 2.2, 0, 6.2832); x.fill();
-      }
-      blobPath(x, cx, cy, w * 0.16, 0.5, 22, r); x.fill();                // the puddle in the middle
-      x.fillStyle = '#860a10'; blobPath(x, cx - 2, cy - 2, w * 0.1, 0.4, 18, r); x.fill();
-      x.fillStyle = 'rgba(230,110,100,0.30)'; x.beginPath(); x.ellipse(cx - w * 0.04, cy - w * 0.05, w * 0.03, w * 0.015, -0.6, 0, 6.2832); x.fill();   // a wet gleam
-    }
-    function drawPool(x, w, h) {
-      const r = mkRand(4242), cx = w / 2, cy = h / 2;
-      x.clearRect(0, 0, w, h);
-      x.fillStyle = '#4a0408'; blobPath(x, cx, cy, w * 0.4, 0.34, 34, r); x.fill();
-      x.fillStyle = '#62060b'; blobPath(x, cx, cy, w * 0.31, 0.3, 28, r); x.fill();
-      x.fillStyle = '#7a0a10'; blobPath(x, cx - 3, cy - 3, w * 0.18, 0.3, 22, r); x.fill();
-      x.fillStyle = 'rgba(235,120,110,0.28)'; x.beginPath(); x.ellipse(cx - w * 0.1, cy - w * 0.12, w * 0.09, w * 0.035, -0.5, 0, 6.2832); x.fill();
-    }
-    function drawLens(x, w, h) {
-      const r = mkRand(777);
-      x.clearRect(0, 0, w, h);
-      for (let k = 0; k < 11; k++) {                                   // blots thrown on the glass, mostly toward the edges, each with a run of blood going down
-        const edge = r() < 0.7, px = edge ? (r() < 0.5 ? r() * 0.3 : 0.7 + r() * 0.3) * w : (0.25 + r() * 0.5) * w, py = (0.05 + r() * 0.75) * h, rad = 10 + r() * 30;
-        x.fillStyle = 'rgba(110,5,9,0.93)'; blobPath(x, px, py, rad, 0.5, 18, r); x.fill();
-        const dl = 24 + r() * 80, dw = 3 + r() * 6;
-        x.fillRect(px - dw / 2, py, dw, dl); x.beginPath(); x.arc(px, py + dl, dw / 2 + 1, 0, 6.2832); x.fill();
-        x.fillStyle = 'rgba(200,50,50,0.4)'; x.beginPath(); x.ellipse(px - rad * 0.3, py - rad * 0.3, rad * 0.25, rad * 0.14, -0.6, 0, 6.2832); x.fill();
-      }
-      for (let k = 0; k < 120; k++) { x.fillStyle = 'rgba(105,4,8,0.9)'; x.beginPath(); x.arc(r() * w, r() * h, 0.8 + r() * 2.6, 0, 6.2832); x.fill(); }
-    }
-    function drawBleedV(x, w, h) {                                     // a dark red frame that closes in: clear in the middle
-      const img = x.createImageData(w, h);
       for (let py = 0; py < h; py++) {
         for (let px = 0; px < w; px++) {
           const nx = (px + 0.5) / (w / 2) - 1, ny = (py + 0.5) / (h / 2) - 1;
           const rr = Math.pow(Math.pow(Math.abs(nx), 2.5) + Math.pow(Math.abs(ny), 2.5), 0.4);
           let a = Math.max(0, Math.min(1, (rr - 0.3) / 0.7)); a = a * a * (3 - 2 * a);
-          const o = (py * w + px) * 4;
-          img.data[o] = 120; img.data[o + 1] = 0; img.data[o + 2] = 8; img.data[o + 3] = Math.round(a * 245);
+          const o = (py * w + px) * 4, v = vn[py * w + px] * Math.min(1, Math.max(0, (rr - 0.32) * 2.4));
+          img.data[o] = 118 - 62 * v; img.data[o + 1] = 0; img.data[o + 2] = 8 - 4 * v; img.data[o + 3] = Math.round(Math.max(a * 236, a * 236 + v * 105 * (1 - a * 0.5)) > 255 ? 255 : a * 236 + v * 105 * (1 - a * 0.5));
         }
       }
       x.putImageData(img, 0, 0);
     }
-    const dotTex = makeTex(32, 32, function (x, w, h) {
-      x.clearRect(0, 0, w, h);
-      const g = x.createRadialGradient(16, 16, 1, 16, 16, 15); g.addColorStop(0, 'rgba(150,12,18,1)'); g.addColorStop(0.7, 'rgba(105,6,10,1)'); g.addColorStop(1, 'rgba(70,3,6,0)');
-      x.fillStyle = g; x.beginPath(); x.arc(16, 16, 15, 0, 6.2832); x.fill();
-    });
-    const splTex = [0, 1, 2, 3].map(function (i) { return makeTex(128, 128, function (x, w, h) { drawSplat(x, w, h, 5100 + i * 37); }); });
-    const poolTex = makeTex(128, 128, drawPool);
-    const lensTex = makeTex(256, 224, drawLens);
-    const bleedTex = makeTex(128, 112, drawBleedV);
+    const bleedTex = makeTex(256, 224, drawBleedV);
 
-    /* ---- the two frames on the lens (like the red sprint frame: head-locked, 1 m in front, drawn over everything, skipped by the mirror) ---- */
+    /* ---- the red frame on the lens (like the red sprint frame: head-locked, 1 m in front, drawn over everything, skipped by the mirror) ---- */
     function overlay(tex, z, order) {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.3), new THREE.MeshBasicMaterial({ map: tex.tex, transparent: true, opacity: 0, depthTest: false, depthWrite: false, fog: false }));
       m.position.set(0, 0, z); m.renderOrder = order; m.frustumCulled = false; m.visible = false;
       camera.add(m);
       return m;
     }
-    const lens = overlay(lensTex, -0.99, 997), bleedV = overlay(bleedTex, -0.98, 996);
-    let lensA = 0, lensFlip = 1, vigWant = 0, vigNow = 0, wipeKey = false;
-    const wpC = new THREE.Vector3(), wpD = new THREE.Vector3(), wpH = new THREE.Vector3(), wpV = new THREE.Vector3(), wpP = [new THREE.Vector3(), new THREE.Vector3()], wpHas = [false, false];
+    const bleedV = overlay(bleedTex, -0.98, 996);
+    let vigWant = 0, vigNow = 0, wipeKey = false;
 
-    /* ---- droplets: one Points object, a ring of slots ---- */
+    /* ---- what is near the blood that is moving just now: the boxes of the world round it, looked up once a picture, so that a thousand drops do not each ask every box in the place ---- */
+    const SUB = [];
+    let subOn = false;
+    function gather(x0, y0, z0, x1, y1, z1) { SUB.length = 0; for (let i = 0; i < solids.length; i++) { const b = solids[i]; if (b.x0 < x1 && b.x1 > x0 && b.y0 < y1 && b.y1 > y0 && b.z0 < z1 && b.z1 > z0) SUB.push(b); } return SUB; }
+
+    /* ---- droplets: flat cards that turn to the eye and stretch along the way they fly (drops, the threads between them, and mist), all drawn in one go ---- */
     const BLOOD = 1.35, BLOOD_L = Math.sqrt(1.35);                        // 35% more blood everywhere: more droplets and chunks, and stains and pools that cover 35% more floor
-    const MAXD = Math.round(1100 * BLOOD);
-    const dPos = new Float32Array(MAXD * 3), dVel = new Float32Array(MAXD * 3), dLife = new Float32Array(MAXD), dSz = new Float32Array(MAXD);
-    for (let i = 0; i < MAXD; i++) dPos[i * 3 + 1] = -9999;
-    const dGeo = new THREE.BufferGeometry();
-    const dAttr = new THREE.BufferAttribute(dPos, 3);
-    dGeo.setAttribute('position', dAttr);
-    const drops = new THREE.Points(dGeo, new THREE.PointsMaterial({ map: dotTex.tex, size: 0.07, transparent: true, alphaTest: 0.25, depthWrite: false }));
-    drops.frustumCulled = false; drops.visible = false;
+    const MAXD = 1700;
+    const dP = new Float32Array(MAXD * 4), dV = new Float32Array(MAXD * 4), dLife = new Float32Array(MAXD);       // dP: x, y, z, radius. dV: the speed, and what it is (0.x a drop, 1.x mist: the fraction is how strong)
+    for (let i = 0; i < MAXD; i++) dP[i * 4 + 1] = -9999;
+    const dGeo = new THREE.InstancedBufferGeometry();
+    dGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); dGeo.setIndex([0, 1, 2, 0, 2, 3]);
+    const dA = new THREE.InstancedBufferAttribute(dP, 4), dB = new THREE.InstancedBufferAttribute(dV, 4); dA.setUsage(THREE.DynamicDrawUsage); dB.setUsage(THREE.DynamicDrawUsage);
+    dGeo.setAttribute('aP', dA); dGeo.setAttribute('aV', dB); dGeo.instanceCount = 0;
+    const uAmb = { value: 1 };
+    const drops = new THREE.Mesh(dGeo, new THREE.ShaderMaterial({
+      uniforms: Object.assign(THREE.UniformsUtils.clone(THREE.UniformsLib.fog), { uAmb: uAmb }), fog: true, transparent: true, depthWrite: false,
+      vertexShader: 'attribute vec4 aP;\nattribute vec4 aV;\nvarying vec2 vQ;\nvarying vec2 vK;\nvarying vec2 vSk;\n#include <common>\n#include <fog_pars_vertex>\nvoid main() {\n  vec3 transformed = aP.xyz;\n  #include <project_vertex>\n' +
+        '  vec3 vv = (viewMatrix * vec4(aV.xyz, 0.0)).xyz; float s3 = length(aV.xyz), s2 = length(vv.xy); vec2 d = s2 > 0.15 ? vv.xy / s2 : vec2(0.0, 1.0); float mist = step(1.0, aV.w);\n' +
+        '  float st = (1.0 - mist) * min(s3 * 0.0075, 0.06) * (s2 / max(s3, 0.001)); float w = aP.w / (1.0 + st * 9.0);\n  vK = vec2(mist, fract(aV.w)); vQ = position.xy; vSk = vec2(d.x, d.y);\n' +
+        '  mvPosition.xy += d * (position.y * (aP.w + st) - st * 0.6) + vec2(d.y, -d.x) * position.x * w;\n  gl_Position = projectionMatrix * mvPosition;\n  #include <fog_vertex>\n}',
+      fragmentShader: 'uniform float uAmb;\nvarying vec2 vQ;\nvarying vec2 vK;\nvarying vec2 vSk;\n#include <common>\n#include <fog_pars_fragment>\nvoid main() {\n  float r2; vec3 c; float a;\n' +
+        '  if (vK.x > 0.5) { r2 = dot(vQ, vQ); a = max(0.0, 1.0 - r2); a = a * a * vK.y; c = vec3(0.34, 0.012, 0.02); }\n' +
+        '  else { float tp = 1.0 - 0.55 * smoothstep(0.35, -1.0, vQ.y); vec2 q = vec2(vQ.x / tp, vQ.y); r2 = dot(q, q); if (r2 > 1.0) discard; vec3 n = vec3(q, sqrt(1.0 - r2)); vec2 up = vec2(-vSk.x * 0.0 + dot(vec2(0.0, 1.0), vec2(vSk.y, -vSk.x)), vSk.y);\n' +
+        '    float hl = pow(max(dot(n, normalize(vec3(up * 0.55, 0.85))), 0.0), 26.0); c = mix(vec3(0.17, 0.0, 0.006), vec3(0.56, 0.018, 0.026), 0.35 + 0.65 * max(n.z, 0.0) * (0.55 + 0.45 * dot(n.xy, up))) + hl * vec3(0.75, 0.55, 0.53); a = smoothstep(1.0, 0.72, r2); }\n' +
+        '  if (a < 0.01) discard;\n  gl_FragColor = vec4(c * uAmb, a);\n  #include <fog_fragment>\n}'
+    }));
+    drops.frustumCulled = false; drops.visible = false; drops.renderOrder = 3;
     root.add(drops);
-    let dNext = 0, dHigh = 0, dLive = 0;
-    function drop(x, y, z, vx, vy, vz, life, sz) {
-      if (!bloodOn) return;
-      const i = dNext; dNext = (dNext + 1) % MAXD;
-      const o = i * 3;
-      dPos[o] = x; dPos[o + 1] = y; dPos[o + 2] = z; dVel[o] = vx; dVel[o + 1] = vy; dVel[o + 2] = vz; dLife[i] = life; dSz[i] = sz || 1;
+    let dNext = 0, dHigh = 0, dLive = 0, odd = 0;
+    function slot(x, y, z, vx, vy, vz, life, rad, kind) {
+      const i = dNext, o = i * 4; dNext = (dNext + 1) % MAXD;
+      dP[o] = x; dP[o + 1] = y; dP[o + 2] = z; dP[o + 3] = rad; dV[o] = vx; dV[o + 1] = vy; dV[o + 2] = vz; dV[o + 3] = kind; dLife[i] = life;
       if (i + 1 > dHigh) dHigh = i + 1;
       drops.visible = true;
-      if (R() < BLOOD - 1) {                                       // (about one in three droplets has a twin)
-        const j = dNext; dNext = (dNext + 1) % MAXD; const q = j * 3, k = 0.85 + 0.3 * R();
-        dPos[q] = x; dPos[q + 1] = y; dPos[q + 2] = z; dVel[q] = vx * k; dVel[q + 1] = vy * k; dVel[q + 2] = vz * k; dLife[j] = life * (0.9 + 0.2 * R()); dSz[j] = sz || 1;
-        if (j + 1 > dHigh) dHigh = j + 1;
-      }
     }
-    // a spray from p in direction d (unit): n droplets, base speed spd, scatter, extra upward kick
+    function drop(x, y, z, vx, vy, vz, life, sz) {
+      if (!bloodOn) return;
+      const u = R(), rad = (0.0038 + 0.0142 * u * u * u) * (0.55 + 0.45 * (sz || 1));
+      slot(x, y, z, vx, vy, vz, life, rad, 0.5);
+      if (R() < BLOOD - 1) { const k = 0.85 + 0.3 * R(); slot(x, y, z, vx * k, vy * k, vz * k, life * (0.9 + 0.2 * R()), rad * (0.5 + 0.5 * R()), 0.5); }        // (about one in three droplets has a twin)
+    }
+    function mist(x, y, z, vx, vy, vz, rad, a) { if (bloodOn) slot(x, y, z, vx, vy, vz, 0.5 + 0.45 * R(), rad, 1 + Math.min(0.9, a)); }
+    // a spray from p in direction d (unit): n droplets, base speed spd, scatter, extra upward kick. The drops come in threads (three to six that left together, one a little faster than the next), and a big one throws up a red mist
     function spray(p, d, n, spd, scatter, up) {
       if (!bloodOn) return;
+      let left = 0, s = 0, u = 0, k = 1;
       for (let i = 0; i < n; i++) {
-        tn.set(R() * 2 - 1, R() * 2 - 1, R() * 2 - 1);
-        const s = spd * (0.35 + 0.9 * R());
+        if (left <= 0) { left = R() < 0.55 ? 1 : 3 + ((R() * 4) | 0); tn.set(R() * 2 - 1, R() * 2 - 1, R() * 2 - 1); s = spd * (0.35 + 0.95 * R()); u = up * R(); k = 1; } else k *= 0.93;
+        left--;
         drop(p.x + (R() - 0.5) * 0.05, p.y + (R() - 0.5) * 0.05, p.z + (R() - 0.5) * 0.05,
-          d.x * s + tn.x * spd * scatter, d.y * s + tn.y * spd * scatter + up * R(), d.z * s + tn.z * spd * scatter, 1.6 + R() * 1.2, 0.6 + R());
+          (d.x * s + tn.x * spd * scatter) * k, (d.y * s + tn.y * spd * scatter + u) * k, (d.z * s + tn.z * spd * scatter) * k, 1.6 + R() * 1.2, 0.6 + R());
       }
+      if (n >= 40) for (let i = 0; i < Math.min(9, n / 14); i++) mist(p.x + (R() - 0.5) * 0.12, p.y + (R() - 0.5) * 0.12, p.z + (R() - 0.5) * 0.12, d.x * spd * 0.3 * R() + (R() - 0.5) * 0.9, d.y * spd * 0.3 * R() + (R() - 0.5) * 0.7, d.z * spd * 0.3 * R() + (R() - 0.5) * 0.9, 0.09 + 0.12 * R(), 0.2 + 0.2 * R());
     }
 
     /* ---- hitting the scenery: the first box a moving point ends up inside, and the face it came through ---- */
     const hs = { x: 0, y: 0, z: 0, nx: 0, ny: 1, nz: 0 };
     function hitSolid(px, py, pz, qx, qy, qz) {
-      for (let i = 0; i < solids.length; i++) {
-        const b = solids[i];
+      const L = subOn ? SUB : solids;
+      for (let i = 0; i < L.length; i++) {
+        const b = L[i];
         if (qx <= b.x0 || qx >= b.x1 || qy <= b.y0 || qy >= b.y1 || qz <= b.z0 || qz >= b.z1) continue;
         const dx = qx - px, dy = qy - py, dz = qz - pz;
         let bt = -1, ax = -1, sg = 1;
@@ -12107,43 +12258,125 @@ window.PX_EARLY = (function () {
         if (x < b.x0 || x > b.x1 || z < b.z0 || z > b.z1 || b.y1 > y + 0.35) continue;
         if (best === null || b.y1 > best) best = b.y1;
       }
+      if (Fld.on) for (let q = y + 0.1, i = 0; i < 40; i++, q -= 0.08) if (Fld.fix(x, q, z, 0.05)) { const g = Fld.y - 0.05; if (best === null || g > best) best = g; break; }        // (the Mines: smooth rock instead of boxes)
       return best;
     }
 
-    /* ---- splats: four rings of decals ---- */
-    const SPL_CAP = Math.round(170 * 1.35), SPL_N = 4;
+    /* ---- splats: every stain on the scenery is one card out of a ring of them, drawn in one go. aB = which shape, when it came, how strong, how long it stays. They come up in a blink, the ones on walls run,
+       they shine while they are wet and go dark and dull as they dry, and the oldest fade away. ---- */
+    const SPL_BIG = 230, SPL_CAP = 860;                                   // (the big ones have a ring of their own: a shower of small ones does not push them out)
     const splGeo = new THREE.PlaneGeometry(1, 1);
-    const splM = splTex.map(function (t) {
-      const im = new THREE.InstancedMesh(splGeo, new THREE.MeshLambertMaterial({ map: t.tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, emissive: 0x2a0305 }), SPL_CAP);
-      im.frustumCulled = false; im.count = 0; im.visible = false;
-      tcol.setRGB(1, 1, 1);
-      for (let i = 0; i < SPL_CAP; i++) im.setColorAt(i, tcol);
-      if (im.instanceColor) im.instanceColor.needsUpdate = true;
-      root.add(im);
-      return im;
-    });
-    const sCnt = [0, 0, 0, 0], sIdx = [0, 0, 0, 0];
-    function splat(x, y, z, nx, ny, nz, size) {
+    const splB = new Float32Array(SPL_CAP * 4), splA = new THREE.InstancedBufferAttribute(splB, 4); splA.setUsage(THREE.DynamicDrawUsage); splGeo.setAttribute('aB', splA);
+    const splM = new THREE.InstancedMesh(splGeo, wetMat('splat', { map: SHEET, polygonOffsetFactor: -2, polygonOffsetUnits: -2 },
+      'vec3 transformed = vec3(position);\n  float bAge = uT - aB.y; float bCell = floor(aB.x + 0.5); float bRun = step(7.5, bCell) * step(bCell, 9.5); float bFade = 1.0 - smoothstep(aB.w * 0.86, aB.w, bAge);\n' +
+      '  transformed.xy *= mix(mix(0.45, 1.0, 1.0 - exp(-max(bAge, 0.0) * 17.0)), 1.0, bRun) * step(0.001, bFade);\n  vB = vec4(bRun, bAge, aB.z, bFade); vQ = uv;\n  vUv = (uv + vec2(mod(bCell, 4.0), 3.0 - floor(bCell / 4.0))) * 0.25;',
+      'vec4 bt = texture2D(map, vUv);\n  float cov = bt.a * vB.w * min(1.0, vB.z * 1.4);\n  cov *= mix(1.0, smoothstep(0.0, 0.05, 1.34 - exp(-vB.y * 0.45) - (1.0 - vQ.y)), vB.x);\n  if (cov < 0.03) discard;\n' +
+      '  float dry = smoothstep(9.0, 60.0, vB.y), wet = 1.0 - dry, th = clamp(bt.r * (0.55 + 0.6 * vB.z), 0.0, 1.0);\n  vec3 bN = normalize(vTn + (vTx * (bt.g * 2.0 - 1.0) + vTy * (bt.b * 2.0 - 1.0)) * (0.9 - 0.5 * dry));\n  ' + WET +
+      '  vec3 bc = mix(mix(vec3(0.46, 0.012, 0.018), vec3(0.115, 0.0, 0.005), smoothstep(0.08, 0.8, th)), mix(vec3(0.2, 0.022, 0.014), vec3(0.07, 0.006, 0.004), smoothstep(0.05, 0.7, th)) * (1.0 - 0.35 * smoothstep(0.32, 0.12, th)), dry);\n' +
+      '  diffuseColor = vec4(bc + bGl * smoothstep(0.05, 0.3, th), cov);'), SPL_CAP);
+    splM.instanceMatrix.setUsage(THREE.DynamicDrawUsage); splM.frustumCulled = false; splM.count = 0; splM.visible = false; root.add(splM);
+    let sIdx = SPL_BIG, bIdx = 0, sCnt = 0, sLast = -999, sLo = 1e9, sHi = -1, uLo = 1e9, uHi = -1, fresh = true;
+    const big = [];                                                       // the last big fresh stains on the ground (a paw that steps in one gets wet)
+    const crowd = new Uint8Array(4096); let crowdT = 0;                    // how many small stains lie in each quarter metre: where there are plenty already, most of the next are left out (they would not be seen, only drawn)
+    const fX = new V3(), fY = new V3(), fZ = new V3(), fM = new THREE.Matrix4(), fP = new V3();
+    function inBox(x, y, z) { const L = subOn ? SUB : solids; for (let i = 0; i < L.length; i++) { const b = L[i]; if (x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1 && z > b.z0 && z < b.z1) return true; } return false; }
+    // one stain: at (x, y, z) on a surface facing (nx, ny, nz), sx by sy metres, shape c. (ax, ay, az): the way the shape points (its +x), or nothing: any way (a run always points down)
+    function put(x, y, z, nx, ny, nz, sx, sy, c, ax, ay, az, k, life) {
       if (!bloodOn) return;
-      const v = (R() * SPL_N) | 0, im = splM[v], i = sIdx[v];
-      sIdx[v] = (i + 1) % SPL_CAP; if (sCnt[v] < SPL_CAP) sCnt[v]++;
-      tn.set(nx, ny, nz);
-      tq.setFromUnitVectors(ZAX, tn); tq2.setFromAxisAngle(tn, R() * 6.2832); tq2.multiply(tq);
-      tdum.position.set(x + nx * 0.01, y + ny * 0.01, z + nz * 0.01);
-      tdum.quaternion.copy(tq2);
-      const s = size * BLOOD_L * (0.75 + 0.5 * R());
-      tdum.scale.set(s, s * (0.7 + 0.6 * R()), 1);
-      tdum.updateMatrix();
-      im.setMatrixAt(i, tdum.matrix);
-      const c = 0.6 + 0.4 * R(); tcol.setRGB(c, c * (0.85 + 0.15 * R()), c * (0.85 + 0.15 * R()));
-      im.setColorAt(i, tcol);
-      im.count = sCnt[v]; im.visible = true;
-      im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
+      fZ.set(nx, ny, nz);
+      if (c === 8 || c === 9 || (c === 15 && Math.abs(ny) < 0.5)) { fY.set(0, 1, 0).addScaledVector(fZ, -ny).normalize(); fX.crossVectors(fY, fZ); }
+      else {
+        if (ax === undefined) { const a = R() * 6.2832; fX.set(Math.cos(a), Math.sin(a), Math.cos(a * 1.7) * 0.6); } else fX.set(ax, ay, az);
+        fX.addScaledVector(fZ, -fX.dot(fZ)); if (fX.lengthSq() < 1e-6) { fX.set(1, 0, 0).addScaledVector(fZ, -nx); if (fX.lengthSq() < 1e-6) fX.set(0, 0, 1); } fX.normalize(); fY.crossVectors(fZ, fX);
+      }
+      fP.set(x, y, z);
+      if (Math.max(sx, sy) > 0.22 && !Fld.on) for (let it = 0; it < 3; it++) {              // a stain does not hang over an edge: it moves in and gets smaller
+        let mx = 0, my = 0, bad = 0;
+        for (let q = 0; q < 4; q++) { const u = q === 0 ? 0.36 : (q === 1 ? -0.36 : 0), v = q === 2 ? 0.36 : (q === 3 ? -0.36 : 0), px = fP.x + fX.x * u * sx + fY.x * v * sy - nx * 0.03, py = fP.y + fX.y * u * sx + fY.y * v * sy - ny * 0.03, pz = fP.z + fX.z * u * sx + fY.z * v * sy - nz * 0.03; if (!inBox(px, py, pz)) { bad++; mx -= u; my -= v; } }
+        if (!bad) break;
+        fP.addScaledVector(fX, mx * sx * 0.4).addScaledVector(fY, my * sy * 0.4); sx *= 0.72; sy *= 0.72; if (it === 2 && bad > 1) return;
+      }
+      const L = Math.max(sx, sy) > 0.24, i = L ? bIdx : sIdx, e = splM.instanceMatrix.array, o = i * 16, l = 0.009 + 0.004 * R();
+      if (L) bIdx = (i + 1) % SPL_BIG; else { sIdx = i + 1; if (sIdx >= SPL_CAP) sIdx = SPL_BIG; } if (i + 1 > sCnt) sCnt = i + 1;
+      e[o] = fX.x * sx; e[o + 1] = fX.y * sx; e[o + 2] = fX.z * sx; e[o + 3] = 0; e[o + 4] = fY.x * sy; e[o + 5] = fY.y * sy; e[o + 6] = fY.z * sy; e[o + 7] = 0; e[o + 8] = nx; e[o + 9] = ny; e[o + 10] = nz; e[o + 11] = 0; e[o + 12] = fP.x + nx * l; e[o + 13] = fP.y + ny * l; e[o + 14] = fP.z + nz * l; e[o + 15] = 1;
+      splB[i * 4] = c; splB[i * 4 + 1] = clock; splB[i * 4 + 2] = k === undefined ? 0.75 + 0.35 * R() : k; splB[i * 4 + 3] = life || 100 + 30 * R();
+      if (i < sLo) sLo = i; if (i > sHi) sHi = i; sLast = clock + 130;
+      splM.count = sCnt; splM.visible = true;
+      if (ny > 0.7 && sx > 0.34 && c < 14 && c !== 11) { big.push({ x: fP.x, y: fP.y, z: fP.z, r: sx * 0.3, t: clock }); if (big.length > 30) big.shift(); }
+    }
+    function pick(a) { return a[(R() * a.length) | 0]; }
+    const HARD = [0, 1, 2, 3], SOFT = [12, 14, 14, 4, 12], MID = [0, 1, 4, 5, 13, 14];
+    // a stain of about this size, of a shape that fits the size and the surface; (vx, vy, vz): how it hit, if that is known: at a slant it is drawn out along the way it flew
+    function splat(x, y, z, nx, ny, nz, size, vx, vy, vz) {
+      if (!bloodOn) return;
+      if (size < 0.2) {
+        const h = ((Math.floor(x * 4) * 73856093) ^ (Math.floor(y * 4) * 19349663) ^ (Math.floor(z * 4) * 83492791)) & 4095;
+        if (crowd[h] > 9 && R() < 0.8) return; if (crowd[h] < 250) crowd[h]++;
+      }
+      let s = size * BLOOD_L * (0.8 + 0.45 * R());
+      const wall = Math.abs(ny) < 0.6;
+      if (vx !== undefined) {
+        const v = Math.hypot(vx, vy, vz) || 1, vn = Math.abs(vx * nx + vy * ny + vz * nz) / v;
+        if (vn < 0.62 && v > 1) { const st = Math.min(2.4, 0.9 / Math.max(0.3, vn)); put(x, y, z, nx, ny, nz, s * st, s * 0.95, R() < 0.5 ? 6 : 7, vx, vy, vz); return; }
+      }
+      if (wall && (size > 0.3 ? R() < 0.6 : (size > 0.11 && R() < 0.3))) { s *= size > 0.3 ? 1.15 : 1.9; put(x, y - s * 0.3, z, nx, ny, nz, s * 0.8, s * (0.9 + 0.5 * R()), R() < 0.5 ? 8 : 9); if (size > 0.3) put(x, y, z, nx, ny, nz, s * 0.95, s * 0.95, pick(HARD)); return; }
+      put(x, y, z, nx, ny, nz, s, s * (0.82 + 0.3 * R()), pick(size > 0.42 ? HARD : (size > 0.18 ? MID : SOFT)));
+    }
+
+    /* ---- blood on a ceiling comes down again, a drop at a time ---- */
+    const leaks = [];
+    function leak(x, y, z) { if (leaks.length < 12) leaks.push({ x: x, y: y - 0.02, z: z, t: 0, n: 0.4 + R() }); }
+    function leakStep(dt) { for (let i = leaks.length - 1; i >= 0; i--) { const q = leaks[i]; q.t += dt; q.n -= dt; if (q.t > 14) { leaks.splice(i, 1); continue; } if (q.n <= 0) { q.n = (0.35 + 0.9 * R()) * (1 + q.t * 0.14); slot(q.x, q.y, q.z, 0, -0.05, 0, 2.5, 0.009 + 0.006 * R(), 0.5); } } }
+    // a drop has hit something
+    function landed(hx, hy, hz, nx, ny, nz, vx, vy, vz, rad) {
+      if (ny > 0.6 && ripple(hx, hy, hz, rad)) return;                   // (into a pool: rings, no stain)
+      const sp = Math.hypot(vx, vy, vz);
+      if (ny < -0.6) { if (rad > 0.008 && R() < 0.12) leak(hx, hy, hz); put(hx, hy, hz, nx, ny, nz, 0.05 + rad * 6, 0.05 + rad * 6, pick(SOFT)); return; }
+      splat(hx, hy, hz, nx, ny, nz, (0.03 + rad * 9) * (0.75 + 0.6 * R()) * (1 + Math.min(0.5, sp * 0.05)), vx, vy, vz);
+    }
+    function dropStep(dt) {
+      if (!dHigh) return;
+      let live = 0, x0 = 1e9, y0 = 1e9, z0 = 1e9, x1 = -1e9, y1 = -1e9, z1 = -1e9;
+      for (let i = 0; i < dHigh; i++) { if (dLife[i] <= 0 || dV[i * 4 + 3] >= 1) continue; const o = i * 4, x = dP[o], y = dP[o + 1], z = dP[o + 2]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z; }
+      if (x1 >= x0) { gather(x0 - 0.7, y0 - 1, z0 - 0.7, x1 + 0.7, y1 + 0.7, z1 + 0.7); subOn = true; }
+      odd ^= 1;
+      for (let i = 0; i < dHigh; i++) {
+        if (dLife[i] <= 0) continue;
+        const o = i * 4; dLife[i] -= dt;
+        if (dLife[i] <= 0) { dP[o + 1] = -9999; dP[o + 3] = 0; continue; }
+        live++;
+        if (dV[o + 3] >= 1) {                                               // mist: it slows, spreads, sinks and thins out
+          const k = Math.exp(-4.5 * dt); dV[o] *= k; dV[o + 1] = dV[o + 1] * k - 0.5 * dt; dV[o + 2] *= k; dP[o] += dV[o] * dt; dP[o + 1] += dV[o + 1] * dt; dP[o + 2] += dV[o + 2] * dt; dP[o + 3] += dt * 0.34; dV[o + 3] = 1 + (dV[o + 3] - 1) * Math.exp(-4.2 * dt); continue;
+        }
+        const px = dP[o], py = dP[o + 1], pz = dP[o + 2], kd = 1 - Math.min(0.5, dt * 0.004 / dP[o + 3]);          // (the air holds back small drops more than big ones)
+        dV[o] *= kd; dV[o + 2] *= kd; dV[o + 1] = dV[o + 1] * kd - 9.8 * dt;
+        const nx = px + dV[o] * dt, ny = py + dV[o + 1] * dt, nz = pz + dV[o + 2] * dt;
+        const hit = hitSolid(px, py, pz, nx, ny, nz);
+        if (hit) { landed(hit.x, hit.y, hit.z, hit.nx, hit.ny, hit.nz, dV[o], dV[o + 1], dV[o + 2], dP[o + 3]); dLife[i] = 0; dP[o + 1] = -9999; dP[o + 3] = 0; continue; }
+        if (Fld.on && (i & 1) === odd && Fld.fix(nx, ny, nz, 0.03)) {      // (the Mines: smooth rock instead of boxes)
+          const ex = Fld.x - nx, ey = Fld.y - ny, ez = Fld.z - nz, l = Math.hypot(ex, ey, ez);
+          if (l > 1e-5) { const ax = ex / l, ay = ey / l, az = ez / l; landed(Fld.x - ax * 0.024, Fld.y - ay * 0.024, Fld.z - az * 0.024, ax, ay, az, dV[o], dV[o + 1], dV[o + 2], dP[o + 3]); }
+          dLife[i] = 0; dP[o + 1] = -9999; dP[o + 3] = 0; continue;
+        }
+        dP[o] = nx; dP[o + 1] = ny; dP[o + 2] = nz;
+      }
+      subOn = false; dLive = live; dA.needsUpdate = dB.needsUpdate = true;
+      if (!live) { dHigh = 0; dNext = 0; drops.visible = false; }
+      dGeo.instanceCount = dHigh; if (dHigh < MAXD) { dA.updateRange.offset = dB.updateRange.offset = 0; dA.updateRange.count = dB.updateRange.count = dHigh * 4; }
+    }
+    function splStep() {                                                    // what was put down in this picture goes to the graphics chip, and only that
+      const a = splM.instanceMatrix;
+      if (a.updateRange.count === -1 && !fresh) { uLo = 1e9; uHi = -1; }        // (the last ones have been sent)
+      if (sHi >= sLo) { fresh = false; if (sLo < uLo) uLo = sLo; if (sHi > uHi) uHi = sHi; sLo = 1e9; sHi = -1; a.updateRange.offset = uLo * 16; a.updateRange.count = (uHi - uLo + 1) * 16; a.needsUpdate = true; splA.updateRange.offset = uLo * 4; splA.updateRange.count = (uHi - uLo + 1) * 4; splA.needsUpdate = true; }
+      if (sCnt && clock > sLast) { sCnt = 0; sIdx = SPL_BIG; bIdx = 0; splB.fill(-999); splM.count = 0; splM.visible = false; fresh = true; sLo = 0; sHi = SPL_CAP - 1; }
+      if (clock > crowdT) { crowdT = clock + 12; for (let i = 0; i < 4096; i++) crowd[i] >>= 1; }
     }
 
     /* ---- chunks of flesh and bone ---- */
     const CH_CAP = 200;
-    const chM = new THREE.InstancedMesh(ballGeo, new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x1a0507 }), CH_CAP);
+    const lump = new THREE.IcosahedronGeometry(1, 1);                     // (a torn lump: a ball pulled about, with the corners that lie on each other moved together)
+    { const P = lump.attributes.position, m = {}, r = mkRand(66); for (let i = 0; i < P.count; i++) { const k = P.getX(i).toFixed(3) + P.getY(i).toFixed(3) + P.getZ(i).toFixed(3), q = m[k] || (m[k] = 0.62 + 0.62 * r()); P.setXYZ(i, P.getX(i) * q, P.getY(i) * q, P.getZ(i) * q); } lump.computeVertexNormals(); }
+    const chM = new THREE.InstancedMesh(lump, new THREE.MeshPhongMaterial({ color: 0xffffff, emissive: 0x180306, specular: 0x7a4a4a, shininess: 46 }), CH_CAP);
     chM.frustumCulled = false; chM.count = 0; chM.visible = false;
     for (let i = 0; i < CH_CAP; i++) { tcol.setRGB(1, 1, 1); chM.setColorAt(i, tcol); }
     if (chM.instanceColor) chM.instanceColor.needsUpdate = true;
@@ -12160,7 +12393,7 @@ window.PX_EARLY = (function () {
         const s = 1 + 2.6 * R();
         c.p.set(p.x + (R() - 0.5) * 0.08, p.y + (R() - 0.5) * 0.08, p.z + (R() - 0.5) * 0.08);
         c.v.set(d.x * s + (R() - 0.5) * 2.2, d.y * s + 1 + R() * 2.4, d.z * s + (R() - 0.5) * 2.2);
-        c.s = 0.016 + 0.034 * R(); c.rest = false; c.life = 55; c.on = true; c.rot.set(R() * 6, R() * 6, R() * 6);
+        c.s = 0.009 + 0.026 * R() * R(); c.tr = R() < 0.3 ? 0.02 : 0; c.rest = false; c.life = 55; c.on = true; c.rot.set(R() * 6, R() * 6, R() * 6);
         tcol.setHex(CH_COL[(R() * CH_COL.length) | 0]); chM.setColorAt(i, tcol);
       }
       chM.visible = true;
@@ -12179,6 +12412,7 @@ window.PX_EARLY = (function () {
         any = true;
         c.v.y -= 9.8 * dt;
         c.p.addScaledVector(c.v, dt);
+        if (c.tr > 0) { c.tr -= dt; if (c.tr <= 0) { c.tr = 0.05; drop(c.p.x, c.p.y, c.p.z, c.v.x * 0.4, c.v.y * 0.4, c.v.z * 0.4, 1.5, 0.7); } }
         tv.copy(c.p);
         if (pushOut(tv, c.s, tcor)) {
           c.p.add(tcor);
@@ -12186,117 +12420,192 @@ window.PX_EARLY = (function () {
           if (vn < 0) {
             c.v.x -= 1.25 * vn * nx; c.v.y -= 1.25 * vn * ny; c.v.z -= 1.25 * vn * nz;
             if (ny > 0.5) { c.v.x *= 0.7; c.v.z *= 0.7; }
-            if (Math.abs(vn) > 1.2 && R() < 0.45) splat(c.p.x - nx * c.s, c.p.y - ny * c.s, c.p.z - nz * c.s, nx, ny, nz, 0.1 + 0.1 * R());
+            if (Math.abs(vn) > 1.2 && R() < 0.45) splat(c.p.x - nx * c.s, c.p.y - ny * c.s, c.p.z - nz * c.s, nx, ny, nz, 0.1 + 0.1 * R(), c.v.x + vn * nx, c.v.y + vn * ny, c.v.z + vn * nz);
           }
           if (c.v.length() < 0.45 && ny > 0.5) { c.rest = true; c.v.set(0, 0, 0); }
         }
         c.rot.x += dt * 5; c.rot.z += dt * 4;
         tdum.position.copy(c.p); tdum.rotation.set(c.rot.x, c.rot.y, c.rot.z);
         const fade = c.life < 1 ? c.life : 1;
-        tdum.scale.set(c.s * 1.25 * fade, c.s * 0.8 * fade, c.s * fade);
+        tdum.scale.set(c.s * 1.35 * fade, c.s * 0.75 * fade, c.s * fade);
         tdum.updateMatrix(); chM.setMatrixAt(i, tdum.matrix);
       }
       if (any) chM.instanceMatrix.needsUpdate = true;
     }
 
-    /* ---- pools of blood under the dead ---- */
-    const POOLS = 12;
-    const poolGeo = new THREE.PlaneGeometry(1, 1); poolGeo.rotateX(-Math.PI / 2);
-    const poolMat = new THREE.MeshLambertMaterial({ map: poolTex.tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, emissive: 0x2a0305 });
+    /* ---- pools of blood under the dead: sixteen of them, drawn in one go. aB = its own number (its outline), when it began, how strong, when something last fell into it; aC = where that was (in the pool's own measure).
+       A pool does not grow like a picture that is blown up: it creeps outward along a wavy edge, thick and dark in the middle and thin and bright at the rim, and rings run over it when something drops in. ---- */
+    const POOLS = 16, POOL_LIFE = 170;
+    const poolGeo = new THREE.PlaneGeometry(1, 1);
+    const pB = new Float32Array(POOLS * 4), pBa = new THREE.InstancedBufferAttribute(pB, 4), pC = new Float32Array(POOLS * 4), pCa = new THREE.InstancedBufferAttribute(pC, 4); poolGeo.setAttribute('aB', pBa); poolGeo.setAttribute('aC', pCa);
+    const poolMat = wetMat('pool', { polygonOffsetFactor: -3, polygonOffsetUnits: -3 },
+      'vec3 transformed = vec3(position);\n  float bAge = uT - aB.y; vB = vec4(aB.x, bAge, aB.z * (1.0 - smoothstep(' + (POOL_LIFE - 15).toFixed(1) + ', ' + POOL_LIFE.toFixed(1) + ', bAge)), uT - aB.w); vQ = uv * 2.0 - 1.0; vPc = aC;\n  transformed.xy *= step(0.001, vB.z);',
+      'float ra = length(vQ), an = atan(vQ.y, vQ.x), sd = vB.x;\n  float wb = 1.0 + 0.15 * sin(an * 3.0 + sd) + 0.08 * sin(an * 5.0 - sd * 2.1) + 0.055 * sin(an * 8.0 + sd * 3.7) + 0.03 * sin(an * 15.0 + sd * 1.3);\n' +
+      '  float gr = (1.0 - exp(-vB.y / 3.2)) * 0.76 + min(vB.y, 60.0) * 0.0006, dd = gr * wb - ra;\n  if (dd < 0.0) discard;\n  float aa = max(fwidth(dd), 0.004), cov = smoothstep(0.0, aa * 1.5, dd) * min(1.0, vB.z);\n' +
+      '  float dry = smoothstep(60.0, 150.0, vB.y), wet = 1.0 - 0.75 * dry, rim = exp(-dd * vPc.w * 16.0);\n  vec2 di = vQ / max(ra, 0.001), rq = (vQ - vPc.xy) * vPc.w; float rr = length(rq), rt = vB.w, rw = cos(rr * 95.0 - rt * 34.0) * exp(-rt * 2.6) * exp(-abs(rr - rt * 0.36) * 11.0);\n' +
+      '  vec2 ln = di * rim * 0.95 + rq / max(rr, 0.001) * rw * 0.33 + 0.018 * vec2(sin(vQ.x * 9.0 + sd + vB.y * 0.4), cos(vQ.y * 8.0 - sd));\n  vec3 bN = normalize(vTn + vTx * ln.x + vTy * ln.y);\n  ' + WET +
+      '  vec3 bc = mix(vec3(0.125, 0.0, 0.005), vec3(0.42, 0.01, 0.016), rim * rim * 0.9) * (1.0 - 0.3 * dry);\n  bc += vec3(0.30, 0.31, 0.33) * pow(1.0 - bNV, 3.0) * 0.55 * wet + bGl * 0.95;\n  diffuseColor = vec4(bc, cov * 0.97);');
+    { const h = poolMat.onBeforeCompile; poolMat.onBeforeCompile = function (sh) { h.call(this, sh); sh.vertexShader = 'attribute vec4 aC;\nvarying vec4 vPc;\n' + sh.vertexShader; sh.fragmentShader = 'varying vec4 vPc;\n' + sh.fragmentShader; }; poolMat.extensions = { derivatives: true }; }
+    const poolM = new THREE.InstancedMesh(poolGeo, poolMat, POOLS); poolM.frustumCulled = false; poolM.count = 0; poolM.visible = false; root.add(poolM);
     const pools = [];
-    for (let i = 0; i < POOLS; i++) { const m = new THREE.Mesh(poolGeo, poolMat); m.visible = false; m.frustumCulled = false; root.add(m); pools.push({ m: m, on: false, t0: 0, r1: 0 }); }
-    let poolNext = 0, clock = 0;
+    for (let i = 0; i < POOLS; i++) pools.push({ on: false, t0: 0, x: 0, y: 0, z: 0, r: 0, sx: 0, sz: 0, a: 0 });
+    let poolNext = 0;
     function pool(x, y, z, r1) {
       if (!bloodOn) return;
       const f = floorBelow(x, y, z); if (f === null) return;
-      const p = pools[poolNext]; poolNext = (poolNext + 1) % POOLS;
-      p.on = true; p.t0 = clock; p.r1 = r1 * BLOOD_L; p.m.position.set(x, f + 0.012, z); p.m.rotation.y = R() * 6.28; p.m.scale.set(0.05, 1, 0.05); p.m.visible = true;
+      for (let i = 0; i < POOLS; i++) { const q = pools[i]; if (q.on && clock - q.t0 < 25 && Math.abs(q.y - f) < 0.1 && Math.hypot(q.x - x, q.z - z) < 0.25 * q.r && r1 * BLOOD_L < q.r * 1.15) return; }          // (there is one here already, and it is big enough)
+      const i = poolNext, p = pools[i]; poolNext = (i + 1) % POOLS;
+      p.on = true; p.t0 = clock; p.r = r1 * BLOOD_L; p.x = x; p.y = f; p.z = z; p.a = R() * 6.28; p.hw = p.r / 0.9;
+      const c = Math.cos(p.a), s = Math.sin(p.a), w = p.hw * 2, h = w * (0.8 + 0.2 * R());
+      fM.set(c * w, -s * h, 0, x, 0, 0, 1, f + 0.012 + 0.0008 * (i % 4), -s * w, -c * h, 0, z, 0, 0, 0, 1); poolM.setMatrixAt(i, fM); p.h = h / 2;
+      pB[i * 4] = R() * 40; pB[i * 4 + 1] = clock; pB[i * 4 + 2] = 1; pB[i * 4 + 3] = -99; pC[i * 4 + 3] = p.hw;
+      poolM.count = Math.max(poolM.count, i + 1); poolM.visible = true; poolM.instanceMatrix.needsUpdate = pBa.needsUpdate = pCa.needsUpdate = true;
+    }
+    function poolR(p) { return p.r * (1 - Math.exp(-(clock - p.t0) / 3.2)) * 0.82; }                                      // (how far it has come by now)
+    // is this point in a pool? Then something falls into it: rings, and now and then a drop jumps back out
+    function ripple(x, y, z, rad) {
+      for (let i = 0; i < POOLS; i++) {
+        const p = pools[i]; if (!p.on || Math.abs(p.y - y) > 0.06) continue; const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz); if (d > poolR(p)) continue;
+        if (clock - pB[i * 4 + 3] > 0.09 || rad > 0.03) { const c = Math.cos(p.a), s = Math.sin(p.a); pC[i * 4] = (dx * c - dz * s) / p.hw; pC[i * 4 + 1] = (-dx * s - dz * c) / p.h; pB[i * 4 + 3] = clock; pBa.needsUpdate = pCa.needsUpdate = true; }
+        if (R() < 0.12) slot(x, y + 0.02, z, (R() - 0.5) * 0.8, 0.9 + R() * 0.9, (R() - 0.5) * 0.8, 1, 0.005 + 0.004 * R(), 0.5);
+        return true;
+      }
+      return false;
     }
     function poolStep() {
-      for (let i = 0; i < POOLS; i++) {
-        const p = pools[i]; if (!p.on) continue;
-        const s = Math.max(0.05, p.r1 * 2 * (1 - Math.exp(-(clock - p.t0) / 2.4)));
-        p.m.scale.set(s, 1, s * 0.86);
+      if (!poolM.visible) return;
+      let any = false; for (let i = 0; i < POOLS; i++) { const p = pools[i]; if (!p.on) continue; if (clock - p.t0 > POOL_LIFE) p.on = false; else any = true; }
+      if (!any) { poolM.visible = false; poolM.count = 0; poolNext = 0; }
+    }
+
+    /* ---- paw prints: whoever steps into a pool, or a big fresh stain, carries it along: the next steps leave red paws on the ground, each fainter than the one before ---- */
+    const soles = new Map(), stQ = new V3();
+    // key: whose paw it is; (x, y, z): where it came down; q: the way it is turned; k: how big its owner is. Returns true when it came down in a pool
+    function step(key, x, y, z, q, k) {
+      if (!bloodOn || (!poolM.visible && !big.length && !soles.size)) return false;
+      const f = floorBelow(x, y, z); if (f === null || y - f > 0.3 * k) return false;
+      let w = soles.get(key) || 0, wet = false;
+      if (ripple(x, f, z, 0.05)) { w = 1; wet = true; tv.set(x, f + 0.03, z); tv2.set(0, 1, 0); spray(tv, tv2, 7, 1.1, 0.75, 0.5); }
+      else if (w < 0.7) for (let i = 0; i < big.length; i++) { const b = big[i]; if (clock - b.t < 30 && Math.abs(b.y - f) < 0.08 && Math.hypot(b.x - x, b.z - z) < b.r) { w = 0.75; break; } }
+      if (w > 0.07) {
+        stQ.set(0, 0, -1).applyQuaternion(q); stQ.y = 0; if (stQ.lengthSq() < 0.02) stQ.set(0, 1, 0).applyQuaternion(q).setY(0); if (stQ.lengthSq() < 1e-4) stQ.set(0, 0, -1); stQ.normalize();
+        const s = 0.21 * k; if (!wet) put(x, f, z, 0, 1, 0, s, s, 11, -stQ.z, 0, stQ.x, w * 0.8, 70);
+        w *= 0.74; if (w < 0.07) soles.delete(key); else soles.set(key, w);
       }
+      return wet;
     }
 
     /* ---- pieces: the stumps left on a body, and the arm or head that flies off ---- */
     const STUMP_L = 0.04;                                               // how much of the upper arm is left on the body: just the socket, the whole arm comes off at the shoulder (m, times the fox's size)
     const FAR = 0.6;                                                    // a torn-off arm: how far its far end (the wrist) is down its own axis from the torn end
-    const tendonMat = new THREE.MeshLambertMaterial({ color: 0xc8a595, emissive: 0x3a1812 });
-    // a few stringy tendons out of a wound at (x, y, z): up = 1 when the wound faces +y (they rise, then flop over), -1 when it faces -y (they hang). Each is a chain of three thin
-    // segments that bend on a little more each time, so it curves and droops like wet sinew.
-    function tendons(g, x, y, z, up, n) {
-      const Y = new THREE.Vector3(0, 1, 0);
-      for (let i = 0; i < n; i++) {
-        const a = i / n * Math.PI * 2 + 0.7, th = 0.25 + 0.1 * (i % 2), w = 0.0036 - 0.0005 * (i % 2);
-        const sg = new THREE.Group(); sg.position.set(x + Math.cos(a) * 0.016, y, z + Math.sin(a) * 0.016);
-        sg.quaternion.setFromUnitVectors(Y, new THREE.Vector3(Math.cos(a) * Math.sin(th), up * Math.cos(th), Math.sin(a) * Math.sin(th)));
-        let par = sg, len = 0;
-        for (let k = 0; k < 3; k++) {
-          const l = 0.03 + 0.01 * ((i + k) % 3), wk = w * (1 - 0.18 * k);
-          const seg = new THREE.Group(); seg.position.y = len; seg.rotation.set(k ? 0.5 + 0.12 * (i % 2) : 0, 0, k ? (i % 2 ? -0.28 : 0.28) : 0); par.add(seg);
-          const m = new THREE.Mesh(armGeo, tendonMat); m.scale.set(wk, l, wk); m.position.y = l / 2; seg.add(m);
-          par = seg; len = l;
-        }
-        g.add(sg);
+    // (v319) a torn end: ragged skin round the rim, muscle in bundles with yellow fat between them, the broken bone (or the spine), open vessels, sinews that curl over, meat hanging off it. Baked once for each kind.
+    const soakMat = new THREE.MeshPhongMaterial({ vertexColors: true, specular: 0x8a5a5a, shininess: 58, emissive: 0x120203 }); soakMat.visible = bloodOn;
+    const bakedGeo = {}, bakeBall = new THREE.SphereGeometry(1, 7, 3), bakeCyl = new THREE.CylinderGeometry(1, 0.86, 1, 6);
+    function baked(name, soak, make) { if (!bakedGeo[name]) { const B = gibBake(); make(B, Object.assign({}, gibParts(), { ball: bakeBall, cyl: bakeCyl })); bakedGeo[name] = B.geo(); } return new THREE.Mesh(bakedGeo[name], soak ? soakMat : gibParts().goreM); }
+    function rawEnd(B, K, x, y, z, r, dir, neck, seed) {
+      const q = mkRand(seed), S = K.ball, C = K.cyl, N = K.cone, DK = 0x3d0206, FL = [0x8a101a, 0x9c1822, 0x74090f, 0xa82a32], TAU = 6.2832;
+      B.add(S, DK, x, y, z, 0, 0, 0, r * 0.98, r * 0.36, r * 0.98);
+      for (let i = 0; i < 11; i++) { const a = i / 11 * TAU + q() * 0.3, d = r * (0.5 + 0.14 * q()); B.add(S, FL[(q() * 4) | 0], x + Math.cos(a) * d, y + dir * r * (0.16 + 0.1 * q()), z + Math.sin(a) * d, q(), a, q(), r * (0.2 + 0.08 * q()), r * (0.24 + 0.14 * q()), r * (0.2 + 0.08 * q())); }          // muscle
+      for (let i = 0; i < 9; i++) { const a = q() * TAU, d = r * (0.72 + 0.16 * q()); B.add(S, i % 3 ? 0xc99a5e : 0xd9b486, x + Math.cos(a) * d, y + dir * r * 0.2, z + Math.sin(a) * d, 0, 0, 0, r * 0.075, r * 0.06, r * 0.075); }                                                            // fat
+      for (let i = 0; i < 17; i++) { const a = i / 17 * TAU + q() * 0.2, l = r * (0.28 + 0.62 * q() * q()); B.add(N, i % 3 ? DK : 0x6d0a12, x + Math.cos(a) * r * 0.9, y + dir * l * 0.4, z + Math.sin(a) * r * 0.9, (dir < 0 ? Math.PI : 0) + Math.sin(a) * 0.4 * dir, 0, -Math.cos(a) * 0.4 * dir, r * (0.13 + 0.09 * q()), l, r * 0.07); }     // the torn edge of the skin
+      if (neck) {
+        for (let i = 0; i < 2; i++) { const v = y + dir * r * (0.36 + 0.42 * i); B.add(C, 0xe2d6b8, x, v, z + r * 0.12, 0, 0, 0.1 * i, r * 0.25, r * 0.3, r * 0.25); B.add(C, 0xd8caa8, x, v, z + r * 0.12, 0, 0, 1.5708, r * 0.07, r * 0.8, r * 0.07); B.add(N, 0xe8dfc6, x, v, z + r * 0.45, 1.5708, 0, 0, r * 0.09, r * 0.36, r * 0.09); }
+        B.add(C, 0xe6c9b4, x, y + dir * r * 1.12, z + r * 0.12, 0.12, 0, 0.1, r * 0.07, r * 0.42, r * 0.07); B.add(C, 0x8c5a56, x, y + dir * r * 0.45, z - r * 0.32, -0.1, 0, 0, r * 0.18, r * 0.5, r * 0.18); B.add(S, 0x2a0104, x, y + dir * r * 0.7, z - r * 0.35, 0, 0, 0, r * 0.13, r * 0.05, r * 0.13);     // the cord, the windpipe
+      } else {
+        B.add(C, 0xe8dfc6, x, y + dir * r * 0.5, z, 0, 0, 0.1, r * 0.2, r * 1.05, r * 0.2); B.add(S, 0xd8c6a0, x - dir * r * 0.05, y + dir * r * 1.0, z, 0, 0, 0, r * 0.21, r * 0.1, r * 0.21); B.add(S, 0x6d0a12, x - dir * r * 0.05, y + dir * r * 1.06, z, 0, 0, 0, r * 0.12, r * 0.06, r * 0.12);
+        for (let i = 0; i < 4; i++) B.add(K.tet, 0xeee6d0, x + Math.cos(i * 1.7) * r * 0.17, y + dir * r * (1.06 + 0.13 * (i % 2)), z + Math.sin(i * 1.7) * r * 0.17, i, i * 2, 0, r * 0.09, r * 0.17, r * 0.07);        // splinters
       }
+      for (let i = 0; i < 4; i++) { const a = i * 1.7 + 0.5, l = r * (0.3 + 0.3 * q()); B.add(C, i % 2 ? 0x5a0a28 : 0xa01620, x + Math.cos(a) * r * 0.4, y + dir * (r * 0.3 + l * 0.5), z + Math.sin(a) * r * 0.4, Math.sin(a) * 0.4 * dir, 0, -Math.cos(a) * 0.4 * dir, r * 0.075, l, r * 0.075); }   // vessels
+      const p = new V3(), e = new V3(), o = new V3(), qq = new THREE.Quaternion(), Y = new V3(0, 1, 0), eu = new THREE.Euler();
+      for (let i = 0; i < 6; i++) {                                       // sinews: they stand out of it, then bend over and hang
+        const a = i / 6 * TAU + 0.7; p.set(x + Math.cos(a) * r * 0.55, y + dir * r * 0.15, z + Math.sin(a) * r * 0.55); o.set(Math.cos(a) * 0.4, dir, Math.sin(a) * 0.4).normalize(); let w = r * 0.062; const l = r * (0.26 + 0.12 * q());
+        for (let k = 0; k < 5; k++) { e.copy(p).addScaledVector(o, l); eu.setFromQuaternion(qq.setFromUnitVectors(Y, o)); B.add(C, k > 3 ? 0x9c1822 : 0xc79a88, (p.x + e.x) / 2, (p.y + e.y) / 2, (p.z + e.z) / 2, eu.x, eu.y, eu.z, w, l * 1.12, w); p.copy(e); w *= 0.84; o.x += Math.cos(a) * 0.32 + (q() - 0.5) * 0.5; o.z += Math.sin(a) * 0.32 + (q() - 0.5) * 0.5; o.y -= 0.42; o.normalize(); }
+      }
+      for (let i = 0; i < 3; i++) { const a = i * 2.2 + 1; B.add(S, FL[i], x + Math.cos(a) * r * 0.6, y + dir * r * 0.5, z + Math.sin(a) * r * 0.6, 0.3 * i, 0, 0.4, r * 0.18, r * 0.42, r * 0.14); }
     }
+    // fur soaked dark above a tear at the end of a limb of radius r (from y0 to y1), with runs going down
+    function soaked(B, K, r, y0, y1, n, seed) { for (let i = 0; i < n; i++) { const a = i * 2.399 + seed, y = y0 + (y1 - y0) * ((i * 0.618) % 1), c = Math.cos(a), s = Math.sin(a); smear(B, K, c * r, y, s * r, c, 0, s, r * (0.34 + 0.12 * (i % 3)), i + seed); } }
     function makeStump(fur, neck) {
       const g = new THREE.Group();
       if (neck) {
-        const cap = ball(0.05, fleshMat); cap.scale.y *= 0.6; g.add(cap);
-        for (let i = 0; i < 3; i++) { const t = new THREE.Mesh(armGeo, bloodMat); t.scale.set(0.01, 0.05, 0.01); t.position.set((i - 1) * 0.022, 0.01, (i % 2) * 0.02 - 0.01); t.rotation.z = (i - 1) * 0.5; g.add(t); }
-        tendons(g, 0, 0.0, 0, 1, 4);
+        g.add(baked('neckUp', false, function (B, K) { rawEnd(B, K, 0, 0.002, 0, 0.055, 1, true, 41); }));
+        g.add(baked('neckSoak', true, function (B, K) { soaked(B, K, 0.05, -0.05, -0.008, 11, 2); }));
       } else {
         // an arm that was torn off part-way: the upper arm is still on the shoulder (the group's origin, hanging down its own -y) and ends in a ragged red wound
         const sh = ball(0.066, fur); g.add(sh);
         const up = new THREE.Mesh(limbGeo, fur); up.scale.set(0.064, STUMP_L, 0.064); up.position.y = -STUMP_L / 2; up.rotation.x = Math.PI; g.add(up);   // (flipped: thick at the shoulder)
-        const soak = ball(1, bloodMat); soak.scale.set(0.058, 0.055, 0.058); soak.position.y = -STUMP_L + 0.032; g.add(soak);                          // the fur soaked dark red above the tear
-        const cut = ball(1, fleshMat); cut.scale.set(0.055, 0.032, 0.055); cut.position.y = -STUMP_L - 0.004; g.add(cut);                              // raw flesh at the end
-        const rag = ball(1, bloodMat); rag.scale.set(0.038, 0.03, 0.038); rag.position.set(-0.016, -STUMP_L - 0.022, 0.012); g.add(rag);                // torn meat hanging off the edge
-        const rag2 = ball(1, fleshMat); rag2.scale.set(0.025, 0.04, 0.025); rag2.position.set(0.02, -STUMP_L - 0.03, -0.014); g.add(rag2);
-        tendons(g, 0, -STUMP_L - 0.01, 0, -1, 4);
+        g.add(baked('armCut', false, function (B, K) { rawEnd(B, K, 0, -STUMP_L - 0.002, 0, 0.056, -1, false, 17); }));
+        g.add(baked('armSoak', true, function (B, K) { soaked(B, K, 0.062, -STUMP_L * 0.9, 0.03, 10, 1); }));
       }
       g.visible = false;
       return g;
     }
     function makeStains() {
-      const out = [], at = [[0.03, -0.2, 0.045, 0.05], [-0.04, -0.29, 0.05, 0.07], [0.0, -0.14, 0.06, 0.035], [0.05, -0.33, 0.035, 0.05], [-0.06, -0.2, 0.04, 0.04]];
-      for (let i = 0; i < at.length; i++) { const m = ball(1, bloodMat); m.scale.set(at[i][2], at[i][3], 0.012); m.position.set(at[i][0], at[i][1], FoxLook.torsoFront(at[i][0], at[i][1]) - 0.004); m.visible = false; out.push(m); }
+      const out = [baked('chest1', true, function (B, K) { torsoBlood(B, K, 0.04, 0.42, 15, 3); }), baked('chest2', true, function (B, K) { torsoBlood(B, K, 0.3, 0.86, 17, 8); })];
+      out.forEach(function (m) { m.visible = false; });
       return out;
     }
-    // bruises: flat blotches (purple, blue, green-yellow) on the belly and the face of a fox; they come up as it is thrown, knocked out and torn (level 0 to 1) and fade slowly
-    const BRU_COL = [0x5b2a73, 0x2f3d86, 0x6a1f45, 0x7d8a2b, 0x4a2a6a];
-    const bruTex = makeTex(64, 64, function (x, w, h) {                  // a soft blotch, darker in the middle, mottled
-      const g = x.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
-      g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.45, 'rgba(255,255,255,0.7)'); g.addColorStop(1, 'rgba(255,255,255,0)');
-      x.fillStyle = g; x.fillRect(0, 0, w, h);
-      for (let i = 0; i < 12; i++) { const px = w * (0.25 + 0.5 * R()), py = h * (0.25 + 0.5 * R()), r = 4 + 7 * R(), q = x.createRadialGradient(px, py, 0, px, py, r); q.addColorStop(0, 'rgba(0,0,0,0.35)'); q.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = q; x.fillRect(px - r, py - r, 2 * r, 2 * r); }
-    });
+    // bruises: they come up as a fox is thrown, knocked out and torn (level 0 to 1) and fade slowly. Eight kinds on one picture: 0, 1 a blow (dark red and purple in the middle, blue round it, green and yellow at the edge, mottled,
+    // with burst little vessels), 2 a row of knuckles, 3 a black eye, 4 something long (two dark lines with a pale one between), 5 a graze, 6 the marks of fingers, 7 a fresh red one. They multiply what is under them, so the fur
+    // and its light stay; a fresh one is red and purple, an old one goes blue, then green and yellow.
+    const bruTex = (function () {
+      const C = 128, cv = document.createElement('canvas'); cv.width = C * 4; cv.height = C * 2; const x = cv.getContext('2d'), r = mkRand(1931), TAU = 6.2832;
+      const spot = function (px, py, rx, ry, rot, c, al, hard) { x.save(); x.translate(px, py); x.rotate(rot); x.scale(1, ry / rx); const g = x.createRadialGradient(0, 0, 0, 0, 0, rx); g.addColorStop(0, 'rgba(' + c + ',' + al + ')'); g.addColorStop(hard || 0.45, 'rgba(' + c + ',' + al * 0.72 + ')'); g.addColorStop(1, 'rgba(' + c + ',0)'); x.fillStyle = g; x.beginPath(); x.arc(0, 0, rx, 0, TAU); x.fill(); x.restore(); };
+      const YE = '176,160,92', GR = '122,140,96', BL = '84,84,132', VI = '92,52,106', RE = '122,34,50', DK = '58,18,42', FR = '170,52,54';
+      const blow = function (px, py, rx, ry, rot, deep) {                  // one blow: the rings do not share a middle
+        const o = function (k) { return (r() - 0.5) * rx * k; };
+        for (let i = 0; i < 4; i++) spot(px + o(0.5), py + o(0.4), rx * (0.95 + r() * 0.25), ry * (0.95 + r() * 0.2), rot + r() * 0.5, i % 2 ? YE : GR, 0.42); for (let i = 0; i < 5; i++) spot(px + o(0.5), py + o(0.45), rx * (0.66 + r() * 0.3), ry * (0.6 + r() * 0.3), rot + r(), i % 2 ? BL : VI, 0.36);
+        for (let i = 0; i < 6; i++) spot(px + o(0.55), py + o(0.5), rx * (0.22 + r() * 0.3), ry * (0.22 + r() * 0.3), r() * 3, i % 3 ? RE : DK, 0.36 * deep); for (let i = 0; i < 26; i++) { const a = r() * TAU, d = Math.sqrt(r()) * 0.8; spot(px + Math.cos(a) * d * rx, py + Math.sin(a) * d * ry, rx * (0.05 + r() * 0.12), rx * (0.04 + r() * 0.09), a, r() < 0.6 ? DK : VI, 0.3 * deep); }
+        x.fillStyle = 'rgba(140,22,34,0.55)'; for (let i = 0; i < 70; i++) { const a = r() * TAU, d = 0.35 + 0.6 * r(); x.beginPath(); x.arc(px + Math.cos(a) * d * rx, py + Math.sin(a) * d * ry, 0.4 + r() * 0.8, 0, TAU); x.fill(); }        // (little vessels that burst)
+        x.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 9; i++) { const a = r() * TAU, d = 0.3 + r() * 0.6; spot(px + Math.cos(a) * d * rx, py + Math.sin(a) * d * ry, rx * (0.1 + r() * 0.16), rx * (0.08 + r() * 0.1), a, '0,0,0', 0.4); } x.globalCompositeOperation = 'source-over';
+      };
+      const A = [function () { blow(64, 64, 56, 48, 0.3, 1); }, function () { blow(58, 68, 50, 54, 1, 0.8); blow(84, 48, 26, 22, 0, 1); },
+        function () { for (let i = 0; i < 6; i++) spot(64 + (r() - 0.5) * 20, 66 + (r() - 0.5) * 12, 58, 40 + r() * 10, 0, i % 3 ? VI : YE, 0.26); for (let i = 0; i < 4; i++) blow(27 + i * 25 + (r() - 0.5) * 5, 64 - Math.sin((i + 0.5) / 4 * 3.14) * 12 + (r() - 0.5) * 7, 20 + r() * 5, 22 + r() * 6, r(), 0.75 + r() * 0.3); },
+        function () { for (let i = 0; i < 44; i++) { const a = 0.25 + i / 43 * 2.65 + (r() - 0.5) * 0.2, d = 36 + (r() - 0.5) * 16; spot(64 + Math.cos(a) * d * 1.18, 50 + Math.sin(a) * d * 0.98, 13 + r() * 9, 9 + r() * 6, a, [VI, RE, DK, BL, DK][i % 5], 0.34); } for (let i = 0; i < 12; i++) { const a = r() * TAU; spot(64 + Math.cos(a) * 38, 56 + Math.sin(a) * 34, 18, 13, a, i % 2 ? YE : VI, 0.18); } },
+        function () { x.save(); x.translate(64, 64); x.rotate(-0.5); for (let k = -1; k < 2; k += 2) for (let i = 0; i < 24; i++) spot(-54 + i * 4.7, k * 13 + (r() - 0.5) * 4, 9 + r() * 5, 6 + r() * 3, 0, [VI, RE, DK][i % 3], 0.3); for (let i = 0; i < 10; i++) spot(-50 + i * 11, 0, 15, 20, 0, i % 2 ? YE : BL, 0.13); x.restore(); },
+        function () { spot(64, 64, 54, 38, 0.2, FR, 0.3); x.lineCap = 'round'; for (let i = 0; i < 44; i++) { const y = 34 + r() * 60, x0 = 12 + r() * 30, l = 30 + r() * 62; x.strokeStyle = 'rgba(' + (r() < 0.6 ? '150,30,34' : '92,12,18') + ',' + (0.25 + r() * 0.5) + ')'; x.lineWidth = 0.5 + r() * r() * 2.6; x.beginPath(); x.moveTo(x0, y); x.lineTo(Math.min(118, x0 + l), y - l * 0.16 + (r() - 0.5) * 3); x.stroke(); } x.fillStyle = 'rgba(110,6,14,0.8)'; for (let i = 0; i < 26; i++) { x.beginPath(); x.arc(20 + r() * 88, 36 + r() * 54, 0.6 + r() * 1.5, 0, TAU); x.fill(); } },
+        function () { for (let i = 0; i < 4; i++) { blow(34 + i * 5, 22 + i * 27, 24, 11, 0.12 - i * 0.07, 0.9); } blow(98, 60, 15, 24, 0.2, 0.9); },
+        function () { for (let i = 0; i < 7; i++) spot(64 + (r() - 0.5) * 24, 64 + (r() - 0.5) * 20, 44 + r() * 12, 36 + r() * 12, r() * 3, FR, 0.2); for (let i = 0; i < 24; i++) { const a = r() * TAU, d = Math.sqrt(r()) * 34; spot(64 + Math.cos(a) * d, 64 + Math.sin(a) * d, 5 + r() * 9, 4 + r() * 6, a, i % 3 ? RE : VI, 0.28); } }];
+      A.forEach(function (f, i) { x.save(); x.beginPath(); x.rect((i % 4) * C + 1, (i >> 2) * C + 1, C - 2, C - 2); x.clip(); x.translate((i % 4) * C, (i >> 2) * C); f(); x.restore(); });
+      const t = new THREE.CanvasTexture(cv); t.anisotropy = 4; return t;
+    })();
+    function bruiseMat() {
+      const m = new THREE.MeshBasicMaterial({ map: bruTex, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.DstColorFactor, blendDst: THREE.ZeroFactor, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+      const u = m.userData.u = { uLv: { value: 0 }, uOld: { value: 0 } };
+      m.onBeforeCompile = function (sh) {                                   // (its own way, without the lamps and the shadows: what lies under it has them already)
+        sh.uniforms.uLv = u.uLv; sh.uniforms.uOld = u.uOld; sh.vertexShader = 'attribute float aTh;\nvarying float vTh;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vTh = aTh;');
+        sh.fragmentShader = 'uniform float uLv;\nuniform float uOld;\nvarying float vTh;\n' + sh.fragmentShader.replace('#include <map_fragment>', 'vec4 bq = texture2D(map, vUv);\n  float bk = bq.a * clamp((uLv - vTh) / 0.22, 0.0, 1.0);\n  if (bk < 0.01) discard;\n  float bl = dot(bq.rgb, vec3(0.34));\n  vec3 bc = mix(bq.rgb * vec3(1.12, 0.92, 0.98), mix(vec3(0.42, 0.44, 0.3), vec3(0.82, 0.78, 0.52), bl * 1.7), uOld);\n  diffuseColor.rgb = mix(vec3(1.0), bc, min(1.0, bk * mix(1.15, 0.8, uOld)));');
+      };
+      m.customProgramCacheKey = function () { return 'bruise'; };
+      return m;
+    }
     function makeBruises(body, foxH) {
       const out = [];
-      const add = function (par, zfn, x, y, rx, ry, th, ci, off) {                 // a patch of 11 x 11 points, each laid on the surface itself (so the blotch wraps around the body or the skull)
-        const mat = new THREE.MeshLambertMaterial({ color: BRU_COL[ci % BRU_COL.length], emissive: 0x100408, map: bruTex.tex, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-        const N = 10, pos = [], uv = [], idx = [], hx = rx * 1.35, hy = ry * 1.35;
-        for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) { const px = x + (i / N * 2 - 1) * hx, py = y + (j / N * 2 - 1) * hy; pos.push(px, py, zfn(px, py) - off); uv.push(i / N, j / N); }
-        for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const p = j * (N + 1) + i, q = p + 1, r = p + N + 1, u = r + 1; idx.push(p, r, q, q, r, u); }
-        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
-        const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.visible = false; par.add(m); out.push({ m: m, th: th });
+      const lay = function (par, zfn, off, list) {                            // patches of 13 x 13 points, each laid on the surface itself (so the blotch wraps round the body or the skull), all of them one shape
+        const N = 12, pos = [], uv = [], th = [], idx = [];
+        list.forEach(function (b, n) {
+          const c = b[5], co = Math.cos(b[6] || 0), si = Math.sin(b[6] || 0), v0 = pos.length / 3;
+          for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) { const u = i / N * 2 - 1, v = j / N * 2 - 1, px = b[0] + u * b[2], py = b[1] + v * b[3]; let z = zfn(px, py); if (!isFinite(z)) z = 0; pos.push(px, py, z - off - 0.0002 * n); const uu = (u * co - v * si) * 0.49 + 0.5, vv = (u * si + v * co) * 0.49 + 0.5; uv.push((c % 4 + Math.max(0.01, Math.min(0.99, uu))) / 4, (1 - (c >> 2) + Math.max(0.01, Math.min(0.99, vv))) / 2); th.push(b[4]); }
+          for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const p = v0 + j * (N + 1) + i, q = p + 1, r = p + N + 1; idx.push(p, r, q, q, r, r + 1); }
+        });
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('aTh', new THREE.Float32BufferAttribute(th, 1)); g.setIndex(idx); g.computeBoundingSphere();
+        const m = new THREE.Mesh(g, bruiseMat()); m.visible = false; m._nf = m._nw = true; par.add(m); out.push({ m: m, u: m.material.userData.u });
       };
-      [[-0.07, -0.18, 0.04, 0.03, 0.1, 0], [0.06, -0.22, 0.045, 0.035, 0.3, 1], [-0.02, -0.30, 0.05, 0.04, 0.5, 2], [0.07, -0.30, 0.03, 0.04, 0.7, 3], [-0.075, -0.27, 0.03, 0.025, 0.85, 4]].forEach(function (b) {
-        add(body, FoxLook.torsoFront, b[0], b[1], b[2], b[3], b[4], b[5], 0.003);
-      });
-      [[0.05, -0.016, 0.028, 0.02, 0.05, 0], [-0.052, -0.016, 0.03, 0.021, 0.4, 1], [0.028, 0.055, 0.03, 0.018, 0.6, 2], [-0.076, -0.045, 0.026, 0.022, 0.75, 3], [0.077, -0.045, 0.024, 0.02, 0.9, 4]].forEach(function (b) {
-        add(foxH, FoxLook.skullZ, b[0], b[1], b[2], b[3], b[4], b[5], 0.0015);
-      });
+      lay(body, FoxLook.torsoFront, 0.003, [[-0.046, -0.185, 0.064, 0.056, 0.06, 0], [0.044, -0.24, 0.064, 0.058, 0.2, 2, 0.15], [-0.036, -0.315, 0.072, 0.064, 0.36, 1, 1.3], [0.05, -0.335, 0.056, 0.056, 0.52, 7, 0.6], [0.012, -0.145, 0.066, 0.042, 0.46, 5, 0.3], [0.03, -0.205, 0.05, 0.046, 0.64, 1, 2.6], [-0.03, -0.4, 0.056, 0.042, 0.72, 0, 2]]);
+      lay(foxH, FoxLook.skullZ, 0.0015, [[0.049, 0.014, 0.038, 0.034, 0.05, 3, 0.25], [-0.051, 0.014, 0.038, 0.034, 0.38, 3, -0.25], [0.028, 0.054, 0.04, 0.026, 0.56, 5, 0.4], [-0.062, -0.034, 0.032, 0.026, 0.68, 0], [0.064, -0.036, 0.03, 0.026, 0.84, 1]]);
       return out;
     }
     function setBruises(list, lv) {
-      for (let i = 0; i < list.length; i++) {
-        const b = list[i], o = Math.max(0, Math.min(1, (lv - b.th) / 0.25)) * 0.92;
-        b.m.visible = o > 0.02; b.m.material.opacity = o;
-      }
+      const t = performance.now() / 1000; if (list.lv === undefined) { list.lv = 0; list.old = 0; list.t = t; }
+      const dt = Math.min(1, t - list.t); list.t = t; if (lv > list.lv + 0.02) list.old = Math.max(0, list.old - (lv - list.lv) * 2.5); else list.old = Math.min(1, list.old + dt / 150); list.lv = lv;       // (new blows are red and purple; in two and a half minutes they go green and yellow)
+      for (let i = 0; i < list.length; i++) { const b = list[i]; b.m.visible = lv > 0.03; b.u.uLv.value = lv; b.u.uOld.value = list.old * list.old; }
+    }
+    // something wet and heavy has hit a surface (or slides over it): a smear along the way it goes, or a burst when it goes straight in
+    function smear2(x, y, z, nx, ny, nz, size, vx, vy, vz) {
+      if (!bloodOn) return;
+      const vn = vx * nx + vy * ny + vz * nz, tx = vx - nx * vn, ty = vy - ny * vn, tz = vz - nz * vn, tg = Math.hypot(tx, ty, tz);
+      if (tg > 0.9 && tg > Math.abs(vn) * 0.5) { const l = size * (1.1 + Math.min(1.5, tg * 0.28)); put(x + tx / tg * l * 0.3, y + ty / tg * l * 0.3, z + tz / tg * l * 0.3, nx, ny, nz, l, size * (0.6 + 0.3 * R()), 10, tx, ty, tz); }
+      else splat(x, y, z, nx, ny, nz, size);
     }
     const parts = [];
     /* ---- a torn-off arm is drawn like the arms of the fox it came from: the same fur (with the fur texture), the same shoulder / elbow / wrist joints but on finer geometry, and the real paw
@@ -12340,9 +12649,8 @@ window.PX_EARLY = (function () {
       const paw = pawFor(skin, kind === 2);
       if (paw) { paw.position.y = -ARM_LO - 0.06; fore.add(paw); }
       else { const pb = ball(0.058, skin); pb.scale.set(0.058 * 0.85, 0.058 * 1.25, 0.058); pb.position.y = -ARM_LO - 0.03; fore.add(pb); }
-      const cut = hball(0.056, fleshMat); cut.scale.y *= 0.55; g.add(cut);
-      const sm = hball(0.05, bloodMat); sm.scale.set(0.055, 0.12, 0.055); sm.position.set(0, -0.06, 0.012); g.add(sm);
-      tendons(g, 0, 0.01, 0, 1, 4);
+      g.add(baked('armTop', false, function (B, K) { rawEnd(B, K, 0, 0.002, 0, 0.054, 1, false, 23); }));
+      g.add(baked('armTopSoak', true, function (B, K) { soaked(B, K, 0.056, -0.15, -0.012, 10, 4); }));
       return g;
     }
     // the spine: a chain of bloody vertebrae with side spurs and a dark cord, from the neck point out along the line from the head's centre through the neck (so held by the head it hangs straight down)
@@ -12428,10 +12736,9 @@ window.PX_EARLY = (function () {
     function makeHead(fur, css) {
       const g = new THREE.Group(), h = new THREE.Group();
       fillFoxHead(h, fur, css); h.scale.setScalar(1.25); g.add(h);
-      const cut = hball(0.055, fleshMat); cut.scale.set(0.055, 0.033, 0.055); cut.position.set(0, -0.075, 0.085); g.add(cut);
+      g.add(baked('headCut', false, function (B, K) { rawEnd(B, K, 0, -0.075, 0.085, 0.056, -1, true, 31); }));
+      g.add(baked('headSoak', true, function (B, K) { for (let i = 0; i < 9; i++) { const a = i * 0.698, c = Math.cos(a), s = Math.sin(a); smear(B, K, c * 0.062, -0.068 + 0.012 * (i % 3), 0.085 + s * 0.05, c, -0.5, s, 0.02 + 0.006 * (i % 3), i); } }));
       const spn = makeSpine(); g.add(spn); g.userData.spine = spn.userData;     // the spine comes out with the head and hangs below it
-      for (let i = 0; i < 3; i++) { const t = new THREE.Mesh(armGeo, bloodMat); t.scale.set(0.012, 0.09, 0.012); t.position.set((i - 1) * 0.025, -0.12, 0.085 + (i % 2) * 0.02); g.add(t); }
-      tendons(g, 0, -0.085, 0.085, -1, 4);
       return g;
     }
     function makePart(kind, css) {
@@ -12506,7 +12813,7 @@ window.PX_EARLY = (function () {
         }
         if (hit * 72 > 1.0 && c.t - c.splat > 0.15) {                               // a hard knock: a smear and a few drops
           c.splat = c.t;
-          splat(cC.x - cN.x * sm[3], cC.y - cN.y * sm[3], cC.z - cN.z * sm[3], cN.x, cN.y, cN.z, 0.3 + 0.1 * R());
+          smear2(cC.x - cN.x * sm[3], cC.y - cN.y * sm[3], cC.z - cN.z * sm[3], cN.x, cN.y, cN.z, 0.3 + 0.1 * R(), (P[a].x - Q[a].x) * 72, (P[a].y - Q[a].y) * 72, (P[a].z - Q[a].z) * 72);
           spray(cC, cN, 9, 2.2, 0.8, 0.6);
         }
       }
@@ -12575,7 +12882,7 @@ window.PX_EARLY = (function () {
               if (ny > 0.5) { p.v.x *= 0.72; p.v.z *= 0.72; grounded = true; }
               p.w.multiplyScalar(0.7);
               if (-vn > 1.0) {
-                splat(g.position.x - nx * p.r, g.position.y - ny * p.r, g.position.z - nz * p.r, nx, ny, nz, 0.3 + 0.1 * R());
+                smear2(g.position.x - nx * p.r, g.position.y - ny * p.r, g.position.z - nz * p.r, nx, ny, nz, 0.3 + 0.1 * R(), p.v.x, p.v.y, p.v.z);
                 tv2.set(nx, ny, nz); spray(g.position, tv2, 9, 2.2, 0.8, 0.6);
               }
             }
@@ -12730,7 +13037,7 @@ window.PX_EARLY = (function () {
       Ambience.scream(Math.min(1, vol), pan, kind !== 3);
     }
     function camPos(out) { headLocal(headL); return out.set(rig.position.x + headL.x, rig.position.y + headL.y, rig.position.z + headL.z); }
-    function screen(a) { if (!bloodOn) return; lensA = Math.min(1, lensA + a); lensFlip = R() < 0.5 ? -1 : 1; lens.rotation.z = (R() - 0.5) * 0.5; }
+    function screen(a) { if (bloodOn && a > 0.02) CrsFx.burst(Math.min(1, a)); }
 
     /* ---- the tear itself ---- */
     // kind 1 = left arm, 2 = right arm, 3 = head. p: where it came off, d: the way it goes (unit), q: the head's turn
@@ -12745,10 +13052,10 @@ window.PX_EARLY = (function () {
       for (let i = 0; i < 9; i++) {
         tn.set(d.x + (R() - 0.5) * 1.6, d.y + (R() - 0.5) * 1.6, d.z + (R() - 0.5) * 1.6).normalize();
         const hit = hitSolid(p.x, p.y, p.z, p.x + tn.x * 2.2, p.y + tn.y * 2.2, p.z + tn.z * 2.2);
-        if (hit) splat(hit.x, hit.y, hit.z, hit.nx, hit.ny, hit.nz, 0.7 + 0.6 * R());
+        if (hit) { splat(hit.x, hit.y, hit.z, hit.nx, hit.ny, hit.nz, 0.5 + 0.5 * R(), tn.x * 4, tn.y * 4, tn.z * 4); if (hit.ny < -0.6) for (let q = 0; q < 2; q++) leak(hit.x + (R() - 0.5) * 0.3, hit.y, hit.z + (R() - 0.5) * 0.3); }
       }
       const f = floorBelow(p.x, p.y, p.z);
-      if (f !== null) for (let i = 0; i < 4; i++) splat(p.x + (R() - 0.5) * 0.9, f, p.z + (R() - 0.5) * 0.9, 0, 1, 0, 0.8 + 0.7 * R());
+      if (f !== null) for (let i = 0; i < 4; i++) splat(p.x + (R() - 0.5) * 0.9, f, p.z + (R() - 0.5) * 0.9, 0, 1, 0, 0.5 + 0.5 * R());
       camPos(tv);
       const dist = tv.distanceTo(p);
       if (me) { screen(head ? 1 : 0.7); Ambience.gore(1, 0, head); Ambience.scream(1, 0, !head); }
@@ -12771,9 +13078,10 @@ window.PX_EARLY = (function () {
       const up = kind === 3 ? 1 : 0;
       for (let i = 0; i < n; i++) {
         tn.set(R() * 2 - 1, R() * 2 - 1, R() * 2 - 1);
-        const s = (kind === 3 ? 2.6 + 2.2 * pulse : 1.0 + 1.9 * pulse) * (0.5 + R());
-        drop(p.x + tn.x * 0.02, p.y + tn.y * 0.02, p.z + tn.z * 0.02, d.x * s + tn.x * 0.8, d.y * s + tn.y * 0.8 + up * s * 0.5, d.z * s + tn.z * 0.8, 1.2 + R() * 1.2, 0.6 + R());
+        const jet = pulse > 0.25 && R() < 0.72, w = jet ? 0.2 : 0.75, s = jet ? (kind === 3 ? 2.9 + 2.3 * pulse : 1.5 + 2.4 * pulse) * (0.86 + 0.2 * R()) : (0.35 + 0.8 * R());
+        drop(p.x + tn.x * 0.02, p.y + tn.y * 0.02, p.z + tn.z * 0.02, d.x * s + tn.x * w, d.y * s + tn.y * w + up * s * 0.4 + (jet ? 0.5 : 0), d.z * s + tn.z * w, 1.2 + R() * 1.2, jet ? 1.1 + 0.7 * R() : 0.6 + R());
       }
+      if (n > 6 && R() < 0.3) mist(p.x, p.y, p.z, d.x * 0.7, d.y * 0.7 + up * 0.5, d.z * 0.7, 0.05 + 0.05 * R(), 0.22);
     }
 
     // a torn-off piece that is used up (put back on its fox): it is gone from the floor / the paw. regain() also remembers it for a few seconds so a copy that is being carried on another screen is not dropped
@@ -12795,22 +13103,27 @@ window.PX_EARLY = (function () {
     }
     function recentRegain(kind, css) { for (let i = 0; i < regains.length; i++) if (regains[i].k === kind && regains[i].css === css && clock - regains[i].t < 4) return true; return false; }
 
+    // everything wet is gone: the drops, the stains, the pools, the prints
+    function wetClear() {
+      for (let i = 0; i < MAXD; i++) { dLife[i] = 0; dP[i * 4 + 1] = -9999; dP[i * 4 + 3] = 0; }
+      dHigh = 0; dLive = 0; dNext = 0; dGeo.instanceCount = 0; drops.visible = false;
+      sCnt = 0; sIdx = SPL_BIG; bIdx = 0; splB.fill(-999); splM.count = 0; splM.visible = false; sLo = 0; sHi = SPL_CAP - 1; crowd.fill(0); big.length = 0; leaks.length = 0; soles.clear();
+      for (let i = 0; i < POOLS; i++) pools[i].on = false; poolNext = 0; poolM.count = 0; poolM.visible = false;
+    }
     // switching blood off wipes what is already there (the torn-off pieces lying about stay)
     function setBlood(on) {
-      bloodOn = !!on; bloodMat.visible = bloodOn;
+      bloodOn = !!on; bloodMat.visible = soakMat.visible = bloodOn;
       if (bloodOn) return;
-      for (let i = 0; i < MAXD; i++) { dLife[i] = 0; dPos[i * 3 + 1] = -9999; }
-      dHigh = 0; dLive = 0; dNext = 0; drops.visible = false; dAttr.needsUpdate = true;
-      for (let v = 0; v < SPL_N; v++) { sCnt[v] = 0; sIdx[v] = 0; splM[v].count = 0; splM[v].visible = false; }
+      wetClear();
       for (let i = 0; i < CH_CAP; i++) ch[i].on = false;
       chHigh = 0; chNext = 0; chM.count = 0; chM.visible = false;
-      for (let i = 0; i < POOLS; i++) { pools[i].on = false; pools[i].m.visible = false; }
-      lensA = 0; lens.visible = false;
+      try { CrsFx.clear(); } catch (e) { /* (not made yet) */ }
     }
 
     /* ---- the Crusher's mace: the one it hits comes apart into 14 to 22 pieces, each falling, bouncing and coming to rest on its own, in a great deal of blood ---- */
     const GIB_MAX = 66, gibs = [];
     let gibKit = null;
+    const GK = ['head', 'arm', 'top', 'bottom', 'rib', 'spine', 'gut', 'organ', 'hunk', 'eye', 'bit'];
     const gibFur = {};
     // each kind of piece is baked once into at most two meshes: the coat (in the victim's colour) and everything else (painted, and wet)
     function gibBake() {
@@ -12861,7 +13174,7 @@ window.PX_EARLY = (function () {
         for (let i = 0; i < 5; i++) G.add(S, BONE, 0, 0.055 + i * 0.022, 0.062, 0, 0, 0, 0.014, 0.01, 0.014);
         G.add(S, 0x6a0a12, -0.035, 0.078, -0.012, 0.4, 0.6, 0, 0.03, 0.022, 0.026); G.add(tor, PINK, 0.028, 0.072, -0.02, 1.2, 0.4, 0, 0.026, 0.026, 0.05); r = 0.09;
       } else if (kind === 'hunk') {
-        F.add(S, W, 0, -0.008, 0, 0.3, 0.2, 0, 0.064, 0.046, 0.056); G.add(S, FLESH, 0.006, 0.02, 0.004, 0, 0.5, 0.2, 0.052, 0.032, 0.046); G.add(S, DARK, -0.02, 0.028, -0.012, 0, 0, 0, 0.024); G.add(cy, BONE, 0.02, 0.042, 0.008, 0.3, 0, -0.7, 0.009, 0.06, 0.009); G.add(S, BONE, 0.04, 0.062, 0.016, 0, 0, 0, 0.012);
+        F.add(K.flap, W, 0, 0.004, 0, Math.PI + 0.2, 0.2, 0.1, 0.062, 0.05, 0.05); F.add(K.flap, W, 0.03, 0.002, 0.018, Math.PI - 0.3, 0.9, -0.5, 0.034, 0.03, 0.03); G.add(lump, 0x8a101a, 0, 0.004, 0, 0.3, 0.2, 0, 0.056, 0.03, 0.045); G.add(lump, FLESH, 0.016, 0.02, 0.008, 1, 0.5, 0.2, 0.034, 0.024, 0.03); G.add(lump, 0xa8262e, -0.022, 0.018, -0.012, 0.4, 2, 0.6, 0.028, 0.024, 0.024); G.add(lump, DARK, -0.004, 0.026, 0.022, 0, 1, 0, 0.022, 0.016, 0.018); for (let i = 0; i < 7; i++) G.add(S, i % 2 ? 0xc99a5e : 0xd9b486, Math.cos(i * 0.9) * 0.046, 0.008, Math.sin(i * 0.9) * 0.038, 0, 0, 0, 0.008, 0.006, 0.008); G.add(cy, BONE, 0.02, 0.042, 0.008, 0.3, 0, -0.7, 0.009, 0.06, 0.009); G.add(S, BONE, 0.04, 0.062, 0.016, 0, 0, 0, 0.012);
         for (let i = 0; i < 6; i++) G.add(cn, FLESH, Math.cos(i) * 0.045, 0.026, Math.sin(i) * 0.04, Math.sin(i) * 1.1, 0, -Math.cos(i) * 1.1, 0.012, 0.035, 0.012);
         r = 0.055;
       } else if (kind === 'tail') {
@@ -12883,14 +13196,14 @@ window.PX_EARLY = (function () {
       } else if (kind === 'ear') {
         F.add(cn, W, 0, 0.008, 0, 0, 0, 0, 0.036, 0.08, 0.022); G.add(cn, 0x6e2a30, 0, 0.004, -0.014, 0, 0, 0, 0.022, 0.056, 0.008); stump(0, -0.034, 0, 0.024, -1, false); r = 0.03;
       } else {
-        F.add(S, W, 0, -0.006, 0, 0.4, 0, 0.3, 0.04, 0.024, 0.034); G.add(S, FLESH, 0.004, 0.012, 0, 0, 0.3, 0, 0.032, 0.022, 0.028); G.add(tet, BONE, 0.016, 0.028, 0.006, 1, 2, 0, 0.013); for (let i = 0; i < 4; i++) G.add(cn, DARK, Math.cos(i * 1.6) * 0.028, 0.016, Math.sin(i * 1.6) * 0.024, Math.sin(i * 1.6), 0, -Math.cos(i * 1.6), 0.008, 0.026, 0.008); r = 0.035;
+        F.add(K.flap, W, 0, 0.002, 0, Math.PI + 0.3, 0.4, 0.3, 0.038, 0.026, 0.032); G.add(lump, FLESH, 0.002, 0.006, 0, 0.5, 0.3, 0, 0.034, 0.02, 0.028); G.add(lump, 0x74090f, -0.01, 0.014, 0.006, 0, 2, 0.4, 0.02, 0.016, 0.018); G.add(tet, BONE, 0.016, 0.028, 0.006, 1, 2, 0, 0.013); for (let i = 0; i < 4; i++) G.add(cn, DARK, Math.cos(i * 1.6) * 0.028, 0.016, Math.sin(i * 1.6) * 0.024, Math.sin(i * 1.6), 0, -Math.cos(i * 1.6), 0.008, 0.026, 0.008); r = 0.035;
       }
       return (K.cache[kind] = { fur: F.geo(), gore: G.geo(), r: r });
     }
     function gibParts() {
       if (gibKit) return gibKit;
-      gibKit = { cache: {}, ball: new THREE.SphereGeometry(1, 10, 7), cyl: new THREE.CylinderGeometry(1, 0.86, 1, 9), cone: new THREE.ConeGeometry(1, 1, 6), tet: new THREE.IcosahedronGeometry(1, 0), tor: new THREE.TorusGeometry(1, 0.12, 6, 18, 4.3),
-        goreM: new THREE.MeshPhongMaterial({ vertexColors: true, specular: 0x553333, shininess: 40, emissive: 0x140203 }) };
+      gibKit = { cache: {}, ball: new THREE.SphereGeometry(1, 10, 7), cyl: new THREE.CylinderGeometry(1, 0.86, 1, 9), cone: new THREE.ConeGeometry(1, 1, 6), flap: new THREE.SphereGeometry(1, 11, 5, 0, 6.2832, 0, 1.25), tet: new THREE.IcosahedronGeometry(1, 0), tor: new THREE.TorusGeometry(1, 0.12, 6, 18, 4.3),
+        goreM: new THREE.MeshPhongMaterial({ vertexColors: true, specular: 0x8a5a5a, shininess: 58, emissive: 0x120203 }) };
       return gibKit;
     }
     function gibPiece(kind, fm) {
@@ -12928,7 +13241,7 @@ window.PX_EARLY = (function () {
       if (!(name in bloodGeo)) { const B = gibBake(); make(B, gibParts()); bloodGeo[name] = B.geo(); }
       return new THREE.Mesh(bloodGeo[name], gibParts().goreM);
     }
-    const BL = [0x570106, 0x6b030b, 0x3d0004, 0x7c060f];
+    const BL = [0x4a0105, 0x5c0209, 0x330003, 0x6e050d];
     function smear(B, K, x, y, z, nx, ny, nz, r, i) {                     // a ragged wet soak lying on the surface: lumpy overlapping blots, spatter round them, thin runs down
       const n = new V3(nx, ny, nz).normalize(), e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new V3(0, 0, 1), n));
       const at = function (a, d, lift) { return new V3(Math.cos(a) * d, Math.sin(a) * d, lift).applyEuler(e).add(new V3(x, y, z)); };
@@ -13016,17 +13329,25 @@ window.PX_EARLY = (function () {
         P.g.rotation.set(R() * 6.28, R() * 6.28, R() * 6.28);
         P.v = new V3(d.x / dl * (1.2 + R() * 2.6) + (R() - 0.5) * 3, 1.2 + R() * 3.2 + d.y / dl, d.z / dl * (1.2 + R() * 2.6) + (R() - 0.5) * 3);
         P.w = new V3((R() - 0.5) * 16, (R() - 0.5) * 16, (R() - 0.5) * 16);
-        P.life = 25 + R() * 4; P.rest = false; P.drip = R() * 0.1; P.hits = 0; P.bleed = 1.1 + R() * 0.8;
+        P.k = GK.indexOf(k) + 1; P.css = key; P.sp = sp; P.gone = false; P.held = 0; P.life = 28 + R() * 6; P.rest = false; P.drip = R() * 0.1; P.hits = 0; P.bleed = 1.1 + R() * 0.8;
         root.add(P.g); gibs.push(P);
       }
-      while (gibs.length > GIB_MAX) root.remove(gibs.shift().g);
+      for (let i = 0; i < gibs.length && gibs.length > GIB_MAX;) { if (gibs[i].held) i++; else { gibs[i].gone = true; root.remove(gibs[i].g); gibs.splice(i, 1); } }
       try { CrushLook.splash(p); } catch (e) { /* the look is optional */ }
       chunks(p, d, 70); chunks({ x: p.x, y: p.y + 0.2, z: p.z }, { x: 0, y: 1, z: 0 }, 44);
       // a burst of it: up, out all round, and hard along the way the blow went
       spray(p, { x: 0, y: 1, z: 0 }, 70, 3.4, 1.6, 1.2); spray(p, { x: d.x / dl, y: 0.25, z: d.z / dl }, 90, 4.6, 0.7, 0.6);
       for (let i = 0; i < 6; i++) { const a = i / 6 * 6.2832; spray(p, { x: Math.cos(a), y: 0.3, z: Math.sin(a) }, 18, 2.8, 0.5, 0.8); }
-      pool(p.x, p.y, p.z, 2.3); pool(p.x + d.x / dl * 0.8, p.y, p.z + d.z / dl * 0.8, 1.3);
-      if (bloodOn) for (let i = 0; i < 38; i++) { const x = p.x + (R() - 0.5) * 3.2 + d.x / dl * R(), z = p.z + (R() - 0.5) * 3.2 + d.z / dl * R(), f = floorBelow(x, p.y, z); if (f !== null) splat(x, f, z, 0, 1, 0, 0.14 + R() * 0.42); }
+      pool(p.x, p.y, p.z, 1.35); pool(p.x + d.x / dl * 1.05 + (R() - 0.5) * 0.5, p.y, p.z + d.z / dl * 1.05 + (R() - 0.5) * 0.5, 0.75); pool(p.x + (R() - 0.5) * 2.2, p.y, p.z + (R() - 0.5) * 2.2, 0.5);
+      if (bloodOn) {
+        for (let i = 0; i < 12; i++) mist(p.x + (R() - 0.5) * 0.35, p.y + (R() - 0.4) * 0.5, p.z + (R() - 0.5) * 0.35, d.x / dl * 1.6 * R() + (R() - 0.5) * 2, 0.5 * R(), d.z / dl * 1.6 * R() + (R() - 0.5) * 2, 0.16 + 0.2 * R(), 0.3 + 0.25 * R());
+        for (let i = 0; i < 20; i++) {                                    // and it goes over the walls and the ceiling, most of it the way of the blow
+          const w = i < 11 ? 1 : 0; tn.set(d.x / dl * w * 1.3 + (R() - 0.5) * 1.7, (R() - 0.35) * 1.1, d.z / dl * w * 1.3 + (R() - 0.5) * 1.7).normalize();
+          const hit = hitSolid(p.x, p.y, p.z, p.x + tn.x * 1.5, p.y + tn.y * 1.5, p.z + tn.z * 1.5) || hitSolid(p.x + tn.x * 1.4, p.y + tn.y * 1.4, p.z + tn.z * 1.4, p.x + tn.x * 3.2, p.y + tn.y * 3.2, p.z + tn.z * 3.2);
+          if (hit && hit.ny < 0.6) { splat(hit.x, hit.y, hit.z, hit.nx, hit.ny, hit.nz, 0.34 + 0.5 * R(), tn.x * 5, tn.y * 5, tn.z * 5); if (hit.ny < -0.6) leak(hit.x, hit.y, hit.z); }
+        }
+      }
+      if (bloodOn) for (let i = 0; i < 38; i++) { const x = p.x + (R() - 0.5) * 3.2 + d.x / dl * R(), z = p.z + (R() - 0.5) * 3.2 + d.z / dl * R(), f = floorBelow(x, p.y, z); if (f !== null) splat(x, f, z, 0, 1, 0, 0.12 + R() * 0.4, (x - p.x) * 5, -2.4, (z - p.z) * 5); }
       return n;
     }
     // at load: the pieces are made once for each kind of survivor, so the first hit does not stop the game to make them
@@ -13040,8 +13361,9 @@ window.PX_EARLY = (function () {
     function gibStep(dt) {
       for (let i = gibs.length - 1; i >= 0; i--) {
         const c = gibs[i];
+        if (c.held) { if (c.wet > 0) { c.wet -= dt; c.drip -= dt; if (c.drip <= 0) { c.drip = 0.22 + (9 - c.wet) * 0.06; drop(c.g.position.x, c.g.position.y - c.r * 0.6, c.g.position.z, (R() - 0.5) * 0.3, -0.1, (R() - 0.5) * 0.3, 2, 0.8); } } continue; }       // (in a paw: it only drips)
         c.life -= dt;
-        if (c.life <= 0) { root.remove(c.g); gibs.splice(i, 1); continue; }
+        if (c.life <= 0) { c.gone = true; root.remove(c.g); gibs.splice(i, 1); continue; }
         if (c.life < 1) c.g.scale.setScalar(Math.max(0.01, c.life));
         if (c.bleed > 0) {                                    // fresh pieces pour blood for a second or two, flying or lying
           c.bleed -= dt; c.drip -= dt;
@@ -13060,7 +13382,7 @@ window.PX_EARLY = (function () {
           c.v.x -= 1.35 * vn * nx; c.v.y -= 1.35 * vn * ny; c.v.z -= 1.35 * vn * nz;                      // it bounces
           c.v.multiplyScalar(ny > 0.5 ? 0.72 : 0.85); c.w.multiplyScalar(0.6);
           c.w.x += c.v.z * 3; c.w.z -= c.v.x * 3;                                                        // and rolls on
-          if (bloodOn && Math.abs(vn) > 0.8 && c.hits++ < 3) splat(c.g.position.x - nx * c.r, c.g.position.y - ny * c.r, c.g.position.z - nz * c.r, nx, ny, nz, c.r * 2.4 + 0.05 * R());
+          if (bloodOn && Math.abs(vn) > 0.8 && c.hits++ < 4) smear2(c.g.position.x - nx * c.r, c.g.position.y - ny * c.r, c.g.position.z - nz * c.r, nx, ny, nz, c.r * 3 + 0.06 * R(), c.v.x + vn * nx, c.v.y + vn * ny, c.v.z + vn * nz);
           if (ny > 0.5 && c.v.lengthSq() < 0.2) {
             c.rest = true; c.v.set(0, 0, 0);
             if (c.flat) c.g.rotation.set(Math.PI / 2, c.g.rotation.y, 0, 'YXZ');      // an arm comes to rest lying down
@@ -13072,12 +13394,33 @@ window.PX_EARLY = (function () {
         c.g.rotation.x += c.w.x * dt; c.g.rotation.y += c.w.y * dt; c.g.rotation.z += c.w.z * dt;
       }
     }
-    function gibClear() { gibs.forEach(function (c) { root.remove(c.g); }); gibs.length = 0; }
+    // how light the place is (the drops and the mist have no lamps of their own to look at)
+    let hemi = null; function ambient() { if (!hemi) scene.children.forEach(function (o) { if (o.isHemisphereLight) hemi = o; }); return hemi ? Math.max(0.3, Math.min(1, hemi.intensity * (hemi.color.r * 0.3 + hemi.color.g * 0.5 + hemi.color.b * 0.2) * 1.95)) : 1; }
+    // the pieces that are moving now ask only the boxes near them
+    function moving() {
+      let x0 = 1e9, y0 = 1e9, z0 = 1e9, x1 = -1e9, y1 = -1e9, z1 = -1e9;
+      const add = function (p) { if (p.x < x0) x0 = p.x; if (p.x > x1) x1 = p.x; if (p.y < y0) y0 = p.y; if (p.y > y1) y1 = p.y; if (p.z < z0) z0 = p.z; if (p.z > z1) z1 = p.z; };
+      for (let i = 0; i < chHigh; i++) if (ch[i].on && !ch[i].rest) add(ch[i].p);
+      for (let i = 0; i < gibs.length; i++) if (!gibs[i].rest) add(gibs[i].g.position);
+      for (let i = 0; i < parts.length; i++) if (!parts[i].held && parts[i].rest < 2) add(parts[i].g.position);
+      pushSub = x1 >= x0 ? gather(x0 - 1.6, y0 - 1.6, z0 - 1.6, x1 + 1.6, y1 + 1.6, z1 + 1.6) : null;
+    }
+    function gibClear() { gibs.forEach(function (c) { c.gone = true; root.remove(c.g); }); gibs.length = 0; }
+    // (v319) every piece can be picked up. GK: the kinds, as they are told to the others (1 .. 11)
+    function nearGib(x, y, z, maxD) { let best = null, bd = maxD; for (let i = 0; i < gibs.length; i++) { const c = gibs[i]; if (c.held) continue; const p = c.g.position, d = Math.hypot(p.x - x, p.y - y, p.z - z) - c.r; if (d < bd) { bd = d; best = c; } } return best ? { gib: best, d: bd } : null; }
+    function holdGib(c) { c.held = 1; c.rest = false; c.bleed = 0; c.wet = Math.min(9, c.life * 0.4); c.drip = 0.2; c.v.set(0, 0, 0); c.g.scale.setScalar(1); }
+    function freeGib(c, vx, vy, vz) { if (c.gone) return; c.held = 0; c.rest = false; c.life = 45; c.hits = 0; c.bleed = 0.25; c.drip = 0; c.v.set(vx, vy, vz); c.w.set((R() - 0.5) * 12, (R() - 0.5) * 12, (R() - 0.5) * 12); }
+    // another player has picked up a piece of kind k near (x, y, z): ours is the nearest of that kind; when there is none left here, one is made
+    function takeGib(k, x, y, z) {
+      let best = null, bd = 9; for (let i = 0; i < gibs.length; i++) { const c = gibs[i]; if (c.held || c.k !== k) continue; const p = c.g.position, d = Math.hypot(p.x - x, p.y - y, p.z - z); if (d < bd) { bd = d; best = c; } } if (best) return best;
+      const kind = GK[k - 1]; if (!kind) return null; const key = '#d9672a'; let P = null; try { P = kind === 'head' || kind === 'arm' || kind === 'top' || kind === 'bottom' ? modelPiece(kind, modelParts('fox', key), 0) : gibPiece(kind, gibFur[key] || (gibFur[key] = new THREE.MeshLambertMaterial({ color: 0xd9672a, emissive: 0x361a0a }))); } catch (e) { return null; }
+      P.k = k; P.css = key; P.sp = 'fox'; P.gone = false; P.held = 0; P.v = new V3(); P.w = new V3(); P.life = 30; P.rest = false; P.drip = 0; P.hits = 0; P.bleed = 0; P.g.position.set(x, y, z); root.add(P.g); gibs.push(P); return P;
+    }
 
     return {
-      gib: gib, warmGib: warmGib, gibCount: function () { return gibs.length; },
+      gib: gib, nearGib: nearGib, holdGib: holdGib, freeGib: freeGib, takeGib: takeGib, gibs: gibs, warmGib: warmGib, gibCount: function () { return gibs.length; },
       setBlood: setBlood, blood: function () { return bloodOn; },
-      wipe: function (on) { wipeKey = !!on; }, root: root, rip: rip, spray: spray, chunks: chunks, splat: splat, pool: pool, floorBelow: floorBelow, screen: screen,
+      wipe: function (on) { wipeKey = !!on; }, wiping: function () { return wipeKey; }, step: step, put: put, stamp: stamp, mist: mist, soles: soles, drops: function () { return dHigh; }, root: root, rip: rip, spray: spray, chunks: chunks, splat: splat, pool: pool, floorBelow: floorBelow, screen: screen,
       stumpFor: makeStump, stains: makeStains, bruises: makeBruises, setBruises: setBruises, piece: function (kind, fur, css) { return kind === 3 ? makeHead(fur, css) : makeArm(fur); },
       // the torn-off part and the blood, at once, for this avatar (marks it so the same loss seen later in its flags does not play it again)
       tearFx: function (av, kind, t) {
@@ -13108,70 +13451,39 @@ window.PX_EARLY = (function () {
       // the red frame that closes in while bleeding out (0..1)
       vignette: function (v) { vigWant = v; },
       fit: function (sx, sy) {                                           // computer view: size the frames to this screen (null = the headset's, 1:1)
-        if (sx === null) { lens.scale.set(1, 1, 1); bleedV.scale.set(1, 1, 1); return; }
-        lens.scale.set(sx, sy, 1); bleedV.scale.set(sx, sy, 1);
+        if (sx === null) bleedV.scale.set(1, 1, 1); else bleedV.scale.set(sx, sy, 1);
       },
-      hideOverlays: function () { const s = [lens.visible, bleedV.visible, false]; lens.visible = false; bleedV.visible = false; try { s[2] = CrsFx.hide(); } catch (e) { /* (not made yet) */ } return s; },
-      showOverlays: function (s) { lens.visible = s[0]; bleedV.visible = s[1]; try { CrsFx.show(s[2]); } catch (e) { /* (not made yet) */ } },
+      hideOverlays: function () { const s = [false, bleedV.visible, false]; bleedV.visible = false; try { s[2] = CrsFx.hide(); } catch (e) { /* (not made yet) */ } return s; },
+      showOverlays: function (s) { bleedV.visible = s[1]; try { CrsFx.show(s[2]); } catch (e) { /* (not made yet) */ } },
       update: function (dt, t) {
         clock += dt;
-        // the lens: blood fades slowly
-        {                                                                  // blood on the screen stays until you wipe it off: move a paw across your face (headset), or hold B (computer)
-          camera.getWorldPosition(wpC); camera.getWorldDirection(wpD);
-          for (let i = 0; i < hands.length; i++) {
-            const h = hands[i]; if (!h.mesh) continue;
-            h.mesh.getWorldPosition(wpH);
-            const moved = wpHas[i] ? wpH.distanceTo(wpP[i]) : 0; wpP[i].copy(wpH); wpHas[i] = true;
-            wpV.copy(wpH).sub(wpC); const dist = wpV.length();
-            if (lensA > 0 && dist < 0.4 && wpV.dot(wpD) / (dist || 1) > 0.5 && moved < 0.6) lensA -= moved * 1.6;
-          }
-          if (lensA > 0 && wipeKey) lensA -= dt * 0.9;
-          if (lensA < 0) lensA = 0;
-        }
-        lens.material.opacity = Math.min(0.95, lensA); lens.visible = lensA > 0.01;
-        lens.scale.x = Math.abs(lens.scale.x) * lensFlip;
+        UT.value = clock; uAmb.value = ambient();
         vigNow += (vigWant - vigNow) * Math.min(1, 3 * dt);
         bleedV.material.opacity = vigNow > 0.005 ? Math.min(0.97, vigNow * (0.62 + 0.38 * Math.pow(Math.max(0, Math.sin(t * 8.2)), 2))) : 0;
         bleedV.visible = vigNow > 0.005;
-        // droplets
-        if (dHigh) {
-          let live = 0;
-          for (let i = 0; i < dHigh; i++) {
-            if (dLife[i] <= 0) continue;
-            const o = i * 3;
-            dLife[i] -= dt;
-            if (dLife[i] <= 0) { dPos[o + 1] = -9999; continue; }
-            dVel[o + 1] -= 9.8 * dt;
-            const nx = dPos[o] + dVel[o] * dt, ny = dPos[o + 1] + dVel[o + 1] * dt, nz = dPos[o + 2] + dVel[o + 2] * dt;
-            const hit = hitSolid(dPos[o], dPos[o + 1], dPos[o + 2], nx, ny, nz);
-            if (hit) { splat(hit.x, hit.y, hit.z, hit.nx, hit.ny, hit.nz, 0.1 + 0.14 * dSz[i] * R()); dLife[i] = 0; dPos[o + 1] = -9999; continue; }
-            dPos[o] = nx; dPos[o + 1] = ny; dPos[o + 2] = nz; live++;
-          }
-          dLive = live;
-          dAttr.needsUpdate = true;
-          if (!live) { dHigh = 0; drops.visible = false; }
-        }
+        dropStep(dt);
+        leakStep(dt);
+        try { moving();
         chunkStep(dt);
         gibStep(dt);
         partStep(dt);
+        } finally { pushSub = null; subOn = false; }                       // (whatever happens: everybody else looks at the whole world again)
         poolStep();
         woundStep();
+        splStep();
       },
       clear: function () {
         try { CrsFx.clear(); } catch (e) { /* (not made yet) */ }
         gibClear();
         wounds.forEach(function (w) { sleeve(w.u, false); }); wounds.clear();
-        for (let i = 0; i < MAXD; i++) { dLife[i] = 0; dPos[i * 3 + 1] = -9999; }
-        dHigh = 0; dLive = 0; dNext = 0; drops.visible = false; dAttr.needsUpdate = true;
-        for (let v = 0; v < SPL_N; v++) { sCnt[v] = 0; sIdx[v] = 0; splM[v].count = 0; splM[v].visible = false; }
+        wetClear();
         for (let i = 0; i < CH_CAP; i++) ch[i].on = false;
         chHigh = 0; chNext = 0; chM.count = 0; chM.visible = false;
-        for (let i = 0; i < POOLS; i++) { pools[i].on = false; pools[i].m.visible = false; }
         while (parts.length) { const q = parts.pop(); q.gone = true; root.remove(q.g); }
-        lensA = 0; lens.visible = false; bleedV.visible = false; vigWant = 0; vigNow = 0;
+        bleedV.visible = false; vigWant = 0; vigNow = 0;
       },
       stats: function () {
-        let sp = 0; for (let v = 0; v < SPL_N; v++) sp += sCnt[v];
+        let sp = 0; for (let i = 0; i < sCnt; i++) if (clock < splB[i * 4 + 1] + splB[i * 4 + 3]) sp++; const lensA = (function () { try { return CrsFx.wet(); } catch (e) { return 0; } })();
         let c = 0; for (let i = 0; i < chHigh; i++) if (ch[i].on) c++;
         let po = 0; for (let i = 0; i < POOLS; i++) if (pools[i].on) po++;
         return { blood: bloodOn, drops: dLive, splats: sp, chunks: c, parts: parts.length, pools: po, lens: lensA, vig: vigNow, kinds: parts.map(function (p) { return p.kind; }) };
@@ -13245,7 +13557,10 @@ window.PX_EARLY = (function () {
     // MUTE / BLOCK / REPORT (from the shop's leaderboard). Players are known by their name, which belongs to one device, so a mute or a block stays when they come back in another room.
     // MUTE: you do not hear them. BLOCK: you do not hear them and they are not drawn on your screen (so you cannot grab or punch them either). REPORT: sent to the server, once per player per room.
     const Safety = (function () {
-      const S = { mute: {}, block: {} }, rep = {};
+      const S = { mute: {}, block: {} }, rep = {}, AGAIN = 8 * 3600000;                 // (rep: who has been reported from here, by name, and when: kept in the browser, and the server keeps count too, by device)
+      try { const o = JSON.parse(localStorage.getItem('protex_reported') || 'null'), now = Date.now(); if (o && typeof o === 'object') for (const k in o) if (typeof o[k] === 'number' && o[k] <= now && now - o[k] < AGAIN) rep[k] = o[k]; } catch (e) { /* no storage */ }
+      function repSave() { try { localStorage.setItem('protex_reported', JSON.stringify(rep)); } catch (e) { /* no storage */ } }
+      function repLeft(id) { const t = rep[key(id)]; return t === undefined ? 0 : Math.max(0, AGAIN - (Date.now() - t)); }
       try { const o = JSON.parse(localStorage.getItem('protex_safety') || 'null'); if (o) { (o.mute || []).forEach(function (n) { S.mute[String(n)] = 1; }); (o.block || []).forEach(function (n) { S.block[String(n)] = 1; }); } } catch (e) { /* no storage */ }
       function save() { try { localStorage.setItem('protex_safety', JSON.stringify({ mute: Object.keys(S.mute), block: Object.keys(S.block) })); } catch (e) { /* no storage */ } }
       function nameOf(id) { for (let i = 0; i < net.players.length; i++) if (net.players[i].id === id) return String(net.players[i].name); return ''; }
@@ -13254,11 +13569,13 @@ window.PX_EARLY = (function () {
         blocked: function (id) { const k = id && id !== net.id ? key(id) : ''; return !!k && !!S.block[k]; },
         muted: function (id) { const k = id && id !== net.id ? key(id) : ''; return !!k && !!(S.mute[k] || S.block[k]); },
         mutedOnly: function (id) { const k = key(id); return !!k && !!S.mute[k]; },
-        reported: function (id) { return !!rep[net.code + ':' + id]; },
+        reported: function (id) { return repLeft(id) > 0; }, repLeft: repLeft,
+        // what the server said about a report: it was taken, or this player was reported less than 8 hours ago (left: how long still, in ms)
+        repRes: function (m) { const k = key(m.id | 0); if (!k) return; if (m.ok === false && m.left > 0) rep[k] = Date.now() - AGAIN + Math.min(AGAIN, m.left); else if (m.ok === false) delete rep[k]; repSave(); },
         name: nameOf,
         toggleMute: function (id) { const k = key(id); if (!k || id === net.id) return null; if (S.mute[k]) delete S.mute[k]; else S.mute[k] = 1; save(); return !!S.mute[k]; },
         toggleBlock: function (id) { const k = key(id); if (!k || id === net.id) return null; if (S.block[k]) delete S.block[k]; else S.block[k] = 1; save(); return !!S.block[k]; },
-        report: function (id) { if (!inRoom() || id === net.id || !nameOf(id) || rep[net.code + ':' + id]) return false; rep[net.code + ':' + id] = 1; send({ t: 'report', id: id }); return true; }
+        report: function (id, why) { if (!inRoom() || id === net.id || !nameOf(id) || repLeft(id) > 0 || ['cheat', 'hate', 'toxic'].indexOf(why) < 0) return false; if (!send({ t: 'report', id: id, why: why })) return false; rep[key(id)] = Date.now(); repSave(); return true; }
       };
     })();
 
@@ -13386,6 +13703,7 @@ window.PX_EARLY = (function () {
           break;
         case 'left': break;
         case 'admlist': case 'admres': try { if (m.t === 'admres' && m.k === 'bowl') FishBowl.onRes(m); else if (m.t === 'admres' && m.k === 'owner') OwnerTitle.onRes(m); else Admin.onNet(m); } catch (err) { /* the admin menu and the bowl are optional */ } break;
+        case 'reportres': try { Safety.repRes(m); } catch (err) { /* ignore */ } break;                  // (v319)
         case 'staff': case 'staffres': case 'staffdoor': case 'mug': try { StaffRoom.onNet(m); } catch (err) { /* the staff room is optional */ } break;
         case 'freeze': try { Admin.setFrozen(m.on === true); } catch (err) { /* ignore */ } break;
         case 'kicked': autoOff = true; leaveLocal(''); setMsg(m.why === 'ban' ? 'YOU WERE BANNED FROM THIS SERVER.' : 'YOU WERE KICKED BY AN ADMIN.', 'err'); break;     // (an admin sent you out: you stay out until you join again yourself)
@@ -13461,7 +13779,7 @@ window.PX_EARLY = (function () {
     /* ---------------- other players ---------------- */
     const Avatars = (function () {
       const map = new Map();                       // id -> { info, buf: [{t, s}], av }
-      const nkTA = new THREE.Vector3(), nkTB = new THREE.Vector3();
+      const tmpV2C = new THREE.Vector3(), nkTA = new THREE.Vector3(), nkTB = new THREE.Vector3();
       const tmpE = new THREE.Euler(), tmpQ = new THREE.Quaternion(), tmpQ2 = new THREE.Quaternion(), tmpV = new THREE.Vector3(), plO = new THREE.Vector3(), stD = new THREE.Vector3();
       const NK_Y = new THREE.Vector3(0, 1, 0);                              // the neck's axis: a head that is being twisted turns about it
       const sm = new Array(33);
@@ -13519,6 +13837,7 @@ window.PX_EARLY = (function () {
       function dispose(e) {
         // (v309) only the name tag's picture is this body's own. Every other picture (the fur, the suit, the hats) is shared: throwing those away made the headset load them again, and on one of the cosmetics it failed half way,
         // so that the old body was gone and the new one never came: a moderator who put on a disguise, or took it off, was invisible to everybody who was in the room
+        if (e.av.cx) for (let i = 0; i < 2; i++) { const o = e.av.cx[i]; if (o) { if (o.b) { if (!o.b.gone && o.b.held === o.key) Bodies.letGo(o.b, 0, 0, 0); } else Gore.freeGib(o.g, 0, 0, 0); } }       // (whoever leaves lets go of what he carried)
         try { Fuse.drop(e.av.g); } catch (err) { console.error('fuse', err); } scene.remove(e.av.g);
         const t = e.av.tag && e.av.tag.material, own = [t && t.map, e.av.tagMap0]; own.forEach(function (m) { try { if (m) m.dispose(); } catch (err) { /* it is only a picture */ } });
       }
@@ -13781,7 +14100,9 @@ window.PX_EARLY = (function () {
             const inShade = MawArt.remote(av, sm, t);                                          // (v316: a Hollow Maw that is a shadow just now)
             if (flags & 536870912) { if (!av.crushed) { av.crushed = true; if (av.g.visible && (flags & 134217728)) { const hp = av.head.position; MawArt.gone(hp.x, hp.y, hp.z); } else if (av.g.visible) { const ga = Math.random() * 6.2832, hp = av.head.position; Gore.gib({ x: hp.x, y: hp.y - 0.35, z: hp.z }, { x: Math.sin(ga), y: 0, z: Math.cos(ga) }, '#' + av.fur.color.getHexString(), av.cham ? 'cham' : av.cat ? 'cat' : av.bear ? 'bear' : 'fox'); Ambience.crack(0.5); } } } else av.crushed = false;      // (taken apart by the crusher's mace)
             av.g.visible = !(flags & 8) && !Mimic.hides(wid) && !wornIds.has(wid) && !Safety.blocked(wid) && !av.erUntil && !av.crushed && !inShade;    // bit 3: that player left VR; a body a wendigo is wearing is not drawn
-            if (!av.g.visible) return;
+            if (!(flags & 128)) av.bodied = false;                                                 // (v319: the dead leave a body: the figure gives way to it)
+            else if (av.g.visible && !av.bodied && !av.mon && !av.dis && !(av.speared && performance.now() / 1000 - av.speared < 0.5) && av.lm && av.lm.w > 0.5) { try { av.bodied = !!Bodies.die(av, sm, wid, av.snap); } catch (err) { av.bodied = false; console.error('PROTEX: body', err); } }
+            if (av.bodied || !av.g.visible) { if ((av.cx && (av.cx[0] || av.cx[1])) || av.cr[0] || av.cr[1]) carryRemote(av, 0, t); av.g.visible = false; return; }           // (what he carried falls)
             pose(av, sm, t);
           });
         }
@@ -13885,8 +14206,24 @@ window.PX_EARLY = (function () {
       function carryRemote(av, pc, t) {
         const dtc = av.crT === undefined ? 0 : Math.min(0.1, Math.max(0, t - av.crT)); av.crT = t;
         for (let i = 0; i < 2; i++) {
-          const code = (pc >> (3 * i)) & 7, kind = code & 3, h = av.hs[i];
-          let c = av.cr[i];
+          let code = (pc >> (3 * i)) & 7, c = av.cr[i]; const h = av.hs[i], ex = (pc >> (6 + 7 * i)) & 127;
+          {                                                                       // (v319) a whole body (4) or a piece of one (7)
+            const w = code === 4 || code === 7 ? code : 0; let o = av.cx ? av.cx[i] : null; const hq = h.mesh.position, off = h.mesh.visible ? tmpV2C.set((i ? -1 : 1) * 0.05 * (av.k || 1), 0, -0.05 * (av.k || 1)).applyQuaternion(h.mesh.quaternion).add(hq) : null;
+            if (o && (w !== o.w || !off || (o.w === 7 && o.ex !== ex) || (o.b ? o.b.gone : o.g.gone))) { if (o.b) { if (!o.b.gone && o.b.held === o.key) Bodies.letGo(o.b, o.vx * 1.2, o.vy * 1.2, o.vz * 1.2); } else Gore.freeGib(o.g, o.vx * 1.2, o.vy * 1.2, o.vz * 1.2); av.cx[i] = o = null; }
+            if (w && off) {
+              if (!o) {
+                o = { w: w, ex: ex, key: 'r' + av.g.id + '.' + i, x: hq.x, y: hq.y, z: hq.z, vx: 0, vy: 0, vz: 0 };
+                if (w === 4) { o.b = Bodies.take((ex >> 3) & 7, off.x, off.y, off.z); if (o.b) Bodies.hold(o.b, Math.min(4, ex & 7), o.key); } else { o.g = Gore.takeGib(ex, off.x, off.y, off.z); if (o.g) { Gore.holdGib(o.g); o.q = h.mesh.quaternion.clone().invert().multiply(o.g.g.quaternion); } }
+                if (o.b || o.g) (av.cx || (av.cx = [null, null]))[i] = o; else o = null;
+              }
+              if (o) {
+                if (dtc > 0) { const f = 1 - Math.exp(-dtc / 0.05); o.vx += ((hq.x - o.x) / dtc - o.vx) * f; o.vy += ((hq.y - o.y) / dtc - o.vy) * f; o.vz += ((hq.z - o.z) / dtc - o.vz) * f; } o.x = hq.x; o.y = hq.y; o.z = hq.z;
+                if (o.b) Bodies.aim(o.b, off.x, off.y, off.z); else { o.g.g.quaternion.copy(h.mesh.quaternion).multiply(o.q); o.g.g.position.lerp(off, Math.min(1, dtc * 22 + 0.02)); }
+              }
+            }
+            if (w) code = 0;
+          }
+          const kind = code & 3;
           if (c && (!kind || kind !== c.kind || !h.mesh.visible)) {
             av.cr[i] = null; av.g.remove(c.g);
             if (!Gore.recentRegain(c.kind, c.css)) Gore.spawnPart(c.kind, c.g.position, c.g.quaternion, c.vx * 1.2, c.vy * 1.2, c.vz * 1.2, c.css);
@@ -14080,6 +14417,7 @@ window.PX_EARLY = (function () {
               Limp.init(a, tmpV3, tmpV2);
             }
             Limp.step(a, av.sh[i], 0.36 * K * (av.mon && !(av.wdg || av.shy || av.stk || av.spd || av.sen) ? 1 : LONG_ARM) * (av.crs ? 1.1 : 1), K, Math.min(0.1, Math.max(0, t - (av.lmT === undefined ? t : av.lmT))));
+            if (lm.grab && lm.grab.ok && lm.grab.pt === 3 + i) Limp.pulled(a, av.sh[i], 0.36 * K * LONG_ARM, lm.grab);          // (v319: a body that is held by this arm)
             Limp.paw(a, tmpV2, tmpQ2);
             h.mesh.position.lerp(tmpV2, lm.w); h.mesh.quaternion.slerp(tmpQ2, lm.w);
             cu.pointer += (0.3 - cu.pointer) * lm.w; cu.pinky += (0.3 - cu.pinky) * lm.w; cu.thumb += (0.25 - cu.thumb) * lm.w;     // the fingers go slack
@@ -14097,7 +14435,7 @@ window.PX_EARLY = (function () {
           { const E = h.arm.userData.shoulder.position; stretchTendons(av, i, av.sh[i], E, fA, onA, true); bD.copy(h.mesh.position).sub(E).normalize(); pullBlood(av, i, E, bD, fA, onA, t); }
         }
         av.lmT = t;
-        carryRemote(av, Math.floor((s[32] | 0) / 1000), t);
+        carryRemote(av, Math.floor(Math.floor(s[32]) / 1000), t);
         CaneBling.remote(av, av.dis ? av.disV : s[32]);
         { const sOn = av.dis ? (av.disS & 1048576) !== 0 : (fl & 1048576) !== 0; const hv = av.dis ? av.disV : s[32]; av.gm = av.dis ? (av.disG | 0) : (av.gearM | 0); Gear.remote(av, av.gm, t, sOn || (Math.round((hv - Math.floor(hv)) * 100) & 64) !== 0);
           HatBling.remote(av, av.dis ? av.disV : s[32], sOn);
@@ -14539,13 +14877,14 @@ window.PX_EARLY = (function () {
         shop: function () { return sec; }
       };
     })();
+    const REPORT_WHY = { cheat: 'CHEATING', hate: 'HATE SPEECH', toxic: 'TOXICITY' };
     // what the leaderboards list (the shop's, and the PLAYERS tab of the mines terminal), and what their buttons do
-    function lbRows() { return inRoom() ? net.players.map(function (p) { return { id: p.id, name: String(p.name), me: p.id === net.id, muted: Safety.muted(p.id), blocked: Safety.blocked(p.id), reported: Safety.reported(p.id) }; }) : []; }
-    function lbAct(kind, id) {
+    function lbRows() { return inRoom() ? net.players.map(function (p) { return { id: p.id, name: String(p.name), me: p.id === net.id, muted: Safety.muted(p.id), blocked: Safety.blocked(p.id), reported: Safety.reported(p.id), rh: Math.ceil(Safety.repLeft(p.id) / 3600000) }; }) : []; }
+    function lbAct(kind, id, why) {
       const n = String(Safety.name(id)).slice(0, 12).toUpperCase();
       if (kind === 'mute') { if (Safety.blocked(id)) return 'UNBLOCK ' + n + ' FIRST'; const r = Safety.toggleMute(id); return r === null ? '' : n + (r ? ' MUTED' : ' UNMUTED'); }
       if (kind === 'block') { const r = Safety.toggleBlock(id); return r === null ? '' : n + (r ? ' BLOCKED' : ' UNBLOCKED'); }
-      if (kind === 'report') return Safety.report(id) ? n + ' REPORTED' : 'ALREADY REPORTED';
+      if (kind === 'report') { if (Safety.reported(id)) { const l = Math.ceil(Safety.repLeft(id) / 60000), h = Math.floor(l / 60), mi = l % 60; return 'ALREADY REPORTED. AGAIN IN ' + (h ? h + ' H ' : '') + mi + ' MIN'; } return Safety.report(id, why) ? n + ' REPORTED FOR ' + REPORT_WHY[why] : 'NOT CONNECTED. TRY AGAIN'; }
       return '';
     }
     {
@@ -14719,7 +15058,7 @@ window.PX_EARLY = (function () {
     } catch (e) { /* ignore */ }
 
     return {
-      net: net, ui: ui, Act: Act, Avatars: Avatars, Voice: Voice, Safety: Safety, lbRows: lbRows, lbAct: lbAct, Console: Console, ShopTerm: ShopTerm, send: send, inRoom: inRoom,
+      sample: function () { return sampleState(false).slice(); }, net: net, ui: ui, Act: Act, Avatars: Avatars, Voice: Voice, Safety: Safety, lbRows: lbRows, lbAct: lbAct, Console: Console, ShopTerm: ShopTerm, send: send, inRoom: inRoom,
       update: function (t, dt, presenting) {
         if (AUTOJOIN && !autoOff && !inRoom() && !net.wantRoom && !net.pending && serverUrl() && performance.now() > autoAt) { autoAt = performance.now() + 5000; Act.quick(); }   // joining the game: straight into the room with the most people in it
         if (net.status === 'offline') warm();
@@ -19991,12 +20330,14 @@ window.PX_EARLY = (function () {
           if (r) term.regions.push({ id: 'lrow' + k, x: 8, y: y - 9, w: 496, h: 18 });
         }
         x.fillStyle = '#39d46a'; x.fillRect(8, 251, 496, 2);
-        [['lmute', sr && sr.muted && !sr.blocked ? 'UNMUTE' : 'MUTE', ok, '#39d46a'], ['lblock', sr && sr.blocked ? 'UNBLOCK' : 'BLOCK', ok, '#39d46a'],
-          ['lreport', sr && sr.reported ? 'REPORTED' : (TLB.armed > now ? 'TOUCH AGAIN' : 'REPORT'), ok && !(sr && sr.reported), '#e0b52a']].forEach(function (b, i) {
-          const x0 = 8 + i * 168, hot = term.flash === b[0] && now - term.flashAt < 220;
-          x.fillStyle = !b[2] ? '#06200f' : (hot ? '#d8ffe4' : b[3]); x.fillRect(x0, 257, 160, 40);
-          x.fillStyle = b[2] ? '#04110a' : '#1f6b38'; x.font = '700 17px ' + FONT_M; x.textAlign = 'center'; x.fillText(b[1], x0 + 80, 278, 150);
-          if (b[2]) term.regions.push({ id: b[0], x: x0, y: 257, w: 160, h: 40 });
+        const ask = ok && !sr.reported && TLB.armed > now;                                          // (v319: why?)
+        if (ask) { x.fillStyle = '#e0b52a'; x.fillRect(8, 84, 496, 20); x.fillStyle = '#04110a'; x.font = '700 15px ' + FONT_M; x.textAlign = 'center'; x.fillText('WHY DO YOU REPORT ' + sr.name.slice(0, 12).toUpperCase() + '?', 256, 95, 480); }
+        (ask ? [['lr:cheat', 'CHEATING', true, '#e0b52a'], ['lr:hate', 'HATE SPEECH', true, '#e0762a'], ['lr:toxic', 'TOXICITY', true, '#d65a8a'], ['lr:no', 'CANCEL', true, '#39d46a']] : [['lmute', sr && sr.muted && !sr.blocked ? 'UNMUTE' : 'MUTE', ok, '#39d46a'], ['lblock', sr && sr.blocked ? 'UNBLOCK' : 'BLOCK', ok, '#39d46a'],
+          ['lreport', sr && sr.reported ? 'REPORTED (' + sr.rh + ' H)' : 'REPORT', ok && !(sr && sr.reported), '#e0b52a']]).forEach(function (b, i) {
+          const bw = ask ? 118 : 160, x0 = 8 + i * (ask ? 126 : 168), hot = term.flash === b[0] && now - term.flashAt < 220;
+          x.fillStyle = !b[2] ? '#06200f' : (hot ? '#d8ffe4' : b[3]); x.fillRect(x0, 257, bw, 40);
+          x.fillStyle = b[2] ? '#04110a' : '#1f6b38'; x.font = '700 17px ' + FONT_M; x.textAlign = 'center'; x.fillText(b[1], x0 + bw / 2, 278, bw - 8);
+          if (b[2]) term.regions.push({ id: b[0], x: x0, y: 257, w: bw, h: 40 });
         });
       }
       function tlbSig(nw) { return JSON.stringify(tlbRows()) + '|' + TLB.sel + '|' + TLB.page + '|' + (TLB.armed > nw ? 1 : 0) + '|' + (nw - TLB.msgAt < 4000 ? TLB.msg : ''); }
@@ -20004,10 +20345,11 @@ window.PX_EARLY = (function () {
         if (id === 'tab0') term.tab = 0; else if (id === 'tab1') term.tab = 1; else if (id === 'tab2') term.tab = 2; else if (id === 'tab3') term.tab = 3; else if (id === 'tab4') term.tab = 4;
         else if (id === 'lpage') TLB.page = (TLB.page + 1) % Math.max(1, Math.ceil(TLB.rows.length / TLB.per));
         else if (id.indexOf('lrow') === 0) { const r = TLB.rows[+id.slice(4)]; if (r) { TLB.sel = r.id; TLB.armed = 0; } }
-        else if (id === 'lmute' || id === 'lblock' || id === 'lreport') {
+        else if (id === 'lmute' || id === 'lblock' || id === 'lreport' || id.indexOf('lr:') === 0) {
           const now = performance.now(); let msg = '';
           if (TLB.sel) {
-            if (id === 'lreport') { if (TLB.armed > now) { msg = MP.lbAct('report', TLB.sel); TLB.armed = 0; } else TLB.armed = now + 4000; }       // (a report needs two touches)
+            if (id === 'lreport') TLB.armed = now + 12000;                                        // (it asks why)
+            else if (id.indexOf('lr:') === 0) { if (id !== 'lr:no' && TLB.armed > now) msg = MP.lbAct('report', TLB.sel, id.slice(3)); TLB.armed = 0; }
             else { msg = MP.lbAct(id === 'lmute' ? 'mute' : 'block', TLB.sel); TLB.armed = 0; }
           }
           if (msg) { TLB.msg = msg; TLB.msgAt = now; }
@@ -22388,6 +22730,8 @@ window.PX_EARLY = (function () {
       }
       st[21] = yaw; st[22] = 0; st[29] = 2 | 4 | (lie === 2 ? 128 : lie ? 64 : (b.thrown > 0 ? 65536 : 0)) | (b.la ? 512 : 0) | (b.ra ? 1024 : 0) | (b.hd ? 2048 : 0) | (b.bleed > 0 ? 4096 : 0) | (b.bl && !b.la ? 131072 : 0) | (b.br && !b.ra ? 262144 : 0); st[30] = 0; st[31] = 0; st[32] = 0;
       MP.Avatars.neckBot(b.av, null, false, !!(b.snap && b.dead > 0));
+      if (b.dead <= 0) b.bod = false; else if (!b.bod && !b.spear && !b.crush && !b.eaten && !b.erased && b.av.g.visible && b.av.lm && b.av.lm.w > 0.5) { try { b.bod = !!Bodies.die(b.av, st, 100 + b.i, !!b.snap); } catch (err) { console.error('PROTEX: body', err); } }       // (v319: the dead leave a body)
+      if (b.bod) { b.av.g.visible = false; return; }
       MP.Avatars.poseBot(b.av, st, t);
     }
     // ---- what an action does (run by whoever walks the NPCs)
@@ -22507,7 +22851,7 @@ window.PX_EARLY = (function () {
           if (b.crush && !b.gibbed && on && b.av.g.visible) { b.gibbed = true; if (b.eaten) MawArt.gone(b.x, b.y + 0.3, b.z); else Gore.gib({ x: b.x, y: b.y - 0.25, z: b.z }, { x: b.cdx || 0, y: 0, z: b.cdz || 1 }, b.av.color, b.av.cham ? 'cham' : b.av.cat ? 'cat' : b.av.bear ? 'bear' : 'fox'); }
           if (!b.crush) b.gibbed = false;
           const vis = on && (role !== 2 || b.got) && !MP.Avatars.isWornBot(i) && !b.erased && !b.crush;
-          if (b.av.g.visible !== vis) b.av.g.visible = vis;
+          { const v2 = vis && !(b.bod && b.dead > 0); if (b.av.g.visible !== v2) b.av.g.visible = v2; }
           if (!on) { if (b.held && role !== 2) { b.held = false; b.fall = true; b.vy = 0; } continue; }
           if (role === 2) { if (b.got) { repStep(b, Math.min(dt, 0.1)); poseBot(b, t); } continue; }
           if (b.rh > 0) { b.rh -= dt; if (b.rh <= 0 && b.held) doDrop(b); }      // somebody else was holding it and has stopped
@@ -23110,7 +23454,7 @@ window.PX_EARLY = (function () {
       snapMe: function (hd) {
         if (Mon.mon || Possess.active() || Rag.state === 2) return;
         Ambience.crack(1); Ambience.thud(0.6);
-        Rag.hits = Rag.max; Rag.hitT = 0.35; Rag.state = 2; Rag.t = DEAD_T;
+        Rag.hits = Rag.max; Rag.hitT = 0.35; Rag.state = 2; Rag.t = DEAD_T; Rag.snapped = true;
         hands.forEach(function (h) { Elevator.buzz(h); Elevator.buzz(h); });
         Hall.say('YOUR NECK WAS SNAPPED', 3);
       },
@@ -23126,7 +23470,7 @@ window.PX_EARLY = (function () {
       // (v253) erased by Darkness: dead at once, no knock-back, no thud
       erased: function () {
         if (Mon.mon || Rag.state === 2) return;
-        Rag.hits = Rag.max; Rag.hitT = 0; Rag.state = 2; Rag.t = DEAD_T;
+        Rag.hits = Rag.max; Rag.hitT = 0; Rag.erased = true; Rag.state = 2; Rag.t = DEAD_T;
         hands.forEach(function (h) { Elevator.buzz(h); Elevator.buzz(h); });
         try { SenErase.blackout(); } catch (e) { /* optional */ }                          // (v257) the screen goes completely black
       },
@@ -23146,7 +23490,7 @@ window.PX_EARLY = (function () {
           if (Rag.t <= 0) {
             let hr = 0;
             if (Rag.state === 2) { hr = Hall.onDeath(); if (!hr) { Backrooms.reset(); Poolrooms.reset(); Forest.reset(); Park.reset(); Station.reset(); Mines.reset(); restart(); } if (hr !== 1) { Rag.hits = 0; Rip.reset(); } }      // dead: back at the spawn, whole again (in a round: back in the fight, or out until the round ends)
-            Rag.crushed = Rag.eaten = false;
+            Rag.crushed = Rag.eaten = Rag.snapped = Rag.erased = false;
             if (hr === 1) Rag.t = 1e6; else Rag.state = 0;
           }
         }
@@ -23154,7 +23498,7 @@ window.PX_EARLY = (function () {
         Rag.f += (tg - Rag.f) * Math.min(1, (tg ? 14 : 5) * dt);
         if (Math.abs(Rag.f - tg) < 0.002) Rag.f = tg;
       },
-      reset: function () { Rag.crushed = Rag.eaten = false; Rag.state = 0; Rag.t = 0; Rag.hits = 0; Rag.f = 0; Rag.hitT = 0; Rag.cool = 0; pun = null; pcool[0] = pcool[1] = 0; Rip.reset(); Carry.reset(); Gore.clear(); }
+      reset: function () { Rag.crushed = Rag.eaten = Rag.snapped = Rag.erased = false; Rag.state = 0; Rag.t = 0; Rag.hits = 0; Rag.f = 0; Rag.hitT = 0; Rag.cool = 0; pun = null; pcool[0] = pcool[1] = 0; Rip.reset(); Carry.reset(); Bodies.clear(); Gore.clear(); }
     };
     return api;
   })();
@@ -24191,7 +24535,7 @@ window.PX_EARLY = (function () {
       const f = Math.atan2(-(FR.head.x - p.x), -(FR.head.z - p.z)); if (!isFinite(p.yaw)) p.yaw = f;
     }
     function toShoulder(p, side) { p.mode = M_SHOULDER; p.slot = side < 0 ? 0 : 1; p.useQ = false; p.act = A_NONE; p.sleepy = 0; p.walking = false; p.spd = 0; p.rch = 0; p.sOk = false; snd(p, 'chirp', 0.8); }
-    function release(p, s) {                                                         // the grip let go: on a shoulder, or gently on the floor, or he falls (a flick of the paw throws him)
+    function release(p, s) {                                                         // the grip let go: gently on the floor, or he falls (a flick of the paw throws him). (v319: not on a shoulder any more; BRAMBLE.shoulder.on brings it back)
       let best = C.shoulder.snap, bs = 0;                                            // (the nearer of the two shoulders, when he is let go close enough to one)
       if (C.shoulder.on) for (let k = 0; k < 2; k++) { const side = k ? 1 : -1; seat(side, p, tgt); const dd = tgt.distanceTo(p.c); if (dd < best) { best = dd; bs = side; } }
       if (bs) { toShoulder(p, bs); return; }
@@ -24341,7 +24685,7 @@ window.PX_EARLY = (function () {
         petCheck(p, dt, t, p.mode === M_SHOULDER ? -1 : p.slot);
         tickActs(p, dt, p.mode === M_SHOULDER && p.happy < 0.05);                                                // (he does his tricks on the shoulder too; a grip next to him takes him off: see above)
         attachStep(p, dt, t, true);
-        if (p.mode === M_HELD) { for (let k = 0; k < 2; k++) { seat(k ? 1 : -1, p, tgt); if (tgt.distanceTo(p.c) < C.shoulder.snap * 1.4) { p.T[BL] = 1; p.T[MO] = 0.6; p.T[EAL] = p.T[EAR] = 0.25; } } }   // (near a shoulder he gets excited)
+        if (p.mode === M_HELD && C.shoulder.on) { for (let k = 0; k < 2; k++) { seat(k ? 1 : -1, p, tgt); if (tgt.distanceTo(p.c) < C.shoulder.snap * 1.4) { p.T[BL] = 1; p.T[MO] = 0.6; p.T[EAL] = p.T[EAR] = 0.25; } } }   // (near a shoulder he gets excited)
       } else {
         p.sq += (0 - p.sq) * (1 - Math.exp(-10 * dt));
         if (p.mode === M_STAND) poseStand(p, dt, t, FR.head.x, FR.head.y, FR.head.z);
@@ -24549,35 +24893,149 @@ window.PX_EARLY = (function () {
     };
   })();
 
+  /* =====================================================================
+     DEAD BODIES (v319): whoever dies leaves a body, and anybody can pick it up
+     The moment a player or an NPC lies dead, a body of its own takes over from the figure on this screen: the same coat, hat and wounds, limp, with weight in every part (Limp.free). It stays when its owner is back at the
+     spawn. Squeeze the grip next to it and it hangs from your paw by the part you took: the head, the chest, the hips or an arm; let go and it drops, let go in a flick and it flies. While it bleeds it leaves a trail where
+     it is dragged. Six bodies at most (the oldest goes first, never one in a paw), three minutes each. Somebody the mace broke, the Maw ate or Darkness erased leaves none.
+     Every screen keeps its own bodies; who carries which is told in slot 32 of the pose (see Carry.code), and the others take the one nearest to that paw.
+     ===================================================================== */
+  const Bodies = (function () {
+    const V3 = THREE.Vector3, MAX = 6, LIFE = 180, FIX = 1 / 90, list = [], pool = [], a = new V3(), b1 = new V3(), n1 = new V3(), near = [];
+    const ARM = 0.36, LOOKS = 524288 | 1048576 | 16777216, KEEP = 128 | 512 | 1024 | 2048 | 131072 | 262144 | LOOKS;
+    let was = '', meDead = false;
+    function mk() { const av = MP.Avatars.addBot({ name: '', color: '#d9672a' }); av.tag.visible = false; av.tagOff = true; av.g.visible = false; av.snapBot = true; const o = { av: av, s: new Array(33).fill(0), on: false }; pool.push(o); return o; }
+    function free() {
+      for (let i = 0; i < pool.length; i++) if (!pool[i].on) return pool[i];
+      if (pool.length < MAX) return mk();
+      let o = null; for (let i = 0; i < list.length; i++) if (!list[i].held && (!o || list[i].born < o.born)) o = list[i];
+      if (o) drop(o); return o;
+    }
+    function drop(o) { o.on = false; o.held = null; o.gone = true; o.av.g.visible = false; const i = list.indexOf(o); if (i >= 0) list.splice(i, 1); }
+    // src: the figure it takes over from (null: ourselves); s: the pose it died in; own: whose it is; snapped: a broken neck. Returns the body, or null
+    function die(src, s, own, snapped) {
+      const c = camera.matrixWorld.elements; if (Math.hypot(s[0] - c[12], s[1] - c[13], s[2] - c[14]) > 60) return null;                // (somewhere else: there is no floor there on this screen)
+      const o = free(); if (!o) return null;
+      const av = o.av, q = o.s; for (let i = 0; i < 33; i++) q[i] = s[i] || 0;
+      const fr = Math.round((s[32] - Math.floor(s[32])) * 100) & 71; q[32] = ((fr & 3 ? 1 : 0) | (fr & 68)) / 100; q[30] = q[31] = 0; q[29] = 2 | 4 | 128 | ((s[29] | 0) & KEEP);
+      for (const u of [3, 10, 17]) if (!q[u] && !q[u + 1] && !q[u + 2] && !q[u + 3]) q[u + 3] = 1;
+      o.on = true; o.gone = false; o.own = own | 0; o.mine = !src; o.held = null; o.born = clk(); o.age = 0; o.still = 0; o.rest = false; o.smear = 0; o.trail = 0; o.sx = undefined;
+      av.cf = src ? avatarFur(src) : Survivors.fur(); av.dc = ''; av.color = av.cf; av.gearM = src ? src.gearM | 0 : Gear.mask(); av.k = 1; av.mon = false;
+      av.lieP = undefined; av.eFrom = undefined; av.ry = undefined; av.ghT = undefined; av.ghK = undefined; av.gT = undefined; av.lmT = undefined; av.plW = 0; av.nkP = undefined; av.pt = undefined;
+      av.snap = !!snapped; av.snapDir = src ? src.snapDir || 1 : 1; av.nkW = src ? src.nkW || 0 : 0; av.snapNew = false;
+      if (src) { av.lm = src.lm; src.lm = null; } else av.lm = null;                                  // (it is as limp as the figure was, and falls on from there)
+      const lm = av.lm || (av.lm = Limp.make()); lm.w = 1; lm.t = undefined; lm.free = true; lm.grab = null; lm.touch = false; if (!lm.arms[0].ok || !lm.rok) { lm.arms[0].ok = lm.arms[1].ok = false; }
+      const lost = q[29] & 3584; av.gf = lost; av.fxd = lost; av.fxT = -9; av.gt = src && src.gt ? src.gt.slice() : [0, 0, 0]; av.gacc = [0, 0, 0]; av.bt = 0; av.pooled = src ? !!src.pooled : false; o.wet = lost ? 1 : 0;
+      av.bru = src ? src.bru || 0 : 0.5; av.bruF = q[29] & (64 | 128 | 512 | 1024 | 2048 | 65536); av.bruT = 0; if (src && src.bruF !== undefined && !(src.bruF & 128)) av.bru = Math.min(1, av.bru + 0.3);
+      list.push(o); return o;
+    }
+    function clk() { return performance.now() / 1000; }
+    // what of it is nearest to a point: { body, d, pt } (0 the head, 1 the chest, 2 the hips, 3 the left arm, 4 the right arm), or null
+    function seg(p, q, x, y, z) { const dx = q.x - p.x, dy = q.y - p.y, dz = q.z - p.z, l = dx * dx + dy * dy + dz * dz || 1, u = Math.max(0, Math.min(1, ((x - p.x) * dx + (y - p.y) * dy + (z - p.z) * dz) / l)); return Math.hypot(x - p.x - dx * u, y - p.y - dy * u, z - p.z - dz * u); }
+    function find(x, y, z, maxD, any) {
+      let best = null, bd = maxD, bp = 0;
+      for (let i = 0; i < list.length; i++) {
+        const o = list[i], m = o.av.lm; if ((o.held && !any) || !m || !m.rok || (o.mine && Rag.state === 2)) continue; const f = o.s[29] | 0;
+        const t = function (d, p) { if (d < bd) { bd = d; best = o; bp = p; } };
+        if (!(f & 2048)) t(Math.hypot(x - m.Hd.x, y - m.Hd.y, z - m.Hd.z) - 0.13, 0);
+        a.copy(m.C).lerp(m.Hp, 0.45); t(seg(m.C, a, x, y, z) - 0.14, 1); t(seg(a, m.Hp, x, y, z) - 0.13, 2);
+        for (let k = 0; k < 2; k++) if (!(f & (512 << k)) && m.arms[k].ok) t(Math.min(seg(o.av.sh[k], m.arms[k].e, x, y, z), seg(m.arms[k].e, m.arms[k].w, x, y, z)) - 0.055, 3 + k);
+      }
+      return best ? { body: best, d: bd, pt: bp } : null;
+    }
+    // another player has picked one up near (x, y, z): ours is the nearest, best the one of the same owner (h: the last three bits of whose it is)
+    function take(h, x, y, z) {
+      let best = null, bd = 12;
+      for (let i = 0; i < list.length; i++) { const o = list[i], m = o.av.lm; if (o.held || !m || !m.rok) continue; const d = Math.hypot(m.C.x - x, m.C.y - y, m.C.z - z) + ((o.own & 7) === h ? 0 : 5); if (d < bd) { bd = d; best = o; } }
+      return best;
+    }
+    function hold(o, pt, who) { o.held = who; o.rest = false; o.still = 0; const g = o.av.lm; g.grab = { pt: pt, p: new V3(), q: new V3(), k: 0, ok: false, L: 2 * ARM * LONG_ARM * 0.985 }; g.touch = false; }
+    function aim(o, x, y, z) { const g = o.av.lm && o.av.lm.grab; if (!g) return; if (!g.ok) { g.ok = true; g.q.set(x, y, z); } g.p.set(x, y, z); }
+    function let2(o, vx, vy, vz) {                                                          // let go of: every part of it flies on with the paw
+      if (o.gone) return; o.held = null; o.age = Math.min(o.age, LIFE - 60); o.born = clk(); o.rest = false; o.still = 0; const m = o.av.lm; if (!m) return; m.grab = null;
+      const v = Math.hypot(vx, vy, vz), c = v > 13 ? 13 / v : 1, L = [[m.C, m.pC], [m.Hp, m.pHp], [m.Hd, m.pHd], [m.Sd, m.pSd]]; L.forEach(function (q) { q[1].set(q[0].x - vx * c * FIX, q[0].y - vy * c * FIX, q[0].z - vz * c * FIX); }); m.arms.forEach(function (r) { r.pe.set(r.e.x - vx * c * FIX, r.e.y - vy * c * FIX, r.e.z - vz * c * FIX); r.pw.set(r.w.x - vx * c * FIX, r.w.y - vy * c * FIX, r.w.z - vz * c * FIX); });
+    }
+    function step(o, dt, t) {
+      const av = o.av, m = av.lm, s = o.s;
+      if (!o.held) { o.age += dt; if (o.age > LIFE || m.C.y < -60) { drop(o); return; } }
+      const c = camera.matrixWorld.elements, far = m.rok ? Math.hypot(m.C.x - c[12], m.C.y - c[13], m.C.z - c[14]) : 0; if (far > 90) { drop(o); return; }
+      av.g.visible = !(o.mine && Rag.state === 2 && !o.held) && far < 50; if (!av.g.visible && m.rok && o.mine) av.g.visible = false;
+      if (o.rest) { for (let k = 0; k < 3; k++) if ((av.gf & (512 << k)) && av.gt[k] < 36) { Gore.avatar(av, s[29] & ~4096, dt); break; } return; }
+      near.length = 0; { const x = m.rok ? m.C.x : s[0], y = m.rok ? m.C.y : s[1], z = m.rok ? m.C.z : s[2], g = m.grab && m.grab.ok ? m.grab.p : null, x0 = Math.min(x, g ? g.x : x) - 1.7, x1 = Math.max(x, g ? g.x : x) + 1.7, y0 = Math.min(y, g ? g.y : y) - 1.7, y1 = Math.max(y, g ? g.y : y) + 1.7, z0 = Math.min(z, g ? g.z : z) - 1.7, z1 = Math.max(z, g ? g.z : z) + 1.7;
+        for (let i = 0; i < solids.length; i++) { const q = solids[i]; if (q.x0 < x1 && q.x1 > x0 && q.y0 < y1 && q.y1 > y0 && q.z0 < z1 && q.z1 > z0) near.push(q); } }
+      if (m.rok) { s[0] = m.Hd.x; s[1] = m.Hd.y + 0.04; s[2] = m.Hd.z; }
+      m.w = 1; pushSub = near; try { MP.Avatars.poseBot(av, s, t); } finally { pushSub = null; } av.tag.visible = false; m.w = 1;
+      // it has come to rest: nothing more to work out
+      const v = Math.max(m.C.distanceToSquared(m.pC), m.Hp.distanceToSquared(m.pHp), m.arms[0].w.distanceToSquared(m.arms[0].pw), m.arms[1].w.distanceToSquared(m.arms[1].pw)) / (FIX * FIX);
+      if (!o.held && m.touch && v < 0.012) { o.still += dt; if (o.still > 0.7) o.rest = true; } else o.still = 0;
+      // the trail it leaves where it is dragged while it bleeds
+      if (o.wet > 0.05 && m.touch) {
+        if (o.sx === undefined) { o.sx = m.Hp.x; o.sz = m.Hp.z; }
+        const dx = m.Hp.x - o.sx, dz = m.Hp.z - o.sz, d = Math.hypot(dx, dz);
+        if (d > 0.26) { const f = Gore.floorBelow(m.Hp.x, m.Hp.y, m.Hp.z); if (f !== null && m.Hp.y - f < 0.24 && d < 1.2) { Gore.put(o.sx + dx * 0.5, f, o.sz + dz * 0.5, 0, 1, 0, d * 1.9, 0.26 + 0.1 * Math.random(), 10, dx, 0, dz, 0.35 + 0.6 * o.wet, 110); o.wet *= 0.93; } o.sx = m.Hp.x; o.sz = m.Hp.z; }
+      }
+    }
+    return {
+      die: die, find: find, take: take, hold: hold, aim: aim, letGo: let2, list: list,
+      // at load: one body is ready, so the first death does not stop the game to make it
+      warm: function () { while (pool.length < 2) mk(); return pool[0].av; },
+      isMine: function (o) { return !!o && o.mine; },
+      clear: function () { while (list.length) drop(list[0]); },
+      update: function (dt, t) {
+        const w = Surf.where(); if (w !== was) { was = w; const c = camera.matrixWorld.elements; for (let i = list.length - 1; i >= 0; i--) { const m = list[i].av.lm; if (!m || !m.rok || Math.hypot(m.C.x - c[12], m.C.z - c[14]) > 40) drop(list[i]); } }
+        if (Rag.state === 2 && !Mon.mon) {
+          if (!meDead && !Rag.crushed && !Rag.eaten && !Rag.erased && !Hold.stk) { meDead = true; try { const q = MP.sample(); die(null, q, (MP.net && MP.net.id) | 0, !!Rag.snapped); } catch (e) { console.error('body', e); } }
+        } else meDead = false;
+        for (let i = list.length - 1; i >= 0; i--) step(list[i], dt, t);
+      }
+    };
+  })();
+
+  /* (v319) a paw carries one of three things: a torn-off arm or head (part), a piece of somebody the mace broke (gib), or a whole body. What is told to the others in slot 32 (above 1000): the old three bits for each paw
+     (1 .. 3 a part, + 4 when it hangs by its paw end; 4 a body; 7 a piece), and above those seven bits more for each paw: for a piece its kind, for a body the part it is held by (3 bits) and whose it is (3 bits). */
   const Carry = (function () {
     const V3 = THREE.Vector3;
-    const held = [null, null];                     // per paw (0 left, 1 right): { part, flip, t, p0, x, y, z, vx, vy, vz, ok } or null
+    const held = [null, null];                     // per paw (0 left, 1 right): { part | gib | body, flip, t, p0, x, y, z, vx, vy, vz, ok } or null
     const gripT = [0, 0], block = [false, false];
-    const pw = new V3();
+    const pw = new V3(), pm = new V3(), iq = new THREE.Quaternion(), rq = new THREE.Quaternion();
     function pawAt(slot, out) { const h = Grab.handOf(slot); if (!h || !h.mesh.visible) return null; return out.copy(h.mesh.position).add(rig.position); }
-    function pick(slot, f) {                       // f: { part, u } from Gore.nearPart
-      if (held[slot] || !f || (Mon.mon && Monsters.isStalker())) return false;
-      const p = f.part;
-      Gore.holdPart(p);
-      held[slot] = { part: p, flip: p.kind !== 3 && f.u > 0.5, t: 0, p0: p.g.position.clone(), x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, ok: false };
-      const h = Grab.handOf(slot); if (h) Elevator.buzz(h);
+    function palm(slot, out, r) { const h = Grab.handOf(slot), k = Math.max(1, Mon.k); return out.set((slot ? -1 : 1) * (0.026 * k + (r || 0) * 0.75), 0, -0.05 * k).applyQuaternion(h.mesh.quaternion).add(h.mesh.position).add(rig.position); }        // (the middle of what lies in this palm, r thick)
+    // f: { part, u } from Gore.nearPart, { gib } from Gore.nearGib or { body, pt } from Bodies.find
+    function pick(slot, f) {
+      if (held[slot] || !f || (Mon.mon && Monsters.isStalker()) || (slot === 1 && Mon.mon && Monsters.isCrusher())) return false;
+      const h = Grab.handOf(slot), c = { t: 0, p0: new V3(), x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, ok: false, flip: false };
+      if (f.part) { const p = f.part; Gore.holdPart(p); c.part = p; c.flip = p.kind !== 3 && f.u > 0.5; c.p0.copy(p.g.position); }
+      else if (f.gib) { const g = f.gib; Gore.holdGib(g); c.gib = g; c.p0.copy(g.g.position); c.q = h ? h.mesh.quaternion.clone().invert().multiply(g.g.quaternion) : new THREE.Quaternion(); }
+      else { Bodies.hold(f.body, f.pt, 'me' + slot); c.body = f.body; c.pt = f.pt; }
+      held[slot] = c;
+      if (h) Elevator.buzz(h);
       return true;
     }
     function letGo(slot, vx, vy, vz) {
       const c = held[slot]; if (!c) return;
       held[slot] = null;
-      if (!c.part.gone) Gore.freePart(c.part, vx, vy, vz);
+      if (c.body) Bodies.letGo(c.body, vx, vy, vz); else if (c.gib) Gore.freeGib(c.gib, vx, vy, vz); else if (!c.part.gone) Gore.freePart(c.part, vx, vy, vz);
+    }
+    function lost(c) { return c.body ? c.body.gone || c.body.held === null : (c.gib ? c.gib.gone : c.part.gone); }
+    // the nearest thing a paw at (x, y, z) could take, whichever kind it is (small things first when it is close)
+    function nearest(x, y, z, d) {
+      const p = Gore.nearPart(x, y, z, d), g = Gore.nearGib(x, y, z, d * 0.8), b = Bodies.find(x, y, z, d);
+      const dp = p ? p.d : 9, dg = g ? g.d : 9, db = b ? b.d + 0.07 : 9; if (dp > 8 && dg > 8 && db > 8) return null; return dp <= dg && dp <= db ? p : (dg <= db ? g : b);
     }
     const api = {
       has: function (slot) { return !!held[slot] || Pets.holds(slot); },                  // (a paw that holds Bramble is busy too)
       hasPart: function (slot) { return !!held[slot]; },
       any: function () { return !!(held[0] || held[1]); },
-      kind: function (slot) { return held[slot] ? held[slot].part.kind : 0; },
-      part: function (slot) { return held[slot] ? held[slot].part : null; },
+      kind: function (slot) { const c = held[slot]; return c ? (c.part ? c.part.kind : (c.body ? 4 : 7)) : 0; },
+      part: function (slot) { return held[slot] ? held[slot].part || null : null; }, body: function (slot) { return held[slot] ? held[slot].body || null : null; }, gib: function (slot) { return held[slot] ? held[slot].gib || null : null; },
+      pickNear: function (slot, d) { const at = pawAt(slot, pw); return at ? pick(slot, nearest(at.x, at.y, at.z, d || 0.3)) : false; },
       // what the pose says we carry: 3 bits per paw (the piece, and 4 when it hangs by its paw end), the left paw in the low bits
       code: function () {
         let c = 0;
-        for (let s = 0; s < 2; s++) if (held[s]) c |= (held[s].part.kind | (held[s].flip ? 4 : 0)) << (3 * s);
+        for (let s = 0; s < 2; s++) {
+          const q = held[s]; if (!q) continue;
+          if (q.part) c |= (q.part.kind | (q.flip ? 4 : 0)) << (3 * s); else if (q.body) c |= (4 << (3 * s)) | ((q.pt | ((q.body.own & 7) << 3)) << (6 + 7 * s)); else c |= (7 << (3 * s)) | (q.gib.k << (6 + 7 * s));
+        }
         return c;
       },
       // computer: the paw has reached the piece G asked for
@@ -24609,7 +25067,7 @@ window.PX_EARLY = (function () {
           if (hd && hd.hand === slot) continue;                              // this paw holds a fox
           const at = pawAt(slot, pw); if (!at) continue;
           if (Mon.mon && !hd && Grab.near(at, 0.4 * Mon.k)) continue;        // next to a fox: the monster's grab takes it
-          pick(slot, Gore.nearPart(at.x, at.y, at.z, 0.26 * Math.max(1, Mon.k)));
+          pick(slot, nearest(at.x, at.y, at.z, 0.26 * Math.max(1, Mon.k)));
         }
       },
       // every frame, after the paws have moved: the pieces hang from them
@@ -24617,19 +25075,25 @@ window.PX_EARLY = (function () {
         for (let s = 0; s < 2; s++) {
           const c = held[s]; if (!c) continue;
           const at = pawAt(s, pw);
-          if (c.part.gone || !at || Hold.active || Rag.state || Rip.lost(s)) { letGo(s, c.vx, c.vy, c.vz); continue; }
+          if (lost(c)) { held[s] = null; continue; }
+          if (!at || Hold.active || Rag.state || Rip.lost(s)) { letGo(s, c.vx, c.vy, c.vz); continue; }
           if (c.ok && dt > 0) {                                              // how fast the paw moves in the world (smoothed)
             const f = 1 - Math.exp(-dt / 0.05);
             c.vx += ((at.x - c.x) / dt - c.vx) * f; c.vy += ((at.y - c.y) / dt - c.vy) * f; c.vz += ((at.z - c.z) / dt - c.vz) * f;
           }
           c.x = at.x; c.y = at.y; c.z = at.z; c.ok = true;
+          if (c.body) { palm(s, pm, 0.03); Bodies.aim(c.body, pm.x, pm.y, pm.z); continue; }
+          if (c.gib) {
+            const g = c.gib.g, h = Grab.handOf(s); palm(s, pm, c.gib.r); c.t = Math.min(1, c.t + dt / 0.12); const e = c.t * c.t * (3 - 2 * c.t);
+            g.quaternion.copy(h.mesh.quaternion).multiply(c.q); g.position.set(c.p0.x + (pm.x - c.p0.x) * e, c.p0.y + (pm.y - c.p0.y) * e, c.p0.z + (pm.z - c.p0.z) * e); continue;
+          }
           const g = c.part.g;
           Gore.hold(g, c.part.kind, c.flip, at.x, at.y, at.z, c.vx, c.vz, dt);
           c.t = Math.min(1, c.t + dt / 0.14);
           if (c.t < 1) { const e = c.t * c.t * (3 - 2 * c.t); g.position.set(c.p0.x + (g.position.x - c.p0.x) * e, c.p0.y + (g.position.y - c.p0.y) * e, c.p0.z + (g.position.z - c.p0.z) * e); }   // (it jumps into the paw over a moment)
         }
       },
-      reset: function () { held[0] = held[1] = null; gripT[0] = gripT[1] = 0; block[0] = block[1] = false; }
+      reset: function () { for (let s = 0; s < 2; s++) { const c = held[s]; if (c && (c.body || c.gib)) letGo(s, 0, 0, 0); } held[0] = held[1] = null; gripT[0] = gripT[1] = 0; block[0] = block[1] = false; }
     };
     return api;
   })();
@@ -25446,7 +25910,8 @@ window.PX_EARLY = (function () {
       paw: function (i, pos, speed, k) {
         const now = performance.now();
         if (now - lastAll < 70 || now - lastP[i] < 140) return;
-        const kind = kindAt(pos.x, pos.y - 0.1 * k, pos.z, lastB), vol = Math.min(1, 0.3 + 0.12 * speed) * (k > 1.2 ? 0.85 : 1);
+        let wet = false; try { const hh = Grab.handOf(i); wet = hh ? Gore.step('me' + i, pos.x, pos.y, pos.z, hh.mesh.quaternion, k) : false; } catch (e) { /* the prints are optional */ }        // (v319: a paw that came down in blood)
+        const kind = wet ? 'water' : kindAt(pos.x, pos.y - 0.1 * k, pos.z, lastB), vol = Math.min(1, 0.3 + 0.12 * speed) * (k > 1.2 ? 0.85 : 1);
         if (Ambience.step(kind, vol, i ? 0.3 : -0.3, 'p' + i)) { lastAll = lastP[i] = now; note(kind, vol, 'me'); }
       },
       // my feet landed after a fall (speed: how fast I came down)
@@ -25467,7 +25932,7 @@ window.PX_EARLY = (function () {
               const b = under(pos.x, pos.y, pos.z);
               if (b) {
                 p.last = t;
-                const kind = kindAt(pos.x, pos.y, pos.z, b), a = 1 - d / 18, vol = Math.min(0.9, 0.25 + 0.1 * -was) * a * a * (K > 1.2 ? 0.85 : 1), pan = Math.max(-0.9, Math.min(0.9, (dx * ce[0] + dy * ce[1] + dz * ce[2]) / (d || 1)));
+                const kind = Gore.step('av' + av.g.id + '.' + i, pos.x, pos.y, pos.z, av.hs[i].mesh.quaternion, K) ? 'water' : kindAt(pos.x, pos.y, pos.z, b), a = 1 - d / 18, vol = Math.min(0.9, 0.25 + 0.1 * -was) * a * a * (K > 1.2 ? 0.85 : 1), pan = Math.max(-0.9, Math.min(0.9, (dx * ce[0] + dy * ce[1] + dz * ce[2]) / (d || 1)));
                 if (vol > 0.03 && Ambience.step(kind, vol, pan, 'r' + (av.name || '') + i)) note(kind, vol, 'other');
               }
             }
@@ -27993,10 +28458,14 @@ function makeVote(env) {
         const bt = gp && gp.buttons ? gp.buttons : [];
         const val = function (k) { return bt[k] ? Math.max(bt[k].value || 0, bt[k].pressed ? 1 : 0) : 0; };
         const tgt = { pointer: val(0), pinky: val(1), thumb: Math.max(val(3), val(4), val(5), bt[3] && bt[3].touched ? 0.6 : 0, bt[4] && bt[4].touched ? 0.6 : 0, bt[5] && bt[5].touched ? 0.6 : 0) };
+        {                                                                    // (v319) a paw that holds somebody (or a piece, or a body) closes round it, and a monster's whole hand closes with the grip, not one finger of it
+          const s = Grab.slotOf(h), hold = (Grab.holding() && Grab.hand() === s) || Carry.has(s), g = hold ? 0.82 : (Mon.mon ? tgt.pinky : 0);
+          if (g > 0) { tgt.pointer = Math.max(tgt.pointer, g); tgt.pinky = Math.max(hold ? 0 : tgt.pinky, g); tgt.thumb = Math.max(tgt.thumb, g * 0.9); }
+        }
         if (!h.cv) h.cv = { pointer: 0, pinky: 0, thumb: 0 };
         const fg = h.mesh.userData.fingers;
         if (fg) {
-          const k = Math.min(1, 18 * dt);
+          const k = 1 - Math.exp(-14 * dt);
           for (const nm in tgt) {
             h.cv[nm] += (tgt[nm] - h.cv[nm]) * k;
             curlFinger(fg[nm], h.cv[nm]);
@@ -30106,7 +30575,7 @@ function makeVote(env) {
       for (let i = 0; i < PER; i++) { const q = rows[S.page * PER + i]; if (!q) break; const Y = 92 + i * 116; x.fillStyle = i % 2 ? 'rgba(255,255,255,0.035)' : 'rgba(255,255,255,0.065)'; roundRect(x, 16, Y, w - 32, 108, 12); x.fill();
         x.fillStyle = q.st === 'ban' ? '#ff5a4a' : q.st === 'no' ? '#6f8396' : '#ff8a5a'; roundRect(x, 16, Y, 8, 108, 4); x.fill();
         x.textAlign = 'left'; x.fillStyle = '#ffffff'; x.font = '700 42px ' + FONT_D; x.fillText(String(q.name), 42, Y + 34, 330); const nw = Math.min(330, x.measureText(String(q.name)).width); if (q.on) { x.fillStyle = '#46e07a'; x.font = '700 21px ' + FONT_D; x.fillText('\u25CF IN ROOM ' + q.on, 42 + nw + 16, Y + 36); }
-        x.fillStyle = '#a9bccd'; x.font = '600 25px ' + FONT_D; x.fillText('REPORTED BY ' + String(q.by), 42, Y + 68, 520); x.fillStyle = '#7f96ab'; x.font = '600 21px ' + FONT_D; x.fillText(ago(q.at) + '   \u00B7   ROOM ' + q.room + (q.n > 1 ? '   \u00B7   REPORTED ' + q.n + ' TIMES' : '') + (q.mod ? '   \u00B7   BY ' + q.mod : ''), 42, Y + 93, 560);
+        x.fillStyle = '#a9bccd'; x.font = '600 25px ' + FONT_D; { const WY = { cheat: ['CHEATING', '#ffc44a'], hate: ['HATE SPEECH', '#ff7a5a'], toxic: ['TOXICITY', '#ff8ac0'] }[q.why]; if (WY) { x.fillStyle = WY[1]; x.font = '700 25px ' + FONT_D; x.fillText(WY[0], 42, Y + 68, 170); const ww = Math.min(170, x.measureText(WY[0]).width) + 14; x.fillStyle = '#a9bccd'; x.font = '600 25px ' + FONT_D; x.fillText('REPORTED BY ' + String(q.by), 42 + ww, Y + 68, 520 - ww); } else x.fillText('REPORTED BY ' + String(q.by), 42, Y + 68, 520); } x.fillStyle = '#7f96ab'; x.font = '600 21px ' + FONT_D; x.fillText(ago(q.at) + '   \u00B7   ROOM ' + q.room + (q.n > 1 ? '   \u00B7   REPORTED ' + q.n + ' TIMES' : '') + (q.mod ? '   \u00B7   BY ' + q.mod : ''), 42, Y + 93, 560);
         if (S.tab === 0) { const a = S.armed === 'ban' + q.id && t - S.armAt < 4000; btn('ban' + q.id, 624, Y + 16, 196, 76, a ? 'SURE? BAN' : 'BAN', '#ff5a4a', a, 38); btn('no' + q.id, 836, Y + 16, 172, 76, 'DISMISS', '#8fa4b8', false, 32); }
         else { x.textAlign = 'center'; x.fillStyle = q.st === 'ban' ? '#ff5a4a' : '#8fa4b8'; x.font = '700 36px ' + FONT_D; x.fillText(q.st === 'ban' ? 'BANNED' : 'DISMISSED', 722, Y + 55); const a = S.armed === 'un' + q.id && t - S.armAt < 4000; btn('un' + q.id, 836, Y + 16, 172, 76, a ? 'SURE?' : (q.st === 'ban' ? 'UNBAN' : 'REOPEN'), '#6fc3ff', a, 32); } }
       const Y = 562; x.fillStyle = '#0f1b28'; x.fillRect(0, Y - 4, w, h - Y + 4); btn('prev', 16, Y + 8, 150, 68, '\u25C0 BACK', '#c9d6e2', false, 32); btn('next', 178, Y + 8, 150, 68, 'NEXT \u25B6', '#c9d6e2', false, 32); x.textAlign = 'left'; x.fillStyle = '#7f96ab'; x.font = '600 26px ' + FONT_D; x.fillText('PAGE ' + (S.page + 1) + ' OF ' + pages, 346, Y + 43);
@@ -30835,6 +31304,7 @@ function makeVote(env) {
     warmG = Gore.warmGib(); drawAll([warmG]);
     Gore.gib({ x: 0, y: 0.6, z: -1 }, { x: 0, y: 0, z: -1 }, '#d9672a', 'fox'); drawAll([Gore.root]); Gore.clear();        // (and the blood: splats, chunks and drops have shaders of their own)
     drawAll(CrsFx.warmList());
+    try { const bv = Bodies.warm(), on = bv.stumps.concat(bv.stains, bv.bruises.map(function (q) { return q.m; })); bv.g.visible = true; on.forEach(function (m) { m.visible = true; }); drawAll([bv.g]); on.forEach(function (m) { m.visible = false; }); bv.g.visible = false; } catch (e) { console.error('PROTEX: body', e); }
     drawAll([StaffRoom.warm()]); drawAll(MawArt.warmList());
     Park.warm(); Forest.warm(); Station.warm(); Object.keys(STEP_MIX).forEach(stepBank1);
     FAC_KIDS.forEach(function (g) { Weld.now(g, 40); }); Weld.now(Park.root, 60); Weld.now(Forest.root, 64); Weld.now(Mines.root, 40);          // (what stands still is drawn as a few big shapes)
@@ -30859,7 +31329,7 @@ function makeVote(env) {
     ['computer monster', function () { AiMon.update(fDt, fT); }], ['grab', function () { Grab.update(fDt); }], ['neck', function () { NeckTilt.update(fDt); }], ['punch', function () { Punch.update(fDt); }], ['escape', function () { Escape.update(fDt); }], ['rip', function () { Rip.update(fDt, fT); }],
     ['body', function () { if (fPres) stepVR(fDt); else DeskMode.step(fDt, fT); Mimic.pin(); }],
     ['menu', function () { VRMenu.update(fDt, fT, fPres); }], ['admin', function () { Admin.update(fDt, fT, fPres); }], ['staff room', function () { StaffRoom.update(fDt, fT, true); }], ['headlight', function () { Headlight.update(fDt, fPres); }], ['grab 2', function () { Grab.apply(fDt); }], ['admin 2', function () { Admin.apply(fDt); }],
-    ['carry', function () { Carry.update(fDt); }], ['cane', function () { CaneBling.update(fDt); }], ['hat', function () { HatBling.update(); }], ['suit', function () { SuitBling.update(); }], ['santa', function () { SantaBling.update(); }], ['gear', function () { Gear.update(fT); }], ['fish bowl', function () { FishBowl.update(fDt, fT); }],
+    ['carry', function () { Carry.update(fDt); }], ['bodies', function () { Bodies.update(fDt, fT); }], ['cane', function () { CaneBling.update(fDt); }], ['hat', function () { HatBling.update(); }], ['suit', function () { SuitBling.update(); }], ['santa', function () { SantaBling.update(); }], ['gear', function () { Gear.update(fT); }], ['fish bowl', function () { FishBowl.update(fDt, fT); }],
     ['medkit', function () { MedkitBling.update(fDt); }], ['heal', function () { Heal.update(fDt); }]
   ];
   const MENU_STEPS = [['staff room', function () { StaffRoom.update(fDt, fT, false); }]];

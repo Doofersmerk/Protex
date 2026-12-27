@@ -201,6 +201,16 @@ let reports = [], reportNo = 1;                                  // { id, at, ro
 try { const o = JSON.parse(fs.readFileSync(REPORTS_FILE, 'utf8')); if (Array.isArray(o)) reports = o.filter(function (r) { return r && typeof r === 'object'; }).slice(-500); } catch (e) { /* no reports file yet */ }
 reports.forEach(function (r) { if (!Number.isInteger(r.id)) r.id = reportNo; reportNo = Math.max(reportNo, r.id + 1); });
 function saveReports() { try { fs.writeFileSync(REPORTS_FILE, JSON.stringify(reports)); } catch (e) { console.log('reports file not saved:', e.message); } }
+const REPORT_AGAIN = 8 * 3600000;                                 // (v319) the same player can be reported by the same player once in 8 hours
+// when did this player (device, or name when there is none) last report that one, if it was less than 8 hours ago (0: not)
+function lastReport(byDev, by, dev, name, now) {
+  let last = 0;
+  for (let i = reports.length - 1; i >= 0; i--) {
+    const r = reports[i], at = Date.parse(r.at); if (!(now - at < REPORT_AGAIN)) continue;
+    if ((byDev && r.byDev ? r.byDev === byDev : r.by === by) && (dev && r.reportedDev ? r.reportedDev === dev : r.reported === name) && at > last) last = at;
+  }
+  return last;
+}
 function addReport(r) {                                         // player reports (the newest 500 are kept)
   r.id = reportNo++; r.st = '';
   reports.push(r); if (reports.length > 500) reports.shift();
@@ -288,7 +298,7 @@ function staffMsg(p) {
   rooms.forEach(function (r) { r.players.forEach(function (q) { if (!q.conn) return; players++; if (isAdmin(q)) { seeMod(q); if (!q.disguised) on.add(String(q.real).toLowerCase()); } }); });
   const cnt = {}; reports.forEach(function (r) { const k = r.reportedDev || r.reported; cnt[k] = (cnt[k] || 0) + 1; });
   const open = reports.filter(function (r) { return !r.st; }).length;
-  const row = function (r) { const q = r.reportedDev && playerOf(r.reportedDev); return { id: r.id, at: r.at, room: r.room, by: r.by, name: r.reported, n: cnt[r.reportedDev || r.reported], st: r.st || '', mod: r.mod || undefined, on: q ? q.room.code : undefined, dev: r.reportedDev ? undefined : 0 }; };
+  const row = function (r) { const q = r.reportedDev && playerOf(r.reportedDev); return { id: r.id, at: r.at, room: r.room, by: r.by, name: r.reported, n: cnt[r.reportedDev || r.reported], st: r.st || '', why: r.why || undefined, mod: r.mod || undefined, on: q ? q.room.code : undefined, dev: r.reportedDev ? undefined : 0 }; };
   const list = reports.filter(function (r) { return !r.st; }).slice(-60).reverse().map(row), done = reports.filter(function (r) { return r.st; }).slice(-60).reverse().map(row);
   return { t: 'staff', players: players, rooms: rooms.size, up: Math.round(process.uptime()), open: open, total: reports.length, bans: bans.size, list: list, done: done, cof: cofNow(p && p.room),
     mods: MOD_NAMES.map(function (n) { const l = n.toLowerCase(), o = modLook[l]; return { n: n, on: on.has(l), sp: o ? o.sp : undefined, fur: o ? o.fur : undefined, c: o ? o.c : undefined }; }) };
@@ -842,7 +852,7 @@ function validState(a, prev, dt) {
   const s = new Array(STATE_LEN);
   for (let i = 0; i < STATE_LEN; i++) {
     const v = a[i];
-    if (!num(v, i < 21 ? WORLD : (i === 29 ? FLAG_MAX : (i >= 29 ? 100000 : 1000)))) return null;   // (slots 29..32 are flags and codes: the flags in slot 29 may use up to 30 bits (FLAG_MAX), a tear code up to about 4200)
+    if (!num(v, i < 21 ? WORLD : (i === 29 ? FLAG_MAX : (i === 32 ? 1100000000 : (i >= 29 ? 100000 : 1000))))) return null;   // (slots 29..32 are flags and codes: the flags in slot 29 may use up to 30 bits (FLAG_MAX), a tear code up to about 4200; v319: slot 32 also tells which body or piece each paw carries, 20 bits above the thousands)
     s[i] = Math.round(v * 1000) / 1000;
   }
   for (const q of [3, 10, 17]) {                              // normalise quaternions, reject zero ones
@@ -1022,10 +1032,14 @@ function handle(conn, text) {
       if (!p || !p.room) return;
       const t = p.room.players.get(m.id | 0);
       if (!t || t.id === p.id) return;
+      if (['cheat', 'hate', 'toxic'].indexOf(m.why) < 0) return;                          // (v319: a report says why: CHEATING, HATE SPEECH or TOXICITY)
       const now = Date.now(), mine = (p.reports = (p.reports || []).filter(function (x) { return now - x.at < 3600000; }));
-      if (mine.length >= 10 || mine.some(function (x) { return x.id === t.id && now - x.at < 600000; })) return;      // (at most 10 an hour, and the same player once every 10 minutes)
+      const dBy = p.dev || claimed.get(String(p.name).toLowerCase()) || '', dOf = t.dev || claimed.get(String(t.name).toLowerCase()) || '';
+      const last = lastReport(dBy, p.name, dOf, t.name, now);                             // (the same player only once in 8 hours, whatever name or room either of them has by then)
+      if (last || mine.length >= 10) { conn.send({ t: 'reportres', id: t.id, ok: false, left: last ? REPORT_AGAIN - (now - last) : 0 }); return; }      // (and at most 10 an hour)
       mine.push({ id: t.id, at: now });
-      addReport({ at: new Date(now).toISOString(), room: p.room.code, by: p.name, byDev: p.dev || claimed.get(String(p.name).toLowerCase()) || '', reported: t.name, reportedDev: t.dev || claimed.get(String(t.name).toLowerCase()) || '' });
+      addReport({ at: new Date(now).toISOString(), room: p.room.code, by: p.name, byDev: dBy, reported: t.name, reportedDev: dOf, why: m.why });
+      conn.send({ t: 'reportres', id: t.id, ok: true });
       return;
     }
     case 'host': {
