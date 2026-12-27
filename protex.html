@@ -11892,29 +11892,134 @@ window.PX_EARLY = (function () {
       if (S.gore) g.add(new THREE.Mesh(S.gore, K.goreM));
       return { g: g, r: S.r };
     }
-    // p: the middle of the body; d: the way the blow went; fur: the colour of the coat. Returns how many pieces it came to.
-    function gib(p, d, fur) {
+    // the head and the two halves of the body are cut from the victim's own model (fox, cat or bear), in its own coat; built once for each kind and colour, then copied
+    const modelCache = {};
+    function modelParts(sp, css) {
+      const key = sp + '|' + css;
+      if (modelCache[key]) return modelCache[key];
+      let fur; try { fur = FoxLook.furMat(css); } catch (e) { css = '#d9672a'; fur = FoxLook.furMat(css); }
+      const head = new THREE.Group();
+      if (sp === 'cat') FoxLook.catHead(head, css); else if (sp === 'bear') FoxLook.bearHead(head, css); else FoxLook.head(head, fur, css);
+      const tmp = new THREE.Group(), T = FoxLook.torso(tmp, fur);
+      if (sp === 'bear') T.patch.material = FoxLook.bellyMat(css);
+      const MID = -0.24;
+      const jag = function (x, z) { const a = Math.atan2(x, z - 0.04) * 9 / 6.2832; return MID + (Math.abs((a - Math.floor(a)) - 0.5) - 0.25) * 0.075; };
+      const cut = function (mesh, top) {                                  // the triangles of one half: the edge between them is torn, not straight
+        const g = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry, P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv, pos = [], nor = [], uv = [];
+        for (let i = 0; i < P.count; i += 3) {
+          const x = (P.getX(i) + P.getX(i + 1) + P.getX(i + 2)) / 3, y = (P.getY(i) + P.getY(i + 1) + P.getY(i + 2)) / 3, z = (P.getZ(i) + P.getZ(i + 1) + P.getZ(i + 2)) / 3;
+          if ((y > jag(x, z)) !== top) continue;
+          for (let k = i; k < i + 3; k++) { pos.push(P.getX(k), P.getY(k), P.getZ(k)); nor.push(N.getX(k), N.getY(k), N.getZ(k)); uv.push(U.getX(k), U.getY(k)); }
+        }
+        const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); o.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); o.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); o.computeBoundingSphere();
+        const m = new THREE.Mesh(o, mesh.material.clone()); m.material.side = THREE.DoubleSide; return m;
+      };
+      return (modelCache[key] = { fur: fur, head: head, top: [cut(T.body, true), cut(T.patch, true)], bot: [cut(T.body, false), cut(T.patch, false)] });
+    }
+    const bloodGeo = {};
+    function bloodBits(name, make) {                                      // blood stuck on a piece: baked once for each kind of piece
+      if (!(name in bloodGeo)) { const B = gibBake(); make(B, gibParts()); bloodGeo[name] = B.geo(); }
+      return new THREE.Mesh(bloodGeo[name], gibParts().goreM);
+    }
+    const BL = [0x570106, 0x6b030b, 0x3d0004, 0x7c060f];
+    function smear(B, K, x, y, z, nx, ny, nz, r, i) {                     // a ragged wet soak lying on the surface: lumpy overlapping blots, spatter round them, thin runs down
+      const n = new V3(nx, ny, nz).normalize(), e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new V3(0, 0, 1), n));
+      const at = function (a, d, lift) { return new V3(Math.cos(a) * d, Math.sin(a) * d, lift).applyEuler(e).add(new V3(x, y, z)); };
+      for (let k = 0; k < 7; k++) {                                       // the soak itself
+        const a = i * 2.1 + k * 2.399, d = k ? r * (0.2 + 0.45 * ((k * 5 + i) % 4) / 3) : 0, q = at(a, d, -d * d * 3), w = r * (k ? 0.66 - 0.04 * k : 0.95);
+        B.add(K.ball, BL[(i + (k > 3 ? 1 : 0)) % 4], q.x, q.y, q.z, e.x, e.y, e.z + a, w, w * 0.82, r * 0.09);
+      }
+      for (let k = 0; k < 6; k++) { const q = at(i * 1.3 + k * 1.9, r * (1.35 + 0.19 * k), -r * 0.04 * k); B.add(K.ball, BL[(i + k) % 4], q.x, q.y, q.z, e.x, e.y, e.z, r * (0.14 - 0.014 * k), r * (0.14 - 0.014 * k), r * 0.05); }
+      for (let k = 0; k < 2; k++) {                                       // runs
+        const l = r * (0.9 + 0.55 * ((i + k) % 3)), dx = (k ? 0.4 : -0.25) * r, q = at(dx < 0 ? 3.6 : 5.5, Math.abs(dx), 0);
+        B.add(K.cyl, BL[(i + 1) % 4], q.x, q.y - l / 2, q.z, 0, 0, 0, r * 0.07, l, r * 0.04); B.add(K.ball, BL[(i + 1) % 4], q.x, q.y - l, q.z, 0, 0, 0, r * 0.1, r * 0.14, r * 0.06);
+      }
+    }
+    function cap(B, K, y, rx, dir, ribs) {                                // the torn face of a half: raw flesh, ragged strips, the spine, rib ends, and on the upper half what hangs out
+      const rz = rx * 0.78, z = 0.04;
+      B.add(K.ball, 0x4a0308, 0, y, z, 0, 0, 0, rx * 0.97, 0.02, rz * 0.97); B.add(K.ball, 0x8a101a, 0, y + dir * 0.008, z, 0, 0, 0, rx * 0.74, 0.018, rz * 0.74);
+      for (let i = 0; i < 18; i++) { const a = i / 18 * 6.2832, l = 0.02 + 0.03 * ((i * 7) % 5) / 5; B.add(K.cone, i % 3 ? 0x9c1822 : 0x4a0308, Math.cos(a) * rx * 0.86, y + dir * l * 0.45, z + Math.sin(a) * rz * 0.86, dir < 0 ? Math.PI : 0, 0, 0, 0.014, l, 0.014); }
+      for (let i = 0; i < 4; i++) B.add(K.ball, 0xe8dfc6, 0, y + dir * (0.014 + i * 0.016), z + rz * 0.45, 0, 0, 0, 0.018 - i * 0.002, 0.009, 0.018 - i * 0.002);
+      if (ribs) for (let i = 0; i < 6; i++) { const a = -0.3 + i * 0.75; B.add(K.cyl, 0xe8dfc6, Math.cos(a) * rx * 0.66, y + dir * 0.024, z + Math.sin(a) * rz * 0.66, Math.sin(a) * 0.35, 0, -Math.cos(a) * 0.35, 0.007, 0.055, 0.007); }
+      for (let i = 0; i < 4; i++) B.add(K.ball, i % 2 ? 0xc7646c : 0x5a0c14, Math.cos(i * 1.7) * rx * 0.4, y + dir * 0.014, z + Math.sin(i * 1.7) * rz * 0.4, 0, i, 0, 0.028, 0.018, 0.024);
+    }
+    function torsoBlood(B, K, v0, v1, n, seed) {
+      const q = new V3();
+      for (let i = 0; i < n; i++) {
+        const t = (i * 2.399 + seed) % 6.2832, v = v0 + (v1 - v0) * (((i * 0.618 + seed) % 1));
+        FoxLook.torsoPoint(t, v, 0.006, q);
+        smear(B, K, q.x, q.y, q.z, q.x, 0.08, q.z - 0.04, 0.022 + 0.022 * ((i * 5) % 4) / 4, i + seed);
+      }
+    }
+    // a piece made from the victim's model: its middle is the group's origin, so it turns and bounces about its middle
+    function modelPiece(kind, M, n) {
+      const g = new THREE.Group(), o = new THREE.Group(); g.add(o);
+      let r = 0.1, flat = false;
+      if (kind === 'head') {
+        const h = M.head.clone(); h.scale.setScalar(1.25); o.add(h);
+        if (bloodOn) o.add(bloodBits('head', function (B, K) {
+          for (let i = 0; i < 11; i++) { const y = 0.9 - 1.6 * (i + 0.5) / 11, a = i * 2.399, q = Math.sqrt(1 - y * y), x = Math.cos(a) * q, z = Math.sin(a) * q; smear(B, K, x * 0.119, y * 0.105, z * 0.117 + 0.045, x, y, z, 0.02 + 0.012 * (i % 3), i); }
+        }));
+        o.add(bloodBits('neck', function (B, K) {
+          B.add(K.ball, 0x4a0308, 0, -0.1, 0.07, 0, 0, 0, 0.066, 0.028, 0.066); B.add(K.ball, 0x9c1822, 0, -0.114, 0.07, 0, 0, 0, 0.046, 0.022, 0.046);
+          for (let i = 0; i < 10; i++) { const a = i / 10 * 6.2832, l = 0.025 + 0.035 * ((i * 7) % 5) / 5; B.add(K.cone, i % 3 ? 0x9c1822 : 0x4a0308, Math.cos(a) * 0.048, -0.11 - l * 0.45, 0.07 + Math.sin(a) * 0.048, Math.PI, 0, 0, 0.013, l, 0.013); }
+          for (let i = 0; i < 4; i++) B.add(K.ball, 0xe8dfc6, 0.004 * i, -0.13 - i * 0.022, 0.085 + i * 0.006, 0, 0, 0, 0.017, 0.009, 0.017);
+        }));
+        r = 0.12;
+      } else if (kind === 'arm') {
+        const a = makeArm(M.fur, n ? 2 : undefined); a.position.y = (ARM_UP + ARM_LO) * 0.5; o.add(a);
+        if (a.userData.fore) a.userData.fore.rotation.x = 0.25 + R() * 0.9;
+        if (bloodOn) o.add(bloodBits('arm', function (B, K) {
+          const top = (ARM_UP + ARM_LO) * 0.5;
+          for (let i = 0; i < 7; i++) { const y = top - 0.02 - i * (ARM_UP - 0.02) / 7, a2 = i * 2.399; smear(B, K, Math.cos(a2) * 0.052, y, Math.sin(a2) * 0.052, Math.cos(a2), 0, Math.sin(a2), 0.024 + 0.008 * (i % 3), i); }
+        }));
+        r = 0.075; flat = true;
+      } else {
+        const top = kind === 'top', half = top ? M.top : M.bot, mid = top ? -0.12 : -0.36;
+        o.position.y = -mid;
+        half.forEach(function (m) { o.add(new THREE.Mesh(m.geometry, m.material)); });
+        o.add(bloodBits(kind + 'Cap', function (B, K) {
+          cap(B, K, -0.24, 0.126, top ? -1 : 1, true);
+          if (top) {
+            B.add(K.ball, 0x4a0308, 0, -0.006, 0.04, 0, 0, 0, 0.07, 0.018, 0.058); B.add(K.ball, 0x9c1822, 0, 0.004, 0.04, 0, 0, 0, 0.042, 0.016, 0.036); B.add(K.cyl, 0xe8dfc6, 0, 0.022, 0.065, 0.1, 0, 0, 0.011, 0.045, 0.011);
+            B.add(K.tor, 0xc7646c, 0.02, -0.29, 0.02, 1.3, 0.3, 0, 0.048, 0.048, 0.15); B.add(K.tor, 0xb4525c, -0.035, -0.32, 0.05, 0.3, 1.2, 2, 0.036, 0.036, 0.15);
+          }
+        }));
+        if (bloodOn) o.add(bloodBits(kind + 'Blood', function (B, K) { torsoBlood(B, K, top ? 0.1 : 0.55, top ? 0.5 : 0.95, 13, top ? 1 : 4); }));
+        r = 0.11;
+      }
+      return { g: g, r: r, flat: flat };
+    }
+    // p: the middle of the body; d: the way the blow went; fur: the colour of the coat; sp: 'fox', 'cat' or 'bear'. Returns how many pieces it came to.
+    function gib(p, d, fur, sp) {
       const key = String(fur || '#c96a25');
       let fm = gibFur[key];
       if (!fm) { let c; try { c = new THREE.Color(key); } catch (e) { c = new THREE.Color(0xc96a25); } fm = gibFur[key] = new THREE.MeshLambertMaterial({ color: c, emissive: c.clone().multiplyScalar(0.25) }); }
       const n = 14 + Math.floor(R() * 9);
-      const kinds = ['head', 'arm', 'arm', 'leg', 'leg', 'half', 'half', 'tail', 'rib', 'spine', 'gut', 'organ', 'hunk', 'eye'], extra = ['bit', 'ear', 'gut', 'organ', 'rib', 'hunk', 'eye', 'ear'];
+      const kinds = ['head', 'arm', 'arm', 'top', 'bottom', 'rib', 'rib', 'spine', 'gut', 'gut', 'organ', 'hunk', 'hunk', 'eye'], extra = ['bit', 'organ', 'gut', 'rib', 'hunk', 'eye', 'bit', 'organ'];
       for (let i = kinds.length; i < n; i++) kinds.push(extra[i - 14]);
+      let M = null; try { M = modelParts(sp === 'cat' || sp === 'bear' ? sp : 'fox', key); } catch (e) { M = null; }
       const dl = Math.hypot(d.x, d.y, d.z) || 1;
+      let arms = 0;
       for (let i = 0; i < n; i++) {
-        const P = gibPiece(kinds[i], fm), k = kinds[i], up = k === 'head' || k === 'ear' || k === 'eye' ? 0.2 : (k === 'tail' || k === 'half' ? -0.12 : (R() - 0.5) * 0.3);
+        const k = kinds[i];
+        const P = M && (k === 'head' || k === 'arm' || k === 'top' || k === 'bottom') ? modelPiece(k, M, k === 'arm' ? arms++ : 0) : gibPiece(k === 'top' || k === 'bottom' ? 'half' : k, fm);
+        const up = k === 'head' || k === 'eye' ? 0.2 : (k === 'bottom' ? -0.15 : (k === 'top' ? 0.02 : (R() - 0.5) * 0.3));
         P.g.position.set(p.x + (R() - 0.5) * 0.14, p.y + up, p.z + (R() - 0.5) * 0.14);
         P.g.rotation.set(R() * 6.28, R() * 6.28, R() * 6.28);
         P.v = new V3(d.x / dl * (1.2 + R() * 2.6) + (R() - 0.5) * 3, 1.2 + R() * 3.2 + d.y / dl, d.z / dl * (1.2 + R() * 2.6) + (R() - 0.5) * 3);
         P.w = new V3((R() - 0.5) * 16, (R() - 0.5) * 16, (R() - 0.5) * 16);
-        P.life = 25 + R() * 4; P.rest = false; P.drip = R() * 0.1; P.hits = 0;
+        P.life = 25 + R() * 4; P.rest = false; P.drip = R() * 0.1; P.hits = 0; P.bleed = 1.1 + R() * 0.8;
         root.add(P.g); gibs.push(P);
       }
       while (gibs.length > GIB_MAX) root.remove(gibs.shift().g);
       try { CrushLook.splash(p); } catch (e) { /* the look is optional */ }
-      chunks(p, d, 34); chunks({ x: p.x, y: p.y + 0.2, z: p.z }, { x: 0, y: 1, z: 0 }, 16);
-      pool(p.x, p.y, p.z, 1.5);
-      if (bloodOn) for (let i = 0; i < 14; i++) { const x = p.x + (R() - 0.5) * 2, z = p.z + (R() - 0.5) * 2, f = floorBelow(x, p.y, z); if (f !== null) splat(x, f, z, 0, 1, 0, 0.16 + R() * 0.3); }
+      chunks(p, d, 70); chunks({ x: p.x, y: p.y + 0.2, z: p.z }, { x: 0, y: 1, z: 0 }, 44);
+      // a burst of it: up, out all round, and hard along the way the blow went
+      spray(p, { x: 0, y: 1, z: 0 }, 70, 3.4, 1.6, 1.2); spray(p, { x: d.x / dl, y: 0.25, z: d.z / dl }, 90, 4.6, 0.7, 0.6);
+      for (let i = 0; i < 6; i++) { const a = i / 6 * 6.2832; spray(p, { x: Math.cos(a), y: 0.3, z: Math.sin(a) }, 18, 2.8, 0.5, 0.8); }
+      pool(p.x, p.y, p.z, 2.3); pool(p.x + d.x / dl * 0.8, p.y, p.z + d.z / dl * 0.8, 1.3);
+      if (bloodOn) for (let i = 0; i < 38; i++) { const x = p.x + (R() - 0.5) * 3.2 + d.x / dl * R(), z = p.z + (R() - 0.5) * 3.2 + d.z / dl * R(), f = floorBelow(x, p.y, z); if (f !== null) splat(x, f, z, 0, 1, 0, 0.14 + R() * 0.42); }
       return n;
     }
     function gibStep(dt) {
@@ -11923,6 +12028,10 @@ window.PX_EARLY = (function () {
         c.life -= dt;
         if (c.life <= 0) { root.remove(c.g); gibs.splice(i, 1); continue; }
         if (c.life < 1) c.g.scale.setScalar(Math.max(0.01, c.life));
+        if (c.bleed > 0) {                                    // fresh pieces pour blood for a second or two, flying or lying
+          c.bleed -= dt; c.drip -= dt;
+          if (c.drip <= 0) { c.drip = c.rest ? 0.3 : 0.09; spray(c.g.position, { x: 0, y: c.rest ? 1 : -0.3, z: 0 }, c.rest ? 3 : 4, c.rest ? 0.9 : 0.6, 0.8, 0.2); }
+        }
         if (c.rest) continue;
         const steps = c.v.lengthSq() > 9 ? 3 : 1, h = dt / steps;
         for (let k = 0; k < steps; k++) {
@@ -11937,8 +12046,14 @@ window.PX_EARLY = (function () {
           c.v.multiplyScalar(ny > 0.5 ? 0.72 : 0.85); c.w.multiplyScalar(0.6);
           c.w.x += c.v.z * 3; c.w.z -= c.v.x * 3;                                                        // and rolls on
           if (bloodOn && Math.abs(vn) > 0.8 && c.hits++ < 3) splat(c.g.position.x - nx * c.r, c.g.position.y - ny * c.r, c.g.position.z - nz * c.r, nx, ny, nz, c.r * 2.4 + 0.05 * R());
-          if (ny > 0.5 && c.v.lengthSq() < 0.2) { c.rest = true; c.v.set(0, 0, 0); break; }
+          if (ny > 0.5 && c.v.lengthSq() < 0.2) {
+            c.rest = true; c.v.set(0, 0, 0);
+            if (c.flat) c.g.rotation.set(Math.PI / 2, c.g.rotation.y, 0, 'YXZ');      // an arm comes to rest lying down
+            if (bloodOn) splat(c.g.position.x, c.g.position.y - c.r * 0.8, c.g.position.z, 0, 1, 0, c.r * 2.6);
+            break;
+          }
         }
+        if (c.rest) continue;
         c.g.rotation.x += c.w.x * dt; c.g.rotation.y += c.w.y * dt; c.g.rotation.z += c.w.z * dt;
       }
     }
@@ -12642,7 +12757,7 @@ window.PX_EARLY = (function () {
               if (fe & 128) av.erDead = true;
               if ((av.erDead && !(fe & 128)) || tn > av.erUntil || (!av.erDead && tn > av.erT0 + 8)) { av.erUntil = 0; av.erDead = false; }
             }
-            if (flags & 536870912) { if (!av.crushed) { av.crushed = true; if (av.g.visible) { const ga = Math.random() * 6.2832, hp = av.head.position; Gore.gib({ x: hp.x, y: hp.y - 0.35, z: hp.z }, { x: Math.sin(ga), y: 0, z: Math.cos(ga) }, '#' + av.fur.color.getHexString()); Ambience.crack(0.5); } } } else av.crushed = false;      // (taken apart by the crusher's mace)
+            if (flags & 536870912) { if (!av.crushed) { av.crushed = true; if (av.g.visible) { const ga = Math.random() * 6.2832, hp = av.head.position; Gore.gib({ x: hp.x, y: hp.y - 0.35, z: hp.z }, { x: Math.sin(ga), y: 0, z: Math.cos(ga) }, '#' + av.fur.color.getHexString(), av.cat ? 'cat' : av.bear ? 'bear' : 'fox'); Ambience.crack(0.5); } } } else av.crushed = false;      // (taken apart by the crusher's mace)
             av.g.visible = !(flags & 8) && !wornIds.has(wid) && !Safety.blocked(wid) && !av.erUntil && !av.crushed;    // bit 3: that player left VR; a body a wendigo is wearing is not drawn
             if (!av.g.visible) return;
             pose(av, sm, t);
@@ -20423,7 +20538,7 @@ window.PX_EARLY = (function () {
           const b = list[i];
           if (b.erased && b.dead <= 0 && performance.now() / 1000 > b.erMin) b.erased = false;       // (back again: it was not erased for good)
           if (b.crush && b.dead <= 0) b.crush = false;
-          if (b.crush && !b.gibbed && on && b.av.g.visible) { b.gibbed = true; Gore.gib({ x: b.x, y: b.y - 0.25, z: b.z }, { x: b.cdx || 0, y: 0, z: b.cdz || 1 }, b.av.color); }
+          if (b.crush && !b.gibbed && on && b.av.g.visible) { b.gibbed = true; Gore.gib({ x: b.x, y: b.y - 0.25, z: b.z }, { x: b.cdx || 0, y: 0, z: b.cdz || 1 }, b.av.color, b.av.cat ? 'cat' : b.av.bear ? 'bear' : 'fox'); }
           if (!b.crush) b.gibbed = false;
           const vis = on && (role !== 2 || b.got) && !MP.Avatars.isWornBot(i) && !b.erased && !b.crush;
           if (b.av.g.visible !== vis) b.av.g.visible = vis;
@@ -20983,7 +21098,7 @@ window.PX_EARLY = (function () {
         if (hd.av.crs && hd.hand === 1) {                                                 // the crusher's mace: we come apart
           const ax = tmp.x - hd.av.head.position.x, az = tmp.z - hd.av.head.position.z, al = Math.hypot(ax, az) || 1;
           Ambience.thud(1); Ambience.crack(1);
-          Gore.gib({ x: tmp.x, y: tmp.y - 0.35, z: tmp.z }, { x: ax / al, y: 0, z: az / al }, '#' + shirtMat.color.getHexString());
+          Gore.gib({ x: tmp.x, y: tmp.y - 0.35, z: tmp.z }, { x: ax / al, y: 0, z: az / al }, '#' + shirtMat.color.getHexString(), Survivors.isCat() ? 'cat' : Survivors.isBear() ? 'bear' : 'fox');
           Rag.hits = Rag.max; Rag.hitT = 0.35; Rag.state = 2; Rag.t = DEAD_T; Rag.crushed = true;
           hands.forEach(function (h) { Elevator.buzz(h); Elevator.buzz(h); });
           return;

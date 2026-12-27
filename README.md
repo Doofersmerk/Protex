@@ -1941,3 +1941,7 @@ A sharper floor (slabs with bevels and anchor bolts, cracks, stains, drag marks,
 - Left hand: a clawed gauntlet that grabs and punches as usual. The mace hand cannot grab. Someone held in the claw can be smashed with the mace.
 - He starts clean; each kill nearby splashes more blood on him.
 - 10% longer reach.
+
+## v300: the pieces are the victim
+- When the Crusher's mace hits, the head, arms and the two torn halves of the body are cut from the victim's own model: fox, cat or bear, in their own coat. Ribs, spine and insides as before.
+- Much more blood: sprays, bigger pools, spatter round the spot, soaked pieces that keep bleeding.
