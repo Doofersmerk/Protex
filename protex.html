@@ -23783,6 +23783,118 @@ function makeVote(env) {
     return api;
   })();
 
+  // THE STALKER'S PASSIVE (v294): stand still and keep looking at one survivor for 10 seconds without being stared at, and a red bar fills. Full = that survivor is marked, and the next use
+  // of the ability dashes straight to them, however far. A glance back from them does nothing; a stare of a second empties the bar. Looking away or moving lets it drain.
+  const StalkMark = (function () {
+    const NEED = 10, STARE = 1, DRAIN = 3, AIM = Math.cos(15 * Math.PI / 180), THEIRS = Math.cos(22 * Math.PI / 180), MAXD = 60, DASH = 0.3, SPEED = 0.35;
+    const list = [], me = new THREE.Vector3(), fw = new THREE.Vector3(), tv = new THREE.Vector3(), vf = new THREE.Vector3(), was = new THREE.Vector3();
+    const ch = new Map();                                                        // key -> { p: how full (0..1), st: how long they have been staring back }
+    let mark = null, show = 0, speed = 9, have = false, dash = null, bar = null, fill = null, mat = null, t0 = 0;
+    function lineClear(a, b) {
+      const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, n = Math.max(1, Math.ceil(Math.hypot(dx, dy, dz) / 0.25));
+      for (let i = 0; i < solids.length; i++) {
+        const k = solids[i];
+        if (Math.max(a.x, b.x) < k.x0 || Math.min(a.x, b.x) > k.x1 || Math.max(a.y, b.y) < k.y0 || Math.min(a.y, b.y) > k.y1 || Math.max(a.z, b.z) < k.z0 || Math.min(a.z, b.z) > k.z1) continue;
+        for (let j = 1; j < n; j++) { const u = j / n, x = a.x + dx * u, y = a.y + dy * u, z = a.z + dz * u; if (x > k.x0 && x < k.x1 && y > k.y0 && y < k.y1 && z > k.z0 && z < k.z1) return false; }
+      }
+      return true;
+    }
+    function targets() { list.length = 0; MP.Avatars.targets(list); Bots.targets(list); return list; }
+    function makeBar() {
+      const m = function (c, w, h, o) { const x = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthTest: false, depthWrite: false, fog: false, toneMapped: false })); x.frustumCulled = false; return x; };
+      bar = new THREE.Group(); bar.position.set(0, -0.15, -0.6);
+      const edge = m(0x000000, 0.214, 0.022, 0.75); edge.renderOrder = 997; bar.add(edge);
+      fill = m(0xe0101c, 0.2, 0.012, 0.95); fill.renderOrder = 999; mat = fill.material; bar.add(fill);
+      bar.visible = false; camera.add(bar);
+    }
+    function draw() {
+      if (!bar) { if (show <= 0.005) return; makeBar(); }
+      bar.visible = show > 0.005;
+      const p = Math.max(0.001, Math.min(1, show)); fill.scale.x = p; fill.position.x = -0.1 * (1 - p);
+      if (mark) mat.color.setHex((performance.now() % 500) < 250 ? 0xff2a2a : 0x9a0610); else mat.color.setHex(0xe0101c);
+    }
+    function reset() { ch.clear(); mark = null; show = 0; dash = null; have = false; speed = 9; if (bar) bar.visible = false; }
+    // the spot to arrive at: 0.8 m short of them on your side (or another side, if that is inside something)
+    function spot(t) {
+      const hd = t.head;
+      let g = -1e9;
+      for (let i = 0; i < solids.length; i++) { const b = solids[i]; if (b.y1 <= hd.y && b.y1 > g && hd.x >= b.x0 && hd.x <= b.x1 && hd.z >= b.z0 && hd.z <= b.z1) g = b.y1; }
+      if (g < hd.y - 2.5) g = hd.y - 1.2;
+      headLocal(tv);
+      const a0 = Math.atan2(rig.position.x + tv.x - hd.x, rig.position.z + tv.z - hd.z);
+      for (let i = 0; i < 8; i++) {
+        const a = a0 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * Math.PI / 4, x = hd.x + Math.sin(a) * 0.8, z = hd.z + Math.cos(a) * 0.8;
+        const free = !solids.some(function (b) { return x > b.x0 - 0.2 && x < b.x1 + 0.2 && z > b.z0 - 0.2 && z < b.z1 + 0.2 && b.y1 > g + 0.15 && b.y0 < g + 1.2; });
+        if (free && lineClear({ x: x, y: g + 0.6, z: z }, { x: hd.x, y: g + 0.6, z: hd.z })) return { x: x, g: g, z: z };
+      }
+      return { x: hd.x, g: g, z: hd.z };
+    }
+    function use(hand) {
+      if (!mark || dash || Phantom.cool() > 0 || !Mon.mon || !Monsters.isStalker() || Hold.active || Rag.state) return false;
+      const l = targets(); let t = null;
+      for (let i = 0; i < l.length; i++) if (l[i].key === mark) t = l[i];
+      if (!t) return false;                                                       // (they are gone: the ordinary blink happens instead)
+      const q = spot(t), rp = rig.position;
+      headLocal(tv);
+      const to = { x: q.x - tv.x, y: q.g - floorY, z: q.z - tv.z };
+      if (Grab.holding()) Grab.releaseHeld();
+      const hx = rp.x + tv.x, hy = rp.y + tv.y, hz = rp.z + tv.z;
+      Phantom.lines(hx, hy, hz, q.x, q.g + tv.y - floorY, q.z, tv.y - floorY);
+      dash = { t: 0, x: rp.x, y: rp.y, z: rp.z, to: to };
+      Phantom.spend();
+      mark = null; ch.clear(); show = 0;
+      try { MonVoice.stalkerUsed(); } catch (e) { /* the voice line is optional */ }
+      Elevator.buzz(hand);
+      return true;
+    }
+    function tick(dt) {
+      if (!(Mon.mon && Monsters.isStalker())) { if (ch.size || mark || show || dash) reset(); return; }
+      if (dash) {                                                                 // the dash itself: a third of a second, straight at them
+        dash.t += dt;
+        const u = Math.min(1, dash.t / DASH), e = u * u * (3 - 2 * u), rp = rig.position;
+        rp.set(dash.x + (dash.to.x - dash.x) * e, dash.y + (dash.to.y - dash.y) * e, dash.z + (dash.to.z - dash.z) * e);
+        hands.forEach(function (h) { h.has = false; setTouch(h, false); });
+        if (u >= 1) { dash = null; have = false; }
+        draw(); return;
+      }
+      if (Rag.state || Hold.active || !(dt > 0)) { show = 0; ch.clear(); have = false; draw(); return; }
+      headLocal(tv); me.set(rig.position.x + tv.x, rig.position.y + tv.y, rig.position.z + tv.z);
+      if (have) { const v = Math.hypot(me.x - was.x, me.z - was.z) / dt; speed += (v - speed) * Math.min(1, dt * 6); } else { speed = 9; have = true; }
+      was.copy(me);
+      const still = speed < SPEED;
+      const m = camMat().elements; fw.set(-m[8], -m[9], -m[10]).normalize();
+      const l = targets();
+      t0 -= dt;
+      let look = null, best = AIM;
+      for (let i = 0; i < l.length; i++) {                                        // the one you are looking at
+        const hd = l[i].head, dx = hd.x - me.x, dy = hd.y - 0.2 - me.y, dz = hd.z - me.z, d = Math.hypot(dx, dy, dz);
+        if (d > MAXD || d < 0.3) continue;
+        const dot = (fw.x * dx + fw.y * dy + fw.z * dz) / d;
+        if (dot > best && lineClear(me, hd)) { best = dot; look = l[i]; }
+      }
+      if (look && still && look.key !== mark) { let c = ch.get(look.key); if (!c) { c = { p: 0, st: 0 }; ch.set(look.key, c); } }
+      let top = 0;
+      ch.forEach(function (c, key) {
+        let t = null;
+        for (let i = 0; i < l.length; i++) if (l[i].key === key) t = l[i];
+        if (!t) { ch.delete(key); return; }
+        const hd = t.head, dx = me.x - hd.x, dy = me.y - hd.y, dz = me.z - hd.z, d = Math.hypot(dx, dy, dz) || 1;
+        if (t.kind === 'b') vf.set(-Math.sin(t.bot.yaw), 0, -Math.cos(t.bot.yaw)); else vf.set(0, 0, -1).applyQuaternion(t.av.head.quaternion);
+        const stares = d < MAXD && (vf.x * dx + vf.y * dy + vf.z * dz) / d > THEIRS && lineClear(hd, me);
+        c.st = stares ? c.st + dt : 0;
+        if (c.st >= STARE) { ch.delete(key); return; }                            // noticed: all of it is lost
+        if (look && look.key === key && still) c.p += dt / NEED; else c.p -= dt / DRAIN;
+        if (c.p <= 0) { ch.delete(key); return; }
+        if (c.p >= 1) { mark = key; ch.delete(key); Elevator.buzz(hands[0]); Elevator.buzz(hands[1]); Hall.say('MARKED: USE YOUR ABILITY TO DASH TO THEM', 2.4); return; }
+        if (look && look.key === key) top = c.p; else top = Math.max(top, c.p);
+      });
+      if (mark && !l.some(function (t) { return t.key === mark; })) mark = null;
+      show = mark ? 1 : top;
+      draw();
+    }
+    return { use: use, tick: tick, reset: reset, dashing: function () { return !!dash; }, marked: function () { return mark; }, fill: function () { return show; } };
+  })();
+
   const Phantom = (function () {
     const DIST = 10.5, COOL = 8, STEP = 0.1, MIN = 1.2, LIFE = 1.8;     // metres, seconds of cooldown, the sweep step, the least room for a blink, seconds the red lines hang there
     let cool = 0, tp = false, geo = null;
@@ -23887,10 +23999,11 @@ function makeVote(env) {
     return {
       DIST: DIST, COOL: COOL,
       cool: function () { return cool; },
-      reset: function () { cool = 0; tp = false; },
+      reset: function () { cool = 0; tp = false; StalkMark.reset(); },
+      spend: function () { cool = COOL; tp = true; },
       use: use, lines: lines, isBlink: isBlink,
       count: function () { let n = 0; shown.forEach(function (g) { n += g.ms.length; }); return n; },
-      takeFlag: function () { const f = tp; tp = false; return f; },
+      takeFlag: function () { const f = tp || StalkMark.dashing(); tp = false; return f; },        // (every pose sent during a dash is flagged, so the server lets it through)
       update: function (dt) {                                                                   // every frame: the cooldown counts down and the lines fade out
         if (cool > 0) cool = Math.max(0, cool - dt);
         for (let i = shown.length - 1; i >= 0; i--) {
@@ -24531,7 +24644,8 @@ function makeVote(env) {
     else if (yDown && !rageHeld && Mon.mon && isWdg() && !Hold.active && !Rag.state && Possess.canStart()) Possess.start(yHand);       // holding a fox: the button becomes it
     else if (yDown && !rageHeld && Mon.mon && !stk && !Monsters.isSpider() && !Monsters.isSen() && !Hold.active && !Rag.state && rageT <= 0 && rageCool <= 0 && (!isShy() || (!ShyWind.active() && ShySeen.ok()))) { if (isShy()) ShyWind.start(); else { rageT = rageDur(); Ambience.shriek(1); } Elevator.buzz(yHand); if (isWdg()) { Hunter.start(); MonVoice.trigger(1); } }
     else if (yDown && !rageHeld && isShy() && !Hold.active && !Rag.state && rageT <= 0 && rageCool <= 0) { Elevator.buzz(yHand); Hall.say('NOBODY IS LOOKING AT YOUR FACE', 1.6); }                  // (nobody is looking at its face: nothing happens, and now it says so)
-    if (yDown && !rageHeld && stk) Phantom.use(yHand);
+    if (yDown && !rageHeld && stk) { if (!StalkMark.use(yHand)) Phantom.use(yHand); }
+    StalkMark.tick(dt);
     rageHeld = yDown;
     if (rageT > 0) { rageBeat -= dt; if (rageBeat <= 0) { rageBeat = 60 / 190; Ambience.beat(Math.min(1, rageT / 2)); } } else rageBeat = 0;
     if (abilityT > 0) {
@@ -25124,7 +25238,7 @@ function makeVote(env) {
       else if (Mon.mon) {
         if (Grab.neckFrac() > 0.04) { const nf = Grab.neckFrac(); ab = 'NECK TWIST ' + Math.round(nf * 100) + '%'; frac = nf; }
         else if (Monsters.isSen()) { const sd = SenDark.hud(); ab = sd[0] + (SenFly.on() ? '  -  FLYING' : ''); frac = sd[1]; }
-        else if (Monsters.isStalker()) { const pc = Phantom.cool(); if (pc > 0) { ab = 'PHANTOM TELEPORT ' + Math.ceil(pc) + 's'; frac = 1 - pc / Phantom.COOL; } else { ab = 'PHANTOM TELEPORT READY'; frac = 1; } }
+        else if (Monsters.isStalker()) { const pc = Phantom.cool(); if (pc <= 0 && StalkMark.marked()) { ab = 'DASH TO MARKED READY'; frac = 1; } else if (pc > 0) { ab = 'PHANTOM TELEPORT ' + Math.ceil(pc) + 's'; frac = 1 - pc / Phantom.COOL; } else { ab = 'PHANTOM TELEPORT READY'; frac = 1; } }
         else if (Monsters.isSpider()) { const nc = NeckTilt.cool(); if (nc > 0) { ab = 'NECK SNAP RECHARGING ' + Math.ceil(nc) + 's'; frac = 1 - nc / NeckTilt.COOL; } else { ab = 'NECK SNAP READY'; frac = 1; } }
         else if (ShyWind.active()) { ab = 'SCREAMING ' + ShyWind.left().toFixed(1) + 's'; frac = ShyWind.prog(); }
         else if (rageT > 0) { ab = (isWdg() ? 'HUNTER ' : (isShy() ? 'VIOLENT VISUAL ' : 'RAGE ')) + rageT.toFixed(1) + 's'; frac = rageT / rageDur(); }

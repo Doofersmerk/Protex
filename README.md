@@ -1913,3 +1913,7 @@ A sharper floor (slabs with bevels and anchor bolts, cracks, stains, drag marks,
 
 ## v293
 - The plain stalker has a much shorter neck (the Krampus skin is unchanged).
+
+## v294 — stalker passive
+- Stand still and look at one survivor for 10 s without being stared at: a red bar fills. A glance from them does not count; a 1 s stare empties it. Looking away or moving drains it over about 3 s.
+- Full bar = that survivor is marked, and the next ability use dashes straight to them, at any distance (normal 8 s cooldown).
