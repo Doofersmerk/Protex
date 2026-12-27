@@ -28514,13 +28514,22 @@ function makeVote(env) {
        press START, wait three minutes while the glass pot fills, take the pot, pour a mug, and drink it slowly. A whole mug gives 1.2x speed for ten minutes (CoffeeUp). The machine is shared by the room: the server
        keeps its state (cof), and what a moderator holds is shown in his paw on the others' screens (mug) ---- */
     const BREW_SECS = 180, SIP_SECS = 14, CO = { b: 0, w: 0, c: 0, left: 0, pot: 0, last: 0, dirty: false, mine: -1e9, sent: 0, ready: false, msg: '', msgAt: -1e9, sig: '', pause: false }, HOT = { x: SPOUT.x, y: SPOUT.y, z: SPOUT.z };
-    const MUGC = [0xe0a52a, 0x7a3fc0, 0xc0261f, 0xe88ab4, 0x2f8fd8, 0x20232b], items = [], MY = 0.6664, CTOP = CTR.h + 0.0005, YAX = new V3(0, 1, 0);
-    const mugGeo = (function () {
-      const parts = [new THREE.LatheGeometry([[0, 0.001], [0.04, 0.001], [0.0445, 0.005], [0.046, 0.02], [0.047, 0.1], [0.0465, 0.104], [0.044, 0.104], [0.0428, 0.1], [0.042, 0.014], [0, 0.011]].map(function (p) { return new THREE.Vector2(p[0], p[1]); }), 26), (function () { const g = new THREE.TorusGeometry(0.026, 0.0062, 10, 18, PI); g.rotateZ(-PI / 2); g.translate(0.0455, 0.054, 0); return g; })()];
-      const p = [], n = [], c = []; parts.forEach(function (g, gi) { const q = g.toNonIndexed(), P = q.attributes.position, N = q.attributes.normal; for (let i = 0; i < P.count; i++) { p.push(P.getX(i), P.getY(i), P.getZ(i)); n.push(N.getX(i), N.getY(i), N.getZ(i)); const inn = !gi && N.getX(i) * P.getX(i) + N.getZ(i) * P.getZ(i) < -1e-4, k = 0.62 + 0.3 * N.getY(i) + 0.22 * Math.max(0, N.getX(i) * 0.4 + N.getZ(i) * 0.5) + (inn ? -0.12 : 0.08); c.push(k, k, k); } });
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); return g;
-    })();
-    const initT = makeTex(768, 128, function (x, w, h) { x.clearRect(0, 0, w, h); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#ffffff'; x.font = '700 104px ' + FONT_D; MODS.forEach(function (n, i) { if (n === 'Cosh') { x.fillStyle = '#ffcf4a'; x.font = '700 58px ' + FONT_D; x.fillText('COSH', 64 + i * 128, 60, 112); x.fillRect(12 + i * 128, 92, 104, 6); star(x, 64 + i * 128, 18, 13, '#ffcf4a'); return; } x.fillText(n.charAt(0) + (i === 1 ? '2' : ''), 64 + i * 128, 68); });  /* (Cosh has a mug of his own kind: black and gold, with his name) */ });
+    // the mugs' colours: the glaze, the trim (rim, foot, stripes, the line on the handle and the name), and the inside
+    const MUGC = [[0xd8961c, 0x1d1408, 0x3a2608], [0x4c2196, 0xcdb8ff, 0x2b1257], [0x941810, 0xffa46a, 0x4c0c08], [0xdc6fa0, 0xfff3f8, 0xffdbe9], [0x0f4a8c, 0x8fe2ff, 0x08294f], [0x16181e, 0xf0b840, 0x0b0c10]], items = [], MY = 0.6664, CTOP = CTR.h + 0.0005, YAX = new V3(0, 1, 0);
+    const mugGeo = function (ci) {
+      const col = MUGC[ci].map(function (h) { const c = new THREE.Color(h); return [c.r, c.g, c.b]; }), p = [], n = [], c = [], H1 = new V3(0.42, 0.42, 0.8).normalize(), H3 = new V3(-0.5, 0.3, -0.81).normalize(), N = new V3();
+      // (the shine of the glaze is in the colours too: a soft light from above, and two bright streaks)
+      const add = function (g, pick) { const q = g.toNonIndexed(), P = q.attributes.position, M = q.attributes.normal; for (let i = 0; i < P.count; i++) { N.set(M.getX(i), M.getY(i), M.getZ(i)); const x = P.getX(i), y = P.getY(i), z = P.getZ(i), inn = N.x * x + N.z * z < -1e-4 && Math.hypot(x, z) < 0.0455, w = pick(x, y, z, N, inn), b = col[w], k = 0.66 + 0.26 * N.y + 0.2 * Math.max(0, N.x * 0.4 + N.z * 0.5) + (inn ? -0.1 : 0.08), sp = inn ? 0 : (w === 1 ? 0.5 : 0.34) * Math.pow(Math.max(0, N.dot(H1)), 26) + 0.2 * Math.pow(Math.max(0, N.dot(H3)), 30); p.push(x, y, z); n.push(N.x, N.y, N.z); c.push(b[0] * k + sp, b[1] * k + sp, b[2] * k + sp); } };
+      const ring = function (r, t, y) { const g = new THREE.TorusGeometry(r, t, 6, 34); g.rotateX(PI / 2); g.translate(0, y, 0); return g; };
+      add(new THREE.LatheGeometry([[0, 0.002], [0.034, 0.002], [0.036, 0.0005], [0.0395, 0.0005], [0.0418, 0.003], [0.0452, 0.009], [0.0462, 0.02], [0.0466, 0.06], [0.047, 0.098], [0.0464, 0.104], [0.0442, 0.104], [0.0428, 0.099], [0.0422, 0.02], [0.039, 0.0135], [0, 0.0115]].map(function (q) { return new THREE.Vector2(q[0], q[1]); }), 34), function (x, y, z, m, inn) { return inn || (y > 0.0105 && y < 0.0205 && Math.hypot(x, z) < 0.0425 && m.y > 0.3) ? 2 : 0; });
+      add(ring(0.0457, 0.0023, 0.1032), function () { return 1; }); add(ring(0.0446, 0.0019, 0.0072), function () { return 1; }); add(ring(0.0466, 0.0008, 0.0165), function () { return 1; }); add(ring(0.0469, 0.0008, 0.0945), function () { return 1; });
+      const hg = new THREE.TorusGeometry(0.0268, 0.0064, 10, 20, PI); hg.rotateZ(-PI / 2); hg.scale(1, 1.1, 1.12); hg.translate(0.0452, 0.055, 0); add(hg, function (x, y, z, m) { const a = Math.atan2((y - 0.055) / 1.1, x - 0.0452); return m.x * Math.cos(a) + m.y * Math.sin(a) > 0.9 ? 1 : 0; });
+      [[0.0262, 0.0302], [0.0838, 0.0302]].forEach(function (q) { const b = new THREE.SphereGeometry(1, 10, 6); b.scale(0.006, 0.0095, 0.0095); b.translate(0.0468, q[0], 0); add(b, function () { return 0; }); });          // (where the handle sits on the body)
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); return g;
+    }, mugM = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false });
+    // the names, in their trims' colours: a star, the name, a line with a stud at each end, PROTEX STAFF
+    const initT = makeTex(768, 384, function (x, w, h) { x.clearRect(0, 0, w, h); x.textAlign = 'center'; x.textBaseline = 'middle'; MODS.forEach(function (nm, i) { const X = 128 + (i % 3) * 256, Y = 96 + (i / 3 | 0) * 192, k = '#' + ('00000' + MUGC[i][1].toString(16)).slice(-6); star(x, X, Y - 58, 22, k); star(x, X - 44, Y - 54, 11, k); star(x, X + 44, Y - 54, 11, k); x.fillStyle = k; x.font = '700 88px ' + FONT_D; x.fillText(nm.toUpperCase(), X, Y + 8, 214); x.fillRect(X - 92, Y + 50, 184, 6); [-1, 1].forEach(function (e) { x.beginPath(); x.arc(X + e * 100, Y + 53, 6, 0, 2 * PI); x.fill(); }); x.font = '700 24px ' + FONT_D; x.fillText('PROTEX STAFF', X, Y + 76, 180); }); });
+    const nameGeo = function (i) { const p = [], uv = [], ix = []; [0, PI].forEach(function (mid) { const g = new THREE.CylinderGeometry(0.0477, 0.0473, 0.058, 12, 1, true, mid - 0.83, 1.66), P = g.attributes.position, U = g.attributes.uv, o = p.length / 3; for (let k = 0; k < P.count; k++) { p.push(P.getX(k), P.getY(k) + 0.0555, P.getZ(k)); uv.push(((i % 3) + U.getX(k)) / 3, 1 - ((i / 3 | 0) + 1 - U.getY(k)) / 2); } for (let k = 0; k < g.index.count; k++) ix.push(o + g.index.getX(k)); }); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix); return g; }, nameM = new THREE.MeshBasicMaterial({ map: initT.tex, transparent: true, depthWrite: false, fog: false });
     const cofM = new THREE.MeshBasicMaterial({ color: 0x5a2f18, fog: false }), foamM = new THREE.MeshBasicMaterial({ color: 0xc08a56, fog: false }), clearM = new THREE.MeshBasicMaterial({ color: 0xd6ecf7, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide, fog: false }), watM = new THREE.MeshBasicMaterial({ color: 0x5fb4dc, transparent: true, opacity: 0.6, depthWrite: false, fog: false });
     const disc = function (r, m) { const c = new THREE.Mesh(new THREE.CircleGeometry(r, 24), m); c.rotation.x = -PI / 2; return c; };
     // it: { g, home: { x, y, z, q }, handle: where the paw holds it, mid: its middle, rim: { y, r } where it pours from, l: how full }
@@ -28529,9 +28538,7 @@ function makeVote(env) {
     function made(x, y, z, fn) { const g = new THREE.Group(); fn(x, y, z); const M = build(g); for (const k in M) { M[k].geometry.translate(-x, -y, -z); M[k].geometry.computeBoundingSphere(); M[k].frustumCulled = true; M[k].matrixAutoUpdate = true; } return g; }
     const homeX = function (i) { return 12.22 + i * 0.148; };
     MODS.forEach(function (n, i) {
-      const g = new THREE.Group(), m = new THREE.Mesh(mugGeo, new THREE.MeshBasicMaterial({ color: MUGC[i], vertexColors: true, fog: false })); g.add(m);
-      const ig = new THREE.CylinderGeometry(0.0476, 0.0472, 0.05, 10, 1, true, PI - 0.55, 1.1), U = ig.attributes.uv; for (let k = 0; k < U.count; k++) U.setX(k, (i + 0.1 + 0.8 * U.getX(k)) / 6); const l = new THREE.Mesh(ig, new THREE.MeshBasicMaterial({ map: initT.tex, transparent: true, depthWrite: false, fog: false })); l.position.y = 0.056; g.add(l);
-      if (n === 'Cosh') [[0.0462, 0.103, 0.0022], [0.0462, 0.006, 0.0018]].forEach(function (q) { const t = new THREE.Mesh(new THREE.TorusGeometry(q[0], q[2], 8, 30), new THREE.MeshBasicMaterial({ color: 0xe0ac38, fog: false })); t.rotation.x = PI / 2; t.position.y = q[1]; g.add(t); });
+      const g = new THREE.Group(); g.add(new THREE.Mesh(mugGeo(i), mugM)); g.add(new THREE.Mesh(nameGeo(i), nameM));
       const c = disc(0.0418, cofM); c.visible = false; g.add(c); const f = new THREE.Mesh(new THREE.RingGeometry(0.036, 0.0418, 22), foamM); f.position.z = 0.0004; c.add(f);
       item(i, 'mug', g, homeX(i), MY, -16.62, { q: new THREE.Quaternion().setFromAxisAngle(YAX, PI), liq: c, handle: new V3(0, 0.055, 0), mid: 0.055, rim: { y: 0.104, r: 0.045 } });
     });
@@ -28653,11 +28660,36 @@ function makeVote(env) {
     }
     /* ---- the coffee things in the paws ---- */
     const h2 = new V3(), up = new V3(), pp = new V3(), wv = new V3(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), hSent = ['', ''], hAt = [0, 0];
-    const lie = function (it) { it.held = -1; it.rest = true; it.away = 0; it.tilt = 0; it.v.set(0, 0, 0); };
+    const lie = function (it) { if (it.toes) unhug(it); it.held = -1; it.rest = true; it.away = 0; it.tilt = 0; it.v.set(0, 0, 0); };
     function putBack(it) { lie(it); it.g.position.set(it.home.x, it.home.y, it.home.z); it.g.quaternion.copy(it.home.q); if (it.kind === 'scoop') { it.l = 1; setLvl(it); } }
     const atHome = function (it) { return it.held < 0 && !it.remote && it.rest && Math.abs(it.g.position.x - it.home.x) + Math.abs(it.g.position.y - it.home.y) + Math.abs(it.g.position.z - it.home.z) < 0.02; };
     const SNAP = { scoop: 0.13, jug: 0, cream: 0.13, pot: 0.15, mug: 0 };
     const mark = function () { CO.dirty = true; CO.mine = now(); };
+    /* ---- how a paw holds a mug: the palm lies against its side, the two toes close round the front and the thumb round the back, each until it touches. All of it is worked out in the paw's own measures as if every paw
+       were a left one (the palm looks at +x, the toes point at -z), then turned back. The mug stays upright as far as the paw can still hold it, and leans to the mouth by itself; so whatever way the paw is turned, nothing goes through it ---- */
+    const TOE = { pointer: [0.032, 0.028, 0.019], pinky: [0.028, 0.025, 0.018], thumb: [0.03, 0.026, 0.019] }, gU = new V3(), gC = new V3(), gE = new V3(), gW = new V3(), gq = new THREE.Quaternion(), gb = new THREE.Matrix4(); let gR = 0.048, gH = 0.053;
+    const PALM = (function () { const a = []; for (let i = 0; i <= 5; i++) for (let k = 0; k <= 7; k++) { const y = -0.95 + 1.9 * i / 5, r = Math.sqrt(1 - y * y), t = -PI / 2 + PI * k / 7; a.push([0.034 * r * Math.cos(t), 0.056 * y, 0.062 * r * Math.sin(t) - 0.008]); } [[0, 0], [0.016, 0], [-0.016, 0], [0, 0.014], [0, -0.014]].forEach(function (q) { a.push([0.036, q[0], q[1] - 0.012]); }); return a; })();
+    function offMug(x, y, z) { x -= gC.x; y -= gC.y; z -= gC.z; const a = x * gU.x + y * gU.y + z * gU.z, dr = Math.sqrt(Math.max(0, x * x + y * y + z * z - a * a)) - gR, da = Math.abs(a) - gH; return dr <= 0 && da <= 0 ? Math.max(dr, da) : Math.hypot(Math.max(dr, 0), Math.max(da, 0)); }     // how far a point is from the mug
+    function clearOf(f, L, a, b) {                                            // is a toe clear of the mug, bent by a at its root and by b at its joint (b undefined: only its first bone)
+      const x = f.position.x, y = f.position.y, z = f.position.z, dx = -Math.sin(a), dz = -Math.cos(a), jx = x + dx * L[0], jz = z + dz * L[0], r = L[2] - 0.0012; if (b === undefined) return offMug(x + dx * L[0] * 0.5, y, z + dz * L[0] * 0.5) > r && offMug(jx, y, jz) > r;
+      const ex = -Math.sin(a + b), ez = -Math.cos(a + b), r2 = L[2] * 0.95 - 0.0012; return offMug(jx + ex * L[1] * 0.5, y, jz + ez * L[1] * 0.5) > r2 && offMug(jx + ex * L[1], y, jz + ez * L[1]) > r2 && offMug(jx + ex * (L[1] + 0.03), y, jz + ez * (L[1] + 0.03)) > 0.002;
+    }
+    function closeToe(f, L, a0, a1, b0, b1) {                                 // from open to shut, until it touches: first the root, then the joint; when there is no room for the tip that way, the root opens again a little
+      const go = function (u, v, test) { const n = 18; let was = null; for (let i = 0; i <= n; i++) { const q = u + (v - u) * i / n; if (test(q)) was = q; else if (was !== null) { let lo = was, hi = q; for (let k = 0; k < 5; k++) { const m = (lo + hi) / 2; if (test(m)) lo = m; else hi = m; } return lo; } } return was; };
+      let a = go(a0, a1, function (q) { return clearOf(f, L, q); }), b = null; if (a === null) a = a0; const ta = a; for (let k = 0; k <= 6 && b === null; k++) { a = ta + (a0 - ta) * k / 6; b = go(b0, b1, function (q) { return clearOf(f, L, a, q); }); } if (b === null) b = b0;
+      f.rotation.set(0, a, 0); f.userData.j.rotation.y = b;
+    }
+    // it: the mug; mesh: the paw; at, hq: where it is and how it is turned (world); lx, lz: the way to the mouth; now it stands in the paw
+    function hug(it, mesh, at, hq, lx, lz, dt) {
+      const sg = mesh.scale.x < 0 ? -1 : 1, S = Math.abs(mesh.scale.y) || 1, st = Math.sin(it.tilt), k = it.phi === undefined ? 1 : Math.min(1, dt * 16); gR = 0.048 / S; gH = 0.053 / S;
+      gU.set(st * lx, Math.cos(it.tilt), st * lz).applyQuaternion(gq.copy(hq).invert()); gU.x *= sg; const flat = Math.hypot(gU.y, gU.z), phi = Math.max(-0.62, Math.min(0.62, Math.asin(Math.max(-1, Math.min(1, gU.x))))), psi = Math.max(-1.2, Math.min(1.2, Math.atan2(gU.z, gU.y))) * Math.min(1, flat * 2.5);
+      it.phi = k === 1 ? phi : it.phi + (phi - it.phi) * k; it.psi = k === 1 ? psi : it.psi + (psi - it.psi) * k; const cp = Math.cos(it.phi); gU.set(Math.sin(it.phi), cp * Math.cos(it.psi), cp * Math.sin(it.psi));
+      const fg = mesh.userData.fingers; let lo = 0.02, hi = 0.2; gC.set(0, 0.004, -0.044); for (let i = 0; i < 11; i++) { const m = (lo + hi) / 2; gC.x = m; let ok = offMug(0, 0.03, -0.05) > 0.0178 && offMug(0, -0.032, -0.05) > 0.0168; for (let q = 0; ok && q < PALM.length; q++) if (offMug(PALM[q][0], PALM[q][1], PALM[q][2]) < 0.0015) ok = false; if (ok) hi = m; else lo = m; } gC.x = hi;
+      if (fg) { closeToe(fg.pointer, TOE.pointer, 0.8, -1.5, 1.0, -1.7); closeToe(fg.pinky, TOE.pinky, 0.8, -1.5, 1.0, -1.7); closeToe(fg.thumb, TOE.thumb, -3.5, -1.2, -1.0, 1.5); it.toes = mesh; }
+      gE.set(1, 0, 0).addScaledVector(gU, -gU.x).normalize(); gE.x *= sg; gE.applyQuaternion(hq); gW.set(gU.x * sg, gU.y, gU.z).applyQuaternion(hq); gC.x *= sg; gC.multiplyScalar(S).applyQuaternion(hq).add(at).addScaledVector(gW, -0.0525);
+      wv.crossVectors(gE, gW); gq.setFromRotationMatrix(gb.makeBasis(gE, gW, wv)); it.gk = Math.min(1, (it.gk || 0) + dt / 0.14); if (it.gk < 1) { const e = it.gk * it.gk * (3 - 2 * it.gk); it.g.position.lerp(gC, e); it.g.quaternion.slerp(gq, e); } else { it.g.position.copy(gC); it.g.quaternion.copy(gq); }
+    }
+    function unhug(it) { const m = it.toes; it.toes = null; it.phi = undefined; it.gk = 0; if (m && m.userData.fingers) { const th = m.userData.fingers.thumb; th.rotation.set(1, th.userData.restBase, 0); } }      // (the thumb goes back to where it grows; the bend of the toes comes from the controller again)
     function pawAt(h, o) { return o.set(0, 0, -0.06).multiplyScalar(Mon.k).applyQuaternion(h.mesh.quaternion).add(h.mesh.position).add(rig.position); }
     function reach(it, p) { wv.copy(it.handle).applyQuaternion(it.g.quaternion).add(it.g.position); const a = wv.distanceTo(p); wv.set(0, it.mid, 0).applyQuaternion(it.g.quaternion).add(it.g.position); return Math.min(a, wv.distanceTo(p) * 1.05); }
     function yawOf(h) { wv.set(0, 0, -1).applyQuaternion(h.mesh.quaternion); if (Math.hypot(wv.x, wv.z) < 0.3) pawAt(h, wv).sub(hp); return Math.atan2(-wv.x, -wv.z); }
@@ -28668,7 +28700,7 @@ function makeVote(env) {
           pawAt(h, h2); let best = null, bd = 0.17; items.forEach(function (m) { if (m.held >= 0 || m.remote) return; const d = reach(m, h2); if (d < bd) { bd = d; best = m; } });
           if (best) { best.held = i; best.rest = false; best.away = 0; best.lp.copy(best.g.position); best.vel.set(0, 0, 0); q1.setFromAxisAngle(YAX, yawOf(h)); best.rel.copy(h.mesh.quaternion).invert().multiply(q1); Elevator.buzz(h); SFX.clink(best.kind === 'cream' ? 0.12 : 0.4); }
         } else if (mine && (!gr || !h.mesh.visible || !inside || !me || Mon.mon)) {                                                // let go: it falls, or stands where it was put
-          const p = mine.g.position, H0 = mine.home; mine.held = -1; mine.rest = false; mine.tilt = 0; mine.v.copy(mine.vel).clampLength(0, 3.5); eu.setFromQuaternion(mine.g.quaternion, 'YXZ'); mine.g.quaternion.setFromAxisAngle(YAX, eu.y);
+          const p = mine.g.position, H0 = mine.home; if (mine.toes) unhug(mine); mine.held = -1; mine.rest = false; mine.tilt = 0; mine.v.copy(mine.vel).clampLength(0, 3.5); eu.setFromQuaternion(mine.g.quaternion, 'YXZ'); mine.g.quaternion.setFromAxisAngle(YAX, eu.y);
           if (!inside || (SNAP[mine.kind] && Math.hypot(p.x - H0.x, p.z - H0.z) < SNAP[mine.kind] && Math.abs(p.y - H0.y) < 0.2)) { putBack(mine); SFX.clink(0.6); if (mine.kind === 'pot') { CO.pot = mine.l; mark(); } }
         }
       }
@@ -28679,8 +28711,8 @@ function makeVote(env) {
         if (m.held >= 0) {
           const h = hands[m.held]; pawAt(h, h2);
           if (m.kind === 'mug') {                                             // a mug stays upright in the paw and tips by itself at the mouth, so that nothing is spilled on the way
-            h2.y -= 0.055; p.copy(h2); const mx = hp.x - p.x, my = hp.y - 0.09 - (p.y + 0.1), mz = hp.z - p.z, near = Math.hypot(mx, my, mz) < 0.3 && m.l > 0.001, a = Math.atan2(mx, mz); m.tilt += ((near ? 0.35 + 0.75 * (1 - m.l) : 0) - m.tilt) * Math.min(1, dt * 9);
-            if (m.tilt < 0.05) { wv.set(0, 0, -1).applyQuaternion(h.mesh.quaternion); m.yaw = Math.atan2(-wv.x, -wv.z) + (m.held ? 1 : -1) * 0.5 + PI / 2; } m.g.quaternion.setFromAxisAngle(wv.set(Math.cos(a), 0, -Math.sin(a)), m.tilt).multiply(q1.setFromAxisAngle(YAX, m.yaw));
+            const mx = hp.x - p.x, my = hp.y - 0.09 - (p.y + 0.1), mz = hp.z - p.z, near = Math.hypot(mx, my, mz) < 0.33 && m.l > 0.001, a = Math.atan2(mx, mz); m.tilt += ((near ? 0.35 + 0.75 * (1 - m.l) : 0) - m.tilt) * Math.min(1, dt * 9);
+            hug(m, h.mesh, pp.copy(h.mesh.position).add(rig.position), h.mesh.quaternion, Math.sin(a), Math.cos(a), dt);
             if (near) { const d = Math.min(m.l, dt / SIP_SECS); m.l -= d; m.drunk += d; setLvl(m); if (t > sipAt) { sipAt = t + 1.7; SFX.sip(); Elevator.buzz(h); } if (m.l <= 0.001) { m.l = 0; setLvl(m); SFX.ahh(); if (m.drunk >= 0.85) { m.drunk = 0; CoffeeUp.start(); try { Hall.say('COFFEE! 1.2x SPEED FOR 10 MINUTES', 4); } catch (e) { /* optional */ } } else { try { Hall.say('DRINK A FULL MUG FOR THE SPEED', 2.5); } catch (e) { /* optional */ } } } }
           } else { m.g.quaternion.copy(h.mesh.quaternion).multiply(m.rel); p.copy(h2).sub(wv.copy(m.handle).applyQuaternion(m.g.quaternion)); if (pourOut(m, dt, t, h)) pouring = true; }
           if (dt > 0) { wv.copy(p).sub(m.lp).multiplyScalar(1 / dt); m.vel.lerp(wv, 0.4); } m.lp.copy(p);
@@ -28737,15 +28769,16 @@ function makeVote(env) {
       if (CO.dirty && nw - CO.sent > 500 && me && MP.inRoom()) { CO.dirty = false; CO.sent = nw; MP.send({ t: 'adm', k: 'cof', s: [CO.b, CO.w, CO.c, CO.left, CO.pot].map(function (v) { return Math.round(Math.max(0, v) * 100) / 100; }) }); }
     }
     function takeCof(s) { if (!Array.isArray(s) || s.length !== 5 || now() - CO.mine < 2000) return; CO.b = +s[0] || 0; CO.w = +s[1] || 0; CO.c = +s[2] || 0; CO.left = Math.min(600, +s[3] || 0); CO.last = now(); CO.pot = Math.max(0, Math.min(1, +s[4] || 0)); if (pot.held < 0) { pot.l = CO.pot; setLvl(pot); } CO.sig = ''; }
-    function remoteItems() {                                                  // what the other moderators hold: the thing itself, in their paws
+    function remoteItems(dt) {                                                 // what the other moderators hold: the thing itself, in their paws
       items.forEach(function (it) {
-        const o = it.remote; if (!o) return; const av = MP.Avatars.avatarOf(o.id), h = av && av.hs[o.h]; if (!av || !h) { it.remote = null; it.rest = false; return; }
-        if (!av.g.visible || !h.mesh.visible) return; h.mesh.getWorldPosition(h2); h.mesh.getWorldQuaternion(q2); h2.add(wv.set(0, 0, -0.06).applyQuaternion(q2));
-        if (it.kind === 'mug') { h2.y -= 0.055; wv.set(0, 0, -1).applyQuaternion(q2); it.g.quaternion.setFromAxisAngle(YAX, Math.atan2(-wv.x, -wv.z)); it.g.position.copy(h2); } else { it.g.quaternion.copy(q2); if (o.q) it.g.quaternion.multiply(o.q); it.g.position.copy(h2).sub(wv.copy(it.handle).applyQuaternion(it.g.quaternion)); }
+        const o = it.remote; if (!o) return; const av = MP.Avatars.avatarOf(o.id), h = av && av.hs[o.h]; if (!av || !h) { it.remote = null; it.rest = false; it.tilt = 0; if (it.toes) unhug(it); return; }
+        if (!av.g.visible || !h.mesh.visible) return; h.mesh.getWorldPosition(h2); h.mesh.getWorldQuaternion(q2);
+        if (it.kind === 'mug') { if (it.toes && it.toes !== h.mesh) unhug(it); const p = it.g.position; av.head.getWorldPosition(up); const mx = up.x - p.x, my = up.y - 0.09 - (p.y + 0.1), mz = up.z - p.z, near = Math.hypot(mx, my, mz) < 0.33 && it.l > 0.001, a = Math.atan2(mx, mz); it.tilt += ((near ? 0.35 + 0.75 * (1 - it.l) : 0) - it.tilt) * Math.min(1, dt * 9); hug(it, h.mesh, h2, q2, Math.sin(a), Math.cos(a), dt); return; }
+        h2.add(wv.set(0, 0, -0.06).applyQuaternion(q2)); it.g.quaternion.copy(q2); if (o.q) it.g.quaternion.multiply(o.q); it.g.position.copy(h2).sub(wv.copy(it.handle).applyQuaternion(it.g.quaternion));
       });
     }
     function mugMsg(m) {                                                      // { id, h: which paw (-1: he holds nothing any more), c: the thing (-1: nothing in this paw), l, q }
-      items.forEach(function (it) { if (it.remote && it.remote.id === m.id && (m.h < 0 || it.remote.h === m.h)) { it.remote = null; it.rest = false; it.v.set(0, 0, 0); eu.setFromQuaternion(it.g.quaternion, 'YXZ'); it.g.quaternion.setFromAxisAngle(YAX, eu.y); const p = it.g.position, H0 = it.home; if (SNAP[it.kind] && Math.hypot(p.x - H0.x, p.z - H0.z) < SNAP[it.kind] + 0.03 && Math.abs(p.y - H0.y) < 0.25) putBack(it); } });
+      items.forEach(function (it) { if (it.remote && it.remote.id === m.id && (m.h < 0 || it.remote.h === m.h) && !(m.h >= 0 && m.c === it.i)) { if (it.toes) unhug(it); it.tilt = 0; it.remote = null; it.rest = false; it.v.set(0, 0, 0); eu.setFromQuaternion(it.g.quaternion, 'YXZ'); it.g.quaternion.setFromAxisAngle(YAX, eu.y); const p = it.g.position, H0 = it.home; if (SNAP[it.kind] && Math.hypot(p.x - H0.x, p.z - H0.z) < SNAP[it.kind] + 0.03 && Math.abs(p.y - H0.y) < 0.25) putBack(it); } });
       const it = m.h >= 0 && m.c >= 0 ? items[m.c] : null; if (!it || it.held >= 0) return; it.remote = { id: m.id, h: m.h ? 1 : 0, q: Array.isArray(m.q) && m.q.length === 4 ? new THREE.Quaternion(m.q[0], m.q[1], m.q[2], m.q[3]).normalize() : null }; it.l = Math.max(0, Math.min(1, m.l / 10)); setLvl(it);
     }
     // the speed that a mug gives: the time left on the back of the right wrist, wherever you are
@@ -28776,7 +28809,7 @@ function makeVote(env) {
       for (let i = 0; i < streams.length; i++) streams[i].visible = false;
       if (!root.visible) { if (wasIn) items.forEach(function (m) { if (m.held >= 0) putBack(m); }); machineStep(dt, t); return; }
       if (inside && me && t - askAt > (S.got ? 5 : 1.5)) { askAt = t; ask(); }
-      remoteItems(); chairStep(dt); itemStep(dt, t); machineStep(dt, t);
+      chairStep(dt); itemStep(dt, t); machineStep(dt, t);
       if (inside && me) for (let i = 0; i < hands.length; i++) { const h = hands[i]; if (!h.mesh.visible) { lockT[i] = false; continue; } tipOf(h, tip); const a = poke(h, i, scr, scrInv, SCR.w, SCR.h, PX, PY, S.regions, press) || poke(h, i, tv, tvInv, TV.w, TV.h, 1, 1, null, function () { chan = (chan + 1) % 4; chanAt = t; }); if (!a) lockT[i] = false; }
       if (t - tvAt > 0.1) { tvAt = t; if (!chanAt) chanAt = t - 1; drawTv(t); }
       const sg = [S.tab, S.page, S.got, S.list.length, S.done.length, S.open, S.armed && now() - S.armAt < 4000 ? S.armed : '', now() - S.hotAt < 200, now() - S.msgAt < 5000, Math.floor(now() / 20000)].join(); if (sg !== S.sig) { S.sig = sg; drawScr(); }
@@ -28802,7 +28835,9 @@ function makeVote(env) {
         flush: function (parent, mat) { const out = []; for (const k in my.b) { const B = my.b[k], g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(B.p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(B.u, 2)); if (simple) { const c = new Uint8Array(B.c.length); for (let i = 0; i < c.length; i++) c[i] = Math.max(0, Math.min(255, B.c[i] * 255)); g.setAttribute('color', new THREE.BufferAttribute(c, 3, true)); } else { g.setAttribute('color', new THREE.Float32BufferAttribute(B.c, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(B.n, 3)); } g.computeBoundingSphere(); const m = new THREE.Mesh(g, mat(k)); m.matrixAutoUpdate = false; m.updateMatrix(); parent.add(m); out.push(m); } my.b = {}; return out; }
       };
     }
-    return { kit: kit, TEX: TEX, update: update, onNet: onNet, root: root, own: own, sealed: function () { return inside && doorP <= 0; }, inside: function () { return inside; }, warm: function () { root.updateMatrixWorld(true); return root; },
+    // after the other players have been moved: what they hold goes into their paws where these are now (before, it trailed one picture behind)
+    function after(dt) { if (root.visible) remoteItems(dt); else for (let i = 0; i < items.length; i++) if (items[i].remote && items[i].toes) unhug(items[i]); }
+    return { kit: kit, TEX: TEX, after: after, update: update, onNet: onNet, root: root, own: own, sealed: function () { return inside && doorP <= 0; }, inside: function () { return inside; }, warm: function () { root.updateMatrixWorld(true); return root; },
       dbg: { S: S, CO: CO, items: items, mugs: mugs, pot: pot, MOUTHS: MOUTHS, MTOP: MTOP, TIN: TIN, TAP: TAP, HOT: HOT, drawCof: drawCof, press: press, BREW: BREW, chair: CH, SCR: SCR, TV: TV, door: function () { return doorP; }, bounds: { x0: X0, x1: X1, z0: Z0, z1: Z1, h: H }, listIn: listIn, listOut: listOut, redraw: function (m) { if (m) mods = m; drawPoster(); drawScr(); }, drawTv: drawTv, chan: function (c, t) { if (c !== undefined) { chan = c; chanAt = t; } return chan; } } };
   })();
 
@@ -29154,7 +29189,7 @@ function makeVote(env) {
     ['medkit', function () { MedkitBling.update(fDt); }], ['heal', function () { Heal.update(fDt); }]
   ];
   const MENU_STEPS = [['staff room', function () { StaffRoom.update(fDt, fT, false); }]];
-  const LAST_STEPS = [['online', function () { MP.update(fT, fDt, fPlay); }], ['pets', function () { Pets.update(fT, fDt, fPlay); }]];
+  const LAST_STEPS = [['online', function () { MP.update(fT, fDt, fPlay); }], ['staff paws', function () { StaffRoom.after(fDt); }], ['pets', function () { Pets.update(fT, fDt, fPlay); }]];
   renderer.setAnimationLoop(function (now) {
     const dt = last ? Math.min((now - last) / 1000, 1 / 30) : 1 / 60;
     last = now;

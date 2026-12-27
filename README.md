@@ -2004,3 +2004,7 @@ A sharper floor (slabs with bevels and anchor bolts, cracks, stains, drag marks,
 - **Staff**: Cosh is a moderator (menu, wall of mods, locker, his own mug). The staff room's door stays open until its moderator is well away, and it never shuts on somebody who stands in it; the lobby is drawn whether it is open or shut (hiding it made the door vanish for a moment).
 - **Disguises**: a new name means a new body on the others' screens. The old one threw away pictures that are shared, which could stop the new one from being made, and a new body waited for the next message before it was drawn. Now only the name tag's picture is thrown away, and the new body starts where the old one stood.
 - **Blood on the lens** is a little easier to wipe off: a wider paw, and more comes off with each stroke.
+
+## v310: the mugs, and how they are held
+- **Every moderator's mug** has his name on both sides with stars, trim rings and a line on the handle, each in its own colours (Tobxz gold and black, Textr purple and lilac, Brick red and copper, Meyahhh pink and white, Xlyric blue and ice, Cosh black and gold). One mesh for the mug and one for the name.
+- **Holding one**: the palm lies against the side, two toes close round the front and the thumb round the back, each until it touches (`hug` in the staff room). The mug stays upright as far as the paw can hold it, leans to the mouth when drinking, and is held the same way in the other players' paws. `mugshot.js` turns both paws every way and measures how deep anything goes in: 2 mm at most, less than the wall of the mug.
