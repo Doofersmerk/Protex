@@ -1966,3 +1966,8 @@ A sharper floor (slabs with bevels and anchor bolts, cracks, stains, drag marks,
 - His ability (Y, left controller) is now flight for 20 s, with Sen's controls (left stick to fly where you look, right grip up, left grip down, Y again to land). It replaces the rage. 45 s of rest after.
 - His wings flap while he flies.
 - Blood rains in a 20 m radius round him. It gathers on other players' screens until they wipe it off by moving a paw across their face.
+
+## v307: better blood rain and wings
+- The rain: many more streaks of different sizes, fading tails, leaning with a gusting wind, splashes on the floor and the sound of rain.
+- Wipe it off or be blinded: enough blood left on the screen turns it solid red. Wiping takes a smaller patch and only part of the blood each stroke, so you have to go back and forth.
+- The wings have a joint: a hard downstroke with the tips trailing, then a slower lift with the wings folding.
