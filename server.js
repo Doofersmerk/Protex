@@ -129,9 +129,9 @@ class Conn {
     setTimeout(function () { try { s.destroy(); } catch (e) { /* ignore */ } }, 1000);
     if (this.onclose) this.onclose();
   }
-  allow() {                                                   // token bucket: 40 messages burst, 30 per second sustained
+  allow() {                                                   // token bucket: 80 messages burst, 55 per second sustained
     const now = Date.now();
-    this.tokens = Math.min(40, this.tokens + (now - this.tokenAt) / 1000 * 30);
+    this.tokens = Math.min(80, this.tokens + (now - this.tokenAt) / 1000 * 55);        // (v321: the one who runs the NPCs and the computer's monster sends his pose, theirs and his loose things: about 38 a second)
     this.tokenAt = now;
     if (this.tokens < 1) { this.strikes++; return false; }
     this.tokens -= 1;
@@ -362,14 +362,50 @@ function welcome(p) {
   if (Object.keys(all).length) p.conn.send({ t: 'snap', p: all });
   p.conn.send(liftMsg(p.room.lift, true)); p.conn.send(liftMsg(p.room.lift2, true));
   p.conn.send(p.room.vote.snap());
-  if (p.room.vote.st.round) { p.conn.send(roundMsg(p.room)); if (p.room.vote.st.round.npc) p.conn.send({ t: 'nb', b: p.room.vote.st.round.npc }); }
+  if (p.room.vote.st.round) { p.conn.send(roundMsg(p.room)); if (p.room.vote.st.round.npc) p.conn.send({ t: 'nb', b: p.room.vote.st.round.npc }); if (p.room.vote.st.round.am) p.conn.send({ t: 'am', s: p.room.vote.st.round.am }); }
+  if (p.room.loose && p.room.loose.size) p.conn.send({ t: 'lo', all: Array.from(p.room.loose, function (e) { const o = e[1]; return [e[0], o.ty, o.k, o.css, o.sp, o.src, o.s, o.rest, o.h, o.au]; }) });
 }
 
+/* ------------------------------------------------------------------ loose things (v321): organs, torn-off arms and heads, bodies
+   The room's list of everything that lies about or is carried: id -> { ty, k, css, sp, src, s: where it is, rest, h: whose paw it is in (player * 2 + paw) or 0, au: who speaks for it, t }. The maker names it (the name starts
+   with his number), one player speaks for each, a paw takes a thing only when no other paw has it, and whoever comes later gets the list. */
+const LO_MAX = 260, LO_LEN = { 1: 10, 2: 14, 3: 27 }, LO_TTL = { 1: 70000, 2: 80000, 3: 210000 };
+function loNums(a, n) { if (!Array.isArray(a) || a.length !== n) return null; const o = new Array(n); for (let i = 0; i < n; i++) { const v = a[i]; if (typeof v !== 'number' || !isFinite(v) || Math.abs(v) > WORLD) return null; o[i] = Math.round(v * 1000) / 1000; } return o; }
+function loHeldBy(o, id) { return o.h > 0 && (o.h - o.h % 2) / 2 === id; }
+function loOps(p, L0) {
+  const L = p.room.loose || (p.room.loose = new Map()), out = [], now = Date.now();
+  for (let i = 0; i < L0.length && i < 90; i++) {
+    const q = L0[i]; if (!Array.isArray(q) || !Number.isSafeInteger(q[1])) continue; const id = q[1], o = L.get(id);
+    if (q[0] === 'n') {
+      const n = LO_LEN[q[2]], s = n && loNums(q[7], n); if (!s || o || Math.floor(id / 100000) !== p.id || !Number.isInteger(q[3]) || q[3] < 0 || q[3] > 15 || typeof q[6] !== 'string' || !/^[gtb]:[pbd]\d{1,15}(:[123])?$/.test(q[6])) continue;
+      if (L.size >= LO_MAX) { let old = 0, ot = Infinity; L.forEach(function (e, k) { if (!e.h && e.t < ot) { ot = e.t; old = k; } }); if (!old) continue; L.delete(old); out.push(['x', old, 0]); }
+      const css = typeof q[4] === 'string' && /^#[0-9a-f]{6}$/i.test(q[4]) ? q[4] : '#d9672a', sp = q[5] === 'cat' || q[5] === 'bear' || q[5] === 'cham' ? q[5] : 'fox';
+      L.set(id, { ty: q[2], k: q[3], css: css, sp: sp, src: q[6], s: s, rest: 0, h: 0, au: p.id, t: now }); out.push(['n', id, q[2], q[3], css, sp, q[6], s]); continue;
+    }
+    if (!o) continue;
+    if (q[0] === 'g') {
+      const sl = q[2]; if (sl !== 0 && sl !== 1) continue; const h = p.id * 2 + sl; if (o.h && !loHeldBy(o, p.id)) { p.conn.send({ t: 'lo', f: (o.h - o.h % 2) / 2, o: [['g', id, o.h % 2]] }); continue; }          // (somebody else had it first: he is told who)
+      L.forEach(function (e) { if (e.h === h) e.h = 0; }); o.h = h; o.au = p.id; o.rest = 0; o.t = now; out.push(['g', id, sl]);
+    } else if (q[0] === 'd') { const s = loNums(q[2], LO_LEN[o.ty]); if (!s || !loHeldBy(o, p.id)) continue; o.h = 0; o.s = s; o.rest = 0; o.au = p.id; o.t = now; out.push(['d', id, p.id, s]); }
+    else if (q[0] === 'u') { const s = loNums(q[3], LO_LEN[o.ty]); if (!s || o.au !== p.id || o.h) continue; o.s = s; o.rest = q[2] ? 1 : 0; out.push(['u', id, o.rest, s]); }
+    else if (q[0] === 'x') { if (o.au !== p.id) continue; L.delete(id); out.push(['x', id, q[2] ? 1 : 0]); }
+  }
+  if (out.length) broadcast(p.room, { t: 'lo', f: p.id, o: out }, p.id);
+}
+function loLeave(room, p) {                                  // he is gone: what he carried falls, and somebody else speaks for what still moves
+  const L = room.loose; if (!L || !L.size) return; let nx = 0; room.players.forEach(function (q) { if (q.conn && q.id !== p.id && (!nx || q.id < nx)) nx = q.id; }); const out = [];
+  L.forEach(function (o, id) { if (loHeldBy(o, p.id)) { o.h = 0; const s = p.state; if (s) { const dx = s[0] - o.s[0], dy = s[1] - 0.5 - o.s[1], dz = s[2] - o.s[2]; if (o.ty === 3) for (let i = 0; i < 24; i += 3) { o.s[i] += dx; o.s[i + 1] += dy; o.s[i + 2] += dz; } else { o.s[0] += dx; o.s[1] += dy; o.s[2] += dz; } o.s = o.s.map(function (v) { return Math.round(v * 1000) / 1000; }); } o.au = nx; o.rest = 0; out.push(['d', id, nx, o.s]); } else if (o.au === p.id) { o.au = nx; out.push(['a', id, nx]); } });
+  if (out.length) broadcast(room, { t: 'lo', f: 0, o: out }, p.id);
+}
+setInterval(function () {                                    // what nobody has touched for a long time is forgotten
+  const now = Date.now(); rooms.forEach(function (room) { const L = room.loose; if (!L || !L.size) return; const out = []; L.forEach(function (o, id) { if (!o.h && now - o.t > LO_TTL[o.ty]) { L.delete(id); out.push(['x', id, 0]); } }); if (out.length) broadcast(room, { t: 'lo', f: 0, o: out }); });
+}, 2000);
 function removePlayer(p, reason) {
   const room = p.room;
   if (!room || !room.players.has(p.id)) return;
   clearTimeout(p.ghostTimer);
   try { caveLeave(room, p); } catch (e) { /* the cave is optional */ }
+  try { loLeave(room, p); } catch (e) { /* the loose things are optional */ }
   room.players.delete(p.id);
   byToken.delete(p.token);
   if (p.conn) { p.conn.player = null; }
@@ -389,6 +425,7 @@ function dropConn(p) {              // socket died: hold the seat for GHOST_MS s
   if (isAway(p)) { removePlayer(p, 'headset off'); return; }      // a headset that was switched off leaves at once: nobody is coming back to this seat
   p.conn = null;
   try { caveLeave(p.room, p); } catch (e) { /* the cave is optional */ }
+  try { loLeave(p.room, p); } catch (e) { /* the loose things are optional */ }
   p.ghostTimer = setTimeout(function () { removePlayer(p, 'timed out'); }, GHOST_MS);
   broadcast(p.room, { t: 'ev', k: 'drop', name: p.name });
   sendRoom(p.room);
@@ -770,7 +807,7 @@ function makeVote(env) {
 function voteNew(room) {
   const V = makeVote({
     now: Date.now, rand: Math.random, scale: VOTE_SCALE,
-    onRound: function (r) { if (r.mode === 'kill') r.own = pickOwner(room, r); broadcast(room, roundMsg(room)); },
+    onRound: function (r) { if (r.mode === 'kill' || r.mode === 'ai') r.own = pickOwner(room, r); broadcast(room, roundMsg(room)); },
     onEnd: function (e) { broadcast(room, { t: 'roundend', why: e.why, who: e.who, map: e.map, mode: e.mode, mon: e.mon }); }
   });
   return V;
@@ -812,7 +849,7 @@ function voteStep(room) {
     const el = now - r.t0;
     const who = r.ids.map(function (i) { return room.players.get(i); }).filter(function (q) { return q && q.conn; });
     const isOut = function (q) { return !!(r.out && r.out[q.id]); };      // died, and was sent back to the lobby 5 s later
-    if (r.mode === 'kill') { const o = pickOwner(room, r); if (o !== r.own) { r.own = o; broadcast(room, { t: 'nown', id: o }); if (r.npc) broadcast(room, { t: 'nb', b: r.npc }); } }
+    if (r.mode === 'kill' || r.mode === 'ai') { const o = pickOwner(room, r); if (o !== r.own) { r.own = o; broadcast(room, { t: 'nown', id: o }); if (r.npc) broadcast(room, { t: 'nb', b: r.npc }); } }
     if (!who.length) V.endRound('empty');
     else if (r.mode === 'kill' && who.every(isOut)) V.endRound('allout');
     else if (genMode(r) && r.gens === 31) V.endRound('escaped', r.mon);                           // every generator runs: the foxes escape
@@ -1207,7 +1244,7 @@ function handle(conn, text) {
     case 'nb': {                                               // the NPCs' state, from the player who runs them: [x, y, z, yaw, hits, dead, knocked out, flags, speed, who killed it, bleed] for each
       if (!p) return;
       const V = p.room.vote, r = V.st.round, now = Date.now();
-      if (!r || r.mode !== 'kill' || r.own !== p.id || !Array.isArray(m.b) || m.b.length < 1 || m.b.length > NPC_MAX) return;
+      if (!r || (r.mode !== 'kill' && r.mode !== 'ai') || r.own !== p.id || !Array.isArray(m.b) || m.b.length < 1 || m.b.length > NPC_MAX) return;
       if (r.npcAt && now - r.npcAt < 40) return;
       const b = [];
       for (let i = 0; i < m.b.length; i++) {
@@ -1219,16 +1256,23 @@ function handle(conn, text) {
       r.npc = b; r.npcAt = now;
       for (let i = 0; i < b.length; i++) if (b[i][5] > 0 && !(was && was[i] && was[i][5] > 0)) { const k = b[i][9] | 0; r.lastKid = r.ids.indexOf(k) >= 0 ? k : r.own; }   // who killed the latest one
       p.room.players.forEach(function (q) { if (q.conn && q.id !== p.id) q.conn.send({ t: 'nb', b: b }); });
-      if (b.every(function (q) { return q[5] > 0; })) {                                   // all of them dead for a moment: the server ends the round
+      if (r.mode === 'kill' && b.every(function (q) { return q[5] > 0; })) {                                   // all of them dead for a moment: the server ends the round
         if (!r.npcAll) r.npcAll = now;
         if (now - r.npcAll > 800 * VOTE_SCALE && now - r.t0 > 3000 * VOTE_SCALE) V.endRound('npcs', r.lastKid || p.id);
       } else r.npcAll = 0;
       return;
     }
+    case 'am': {                                               // (v321) the computer's monster, from the player whose game runs it: [x, z, y, yaw, mode, kind, step, reach, whom it holds, what it pretends to be, x, y, z, turn]
+      if (!p) return; const r = p.room.vote.st.round, who = Array.isArray(m.s) ? m.s[8] : 0, s = Array.isArray(m.s) && Number.isSafeInteger(who) ? loNums(m.s.map(function (v, i) { return i === 8 ? 0 : v; }), 14) : null;
+      if (!r || r.mode !== 'ai' || r.own !== p.id || !s || s[4] < 0 || s[4] > 8) return;
+      s[8] = r.ids.indexOf(who) >= 0 ? who : 0; r.am = s; r.ids.forEach(function (i) { const q = p.room.players.get(i); if (q && q.conn && q.id !== p.id) q.conn.send({ t: 'am', s: s }); });
+      return;
+    }
+    case 'lo': if (p && p.room && Array.isArray(m.o)) loOps(p, m.o); return;                       // (v321) organs, arms, heads, bodies: see the loose things
     case 'na': {                                               // somebody hits, holds, throws or tears an NPC: it goes to the player who runs them
       if (!p) return;
       const r = p.room.vote.st.round;
-      if (!r || r.mode !== 'kill' || !r.own || r.own === p.id || r.ids.indexOf(p.id) < 0 || (r.out && r.out[p.id]) || !NPC_ACTS[m.k] || !num(m.i, NPC_MAX) || m.i < 0) return;
+      if (!r || (r.mode !== 'kill' && r.mode !== 'ai') || !r.own || r.own === p.id || r.ids.indexOf(p.id) < 0 || (r.out && r.out[p.id]) || !NPC_ACTS[m.k] || !num(m.i, NPC_MAX) || m.i < 0) return;
       const o = p.room.players.get(r.own);
       if (!o || !o.conn) return;
       const a = { t: 'na', f: p.id, k: m.k, i: m.i | 0 };

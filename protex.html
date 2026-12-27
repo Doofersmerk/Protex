@@ -824,7 +824,7 @@ window.PX_EARLY = (function () {
         subs.forEach(function (fn) { fn(); });
       },
       skin: function () { return skWorn(); },                                      // the skin on the monster being played right now ('' = the usual look)
-      skinCode: function () { return skWorn() || cur === 'sen' ? 2097152 : 0; },   // bit 21 of the pose flags (on a plain monster the same bit means Sen: the skin is only ever for the stalker)
+      skinCode: function () { return Mon.mon && (skWorn() || cur === 'sen') ? 2097152 : 0; },   // bit 21 of the pose flags (on a plain monster the same bit means Sen: the skin is only ever for the stalker)
       skinOf: function (flags) { return (flags & 2097152) ? 'krampus' : ''; },
       current: function () { return cur; },
       isStalker: function () { return cur === 'stalker'; },
@@ -839,7 +839,7 @@ window.PX_EARLY = (function () {
       mawOf: function (flags) { return (flags & 1073741824) !== 0; },
       misOf: function (flags) { return (flags & 335544320) === 335544320; },                                        // (the snapper's bit and the crusher's together: 26 and 28)
       warmEach: function (fn) { const was = cur; LIST.forEach(function (m) { cur = m.id; try { fn(m.id); } catch (e) { console.error('warm ' + m.id, e); } }); cur = was; },   // (at load: every monster is made once)
-      crusherCode: function () { return cur === 'crusher' || cur === 'mis' ? 268435456 : 0; },          // bit 28 of the pose flags
+      crusherCode: function () { return Mon.mon && (cur === 'crusher' || cur === 'mis') ? 268435456 : 0; },          // bit 28 of the pose flags
       crusherOf: function (flags) { return (flags & 335544320) === 268435456; },
       rect: function (n, i) {                                                                       // where row i of n goes on the inventory screen (512 x 305): up to five in one column, six in two columns of three
         if (n > 8) return { x: 8 + (i % 2) * 252, y: 197 + Math.floor(i / 2) * 21.4, w: 244, h: 19.5, f: 11 };
@@ -866,7 +866,8 @@ window.PX_EARLY = (function () {
       stalkerOf: function (v) { return (Math.round((v - Math.floor(v)) * 100) & 96) === 32; },
       wendigoOf: function (v) { return (Math.round((v - Math.floor(v)) * 100) & 96) === 64; },
       shyOf: function (v) { return (Math.round((v - Math.floor(v)) * 100) & 96) === 96; },
-      spiderCode: function () { return cur === 'spider' || cur === 'mis' ? 67108864 : 0; },                                          // bit 26 of the pose flags (the snapper has no code of its own in the fraction of slot 32, which is full)
+      spiderCode: function () { return Mon.mon && (cur === 'spider' || cur === 'mis') ? 67108864 : 0; },          // (v321: only while you ARE that monster: on a survivor the same bit is the chameleon's camouflage, so everybody who had picked the Snapper or the Misplaced was invisible to the others)
+                                                   // bit 26 of the pose flags (the snapper has no code of its own in the fraction of slot 32, which is full)
       spiderOf: function (flags) { return (flags & 335544320) === 67108864; },
       senOf: function (flags, v) { return (flags & 2097152) !== 0 && (flags & 67108864) === 0 && (Math.round((v - Math.floor(v)) * 100) & 96) === 0; }          // (the skin bit on a monster that is none of the stalker, wendigo, shy guy or snapper)
     };
@@ -13074,12 +13075,13 @@ window.PX_EARLY = (function () {
     /* ---- the tear itself ---- */
     // kind 1 = left arm, 2 = right arm, 3 = head. p: where it came off, d: the way it goes (unit), q: the head's turn
     function avFur(av) { return avatarFur(av); }                                                  // the fur the avatar really wears (its picked colour, or a cat's coat, not its player colour)
-    function rip(kind, p, d, colorStr, q, me) {
+    function rip(kind, p, d, colorStr, q, me, key, mine) {                 // key: whose it is (see Loose), mine: this screen speaks for the piece
       const head = kind === 3;
       spray(p, d, head ? 300 : 170, head ? 5.0 : 3.8, head ? 0.8 : 0.7, head ? 3.4 : 1.4);
       chunks(p, d, head ? 56 : 32);
       if (head) { spray(p, d, 130, 3.8, 0.75, 2.6); chunks(p, d, 22); }            // (the spine tears out of the neck)
-      launch(kind, p, d, colorStr, q);
+      if (me) { key = Loose.meKey(); mine = true; } const src = key ? 't:' + key + ':' + kind : '';
+      if (mine || !Loose.have(src)) { launch(kind, p, d, colorStr, q); const np = parts[parts.length - 1]; if (np && src) Loose.born(np, 2, kind, np.css, 'fox', src, mine); }
       // an instant mess on whatever is close behind the stump
       for (let i = 0; i < 9; i++) {
         tn.set(d.x + (R() - 0.5) * 1.6, d.y + (R() - 0.5) * 1.6, d.z + (R() - 0.5) * 1.6).normalize();
@@ -13343,7 +13345,9 @@ window.PX_EARLY = (function () {
       return { g: g, r: r, flat: flat };
     }
     // p: the middle of the body; d: the way the blow went; fur: the colour of the coat; sp: 'fox', 'cat' or 'bear'. Returns how many pieces it came to.
-    function gib(p, d, fur, sp) {
+    // src: where the pieces come from (see Loose); mine: this screen speaks for them; mess: only the blood, the pieces are here already
+    function gib(p, d, fur, sp, src, mine, mess) {
+      if (!mine && Loose.have(src)) mess = true;
       const key = String(fur || '#c96a25');
       let fm = gibFur[key];
       if (!fm) { let c; try { c = new THREE.Color(key); } catch (e) { c = new THREE.Color(0xc96a25); } fm = gibFur[key] = new THREE.MeshLambertMaterial({ color: c, emissive: c.clone().multiplyScalar(0.25) }); }
@@ -13353,7 +13357,7 @@ window.PX_EARLY = (function () {
       let M = null; try { M = modelParts(sp === 'cat' || sp === 'bear' || sp === 'cham' ? sp : 'fox', key); } catch (e) { M = null; }
       const dl = Math.hypot(d.x, d.y, d.z) || 1;
       let arms = 0;
-      for (let i = 0; i < n; i++) {
+      for (let i = 0; i < (mess ? 0 : n); i++) {
         const k = kinds[i];
         const P = M && (k === 'head' || k === 'arm' || k === 'top' || k === 'bottom') ? modelPiece(k, M, k === 'arm' ? arms++ : 0) : gibPiece(k === 'top' || k === 'bottom' ? 'half' : k, fm);
         const up = k === 'head' || k === 'eye' ? 0.2 : (k === 'bottom' ? -0.15 : (k === 'top' ? 0.02 : (R() - 0.5) * 0.3));
@@ -13362,7 +13366,7 @@ window.PX_EARLY = (function () {
         P.v = new V3(d.x / dl * (1.2 + R() * 2.6) + (R() - 0.5) * 3, 1.2 + R() * 3.2 + d.y / dl, d.z / dl * (1.2 + R() * 2.6) + (R() - 0.5) * 3);
         P.w = new V3((R() - 0.5) * 16, (R() - 0.5) * 16, (R() - 0.5) * 16);
         P.k = GK.indexOf(k) + 1; P.css = key; P.sp = sp; P.gone = false; P.held = 0; P.life = 28 + R() * 6; P.rest = false; P.drip = R() * 0.1; P.hits = 0; P.bleed = 1.1 + R() * 0.8;
-        root.add(P.g); gibs.push(P);
+        root.add(P.g); gibs.push(P); if (src) Loose.born(P, 1, P.k, P.css, P.sp, src, mine);
       }
       for (let i = 0; i < gibs.length && gibs.length > GIB_MAX;) { if (gibs[i].held) i++; else { gibs[i].gone = true; root.remove(gibs[i].g); gibs.splice(i, 1); } }
       try { CrushLook.splash(p); } catch (e) { /* the look is optional */ }
@@ -13441,31 +13445,59 @@ window.PX_EARLY = (function () {
     // (v319) every piece can be picked up. GK: the kinds, as they are told to the others (1 .. 11)
     function nearGib(x, y, z, maxD) { let best = null, bd = maxD; for (let i = 0; i < gibs.length; i++) { const c = gibs[i]; if (c.held) continue; const p = c.g.position, d = Math.hypot(p.x - x, p.y - y, p.z - z) - c.r; if (d < bd) { bd = d; best = c; } } return best ? { gib: best, d: bd } : null; }
     function holdGib(c) { c.held = 1; c.rest = false; c.bleed = 0; c.wet = Math.min(9, c.life * 0.4); c.drip = 0.2; c.v.set(0, 0, 0); c.g.scale.setScalar(1); }
-    function freeGib(c, vx, vy, vz) { if (c.gone) return; c.held = 0; c.rest = false; c.life = 45; c.hits = 0; c.bleed = 0.25; c.drip = 0; c.v.set(vx, vy, vz); c.w.set((R() - 0.5) * 12, (R() - 0.5) * 12, (R() - 0.5) * 12); }
+    function freeGib(c, vx, vy, vz) { if (c.gone) return; c.held = 0; c.rest = false; c.life = c.dying ? 1 : 45; c.hits = 0; c.bleed = 0.25; c.drip = 0; c.v.set(vx, vy, vz); c.w.set((R() - 0.5) * 12, (R() - 0.5) * 12, (R() - 0.5) * 12); }
     // another player has picked up a piece of kind k near (x, y, z): ours is the nearest of that kind; when there is none left here, one is made
     function takeGib(k, x, y, z) {
-      let best = null, bd = 9; for (let i = 0; i < gibs.length; i++) { const c = gibs[i]; if (c.held || c.k !== k) continue; const p = c.g.position, d = Math.hypot(p.x - x, p.y - y, p.z - z); if (d < bd) { bd = d; best = c; } } if (best) return best;
-      const kind = GK[k - 1]; if (!kind) return null; const key = '#d9672a'; let P = null; try { P = kind === 'head' || kind === 'arm' || kind === 'top' || kind === 'bottom' ? modelPiece(kind, modelParts('fox', key), 0) : gibPiece(kind, gibFur[key] || (gibFur[key] = new THREE.MeshLambertMaterial({ color: 0xd9672a, emissive: 0x361a0a }))); } catch (e) { return null; }
-      P.k = k; P.css = key; P.sp = 'fox'; P.gone = false; P.held = 0; P.v = new V3(); P.w = new V3(); P.life = 30; P.rest = false; P.drip = 0; P.hits = 0; P.bleed = 0; P.g.position.set(x, y, z); root.add(P.g); gibs.push(P); return P;
+      let best = null, bd = 9; for (let i = 0; i < gibs.length; i++) { const c = gibs[i]; if (c.held || c.k !== k) continue; const p = c.g.position, d = Math.hypot(p.x - x, p.y - y, p.z - z); if (d < bd) { bd = d; best = c; } } return best || newGib(k, '#d9672a', 'fox', x, y, z);
+    }
+    function newGib(k, key, sp, x, y, z) {
+      const kind = GK[k - 1]; if (!kind) return null; let P = null; try { P = kind === 'head' || kind === 'arm' || kind === 'top' || kind === 'bottom' ? modelPiece(kind, modelParts(sp, key), 0) : gibPiece(kind === 'half' ? 'half' : kind, gibFur[key] || (gibFur[key] = (function () { const c = new THREE.Color(key); return new THREE.MeshLambertMaterial({ color: c, emissive: c.clone().multiplyScalar(0.25) }); })())); } catch (e) { return null; }
+      P.k = k; P.css = key; P.sp = sp; P.gone = false; P.held = 0; P.v = new V3(); P.w = new V3(); P.life = 30; P.rest = false; P.drip = 0; P.hits = 0; P.bleed = 0; P.g.position.set(x, y, z); root.add(P.g); gibs.push(P); return P;
+    }
+
+    /* ---- (v321) the same thing on every screen (see Loose): what is told about it, and how ours is brought to where it really is: over a moment, never in a jump ---- */
+    const lq = new THREE.Quaternion(), l3 = function (v) { return Math.round(v * 1000) / 1000; }, l2 = function (v) { return Math.round(v * 100) / 100; };
+    function loGet(ty, o) {
+      const g = o.g, p = g.position, q = g.quaternion, a = [l3(p.x), l3(p.y), l3(p.z), l3(q.x), l3(q.y), l3(q.z), l3(q.w), l2(o.v.x), l2(o.v.y), l2(o.v.z)];
+      if (ty === 2) { const f = g.userData.fore; if (f) a.push(l3(f.quaternion.x), l3(f.quaternion.y), l3(f.quaternion.z), l3(f.quaternion.w)); else a.push(0, 0, 0, 1); } return a;
+    }
+    function loMake(ty, k, css, sp, a) { if (ty === 1) return newGib(k, css, sp, a[0], a[1], a[2]); tv.set(a[0], a[1], a[2]); lq.set(a[3], a[4], a[5], a[6]).normalize(); return spawnPart(k, tv, lq, a[7], a[8], a[9], css); }
+    function loPut(ty, o, a, rest, soft) {
+      const g = o.g, p = g.position, f = ty === 2 ? g.userData.fore : null; if (o.fx === undefined || !o.fx) o.fx = [0, 0, 0, 0]; o.fx[0] = a[0] - p.x; o.fx[1] = a[1] - p.y; o.fx[2] = a[2] - p.z; o.fx[3] = 0;
+      o.fq = rest || !soft ? (o.fq || new THREE.Quaternion()).set(a[3], a[4], a[5], a[6]).normalize() : null; o.ff = f && o.fq ? (o.ff || new THREE.Quaternion()).set(a[10], a[11], a[12], a[13]).normalize() : null;
+      if (ty === 1) { if (rest) { o.rest = true; o.v.set(0, 0, 0); } else { o.rest = false; o.v.set(a[7], a[8], a[9]); } }
+      else if (rest) { o.rest = 2; o.v.set(0, 0, 0); o.w.set(0, 0, 0); } else { if (o.rest) { o.rest = 0; o.ground = 0; if (o.ch) o.ch.still = 0; } if (!o.ch) o.v.set(a[7], a[8], a[9]); }
+      if (!soft) { loShift(o, o.fx[0], o.fx[1], o.fx[2]); if (o.fq) { g.quaternion.copy(o.fq); if (o.ff) f.quaternion.copy(o.ff); } if (o.ch) o.ch = null; o.fx = o.fq = o.ff = null; }
+    }
+    function loShift(o, x, y, z) { const p = o.g.position; p.x += x; p.y += y; p.z += z; if (o.ch) for (let i = 0; i < 3; i++) { const P = o.ch.P[i], Q = o.ch.Q[i]; P.x += x; P.y += y; P.z += z; Q.x += x; Q.y += y; Q.z += z; } }
+    function loEase(ty, o, dt) {
+      if (ty === 1) { if (!o.held && o.life < 1.5) o.life = 1.5; } else if (o.age > 41) o.age = 41;
+      if (!o.fx) return; if (o.held) { o.fx = null; return; } const e = 1 - Math.exp(-11 * dt), x = o.fx; loShift(o, x[0] * e, x[1] * e, x[2] * e); x[0] -= x[0] * e; x[1] -= x[1] * e; x[2] -= x[2] * e; x[3] += dt;
+      if (o.fq) { o.g.quaternion.slerp(o.fq, e); if (o.ff) o.g.userData.fore.quaternion.slerp(o.ff, e); } if (x[3] > 0.7) { if (o.ch && o.rest) o.ch = null; o.fx = o.fq = o.ff = null; }
+    }
+    function loKill(ty, o, quick) {
+      if (o.gone) return; if (ty === 1) { if (o.held) o.dying = true; else if (quick) { const i = gibs.indexOf(o); if (i >= 0) gibs.splice(i, 1); o.gone = true; root.remove(o.g); } else o.life = Math.min(o.life, 1); }
+      else if (quick) removePart(o); else o.age = Math.max(o.age, 42);
     }
 
     return {
+      loGet: loGet, loMake: loMake, loPut: loPut, loEase: loEase, loKill: loKill,
       gib: gib, nearGib: nearGib, holdGib: holdGib, freeGib: freeGib, takeGib: takeGib, gibs: gibs, warmGib: warmGib, gibCount: function () { return gibs.length; },
       setBlood: setBlood, blood: function () { return bloodOn; },
       wipe: function (on) { wipeKey = !!on; }, wiping: function () { return wipeKey; }, step: step, soak: soak, mouth: mouth, squish: squish, put: put, stamp: stamp, mist: mist, soles: soles, drops: function () { return dHigh; }, root: root, rip: rip, spray: spray, chunks: chunks, splat: splat, pool: pool, floorBelow: floorBelow, screen: screen,
       stumpFor: makeStump, stains: makeStains, bruises: makeBruises, setBruises: setBruises, piece: function (kind, fur, css) { return kind === 3 ? makeHead(fur, css) : makeArm(fur); },
       // the torn-off part and the blood, at once, for this avatar (marks it so the same loss seen later in its flags does not play it again)
-      tearFx: function (av, kind, t) {
+      tearFx: function (av, kind, t, mine) {
         const bit = 256 << kind;                                          // 512, 1024, 2048
         av.fxd = (av.fxd || 0) | bit; av.fxT = t === undefined ? clock : t;
-        rip(kind, av.tp[kind - 1], av.sd[kind - 1], avFur(av), kind === 3 ? av.head.quaternion : null, false);
+        rip(kind, av.tp[kind - 1], av.sd[kind - 1], avFur(av), kind === 3 ? av.head.quaternion : null, false, av.nk, mine === undefined ? !!av.nk && Loose.mineOf(av.nk) : mine);
       },
       // every frame for each other avatar: play the tear when its flags show a new loss, and keep the stumps spurting
       avatar: function (av, fl, dt) {
         const now = fl & 3584;
         if (av.gf === undefined) { av.gf = now; av.fxd = now; av.fxT = clock; av.gt = [0, 0, 0]; av.gacc = [0, 0, 0]; av.bt = 0; }
         const add = now & ~av.gf;
-        if (add) for (let k = 1; k <= 3; k++) { const bit = 256 << k; if ((add & bit) && !(av.fxd & bit)) { av.fxd |= bit; av.fxT = clock; rip(k, av.tp[k - 1], av.sd[k - 1], avFur(av), k === 3 ? av.head.quaternion : null, false); } }
+        if (add) for (let k = 1; k <= 3; k++) { const bit = 256 << k; if ((add & bit) && !(av.fxd & bit)) { av.fxd |= bit; av.fxT = clock; rip(k, av.tp[k - 1], av.sd[k - 1], avFur(av), k === 3 ? av.head.quaternion : null, false, av.nk, !!av.nk && Loose.mineOf(av.nk)); } }
         av.gf = now;
         av.fxd &= (now | (clock - av.fxT < 3 ? 3584 : 0));
         av.bt = (fl & 4096) ? av.bt + dt : 0;
@@ -13507,6 +13539,7 @@ window.PX_EARLY = (function () {
       },
       clear: function () {
         try { CrsFx.clear(); } catch (e) { /* (not made yet) */ }
+        try { Loose.forget(1); } catch (e) { /* (not made yet) */ }
         gibClear();
         wounds.forEach(function (w) { sleeve(w.u, false); }); wounds.clear();
         wetClear();
@@ -13717,6 +13750,8 @@ window.PX_EARLY = (function () {
         case 'rtc': try { Voice.onRtc(m); } catch (err) { /* voice is optional */ } break;
         case 'pet': case 'pp': try { Pets.onNet(m); } catch (err) { /* the pets are optional */ } break;                  // (v280) another player's Bramble, and somebody petting yours
         case 'er': try { SenErase.onErase(m.id | 0, m.by | 0, m.bot === undefined ? -1 : (m.bot | 0), m.vl | 0); } catch (err) { /* erase is optional */ } break;
+        case 'lo': try { Loose.onNet(m); } catch (err) { console.error('PROTEX: loose', err); } break;                  // (v321) organs, arms, heads and bodies
+        case 'am': try { AiMon.onNet(m); } catch (err) { console.error('PROTEX: computer monster', err); } break;          // (v321) the computer's monster, from the player whose game runs it
         case 'mim': try { if (m.id !== net.id) Mimic.net(m); } catch (err) { console.error('mimic', err); } break;       // (v312) the Misplaced became a thing, or came out of it
         case 'mvo': try { MonVoice.play(m.k | 0); } catch (err) { /* the voice line is optional */ } break;       // (v261) a monster's voice line (the server relays it to the room)
         case 'vl': try { VoiceLine.play(m.n | 0); } catch (err) { /* the voice line is optional */ } break;       // (v256) the server rolled a Darkness voice line       // (v253) Darkness erased somebody
@@ -14022,6 +14057,7 @@ window.PX_EARLY = (function () {
         ground: function (x, y, z) { return groundUnder(x, y, z); },                       // (v253) the top of the highest thing under a point
         info: function (id) { const e = map.get(id); if (!e || !e.buf.length) return null; return { av: e.av, fl: e.buf[e.buf.length - 1].s[29] | 0 }; },
         avatarOf: function (id) { const e = map.get(id); return e ? e.av : null; },                                   // (the avatar drawn for a player: for the tests)
+        lastPose: function (id) { const e = map.get(id); return e && e.buf.length ? e.buf[e.buf.length - 1].s : null; },
         latest: function (id) { const e = map.get(id); if (!e || !e.buf.length) return null; const s = e.buf[e.buf.length - 1].s; return { x: s[0], y: s[1], z: s[2] }; },        // where the player really is (his newest pose, not the drawn one)
         count: function () { return map.size; },
         peek: function () { const out = []; map.forEach(function (e) { out.push({ name: e.av.name, color: e.av.color, shown: e.av.g.visible, head: { x: e.av.head.position.x, y: e.av.head.position.y, z: e.av.head.position.z }, lh: { x: e.av.hs[0].mesh.position.x, y: e.av.hs[0].mesh.position.y, z: e.av.hs[0].mesh.position.z }, lvis: e.av.hs[0].mesh.visible, rvis: e.av.hs[1].mesh.visible, yaw: e.av.body.rotation.y, mon: !!e.av.mon, k: e.av.k, buf: e.buf.length, fl: e.buf.length ? (e.buf[e.buf.length - 1].s[29] | 0) : 0, bx: e.av.body.rotation.x }); }); return out; },
@@ -14131,7 +14167,7 @@ window.PX_EARLY = (function () {
             }
             const flags = sc[29] | 0;
             sm[29] = flags; sm[32] = sc[32];
-            const av = e.av;
+            const av = e.av; if (!av.nk) av.nk = 'p' + wid;                                       // (v321: whose pieces they are, see Loose)
             if (av.erUntil) {                                                                  // (v257) erased: the body stays hidden until the player is really back: dead (flag 128) and then alive again (the respawn), not for a fixed time (it used to show up lying there for a moment and then go to the spawn)
               const tn = performance.now() / 1000;
               const fe = sa[29] | 0;                                                        // (the pose that is on the screen now: its position and its flags belong together)
@@ -14139,7 +14175,7 @@ window.PX_EARLY = (function () {
               if ((av.erDead && !(fe & 128)) || tn > av.erUntil || (!av.erDead && tn > av.erT0 + 8)) { av.erUntil = 0; av.erDead = false; }
             }
             const inShade = MawArt.remote(av, sm, t);                                          // (v316: a Hollow Maw that is a shadow just now)
-            if (flags & 536870912) { if (!av.crushed) { av.crushed = true; if (av.g.visible && (flags & 134217728)) { const hp = av.head.position; MawArt.gone(hp.x, hp.y, hp.z); } else if (av.g.visible) { const ga = Math.random() * 6.2832, hp = av.head.position; Gore.gib({ x: hp.x, y: hp.y - 0.35, z: hp.z }, { x: Math.sin(ga), y: 0, z: Math.cos(ga) }, '#' + av.fur.color.getHexString(), av.cham ? 'cham' : av.cat ? 'cat' : av.bear ? 'bear' : 'fox'); Ambience.crack(0.5); } } } else av.crushed = false;      // (taken apart by the crusher's mace)
+            if (flags & 536870912) { if (!av.crushed) { av.crushed = true; if (av.g.visible && (flags & 134217728)) { const hp = av.head.position; MawArt.gone(hp.x, hp.y, hp.z); } else if (av.g.visible) { const ga = Math.random() * 6.2832, hp = av.head.position; Gore.gib({ x: hp.x, y: hp.y - 0.35, z: hp.z }, { x: Math.sin(ga), y: 0, z: Math.cos(ga) }, '#' + av.fur.color.getHexString(), av.cham ? 'cham' : av.cat ? 'cat' : av.bear ? 'bear' : 'fox', 'g:p' + wid, false); Ambience.crack(0.5); } } } else av.crushed = false;      // (taken apart by the crusher's mace)
             av.g.visible = !(flags & 8) && !Mimic.hides(wid) && !wornIds.has(wid) && !Safety.blocked(wid) && !av.erUntil && !av.crushed && !inShade;    // bit 3: that player left VR; a body a wendigo is wearing is not drawn
             if (!(flags & 128)) av.bodied = false;                                                 // (v319: the dead leave a body: the figure gives way to it)
             else if (av.g.visible && !av.bodied && !av.mon && !av.dis && !(av.speared && performance.now() / 1000 - av.speared < 0.5) && av.lm && av.lm.w > 0.5) { try { av.bodied = !!Bodies.die(av, sm, wid, av.snap); } catch (err) { av.bodied = false; console.error('PROTEX: body', err); } }
@@ -14164,7 +14200,8 @@ window.PX_EARLY = (function () {
         const fx = av.cf || av.dc || av.color;      // (a wendigo wearing somebody: the head in that person's colour, like the body)
         if (av.foxC !== fx) { clearGroup(av.foxFill); fillFoxHead(av.foxFill, av.fur, fx); av.foxC = fx; }   // (the bruises on the head stay: they are not part of the fill)
         av.foxH.visible = !mon && !cat && !bear && !cham; if (av.catH) av.catH.visible = !mon && cat; if (av.bearH) av.bearH.visible = !mon && bear;
-        av.hs[1].mesh.userData.bandana.visible = !mon && bear;                       // (the bear's bandana: the right paw) av.monH.visible = mon; av.tail.visible = !mon;
+        av.hs[1].mesh.userData.bandana.visible = !mon && bear;                       // (the bear's bandana: the right paw)
+        av.monH.visible = mon; av.tail.visible = !mon;                                // (v321: this stood behind the comment above, so every monster had a fox's tail on the other screens)
         if (mon) {
           av.fur.color.setHex(0x0c0c0f); av.fur.emissive.setHex(0x060608);
           av.hs.forEach(function (h) { h.mat.color.setHex(0x09090b); h.mat.emissive.setHex(0x040405); });
@@ -14255,7 +14292,7 @@ window.PX_EARLY = (function () {
             if (w && off && !(w === 7 && (ex & 64))) {
               if (!o) {
                 o = { w: w, ex: ex, key: 'r' + av.g.id + '.' + i, x: hq.x, y: hq.y, z: hq.z, vx: 0, vy: 0, vz: 0 };
-                if (w === 4) { o.b = Bodies.take((ex >> 3) & 7, off.x, off.y, off.z); if (o.b) Bodies.hold(o.b, Math.min(4, ex & 7), o.key); } else { o.g = Gore.takeGib(ex, off.x, off.y, off.z); if (o.g) { Gore.holdGib(o.g); o.q = h.mesh.quaternion.clone().invert().multiply(o.g.g.quaternion); } }
+                if (w === 4) { o.b = Loose.held(av, i, 3) || Bodies.take((ex >> 3) & 7, off.x, off.y, off.z); if (o.b) Bodies.hold(o.b, Math.min(4, ex & 7), o.key); } else { o.g = Loose.held(av, i, 1) || Gore.takeGib(ex, off.x, off.y, off.z); if (o.g) { Gore.holdGib(o.g); o.q = h.mesh.quaternion.clone().invert().multiply(o.g.g.quaternion); } }
                 if (o.b || o.g) (av.cx || (av.cx = [null, null]))[i] = o; else o = null;
               }
               if (o) {
@@ -14268,15 +14305,16 @@ window.PX_EARLY = (function () {
           const kind = code & 3;
           if (c && (!kind || kind !== c.kind || !h.mesh.visible)) {
             av.cr[i] = null; av.g.remove(c.g);
-            if (!Gore.recentRegain(c.kind, c.css)) Gore.spawnPart(c.kind, c.g.position, c.g.quaternion, c.vx * 1.2, c.vy * 1.2, c.vz * 1.2, c.css);
+            if (!Gore.recentRegain(c.kind, c.css) && !(c.nid && !Loose.recs.has(c.nid))) { const np = Gore.spawnPart(c.kind, c.g.position, c.g.quaternion, c.vx * 1.2, c.vy * 1.2, c.vz * 1.2, c.css); if (c.nid) Loose.back(c.nid, np); }
             c = null;
           }
           if (!kind || !h.mesh.visible) continue;
           const hp = h.mesh.position;
           if (!c) {
-            const css = (av.cx && (av.cx[0] || av.cx[1]) && Bodies.shed(kind, hp.x, hp.y, hp.z)) || Gore.takePart(kind, hp.x, hp.y, hp.z, 8) || Bodies.shed(kind, hp.x, hp.y, hp.z) || '#d9672a';           // (v320: from the body he holds, from the floor, or from a body close by)
+            const hpt = Loose.held(av, i, 2), nid = Loose.idOf(hpt); if (hpt) { Loose.away(nid); Gore.removePart(hpt); }          // (v321: the very one he took)
+            const css = hpt ? hpt.css : (av.cx && (av.cx[0] || av.cx[1]) && Bodies.shed(kind, hp.x, hp.y, hp.z)) || Gore.takePart(kind, hp.x, hp.y, hp.z, 8) || Bodies.shed(kind, hp.x, hp.y, hp.z) || '#d9672a';           // (v320: from the body he holds, from the floor, or from a body close by)
             const g = Gore.makePart(kind, css); av.g.add(g);
-            c = av.cr[i] = { kind: kind, g: g, css: css, emit: 0, x: hp.x, y: hp.y, z: hp.z, vx: 0, vy: 0, vz: 0 };
+            c = av.cr[i] = { kind: kind, g: g, css: css, nid: nid, emit: 0, x: hp.x, y: hp.y, z: hp.z, vx: 0, vy: 0, vz: 0 };
             g.position.copy(hp);
           }
           if (dtc > 0) {
@@ -14299,7 +14337,7 @@ window.PX_EARLY = (function () {
         setLook(av, !!((s[29] | 0) & 32), Survivors.catOf(av.dis ? av.disV : s[32]), Monsters.stalkerOf(s[32]), Monsters.wendigoOf(s[32]), Monsters.skinOf(s[29] | 0), Monsters.shyOf(s[32]), av.dis ? (av.disS & 16777216) !== 0 : ((s[29] | 0) & 16777216) !== 0, Monsters.spiderOf(s[29] | 0), Monsters.senOf(s[29] | 0, s[32]), Monsters.crusherOf(s[29] | 0), Monsters.misOf(s[29] | 0), Monsters.mawOf(s[29] | 0));
         {                                                                              // (v314) the chameleon: his eyes look about, each for itself; and his camouflage
           if (av.cham && av.chamH.visible && !av.far) FoxLook.chamEyes(av.chamH, av.chamT, t, av.ey0 === undefined ? (av.ey0 = Math.random() * 40) : av.ey0);
-          const gh = Camo.of(av.dis ? av.disS | (s[29] & 32) : s[29] | 0), d0 = av.ghT === undefined ? 0 : Math.min(0.1, Math.max(0, t - av.ghT)), k0 = av.ghK === undefined ? 1 : av.ghK, w = gh ? Camo.SEE : 1; av.ghT = t; av.ghK = k0 + Math.max(-d0 * 1.8, Math.min(d0 * 1.8, w - k0)); if (av.ghK < 1 || k0 < 1) { Fuse.ghost(av.g, av.ghK); if (av.ghK < 0.95) av.tag.visible = false; }       // (and no name over his head)
+          const gh = av.cham && Camo.of(av.dis ? av.disS | (s[29] & 32) : s[29] | 0), d0 = av.ghT === undefined ? 0 : Math.min(0.1, Math.max(0, t - av.ghT)), k0 = av.ghK === undefined ? 1 : av.ghK, w = gh ? Camo.SEE : 1; av.ghT = t; av.ghK = k0 + Math.max(-d0 * 1.8, Math.min(d0 * 1.8, w - k0)); if (av.ghK < 1 || k0 < 1) { Fuse.ghost(av.g, av.ghK); if (av.ghK < 0.95) av.tag.visible = false; }       // (and no name over his head)
           if (gh !== !!av.gh) { av.gh = gh; try { const q = Math.hypot(av.head.position.x - rig.position.x, av.head.position.z - rig.position.z); if (q < 9) Ambience.shimmer(gh, Math.pow(1 - q / 9, 1.5) * 0.8); } catch (e) { /* audio is optional */ } }
         }
         if (av.crs && av.crsB) { const fly = !!((s[29] | 0) & 32768) && av.g.visible && !((s[29] | 0) & 192); CrsFx.flap(av.crsB.userData.wings, fly); if (fly) CrsFx.source(av, av.head.position); }
@@ -22625,6 +22663,13 @@ window.PX_EARLY = (function () {
       }
       return out;
     }
+    // (v321) as far from where the foxes arrive as this map goes: one of the farthest tenth of the free places, and not one that is shut in (from it you can walk over 300 squares of a metre)
+    function farPoint() {
+      const c = []; for (let i = 0; i < 6000 && c.length < 700; i++) { const x = B.x0 + 1.5 + Math.random() * (B.x1 - B.x0 - 3), z = B.z0 + 1.5 + Math.random() * (B.z1 - B.z0 - 3); if (!inBay(x, z, 1.5) && free(x, z)) c.push([x, z, Math.hypot(x - SP.x, z - SP.z)]); }
+      c.sort(function (p, q) { return q[2] - p[2]; }); const n = Math.max(1, Math.ceil(c.length * 0.1)), top = c.slice(0, n); for (let i = top.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)), t = top[i]; top[i] = top[j]; top[j] = t; }
+      const open = function (x, z) { const seen = new Set([0]), q = [[0, 0]]; let k = 0; while (q.length && k < 300) { const u = q.pop(); k++; for (let e = 0; e < 4; e++) { const a = u[0] + (e === 0 ? 1 : e === 1 ? -1 : 0), b = u[1] + (e === 2 ? 1 : e === 3 ? -1 : 0), key = a * 4096 + b; if (seen.has(key) || Math.abs(a) > 90 || Math.abs(b) > 90) continue; seen.add(key); if (free(x + a, z + b)) q.push([a, b]); } } return k >= 300; };
+      const L = top.concat(c.slice(n)); for (let i = 0; i < L.length; i++) if (open(L[i][0], L[i][1])) return [L[i][0], L[i][1]]; return spawnPoint(26, 44);
+    }
     function spawnPoint(minD, maxD) {
       if (rmode) { const k = Math.min(1, Math.min(B.x1 - B.x0, B.z1 - B.z0) * 0.48 / 60); minD *= k; maxD *= k; }          // (the other maps are smaller)
       for (let i = 0; i < 500; i++) {
@@ -22637,7 +22682,7 @@ window.PX_EARLY = (function () {
     [['BOT ONE', '#4f8fd9', 5, 12], ['BOT TWO', '#7bc96f', 5, 12], ['BOT THREE', '#c96fb4', 14, 26], ['BOT FOUR', '#4fcfc6', 26, 42], ['BOT FIVE', '#d9a14f', 40, 60], ['BOT SIX', '#d95a5a', 8, 20], ['BOT SEVEN', '#8a6fd9', 20, 34], ['BOT EIGHT', '#c8ccd0', 34, 52]].forEach(function (c, i) {
       const p = spawnPoint(c[2], c[3]);
       const av = MP.Avatars.addBot({ name: c[0], color: c[1] });
-      av.g.visible = false;
+      av.g.visible = false; av.nk = 'b' + i;
       list.push({ i: i, av: av, x: p[0], y: EYE, z: p[1], yaw: rndB() * 6.28, target: 0, turnT: 0, hitT: 0, phase: 0, held: false, fall: false, vy: 0, vx: 0, vz: 0, hits: 0, la: false, ra: false, hd: false, bleed: 0, rag: 0, dead: 0, stun: 0, struggle: 0, head: new V3(p[0], EYE, p[1]), minD: c[2], maxD: c[3], placed: false });
     });
     function angDiff(a, b) { let d = a - b; d = Math.atan2(Math.sin(d), Math.cos(d)); return d; }
@@ -22859,7 +22904,7 @@ window.PX_EARLY = (function () {
         for (let i = 0; i < list.length; i++) { const b = list[i]; b.erased = false; b.placed = false; b.dead = 0; b.snap = false; b.rag = 0; b.hits = 0; b.la = b.ra = b.hd = false; b.bl = b.br = false; b.bleed = 0; b.held = false; b.fall = false; b.thrown = 0; b.vx = 0; b.vy = 0; b.vz = 0; b.stun = 0; b.y = EYE; b.got = false; b.lock = 0; b.mh = 0; b.rh = 0; b.act = 0; b.sp = 0; }
         if (rmode === 'npc') this.place();
       },
-      spot: function (minD, maxD) { return spawnPoint(minD, maxD); },
+      spot: function (minD, maxD) { return spawnPoint(minD, maxD); }, far: function () { return farPoint(); },
       genSpots: genSpots, free: function (x, z) { return free(x, z); },
       over: function (x, z, m) { return overPit(x, z, m); },                   // over a pit (or, in the pool rooms, a hot tub's water) with m to spare
       // for the AI monster: the AI foxes that are alive, on their feet and not in anybody's hands; and the kill
@@ -22891,7 +22936,7 @@ window.PX_EARLY = (function () {
           const b = list[i];
           if (b.erased && b.dead <= 0 && performance.now() / 1000 > b.erMin) b.erased = false;       // (back again: it was not erased for good)
           if (b.crush && b.dead <= 0) b.crush = b.eaten = false;
-          if (b.crush && !b.gibbed && on && b.av.g.visible) { b.gibbed = true; if (b.eaten) MawArt.gone(b.x, b.y + 0.3, b.z); else Gore.gib({ x: b.x, y: b.y - 0.25, z: b.z }, { x: b.cdx || 0, y: 0, z: b.cdz || 1 }, b.av.color, b.av.cham ? 'cham' : b.av.cat ? 'cat' : b.av.bear ? 'bear' : 'fox'); }
+          if (b.crush && !b.gibbed && on && b.av.g.visible) { b.gibbed = true; if (b.eaten) MawArt.gone(b.x, b.y + 0.3, b.z); else Gore.gib({ x: b.x, y: b.y - 0.25, z: b.z }, { x: b.cdx || 0, y: 0, z: b.cdz || 1 }, b.av.color, b.av.cham ? 'cham' : b.av.cat ? 'cat' : b.av.bear ? 'bear' : 'fox', 'g:b' + i, role === 1); }
           if (!b.crush) b.gibbed = false;
           const vis = on && (role !== 2 || b.got) && !MP.Avatars.isWornBot(i) && !b.erased && !b.crush;
           { const v2 = vis && !(b.bod && b.dead > 0); if (b.av.g.visible !== v2) b.av.g.visible = v2; }
@@ -23464,7 +23509,7 @@ window.PX_EARLY = (function () {
         if (hd.av.crs && hd.hand === 1) {                                                 // the crusher's mace: we come apart
           const ax = tmp.x - hd.av.head.position.x, az = tmp.z - hd.av.head.position.z, al = Math.hypot(ax, az) || 1;
           Ambience.thud(1); Ambience.crack(1);
-          Gore.gib({ x: tmp.x, y: tmp.y - 0.35, z: tmp.z }, { x: ax / al, y: 0, z: az / al }, '#' + shirtMat.color.getHexString(), Survivors.isCham() ? 'cham' : Survivors.isCat() ? 'cat' : Survivors.isBear() ? 'bear' : 'fox');
+          Gore.gib({ x: tmp.x, y: tmp.y - 0.35, z: tmp.z }, { x: ax / al, y: 0, z: az / al }, '#' + shirtMat.color.getHexString(), Survivors.isCham() ? 'cham' : Survivors.isCat() ? 'cat' : Survivors.isBear() ? 'bear' : 'fox', 'g:' + Loose.meKey(), true);
           Rag.hits = Rag.max; Rag.hitT = 0.35; Rag.state = 2; Rag.t = DEAD_T; Rag.crushed = true; Rag.eaten = false;
           hands.forEach(function (h) { Elevator.buzz(h); Elevator.buzz(h); });
           return;
@@ -23630,7 +23675,9 @@ window.PX_EARLY = (function () {
      the nearest of you and the AI foxes, going round the walls by a path over a grid of the map (A*, with the walls, the generators and the pits taken from the map's
      own collision boxes). A fox it reaches is killed. You it grabs: it holds you for 5 seconds, then it kills you (the same as a fifth punch). A Bear can punch its
      arm 15 times to break free (see Escape): it then staggers for 3 seconds before it hunts again. It is drawn with the same avatar as any other monster and holds
-     through the same hold code, so everything that works against a monster player works against it. It lives in each player's own game (nobody else sees it).
+     through the same hold code, so everything that works against a monster player works against it.
+     (v321) In a room there is ONE monster: the game of the player who runs the AI foxes (Bots.role() 1) runs it too, hunts everybody in the round and tells the server ten times a second where it is and what it does; the others
+     (role 2) draw it from that. Whoever it holds counts his own five seconds; when he dies or breaks free his pose says so. If the player who runs it leaves or dies, the next one takes over from where it stands.
      ===================================================================== */
   const AiMon = (function () {
     const ID = 31000, HOLD_T = 5, STUN_T = 3, GRACE_T = 4, SPEED = 3.4, RUSH = 4.6, GRAB_D = 1.7, KILL_D = 1.5, CELL = 0.5, BR = 0.42, BK = 4;
@@ -23638,6 +23685,50 @@ window.PX_EARLY = (function () {
     let W = null, path = [], pi = 0, tgt = null, side = 1, plans = 0, partial = false;
     let kind = '', lk = null, hideT = 0, huntT = 0, calmT = 0, tries = 0, force = null;                  // (v312) kind 'mis': the Misplaced. It goes and stands somewhere as a thing (often near a generator, sometimes as one), waits, comes out when somebody is near, hunts for a while and hides again
     const st = new Array(33).fill(0), hp = new THREE.Vector3();
+    /* ---- (v321) one monster for everybody in the room ---- */
+    const MODES = ['off', 'wait', 'hunt', 'feed', 'hold', 'stun', 'rest', 'lurk', 'hide'], PL = []; let holdId = 0, was = 0, sendT = 0, rs = null, brk = false, prop = null, lastDo = 0;
+    function myId() { return (MP.net && MP.net.id) | 0; }
+    // the other players in the round it can go for (only in the game that runs it): { id, x, y, z, ok, fl }
+    function friends() {
+      PL.length = 0; if (Bots.role() !== 1) return PL; const r = Hall.round(), me = myId(); if (!r) return PL;
+      for (let i = 0; i < r.ids.length; i++) {
+        const id = r.ids[i]; if (id === me) continue; const s = MP.Avatars.lastPose(id); if (!s || !W || s[0] < W.x0 - 2 || s[0] > W.x1 + 2 || s[2] < W.z0 - 2 || s[2] > W.z1 + 2) continue;
+        const fl = s[29] | 0; PL.push({ id: id, x: s[0], y: s[1], z: s[2], fl: fl, ok: !(fl & (8 | 32 | 64 | 128)) && !(Camo.of(fl) && Math.hypot(s[0] - x, s[2] - z) > 2.6) });
+      }
+      return PL;
+    }
+    function friend(id) { for (let i = 0; i < PL.length; i++) if (PL[i].id === id) return PL[i]; return null; }
+    function tellAll(reach) {
+      const q = function (v) { return Math.round(v * 100) / 100; }, p = prop || [0, 0, 0, 0, 0];
+      MP.send({ t: 'am', s: [q(x), q(z), q(gy), q(Math.atan2(Math.sin(yaw), Math.cos(yaw))), MODES.indexOf(mode), kind === 'mis' ? 1 : 0, q(walk % 628.31853), reach ? 1 : 0, mode === 'hold' ? holdId || myId() : 0, mode === 'hide' ? p[0] : -1, q(p[1]), q(p[2]), q(p[3]), q(p[4])] });
+    }
+    function growlAt(px, pz, v) { const c = camera.matrixWorld.elements, d = Math.hypot(px - c[12], pz - c[14]); return Math.pow(Math.max(0, 1 - d / 22), 2) * (v || 1); }
+    // on the screens of the others: where it is and what it does, from the one who runs it
+    function mirror(dt, hx, hz) {
+      if (!rs) { av.g.visible = false; return; } const k = 1 - Math.exp(-11 * dt), nm = MODES[rs[4]] || 'wait'; kind = rs[5] ? 'mis' : '';
+      if (Math.hypot(rs[0] - x, rs[1] - z) > 4 || mode === 'off' || mode === 'wait' || mode === 'hide') { x = rs[0]; z = rs[1]; yaw = rs[3]; walk = rs[6]; } else { x += (rs[0] - x) * k; z += (rs[1] - z) * k; yaw += Math.atan2(Math.sin(rs[3] - yaw), Math.cos(rs[3] - yaw)) * k; let dw = rs[6] - walk; if (Math.abs(dw) > 30) walk = rs[6]; else walk += dw * k; } gy += (rs[2] - gy) * k;
+      if (nm !== mode) {
+        const from = mode; if (from === 'hide') { const loud = nm === 'hunt'; Mimic.drop(ID, !loud); if (loud) Ambience.shriek(Math.max(0.2, growlAt(x, z))); }
+        mode = nm; holdT = 0; lostT = 0; holdId = rs[8]; if (nm === 'hold') { brk = false; if (holdId === myId()) { Ambience.growl(true); Ambience.thud(0.9); } else { const v = growlAt(x, z, 0.8); if (v > 0.05) Ambience.thud(v); } }
+        if (nm === 'feed') { const v = growlAt(x, z, 0.7); if (v > 0.05) Ambience.thud(v); }
+      }
+      if (mode === 'hide' && rs[9] >= 0 && Mimic.list[rs[9]]) Mimic.put(ID, Mimic.list[rs[9]].id, rs[10], rs[11], rs[12], rs[13]);
+      av.g.visible = mode !== 'off' && mode !== 'wait' && mode !== 'hide';
+      if (mode === 'hold' && holdId === myId() && !brk) {                                // it has us: we count ourselves, and our pose tells how it ended
+        holdT += dt; if (Escape.free() || Rag.state === 2) brk = true;
+        else if (!Hold.active || Hold.by !== ID) { lostT += dt; if (lostT > 0.8) brk = true; } else { lostT = 0; if (holdT >= HOLD_T) { brk = true; killMe(); } }
+      }
+      if (av.g.visible) draw(mode === 'hunt' && !!rs[7]);
+    }
+    function killMe() { Ambience.thud(1); Rag.hits = Rag.max; Rag.hitT = 0.35; Rag.state = 2; Rag.t = 5; hands.forEach(function (h) { Elevator.buzz(h); }); }          // the kill: the same as a fifth punch
+    function draw(reach) {
+      const fx = -Math.sin(yaw), fz = -Math.cos(yaw), headY = gy + 1.6 + (mode === 'hunt' ? Math.sin(walk * 2) * 0.03 : 0);
+      hp.set(x + fx * 1.1, headY - 0.2, z + fz * 1.1);
+      st[0] = x; st[1] = headY; st[2] = z; st[3] = 0; st[4] = Math.sin(yaw / 2); st[5] = 0; st[6] = Math.cos(yaw / 2);
+      posePaws(headY, reach);
+      st[21] = yaw; st[22] = mode === 'hunt' ? 0.12 : 0; st[29] = 32 | 2 | 4 | (kind === 'mis' ? 335544320 : 0);
+      MP.Avatars.poseBot(av, st, performance.now() / 1000);
+    }
     // ---- the map as a grid: 0.5 m cells, free when the body (two spheres of 42 cm, at 0.55 m and 1.3 m) fits and it is not over a pit ----
     function world() {
       const b = map === 'pool' ? Poolrooms.bounds : (map === 'forest' ? Forest.bounds : (map === 'park' ? Park.bounds : (map === 'station' ? Station.bounds : Backrooms.bounds))), nx = Math.ceil((b.x1 - b.x0) / CELL), nz = Math.ceil((b.z1 - b.z0) / CELL);
@@ -23773,10 +23864,10 @@ window.PX_EARLY = (function () {
         W.cur++; W.done[S] = W.cur;
         for (let h = 0, n = 0; h < q.length && n < 60000; h++, n++) {
           const u = q[h], ui = u % nx, uj = (u - ui) / nx, px = W.x0 + (ui + 0.5) * CELL, pz = W.z0 + (uj + 0.5) * CELL, d = Math.hypot(px - hx, pz - hz);
-          if (d >= 18 && d <= 44) far.push(u);
+          if (d >= 18) { let m = d; for (let k = 0; k < PL.length; k++) if (PL[k].ok) m = Math.min(m, Math.hypot(px - PL[k].x, pz - PL[k].z)); if (m >= 18) far.push([m, u]); }          // (v321: as far from everybody as the way goes)
           for (let k = 0; k < 4; k++) { const a = ui + NB[k][0], c = uj + NB[k][1]; if (!cellFree(a, c)) continue; const v = c * nx + a; if (W.done[v] === W.cur) continue; W.done[v] = W.cur; q.push(v); }
         }
-        let pick = far.length ? far[Math.floor(Math.random() * far.length)] : -1;
+        far.sort(function (p, q2) { return q2[0] - p[0]; }); let pick = far.length ? far[Math.floor(Math.random() * Math.max(1, Math.ceil(far.length * 0.12)))][1] : -1;
         if (pick < 0) { let bd = 0; for (let i = 0; i < q.length; i += 7) { const ui = q[i] % nx, uj = (q[i] - ui) / nx, d = Math.hypot(W.x0 + (ui + 0.5) * CELL - hx, W.z0 + (uj + 0.5) * CELL - hz); if (d > bd) { bd = d; pick = q[i]; } } if (bd < 8) pick = -1; }
         if (pick >= 0) { const ui = pick % nx; found = { x: W.x0 + (ui + 0.5) * CELL, z: W.z0 + ((pick - ui) / nx + 0.5) * CELL }; }
       }
@@ -23806,11 +23897,13 @@ window.PX_EARLY = (function () {
     function pick(hx, hz, youOk) {
       let best = null, bd = 1e9;
       if (youOk) { bd = Math.hypot(hx - x, hz - z) * 0.8; best = { kind: 'you', x: hx, z: hz, b: null }; }
+      for (let i = 0; i < PL.length; i++) if (PL[i].ok) { const d = Math.hypot(PL[i].x - x, PL[i].z - z) * 0.8; if (d < bd) { bd = d; best = { kind: 'p', id: PL[i].id, x: PL[i].x, y: PL[i].y, z: PL[i].z, fl: PL[i].fl, b: null }; } }          // (v321: every player in the round)
       const v = Bots.victims();
       for (let i = 0; i < v.length; i++) { const d = Math.hypot(v[i].x - x, v[i].z - z); if (d < bd) { bd = d; best = { kind: 'fox', x: v[i].x, z: v[i].z, b: v[i] }; } }
       if (tgt && best && tgt.kind === 'you' && youOk) { if (bd > Math.hypot(hx - x, hz - z) * 0.8 * 0.7) best = { kind: 'you', x: hx, z: hz, b: null }; }
       else if (tgt && tgt.kind === 'fox' && best && tgt.b && tgt.b.dead <= 0 && !tgt.b.held) { const dc = Math.hypot(tgt.b.x - x, tgt.b.z - z); if (bd > dc * 0.7) best = { kind: 'fox', x: tgt.b.x, z: tgt.b.z, b: tgt.b }; }
-      if (best && (!tgt || tgt.kind !== best.kind || tgt.b !== best.b)) { path = []; planT = 0; job = null; }
+      else if (tgt && tgt.kind === 'p' && best) { const q = friend(tgt.id); if (q && q.ok && bd > Math.hypot(q.x - x, q.z - z) * 0.8 * 0.7) best = { kind: 'p', id: q.id, x: q.x, y: q.y, z: q.z, fl: q.fl, b: null }; }
+      if (best && (!tgt || tgt.kind !== best.kind || tgt.b !== best.b || tgt.id !== best.id)) { path = []; planT = 0; job = null; }
       tgt = best;
     }
     function walkTo(px, pz, sp, dt) {                                      // a step towards (px, pz) at speed sp, in small steps and sliding along walls; false when it could not move
@@ -23830,12 +23923,14 @@ window.PX_EARLY = (function () {
     return {
       ID: ID,
       // a round of the AI MONSTER mode starts on this map / ends
-      begin: function (m) { kind = force !== null ? force : (Math.random() < 0.4 ? 'mis' : ''); lk = null; tries = 0; calmT = 0; huntT = 0; Mimic.drop(ID, true); armed = true; map = m; mode = 'off'; tgt = null; path = []; job = null; plans = 0; world(); },
+      onNet: function (m) { if (!armed || Bots.role() !== 2 || !Array.isArray(m.s) || m.s.length !== 14) return; rs = m.s; },
+      heldBy: function () { return holdId; }, shared: function () { return rs; },
+      begin: function (m) { holdId = 0; was = 0; sendT = 0; rs = null; brk = false; prop = null; kind = force !== null ? force : (Math.random() < 0.4 ? 'mis' : ''); lk = null; tries = 0; calmT = 0; huntT = 0; Mimic.drop(ID, true); armed = true; map = m; mode = 'off'; tgt = null; path = []; job = null; plans = 0; world(); },
       kind: function () { return kind; }, force: function (k) { force = k; }, lurk: function () { return { lk: lk, hideT: hideT, huntT: huntT }; },
       end: function () { Mimic.drop(ID, true); armed = false; mode = 'off'; tgt = null; path = []; job = null; W = null; if (av) av.g.visible = false; },
       armed: function () { return armed; },
       mode: function () { return mode; },
-      holding: function () { return mode === 'hold'; },
+      holding: function () { return mode === 'hold' && (Bots.role() === 2 ? holdId === myId() && !brk : !holdId); },
       target: function () { return tgt ? tgt.kind : ''; },
       info: function () { return av ? { av: av, fl: 32 } : null; },
       // what the hold code needs to know about the one that holds us (the same shape as a monster player)
@@ -23858,20 +23953,24 @@ window.PX_EARLY = (function () {
         sync();
         if (mode === 'off') { setMode('wait', GRACE_T); av.g.visible = false; }
         dt = Math.min(dt, 0.1);
+        const role = Bots.role(); if (role === 2) { was = 2; mirror(dt, hx, hz); return; }
+        if (role === 1) { if (was === 2) { if (mode === 'hold') setMode('stun', 1); else if (mode === 'hide') { prop = rs ? rs.slice(9) : null; hideT = 25; } else if (mode === 'wait') timer = 2; else if (mode === 'feed' || mode === 'rest' || mode === 'stun') timer = 1; holdId = 0; tgt = null; path = []; job = null; planT = 0; pickT = 0; lk = null; huntT = 10; } was = 1; friends(); sendT -= dt; } else PL.length = 0;
+        const tell = function (r) { if (role === 1 && sendT <= 0) { sendT = 0.1; tellAll(r); } };
         if (mode === 'wait') {
-          timer -= dt;
-          if (timer <= 0 && !Rag.state) { if (spawn(hx, hz)) { yaw = Math.atan2(-(hx - x), -(hz - z)); setMode(kind === 'mis' ? 'lurk' : 'hunt'); lk = null; av.g.visible = true; pickT = 0; } else timer = 1; }
+          tell(false); timer -= dt;
+          if (timer <= 0 && (!Rag.state || PL.length)) { if (spawn(hx, hz)) { yaw = Math.atan2(-(hx - x), -(hz - z)); setMode(kind === 'mis' ? 'lurk' : 'hunt'); lk = null; av.g.visible = true; pickT = 0; } else timer = 1; }
           if (mode === 'wait') { av.g.visible = false; return; }
         }
         if (mode !== 'hold' && mode !== 'hide' && bodyHit(x, z)) relocate();
         const youOk = !Rag.state && !Hold.active && !(Camo.on() && Math.hypot(hx - x, hz - z) > 2.6);              // (v314: a camouflaged chameleon is seen from close by only)
         if (mode === 'lurk' || mode === 'hide') {                                      // (the Misplaced: on its way to a hiding place, or a thing among things)
-          let nd = youOk ? Math.hypot(hx - x, hz - z) : 99, px = hx, pz = hz; const vs = Bots.victims(); for (let i = 0; i < vs.length; i++) { const q = Math.hypot(vs[i].x - x, vs[i].z - z); if (q < nd) { nd = q; px = vs[i].x; pz = vs[i].z; } }
+          let nd = youOk ? Math.hypot(hx - x, hz - z) : 99, px = hx, pz = hz; for (let i = 0; i < PL.length; i++) if (PL[i].ok) { const q = Math.hypot(PL[i].x - x, PL[i].z - z); if (q < nd) { nd = q; px = PL[i].x; pz = PL[i].z; } } const vs = Bots.victims(); for (let i = 0; i < vs.length; i++) { const q = Math.hypot(vs[i].x - x, vs[i].z - z); if (q < nd) { nd = q; px = vs[i].x; pz = vs[i].z; } }
           if (mode === 'hide') {
             av.g.visible = false; hideT -= dt; let paw = false; if (youOk) for (let i = 0; i < hands.length; i++) { const w = hands[i].mesh.position; if (hands[i].mesh.visible && Mimic.edge(ID, w.x + rig.position.x, w.z + rig.position.z) < 0.3 && w.y + rig.position.y < 1.8) paw = true; }
+            for (let i = 0; i < PL.length && !paw; i++) { const e = PL[i].ok && PL[i].fl & 6 ? MP.Avatars.avatarOf(PL[i].id) : null; if (e) e.hs.forEach(function (h) { const w = h.mesh.position; if (h.mesh.visible && Mimic.edge(ID, w.x, w.z) < 0.3 && w.y < 1.8) paw = true; }); }
             if (Mimic.edge(ID, px, pz) < 1.5 || paw) { Mimic.drop(ID); Ambience.shriek(Math.max(0.35, 1 - nd / 14)); av.g.visible = true; yaw = Math.atan2(-(px - x), -(pz - z)); setMode('hunt'); huntT = 14; calmT = 0.45; tgt = null; pickT = 0; path = []; job = null; planT = 0; }
             else if (hideT <= 0 && nd > 9) { Mimic.drop(ID, true); av.g.visible = true; setMode('lurk'); lk = null; }
-            if (mode === 'hide') return;
+            if (mode === 'hide') { tell(false); return; }
           } else {
             av.g.visible = true;
             if (nd < 3.2 && lineFree(x, z, px, pz)) { setMode('hunt'); huntT = 14; path = []; job = null; planT = 0; pickT = 0; }
@@ -23882,7 +23981,7 @@ window.PX_EARLY = (function () {
               }
               if (lk) {
                 lk.t += dt; const td = Math.hypot(lk.x - x, lk.z - z);
-                if (td < 0.6 || (lk.t > 30 && nd > 8)) { const p = Mimic.place(Mimic.list[lk.k], x, z, yaw, 0.6); if (p) { x = p.x; z = p.z; path = []; job = null; Mimic.put(ID, Mimic.list[lk.k].id, p.x, p.y, p.z, p.r); setMode('hide'); hideT = 35 + Math.random() * 30; tries = 0; av.g.visible = false; lk = null; return; } lk = null; if (++tries > 4) { tries = 0; setMode('hunt'); huntT = 10; } }
+                if (td < 0.6 || (lk.t > 30 && nd > 8)) { const p = Mimic.place(Mimic.list[lk.k], x, z, yaw, 0.6); if (p) { x = p.x; z = p.z; path = []; job = null; Mimic.put(ID, Mimic.list[lk.k].id, p.x, p.y, p.z, p.r); prop = [lk.k, p.x, p.y, p.z, p.r]; setMode('hide'); hideT = 35 + Math.random() * 30; tries = 0; av.g.visible = false; lk = null; sendT = 0; tell(false); return; } lk = null; if (++tries > 4) { tries = 0; setMode('hunt'); huntT = 10; } }
                 else {
                   planT -= dt; if (job) { if (stepJob(job, 1500)) { path = job.res || []; pi = 1; partial = job.partial; planT = 3; plans++; job = null; } } else if (!path.length || planT <= 0) { job = beginJob(x, z, lk.x, lk.z, 12000); if (!job) { path = []; planT = 0.5; lk = null; } }
                   if (path.length) { while (pi < path.length - 1 && (Math.hypot(path[pi].x - x, path[pi].z - z) < 0.35 || lineFree(x, z, path[pi + 1].x, path[pi + 1].z))) pi++; const w = path[Math.min(pi, path.length - 1)], ok = walkTo(w.x, w.z, SPEED * 0.88, dt); const ty = Math.atan2(-(w.x - x), -(w.z - z)); yaw += Math.atan2(Math.sin(ty - yaw), Math.cos(ty - yaw)) * Math.min(1, 7 * dt); walk += SPEED * dt * 2.2; stuckT = ok ? 0 : stuckT + dt; if (stuckT > 2) { stuckT = 0; lk = null; path = []; job = null; } }
@@ -23895,11 +23994,12 @@ window.PX_EARLY = (function () {
         const far = kind === 'mis' ? 1.45 : 1;                                       // (v313: the Misplaced reaches 45% further)
         let reach = false, dx = hx - x, dz = hz - z, d = Math.hypot(dx, dz) || 1, tyaw = Math.atan2(-dx, -dz);
         if (mode === 'hunt') {
-          if (Rag.state === 2) { setMode('rest', 3); }                                     // (you died some other way)
+          if (Rag.state === 2 && !PL.length) { setMode('rest', 3); }                                     // (you died some other way)
           else {
             pickT -= dt; if (pickT <= 0 || !tgt) { pickT = 0.6; pick(hx, hz, youOk); }
             if (tgt && tgt.kind === 'fox') { if (!tgt.b || tgt.b.dead > 0 || tgt.b.held) { tgt = null; pickT = 0; } else { tgt.x = tgt.b.x; tgt.z = tgt.b.z; } }
             else if (tgt && tgt.kind === 'you') { if (!youOk) { tgt = null; pickT = 0; } else { tgt.x = hx; tgt.z = hz; } }
+            else if (tgt && tgt.kind === 'p') { const q = friend(tgt.id); if (!q || !q.ok) { tgt = null; pickT = 0; } else { tgt.x = q.x; tgt.z = q.z; tgt.y = q.y; tgt.fl = q.fl; } }
             if (!tgt) { walk = 0; }
             else {
               const tdx = tgt.x - x, tdz = tgt.z - z, td = Math.hypot(tdx, tdz) || 1;
@@ -23923,7 +24023,9 @@ window.PX_EARLY = (function () {
               if (ok) stuckT = 0; else stuckT += dt;
               if (stuckT > 1.2) { path = []; planT = 0; job = null; side = -side; if (stuckT > 4) { relocate(); stuckT = 0; } }
               if (tgt.kind === 'you') {
-                if (td < GRAB_D * far && calmT <= 0 && hy2 > gy + 0.2 && hy2 < gy + 3.4 && !Hold.active && !Rag.state && !Escape.free()) { setMode('hold'); lostT = 0; Ambience.growl(true); Ambience.thud(0.9); }
+                if (td < GRAB_D * far && calmT <= 0 && hy2 > gy + 0.2 && hy2 < gy + 3.4 && !Hold.active && !Rag.state && !Escape.free()) { setMode('hold'); holdId = 0; lostT = 0; Ambience.growl(true); Ambience.thud(0.9); }
+              } else if (tgt.kind === 'p') {                                                                   // (v321: another player: his own game does the rest)
+                if (td < GRAB_D * far && calmT <= 0 && tgt.y > gy + 0.2 && tgt.y < gy + 3.4 && !(tgt.fl & 33554432)) { setMode('hold'); holdId = tgt.id; lostT = 0; sendT = 0; const v = growlAt(x, z, 0.8); if (v > 0.05) Ambience.thud(v); }
               } else if (tgt.b && td < KILL_D * far && calmT <= 0) {                                               // a fox: caught and killed
                 Bots.slay(tgt.b, -tdx / td, -tdz / td);
                 Ambience.thud(0.7); tgt = null; setMode('feed', 1.4); path = [];
@@ -23936,28 +24038,25 @@ window.PX_EARLY = (function () {
         } else if (mode === 'hold') {
           yaw += Math.atan2(Math.sin(tyaw - yaw), Math.cos(tyaw - yaw)) * Math.min(1, 9 * dt);
           holdT += dt;
-          if (Escape.free() || Rag.state === 2) { setMode(Rag.state === 2 ? 'rest' : 'stun', Rag.state === 2 ? 3 : STUN_T); }       // (it let go: you broke free, or you were killed some other way)
+          if (holdId) {                                                                 // (v321: another player hangs from its paw: how it ends is told by his pose)
+            const q = friend(holdId); if (q) tyaw = Math.atan2(-(q.x - x), -(q.z - z));
+            if (!q || (q.fl & 40)) { holdId = 0; setMode('stun', 0.5); } else if (q.fl & 128) { holdId = 0; setMode('rest', 3); } else if (q.fl & 33554432) { holdId = 0; setMode('stun', STUN_T); }
+            else { if (holdT > 1.2 && Math.hypot(q.x - hp.x, q.z - hp.z) > 2.6) lostT += dt; else lostT = 0; if (lostT > 1.2 || holdT > HOLD_T + 4) { holdId = 0; setMode('stun', 1.5); } }
+          } else if (Escape.free() || Rag.state === 2) { setMode(Rag.state === 2 ? 'rest' : 'stun', Rag.state === 2 ? 3 : STUN_T); }       // (it let go: you broke free, or you were killed some other way)
           else {
             if (!Hold.active || Hold.by !== ID) { lostT += dt; if (lostT > 0.8) setMode('stun', 1.5); } else lostT = 0;         // (it was taken away from the paw: a hole in the world, or somebody else's hold)
             if (mode === 'hold' && holdT >= HOLD_T) {                                  // the kill: the same as a fifth punch
-              Ambience.thud(1);
-              Rag.hits = Rag.max; Rag.hitT = 0.35; Rag.state = 2; Rag.t = 5;
-              hands.forEach(function (h) { Elevator.buzz(h); });
+              killMe();
               setMode('rest', 3);
             }
           }
         } else if (mode === 'stun') { timer -= dt; walk = 0; if (timer <= 0) { setMode('hunt'); path = []; planT = 0; job = null; } yaw += Math.atan2(Math.sin(tyaw - yaw), Math.cos(tyaw - yaw)) * Math.min(1, 2 * dt); }
         else if (mode === 'rest') {                                                    // (after a kill: it stands there a moment; if you are up again it hunts on)
           timer -= dt; walk = 0;
-          if (timer <= 0 && Rag.state === 0) setMode('hunt');
+          if (timer <= 0 && (Rag.state === 0 || PL.length)) setMode('hunt');
         }
         gy += ((map === 'pool' && Bots.over(x, z, 0.2) ? -1.1 : 0) - gy) * Math.min(1, 8 * dt);        // (down into a pool, up again at the edge)
-        const fx = -Math.sin(yaw), fz = -Math.cos(yaw), headY = gy + 1.6 + (mode === 'hunt' ? Math.sin(walk * 2) * 0.03 : 0);
-        hp.set(x + fx * 1.1, headY - 0.2, z + fz * 1.1);
-        st[0] = x; st[1] = headY; st[2] = z; st[3] = 0; st[4] = Math.sin(yaw / 2); st[5] = 0; st[6] = Math.cos(yaw / 2);
-        posePaws(headY, reach);
-        st[21] = yaw; st[22] = mode === 'hunt' ? 0.12 : 0; st[29] = 32 | 2 | 4 | (kind === 'mis' ? 335544320 : 0);
-        MP.Avatars.poseBot(av, st, t);
+        draw(reach); tell(reach);
       }
     };
   })();
@@ -24969,6 +25068,7 @@ window.PX_EARLY = (function () {
       const av = o.av, q = o.s; for (let i = 0; i < 33; i++) q[i] = s[i] || 0;
       const fr = Math.round((s[32] - Math.floor(s[32])) * 100) & 71; q[32] = ((fr & 3 ? 1 : 0) | (fr & 68)) / 100; q[30] = q[31] = 0; q[29] = 2 | 4 | 128 | ((s[29] | 0) & KEEP);
       for (const u of [3, 10, 17]) if (!q[u] && !q[u + 1] && !q[u + 2] && !q[u + 3]) q[u + 3] = 1;
+      if (!src && !Hold.active) { const up = Math.max(rig.position.y + headL.y, rig.position.y + groundOffset() + 0.95) - q[1]; if (up > 0) { q[1] += up; q[8] += up * 0.6; q[15] += up * 0.6; } }          // (v321: we fall from where we stood)
       o.on = true; o.gone = false; o.own = own | 0; o.mine = !src; o.held = null; o.born = clk(); o.age = 0; o.still = 0; o.rest = false; o.smear = 0; o.trail = 0; o.sx = undefined;
       av.cf = src ? avatarFur(src) : Survivors.fur(); av.dc = ''; av.color = av.cf; av.gearM = src ? src.gearM | 0 : Gear.mask(); av.k = 1; av.mon = false;
       av.lieP = undefined; av.eFrom = undefined; av.ry = undefined; av.ghT = undefined; av.ghK = undefined; av.gT = undefined; av.lmT = undefined; av.plW = 0; av.nkP = undefined; av.pt = undefined;
@@ -24977,6 +25077,7 @@ window.PX_EARLY = (function () {
       const lm = av.lm || (av.lm = Limp.make()); lm.w = 1; lm.t = undefined; lm.free = true; lm.hitV = 0; lm.hitP = lm.hitP || new V3(); lm.hitN = lm.hitN || new V3(); o.tw = 0.8; o.hitT = 0; o.mo = 0; o.tug = null; lm.grab = null; lm.touch = false; if (!lm.arms[0].ok || !lm.rok) { lm.arms[0].ok = lm.arms[1].ok = false; }
       const lost = q[29] & 3584; av.gf = lost; av.fxd = lost; av.fxT = -9; av.gt = src && src.gt ? src.gt.slice() : [0, 0, 0]; av.gacc = [0, 0, 0]; av.bt = 0; av.pooled = src ? !!src.pooled : false; o.wet = lost ? 1 : 0;
       av.bru = src ? src.bru || 0 : 0.5; av.bruF = q[29] & (64 | 128 | 512 | 1024 | 2048 | 65536); av.bruT = 0; if (src && src.bruF !== undefined && !(src.bruF & 128)) av.bru = Math.min(1, av.bru + 0.3);
+      o.key = src ? src.nk || '' : Loose.meKey(); o.told = !Loose.on(); o.nid = 0; o.dying = false; o.fx = null; av.nk = '';
       list.push(o); return o;
     }
     function clk() { return performance.now() / 1000; }
@@ -25002,8 +25103,28 @@ window.PX_EARLY = (function () {
     function hold(o, pt, who) { o.held = who; o.rest = false; o.still = 0; const g = o.av.lm; g.grab = { pt: pt, p: new V3(), q: new V3(), k: 0, ok: false, L: 2 * ARM * LONG_ARM * 0.985 }; g.touch = false; }
     function aim(o, x, y, z) { const g = o.av.lm && o.av.lm.grab; if (!g) return; if (!g.ok) { g.ok = true; g.q.set(x, y, z); } g.p.set(x, y, z); }
     function let2(o, vx, vy, vz) {                                                          // let go of: every part of it flies on with the paw
-      if (o.gone) return; o.held = null; o.age = Math.min(o.age, LIFE - 60); o.born = clk(); o.rest = false; o.still = 0; const m = o.av.lm; if (!m) return; m.grab = null;
+      if (o.gone) return; o.held = null; if (o.dying) { drop(o); return; } o.age = Math.min(o.age, LIFE - 60); o.born = clk(); o.rest = false; o.still = 0; const m = o.av.lm; if (!m) return; m.grab = null;
       const v = Math.hypot(vx, vy, vz), c = v > 13 ? 13 / v : 1, L = [[m.C, m.pC], [m.Hp, m.pHp], [m.Hd, m.pHd], [m.Sd, m.pSd]]; L.forEach(function (q) { q[1].set(q[0].x - vx * c * FIX, q[0].y - vy * c * FIX, q[0].z - vz * c * FIX); }); m.arms.forEach(function (r) { r.pe.set(r.e.x - vx * c * FIX, r.e.y - vy * c * FIX, r.e.z - vz * c * FIX); r.pw.set(r.w.x - vx * c * FIX, r.w.y - vy * c * FIX, r.w.z - vz * c * FIX); });
+    }
+    /* ---- (v321) the same body on every screen (see Loose): eight points, chest, hips, head, side, and both elbows and wrists ---- */
+    function pts(m) { return [m.C, m.Hp, m.Hd, m.Sd, m.arms[0].e, m.arms[0].w, m.arms[1].e, m.arms[1].w]; }
+    function prv(m) { return [m.pC, m.pHp, m.pHd, m.pSd, m.arms[0].pe, m.arms[0].pw, m.arms[1].pe, m.arms[1].pw]; }
+    function has(m, i) { return i < 4 || m.arms[i > 5 ? 1 : 0].ok; }
+    function loGet(o) { const m = o.av.lm, a = []; pts(m).forEach(function (p, i) { const q = has(m, i) ? p : m.C; a.push(Math.round(q.x * 1000) / 1000, Math.round(q.y * 1000) / 1000, Math.round(q.z * 1000) / 1000); }); a.push(0, 0, 0); return a; }
+    function loPut(o, a, rest, soft) {
+      const m = o.av.lm; if (!m || !m.rok) return; const P = pts(m), Q = prv(m); let far2 = 0; o.fx = o.fx || new Array(24); o.fs = a; o.fr = !!rest; o.ft = 0;
+      for (let i = 0; i < 8; i++) { const p = P[i], ok = has(m, i); for (let k = 0; k < 3; k++) { const c = k === 0 ? 'x' : (k === 1 ? 'y' : 'z'), d = ok ? a[i * 3 + k] - p[c] : 0; o.fx[i * 3 + k] = d; if (Math.abs(d) > far2) far2 = Math.abs(d); } if (a[24] || a[25] || a[26]) Q[i].set(p.x - a[24] * FIX, p.y - a[25] * FIX, p.z - a[26] * FIX); }
+      if (rest && o.rest && far2 < 0.015) { o.fx = null; return; } o.rest = false; o.still = 0; if (!soft) { shift(o, 1); if (rest) settle(o); else o.fx = null; }
+    }
+    function shift(o, e) { const m = o.av.lm, P = pts(m), Q = prv(m); for (let i = 0; i < 8; i++) { const x = o.fx[i * 3] * e, y = o.fx[i * 3 + 1] * e, z = o.fx[i * 3 + 2] * e; P[i].x += x; P[i].y += y; P[i].z += z; Q[i].x += x; Q[i].y += y; Q[i].z += z; o.fx[i * 3] -= x; o.fx[i * 3 + 1] -= y; o.fx[i * 3 + 2] -= z; } }
+    function settle(o) { const m = o.av.lm, P = pts(m), Q = prv(m), a = o.fs; for (let i = 0; i < 8; i++) if (has(m, i)) { P[i].set(a[i * 3], a[i * 3 + 1], a[i * 3 + 2]); Q[i].copy(P[i]); } o.fx = null; o.s[0] = m.Hd.x; o.s[1] = m.Hd.y + 0.04; o.s[2] = m.Hd.z; MP.Avatars.poseBot(o.av, o.s, clk()); o.av.tag.visible = false; m.w = 1; o.rest = true; }
+    function loEase(o, dt) { if (o.age > LIFE - 2) o.age = LIFE - 2; if (!o.fx) return; if (o.held) { o.fx = null; return; } shift(o, 1 - Math.exp(-11 * dt)); o.ft += dt; if (o.ft > 0.5) { if (o.fr) settle(o); else o.fx = null; } }
+    // somebody who died before we came: his body is made from how he looks now
+    function loMake(r) {
+      const k = r.src.slice(2), id = +k.slice(1), n = k.charAt(0) === 'b' ? Bots.list[id] : null, src = n ? n.av : MP.Avatars.avatarOf(id), last = n ? null : MP.Avatars.lastPose(id); if (!src) return null;
+      const q = new Array(33).fill(0), a = r.s; q[0] = a[6]; q[1] = a[7]; q[2] = a[8]; q[6] = q[13] = q[20] = 1; q[7] = a[15]; q[8] = a[16]; q[9] = a[17]; q[14] = a[21]; q[15] = a[22]; q[16] = a[23]; q[29] = 128 | (last && !(last[29] & 32) ? last[29] & LOOKS : 0); q[32] = last && !(last[29] & 32) ? last[32] : 0;
+      const lm0 = src.lm; src.lm = null; let o = null; try { o = die(src, q, n ? 100 + id : id, false); } finally { src.lm = lm0; } if (!o) return null; o.told = true; o.wet = 0; o.age = 6; const m = o.av.lm; near.length = 0; pushSub = near; try { MP.Avatars.poseBot(o.av, o.s, clk()); } finally { pushSub = null; } if (!m.rok) { drop(o); return null; }
+      m.arms.forEach(function (r2) { if (!r2.ok) { r2.ok = true; r2.acc = 0; r2.touch = 0; r2.hasS = false; } }); return o;
     }
     function step(o, dt, t) {
       const av = o.av, m = av.lm, s = o.s;
@@ -25015,6 +25136,7 @@ window.PX_EARLY = (function () {
         for (let i = 0; i < solids.length; i++) { const q = solids[i]; if (q.x0 < x1 && q.x1 > x0 && q.y0 < y1 && q.y1 > y0 && q.z0 < z1 && q.z1 > z0) near.push(q); } }
       if (m.rok) { s[0] = m.Hd.x; s[1] = m.Hd.y + 0.04; s[2] = m.Hd.z; }
       m.w = 1; pushSub = near; try { MP.Avatars.poseBot(av, s, t); } finally { pushSub = null; } av.tag.visible = false; m.w = 1;
+      if (!o.told && m.rok) { o.told = true; if (o.key) Loose.born(o, 3, 0, av.cf, 'fox', 'b:' + o.key, Loose.mineOf(o.key)); }          // (v321: it gets its name, the same on every screen)
       // it has come to rest: nothing more to work out
       const v = Math.max(m.C.distanceToSquared(m.pC), m.Hp.distanceToSquared(m.pHp), m.arms[0].w.distanceToSquared(m.arms[0].pw), m.arms[1].w.distanceToSquared(m.arms[1].pw)) / (FIX * FIX);
       if (!o.held && m.touch && v < 0.012) { o.still += dt; if (o.still > 0.7) o.rest = true; } else o.still = 0;
@@ -25049,34 +25171,36 @@ window.PX_EARLY = (function () {
       root: function (o, pt) { return pt === 0 ? o.av.lm.C : o.av.sh[pt - 3]; },
       tug: function (o, pt, x, y, z) { if (pt < 0) { MP.Avatars.setPull(o.av, 0); o.av.lm.tug = null; return; } MP.Avatars.setPull(o.av, pt === 0 ? 3 : pt - 2, x, y, z); o.av.lm.tug = pt > 2 ? pt - 3 : null; o.rest = false; o.still = 0; },
       // it comes off (kind 1 the left arm, 2 the right, 3 the head): blood, a stump, and the piece (returned); null when it is gone already
-      tear: function (o, kind) {
+      tear: function (o, kind, mine) {                                          // (mine: we tore it off; false: we heard that somebody did)
         const bit = 256 << kind; if (!o || o.gone || (o.s[29] & bit)) return null; o.s[29] |= bit; o.wet = 1; o.rest = false; o.still = 0; MP.Avatars.setPull(o.av, 0); o.av.lm.tug = null; o.av.pooled = true;
-        Gore.tearFx(o.av, kind); return Gore.parts[Gore.parts.length - 1] || null;
+        Gore.tearFx(o.av, kind, undefined, mine !== false && !!o.nid); return Gore.parts[Gore.parts.length - 1] || null;
       },
       // another player holds a limb of this kind near (x, y, z) that nobody had lost: it was torn off a body. Returns its colour, or null
       shed: function (kind, x, y, z) {
         let best = null, bd = 1.5; for (let i = 0; i < list.length; i++) { const o = list[i], m = o.av.lm; if (!m || !m.rok || (o.s[29] & (256 << kind))) continue; const d = Math.hypot(m.C.x - x, m.C.y - y, m.C.z - z) - (o.held ? 0.5 : 0); if (d < bd) { bd = d; best = o; } }
-        if (!best) return null; const p = this.tear(best, kind); if (!p) return null; const css = p.css; Gore.removePart(p); return css;
+        if (!best) return null; const p = this.tear(best, kind, false); if (!p) return null; const css = p.css; Gore.removePart(p); return css;
       },
       // the mace comes down on a body: it goes to pieces. (x, y, z): the head of the mace; r: how near; d: the way it swings
       smash: function (x, y, z, r, d) {
         for (let i = 0; i < list.length; i++) {
           const o = list[i], m = o.av.lm; if (!m || !m.rok || (o.mine && Rag.state === 2) || Math.min(Math.hypot(m.C.x - x, m.C.y - y, m.C.z - z), Math.hypot(m.Hp.x - x, m.Hp.y - y, m.Hp.z - z), Math.hypot(m.Hd.x - x, m.Hd.y - y, m.Hd.z - z)) > r) continue;
-          const sp = o.av.cham ? 'cham' : (o.av.cat ? 'cat' : (o.av.bear ? 'bear' : 'fox')); a.copy(m.C).lerp(m.Hp, 0.4); a.y += 0.12; const col = avatarFur(o.av); drop(o); Gore.gib(a, d, col, sp); return true;
+          const sp = o.av.cham ? 'cham' : (o.av.cat ? 'cat' : (o.av.bear ? 'bear' : 'fox')); a.copy(m.C).lerp(m.Hp, 0.4); a.y += 0.12; const col = avatarFur(o.av), nid = o.nid; drop(o); Gore.gib(a, d, col, sp, nid ? 'g:d' + nid : '', !!nid); return true;
         }
         return false;
       },
+      loGet: loGet, loPut: loPut, loEase: loEase, loMake: loMake, loDrop: drop,
+      loSmash: function (o) { const m = o.av.lm, sp = o.av.cham ? 'cham' : (o.av.cat ? 'cat' : (o.av.bear ? 'bear' : 'fox')), col = avatarFur(o.av), c = camera.matrixWorld.elements; a.copy(m.C).lerp(m.Hp, 0.4); a.y += 0.12; const d = Math.hypot(a.x - c[12], a.y - c[13], a.z - c[14]); drop(o); Gore.gib(a, { x: 0, y: 1, z: 0 }, col, sp, '', false, true); if (d < 18) { Ambience.thud(Math.pow(1 - d / 18, 2)); Ambience.crack(0.6 * Math.pow(1 - d / 18, 2)); } },       // (v321: another player's mace came down on it)
       // at load: one body is ready, so the first death does not stop the game to make it
       warm: function () { while (pool.length < 2) mk(); return pool[0].av; },
       isMine: function (o) { return !!o && o.mine; },
-      clear: function () { while (list.length) drop(list[0]); },
+      clear: function () { try { Loose.forget(3); } catch (e) { /* (not made yet) */ } while (list.length) drop(list[0]); },
       update: function (dt, t) {
         const w = Surf.where(); if (w !== was) { was = w; const c = camera.matrixWorld.elements; for (let i = list.length - 1; i >= 0; i--) { const m = list[i].av.lm; if (!m || !m.rok || Math.hypot(m.C.x - c[12], m.C.z - c[14]) > 40) drop(list[i]); } }
         if (Rag.state === 2 && !Mon.mon) {
           if (!meDead && !Rag.crushed && !Rag.eaten && !Rag.erased && !Hold.stk) { meDead = true; try { const q = MP.sample(); die(null, q, (MP.net && MP.net.id) | 0, !!Rag.snapped); } catch (e) { console.error('body', e); } }
         } else meDead = false;
         for (let i = list.length - 1; i >= 0; i--) step(list[i], dt, t);
-        if (list.length) MP.Avatars.maces(function (av, x, y, z, vx, vy, vz, sp, r) { if (sp > 3.2 && sp < 25 && Bodies.smash(x, y, z, r, { x: vx / sp, y: vy / sp * 0.4, z: vz / sp })) { const c = camera.matrixWorld.elements, d = Math.hypot(x - c[12], y - c[13], z - c[14]); if (d < 18) { Ambience.thud(Math.pow(1 - d / 18, 2)); Ambience.crack(0.6 * Math.pow(1 - d / 18, 2)); } } }, t);       // (v320: another player's Crusher)
+        if (list.length && !Loose.on()) MP.Avatars.maces(function (av, x, y, z, vx, vy, vz, sp, r) { if (sp > 3.2 && sp < 25 && Bodies.smash(x, y, z, r, { x: vx / sp, y: vy / sp * 0.4, z: vz / sp })) { const c = camera.matrixWorld.elements, d = Math.hypot(x - c[12], y - c[13], z - c[14]); if (d < 18) { Ambience.thud(Math.pow(1 - d / 18, 2)); Ambience.crack(0.6 * Math.pow(1 - d / 18, 2)); } } }, t);       // (v320: another player's Crusher)
       }
     };
   })();
@@ -25097,7 +25221,7 @@ window.PX_EARLY = (function () {
       if (f.part) { const p = f.part; Gore.holdPart(p); c.part = p; c.flip = p.kind !== 3 && f.u > 0.5; c.p0.copy(p.g.position); }
       else if (f.gib) { const g = f.gib; Gore.holdGib(g); c.gib = g; c.p0.copy(g.g.position); c.q = h ? h.mesh.quaternion.clone().invert().multiply(g.g.quaternion) : new THREE.Quaternion(); }
       else { Bodies.hold(f.body, f.pt, 'me' + slot); c.body = f.body; c.pt = f.pt; }
-      held[slot] = c;
+      held[slot] = c; Loose.grab(c.part || c.gib || c.body, slot);
       if (h) Elevator.buzz(h);
       return true;
     }
@@ -25105,6 +25229,7 @@ window.PX_EARLY = (function () {
       const c = held[slot]; if (!c) return;
       held[slot] = null;
       if (c.body) Bodies.letGo(c.body, vx, vy, vz); else if (c.gib) Gore.freeGib(c.gib, vx, vy, vz); else if (!c.part.gone) Gore.freePart(c.part, vx, vy, vz);
+      Loose.free(c.part || c.gib || c.body, vx, vy, vz);
     }
     // (v320) SOFT: what can be squeezed until it bursts (gut, organ, hunk, eye, bit); told to the others for half a second as the same piece + 64
     const SOFT = [7, 8, 9, 10, 11], trg = [false, false], popped = [null, null]; let tug = null, tugBuzz = 0;
@@ -25137,6 +25262,8 @@ window.PX_EARLY = (function () {
       any: function () { return !!(held[0] || held[1]); },
       kind: function (slot) { const c = held[slot]; return c ? (c.part ? c.part.kind : (c.body ? 4 : 7)) : 0; },
       part: function (slot) { return held[slot] ? held[slot].part || null : null; }, body: function (slot) { return held[slot] ? held[slot].body || null : null; }, gib: function (slot) { return held[slot] ? held[slot].gib || null : null; },
+      pick: pick, slotOf: function (o) { for (let s = 0; s < 2; s++) { const c = held[s]; if (c && (c.part === o || c.gib === o || c.body === o)) return s; } return -1; },
+      lose: function (s) { const c = held[s]; if (!c) return; held[s] = null; if (c.body) Bodies.letGo(c.body, 0, 0, 0); else if (c.gib) Gore.freeGib(c.gib, 0, 0, 0); else if (!c.part.gone) Gore.freePart(c.part, 0, 0, 0); },          // (v321: somebody else had it first)
       tugging: function () { return tug ? { k: tug.k, slot: tug.s } : null; }, burst: burst,
       pickNear: function (slot, d) { const at = pawAt(slot, pw); return at ? pick(slot, nearest(at.x, at.y, at.z, d || 0.3)) : false; },
       // what the pose says we carry: 3 bits per paw (the piece, and 4 when it hangs by its paw end), the left paw in the low bits
@@ -25214,6 +25341,114 @@ window.PX_EARLY = (function () {
       reset: function () { for (let s = 0; s < 2; s++) { const c = held[s]; if (c && (c.body || c.gib)) letGo(s, 0, 0, 0); } held[0] = held[1] = null; gripT[0] = gripT[1] = 0; block[0] = block[1] = false; }
     };
     return api;
+  })();
+
+  /* =====================================================================
+     LOOSE THINGS (v321): organs, torn-off arms and heads, and bodies are the same on every screen
+     In a room every loose thing has a name (a number that starts with the player who made it), and one player at a time speaks for it: whoever it came off (or the player who runs the NPCs), then whoever touched it last.
+     He tells the server where it is while it moves (six times a second) and once more when it lies still; the server keeps the list, passes it on, decides who has a thing when two paws want it, and gives the whole list to
+     whoever comes later. Every screen still makes the pieces itself the moment it sees somebody come apart, so nothing waits for the network: they get their names, and their places, when the news arrives.
+     Types: 1 a piece (gib), 2 an arm or a head (part), 3 a body. src: where it came from: 'g:' / 't:' / 'b:' + 'p' a player, 'b' an NPC, 'd' a body + the number (+ ':' + the limb).
+     ===================================================================== */
+  const Loose = (function () {
+    const recs = new Map(), fresh = new Map(), un = [], ops = []; let seq = Math.floor(Math.random() * 1000), scanT = 0, mineId = 0;
+    function on() { try { return MP.inRoom() && !!MP.net.id; } catch (e) { return false; } }
+    function me() { return MP.net.id | 0; }
+    function sec() { return performance.now() / 1000; }
+    function camD(x, y, z) { const c = camera.matrixWorld.elements; return Math.hypot(x - c[12], y - c[13], z - c[14]); }
+    function heldO(ty, o) { return !!o.held; }
+    function get(ty, o) { return ty === 3 ? Bodies.loGet(o) : Gore.loGet(ty, o); }
+    function restO(ty, o) { return ty === 2 ? o.rest >= (o.kind === 3 ? 1 : 2) : !!o.rest; }
+    function put(r, soft) { const o = r.o; if (!o || o.gone || heldO(r.ty, o)) { r.dirty = true; return; } r.dirty = false; if (r.ty === 3) Bodies.loPut(o, r.s, r.rest, soft); else Gore.loPut(r.ty, o, r.s, r.rest, soft); }
+    function make(r) {
+      if (r.o || r.dead || camD(r.s[0], r.s[1], r.s[2]) > 45) return; let o = null;
+      try { o = r.ty === 3 ? Bodies.loMake(r) : Gore.loMake(r.ty, r.k, r.css, r.sp, r.s); } catch (e) { console.error('PROTEX: loose', e); }
+      if (o) { bind(r, o); put(r, false); } else r.dead = true;
+    }
+    function bind(r, o) { r.o = o; o.nid = r.id; if (r.ty === 3) o.av.nk = 'd' + r.id; }
+    function unbind(r) { if (r.o) { r.o.nid = 0; r.o = null; } }
+    // a piece has just been made on this screen. mine: this screen speaks for it (it gets its name here); otherwise it waits for the news
+    function born(o, ty, k, css, sp, src, mine) {
+      if (!on() || !src) return; o.nid = 0;
+      if (mine) {
+        const id = me() * 100000 + (seq = (seq + 1) % 100000), r = { id: id, ty: ty, k: k | 0, css: css || '#d9672a', sp: sp || 'fox', src: src, s: get(ty, o), rest: 0, h: 0, au: me(), su: 0.16, o: null, t: sec() };
+        recs.set(id, r); bind(r, o); ops.push(['n', id, ty, r.k, r.css, r.sp, src, r.s]); return;
+      }
+      let hit = null; recs.forEach(function (r) { if (!r.o && !r.dead && r.ty === ty && r.k === (k | 0) && r.src === src && sec() - r.t < 8) hit = r; });
+      if (hit) { bind(hit, o); put(hit, true); } else un.push({ o: o, ty: ty, k: k | 0, src: src, t: sec() });
+    }
+    // the news about this came before we saw it happen: the pieces are here already
+    function have(src) { return on() && !!src && sec() - (fresh.get(src) || -99) < 5; }
+    // what a piece's owner is called: 'p7', 'b3', 'd700012' (av: a figure; none: ourselves), and whether this screen speaks for him
+    function mineOf(key) { return key.charAt(0) === 'b' ? Bots.role() === 1 : key === 'p' + me(); }
+    /* ---- our own paws ---- */
+    function grab(o, slot) { const r = o && o.nid ? recs.get(o.nid) : null; if (!r) return; r.h = me() * 2 + slot; r.au = me(); r.rest = 0; r.dirty = false; o.fx = null; ops.push(['g', r.id, slot]); }
+    function free(o, vx, vy, vz) { const r = o && o.nid ? recs.get(o.nid) : null; if (!r || o.gone) return; r.h = 0; r.au = me(); r.rest = 0; r.su = 0.1; r.s = get(r.ty, o); if (r.ty === 3) { r.s[24] = rd(vx); r.s[25] = rd(vy); r.s[26] = rd(vz); } ops.push(['d', r.id, r.s]); }
+    function rd(v) { return Math.round((+v || 0) * 100) / 100; }
+    /* ---- another player's paw: the very thing he holds (made here if it is not here yet) ---- */
+    function held(av, slot, ty) { if (!on() || !av.nk || av.nk.charAt(0) !== 'p') return null; const h = (+av.nk.slice(1)) * 2 + slot; let f = null; recs.forEach(function (r) { if (r.h === h && r.ty === ty) f = r; }); if (!f) return null; if (!f.o || f.o.gone) { f.o = null; f.dead = false; make(f); } return f.o && !heldO(ty, f.o) ? f.o : null; }
+    function idOf(o) { return o ? o.nid || 0 : 0; }
+    function away(id) { const r = recs.get(id); if (r) { unbind(r); r.carried = true; } }                     // (an arm in somebody else's paw is drawn by his figure: ours is put away until he lets go)
+    function back(id, o) { const r = recs.get(id); if (r) { r.carried = false; bind(r, o); if (r.dirty || !r.h) put(r, true); } }
+    /* ---- the news ---- */
+    function kill(r, quick) {
+      const o = r.o; recs.delete(r.id); if (!o || o.gone) return; o.nid = 0;
+      if (r.ty === 3) { if (o.held) o.dying = true; else Bodies.loDrop(o); } else Gore.loKill(r.ty, o, quick);
+    }
+    function news(from, L) {
+      const seen = new Set(), t = sec();
+      for (let i = 0; i < L.length; i++) {
+        const q = L[i], id = q[1];
+        if (q[0] === 'n') {
+          if (recs.has(id)) continue; const src = q[6], r = { id: id, ty: q[2], k: q[3], css: q[4], sp: q[5], src: src, s: q[7], rest: 0, h: 0, au: from, su: 0, o: null, t: t }, p = src.split(':');
+          if (p[1].charAt(0) === 'd' && !seen.has(src)) {                                                 // it came off a body: the same happens to ours
+            const b = recs.get(+p[1].slice(1)), B = b && b.o; if (B && !B.gone) { if (p[0] === 't') { try { Bodies.tear(B, +p[2], false); } catch (e) { console.error('PROTEX: loose', e); } } else { unbind(b); Bodies.loSmash(B, r, q[7]); recs.delete(b.id); } }
+          }
+          seen.add(src); recs.set(id, r); let u = -1; for (let k = 0; k < un.length; k++) if (un[k].src === src && un[k].ty === r.ty && un[k].k === r.k && !un[k].o.gone) { u = k; break; }
+          if (u >= 0) { const o = un[u].o; un.splice(u, 1); bind(r, o); if (heldO(r.ty, o)) { const s = Carry.slotOf(o); if (s >= 0) grab(o, s); } else put(r, true); } else if (r.ty !== 3) make(r);          // (a body is made by the figure that dies, or a moment later: see scan)
+          continue;
+        }
+        const r = recs.get(id); if (!r) continue; r.t = t;
+        if (q[0] === 'g') { r.h = from * 2 + q[2]; r.au = from; r.rest = 0; if (r.o) { const s = Carry.slotOf(r.o); if (s >= 0) Carry.lose(s); r.o.fx = null; } }
+        else if (q[0] === 'd') { r.h = 0; r.au = q[2]; r.s = q[3]; r.rest = 0; r.su = 0; put(r, true); }
+        else if (q[0] === 'u') { if (r.au === me()) continue; r.rest = q[2]; r.s = q[3]; put(r, true); }
+        else if (q[0] === 'a') { r.au = q[2]; r.h = 0; }
+        else if (q[0] === 'x') kill(r, q[2]);
+      }
+      seen.forEach(function (src) { fresh.set(src, t); for (let k = un.length - 1; k >= 0; k--) if (un[k].src === src && un[k].ty === 1) { const o = un[k].o; un.splice(k, 1); if (!o.gone && Carry.slotOf(o) < 0) Gore.loKill(1, o, true); } });        // (more pieces here than there really are: away with them)
+    }
+    function all(L) {                                                                                     // everything there is, when we come into the room (or come back)
+      const keep = new Set(); L.forEach(function (q) { keep.add(q[0]); const r = recs.get(q[0]); if (r) { r.s = q[6]; r.rest = q[7]; r.h = q[8]; r.au = q[9]; if (r.au !== me()) put(r, true); return; } recs.set(q[0], { id: q[0], ty: q[1], k: q[2], css: q[3], sp: q[4], src: q[5], s: q[6], rest: q[7], h: q[8], au: q[9], su: 0, o: null, t: sec() - 9 }); });
+      recs.forEach(function (r, id) { if (!keep.has(id) && r.au !== me()) kill(r, true); });
+    }
+    function flush() {
+      if (!ops.length) return; let a = [], n = 0;
+      while (ops.length) { const q = ops.shift(), l = JSON.stringify(q).length + 1; if (n + l > 6500 || a.length >= 70) { MP.send({ t: 'lo', o: a }); a = []; n = 0; } a.push(q); n += l; }
+      if (a.length) MP.send({ t: 'lo', o: a });
+    }
+    function forget(ty) { recs.forEach(function (r) { if (r.o && (ty === 3 ? r.ty === 3 : r.ty < 3)) { unbind(r); r.dead = true; } }); }           // (this screen wipes itself clean: the others keep theirs)
+    function reset() { recs.forEach(unbind); recs.clear(); fresh.clear(); un.length = 0; ops.length = 0; }
+    return {
+      on: on, born: born, have: have, mineOf: mineOf, meKey: function () { return 'p' + me(); }, grab: grab, free: free, held: held, idOf: idOf, away: away, back: back, forget: forget, recs: recs, waiting: un, reset: reset,
+      onNet: function (m) { if (!on()) return; if (m.all) all(m.all); else if (Array.isArray(m.o)) news(m.f | 0, m.o); },
+      update: function (dt) {
+        if (!on()) { if (recs.size || un.length) reset(); return; } const id0 = me(), t = sec(); if (mineId && mineId !== id0) reset(); mineId = id0;
+        recs.forEach(function (r, id) {
+          const o = r.o; if (!o) return;
+          if (r.au === id0) {
+            if (o.gone) { const c = camD(r.s[0], r.s[1], r.s[2]); unbind(r); r.dead = true; if (c < 45 || r.h) { ops.push(['x', id, r.h ? 1 : 0]); recs.delete(id); } return; }       // (used up, burst, healed on, or its time was over; when we only went far away the others keep it)
+            if (heldO(r.ty, o)) return; const q = restO(r.ty, o) ? 1 : 0; if (q && r.rest) return;
+            r.su -= dt; if (q || r.su <= 0) { r.su = 0.16; r.s = get(r.ty, o); r.rest = q; ops.push(['u', id, q, r.s]); } return;
+          }
+          if (o.gone) { const c = camD(r.s[0], r.s[1], r.s[2]); unbind(r); if (c < 40) r.dead = true; return; }
+          if (r.dirty && !heldO(r.ty, o)) put(r, true);
+          if (r.ty === 3) Bodies.loEase(o, dt); else Gore.loEase(r.ty, o, dt);                            // (and it stays as long as the one who speaks for it has it)
+        });
+        for (let i = un.length - 1; i >= 0; i--) if (un[i].o.gone || t - un[i].t > 6) un.splice(i, 1);
+        scanT -= dt; if (scanT <= 0) { scanT = 0.5; recs.forEach(function (r) { if (r.carried && !r.h && t - r.t > 1.5) r.carried = false; if (!r.o && !r.dead && !r.carried && !r.h && (r.rest || r.ty !== 3) && t - r.t > 0.4) make(r); }); fresh.forEach(function (v, k) { if (t - v > 20) fresh.delete(k); }); }
+        flush();
+      }
+    };
   })();
 
   /* =====================================================================
@@ -26364,7 +26599,7 @@ function makeVote(env) {
       tv.on = on; tv.label = label;
     }
     function mapSpot(near) {
-      const q = near ? Bots.spot(2, 7) : Bots.spot(26, 44);
+      const q = near ? Bots.spot(2, 7) : Bots.far();                          // (v321: the monster starts at the other end of the map)
       toSpot(q[0], q[1]);
     }
 
@@ -26640,7 +26875,7 @@ function makeVote(env) {
       npcSent = false;
       enterMap(m.map);
       Bots.setRound(m.map, (m.mode === 'kill' || m.mode === 'ai') ? 'npc' : 'off');          // (AI MONSTER: the AI foxes are on this screen only: the monster kills them here)
-      if (m.mode === 'kill' && online()) Bots.setOwner(m.own | 0);
+      if ((m.mode === 'kill' || m.mode === 'ai') && online()) Bots.setOwner(m.own | 0);          // (v321: in AI MONSTER too: one player's game runs the foxes and the monster, everybody sees the same)
       Punch.reset(); Escape.reset();
       setForm(mine);
       mapSpot(!(m.mode === 'mon' && m.mon === me()));
@@ -31451,7 +31686,7 @@ function makeVote(env) {
     ['medkit', function () { MedkitBling.update(fDt); }], ['heal', function () { Heal.update(fDt); }]
   ];
   const MENU_STEPS = [['staff room', function () { StaffRoom.update(fDt, fT, false); }]];
-  const LAST_STEPS = [['online', function () { MP.update(fT, fDt, fPlay); }], ['the ball on the mace', function () { CrushLook.swing(fDt); }], ['staff paws', function () { StaffRoom.after(fDt); }], ['the misplaced', function () { Mimic.update(fT, fDt); }], ['the hollow maw', function () { MawArt.update(fDt); }], ['pets', function () { Pets.update(fT, fDt, fPlay); }]];
+  const LAST_STEPS = [['online', function () { MP.update(fT, fDt, fPlay); }], ['loose things', function () { Loose.update(Math.min(0.1, fDt)); }], ['the ball on the mace', function () { CrushLook.swing(fDt); }], ['staff paws', function () { StaffRoom.after(fDt); }], ['the misplaced', function () { Mimic.update(fT, fDt); }], ['the hollow maw', function () { MawArt.update(fDt); }], ['pets', function () { Pets.update(fT, fDt, fPlay); }]];
   /* ---- (v313) the picture's size follows the headset: when the frames come too slowly for a second, the picture is made 10% smaller (the headset stretches it), down to 70%; when that does not help, it is not the picture's fault and it goes back;
      and when there is time to spare it grows again, step by step. ---- */
   const Fit = (function () {
