@@ -1895,3 +1895,7 @@ A sharper floor (slabs with bevels and anchor bolts, cracks, stains, drag marks,
 - Blood on his mouth, horns, chest, coat and tail.
 - Detailed wicker basket (woven, braided rim) with bones, a horned skull, candy canes, a doll, a gingerbread man and a present.
 - The neck reaches up into the head.
+
+## v289 — Krampus piercings and hat
+- The nose and ear rings now go through his nose and ears.
+- Hat: shaggy trim and bobble, stitched seams, patches, holly, a jingle bell and blood.

@@ -7671,7 +7671,8 @@ window.PX_EARLY = (function () {
       }));
       ell2(H, 0x05060f, 0, -0.022, -0.111, 0.017, 0.0115, 0.011);                  // the nose
       [-1, 1].forEach(function (s) { ell2(H, 0x000000, s * 0.0085, -0.025, -0.12, 0.0045, 0.0034, 0.003, s * 0.5); });
-      const nr = new THREE.TorusGeometry(0.0135, 0.0028, 6, 18); nr.translate(0, -0.045, -0.121); H.push(paintG(nr, 0xe0ac30));
+      const nr = new THREE.TorusGeometry(0.0138, 0.0028, 8, 24); nr.translate(0, -0.0425, -0.119); H.push(paintG(nr, 0xe0ac30));   // (its top runs through the nose)
+      [-1, 1].forEach(function (s) { ell2(H, 0x6a0208, s * 0.0062, -0.0303, -0.119, 0.0038, 0.0038, 0.0042); });
       // the mouth, the hanging lower jaw, teeth and tongue
       ell2(H, 0x4a060e, 0, -0.07, -0.038, 0.023, 0.012, 0.038);
       const ang = 0.5, JM = new THREE.Matrix4().makeRotationX(-ang).setPosition(0, -0.068, -0.012);
@@ -7717,7 +7718,11 @@ window.PX_EARLY = (function () {
         // long pointed ears with a gold ring
         const ear = new THREE.ConeGeometry(0.022, 0.095, 10); put(H, paint(ear, -0.05, 0.05, ramp(0x090f30, 0x17214c)), s * 0.101, -0.002, 0.028, s, -0.22, 0.12, 1, 1, 0.34);
         const ei = new THREE.ConeGeometry(0.012, 0.068, 8); put(H, paintG(ei, 0x641020), s * 0.099, -0.002, 0.02, s, -0.22, 0.12, 1, 1, 0.3);
-        const er = new THREE.TorusGeometry(0.012, 0.0024, 5, 14); er.translate(s * 0.108, -0.022, 0.022); H.push(paintG(er, 0xe0ac30));
+        [[0.006, 0.0118, 0.0026, 0xe0ac30], [-0.016, 0.0088, 0.0022, 0x9aa2b0]].forEach(function (q) {
+          const x = s * (0.101 + q[0] * 0.968), cy = -0.002 - q[0] * 0.213, z = 0.028 + q[0] * 0.116, half = 0.022 * (0.0475 - q[0]) / 0.095, top = cy - half * 0.45;
+          const er = new THREE.TorusGeometry(q[1], q[2], 8, 22); er.rotateY(Math.PI / 2 - s * 0.62); er.translate(x, top - q[1], z); H.push(paintG(er, q[3]));
+          [-1, 1].forEach(function (k) { ell2(H, 0x7a0309, x + s * k * 0.0022, top - 0.0004, z - k * 0.0036, 0.0036, 0.0036, 0.0022); });   // the sore holes, front and back
+        });
         const wart = new THREE.ConeGeometry(0.0065, 0.03, 6); put(H, paint(wart, -0.015, 0.015, ramp(0x6e5a40, 0xf0e2bc)), s * 0.063, -0.01, -0.014, s, -0.25, -0.45);
       });
       // fur: over the skull, cheek ruffs, the long mane, the beard on the jaw
@@ -7942,8 +7947,8 @@ window.PX_EARLY = (function () {
               const white = hit.object.material.color && hit.object.material.color.g > 0.5, N = 11;
               for (let k = 0; k < N; k++) {
                 const an = k / N * Math.PI * 2, da = Math.PI / N * 1.25, lift = 0.007 + r() * 0.012;
-                tri(at(an - da, rad + 0.009 + r() * 0.004, 0), at(an + da, rad + 0.009 + r() * 0.004, 0), at(an + (r() - 0.5) * 0.2, rad + 0.001 + r() * 0.003, lift), white ? (k % 3 === 0 ? 0xf6f2ea : k % 3 === 1 ? 0xc9c2b4 : 0x8c0a12) : (k % 2 ? 0xc81622 : 0x74070f));
-                tri(at(an - da, rad + 0.0015, 0.0005), at(an + da, rad + 0.0015, 0.0005), at(an, rad + 0.0085, 0.0015), 0x1c0204);    // the dark edge of the hole
+                tri(at(an - da, rad + 0.005 + r() * 0.003, 0), at(an + da, rad + 0.005 + r() * 0.003, 0), at(an + (r() - 0.5) * 0.2, rad + 0.001 + r() * 0.002, lift * 0.75), white ? (k % 3 === 0 ? 0xf6f2ea : k % 3 === 1 ? 0xc9c2b4 : 0x8c0a12) : (k % 2 ? 0xc81622 : 0x74070f));
+                tri(at(an - da, rad + 0.0012, 0.0005), at(an + da, rad + 0.0012, 0.0005), at(an, rad + 0.005, 0.0015), 0x1c0204);    // the dark edge of the hole
               }
               for (let k = 0; k < 4; k++) {                                         // broken threads of the seam
                 const an = k * 1.6 + r(), p0 = at(an, rad + 0.009, 0.003), p1 = at(an + 0.12, rad + 0.026 + r() * 0.008, 0.006), e = w.clone().multiplyScalar(0.0014);
@@ -7956,6 +7961,72 @@ window.PX_EARLY = (function () {
       tmp.remove(hat);
       return L.length ? merge(L) : null;
     }
+    // the hat's own details: shaggy fur on the brim and bobble, a stitched seam, two sewn patches, holly, a jingle bell, blood
+    function hatDetail(hat) {
+      const tmp = new THREE.Group(); tmp.add(hat); tmp.updateMatrixWorld(true);
+      const cone = hat.children[0], trim = hat.children[2], pom = hat.children[3], ray = new THREE.Raycaster(), L = [], W = [], r = rng(91), V = THREE.Vector3;
+      const col = function (h) { return new THREE.Color(h); };
+      const piece = function (list, g, h) { if (!g.attributes.normal) g.computeVertexNormals(); list.push(paint(g, 0, 1, flat(h))); };
+      const ball = function (list, p, rad, h) { const g = new THREE.SphereGeometry(rad, 10, 8); g.translate(p.x, p.y, p.z); piece(list, g, h); };
+      const bar = function (p, q, rad, h) { const d = q.clone().sub(p), len = d.length(), g = new THREE.CylinderGeometry(rad, rad, len, 5); g.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new V(0, 1, 0), d.normalize()))); g.translate((p.x + q.x) / 2, (p.y + q.y) / 2, (p.z + q.z) / 2); piece(L, g, h); };
+      // shaggy tufts over the brim and the bobble (a few soaked red)
+      const P = trim.geometry.attributes.position, N = trim.geometry.attributes.normal, nm = new THREE.Matrix3().getNormalMatrix(trim.matrixWorld);
+      for (let n = 0; n < 230; n++) {
+        const i = Math.floor(r() * P.count), p = new V().fromBufferAttribute(P, i).applyMatrix4(trim.matrixWorld), d = new V().fromBufferAttribute(N, i).applyMatrix3(nm).normalize();
+        const bloody = p.x > 0.022 && p.z < 0.02 && r() < 0.75;
+        tuft(W, p.x - d.x * 0.002, p.y - d.y * 0.002, p.z - d.z * 0.002, d.x + (r() - 0.5) * 0.7, d.y - 0.25 + (r() - 0.5) * 0.7, d.z + (r() - 0.5) * 0.7, 0.007 + r() * 0.006, 0.0034, flat(bloody ? (r() < 0.5 ? 0x9a040c : 0x5c0006) : (r() < 0.5 ? 0xfffdf6 : 0xd8d2c4)));
+      }
+      pom.geometry.computeBoundingSphere();
+      const pc = pom.getWorldPosition(new V()), pr = pom.geometry.boundingSphere.radius * pom.getWorldScale(new V()).x;
+      for (let n = 0; n < 110; n++) { const y = 1 - 2 * (n + 0.5) / 110, a = n * 2.39996, k = Math.sqrt(1 - y * y), d = new V(Math.cos(a) * k, y, Math.sin(a) * k); tuft(W, pc.x + d.x * pr * 0.8, pc.y + d.y * pr * 0.8, pc.z + d.z * pr * 0.8, d.x, d.y - 0.15, d.z, pr * 0.55 + r() * pr * 0.25, pr * 0.22, flat(r() < 0.6 ? 0xfffdf6 : 0xd5cfc0)); }
+      // a gold jingle bell hanging under the bobble
+      const bp = pc.clone().add(new V(0, -pr - 0.017, 0));
+      bar(pc.clone().add(new V(0, -pr * 0.7, 0)), bp, 0.0014, 0x8a6412); ball(L, bp, 0.0105, 0xe8b830); bar(bp.clone().add(new V(-0.008, -0.0075, -0.006)), bp.clone().add(new V(0.008, -0.0075, 0.006)), 0.0015, 0x1a1004);
+      const ring = new THREE.TorusGeometry(0.0107, 0.0014, 5, 18); ring.rotateX(Math.PI / 2); ring.translate(bp.x, bp.y, bp.z); piece(L, ring, 0x9a7018);
+      // a point on the cloth: the angle round the hat (0: the front) and the height in the hat's own units
+      cone.geometry.computeBoundingBox();
+      const bb = cone.geometry.boundingBox, H = bb.max.y - Math.max(0, bb.min.y), y0 = Math.max(0, bb.min.y);
+      const on = function (a, t, out) {
+        const y = y0 + H * t, from = new V(Math.sin(a), y, -Math.cos(a)).applyMatrix4(hat.matrixWorld), to = new V(0, y, 0).applyMatrix4(hat.matrixWorld), d = to.clone().sub(from);
+        ray.set(from, d.clone().normalize()); ray.far = d.length() * 1.4;
+        const h = ray.intersectObjects([cone, trim], false)[0]; if (!h) return null;
+        return h.point.clone().addScaledVector(d.normalize(), -(out || 0.0012));
+      };
+      // seams stitched up the front and both sides
+      [0.12, 1.9, -1.9].forEach(function (a) {
+        let prev = null;
+        for (let t = 0.22; t <= 0.8; t += 0.045) { const p = on(a + 0.05 * Math.sin(t * 17), t), q = on(a + 0.09, t + 0.008), o = on(a - 0.02, t - 0.004); if (p && prev) bar(prev, p, 0.0008, 0x3a0306); if (q && o) bar(q, o, 0.0008, 0xf0d9a0); prev = p; }
+      });
+      // two sewn patches, cross stitched round
+      [[2.45, 0.36, 0x1f6a3a], [-2.55, 0.5, 0x5a0810]].forEach(function (q) {
+        const c = [[-0.3, -0.11], [0.27, -0.09], [0.3, 0.12], [-0.27, 0.1]].map(function (d) { return on(q[0] + d[0], q[1] + d[1], 0.002); }), mid = on(q[0], q[1], 0.003);
+        if (!mid || c.some(function (p) { return !p; })) return;
+        for (let i = 0; i < 4; i++) {
+          const a = c[i], b = c[(i + 1) % 4], g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([mid.x, mid.y, mid.z, a.x, a.y, a.z, b.x, b.y, b.z], 3)); piece(L, g, q[2]);
+          for (let k = 0; k < 3; k++) { const p = a.clone().lerp(b, (k + 0.5) / 3), e = mid.clone().sub(p).multiplyScalar(0.28), f = b.clone().sub(a).multiplyScalar(0.07), up = mid.clone().sub(on(q[0], q[1], 0.0001) || mid).multiplyScalar(0.6); bar(p.clone().add(e).add(f).add(up), p.clone().sub(e).sub(f).add(up), 0.0008, 0xf0d9a0); }
+        }
+      });
+      // a sprig of holly on the brim: three prickly leaves and berries
+      const hp = on(-0.62, 0.06, 0.006);
+      if (hp) {
+        const n = hp.clone().sub(new V(0, y0, 0).applyMatrix4(hat.matrixWorld)).setY(0).normalize(), side = new V(0, 1, 0).cross(n).normalize(), up = new V(0, 1, 0);
+        [[-1.0, 0.45], [0.15, 1.0], [1.05, 0.25]].forEach(function (l, j) {
+          const d = side.clone().multiplyScalar(l[0]).addScaledVector(up, l[1]).normalize(), w = new V().crossVectors(n, d).normalize(), pts = [], mid = hp.clone().addScaledVector(d, 0.017).addScaledVector(n, 0.004);
+          for (let i = 0; i < 16; i++) { const t = i / 16 * Math.PI * 2, spike = i % 2 ? 0.7 : 1.15; pts.push(hp.clone().addScaledVector(d, 0.017 * (1 - Math.cos(t)) * (i % 2 ? 0.94 : 1.05)).addScaledVector(w, Math.sin(t) * 0.0095 * spike).addScaledVector(n, 0.001 + j * 0.0008)); }
+          for (let i = 0; i < 16; i++) { const a = pts[i], b = pts[(i + 1) % 16], g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([mid.x, mid.y, mid.z, a.x, a.y, a.z, b.x, b.y, b.z], 3)); piece(L, g, i < 8 ? 0x1d7038 : 0x124a24); }
+          bar(hp.clone().addScaledVector(n, 0.002), hp.clone().addScaledVector(d, 0.032).addScaledVector(n, 0.003), 0.0007, 0x7aa860);
+        });
+        [[-0.005, 0.001], [0.0055, 0.002], [0, -0.0065]].forEach(function (q) { ball(L, hp.clone().addScaledVector(side, q[0]).addScaledVector(up, q[1]).addScaledVector(n, 0.0075), 0.0055, 0xd8101c); });
+      }
+      // blood soaked into the cloth: flat ragged stains
+      [[0.55, 0.24, 0.011], [-2.0, 0.34, 0.013], [2.9, 0.62, 0.008]].forEach(function (q) {
+        const mid = on(q[0], q[1], 0.0014); if (!mid) return;
+        const pts = []; for (let i = 0; i < 12; i++) { const t = i / 12 * Math.PI * 2, k = q[2] * (0.55 + r() * 0.75); pts.push(on(q[0] + Math.cos(t) * k * 14, q[1] + Math.sin(t) * k * 6, 0.0012)); }
+        for (let i = 0; i < 12; i++) { const a = pts[i], b = pts[(i + 1) % 12]; if (!a || !b) continue; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([mid.x, mid.y, mid.z, a.x, a.y, a.z, b.x, b.y, b.z], 3)); piece(L, g, 0x66000c); }
+      });
+      tmp.remove(hat);
+      return { cloth: merge(L), fur: merge(W) };
+    }
     function kHead(g) {
       const K = krKit(), N = krSculpt();
       g.scale.setScalar(KHS);
@@ -7963,7 +8034,9 @@ window.PX_EARLY = (function () {
       [-1, 1].forEach(function (s) { const gl = kel(g, N.glow, 0.018, 0.0095, 0.004, s * 0.027, 0.031, -0.043); gl.rotation.z = s * 0.36; });     // the eyes burn
       const hat = Cosmetics.makeSanta(); hat.scale.setScalar(0.86); hat.position.set(0, 0.062, 0.042); hat.rotation.set(0.28, 0, 0);
       if (N.tears === null) N.tears = hatTears(hat, N.horns) || false;
+      if (!N.deco) N.deco = hatDetail(hat);
       g.add(hat); if (N.tears) g.add(new THREE.Mesh(N.tears, N.skin));
+      g.add(new THREE.Mesh(N.deco.cloth, N.skin)); g.add(new THREE.Mesh(N.deco.fur, K.vcw));
     }
     function kBody(g) {
       const K = krKit(), N = krSculpt();
