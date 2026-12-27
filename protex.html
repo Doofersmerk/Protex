@@ -465,7 +465,7 @@ window.PX_EARLY = (function () {
   function thrM() { return rageT > 0 ? (isWdg() ? HUNTER.thr : (isShy() ? SHY.mul : RAGE.mul)) : 1; }            // how much harder it throws
   function punM() { return rageT > 0 ? (isWdg() ? HUNTER.pun : (isShy() ? SHY.mul : RAGE.mul)) : 1; }            // how much harder it punches
   function plainMon() { return Mon.mon && Monsters.current() === 'monster'; }                                       // (v280) THE MONSTER keeps its own arms; every other player body has LONG_ARM longer ones
-  function armM() { return (isWdg() ? WDG_ARM : (isShy() ? SHY.arm : 1)) * (plainMon() ? 1 : LONG_ARM); }          // arm length
+  function armM() { return (isWdg() ? WDG_ARM : (isShy() ? SHY.arm : 1)) * (plainMon() ? 1 : LONG_ARM) * (Mon.mon && Monsters.isCrusher() ? 1.1 : 1); }          // arm length (the crusher reaches another 10% further)
   function gravM() { return isShy() && rageT > 0 ? SHY.grav : 1; }                                                // more gravity while the shy guy's ability is on
   function godM() { try { return Mines.godSpeed(); } catch (e) { return 1; } }                                    // (v273) 1.4x with the God pickaxe in a paw (the mines)
   function curSpeed() { return (abilityT > 0 && !Survivors.isCat() ? CHARACTER.ability.speed : CHARACTER.speed) * spdM() * godM(); }
@@ -577,10 +577,10 @@ window.PX_EARLY = (function () {
 
   /* ---- monsters: the monster (always owned) and the stalker (free). The one you pick is saved in this browser; other players see it through the pose (bit 32 of the small fraction in slot 32). ---- */
   const Monsters = (function () {
-    const LIST = [{ id: 'monster', name: 'THE MONSTER', def: true }, { id: 'stalker', name: 'THE STALKER', def: false }, { id: 'wendigo', name: 'THE WENDIGO', def: false }, { id: 'shy', name: 'THE SHY GUY', def: false }, { id: 'spider', name: 'THE SNAPPER', def: false }, { id: 'sen', name: 'SEN', def: false, mod: true }];
-    const own = { monster: true, stalker: false, wendigo: false, shy: false, spider: false, sen: false };           // the monster is always yours; the others are bought in the shop
+    const LIST = [{ id: 'monster', name: 'THE MONSTER', def: true }, { id: 'stalker', name: 'THE STALKER', def: false }, { id: 'wendigo', name: 'THE WENDIGO', def: false }, { id: 'shy', name: 'THE SHY GUY', def: false }, { id: 'spider', name: 'THE SNAPPER', def: false }, { id: 'crusher', name: 'THE CRUSHER', def: false }, { id: 'sen', name: 'SEN', def: false, mod: true }];
+    const own = { monster: true, stalker: false, wendigo: false, shy: false, spider: false, crusher: false, sen: false };           // the monster is always yours; the others are bought in the shop
     let cur = 'monster', wantSen = false;                                                          // (wantSen: Sen was the one picked last time; he is given back when the server says he is yours)
-    try { const sv = localStorage.getItem('protex_monster'); if (sv === 'stalker' || sv === 'wendigo' || sv === 'shy' || sv === 'spider') cur = sv; else if (sv === 'sen') wantSen = true; } catch (e) { /* storage is optional */ }
+    try { const sv = localStorage.getItem('protex_monster'); if (sv === 'stalker' || sv === 'wendigo' || sv === 'shy' || sv === 'spider' || sv === 'crusher') cur = sv; else if (sv === 'sen') wantSen = true; } catch (e) { /* storage is optional */ }
     const subs = [];
     const SK = [{ id: 'krampus', name: 'KRAMPUS', mon: 'stalker' }];              // the monster skins: each is for one monster
     const skOwn = { krampus: false };
@@ -615,7 +615,11 @@ window.PX_EARLY = (function () {
       isShy: function () { return cur === 'shy'; },
       isSpider: function () { return cur === 'spider'; },
       isSen: function () { return cur === 'sen'; },
+      isCrusher: function () { return cur === 'crusher'; },
+      crusherCode: function () { return cur === 'crusher' ? 268435456 : 0; },          // bit 28 of the pose flags
+      crusherOf: function (flags) { return (flags & 268435456) !== 0; },
       rect: function (n, i) {                                                                       // where row i of n goes on the inventory screen (512 x 305): up to five in one column, six in two columns of three
+        if (n > 6) return { x: 8 + (i % 2) * 252, y: 198 + Math.floor(i / 2) * 27, w: 244, h: 24, f: 11 };
         if (n > 5) return { x: 8 + (i % 2) * 252, y: 200 + Math.floor(i / 2) * 34, w: 244, h: 30, f: 11 };
         const sm = n > 3, sm2 = n > 4;
         return { x: 8, y: sm2 ? 199 + i * 21 : (sm ? 199 + i * 26 : 200 + i * 35), w: 496, h: sm2 ? 19 : (sm ? 23 : 31), f: sm2 ? 12 : (sm ? 13 : 15) };
@@ -4508,7 +4512,7 @@ window.PX_EARLY = (function () {
     const CUR = { chips: ['NEUROCHIPS', 'CHIPS'], shards: ['CORE SHARDS', 'SHARDS'], pep: ['PEPPERMINTS', 'PEPPERMINTS'] };
     function isTobxz() { try { return String((MP.net.id && MP.net.code) ? MP.net.name : MP.ui.name).trim().toLowerCase() === 'tobxz'; } catch (e) { return false; } }          // (in a game it is the name the server gave: it is never given twice)
     // (v260) the extra monsters are unlocked by LEVEL, not bought: the Monster is level 0 (always yours), the Stalker 15, the Wendigo 30, the Shy Guy 40, the Snapper 50. Whoever already bought one (the wallet remembers it) keeps it; Tobxz has them all.
-    const MON_LVL = { stalker: 15, wendigo: 30, shy: 40, spider: 50 };
+    const MON_LVL = { stalker: 15, wendigo: 30, shy: 40, spider: 50, crusher: 75 };
     function monOwn(id) { return WAL[id] === 1 || isTobxz() || WAL.lvl >= MON_LVL[id]; }
     // (v260) the PROTEX Ore: sold at the shredder, it makes every cosmetic and every skin in the shop FREE for a week (7 days; a second one adds another week). What is bought in that week stays yours.
     const PX_FREE = { cane: 1, hat: 1, suit: 1, santa: 1, krampus: 1 }, PX_WEEK = 7 * 86400000;
@@ -4519,7 +4523,7 @@ window.PX_EARLY = (function () {
     function canPay(id) { return id in PRICE && !WAL[id] && !missing(id); }
     function priceText(id) { const p = priceOf(id), a = []; for (const k in p) a.push(p[k] + ' ' + CUR[k][1]); return a.length ? a.join(' + ') : 'FREE'; }
     function owns(id) { return !!WAL[id]; }
-    function syncOwned() { Cosmetics.setBought('cane', WAL.cane === 1); Cosmetics.setBought('hat', WAL.hat === 1); Cosmetics.setBought('suit', WAL.suit === 1); Cosmetics.setBought('santa', WAL.santa === 1); Monsters.setOwned('stalker', monOwn('stalker')); Monsters.setOwned('wendigo', monOwn('wendigo')); Monsters.setOwned('shy', monOwn('shy')); Monsters.setOwned('spider', monOwn('spider')); Monsters.setSkinOwned('krampus', WAL.krampus === 1); Survivors.setOwned('cat', WAL.cat === 1); Survivors.setOwned('bear', WAL.bear === 1); }
+    function syncOwned() { Cosmetics.setBought('cane', WAL.cane === 1); Cosmetics.setBought('hat', WAL.hat === 1); Cosmetics.setBought('suit', WAL.suit === 1); Cosmetics.setBought('santa', WAL.santa === 1); Monsters.setOwned('stalker', monOwn('stalker')); Monsters.setOwned('wendigo', monOwn('wendigo')); Monsters.setOwned('shy', monOwn('shy')); Monsters.setOwned('spider', monOwn('spider')); Monsters.setOwned('crusher', monOwn('crusher')); Monsters.setSkinOwned('krampus', WAL.krampus === 1); Survivors.setOwned('cat', WAL.cat === 1); Survivors.setOwned('bear', WAL.bear === 1); }
     function buyItem(id) {
       if (!canPay(id)) return false;
       const p = priceOf(id); for (const k in p) WAL[k] -= p[k];
@@ -4574,7 +4578,7 @@ window.PX_EARLY = (function () {
           const have = term.ssub === 2 ? Monsters : Survivors;
           const tight = items.length > 3;                                      // (four rows: a little tighter, so the last one is still on the screen)
           items.forEach(function (it, i) {
-            const y0 = 164 + i * (tight ? 34 : 46), rh = tight ? 30 : 40;
+            const many = items.length > 4, y0 = many ? 162 + i * 28 : 164 + i * (tight ? 34 : 46), rh = many ? 25 : (tight ? 30 : 40);
             if (term.ssub === 2) {                                                // (v260) the monsters come with the level: not for sale
               const need = MON_LVL[it.id] || 0;
               if (have.owned(it.id)) tabBtn(8, y0, 496, rh, it.name + '   LEVEL ' + need + '   UNLOCKED', false, 'none_' + it.id, tight ? 14 : 15);
@@ -10402,6 +10406,367 @@ window.PX_EARLY = (function () {
     }
     return { fillHead: fillHead, fillBody: fillBody, animateHead: animateHead, animateBody: animateBody, reach: reach, limb: limb, fit: fit, avatar: avatar, skin: function () { return kit().skin; }, LEG_D: LEG_D };
   })();
+  /* ---- THE CRUSHER (level 75): a knight grown out of blood and stone: a tall barred helmet, layered plate, spiked shoulders, two torn wings, a clawed left hand and a
+     great square mace where the right hand should be. Everything is flat-faced and speckled, and baked into a few meshes (a few thousand triangles). ---- */
+  const CrushLook = (function () {
+    const V = THREE.Vector3;
+    let KIT = null;
+    function kit() {
+      if (KIT) return KIT;
+      const N = 256, cv = document.createElement('canvas'); cv.width = N; cv.height = N;
+      const c = cv.getContext('2d'), r = mkRand(8675);
+      c.fillStyle = '#b4b4b4'; c.fillRect(0, 0, N, N);
+      const wrap = function (fn) { [-N, 0, N].forEach(function (ox) { [-N, 0, N].forEach(function (oy) { c.save(); c.translate(ox, oy); fn(); c.restore(); }); }); };
+      for (let i = 0; i < 90; i++) { const x = r() * N, y = r() * N, R0 = 8 + r() * 34, l = r() < 0.5; wrap(function () { const g = c.createRadialGradient(x, y, 0, x, y, R0); g.addColorStop(0, l ? 'rgba(255,255,255,0.16)' : 'rgba(0,0,0,0.2)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(x - R0, y - R0, R0 * 2, R0 * 2); }); }   // hammer marks
+      for (let i = 0; i < 2600; i++) { c.fillStyle = r() < 0.5 ? 'rgba(255,255,255,0.13)' : 'rgba(0,0,0,0.16)'; c.fillRect(r() * N, r() * N, 1 + r() * 9, 1); }   // brushed
+      for (let i = 0; i < 70; i++) { const x = r() * N, y = r() * N, an = r() * 6.28, L = 6 + r() * 30; wrap(function () { c.lineWidth = 1; c.strokeStyle = 'rgba(0,0,0,0.55)'; c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(an) * L, y + Math.sin(an) * L); c.stroke(); c.strokeStyle = 'rgba(255,255,255,0.6)'; c.beginPath(); c.moveTo(x, y + 1); c.lineTo(x + Math.cos(an) * L, y + Math.sin(an) * L + 1); c.stroke(); }); }   // old cuts
+      for (let i = 0; i < 260; i++) { c.fillStyle = 'rgba(0,0,0,0.45)'; c.beginPath(); c.arc(r() * N, r() * N, 0.6 + r() * 1.6, 0, 6.29); c.fill(); }   // pits
+      const line = function (path, w) { c.lineWidth = w; c.strokeStyle = 'rgba(0,0,0,0.6)'; c.beginPath(); path(); c.stroke(); c.save(); c.translate(1.5, 2); c.lineWidth = w * 0.6; c.strokeStyle = 'rgba(255,255,255,0.55)'; c.beginPath(); path(); c.stroke(); c.restore(); };
+      [0, 128].forEach(function (ox) { [0, 128].forEach(function (oy) {                 // the engraved panels, a scroll in each, a nail at each corner
+        line(function () { c.rect(ox + 6, oy + 6, 116, 116); }, 3); line(function () { c.rect(ox + 14, oy + 14, 100, 100); }, 1.2);
+        [-1, 1].forEach(function (a) { [-1, 1].forEach(function (b) {
+          line(function () { c.moveTo(ox + 64, oy + 64 + b * 8); c.bezierCurveTo(ox + 64 + a * 4, oy + 64 + b * 34, ox + 64 + a * 40, oy + 64 + b * 40, ox + 64 + a * 34, oy + 64 + b * 20); c.bezierCurveTo(ox + 64 + a * 30, oy + 64 + b * 10, ox + 64 + a * 18, oy + 64 + b * 20, ox + 64 + a * 25, oy + 64 + b * 26); }, 1.8);
+          const x = ox + 64 + a * 46, y = oy + 64 + b * 46; c.fillStyle = 'rgba(0,0,0,0.55)'; c.beginPath(); c.arc(x + 1, y + 1.5, 5, 0, 6.29); c.fill(); c.fillStyle = '#d8d8d8'; c.beginPath(); c.arc(x, y, 3.6, 0, 6.29); c.fill(); c.fillStyle = '#ffffff'; c.fillRect(x - 2, y - 2, 2, 2);
+        }); });
+        line(function () { c.moveTo(ox + 64, oy + 52); c.lineTo(ox + 74, oy + 64); c.lineTo(ox + 64, oy + 76); c.lineTo(ox + 54, oy + 64); c.closePath(); }, 1.8);
+      }); });
+      const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
+      const m = new THREE.MeshPhongMaterial({ map: t, vertexColors: true, emissive: 0x0e0304, specular: 0x4a3432, shininess: 34, side: THREE.DoubleSide });
+      KIT = { m: m, glow: new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, color: 0xff2a1a }), blood: new THREE.MeshPhongMaterial({ color: 0x55020a, emissive: 0x120001, specular: 0x3a1414, shininess: 40, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), neck: new THREE.MeshPhongMaterial({ map: t, color: 0x7a2023, emissive: 0x0e0304, specular: 0x3a2826, shininess: 34 }), geo: {} };
+      return KIT;
+    }
+    // many flat-faced pieces as one geometry, the speckle laid on each face by its own direction
+    function Bake(texK) {
+      const pos = [], nor = [], col = [], uv = [], paint = function (s) { if (s === -1) return [0.36, 0.035, 0.06]; if (s === -2) return [0.92, 0.68, 0.26]; if (s < 0.3) return [0.03, 0.015, 0.015]; if (s >= 1.35) return [0.78, 0.55, 0.36]; const k = Math.pow(s, 2); return [0.56 * k, 0.11 * k, 0.11 * k]; }, setc = function (s) { const p = paint(s); cc.setRGB(p[0], p[1], p[2]); }, v = new V(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), up = new V(0, 1, 0), cc = new THREE.Color();
+      const a = new V(), b = new V(), d = new V(), n = new V(), T = texK || 7;
+      function tri(p0, p1, p2, shade) {
+        a.subVectors(p1, p0); b.subVectors(p2, p0); n.crossVectors(a, b); if (n.lengthSq() < 1e-14) return; n.normalize();
+        const ax = Math.abs(n.x), ay = Math.abs(n.y), az = Math.abs(n.z);
+        [p0, p1, p2].forEach(function (p) { pos.push(p.x, p.y, p.z); nor.push(n.x, n.y, n.z); col.push(shade.r, shade.g, shade.b); if (ax >= ay && ax >= az) uv.push(p.z * T, p.y * T); else if (ay >= az) uv.push(p.x * T, p.z * T); else uv.push(p.x * T, p.y * T); });
+      }
+      const nm = new THREE.Matrix3();
+      function smooth(p0, p1, p2, n0, n1, n2, shade) {                   // (the shape's own rounded normals; the speckle still laid by the way the face looks)
+        a.subVectors(p1, p0); b.subVectors(p2, p0); n.crossVectors(a, b); if (n.lengthSq() < 1e-16) return; n.normalize();
+        const ax = Math.abs(n.x), ay = Math.abs(n.y), az = Math.abs(n.z), N3 = [n0, n1, n2];
+        [p0, p1, p2].forEach(function (p, i) { pos.push(p.x, p.y, p.z); nor.push(N3[i].x, N3[i].y, N3[i].z); col.push(shade.r, shade.g, shade.b); if (ax >= ay && ax >= az) uv.push(p.z * T, p.y * T); else if (ay >= az) uv.push(p.x * T, p.z * T); else uv.push(p.x * T, p.y * T); });
+      }
+      function put(geo, mat, s) {
+        const g = geo.index ? geo.toNonIndexed() : geo, P = g.attributes.position, NA = g.attributes.normal;
+        nm.getNormalMatrix(mat);
+        setc(s);                                                    // (crimson plate, bronze trim and studs, cloth and gold for the tabard)
+        for (let i = 0; i < P.count; i += 3) { const q0 = [0, 1, 2].map(function (k) { return new V().fromBufferAttribute(P, i + k).applyMatrix4(mat); }), q1 = [0, 1, 2].map(function (k) { return new V().fromBufferAttribute(NA, i + k).applyMatrix3(nm).normalize(); }); smooth(q0[0], q0[1], q0[2], q1[0], q1[1], q1[2], cc); }
+      }
+      const cone = new THREE.ConeGeometry(1, 1, 7, 1), oct = new THREE.IcosahedronGeometry(1, 0), tor = new THREE.TorusGeometry(0.75, 0.24, 4, 8);
+      { const P = oct.attributes.position, NA = oct.attributes.normal; for (let i = 0; i < P.count; i++) NA.setXYZ(i, P.getX(i), P.getY(i), P.getZ(i)); }
+      const rbox = function (sx, sy, sz) {                                // a box with rounded edges
+        const mn = Math.min(sx, sy, sz), mx = Math.max(sx, sy, sz), rr = Math.min(0.42 * mn, 0.013), sg = mx < 0.035 ? 1 : (mx < 0.09 ? 2 : 3);
+        const g = new THREE.BoxGeometry(sx, sy, sz, sg, sg, sg), P = g.attributes.position, NA = g.attributes.normal, h = [sx / 2, sy / 2, sz / 2];
+        for (let i = 0; i < P.count; i++) {
+          const q = [P.getX(i), P.getY(i), P.getZ(i)], o = [0, 0, 0], c0 = [0, 0, 0];
+          for (let k = 0; k < 3; k++) { const e = Math.abs(q[k]) > h[k] - 1e-6; const t = e ? q[k] : q[k] * (1 - 2 * rr / (2 * h[k])) ; c0[k] = Math.max(-(h[k] - rr), Math.min(h[k] - rr, t)); o[k] = t - c0[k]; }
+          const L = Math.hypot(o[0], o[1], o[2]) || 1;
+          P.setXYZ(i, c0[0] + o[0] / L * rr, c0[1] + o[1] / L * rr, c0[2] + o[2] / L * rr); NA.setXYZ(i, o[0] / L, o[1] / L, o[2] / L);
+        }
+        return g;
+      };
+      const turned = function (rt, rb, h, sides) {                        // a turned plate: many sides, a soft swell and rolled edges
+        const b = Math.min(h * 0.22, Math.max(rt, rb) * 0.12), pts = [new THREE.Vector2(0.0001, -h / 2), new THREE.Vector2(Math.max(0.0001, rb - b), -h / 2)];
+        const sw = Math.abs(rt - rb) > 0.6 * Math.max(rt, rb) ? 0.14 : 0.055;
+        for (let k = 0; k <= 5; k++) { const t = k / 5, y = -h / 2 + b + (h - 2 * b) * t; pts.push(new THREE.Vector2(Math.max(0.0001, (rb + (rt - rb) * t) * (1 + sw * Math.sin(Math.PI * t))), y)); }
+        pts.push(new THREE.Vector2(Math.max(0.0001, rt - b), h / 2), new THREE.Vector2(0.0001, h / 2));
+        return new THREE.LatheGeometry(pts, Math.max(14, sides * 2.5));
+      };
+      const B = {
+        box: function (s, sx, sy, sz, x, y, z, rx, ry, rz) { q.setFromEuler(e.set(rx || 0, ry || 0, rz || 0)); m.compose(v.set(x, y, z), q, d.set(1, 1, 1)); put(rbox(sx, sy, sz), m, s); },
+        spike: function (s, x, y, z, rad, len, dx, dy, dz, radZ) { const dir = new V(dx, dy, dz).normalize(); q.setFromUnitVectors(up, dir); m.compose(new V(x + dir.x * len / 2, y + dir.y * len / 2, z + dir.z * len / 2), q, new V(rad, len, radZ || rad)); put(cone, m, s); },
+        prism: function (s, rt, rb, h, sides, x, y, z, sx, sz, rx, ry, rz) { q.setFromEuler(e.set(rx || 0, ry || 0, rz || 0)); m.compose(v.set(x, y, z), q, d.set(sx || 1, 1, sz || 1)); put(turned(rt, rb, h, sides), m, s); },
+        web: function (s, A, C, D, puff) { setc(s); const N = 6, at = function (i, j) { const u = i / N, w = j / N, t = 1 - u - w; return new V(A[0] * t + C[0] * u + D[0] * w, A[1] * t + C[1] * u + D[1] * w, A[2] * t + C[2] * u + D[2] * w + puff * Math.sin(Math.PI * Math.min(1, u + w)) * 4 * (u * w) / Math.max(1e-6, (u + w) * (u + w))); }; for (let i = 0; i < N; i++) for (let j = 0; j < N - i; j++) { tri(at(i, j), at(i + 1, j), at(i, j + 1), cc); if (i + j < N - 1) tri(at(i + 1, j), at(i + 1, j + 1), at(i, j + 1), cc); } },
+        tri: function (s, p0, p1, p2) { setc(s); tri(new V(p0[0], p0[1], p0[2]), new V(p1[0], p1[1], p1[2]), new V(p2[0], p2[1], p2[2]), cc); },
+        rod: function (s, p0, p1, r0, r1) { const A = new V(p0[0], p0[1], p0[2]), C = new V(p1[0], p1[1], p1[2]), dir = C.clone().sub(A), L = dir.length(); q.setFromUnitVectors(up, dir.normalize()); m.compose(A.clone().add(C).multiplyScalar(0.5), q, new V(1, 1, 1)); put(new THREE.CylinderGeometry(r1, r0, L, 7, 1), m, s); if (r1 > 0.006) B.rivet(s, p1[0], p1[1], p1[2], r1 * 1.15); },
+        ball: function (s, sx, sy, sz, x, y, z) { m.compose(v.set(x, y, z), q.identity(), d.set(sx, sy, sz)); put(new THREE.SphereGeometry(1, 18, 11), m, s); },
+        rivet: function (s, x, y, z, rad) { m.compose(v.set(x, y, z), q.identity(), d.set(rad, rad, rad)); put(oct, m, s); },
+        chain: function (s, pts, link) { for (let i = 0; i < pts.length - 1; i++) { const A = new V(pts[i][0], pts[i][1], pts[i][2]), C = new V(pts[i + 1][0], pts[i + 1][1], pts[i + 1][2]), dir = C.clone().sub(A), L = dir.length(), n = Math.max(1, Math.round(L / (link * 1.5))); dir.normalize(); for (let k = 0; k < n; k++) { q.setFromUnitVectors(up, dir); const tw = new THREE.Quaternion().setFromAxisAngle(up, k % 2 ? 1.5708 : 0); q.multiply(tw); m.compose(A.clone().addScaledVector(dir, (k + 0.5) / n * L), q, new V(link, link * 1.35, link)); put(tor, m, s); } } },
+        geo: function () { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeBoundingSphere(); return g; }
+      };
+      return B;
+    }
+    function mesh(key, make, mat) { const K = kit(); if (!K.geo[key]) K.geo[key] = make(); return new THREE.Mesh(K.geo[key], mat || K.m); }
+    // ---- the blood: none until he has taken someone apart with the mace; every one he breaks adds more (three coats), and it stays until he changes shape ----
+    const owners = [];
+    function owner(rootObj) { const S = { lvl: 0, root: rootObj, meshes: [] }; owners.push(S); return S; }
+    function wet(S) { S.meshes.forEach(function (b) { b.visible = S.lvl > 0; if (S.lvl) b.geometry.setDrawRange(0, Math.ceil(b.userData.n * S.lvl / 3 / 3) * 3); }); }
+    // a coat of splats, runs and hanging drops laid over the listed spots [x, y, z, nx, ny, nz, spread]
+    function bloodGeo(seed, spots, size, count, run) {
+      const r = mkRand(seed), pos = [], nor = [], n = new V(), a = new V(), b = new V(), c = new V(), p = new V(), down = new V(0, -1, 0);
+      const tri = function (p0, p1, p2) { [p0, p1, p2].forEach(function (q) { pos.push(q.x, q.y, q.z); nor.push(n.x, n.y, n.z); }); };
+      for (let i = 0; i < count; i++) {
+        const s = spots[(i * 7 + Math.floor(r() * spots.length)) % spots.length];
+        n.set(s[3], s[4], s[5]).normalize();
+        a.set(Math.abs(n.y) > 0.9 ? 1 : 0, Math.abs(n.y) > 0.9 ? 0 : 1, 0).cross(n).normalize(); b.copy(n).cross(a);
+        p.set(s[0], s[1], s[2]).addScaledVector(a, (r() - 0.5) * 2 * s[6]).addScaledVector(b, (r() - 0.5) * 2 * s[6]).addScaledVector(n, 0.001 + r() * 0.001);
+        const R0 = size * (0.3 + 0.75 * r()), ring = [];
+        for (let k = 0; k < 7; k++) { const an = k / 7 * 6.2832, rr = R0 * (0.45 + 0.75 * r()); ring.push(p.clone().addScaledVector(a, Math.cos(an) * rr).addScaledVector(b, Math.sin(an) * rr)); }
+        for (let k = 0; k < 7; k++) tri(p, ring[k], ring[(k + 1) % 7]);
+        for (let k = 0; k < 3; k++) { c.copy(p).addScaledVector(a, (r() - 0.5) * R0 * 4).addScaledVector(b, (r() - 0.5) * R0 * 4); const d = R0 * 0.2; tri(c.clone().addScaledVector(a, -d), c.clone().addScaledVector(b, d), c.clone().addScaledVector(a, d)); }
+        if (r() < 0.6) {                                                                    // it runs down, and ends in a drop
+          const len = run * (0.3 + r()), w = R0 * 0.18, t0 = p.clone().addScaledVector(n, 0.0015), e = t0.clone().addScaledVector(down, len), side = new V().crossVectors(down, n); if (side.lengthSq() < 0.05) side.copy(a); side.normalize();
+          tri(t0.clone().addScaledVector(side, w), t0.clone().addScaledVector(side, -w), e);
+          const d = w * 1.1, e0 = e.clone().addScaledVector(side, d), e1 = e.clone().addScaledVector(down, d * 1.6), e2 = e.clone().addScaledVector(side, -d), e3 = e.clone().addScaledVector(down, -d);
+          tri(e0, e1, e2); tri(e0, e2, e3);
+        }
+      }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.computeBoundingSphere(); return g;
+    }
+    function coat(S, parent, key, make, layers) {
+      const K = kit(); if (!K.geo[key]) K.geo[key] = make();
+      const src = K.geo[key], g = new THREE.BufferGeometry(); g.setAttribute('position', src.attributes.position); g.setAttribute('normal', src.attributes.normal); g.boundingSphere = src.boundingSphere;   // (its own draw range, the same points)
+      const b = new THREE.Mesh(g, K.blood); b.userData.n = src.attributes.position.count; b.visible = false; if (layers !== undefined) b.layers.mask = layers; parent.add(b); S.meshes.push(b); wet(S); return b;
+    }
+    // somebody has just come apart at p: any of these knights close enough is splashed
+    const wp = new V();
+    function splash(p) {
+      owners.forEach(function (S) {
+        let o = S.root, vis = true; while (o) { if (!o.visible) vis = false; o = o.parent; }
+        if (!vis) return;
+        S.root.getWorldPosition(wp);
+        if (Math.hypot(wp.x - p.x, wp.z - p.z) > 4 || Math.abs(wp.y - p.y) > 3.5) return;
+        S.lvl = Math.min(3, S.lvl + 1); wet(S);
+      });
+    }
+    function clean(S) { if (S && S.lvl) { S.lvl = 0; wet(S); } }
+    function drip(m, S, z) {                                                       // a bloody mace sheds drops
+      m.onBeforeRender = function () { if (!S.lvl) return; const t = performance.now(); if (t - (m.userData.dt || 0) < 420 - S.lvl * 90) return; m.userData.dt = t; wp.set((Math.random() - 0.5) * 0.1, -0.075, z + (Math.random() - 0.5) * 0.12).applyMatrix4(m.matrixWorld); Gore.spray(wp, { x: 0, y: -1, z: 0 }, 1, 0.3, 0.15, 0); };
+    }
+    function helmet() {
+      const B = Bake(9), PI = Math.PI;
+      B.prism(1, 0.086, 0.094, 0.15, 8, 0, 0.0, 0.012, 1, 1.05, 0, PI / 8, 0);                                   // the tall helm
+      B.prism(1.15, 0.004, 0.09, 0.085, 8, 0, 0.117, 0.012, 1, 1.05, 0, PI / 8, 0);                              // its pointed crown
+      B.spike(1.2, 0, 0.155, 0.012, 0.009, 0.04, 0, 1, 0); B.ball(1, 0.088, 0.05, 0.092, 0, 0.075, 0.012);
+      B.prism(0.75, 0.094, 0.094, 0.016, 8, 0, 0.072, 0.012, 1, 1.05, 0, PI / 8, 0);                            // the rims
+      B.prism(0.75, 0.099, 0.104, 0.022, 8, 0, -0.078, 0.012, 1, 1.05, 0, PI / 8, 0);
+      B.box(0.06, 0.1, 0.105, 0.012, 0, -0.008, -0.084);                                                       // the black of the visor
+      for (let i = 0; i < 5; i++) B.box(1.35, 0.008, 0.11, 0.012, -0.046 + i * 0.023, -0.008, -0.094);          // its bars
+      B.box(1.2, 0.118, 0.014, 0.022, 0, 0.05, -0.089); B.box(1.2, 0.108, 0.014, 0.022, 0, -0.066, -0.09);
+      B.box(1.4, 0.012, 0.075, 0.014, 0, 0.095, -0.082, 0.5);                                                  // a ridge up the front
+      [-1, 1].forEach(function (s) { B.box(0.9, 0.022, 0.1, 0.05, s * 0.064, -0.024, -0.07, 0, s * -0.55, 0); for (let k = 0; k < 4; k++) B.box(1.5, 0.008, 0.008, 0.008, s * 0.089, 0.05 - k * 0.034, -0.02); B.spike(1.1, s * 0.086, 0.03, 0.03, 0.012, 0.035, s, 0.3, 0.2); });
+      for (let i = 0; i < 16; i++) { const a = i / 16 * 6.2832 + 0.2, x = Math.sin(a), z = -Math.cos(a); B.rivet(1.55, x * 0.095, 0.072, 0.012 + z * 0.099, 0.006); B.rivet(1.55, x * 0.105, -0.078, 0.012 + z * 0.109, 0.0065); }
+      [-1, 1].forEach(function (s) {
+        B.box(1.3, 0.052, 0.012, 0.014, s * 0.028, 0.063, -0.092, 0, 0, s * 0.3);                                // the brow over the slit
+        for (let k = 0; k < 3; k++) { B.box(0.15, 0.006, 0.022, 0.006, s * (0.062 + k * 0.009), -0.048, -0.082 + k * 0.012, 0, s * -0.6, 0.25); }   // breathing slots
+        B.rivet(1.7, s * 0.064, 0.042, -0.092, 0.008); B.rivet(1.7, s * 0.064, -0.058, -0.09, 0.008);
+        B.spike(0.95, s * 0.082, 0.06, 0.0, 0.017, 0.055, s, 0.55, 0.1); B.spike(1.25, s * 0.128, 0.09, 0.006, 0.008, 0.055, s * 0.25, 1, 0.15);   // swept horns of steel
+        for (let k = 0; k < 3; k++) B.box(0.85 + k * 0.18, 0.008, 0.11 - k * 0.022, 0.012, s * (0.077 - k * 0.022), 0.098 + k * 0.022, 0.012, 0, 0, s * 0.85);
+      });
+      for (let k = 0; k < 7; k++) B.spike(1.2, 0, 0.175 - k * 0.028 - (k > 2 ? 0.012 * (k - 2) : 0), 0.03 + Math.min(k, 3) * 0.022, 0.008, 0.04 - k * 0.002, 0, 0.6, 1, 0.014);   // a saw-edged crest down the back
+      for (let k = 0; k < 4; k++) B.prism(k % 2 ? 0.7 : 1.1, 0.1 + k * 0.006, 0.106 + k * 0.006, 0.014, 8, 0, -0.095 - k * 0.012, 0.03 + k * 0.006, 1, 0.9, 0, PI / 8, 0);   // the neck guard in rings
+      B.box(1.45, 0.014, 0.16, 0.006, 0, 0.012, -0.1); B.box(1.45, 0.155, 0.013, 0.006, 0, 0.05, -0.1);          // the cross of a great helm
+      B.prism(1.45, 0.014, 0.018, 0.03, 6, 0, 0.17, 0.014);                                                        // the socket of the plume
+      for (let k = 0; k < 11; k++) {                                                                               // the plume: long feathers flowing back
+        const a = (k % 3 - 1) * 0.022, rise = 0.285 - k * 0.011, back = 0.09 + k * 0.022, y0 = 0.18;
+        B.tri(-1, [-0.008 + a * 0.3, y0, 0.01], [a - 0.014, rise, back * 0.55], [a * 1.4, rise - 0.05 - k * 0.01, back]); B.tri(-1, [0.008 + a * 0.3, y0, 0.02], [a + 0.014, rise - 0.012, back * 0.6], [a * 1.4, rise - 0.05 - k * 0.01, back]);
+        B.tri(-1, [a * 1.4, rise - 0.05 - k * 0.01, back], [a - 0.014, rise, back * 0.55], [a * 1.8, rise - 0.11 - k * 0.012, back + 0.05]);
+      }
+      return B.geo();
+    }
+    function eyes() { const B = Bake(9); [-1, 1].forEach(function (s) { B.box(1, 0.026, 0.008, 0.004, s * 0.023, 0.018, -0.0915, 0, 0, s * 0.22); }); return B.geo(); }
+    function cracks() {                                                            // the red light in the seams of the breastplate
+      const B = Bake(9), L = function (p, q) { B.rod(1, p, q, 0.0028, 0.002); };
+      [-1, 1].forEach(function (s) { L([s * 0.006, -0.155, -0.108], [s * 0.04, -0.128, -0.108]); L([s * 0.04, -0.128, -0.108], [s * 0.052, -0.098, -0.106]); L([s * 0.04, -0.128, -0.108], [s * 0.08, -0.132, -0.096]); L([s * 0.006, -0.19, -0.098], [s * 0.035, -0.215, -0.072]); L([s * 0.035, -0.215, -0.072], [s * 0.03, -0.252, -0.07]); });
+      B.rivet(1, 0, -0.152, -0.112, 0.015);
+      return B.geo();
+    }
+    function torso() {
+      const B = Bake(7), PI = Math.PI;
+      B.prism(0.8, 0.075, 0.095, 0.05, 8, 0, -0.04, 0.035, 1.15, 0.95, 0, PI / 8, 0);                           // the collar
+      B.prism(1, 0.165, 0.118, 0.15, 8, 0, -0.135, 0.04, 1.12, 0.78, 0, PI / 8, 0);                             // the chest
+      B.prism(0.9, 0.13, 0.165, 0.035, 8, 0, -0.045, 0.04, 1.1, 0.76, 0, PI / 8, 0);
+      [-1, 1].forEach(function (s) {
+        B.box(1.2, 0.15, 0.052, 0.034, s * 0.062, -0.12, -0.084, 0.12, 0, s * 0.42);                            // the two chest plates in a V
+        B.box(1.05, 0.13, 0.04, 0.03, s * 0.055, -0.178, -0.076, 0, 0, s * 0.45);
+        B.ball(1.04, 0.072, 0.056, 0.036, s * 0.058, -0.112, -0.06); B.spike(1.2, s * 0.085, -0.035, -0.02, 0.018, 0.06, s * 0.35, 0.8, -0.5);
+        B.spike(1.1, s * 0.15, -0.1, -0.04, 0.02, 0.055, s, 0.2, -0.5);
+        for (let k = 0; k < 4; k++) B.box(1.5, 0.01, 0.01, 0.01, s * (0.04 + k * 0.035), -0.072 - k * 0.012, -0.096 + k * 0.006);
+      });
+      B.spike(1.3, 0, -0.13, -0.095, 0.02, 0.055, 0, -0.35, -1);
+      for (let k = 0; k < 3; k++) B.prism(k % 2 ? 0.8 : 1.05, 0.108 - k * 0.006, 0.092 - k * 0.004, 0.038, 8, 0, -0.232 - k * 0.042, 0.04, 1.1, 0.8, 0, PI / 8, 0);   // the belly in bands
+      B.prism(0.65, 0.108, 0.11, 0.028, 8, 0, -0.355, 0.04, 1.12, 0.84, 0, PI / 8, 0);                          // the belt
+      B.box(1.45, 0.045, 0.045, 0.02, 0, -0.355, -0.054, 0, 0, PI / 4);
+      for (let i = 0; i < 6; i++) { const a = i / 6 * 6.2832 + PI / 6, x = Math.sin(a) * 0.105, z = 0.04 - Math.cos(a) * 0.085; B.box(1, 0.085, 0.1, 0.022, x, -0.415, z, Math.cos(a) * -0.2, -a, 0); B.spike(0.85, x, -0.455, z, 0.026, 0.055, x * 0.6, -1, (z - 0.04) * 0.6); }   // the hanging plates
+      for (let i = 0; i < 6; i++) B.spike(1.15, 0, -0.07 - i * 0.052, 0.155 - (i > 2 ? (i - 2) * 0.012 : 0), 0.017, 0.055 - i * 0.004, 0, 0.25, 1);                                     // down the back
+      for (let k = 0; k < 8; k++) { const a = k / 8 * 6.2832; B.box(1.5, 0.008, 0.018, 0.008, Math.cos(a) * 0.023, -0.152 + Math.sin(a) * 0.023, -0.106, 0, 0, a + 1.5708); }   // the setting of the red stone
+      [-1, 1].forEach(function (s) {
+        for (let k = 0; k < 7; k++) { B.rivet(1.7, s * (0.012 + k * 0.022), -0.094 - k * 0.004, -0.104 + k * 0.0085, 0.0062); B.rivet(1.55, s * (0.012 + k * 0.02), -0.2 + k * 0.002, -0.088 + k * 0.006, 0.0055); }
+        B.chain(1.55, [[s * 0.145, -0.07, -0.05], [s * 0.085, -0.13, -0.108], [s * 0.02, -0.215, -0.092], [s * -0.03, -0.262, -0.07]], 0.0105);
+        B.chain(1.4, [[s * 0.108, -0.36, -0.035], [s * 0.075, -0.43, -0.075], [s * 0.022, -0.365, -0.058]], 0.009);
+        for (let k = 0; k < 4; k++) { B.box(1.15, 0.012, 0.03, 0.02, s * (0.155 - k * 0.012), -0.155 - k * 0.034, -0.012, 0, 0, s * 0.5); B.spike(1.25, s * (0.16 - k * 0.014), -0.16 - k * 0.034, -0.012, 0.008, 0.03, s, -0.2, -0.3); }   // ribs of steel down the sides
+        B.box(1.1, 0.085, 0.13, 0.026, s * 0.055, -0.14, 0.13, -0.08, 0, s * 0.3); B.prism(0.8, 0.028, 0.034, 0.05, 6, s * 0.064, -0.1, 0.14, 1, 1, Math.PI / 2, 0, 0); B.spike(1.4, s * 0.064, -0.07, 0.15, 0.016, 0.06, s * 0.3, 1, 0.5);   // back plates and the wing sockets
+        B.spike(1.45, s * 0.05, -0.04, -0.03, 0.01, 0.042, s * 0.2, 0.8, -0.7);
+      });
+      // the tabard hanging from the belt, its hem torn, a gold cross on it
+      const TZ = -0.105, hem = [[-0.052, -0.56], [-0.034, -0.535], [-0.017, -0.6], [0, -0.565], [0.017, -0.61], [0.035, -0.54], [0.052, -0.575]];
+      for (let i = 0; i < hem.length - 1; i++) { B.tri(-1, [hem[i][0] * 0.8, -0.362, TZ], [hem[i][0], hem[i][1], TZ - 0.012], [hem[i + 1][0], hem[i + 1][1], TZ - 0.012]); B.tri(-1, [hem[i][0] * 0.8, -0.362, TZ], [hem[i + 1][0], hem[i + 1][1], TZ - 0.012], [hem[i + 1][0] * 0.8, -0.362, TZ]); }
+      [-1, 1].forEach(function (s) { B.box(-2, 0.006, 0.16, 0.004, s * 0.045, -0.446, TZ - 0.009, 0.06, 0, s * 0.045); });
+      B.box(-2, 0.016, 0.1, 0.005, 0, -0.455, TZ - 0.012, 0.06); B.box(-2, 0.062, 0.016, 0.005, 0, -0.437, TZ - 0.012, 0.06);
+      [[0, -0.402], [0, -0.508], [-0.033, -0.437], [0.033, -0.437]].forEach(function (p) { B.box(-2, 0.018, 0.018, 0.005, p[0], p[1], TZ - 0.012, 0.06, 0, Math.PI / 4); });
+      // the cape, torn, falling behind between the wings
+      for (let i = 0; i < 6; i++) {
+        const x0 = -0.15 + i * 0.05, x1 = x0 + 0.05, low = [-0.6, -0.7, -0.63, -0.74, -0.62, -0.69, -0.58];
+        B.tri(-1, [x0 * 0.7, -0.06, 0.165], [x0 * 1.2, -0.36, 0.215 + (i % 2) * 0.02], [x1 * 1.2, -0.36, 0.215 + ((i + 1) % 2) * 0.02]); B.tri(-1, [x0 * 0.7, -0.06, 0.165], [x1 * 1.2, -0.36, 0.215 + ((i + 1) % 2) * 0.02], [x1 * 0.7, -0.06, 0.165]);
+        B.tri(-1, [x0 * 1.2, -0.36, 0.215 + (i % 2) * 0.02], [x0 * 1.45, low[i], 0.25], [x1 * 1.2, -0.36, 0.215 + ((i + 1) % 2) * 0.02]); B.tri(-1, [x1 * 1.2, -0.36, 0.215 + ((i + 1) % 2) * 0.02], [x0 * 1.45, low[i], 0.25], [x1 * 1.45, low[i + 1], 0.25]);
+      }
+      [-1, 1].forEach(function (s) { B.prism(1.45, 0.022, 0.022, 0.014, 8, s * 0.105, -0.058, 0.15, 1, 1, Math.PI / 2, 0, 0); });
+      // a sword in its scabbard at the hip
+      B.box(0.6, 0.026, 0.25, 0.012, -0.135, -0.49, 0.03, 0.25, 0, -0.22); [0, 1, 2].forEach(function (k) { B.box(1.45, 0.031, 0.012, 0.017, -0.145 - k * 0.022, -0.44 - k * 0.095, 0.042 + k * 0.024, 0.25, 0, -0.22); });
+      B.box(1.45, 0.075, 0.012, 0.016, -0.105, -0.362, -0.003, 0.25, 0, -0.22); B.box(0.6, 0.014, 0.052, 0.014, -0.097, -0.33, -0.012, 0.25, 0, -0.22); B.rivet(1.5, -0.09, -0.3, -0.02, 0.015);
+      for (let i = 0; i < 12; i++) { const a = i / 12 * 6.2832; B.rivet(1.6, Math.sin(a) * 0.122, -0.355, 0.04 - Math.cos(a) * 0.095, 0.0065); }
+      for (let i = 0; i < 6; i++) { const a = i / 6 * 6.2832 + Math.PI / 6, x = Math.sin(a) * 0.118, z = 0.04 - Math.cos(a) * 0.098; B.rivet(1.6, x, -0.388, z, 0.007); B.rivet(1.6, x * 1.02, -0.442, z + (z - 0.04) * 0.04, 0.0055); }
+      return B.geo();
+    }
+    function wing() {                                                                // the right wing, from its root out (the left one is the same, mirrored)
+      const B = Bake(5);
+      const O = [0, 0, 0], E = [0.24, 0.23, 0.07], W = [0.47, 0.32, 0.05], T = [[0.8, 0.12, 0.1], [0.7, -0.14, 0.09], [0.5, -0.25, 0.07], [0.29, -0.3, 0.05], [0.07, -0.27, 0.02]];
+      B.rod(1.25, O, E, 0.03, 0.022); B.rod(1.25, E, W, 0.022, 0.016);
+      B.spike(1.4, E[0], E[1], E[2], 0.022, 0.085, -0.1, 1, 0); B.spike(1.4, W[0], W[1], W[2], 0.02, 0.1, 0.45, 1, 0);
+      for (let i = 0; i < 3; i++) { B.rod(1.1, W, T[i], 0.014, 0.004); B.spike(1.3, T[i][0], T[i][1], T[i][2], 0.008, 0.045, T[i][0] - W[0], T[i][1] - W[1], 0); }
+      B.rod(1.0, E, T[3], 0.012, 0.004);
+      const sag = function (p, q, f) { return [(p[0] + q[0]) / 2 * (1 - f) + f * f * 0 + f * W[0], (p[1] + q[1]) / 2 * (1 - f) + f * W[1], (p[2] + q[2]) / 2 + 0.012]; };
+      const web = function (hub, p, q, s) { const mid = [(p[0] + q[0]) / 2 + (hub[0] - (p[0] + q[0]) / 2) * 0.28, (p[1] + q[1]) / 2 + (hub[1] - (p[1] + q[1]) / 2) * 0.28, (p[2] + q[2]) / 2 + 0.015]; B.web(s, hub, p, mid, 0.028); B.web(s * 0.93, hub, mid, q, 0.028); const dx = (p[0] + mid[0]) / 2, dy = (p[1] + mid[1]) / 2; B.tri(0.9, [dx - 0.018, dy, mid[2]], [dx + 0.018, dy, mid[2]], [dx + 0.004, dy - 0.075, mid[2]]); B.tri(0.45, [mid[0] - 0.03, mid[1] + 0.005, mid[2]], [mid[0] + 0.004, mid[1] + 0.004, mid[2]], [mid[0] - 0.02, mid[1] - 0.04, mid[2]]); for (let k = 1; k < 3; k++) { const f = k / 3, m2 = [hub[0] + (mid[0] - hub[0]) * 0.9, hub[1] + (mid[1] - hub[1]) * 0.9, mid[2] - 0.004], a = [hub[0] + (p[0] - hub[0]) * f, hub[1] + (p[1] - hub[1]) * f, p[2] - 0.006]; B.rod(1.05, a, [(a[0] + m2[0]) / 2, (a[1] + m2[1]) / 2, m2[2] - 0.004], 0.0035, 0.0012); } B.tri(0.7, [mid[0] - 0.008, mid[1], mid[2]], [mid[0] + 0.008, mid[1], mid[2]], [mid[0], mid[1] - 0.06, mid[2]]); };
+      web(W, T[0], T[1], 0.62); web(W, T[1], T[2], 0.55); web(W, T[2], T[3], 0.62); web(E, T[3], T[4], 0.5);
+      B.tri(0.58, W, T[3], E); B.tri(0.5, E, T[4], O);
+      return B.geo();
+    }
+    // the arm pieces, in the arm's own space (radius 1, length from y -0.5 to 0.5)
+    function armUpper() {
+      const B = Bake(0.6);
+      B.prism(1.05, 1.2, 0.62, 8, 0, 0.0, 0, 1, 1);
+      return B.geo();
+    }
+    function limbGeo(fore) {
+      const B = Bake(0.55), PI = Math.PI;
+      if (!fore) {
+        B.prism(0.85, 1.15, 1.25, 0.9, 6, 0, 0, 0);
+        [-0.2, 0.08, 0.34].forEach(function (y, i) { B.prism(1.2 - i * 0.08, 1.38, 1.46, 0.1, 6, 0, y, 0); });
+        for (let i = 0; i < 12; i++) { const a = i / 12 * 6.2832; B.rivet(1.7, Math.cos(a) * 1.45, i % 2 ? 0.34 : -0.2, Math.sin(a) * 1.45, 0.075); }
+        for (let i = 0; i < 4; i++) { const a = i * PI / 2 + 0.5; B.spike(1.3, Math.cos(a) * 1.2, 0.08 - (i % 2) * 0.24, Math.sin(a) * 1.2, 0.4, 1.25, Math.cos(a), 0.05, Math.sin(a), 0.4); }
+      } else {
+        B.prism(1, 1.42, 1.1, 0.86, 6, 0, 0.01, 0);
+        B.prism(0.75, 1.55, 1.45, 0.08, 6, 0, -0.36, 0); B.prism(1.3, 1.62, 1.55, 0.09, 6, 0, 0.4, 0);
+        for (let i = 0; i < 12; i++) { const a = i / 12 * 6.2832; B.rivet(1.6, Math.cos(a) * 1.64, 0.4, Math.sin(a) * 1.64, 0.08); B.rivet(1.5, Math.cos(a) * 1.55, -0.36, Math.sin(a) * 1.55, 0.075); }
+        for (let i = 0; i < 6; i++) { const a = i / 6 * 6.2832 + 0.52; B.rod(1.3, [Math.cos(a) * 1.3, -0.33, Math.sin(a) * 1.3], [Math.cos(a) * 1.46, 0.34, Math.sin(a) * 1.46], 0.12, 0.12); }
+        for (let i = 0; i < 6; i++) { const a = i / 6 * 6.2832; B.spike(1.35, Math.cos(a) * 1.5, -0.1 + (i % 3) * 0.14, Math.sin(a) * 1.5, 0.45, 1.3, Math.cos(a), 0.12, Math.sin(a), 0.45); B.spike(1.1, Math.cos(a + 0.5) * 1.5, 0.42, Math.sin(a + 0.5) * 1.5, 0.34, 0.2, Math.cos(a + 0.5) * 0.3, 1, Math.sin(a + 0.5) * 0.3); }
+      }
+      return B.geo();
+    }
+    function pauldron() {
+      const B = Bake(0.8);
+      B.ball(1, 1.72, 1.25, 1.72, 0, -0.05, 0); B.prism(1, 0.75, 1.5, 1.0, 6, 0, 0.45, 0); B.prism(0.75, 1.9, 1.85, 0.3, 6, 0, -0.2, 0); B.prism(1.25, 0.1, 0.8, 0.5, 6, 0, 1.05, 0);
+      [[1, 0.7, 0], [-1, 0.7, 0], [0.5, 0.8, 0.85], [-0.5, 0.8, 0.85], [0.6, 0.75, -0.8], [-0.6, 0.75, -0.8]].forEach(function (d, i) { const L = Math.hypot(d[0], d[1], d[2]); B.spike(1.35, d[0] / L * 1.15, d[1] / L * 1.0, d[2] / L * 1.15, 0.36, i < 2 ? 1.25 : 0.95, d[0], d[1], d[2]); });
+      for (let i = 0; i < 14; i++) { const a = i / 14 * 6.2832; B.rivet(1.75, Math.cos(a) * 1.9, -0.2, Math.sin(a) * 1.9, 0.11); B.rivet(1.5, Math.cos(a) * 1.3, 0.7, Math.sin(a) * 1.3, 0.085); }
+      B.prism(1.2, 1.98, 2.02, 0.09, 6, 0, -0.04, 0); B.prism(0.65, 1.8, 1.55, 0.25, 6, 0, -0.48, 0); B.prism(1.1, 1.6, 1.35, 0.2, 6, 0, -0.68, 0);
+      for (let i = 0; i < 6; i++) { const a = i * 1.047 + 0.52; B.spike(1.1, Math.cos(a) * 1.75, -0.55, Math.sin(a) * 1.75, 0.22, 0.6, Math.cos(a), -0.8, Math.sin(a)); }
+      return B.geo();
+    }
+    function elbow() { const B = Bake(0.8); B.prism(0.9, 1.45, 1.45, 1.6, 6, 0, 0, 0); for (let i = 0; i < 6; i++) { const a = i * 1.047; B.spike(1.25, Math.cos(a) * 1.3, 0, Math.sin(a) * 1.3, 0.45, 1.4, Math.cos(a), i % 2 ? 0.5 : -0.5, Math.sin(a), 0.45); } return B.geo(); }
+    function mace() {                                                                // the square mace: the paw points along -z
+      const B = Bake(7), C = -0.13, H = 0.075;
+      B.box(0.8, 0.085, 0.085, 0.06, 0, 0, -0.025);                                                            // the neck of it, over the wrist
+      B.box(1, H * 2, H * 2, H * 2, 0, 0, C);
+      [-1, 1].forEach(function (a) {
+        [-1, 1].forEach(function (b) { B.box(1.35, 0.022, 0.022, H * 2 + 0.014, a * H, b * H, C); B.box(1.35, 0.022, H * 2 + 0.014, 0.022, a * H, 0, C + b * H); B.box(1.35, H * 2 + 0.014, 0.022, 0.022, 0, a * H, C + b * H); });
+      });
+      [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, -1]].forEach(function (f) {
+        const u = f[0] ? [0, 1, 0] : [1, 0, 0], v = f[2] ? [0, 1, 0] : [0, 0, 1];
+        [[0, 0, 0.075], [-1, -1, 0.045], [1, -1, 0.045], [-1, 1, 0.045], [1, 1, 0.045]].forEach(function (p) {
+          const x = f[0] * H + u[0] * p[0] * 0.047 + v[0] * p[1] * 0.047, y = f[1] * H + u[1] * p[0] * 0.047 + v[1] * p[1] * 0.047, z = C + f[2] * H + u[2] * p[0] * 0.047 + v[2] * p[1] * 0.047;
+          B.spike(p[2] > 0.05 ? 1.5 : 1.25, x, y, z, p[2] > 0.05 ? 0.024 : 0.016, p[2], f[0], f[1], f[2]);
+        });
+      });
+      [-1, 1].forEach(function (a) {                                            // studs along every edge, and points on the corners
+        [-1, 1].forEach(function (b) {
+          for (let k = -2; k <= 2; k++) { const t = k * 0.03; B.rivet(1.8, a * (H + 0.011), b * (H + 0.011), C + t, 0.006); B.rivet(1.8, a * (H + 0.011), t, C + b * (H + 0.011), 0.006); B.rivet(1.8, t, a * (H + 0.011), C + b * (H + 0.011), 0.006); }
+          [-1, 1].forEach(function (c) { B.spike(1.45, a * H, b * H, C + c * H, 0.016, 0.052, a, b, c); });
+        });
+      });
+      B.prism(1.2, 0.05, 0.05, 0.018, 8, 0, 0, -0.012, 1, 1, Math.PI / 2, 0, 0); B.prism(0.7, 0.036, 0.04, 0.03, 8, 0, 0, 0.022, 1, 1, Math.PI / 2, 0, 0);
+      B.chain(1.6, [[0.048, 0.015, 0.02], [0.02, -0.05, -0.012], [-0.05, -0.012, -0.03], [-0.018, 0.05, -0.048], [0.045, 0.03, -0.052], [0.062, -0.07, -0.06], [0.05, -0.15, -0.04]], 0.0095);
+      B.rivet(1.1, 0.05, -0.162, -0.04, 0.017); for (let k = 0; k < 6; k++) { const a = k * 1.047; B.spike(1.4, 0.05, -0.162, -0.04, 0.006, 0.033, Math.cos(a), Math.sin(a), (k % 2) - 0.5); }
+      return B.geo();
+    }
+    function runes() {                                                          // a red mark burning on each side of the head of it
+      const B = Bake(9), C = -0.13, H = 0.076;
+      [-1, 1].forEach(function (s) { const L = function (y0, z0, y1, z1) { B.rod(1, [s * H, y0, C + z0], [s * H, y1, C + z1], 0.0022, 0.0022); }; L(0.038, -0.022, 0.0, -0.038); L(0.0, -0.038, -0.038, -0.022); L(0.038, 0.022, 0.0, 0.038); L(0.0, 0.038, -0.038, 0.022); });
+      [-1, 1].forEach(function (s) { const L = function (x0, z0, x1, z1) { B.rod(1, [x0, s * H, C + z0], [x1, s * H, C + z1], 0.0022, 0.0022); }; L(-0.038, -0.022, 0.0, -0.038); L(0.0, -0.038, 0.038, -0.022); L(-0.038, 0.022, 0.0, 0.038); L(0.0, 0.038, 0.038, 0.022); });
+      return B.geo();
+    }
+    function gauntlet() {                                                       // the left hand: a plated fist with long clawed fingers (the paw points along -z)
+      const B = Bake(14);
+      B.prism(0.85, 0.04, 0.047, 0.04, 8, 0, 0, 0.008, 1, 1, Math.PI / 2, 0, 0); B.prism(1.3, 0.05, 0.05, 0.009, 8, 0, 0, 0.028, 1, 1, Math.PI / 2, 0, 0);
+      B.box(1, 0.04, 0.078, 0.062, 0, 0, -0.038); B.box(1.2, 0.012, 0.07, 0.05, -0.024, 0, -0.036);
+      for (let k = 0; k < 3; k++) B.box(1.4, 0.007, 0.072, 0.009, -0.031, 0, -0.02 - k * 0.018);
+      for (let k = 0; k < 8; k++) { const a = k * 0.785; B.rivet(1.6, Math.cos(a) * 0.05, Math.sin(a) * 0.05, 0.02, 0.0045); }
+      for (let k = 0; k < 4; k++) {
+        const y = -0.028 + k * 0.0187, y1 = y * 1.35, y2 = y * 1.6, z = k === 0 || k === 3 ? 0.008 : 0;
+        B.rod(1, [-0.006, y, -0.066], [-0.006, y1, -0.1 + z], 0.0095, 0.0085); B.rod(1.1, [-0.006, y1, -0.1 + z], [0.008, y2, -0.128 + z], 0.0082, 0.007);
+        B.rivet(1.5, -0.006, y, -0.068, 0.011); B.rivet(1.4, -0.006, y1, -0.1 + z, 0.0098);
+        B.spike(0.45, 0.008, y2, -0.127 + z, 0.0065, 0.048, 0.7, y * 3, -1); B.spike(1.45, -0.018, y, -0.064, 0.0065, 0.026, -1, 0, -0.35);
+      }
+      B.rod(1, [0.004, 0.035, -0.022], [0.022, 0.062, -0.058], 0.012, 0.01); B.rod(1.1, [0.022, 0.062, -0.058], [0.035, 0.056, -0.09], 0.01, 0.008); B.rivet(1.4, 0.022, 0.062, -0.058, 0.011); B.spike(0.45, 0.035, 0.056, -0.09, 0.0065, 0.042, 0.45, -0.35, -1);
+      return B.geo();
+    }
+    const HEAD_SPOTS = [[0, -0.02, -0.096, 0, 0, -1, 0.05], [0, 0.11, -0.075, 0, 0.7, -0.7, 0.03], [0.07, 0, -0.065, 0.7, 0, -0.7, 0.035], [-0.07, 0, -0.065, -0.7, 0, -0.7, 0.035], [0, 0.07, -0.098, 0, 0.2, -1, 0.04]];
+    const BODY_SPOTS = [[0.07, -0.11, -0.104, 0.35, 0, -1, 0.05], [-0.07, -0.11, -0.104, -0.35, 0, -1, 0.05], [0, -0.2, -0.1, 0, 0, -1, 0.05], [0.05, -0.27, -0.064, 0.3, 0, -1, 0.035], [-0.05, -0.3, -0.064, -0.3, 0, -1, 0.035], [0, -0.415, -0.06, 0, 0, -1, 0.06], [0.14, -0.14, -0.05, 1, 0, -0.6, 0.03], [-0.14, -0.14, -0.05, -1, 0, -0.6, 0.03]];
+    const WING_SPOTS = [[0.3, 0.05, 0.05, 0, 0, -1, 0.09], [0.5, 0.03, 0.065, 0, 0, -1, 0.12], [0.2, -0.1, 0.03, 0, 0, -1, 0.08], [0.6, 0.1, 0.07, 0, 0, -1, 0.07], [0.3, 0.05, 0.09, 0, 0, 1, 0.09], [0.52, 0.02, 0.11, 0, 0, 1, 0.12]];
+    const MACE_SPOTS = [[0, 0, -0.207, 0, 0, -1, 0.05], [0.077, 0, -0.14, 1, 0, 0, 0.05], [-0.077, 0, -0.14, -1, 0, 0, 0.05], [0, 0.077, -0.14, 0, 1, 0, 0.05], [0, -0.077, -0.14, 0, -1, 0, 0.05]];
+    function fillHead(g, S) { g.add(mesh('helm', helmet)); g.add(mesh('eyes', eyes, kit().glow)); coat(S, g, 'bh', function () { return bloodGeo(31, HEAD_SPOTS, 0.017, 16, 0.07); }); }
+    function fillBody(g, S) {
+      g.add(mesh('torso', torso)); g.add(mesh('cracks', cracks, kit().glow));
+      coat(S, g, 'bb', function () { return bloodGeo(57, BODY_SPOTS, 0.024, 34, 0.1); });
+      const wings = [-1, 1].map(function (s) { const p = new THREE.Group(), m = mesh('wing', wing); p.position.set(s * 0.06, -0.1, 0.14); p.scale.x = s; p.add(m); coat(S, p, 'bw', function () { return bloodGeo(83, WING_SPOTS, 0.022, 30, 0.09); }); g.add(p); m.onBeforeRender = function () { p.rotation.y = -s * (0.16 + 0.11 * Math.sin(performance.now() * 0.0021)); p.updateMatrixWorld(true); }; return p; });
+      g.userData.wings = wings;
+    }
+    // hang a piece on a part of an arm once, then show or hide it
+    function hang(part, key, make, on) {
+      if (!part) return;
+      let m = part.userData.crs;
+      if (!m) { if (!on) return; m = part.userData.crs = mesh(key, make); m.layers.mask = part.layers.mask; part.add(m); }
+      m.visible = on;
+    }
+    const LIMB_SPOTS = [[1.9, 0.1, 0, 1, 0, 0, 0.3], [-1.9, 0.2, 0, -1, 0, 0, 0.3], [0, 0, 1.8, 0, 0, 1, 0.3], [0, -0.1, -1.8, 0, 0, -1, 0.3]];
+    // your own arms and paws (and another player's): right = the hand that carries the mace
+    function limb(arm, on, hnd, right, S) {
+      const u = arm.userData;
+      if (!on && !u.crsOn) return;
+      if (on && !u.crsOn) { u.crsM = [u.upper.material, u.fore.material, u.shoulder.material, u.elbow.material, u.wrist.material]; u.upper.material = u.fore.material = u.shoulder.material = u.elbow.material = u.wrist.material = kit().neck; }
+      if (!on && u.crsOn) { u.upper.material = u.crsM[0]; u.fore.material = u.crsM[1]; u.shoulder.material = u.crsM[2]; u.elbow.material = u.crsM[3]; u.wrist.material = u.crsM[4]; }
+      u.crsOn = on; u.crsR = on && right;
+      hang(u.upper, 'up', function () { return limbGeo(false); }, on); hang(u.fore, 'fo', function () { return limbGeo(true); }, on);
+      hang(u.shoulder, 'pau', pauldron, on); hang(u.elbow, 'elb', elbow, on);
+      if (on && S && !u.crsBl) u.crsBl = coat(S, u.fore, 'bl', function () { const g = bloodGeo(19, LIMB_SPOTS, 0.24, 22, 0.14); return g; }, u.fore.layers.mask);
+      if (u.crsBl && !on) u.crsBl.visible = false;
+      if (!hnd) return;
+      const f = hnd.userData.fingers;
+      
+      let mc = hnd.userData.crsMace, gt = hnd.userData.crsGaunt;
+      if (on && right && !mc) {
+        mc = hnd.userData.crsMace = mesh('mace', mace); mc.layers.mask = hnd.layers.mask; hnd.add(mc);
+        const rn = mesh('runes', runes, kit().glow); rn.layers.mask = hnd.layers.mask; mc.add(rn);
+        if (S) { coat(S, mc, 'bm', function () { return bloodGeo(5, MACE_SPOTS, 0.024, 36, 0.07); }, hnd.layers.mask); drip(mc, S, -0.13); }
+      }
+      if (on && !right && !gt) { gt = hnd.userData.crsGaunt = mesh('gaunt', gauntlet); gt.layers.mask = hnd.layers.mask; hnd.add(gt); }
+      if (mc) mc.visible = on && right; if (gt) gt.visible = on && !right;
+      // the paw itself is inside the mace or the gauntlet: its pieces are not drawn
+      const hid = hnd.userData.crsHid || (hnd.userData.crsHid = []);
+      hid.forEach(function (ch) { ch.visible = true; }); hid.length = 0;
+      if (on) { for (let i = 0; i < hnd.children.length; i++) { const ch = hnd.children[i]; if (ch !== mc && ch !== gt && ch.visible) { ch.visible = false; hid.push(ch); } } }
+    }
+    function avatar(av, on) {
+      if (on && !av.crsH) { av.crsS = owner(null); av.crsH = new THREE.Group(); fillHead(av.crsH, av.crsS); av.head.add(av.crsH); av.crsB = new THREE.Group(); fillBody(av.crsB, av.crsS); av.body.add(av.crsB); av.crsS.root = av.crsB; }
+      if (av.crsH) { av.crsH.visible = on; av.crsB.visible = on; if (!on) clean(av.crsS); }
+      if (on) { av.monH.visible = false; av.tbody.visible = false; av.bib.visible = false; av.neck.material = kit().neck; }
+      av.hs.forEach(function (h, i) { limb(h.arm, on, h.mesh, i === 1, av.crsS); });
+    }
+    return { fillHead: fillHead, fillBody: fillBody, limb: limb, avatar: avatar, owner: owner, splash: splash, clean: clean, neck: function () { return kit().neck; }, PAW: 0x3c1014, MACE_Z: 0.13 };
+  })();
   const headG = new THREE.Group();
   const foxHeadG = new THREE.Group(); fillFoxHead(foxHeadG, shirtMat, Survivors.cssFor('fox')); headG.add(foxHeadG);
   const catHeadG = new THREE.Group(); FoxLook.catHead(catHeadG, Survivors.cssFor('cat')); headG.add(catHeadG);
@@ -10420,6 +10785,10 @@ window.PX_EARLY = (function () {
   const spdHeadG = new THREE.Group(); spdHeadG.visible = false; headG.add(spdHeadG);
   const spdBodyG = new THREE.Group(); spdBodyG.visible = false; bodyG.add(spdBodyG);
   let spdBuilt = false;
+  const crsHeadG = new THREE.Group(); crsHeadG.visible = false; headG.add(crsHeadG);
+  const crsBodyG = new THREE.Group(); crsBodyG.visible = false; bodyG.add(crsBodyG);
+  const crsOwn = CrushLook.owner(crsBodyG);
+  let crsBuilt = false;
   const senHeadG = new THREE.Group(); senHeadG.visible = false; headG.add(senHeadG);
   const senBodyG = new THREE.Group(); senBodyG.visible = false; bodyG.add(senBodyG);
   let senBuilt = false;
@@ -10465,7 +10834,7 @@ window.PX_EARLY = (function () {
       shirtMat.color.setHex(0x0c0c0f); shirtMat.emissive.setHex(0x060608);
       hands.forEach(function (h) { h.mat.color.setHex(0x09090b); h.mat.emissive.setHex(0x040405); });
       neckM.material = shirtMat;
-      tailG.visible = false; foxHeadG.visible = false; catHeadG.visible = false; bearHeadG.visible = false; monHeadG.visible = !Monsters.isStalker() && !Monsters.isWendigo() && !Monsters.isShy() && !Monsters.isSpider() && !Monsters.isSen();
+      tailG.visible = false; foxHeadG.visible = false; catHeadG.visible = false; bearHeadG.visible = false; monHeadG.visible = !Monsters.isStalker() && !Monsters.isWendigo() && !Monsters.isShy() && !Monsters.isSpider() && !Monsters.isSen() && !Monsters.isCrusher();
       hands.forEach(function (h) { setMonFingers(h.mesh, true, Monsters.isSen() ? 'sen' : (Monsters.isShy() || Monsters.isSpider()) ? 'shy' : Monsters.isWendigo()); });
     } else {
       applyBodyColor(CONFIG.bodyColor);
@@ -10489,16 +10858,20 @@ window.PX_EARLY = (function () {
     const sen = Mon.mon && Monsters.isSen();                      // Sen: a normal-looking man in gold armour and a gold cape (Tobxz only)
     if (sen && !senBuilt) { senBuilt = true; SenLook.fillHead(senHeadG); SenLook.fillBody(senBodyG); senHeadG.traverse(function (o) { o.layers.set(HEAD_LAYER); }); }
     senHeadG.visible = sen; senBodyG.visible = sen;
-    wdgHeadG.visible = wdg; wdgBodyG.visible = wdg; foxBody.body.visible = !stk && !wdg && !shy && !spd && !sen; bibMesh.visible = !stk && !wdg && !shy && !spd && !sen;
-    hands.forEach(function (h) { MonLook.limb(h.arm, false, h.mesh); ShyLook.limb(h.arm, false, h.mesh); SpiderLook.limb(h.arm, false, h.mesh); SenLook.limb(h.arm, false, h.mesh); });                          // (the scales come off first, so the other monsters' arms save the plain fur as the one to put back)
+    const crs = Mon.mon && Monsters.isCrusher();                  // the crusher: a knight with wings and a square mace for a right hand
+    if (crs && !crsBuilt) { crsBuilt = true; CrushLook.fillHead(crsHeadG, crsOwn); CrushLook.fillBody(crsBodyG, crsOwn); crsHeadG.traverse(function (o) { o.layers.set(HEAD_LAYER); }); }
+    crsHeadG.visible = crs; crsBodyG.visible = crs; if (!crs) CrushLook.clean(crsOwn);
+    wdgHeadG.visible = wdg; wdgBodyG.visible = wdg; foxBody.body.visible = !stk && !wdg && !shy && !spd && !sen && !crs; bibMesh.visible = !stk && !wdg && !shy && !spd && !sen && !crs;
+    hands.forEach(function (h) { CrushLook.limb(h.arm, false, h.mesh); MonLook.limb(h.arm, false, h.mesh); ShyLook.limb(h.arm, false, h.mesh); SpiderLook.limb(h.arm, false, h.mesh); SenLook.limb(h.arm, false, h.mesh); });                          // (the scales come off first, so the other monsters' arms save the plain fur as the one to put back)
     Stalker.neck(neckM, stk, stkSk);
     if (stk) { const hc = stkSk ? Stalker.KFUR : Stalker.SKIN; hands.forEach(function (h) { h.mat.color.setHex(hc); h.mat.emissive.setHex(hc).multiplyScalar(0.3); }); }
     if (!wdg) hands.forEach(function (h) { Wendigo.limb(h.mesh, h.arm, false); });         // (the wendigo's arms are put back before the stalker's are set, and set after it)
     stalkerSync();
-    { const dm = Mon.mon && !stk && !wdg && !shy && !spd && !sen; MonLook.body(foxBody.body, bibMesh, dm); bibMesh.visible = !stk && !wdg && !shy && !spd && !sen && !dm; if (dm) neckM.material = MonLook.skin(); hands.forEach(function (h) { MonLook.limb(h.arm, dm, h.mesh); }); }      // (the default monster: body, neck, arms and paws in the face's skin, no pale chest patch)
+    { const dm = Mon.mon && !stk && !wdg && !shy && !spd && !sen && !crs; MonLook.body(foxBody.body, bibMesh, dm); bibMesh.visible = !stk && !wdg && !shy && !spd && !sen && !crs && !dm; if (dm) neckM.material = MonLook.skin(); hands.forEach(function (h) { MonLook.limb(h.arm, dm, h.mesh); }); }      // (the default monster: body, neck, arms and paws in the face's skin, no pale chest patch)
     if (shy) { hands.forEach(function (h) { ShyLook.limb(h.arm, true, h.mesh, shyS); }); neckM.material = shyS.skin; }
     if (spd) { hands.forEach(function (h) { SpiderLook.limb(h.arm, true, h.mesh); }); neckM.material = SpiderLook.skin(); }
     if (sen) { hands.forEach(function (h) { SenLook.limb(h.arm, true, h.mesh); }); neckM.material = SenLook.skin(); }
+    if (crs) { foxBody.body.visible = false; hands.forEach(function (h) { h.mat.color.setHex(CrushLook.PAW); h.mat.emissive.setHex(CrushLook.PAW).multiplyScalar(0.3); CrushLook.limb(h.arm, true, h.mesh, h.side === 'right' || (!h.side && h.i === 1), crsOwn); }); neckM.material = CrushLook.neck(); }
     if (wdg) { hands.forEach(function (h) { Wendigo.limb(h.mesh, h.arm, true); h.mat.color.setHex(Wendigo.SKIN); h.mat.emissive.setHex(Wendigo.SKIN).multiplyScalar(0.3); }); neckM.material = Wendigo.neckMat(); }
   }
   // which paw is the human hand and which is the spike (the right one is mirrored: its scale is negative); checked every frame because the controllers say which side they are late
@@ -10507,6 +10880,7 @@ window.PX_EARLY = (function () {
     const stk = Mon.mon && Monsters.isStalker();
     const sk = stk ? Monsters.skin() : '';
     hands.forEach(function (h) { Stalker.limb(h.mesh, h.arm, stk ? 2 : 0, sk); });
+    if (Mon.mon && Monsters.isCrusher()) hands.forEach(function (h) { const r = h.side === 'right' || (!h.side && h.i === 1); if (h.arm.userData.crsOn && h.arm.userData.crsR !== r) CrushLook.limb(h.arm, true, h.mesh, r, crsOwn); });   // (the controllers say which side they are late)
   }
 
   // picking another survivor in the shop: new coat and head at once, and the ability starts over
@@ -11427,7 +11801,151 @@ window.PX_EARLY = (function () {
       lensA = 0; lens.visible = false;
     }
 
+    /* ---- the Crusher's mace: the one it hits comes apart into 14 to 22 pieces, each falling, bouncing and coming to rest on its own, in a great deal of blood ---- */
+    const GIB_MAX = 66, gibs = [];
+    let gibKit = null;
+    const gibFur = {};
+    // each kind of piece is baked once into at most two meshes: the coat (in the victim's colour) and everything else (painted, and wet)
+    function gibBake() {
+      const pos = [], nor = [], col = [], c = new THREE.Color(), m = new THREE.Matrix4(), nm = new THREE.Matrix3(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new V3();
+      return {
+        add: function (geo, hex, x, y, z, rx, ry, rz, sx, sy, sz) {
+          const g = geo.index ? geo.toNonIndexed() : geo, P = g.attributes.position, N = g.attributes.normal;
+          q.setFromEuler(e.set(rx || 0, ry || 0, rz || 0)); m.compose(new V3(x || 0, y || 0, z || 0), q, new V3(sx || 1, sy || sx || 1, sz || sx || 1)); nm.getNormalMatrix(m); c.setHex(hex);
+          for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(m); pos.push(v.x, v.y, v.z); v.fromBufferAttribute(N, i).applyMatrix3(nm).normalize(); nor.push(v.x, v.y, v.z); col.push(c.r, c.g, c.b); }
+        },
+        geo: function () { if (!pos.length) return null; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeBoundingSphere(); return g; }
+      };
+    }
+    function gibShape(kind) {
+      const K = gibParts(); if (K.cache[kind]) return K.cache[kind];
+      const F = gibBake(), G = gibBake(), W = 0xffffff, FLESH = 0x9c1822, DARK = 0x4a0308, PINK = 0xc7646c, BONE = 0xe8dfc6, CREAM = 0xece2cc, BLACK = 0x0c0808, PAD = 0x3a1c1c;
+      const S = K.ball, cy = K.cyl, cn = K.cone, tet = K.tet, tor = K.tor;
+      // the torn end of something: a ragged ring of flesh, strings hanging off it, the bone in the middle
+      const stump = function (x, y, z, r, dir, bone) {
+        G.add(S, DARK, x, y, z, 0, 0, 0, r, r * 0.34, r); G.add(S, FLESH, x, y + dir * r * 0.12, z, 0, 0, 0, r * 0.72, r * 0.3, r * 0.72);
+        for (let i = 0; i < 9; i++) { const a = i / 9 * 6.2832, l = r * (0.35 + 0.5 * ((i * 7) % 5) / 5); G.add(cn, i % 3 ? FLESH : DARK, x + Math.cos(a) * r * 0.8, y + dir * l * 0.5, z + Math.sin(a) * r * 0.8, dir < 0 ? Math.PI : 0, 0, 0, r * 0.22, l, r * 0.22); }
+        for (let i = 0; i < 3; i++) { const a = i * 2.3 + 0.7; G.add(cy, PINK, x + Math.cos(a) * r * 0.45, y + dir * r * 0.9, z + Math.sin(a) * r * 0.45, Math.sin(a) * 0.5, 0, Math.cos(a) * 0.5, r * 0.07, r * (1.1 + i * 0.3), r * 0.07); }
+        if (bone) { G.add(cy, BONE, x, y + dir * r * 0.9, z, 0, 0, 0.12, r * 0.24, r * 1.8, r * 0.24); for (let i = 0; i < 4; i++) G.add(tet, BONE, x + Math.cos(i * 1.7) * r * 0.2, y + dir * r * (1.75 + 0.14 * (i % 2)), z + Math.sin(i * 1.7) * r * 0.2, i, i * 2, 0, r * 0.2); }
+      };
+      const fingers = function (x, y, z, k) {
+        for (let i = 0; i < 4; i++) { const fx = x + (i - 1.5) * 0.021 * k; F.add(cy, W, fx, y - 0.026 * k, z - 0.012 * k, 0.45, 0, (i - 1.5) * -0.12, 0.0095 * k, 0.036 * k, 0.0095 * k); F.add(S, W, fx, y - 0.045 * k, z - 0.022 * k, 0, 0, 0, 0.011 * k); G.add(cn, BLACK, fx, y - 0.056 * k, z - 0.03 * k, Math.PI + 0.6, 0, 0, 0.004 * k, 0.018 * k, 0.004 * k); G.add(S, PAD, fx, y - 0.044 * k, z - 0.031 * k, 0, 0, 0, 0.006 * k); }
+        G.add(S, PAD, x, y - 0.004, z - 0.03 * k, 0, 0, 0, 0.02 * k, 0.017 * k, 0.008 * k);
+      };
+      let r = 0.04;
+      if (kind === 'head') {
+        F.add(S, W, 0, 0, 0, 0, 0, 0, 0.095, 0.086, 0.092);
+        [-1, 1].forEach(function (a) {
+          F.add(cn, W, a * 0.058, 0.09, 0.005, -0.1, 0, a * -0.35, 0.034, 0.082, 0.022); G.add(cn, 0x6e2a30, a * 0.057, 0.086, -0.011, -0.1, 0, a * -0.35, 0.02, 0.056, 0.008); F.add(cn, W, a * 0.09, -0.02, -0.01, 0, 0, a * -1.9, 0.026, 0.06, 0.02);
+          G.add(S, CREAM, a * 0.04, -0.028, -0.066, 0, 0, 0, 0.04, 0.03, 0.028); G.add(S, W, a * 0.035, 0.016, -0.08, 0, 0, 0, 0.018, 0.02, 0.012); G.add(S, BLACK, a * 0.035, 0.014, -0.092, 0, 0, 0, 0.009, 0.012, 0.005); G.add(S, W, a * 0.031, 0.02, -0.096, 0, 0, 0, 0.0028); F.add(S, W, a * 0.036, 0.038, -0.077, 0, 0, a * 0.3, 0.026, 0.008, 0.016);
+          for (let w = 0; w < 3; w++) G.add(cy, 0x2a1a16, a * 0.085, -0.022 - w * 0.008, -0.078, 0, a * 0.3, 1.5708 + a * (w - 1) * 0.18, 0.0009, 0.065, 0.0009);
+        });
+        F.add(S, W, 0, -0.02, -0.09, 0, 0, 0, 0.027, 0.025, 0.05); G.add(S, CREAM, 0, -0.036, -0.103, 0, 0, 0, 0.022, 0.014, 0.038); G.add(S, BLACK, 0, -0.01, -0.141, 0, 0, 0, 0.012, 0.01, 0.009); G.add(S, 0xb4525c, 0.008, -0.056, -0.104, 0.3, 0, 0.2, 0.011, 0.004, 0.026);
+        stump(0, -0.078, 0.008, 0.05, -1, true); r = 0.09;
+      } else if (kind === 'arm' || kind === 'leg') {
+        const t = kind === 'leg' ? 1.3 : 1;
+        F.add(cy, W, 0, 0.05, 0, 0, 0, 0.06, 0.033 * t, 0.1, 0.033 * t); F.add(S, W, 0.003, 0, 0, 0, 0, 0, 0.033 * t); F.add(cy, W, -0.012, -0.048, -0.012, 0.28, 0, -0.22, 0.027 * t, 0.1, 0.027 * t);
+        F.add(S, W, -0.022, -0.105, -0.028, 0, 0, 0, 0.034 * t, 0.028 * t, 0.038 * t); fingers(-0.022, -0.105, -0.028, t);
+        stump(0.005, 0.1, 0, 0.033 * t, 1, true); r = 0.05 * t;
+      } else if (kind === 'half') {
+        F.add(S, W, 0, -0.012, 0.012, 0, 0, 0, 0.11, 0.092, 0.078); G.add(S, CREAM, 0, -0.022, -0.04, 0, 0, 0, 0.066, 0.064, 0.036);
+        stump(0, 0.064, 0.008, 0.078, 1, false);
+        for (let i = 0; i < 4; i++) G.add(tor, BONE, 0, 0.082 + i * 0.017, 0.012, 1.5708, 0, 0.5, 0.07 - i * 0.009);
+        for (let i = 0; i < 5; i++) G.add(S, BONE, 0, 0.055 + i * 0.022, 0.062, 0, 0, 0, 0.014, 0.01, 0.014);
+        G.add(S, 0x6a0a12, -0.035, 0.078, -0.012, 0.4, 0.6, 0, 0.03, 0.022, 0.026); G.add(tor, PINK, 0.028, 0.072, -0.02, 1.2, 0.4, 0, 0.026, 0.026, 0.05); r = 0.09;
+      } else if (kind === 'hunk') {
+        F.add(S, W, 0, -0.008, 0, 0.3, 0.2, 0, 0.064, 0.046, 0.056); G.add(S, FLESH, 0.006, 0.02, 0.004, 0, 0.5, 0.2, 0.052, 0.032, 0.046); G.add(S, DARK, -0.02, 0.028, -0.012, 0, 0, 0, 0.024); G.add(cy, BONE, 0.02, 0.042, 0.008, 0.3, 0, -0.7, 0.009, 0.06, 0.009); G.add(S, BONE, 0.04, 0.062, 0.016, 0, 0, 0, 0.012);
+        for (let i = 0; i < 6; i++) G.add(cn, FLESH, Math.cos(i) * 0.045, 0.026, Math.sin(i) * 0.04, Math.sin(i) * 1.1, 0, -Math.cos(i) * 1.1, 0.012, 0.035, 0.012);
+        r = 0.055;
+      } else if (kind === 'tail') {
+        [[0, 0, -0.07, 0.04], [0.006, 0.006, -0.02, 0.05], [0.004, 0.016, 0.035, 0.052]].forEach(function (a) { F.add(S, W, a[0], a[1], a[2], 0, 0, 0, a[3], a[3], a[3] * 1.3); });
+        G.add(S, CREAM, 0, 0.028, 0.085, -0.3, 0, 0, 0.034, 0.034, 0.05); G.add(cn, CREAM, 0, 0.044, 0.135, 1.25, 0, 0, 0.022, 0.05, 0.022);
+        G.add(S, DARK, 0, -0.002, -0.114, 0, 0, 0, 0.028, 0.028, 0.01); G.add(S, BONE, 0, 0, -0.125, 0, 0, 0, 0.01); r = 0.045;
+      } else if (kind === 'rib') {
+        for (let i = 0; i < 3; i++) G.add(tor, BONE, 0, 0, i * 0.028 - 0.028, 0, 0, 0.3, 0.07 - i * 0.004);
+        G.add(cy, BONE, 0.066, 0.02, 0, 1.5708, 0, 0, 0.012, 0.085, 0.012); G.add(S, FLESH, 0.064, 0.024, 0, 0, 0, 0, 0.022, 0.026, 0.045); G.add(S, DARK, 0.02, 0.066, 0.01, 0, 0, 0, 0.02, 0.01, 0.022); r = 0.035;
+      } else if (kind === 'spine') {
+        for (let i = 0; i < 6; i++) { const x = Math.sin(i * 0.7) * 0.012, y = i * 0.027 - 0.068; G.add(cy, BONE, x, y, 0, 0, 0, Math.cos(i * 0.7) * -0.2, 0.017, 0.017, 0.017); G.add(cn, BONE, x, y, 0.024, 1.5708, 0, 0, 0.007, 0.028, 0.007); G.add(cy, BONE, x, y, 0, 0, 0, 1.5708, 0.005, 0.052, 0.005); G.add(S, i % 2 ? PINK : FLESH, x, y + 0.013, 0, 0, 0, 0, 0.012, 0.007, 0.012); }
+        stump(0, -0.082, 0, 0.022, -1, false); r = 0.035;
+      } else if (kind === 'gut') {
+        G.add(tor, PINK, 0, 0, 0, 1.45, 0, 0, 0.056, 0.056, 0.17); G.add(tor, 0xb4525c, 0.026, 0.012, 0.018, 1.7, 0.5, 2, 0.04, 0.04, 0.17); G.add(tor, PINK, -0.02, 0.02, -0.02, 1.2, -0.4, 4, 0.032, 0.032, 0.16); G.add(S, DARK, 0.05, 0.004, 0, 0, 0, 0, 0.018); r = 0.03;
+      } else if (kind === 'organ') {
+        G.add(S, 0x5a0c14, -0.012, 0, 0, 0, 0, 0.3, 0.036, 0.03, 0.028); G.add(S, 0x72141c, 0.024, 0.008, 0.006, 0, 0, -0.4, 0.028, 0.034, 0.024); G.add(cy, PINK, 0, 0.038, 0, 0, 0, 0.5, 0.009, 0.04, 0.009); G.add(cy, 0x8a3a58, 0.016, 0.036, 0.004, 0.2, 0, -0.6, 0.006, 0.034, 0.006); r = 0.038;
+      } else if (kind === 'eye') {
+        G.add(S, W, 0, 0, 0, 0, 0, 0, 0.019); G.add(S, 0x7a4a14, 0, 0, -0.014, 0, 0, 0, 0.011, 0.011, 0.007); G.add(S, BLACK, 0, 0, -0.02, 0, 0, 0, 0.006, 0.006, 0.003); G.add(cy, PINK, 0.004, -0.004, 0.035, 1.35, 0, -0.1, 0.004, 0.038, 0.004); G.add(S, FLESH, 0.008, -0.008, 0.055, 0, 0, 0, 0.008); r = 0.018;
+      } else if (kind === 'ear') {
+        F.add(cn, W, 0, 0.008, 0, 0, 0, 0, 0.036, 0.08, 0.022); G.add(cn, 0x6e2a30, 0, 0.004, -0.014, 0, 0, 0, 0.022, 0.056, 0.008); stump(0, -0.034, 0, 0.024, -1, false); r = 0.03;
+      } else {
+        F.add(S, W, 0, -0.006, 0, 0.4, 0, 0.3, 0.04, 0.024, 0.034); G.add(S, FLESH, 0.004, 0.012, 0, 0, 0.3, 0, 0.032, 0.022, 0.028); G.add(tet, BONE, 0.016, 0.028, 0.006, 1, 2, 0, 0.013); for (let i = 0; i < 4; i++) G.add(cn, DARK, Math.cos(i * 1.6) * 0.028, 0.016, Math.sin(i * 1.6) * 0.024, Math.sin(i * 1.6), 0, -Math.cos(i * 1.6), 0.008, 0.026, 0.008); r = 0.035;
+      }
+      return (K.cache[kind] = { fur: F.geo(), gore: G.geo(), r: r });
+    }
+    function gibParts() {
+      if (gibKit) return gibKit;
+      gibKit = { cache: {}, ball: new THREE.SphereGeometry(1, 10, 7), cyl: new THREE.CylinderGeometry(1, 0.86, 1, 9), cone: new THREE.ConeGeometry(1, 1, 6), tet: new THREE.IcosahedronGeometry(1, 0), tor: new THREE.TorusGeometry(1, 0.12, 6, 18, 4.3),
+        goreM: new THREE.MeshPhongMaterial({ vertexColors: true, specular: 0x553333, shininess: 40, emissive: 0x140203 }) };
+      return gibKit;
+    }
+    function gibPiece(kind, fm) {
+      const K = gibParts(), S = gibShape(kind), g = new THREE.Group();
+      if (S.fur) g.add(new THREE.Mesh(S.fur, fm));
+      if (S.gore) g.add(new THREE.Mesh(S.gore, K.goreM));
+      return { g: g, r: S.r };
+    }
+    // p: the middle of the body; d: the way the blow went; fur: the colour of the coat. Returns how many pieces it came to.
+    function gib(p, d, fur) {
+      const key = String(fur || '#c96a25');
+      let fm = gibFur[key];
+      if (!fm) { let c; try { c = new THREE.Color(key); } catch (e) { c = new THREE.Color(0xc96a25); } fm = gibFur[key] = new THREE.MeshLambertMaterial({ color: c, emissive: c.clone().multiplyScalar(0.25) }); }
+      const n = 14 + Math.floor(R() * 9);
+      const kinds = ['head', 'arm', 'arm', 'leg', 'leg', 'half', 'half', 'tail', 'rib', 'spine', 'gut', 'organ', 'hunk', 'eye'], extra = ['bit', 'ear', 'gut', 'organ', 'rib', 'hunk', 'eye', 'ear'];
+      for (let i = kinds.length; i < n; i++) kinds.push(extra[i - 14]);
+      const dl = Math.hypot(d.x, d.y, d.z) || 1;
+      for (let i = 0; i < n; i++) {
+        const P = gibPiece(kinds[i], fm), k = kinds[i], up = k === 'head' || k === 'ear' || k === 'eye' ? 0.2 : (k === 'tail' || k === 'half' ? -0.12 : (R() - 0.5) * 0.3);
+        P.g.position.set(p.x + (R() - 0.5) * 0.14, p.y + up, p.z + (R() - 0.5) * 0.14);
+        P.g.rotation.set(R() * 6.28, R() * 6.28, R() * 6.28);
+        P.v = new V3(d.x / dl * (1.2 + R() * 2.6) + (R() - 0.5) * 3, 1.2 + R() * 3.2 + d.y / dl, d.z / dl * (1.2 + R() * 2.6) + (R() - 0.5) * 3);
+        P.w = new V3((R() - 0.5) * 16, (R() - 0.5) * 16, (R() - 0.5) * 16);
+        P.life = 25 + R() * 4; P.rest = false; P.drip = R() * 0.1; P.hits = 0;
+        root.add(P.g); gibs.push(P);
+      }
+      while (gibs.length > GIB_MAX) root.remove(gibs.shift().g);
+      try { CrushLook.splash(p); } catch (e) { /* the look is optional */ }
+      chunks(p, d, 34); chunks({ x: p.x, y: p.y + 0.2, z: p.z }, { x: 0, y: 1, z: 0 }, 16);
+      pool(p.x, p.y, p.z, 1.5);
+      if (bloodOn) for (let i = 0; i < 14; i++) { const x = p.x + (R() - 0.5) * 2, z = p.z + (R() - 0.5) * 2, f = floorBelow(x, p.y, z); if (f !== null) splat(x, f, z, 0, 1, 0, 0.16 + R() * 0.3); }
+      return n;
+    }
+    function gibStep(dt) {
+      for (let i = gibs.length - 1; i >= 0; i--) {
+        const c = gibs[i];
+        c.life -= dt;
+        if (c.life <= 0) { root.remove(c.g); gibs.splice(i, 1); continue; }
+        if (c.life < 1) c.g.scale.setScalar(Math.max(0.01, c.life));
+        if (c.rest) continue;
+        const steps = c.v.lengthSq() > 9 ? 3 : 1, h = dt / steps;
+        for (let k = 0; k < steps; k++) {
+          c.v.y -= 9.8 * h;
+          c.g.position.addScaledVector(c.v, h);
+          tv.copy(c.g.position);
+          if (!pushOut(tv, c.r * 0.8, tcor)) continue;
+          c.g.position.add(tcor);
+          const l = tcor.length() || 1, nx = tcor.x / l, ny = tcor.y / l, nz = tcor.z / l, vn = c.v.x * nx + c.v.y * ny + c.v.z * nz;
+          if (vn >= 0) continue;
+          c.v.x -= 1.35 * vn * nx; c.v.y -= 1.35 * vn * ny; c.v.z -= 1.35 * vn * nz;                      // it bounces
+          c.v.multiplyScalar(ny > 0.5 ? 0.72 : 0.85); c.w.multiplyScalar(0.6);
+          c.w.x += c.v.z * 3; c.w.z -= c.v.x * 3;                                                        // and rolls on
+          if (bloodOn && Math.abs(vn) > 0.8 && c.hits++ < 3) splat(c.g.position.x - nx * c.r, c.g.position.y - ny * c.r, c.g.position.z - nz * c.r, nx, ny, nz, c.r * 2.4 + 0.05 * R());
+          if (ny > 0.5 && c.v.lengthSq() < 0.2) { c.rest = true; c.v.set(0, 0, 0); break; }
+        }
+        c.g.rotation.x += c.w.x * dt; c.g.rotation.y += c.w.y * dt; c.g.rotation.z += c.w.z * dt;
+      }
+    }
+    function gibClear() { gibs.forEach(function (c) { root.remove(c.g); }); gibs.length = 0; }
+
     return {
+      gib: gib, gibCount: function () { return gibs.length; },
       setBlood: setBlood, blood: function () { return bloodOn; },
       wipe: function (on) { wipeKey = !!on; }, root: root, rip: rip, spray: spray, chunks: chunks, splat: splat, pool: pool, floorBelow: floorBelow, screen: screen,
       stumpFor: makeStump, stains: makeStains, bruises: makeBruises, setBruises: setBruises, piece: function (kind, fur, css) { return kind === 3 ? makeHead(fur, css) : makeArm(fur); },
@@ -11504,11 +12022,13 @@ window.PX_EARLY = (function () {
           if (!live) { dHigh = 0; drops.visible = false; }
         }
         chunkStep(dt);
+        gibStep(dt);
         partStep(dt);
         poolStep();
         woundStep();
       },
       clear: function () {
+        gibClear();
         wounds.forEach(function (w) { sleeve(w.u, false); }); wounds.clear();
         for (let i = 0; i < MAXD; i++) { dLife[i] = 0; dPos[i * 3 + 1] = -9999; }
         dHigh = 0; dLive = 0; dNext = 0; drops.visible = false; dAttr.needsUpdate = true;
@@ -11581,7 +12101,7 @@ window.PX_EARLY = (function () {
     // v238: Sen is for Tobxz. The server says he is yours when the verified Tobxz joins a room (and the device remembers that), and a callsign of Tobxz is enough on this device too: nobody else can join a room under that
     // name (the server keeps it for the device that owns it), so he is also there in your lobby and offline, not only while you are in a room.
     function senKnown() { try { if (localStorage.getItem('protex_sen') === '1') return true; } catch (e) { /* storage is optional */ } return String(ui.name || '').trim().toLowerCase() === 'tobxz'; }
-    function senSync() { try { const t = net.senOk === true || senKnown(); Monsters.setOwned('sen', t); if (t) ['stalker', 'wendigo', 'shy', 'spider'].forEach(function (id) { Monsters.setOwned(id, true); }); } catch (e) { /* Sen is optional */ } }       // (v260: Tobxz has every monster)
+    function senSync() { try { const t = net.senOk === true || senKnown(); Monsters.setOwned('sen', t); if (t) ['stalker', 'wendigo', 'shy', 'spider', 'crusher'].forEach(function (id) { Monsters.setOwned(id, true); }); } catch (e) { /* Sen is optional */ } }       // (v260: Tobxz has every monster)
     senSync();
     function isHost() { return inRoom() && net.hostId === net.id; }
     function serverUrl() {
@@ -12122,18 +12642,20 @@ window.PX_EARLY = (function () {
               if (fe & 128) av.erDead = true;
               if ((av.erDead && !(fe & 128)) || tn > av.erUntil || (!av.erDead && tn > av.erT0 + 8)) { av.erUntil = 0; av.erDead = false; }
             }
-            av.g.visible = !(flags & 8) && !wornIds.has(wid) && !Safety.blocked(wid) && !av.erUntil;    // bit 3: that player left VR; a body a wendigo is wearing is not drawn
+            if (flags & 536870912) { if (!av.crushed) { av.crushed = true; if (av.g.visible) { const ga = Math.random() * 6.2832, hp = av.head.position; Gore.gib({ x: hp.x, y: hp.y - 0.35, z: hp.z }, { x: Math.sin(ga), y: 0, z: Math.cos(ga) }, '#' + av.fur.color.getHexString()); Ambience.crack(0.5); } } } else av.crushed = false;      // (taken apart by the crusher's mace)
+            av.g.visible = !(flags & 8) && !wornIds.has(wid) && !Safety.blocked(wid) && !av.erUntil && !av.crushed;    // bit 3: that player left VR; a body a wendigo is wearing is not drawn
             if (!av.g.visible) return;
             pose(av, sm, t);
           });
         }
       };
       // switch a remote player between the fox look and the monster look
-      function setLook(av, mon, cat, stk, wdg, sk, shy, bear, spd, sen) {
+      function setLook(av, mon, cat, stk, wdg, sk, shy, bear, spd, sen, crs) {
+        crs = !!(mon && crs);
         cat = !!cat; bear = !!bear && !cat; stk = !!(mon && stk); wdg = !!(mon && wdg && !stk); shy = !!(mon && shy && !stk && !wdg); spd = !!(mon && spd && !stk && !wdg && !shy); sen = !!(mon && sen && !stk && !wdg && !shy && !spd); sk = stk ? (sk || '') : '';
         const lk = (av.dc || '') + '|' + (av.cf || '');
-        if (av.mon === mon && av.cat === cat && !!av.bear === bear && av.lcol === lk && av.stk === stk && av.wdg === wdg && av.shy === shy && !!av.spd === spd && !!av.sen === sen && (av.sk || '') === sk) return;
-        av.mon = mon; av.cat = cat; av.bear = bear; av.lcol = lk; av.stk = stk; av.wdg = wdg; av.shy = shy; av.spd = spd; av.sen = sen; av.sk = sk;
+        if (av.mon === mon && av.cat === cat && !!av.bear === bear && av.lcol === lk && av.stk === stk && av.wdg === wdg && av.shy === shy && !!av.spd === spd && !!av.sen === sen && !!av.crs === crs && (av.sk || '') === sk) return;
+        av.mon = mon; av.cat = cat; av.bear = bear; av.lcol = lk; av.stk = stk; av.wdg = wdg; av.shy = shy; av.spd = spd; av.sen = sen; av.sk = sk; av.crs = crs;
         const fc = avatarFur(av);
         if (cat && (!av.catH || av.catC !== fc)) { if (av.catH) clearGroup(av.catH); else { av.catH = new THREE.Group(); av.head.add(av.catH); } FoxLook.catHead(av.catH, fc); av.catC = fc; av.catH.visible = !mon && cat; }
         if (bear && (!av.bearH || av.bearC !== fc)) { if (av.bearH) clearGroup(av.bearH); else { av.bearH = new THREE.Group(); av.head.add(av.bearH); } FoxLook.bearHead(av.bearH, fc); av.bearC = fc; }
@@ -12153,7 +12675,7 @@ window.PX_EARLY = (function () {
           av.bib.material = bear ? av.bellyM : creamMat; av.neck.material = bear ? av.fur : creamMat;
           av.hs.forEach(function (h) { setMonFingers(h.mesh, false); });
         }
-        av.hs.forEach(function (h) { MonLook.limb(h.arm, false, h.mesh); ShyLook.limb(h.arm, false, h.mesh); SpiderLook.limb(h.arm, false, h.mesh); SenLook.limb(h.arm, false, h.mesh); });                       // (scales off first, so the other monsters' arms save the plain fur)
+        av.hs.forEach(function (h) { CrushLook.limb(h.arm, false, h.mesh); MonLook.limb(h.arm, false, h.mesh); ShyLook.limb(h.arm, false, h.mesh); SpiderLook.limb(h.arm, false, h.mesh); SenLook.limb(h.arm, false, h.mesh); });                       // (scales off first, so the other monsters' arms save the plain fur)
         Wendigo.pre(av, wdg);
         Stalker.avatar(av, stk, sk);
         Wendigo.avatar(av, wdg);
@@ -12161,7 +12683,8 @@ window.PX_EARLY = (function () {
         SpiderLook.avatar(av, spd);
         SenLook.avatar(av, sen);
         if (mon) av.hs.forEach(function (h) { setMonFingers(h.mesh, true, sen ? 'sen' : (shy || spd) ? 'shy' : wdg); });
-        { const dm = mon && !stk && !wdg && !shy && !spd && !sen; MonLook.body(av.tbody, av.bib, dm); if (dm) { av.bib.visible = false; av.neck.material = MonLook.skin(); } av.hs.forEach(function (h) { MonLook.limb(h.arm, dm, h.mesh); }); }      // (the default monster: body, neck, arms and paws in the face's skin, no pale chest patch)
+        { const dm = mon && !stk && !wdg && !shy && !spd && !sen && !crs; MonLook.body(av.tbody, av.bib, dm); if (dm) { av.bib.visible = false; av.neck.material = MonLook.skin(); } av.hs.forEach(function (h) { MonLook.limb(h.arm, dm, h.mesh); }); }      // (the default monster: body, neck, arms and paws in the face's skin, no pale chest patch)
+        CrushLook.avatar(av, crs); if (crs) av.hs.forEach(function (h) { h.mat.color.setHex(CrushLook.PAW); h.mat.emissive.setHex(CrushLook.PAW).multiplyScalar(0.3); });
       }
       // a monster is twisting this fox's head (tw = how far the head is turned, in radians, -pi .. pi) or has snapped its neck (snap): every screen draws the head turned,
       // and a snapped neck hangs limp with the head turned right round. Whoever tells it (the holder's pose, or our own paw) calls this every frame.
@@ -12255,7 +12778,7 @@ window.PX_EARLY = (function () {
       function pose(av, s, t) {
         if (!av.tagOff) av.tag.visible = !((s[29] | 0) & 32) || !!av.dis;                                 // (v252: a monster has no name tag; a wendigo wearing a body shows the name of the body)
         av.png = !!((s[29] | 0) & 4194304);                                                    // (bit 22: this survivor stood still for 20 s and is pinged for 5 s: monsters see it through the walls)
-        setLook(av, !!((s[29] | 0) & 32), Survivors.catOf(av.dis ? av.disV : s[32]), Monsters.stalkerOf(s[32]), Monsters.wendigoOf(s[32]), Monsters.skinOf(s[29] | 0), Monsters.shyOf(s[32]), av.dis ? (av.disS & 16777216) !== 0 : ((s[29] | 0) & 16777216) !== 0, Monsters.spiderOf(s[29] | 0), Monsters.senOf(s[29] | 0, s[32]));
+        setLook(av, !!((s[29] | 0) & 32), Survivors.catOf(av.dis ? av.disV : s[32]), Monsters.stalkerOf(s[32]), Monsters.wendigoOf(s[32]), Monsters.skinOf(s[29] | 0), Monsters.shyOf(s[32]), av.dis ? (av.disS & 16777216) !== 0 : ((s[29] | 0) & 16777216) !== 0, Monsters.spiderOf(s[29] | 0), Monsters.senOf(s[29] | 0, s[32]), Monsters.crusherOf(s[29] | 0));
         if (av.sen) SenLook.darkRemote(av, ((s[29] | 0) & 134217728) !== 0, t); else if (av.dk && av.dk.act) SenLook.dark.end(av.dk);   // (v239: Sen turning into Darkness)
         if (av.mon && !((s[29] | 0) & 200)) remoteStep(av, s); else av.pf = undefined;
         if (av.mon && av.shy && ((s[29] | 0) & 8388608)) shyRemote(av, s); else av.shyT0 = 0;
@@ -12411,7 +12934,7 @@ window.PX_EARLY = (function () {
               tmpV3.copy(av.sh[i]).add(tmpV2).multiplyScalar(0.5); tmpV3.y -= 0.1 * K;
               Limp.init(a, tmpV3, tmpV2);
             }
-            Limp.step(a, av.sh[i], 0.36 * K * (av.mon && !(av.wdg || av.shy || av.stk || av.spd || av.sen) ? 1 : LONG_ARM), K, Math.min(0.1, Math.max(0, t - (av.lmT === undefined ? t : av.lmT))));
+            Limp.step(a, av.sh[i], 0.36 * K * (av.mon && !(av.wdg || av.shy || av.stk || av.spd || av.sen) ? 1 : LONG_ARM) * (av.crs ? 1.1 : 1), K, Math.min(0.1, Math.max(0, t - (av.lmT === undefined ? t : av.lmT))));
             Limp.paw(a, tmpV2, tmpQ2);
             h.mesh.position.lerp(tmpV2, lm.w); h.mesh.quaternion.slerp(tmpQ2, lm.w);
             cu.pointer += (0.3 - cu.pointer) * lm.w; cu.pinky += (0.3 - cu.pinky) * lm.w; cu.thumb += (0.25 - cu.thumb) * lm.w;     // the fingers go slack
@@ -12423,7 +12946,7 @@ window.PX_EARLY = (function () {
           const pdA = av.plP0 ? av.plP.distanceTo(av.plP0) : 0, onA = pulled && av.plW > 0.2 && pdA > 0.01, fA = Math.min(1, pdA / (av.plS || 0.35));
           if (onA) { pullSepV.copy(h.mesh.position).sub(av.sh[i]); if (pullSepV.lengthSq() > 1e-6) { pullSepV.normalize().multiplyScalar(0.14 * Math.pow(Math.min(1, pdA / 0.34), 1.3)); pullSepOn = true; } }
           h.arm.userData.bandOn = !lost && !!(fl & (131072 << i));
-          poseArmM = (av.wdg ? WDG_ARM : (av.shy ? SHY.arm : 1)) * (av.mon && !(av.wdg || av.shy || av.stk || av.spd || av.sen) ? 1 : LONG_ARM);
+          poseArmM = (av.wdg ? WDG_ARM : (av.shy ? SHY.arm : 1)) * (av.mon && !(av.wdg || av.shy || av.stk || av.spd || av.sen) ? 1 : LONG_ARM) * (av.crs ? 1.1 : 1);
           poseArm(h, h.mesh.position, side, av.body.position, rx, rz, fx, fz, K, limpE, limpW, av.sh[i]);
           pullSepOn = false;
           { const E = h.arm.userData.shoulder.position; stretchTendons(av, i, av.sh[i], E, fA, onA, true); bD.copy(h.mesh.position).sub(E).normalize(); pullBlood(av, i, E, bD, fA, onA, t); }
@@ -12567,7 +13090,7 @@ window.PX_EARLY = (function () {
         flags |= 6;
       }
       for (const q of [10, 17]) if (!s[q + 3] && !s[q] && !s[q + 1] && !s[q + 2]) s[q + 3] = 1;   // a hand that is not tracked still sends a valid rotation
-      s[21] = bodyYaw; s[22] = bodyLean; s[29] = flags | Rip.flags() | Rip.pullFlag() | Grab.thrownFlag() | SuitBling.code() | SantaBling.code() | Monsters.skinCode() | Monsters.spiderCode() | StillPing.code() | Survivors.flag() | Escape.flag();   // (Rip: arms or head torn off, bleeding out; and which limb we are pulling: bits 13-14)
+      s[21] = bodyYaw; s[22] = bodyLean; s[29] = flags | Rip.flags() | Rip.pullFlag() | Grab.thrownFlag() | SuitBling.code() | SantaBling.code() | Monsters.skinCode() | Monsters.spiderCode() | Monsters.crusherCode() | (Rag.state === 2 && Rag.crushed ? 536870912 : 0) | StillPing.code() | Survivors.flag() | Escape.flag();   // (Rip: arms or head torn off, bleeding out; and which limb we are pulling: bits 13-14)
       const gT = Grab.targetId();
       s[30] = Heal.id() || gT || Punch.targetId() || Grab.hitId(); s[31] = Heal.id() ? Heal.code() : (!gT && !Punch.targetId() && Grab.hitId()) ? 5000 + Grab.hitSeq() : ((gT && Rip.code() && Rip.id() === gT) ? Rip.code() : ((gT && Punch.targetId() === gT) ? 20000 : 0) + (gT ? Grab.hand() : Punch.hand()) + 2 * ((gT && Punch.targetId() !== gT) ? 0 : Punch.seq())); s[32] = Grab.throwSeq() + 1000 * Carry.code() + (Mon.mon && Monsters.isShy() ? 96 : CaneBling.code() + Survivors.code() + MedkitBling.code() + (Mon.mon ? Monsters.code() : 0) + HatBling.code()) / 100;   // (and the pieces we carry, above 1000) the monster's grab: which player is held, in which paw, and the number of the throw that is happening (0 = none)
       { const nk = Grab.neckCode(); if (nk) { const nid = Grab.neckId(); if (nid && (!s[30] || s[30] === nid)) { s[30] = nid; s[31] = (s[31] | 0) + nk / 1000; } } }       // (the neck of the fox we hold: how far we have twisted its head, in the fraction of slot 31)
@@ -19805,6 +20328,7 @@ window.PX_EARLY = (function () {
       return true;
     }
     function doSnap(b) { if (b.dead > 0) return false; b.hits = Rag.max; b.dead = 5; b.rag = 0; b.bleed = 0; b.snap = true; return true; }   // (its neck is snapped: dead at once, limp, the head turned right round)
+    function doCrush(b, dx, dz) { if (b.dead > 0) return false; b.hits = Rag.max; b.dead = 5; b.rag = 0; b.bleed = 0; b.crush = true; b.held = false; b.fall = false; b.vx = b.vz = b.vy = 0; b.cdx = dx; b.cdz = dz; return true; }
     function doSpear(b) { b.spear = true; b.hits = Rag.max; b.dead = 5; b.rag = 0; b.bleed = 0; b.held = true; b.fall = false; b.vx = b.vz = b.vy = 0; }
     function doDrop(b) { b.spear = false; b.held = false; b.fall = true; b.vy = 0; b.vx = 0; b.vz = 0; b.stun = 0; }
     function doRip(b, kind) {
@@ -19825,7 +20349,7 @@ window.PX_EARLY = (function () {
     }
     function applyFlags(b) {
       const f = b.sf | 0;
-      b.la = !!(f & 4); b.ra = !!(f & 8); b.hd = !!(f & 16); b.snap = !!(f & 128); b.hits = b.sh; b.dead = b.sd; b.bleed = b.sbl;
+      b.la = !!(f & 4); b.ra = !!(f & 8); b.hd = !!(f & 16); b.snap = !!(f & 128); b.crush = !!(f & 256); b.hits = b.sh; b.dead = b.sd; b.bleed = b.sbl;
       if (b.lock <= 0) { b.rag = b.sr; b.held = !!(f & 1); b.fall = !!(f & 2); b.spear = !!(f & 32); b.thrown = (f & 64) ? 1 : 0; }
     }
     function repStep(b, dt) {
@@ -19853,7 +20377,7 @@ window.PX_EARLY = (function () {
     function sendState() {
       const a = [];
       for (let i = 0; i < list.length; i++) {
-        const b = list[i], f = (b.held ? 1 : 0) | (b.fall ? 2 : 0) | (b.la ? 4 : 0) | (b.ra ? 8 : 0) | (b.hd ? 16 : 0) | (b.spear ? 32 : 0) | (b.thrown > 0 ? 64 : 0) | (b.snap && b.dead > 0 ? 128 : 0);
+        const b = list[i], f = (b.held ? 1 : 0) | (b.fall ? 2 : 0) | (b.la ? 4 : 0) | (b.ra ? 8 : 0) | (b.hd ? 16 : 0) | (b.spear ? 32 : 0) | (b.thrown > 0 ? 64 : 0) | (b.snap && b.dead > 0 ? 128 : 0) | (b.crush && b.dead > 0 ? 256 : 0);
         a.push([r3(b.x), r3(b.y), r3(b.z), r3(Math.atan2(Math.sin(b.yaw), Math.cos(b.yaw))), r3(b.hits), b.dead > 0 ? r3(b.dead) : 0, b.rag > 0 ? r3(b.rag) : 0, f, r3(b.sp), b.dead > 0 ? (b.act | 0) : 0, r3(b.bleed)]);
       }
       MP.send({ t: 'nb', b: a });
@@ -19898,7 +20422,10 @@ window.PX_EARLY = (function () {
         for (let i = 0; i < list.length; i++) {
           const b = list[i];
           if (b.erased && b.dead <= 0 && performance.now() / 1000 > b.erMin) b.erased = false;       // (back again: it was not erased for good)
-          const vis = on && (role !== 2 || b.got) && !MP.Avatars.isWornBot(i) && !b.erased;
+          if (b.crush && b.dead <= 0) b.crush = false;
+          if (b.crush && !b.gibbed && on && b.av.g.visible) { b.gibbed = true; Gore.gib({ x: b.x, y: b.y - 0.25, z: b.z }, { x: b.cdx || 0, y: 0, z: b.cdz || 1 }, b.av.color); }
+          if (!b.crush) b.gibbed = false;
+          const vis = on && (role !== 2 || b.got) && !MP.Avatars.isWornBot(i) && !b.erased && !b.crush;
           if (b.av.g.visible !== vis) b.av.g.visible = vis;
           if (!on) { if (b.held && role !== 2) { b.held = false; b.fall = true; b.vy = 0; } continue; }
           if (role === 2) { if (b.got) { repStep(b, Math.min(dt, 0.1)); poseBot(b, t); } continue; }
@@ -19934,6 +20461,11 @@ window.PX_EARLY = (function () {
         }
         b.act = actor();
         return doHit(b, dx, dz, inHand, punM());
+      },
+      crush: function (b, dx, dz) {                                                        // the crusher's mace
+        if (role === 2) { if (b.dead > 0) return false; send('crush', b, { dx: r3(dx), dz: r3(dz) }); return true; }
+        b.act = actor();
+        return doCrush(b, dx, dz);
       },
       // its neck is snapped (a paw twisted its head right round): dead at once, and it hangs limp with the head turned round (it comes back after 5 s)
       snap: function (b) {
@@ -19991,6 +20523,7 @@ window.PX_EARLY = (function () {
           else if (m.k === 'fling') { b.rh = 0; doFling(b, +m.vx || 0, +m.vy || 0, +m.vz || 0); }
           else if (m.k === 'rip') doRip(b, m.kind | 0);
           else if (m.k === 'snap') doSnap(b);
+          else if (m.k === 'crush') doCrush(b, +m.dx || 0, +m.dz || 0);
         }
       }
     };
@@ -20043,6 +20576,7 @@ window.PX_EARLY = (function () {
       return best;
     }
     function grab(slot, t) {
+      if (slot === 1 && Mon.mon && Monsters.isCrusher()) return;          // (the mace cannot hold anybody)
       thrw = null;
       hold = { kind: t.kind, id: t.id, key: t.key, bot: t.bot || null, hand: slot };
       twOk = false; twAcc = 0; twArm = 0; twTick = 0;
@@ -20394,11 +20928,28 @@ window.PX_EARLY = (function () {
         }
         if (!best) return null;
         const hl = Math.hypot(d.x, d.z) || 1;
-        if (best.kind === 'b') { if (Monsters.isStalker() && !held) { if (!Grab.pierce(hand, best)) return null; } else if (!Bots.hit(best.bot, d.x / hl, d.z / hl, !!held)) return null; }
+        if (best.kind === 'b') { if (Monsters.isStalker() && !held) { if (!Grab.pierce(hand, best)) return null; } else if (Monsters.isCrusher() && hand === 1) { if (!Bots.crush(best.bot, d.x / hl, d.z / hl)) return null; } else if (!Bots.hit(best.bot, d.x / hl, d.z / hl, !!held)) return null; }
         else { punNo = punNo % 400 + 1; pun = { seq: punNo, id: best.id, hand: hand, t: 0.7 }; if (Monsters.isStalker()) Grab.pierce(hand, best); }       // (a stalker's spike: the fox is stuck on it)
         Ambience.thud(0.9);
         const hh = hObj || hands[hand]; if (hh) Elevator.buzz(hh);
         return best;
+      },
+      // the crusher's mace (the right hand): any fast swing of it that meets a fox takes the fox apart, no fist needed
+      mace: function (h, slot) {
+        const v = Grab.pawVel(slot), sp = Math.hypot(v.x, v.y, v.z);
+        if (sp < 1.9) return false;
+        tmp.set(0, 0, -0.13).multiplyScalar(Math.abs(h.mesh.scale.x) || 1).applyQuaternion(h.mesh.quaternion).add(h.mesh.position).add(rig.position);
+        const held = Grab.holding(), ht = held ? Grab.heldTarget() : null, l = ht ? [ht] : Grab.punchTargets(), reach = (0.24 + 0.14 * Math.abs(h.mesh.scale.x || 1)) * 1.1;          // (holding one in the claw: the mace takes that one)
+        for (let i = 0; i < l.length; i++) {
+          const c = l[i].head;
+          if (Math.hypot(tmp.x - c.x, tmp.y - c.y, tmp.z - c.z) > reach && Math.hypot(tmp.x - c.x, tmp.y - (c.y - 0.3), tmp.z - c.z) > reach) continue;
+          if (ht) Grab.release();
+          if (l[i].kind === 'b') { if (!Bots.crush(l[i].bot, v.x / sp, v.z / sp)) continue; }
+          else { punNo = punNo % 400 + 1; pun = { seq: punNo, id: l[i].id, hand: slot, t: 0.7 }; }
+          Ambience.thud(1); Ambience.crack(0.8); Elevator.buzz(h); Elevator.buzz(h);
+          return true;
+        }
+        return false;
       },
       // headset: hold grip AND trigger (a fist) and thrust the paw into a fox's body
       vrStep: function (dt) {
@@ -20406,6 +20957,7 @@ window.PX_EARLY = (function () {
           const h = hands[i], slot = Grab.slotOf(h);
           if (pcool[slot] > 0) pcool[slot] -= dt;
           if (pcool[slot] > 0 || !Mon.mon || Hold.active || Rag.state || (Grab.holding() && Grab.hand() === slot) || !h.mesh.visible) continue;
+          if (slot === 1 && Monsters.isCrusher()) { if (api.mace(h, slot)) { pcool[slot] = 0.8; Grab.blockGrab(slot); } continue; }
           const gp = h.src && h.src.gamepad;
           if (!(gp && gp.buttons && gp.buttons[0] && gp.buttons[0].pressed && gp.buttons[1] && gp.buttons[1].pressed)) continue;
           const v = Grab.pawVel(slot), sp = Math.hypot(v.x, v.y, v.z);
@@ -20428,6 +20980,14 @@ window.PX_EARLY = (function () {
         headLocal(headL);
         tmp.set(rig.position.x + headL.x, rig.position.y + headL.y, rig.position.z + headL.z);
         if (tmp.distanceTo(hd.av.head.position) > 4) return;
+        if (hd.av.crs && hd.hand === 1) {                                                 // the crusher's mace: we come apart
+          const ax = tmp.x - hd.av.head.position.x, az = tmp.z - hd.av.head.position.z, al = Math.hypot(ax, az) || 1;
+          Ambience.thud(1); Ambience.crack(1);
+          Gore.gib({ x: tmp.x, y: tmp.y - 0.35, z: tmp.z }, { x: ax / al, y: 0, z: az / al }, '#' + shirtMat.color.getHexString());
+          Rag.hits = Rag.max; Rag.hitT = 0.35; Rag.state = 2; Rag.t = DEAD_T; Rag.crushed = true;
+          hands.forEach(function (h) { Elevator.buzz(h); Elevator.buzz(h); });
+          return;
+        }
         if (hd.av.stk) {                                                                  // pierced by a stalker's spike: dead at once (the same as a fifth punch)
           Ambience.thud(1);
           Rag.hits = Rag.max; Rag.hitT = 0.35; Rag.state = 2; Rag.t = DEAD_T;
@@ -20490,6 +21050,7 @@ window.PX_EARLY = (function () {
           if (Rag.t <= 0) {
             let hr = 0;
             if (Rag.state === 2) { hr = Hall.onDeath(); if (!hr) { Backrooms.reset(); Poolrooms.reset(); Forest.reset(); Mines.reset(); restart(); } if (hr !== 1) { Rag.hits = 0; Rip.reset(); } }      // dead: back at the spawn, whole again (in a round: back in the fight, or out until the round ends)
+            Rag.crushed = false;
             if (hr === 1) Rag.t = 1e6; else Rag.state = 0;
           }
         }
@@ -20497,7 +21058,7 @@ window.PX_EARLY = (function () {
         Rag.f += (tg - Rag.f) * Math.min(1, (tg ? 14 : 5) * dt);
         if (Math.abs(Rag.f - tg) < 0.002) Rag.f = tg;
       },
-      reset: function () { Rag.state = 0; Rag.t = 0; Rag.hits = 0; Rag.f = 0; Rag.hitT = 0; Rag.cool = 0; pun = null; pcool[0] = pcool[1] = 0; Rip.reset(); Carry.reset(); Gore.clear(); }
+      reset: function () { Rag.crushed = false; Rag.state = 0; Rag.t = 0; Rag.hits = 0; Rag.f = 0; Rag.hitT = 0; Rag.cool = 0; pun = null; pcool[0] = pcool[1] = 0; Rip.reset(); Carry.reset(); Gore.clear(); }
     };
     return api;
   })();

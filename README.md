@@ -1934,3 +1934,10 @@ A sharper floor (slabs with bevels and anchor bolts, cracks, stains, drag marks,
 
 - Base monster: much more detail (plated skin, ringed horns, stitched scars, glowing cracks, ribs and a torn wound, spine and arm spikes, broken shackles).
 - Lag: fixed foveation now turns on (three r128 has no setFoveation), render scale 0.8, 72 Hz, the two animated lobby screens redraw far less, Krampus grids about half the triangles.
+
+## v299: THE CRUSHER
+- New monster, unlocked at level 75: a winged knight (barred great helm with a plume, engraved crimson plate, tabard, cape, sword at the hip).
+- Right hand: a square spiked mace. No buttons, just swing it: whoever it meets breaks into 14 to 22 pieces, each with its own physics, on every screen.
+- Left hand: a clawed gauntlet that grabs and punches as usual. The mace hand cannot grab. Someone held in the claw can be smashed with the mace.
+- He starts clean; each kill nearby splashes more blood on him.
+- 10% longer reach.
