@@ -2018,6 +2018,13 @@ A sharper floor (slabs with bevels and anchor bolts, cracks, stains, drag marks,
 - **Ores have weight**: each ore in the backpack you wear or hold takes 0.6% off your speed, and they add up, down to 40% at the lowest. The panel on the wrist shows it. Jump height does not change.
 - Tools: `prof.js` (time per frame), `draws.js` (draw calls by kind), `ab.js` (the same views in two versions).
 
+## v320: SNAPPING A NECK TAKES TWO PAWS, AND MORE GORE
+- **Neck:** hold somebody with one paw, squeeze the grip of the OTHER paw on their head and turn that wrist (86 degrees, as before). It creaks on the way and the head turns back when you let go of it. Turning the paw that holds them does nothing any more. Pulling the head away still tears it off (it takes a longer pull while you twist). The Snapper's own ability is unchanged.
+- **Dead bodies** (monsters): hold one in one paw, take an arm or the head with the other and pull until it comes off. The Crusher's mace smashes a body to pieces. A thrown body thuds and splats where it hits, a fresh one twitches, and a broken neck or a bad beating runs out of the mouth.
+- **Pieces:** squeeze the trigger too on something soft (gut, organ, flesh, eye) and it bursts in your paw.
+- **Paws** get red from tearing, carrying and stepping in blood; they drip, and it wears off in a minute and a half (`Gore.soak`).
+- The others see all of it: a burst is told as the same piece + 64 in slot 32; a limb that nobody had lost is taken off the nearest body.
+
 ## v319: ALL NEW BLOOD, BODIES YOU CAN CARRY, FINGERS THAT BEND, REPORT REASONS
 - **Blood** (`Gore`): drops stretch as they fly and come in threads, with a red mist; stains are sixteen painted shapes that fit how the blood hit (thrown hard, sideways, running down a wall, smeared by something heavy), shine while wet and dry dark; pools creep outward and ripple; ceilings drip; paws that step in it leave prints; torn ends have muscle, fat, bone and sinews; blood on your screen is real spatter that runs down, and wiping works as before (anywhere on the glass helps). The Blood setting still switches all of it off.
 - It costs less than before: 0.27 ms a picture instead of 1.07 in the test (the moving blood looks only at the boxes near it), and one draw call each for drops, stains and pools.

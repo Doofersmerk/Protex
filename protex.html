@@ -6375,7 +6375,7 @@ window.PX_EARLY = (function () {
     function tie(p, q, len, wp, wq) { TA.copy(q).sub(p); const l = TA.length() || 1e-6, d = (l - len) / l / (wp + wq); p.addScaledVector(TA, d * wp); q.addScaledVector(TA, -d * wq); }
     function bump(lm, p, pr, r) {
       FV.copy(p).sub(pr); if (!pushOut(p, r, TC)) return;
-      p.add(TC); const l = TC.length() || 1e-6; FN.copy(TC).multiplyScalar(1 / l); const vn = FV.dot(FN); if (vn < 0) FV.addScaledVector(FN, -vn * 1.12);
+      p.add(TC); const l = TC.length() || 1e-6; FN.copy(TC).multiplyScalar(1 / l); const vn = FV.dot(FN); if (-vn / FIX > lm.hitV) { lm.hitV = -vn / FIX; lm.hitP.copy(p).addScaledVector(FN, -r); lm.hitN.copy(FN); } if (vn < 0) FV.addScaledVector(FN, -vn * 1.12);
       FV.addScaledVector(FN, -FV.dot(FN) * 0.4); FV.multiplyScalar(FN.y > 0.5 ? 0.93 : 0.97); if (FV.lengthSq() < 4e-8) FV.set(0, 0, 0); pr.copy(p).sub(FV); lm.touch = true;
     }
     function freeSub(lm, K, h, u) {
@@ -12478,14 +12478,46 @@ window.PX_EARLY = (function () {
       if (!any) { poolM.visible = false; poolM.count = 0; poolNext = 0; }
     }
 
+    /* ---- (v320) blood on the paws: whoever tears something off, carries something wet or steps into a pool has red paws; they drip at first, and it wears off in a minute and a half ---- */
+    const gloves = new Set();
+    function soak(hnd, lv) {
+      if (!bloodOn || !hnd || !hnd.userData.paw) return; const u = hnd.userData; u.blood = Math.max(u.blood || 0, lv); gloves.add(hnd);
+      if (!u.gloves) u.gloves = [7, 13, 21].map(function (n, q) {
+        const m = baked('paw' + q, true, function (B, K) { for (let i = 0; i < n; i++) { const y = 1 - 2 * (i + 0.5) / 21, a = i * 2.399 + 0.6, k = Math.sqrt(1 - y * y), x = Math.cos(a) * k, z = Math.sin(a) * k; smear(B, K, x * 0.0345, y * 0.0565, z * 0.0625 - 0.008, x / 0.034, y / 0.056, z / 0.062, 0.011 + 0.006 * (i % 3), i); }
+          if (q > 0) [[0, 0.03, -0.05], [0, -0.032, -0.05]].forEach(function (f, j) { for (let i = 0; i < 2 + q; i++) { const a = i * 2.1 + j; smear(B, K, f[0] + Math.cos(a) * 0.0195, f[1] + Math.sin(a) * 0.019, f[2] + 0.002, Math.cos(a), Math.sin(a), 0, 0.008, i); } }); });
+        m.visible = false; m._nf = m._nw = true; hnd.add(m); return m;
+      });
+    }
+    function gloveStep(dt) {
+      if (!gloves.size) return;
+      gloves.forEach(function (h) {
+        const u = h.userData; u.blood -= dt / 90; const on = bloodOn && u.blood > 0.04 && u.paw[0].visible, k = u.blood > 0.66 ? 2 : (u.blood > 0.33 ? 1 : 0);
+        for (let i = 0; i < 3; i++) u.gloves[i].visible = on && i === k;
+        if (on && u.blood > 0.7 && h.visible && (u.dripT = (u.dripT || 0) - dt) <= 0) { u.dripT = 0.25 + (1 - u.blood) * 3 * R(); h.getWorldPosition(tv); drop(tv.x + (R() - 0.5) * 0.05, tv.y - 0.05, tv.z + (R() - 0.5) * 0.05, 0, -0.1, 0, 2, 0.8); }
+        if (u.blood <= 0.04) { u.blood = 0; gloves.delete(h); }
+      });
+    }
+    /* ---- blood out of the mouth of an avatar (a snapped neck, a bad beating): n drops at once ---- */
+    const mQ = new V3(), mP = new V3();
+    function mouth(av, n) {
+      if (!bloodOn || !av || !av.head || !av.head.visible) return; mQ.set(0, -0.25, -1).normalize().applyQuaternion(av.head.quaternion); mP.set(0, -0.055, -0.155).multiplyScalar(av.k || 1).applyQuaternion(av.head.quaternion).add(av.head.position);
+      if (n > 3) spray(mP, mQ, n, 1.5, 0.35, 0.5); else for (let i = 0; i < n; i++) drop(mP.x + (R() - 0.5) * 0.03, mP.y, mP.z + (R() - 0.5) * 0.03, mQ.x * 0.15, -0.15, mQ.z * 0.15, 2, 0.8 + 0.5 * R());
+    }
+    /* ---- something soft squeezed until it bursts ---- */
+    function squish(c, d) {
+      if (!c || c.gone) return; const p = c.g.position; c.gone = true; c.held = 0; root.remove(c.g); const i = gibs.indexOf(c); if (i >= 0) gibs.splice(i, 1);
+      if (!bloodOn) return; tv2.set(d ? d.x : 0, d ? d.y : 1, d ? d.z : 0); spray(p, tv2, 60, 2.6, 0.8, 0.8); chunks(p, tv2, 9); for (let k = 0; k < 4; k++) mist(p.x, p.y, p.z, (R() - 0.5) * 1.4, (R() - 0.3) * 1.2, (R() - 0.5) * 1.4, 0.08 + 0.08 * R(), 0.35);
+      const f = floorBelow(p.x, p.y, p.z); if (f !== null) splat(p.x, f, p.z, 0, 1, 0, 0.35 + 0.2 * R()); camPos(tv); screen(Math.max(0, 0.3 * (1 - tv.distanceTo(p) / 1.6)));
+    }
+
     /* ---- paw prints: whoever steps into a pool, or a big fresh stain, carries it along: the next steps leave red paws on the ground, each fainter than the one before ---- */
     const soles = new Map(), stQ = new V3();
     // key: whose paw it is; (x, y, z): where it came down; q: the way it is turned; k: how big its owner is. Returns true when it came down in a pool
-    function step(key, x, y, z, q, k) {
+    function step(key, x, y, z, q, k, hnd) {
       if (!bloodOn || (!poolM.visible && !big.length && !soles.size)) return false;
       const f = floorBelow(x, y, z); if (f === null || y - f > 0.3 * k) return false;
       let w = soles.get(key) || 0, wet = false;
-      if (ripple(x, f, z, 0.05)) { w = 1; wet = true; tv.set(x, f + 0.03, z); tv2.set(0, 1, 0); spray(tv, tv2, 7, 1.1, 0.75, 0.5); }
+      if (ripple(x, f, z, 0.05)) { w = 1; wet = true; soak(hnd, 0.95); tv.set(x, f + 0.03, z); tv2.set(0, 1, 0); spray(tv, tv2, 7, 1.1, 0.75, 0.5); }
       else if (w < 0.7) for (let i = 0; i < big.length; i++) { const b = big[i]; if (clock - b.t < 30 && Math.abs(b.y - f) < 0.08 && Math.hypot(b.x - x, b.z - z) < b.r) { w = 0.75; break; } }
       if (w > 0.07) {
         stQ.set(0, 0, -1).applyQuaternion(q); stQ.y = 0; if (stQ.lengthSq() < 0.02) stQ.set(0, 1, 0).applyQuaternion(q).setY(0); if (stQ.lengthSq() < 1e-4) stQ.set(0, 0, -1); stQ.normalize();
@@ -13107,7 +13139,7 @@ window.PX_EARLY = (function () {
     function wetClear() {
       for (let i = 0; i < MAXD; i++) { dLife[i] = 0; dP[i * 4 + 1] = -9999; dP[i * 4 + 3] = 0; }
       dHigh = 0; dLive = 0; dNext = 0; dGeo.instanceCount = 0; drops.visible = false;
-      sCnt = 0; sIdx = SPL_BIG; bIdx = 0; splB.fill(-999); splM.count = 0; splM.visible = false; sLo = 0; sHi = SPL_CAP - 1; crowd.fill(0); big.length = 0; leaks.length = 0; soles.clear();
+      sCnt = 0; sIdx = SPL_BIG; bIdx = 0; splB.fill(-999); splM.count = 0; splM.visible = false; sLo = 0; sHi = SPL_CAP - 1; crowd.fill(0); big.length = 0; leaks.length = 0; soles.clear(); gloves.forEach(function (h) { h.userData.blood = 0; h.userData.gloves.forEach(function (m) { m.visible = false; }); }); gloves.clear();
       for (let i = 0; i < POOLS; i++) pools[i].on = false; poolNext = 0; poolM.count = 0; poolM.visible = false;
     }
     // switching blood off wipes what is already there (the torn-off pieces lying about stay)
@@ -13420,7 +13452,7 @@ window.PX_EARLY = (function () {
     return {
       gib: gib, nearGib: nearGib, holdGib: holdGib, freeGib: freeGib, takeGib: takeGib, gibs: gibs, warmGib: warmGib, gibCount: function () { return gibs.length; },
       setBlood: setBlood, blood: function () { return bloodOn; },
-      wipe: function (on) { wipeKey = !!on; }, wiping: function () { return wipeKey; }, step: step, put: put, stamp: stamp, mist: mist, soles: soles, drops: function () { return dHigh; }, root: root, rip: rip, spray: spray, chunks: chunks, splat: splat, pool: pool, floorBelow: floorBelow, screen: screen,
+      wipe: function (on) { wipeKey = !!on; }, wiping: function () { return wipeKey; }, step: step, soak: soak, mouth: mouth, squish: squish, put: put, stamp: stamp, mist: mist, soles: soles, drops: function () { return dHigh; }, root: root, rip: rip, spray: spray, chunks: chunks, splat: splat, pool: pool, floorBelow: floorBelow, screen: screen,
       stumpFor: makeStump, stains: makeStains, bruises: makeBruises, setBruises: setBruises, piece: function (kind, fur, css) { return kind === 3 ? makeHead(fur, css) : makeArm(fur); },
       // the torn-off part and the blood, at once, for this avatar (marks it so the same loss seen later in its flags does not play it again)
       tearFx: function (av, kind, t) {
@@ -13445,7 +13477,7 @@ window.PX_EARLY = (function () {
         if ((fl & 128) && now && !av.pooled) { av.pooled = true; pool(av.head.position.x, av.head.position.y, av.head.position.z, 0.9); }
         if (!(fl & 128)) av.pooled = false;
       },
-      emitLimb: emitLimb,
+      emitLimb: emitLimb, hear2: function (p) { camPos(tv); const d = tv.distanceTo(p); if (d < 12) Ambience.gore(0.5 * Math.pow(1 - d / 12, 2), 0, false); },
       hear: hear,
       regain: regain, removePart: removePart, recentRegain: recentRegain,
       // the red frame that closes in while bleeding out (0..1)
@@ -13470,6 +13502,7 @@ window.PX_EARLY = (function () {
         } finally { pushSub = null; subOn = false; }                       // (whatever happens: everybody else looks at the whole world again)
         poolStep();
         woundStep();
+        gloveStep(dt);
         splStep();
       },
       clear: function () {
@@ -13868,6 +13901,14 @@ window.PX_EARLY = (function () {
           if (!e.pinPos) e.pinPos = { x: x, y: y, z: z };
           e.pinPos.x = x; e.pinPos.y = y; e.pinPos.z = z; e.pin = true;
         },
+        // (v320) the head of the mace of every other Crusher: where it is and how fast it goes
+        maces: function (fn, t) {
+          map.forEach(function (e) {
+            const av = e.av; if (!av.crs || !av.g.visible) { if (av.mcT) av.mcT = 0; return; } const h = av.hs[1].mesh, p = av.mcP || (av.mcP = new THREE.Vector3()), dt = t - (av.mcT || 0); tmpV.set(0, 0, -0.13).multiplyScalar(Math.abs(h.scale.x) || 1).applyQuaternion(h.quaternion).add(h.position);
+            if (av.mcT && dt > 0.001 && dt < 0.2) { const vx = (tmpV.x - p.x) / dt, vy = (tmpV.y - p.y) / dt, vz = (tmpV.z - p.z) / dt; fn(av, tmpV.x, tmpV.y, tmpV.z, vx, vy, vz, Math.hypot(vx, vy, vz), (0.24 + 0.14 * Math.abs(h.scale.x || 1)) * 1.05); }
+            p.copy(tmpV); av.mcT = t;
+          });
+        },
         clearBruises: function () { map.forEach(function (e) { e.av.bru = 0; Gore.setBruises(e.av.bruises, 0); }); },   // (a round is over: the bruises go)
         unpin: function (id) { const e = map.get(id); if (e) e.pin = false; },
         // our own monster is pulling this fox's arm (k = 1 left, 2 right) or, for the head, its body (k = 3) toward its free paw at (x, y, z); k = 0 lets go
@@ -14209,8 +14250,9 @@ window.PX_EARLY = (function () {
           let code = (pc >> (3 * i)) & 7, c = av.cr[i]; const h = av.hs[i], ex = (pc >> (6 + 7 * i)) & 127;
           {                                                                       // (v319) a whole body (4) or a piece of one (7)
             const w = code === 4 || code === 7 ? code : 0; let o = av.cx ? av.cx[i] : null; const hq = h.mesh.position, off = h.mesh.visible ? tmpV2C.set((i ? -1 : 1) * 0.05 * (av.k || 1), 0, -0.05 * (av.k || 1)).applyQuaternion(h.mesh.quaternion).add(hq) : null;
+            if (o && o.g && w === 7 && ex === (o.ex | 64)) { Gore.squish(o.g, null); Gore.soak(h.mesh, 1); Gore.hear2(o.g.g.position); av.cx[i] = o = null; }          // (v320: he squeezed it until it burst)
             if (o && (w !== o.w || !off || (o.w === 7 && o.ex !== ex) || (o.b ? o.b.gone : o.g.gone))) { if (o.b) { if (!o.b.gone && o.b.held === o.key) Bodies.letGo(o.b, o.vx * 1.2, o.vy * 1.2, o.vz * 1.2); } else Gore.freeGib(o.g, o.vx * 1.2, o.vy * 1.2, o.vz * 1.2); av.cx[i] = o = null; }
-            if (w && off) {
+            if (w && off && !(w === 7 && (ex & 64))) {
               if (!o) {
                 o = { w: w, ex: ex, key: 'r' + av.g.id + '.' + i, x: hq.x, y: hq.y, z: hq.z, vx: 0, vy: 0, vz: 0 };
                 if (w === 4) { o.b = Bodies.take((ex >> 3) & 7, off.x, off.y, off.z); if (o.b) Bodies.hold(o.b, Math.min(4, ex & 7), o.key); } else { o.g = Gore.takeGib(ex, off.x, off.y, off.z); if (o.g) { Gore.holdGib(o.g); o.q = h.mesh.quaternion.clone().invert().multiply(o.g.g.quaternion); } }
@@ -14232,7 +14274,7 @@ window.PX_EARLY = (function () {
           if (!kind || !h.mesh.visible) continue;
           const hp = h.mesh.position;
           if (!c) {
-            const css = Gore.takePart(kind, hp.x, hp.y, hp.z, 8) || '#d9672a';
+            const css = (av.cx && (av.cx[0] || av.cx[1]) && Bodies.shed(kind, hp.x, hp.y, hp.z)) || Gore.takePart(kind, hp.x, hp.y, hp.z, 8) || Bodies.shed(kind, hp.x, hp.y, hp.z) || '#d9672a';           // (v320: from the body he holds, from the floor, or from a body close by)
             const g = Gore.makePart(kind, css); av.g.add(g);
             c = av.cr[i] = { kind: kind, g: g, css: css, emit: 0, x: hp.x, y: hp.y, z: hp.z, vx: 0, vy: 0, vz: 0 };
             g.position.copy(hp);
@@ -14243,7 +14285,7 @@ window.PX_EARLY = (function () {
           }
           c.x = hp.x; c.y = hp.y; c.z = hp.z;
           Gore.hold(c.g, kind, !!((code >> 2) & 1), hp.x, hp.y, hp.z, c.vx, c.vz, dtc || 0.016);
-          Gore.dripFrom(c.g, kind, dtc, c);
+          Gore.dripFrom(c.g, kind, dtc, c); Gore.soak(h.mesh, 0.8);
         }
       }
       function groundUnder(x, y, z) {                                    // the top of the highest thing under a head (the floor it stands on)
@@ -14417,7 +14459,8 @@ window.PX_EARLY = (function () {
               Limp.init(a, tmpV3, tmpV2);
             }
             Limp.step(a, av.sh[i], 0.36 * K * (av.mon && !(av.wdg || av.shy || av.stk || av.spd || av.sen) ? 1 : LONG_ARM) * (av.crs ? 1.1 : 1), K, Math.min(0.1, Math.max(0, t - (av.lmT === undefined ? t : av.lmT))));
-            if (lm.grab && lm.grab.ok && lm.grab.pt === 3 + i) Limp.pulled(a, av.sh[i], 0.36 * K * LONG_ARM, lm.grab);          // (v319: a body that is held by this arm)
+            if (lm.free && lm.tug === i && pulled) { a.w.copy(av.plP); a.pw.copy(a.w); a.e.copy(av.sh[i]).add(a.w).multiplyScalar(0.5); a.pe.copy(a.e); }          // (v320: somebody pulls at this arm)
+            else if (lm.grab && lm.grab.ok && lm.grab.pt === 3 + i) Limp.pulled(a, av.sh[i], 0.36 * K * LONG_ARM, lm.grab);          // (v319: a body that is held by this arm)
             Limp.paw(a, tmpV2, tmpQ2);
             h.mesh.position.lerp(tmpV2, lm.w); h.mesh.quaternion.slerp(tmpQ2, lm.w);
             cu.pointer += (0.3 - cu.pointer) * lm.w; cu.pinky += (0.3 - cu.pinky) * lm.w; cu.thumb += (0.25 - cu.thumb) * lm.w;     // the fingers go slack
@@ -22971,7 +23014,7 @@ window.PX_EARLY = (function () {
     const V3 = THREE.Vector3;
     let hold = null;                                   // { kind: 'p' player | 'b' bot, id, key, bot, hand }
     let possBy = null, possT = 0;                      // a wendigo wearing our body: its avatar, and when its pose last said so
-    // NECK SNAPPING: while you hold a fox, turning your paw round (the roll of your wrist, about the way the forearm points, seen from your head so that turning round on the spot does not count)
+    // NECK SNAPPING (v320: with both paws): one paw holds the fox, the OTHER takes its head (squeeze the grip on it: Rip.headHand) and turns round (the roll of that wrist, about the way the forearm points, seen from your head so that turning round on the spot does not count)
     // twists its head; about 160 degrees of twist snaps the neck. The head on every screen turns with the twist (0 .. 180 degrees); the snap kills at once.
     const NECK_SNAP = 1.5;                              // radians of wrist twist that snap a neck (v222: 86 degrees, it was 160 and nobody's wrist does that; the head still turns the whole 180 degrees by then)
     let snapMeT = -9, devT = 0;
@@ -23067,13 +23110,14 @@ window.PX_EARLY = (function () {
       twQ.copy(tq1); twOk = true;
       const tv = twVal(), tw = Math.max(-1, Math.min(1, tv / NECK_SNAP)) * Math.PI;
       const tk = Math.floor(Math.min(1, Math.abs(tv) / NECK_SNAP) * 5);                        // a buzz in the controller at every fifth of the way, so you feel it working
-      if (tk > twTick) { twTick = tk; Elevator.buzz(h); } else if (tk < twTick) twTick = tk;
+      if (tk > twTick) { twTick = tk; Elevator.buzz(h); if (tk > 1) Ambience.crack(0.05 + 0.05 * tk); } else if (tk < twTick) twTick = tk;                       // (and the neck creaks)
       if (hold.kind === 'p') MP.Avatars.neck(hold.id, tw, false); else if (hold.bot) MP.Avatars.neckBot(hold.bot.av, tw, false, false);
       if (Math.abs(tv) >= NECK_SNAP) snapNeck();
     }
     function snapNeck() {
       const hd = hold; if (!hd || hd.snapped) return;
       hd.snapped = true; snapT = 1; snapId = hd.kind === 'p' ? hd.id : 0;
+      try { const sa = hd.kind === 'p' ? MP.Avatars.avatarOf(hd.id) : hd.bot.av; if (sa) Gore.mouth(sa, 26); } catch (e) { /* the blood is optional */ }          // (it coughs blood)
       Ambience.crack(1); Ambience.thud(0.5);
       hands.forEach(function (x) { Elevator.buzz(x); });
       if (hd.kind === 'p') MP.Avatars.neck(hd.id, 0, true); else if (hd.bot) Bots.snap(hd.bot);
@@ -23216,7 +23260,11 @@ window.PX_EARLY = (function () {
             const lp = MP.Avatars.latest(hold.id);
             if (lp && Math.hypot(lp.x - mh.x, lp.y - mh.y, lp.z - mh.z) > HOLD_FAR) { const now = performance.now() / 1000; if (!hold.far) hold.far = now; else if (now - hold.far > HOLD_LOST) release(); } else hold.far = 0;
           }
-          if (hold && !hold.spike && !hold.snapped && h) twistStep(h);                    // (a fox on a stalker's spike is dead already)
+          if (hold && !hold.spike && !hold.snapped && h) {                               // (a fox on a stalker's spike is dead already)
+            const th = Rip.headHand();
+            if (th) twistStep(th);
+            else if (twOk) { twOk = false; twAcc = 0; twArm = 0; twTick = 0; if (hold.kind === 'p') MP.Avatars.neck(hold.id, 0, false); else if (hold.bot) MP.Avatars.neckBot(hold.bot.av, 0, false, false); }          // (the head was let go: it turns back)
+          }
         }
         lastBR = br;
         let on = false, holder = null;
@@ -23381,6 +23429,7 @@ window.PX_EARLY = (function () {
           Ambience.thud(1); Ambience.crack(0.8); Elevator.buzz(h); Elevator.buzz(h);
           return true;
         }
+        if (sp > 2.4 && Bodies.smash(tmp.x, tmp.y, tmp.z, reach * 0.95, { x: v.x / sp, y: v.y / sp * 0.4, z: v.z / sp })) { Ambience.thud(1); Ambience.crack(0.8); Elevator.buzz(h); Elevator.buzz(h); return true; }          // (v320: a dead body too)
         return false;
       },
       // headset: hold grip AND trigger (a fist) and thrust the paw into a fox's body
@@ -24073,7 +24122,7 @@ window.PX_EARLY = (function () {
         } else return false;
         cool = 0.4;
         if (av && av.sh) Gore.tearFx(av, kind);
-        hands.forEach(function (h) { Elevator.buzz(h); });
+        hands.forEach(function (h) { Elevator.buzz(h); Gore.soak(h.mesh, 1); });
         if (Desk.on) DeskMode.yank();
         return true;
       },
@@ -24143,6 +24192,7 @@ window.PX_EARLY = (function () {
       // which limb we are pulling right now, for the pose flags (bits 13-14)
       pullFlag: function () { return pull.on ? pull.kind << 13 : 0; },
       pulling: function () { return pull.on ? pull.kind : 0; },
+      headHand: function () { return pull.on && pull.kind === 3 && !slow.on ? Grab.handOf(pull.slot) : null; },          // (v320) the paw that has the held fox by the head
       slowToggle: function () {
         if (slow.on) { slowEnd(); return true; }
         const hd = Grab.holding();
@@ -24173,7 +24223,7 @@ window.PX_EARLY = (function () {
           MP.Avatars.setPull(vic.av, pull.kind, pP.x, pP.y, pP.z);
           pullBuzz -= dt;
           if (pullBuzz <= 0) { pullBuzz = 0.05; rumble(fh, 0.12 + 0.88 * Math.pow(f, 1.5), 70); if (hh) rumble(hh, 0.08 + 0.5 * f, 70); }
-          if (stretch >= TEAR_D) { const k = pull.kind === 1 ? 'L' : (pull.kind === 2 ? 'R' : 'H'); endPull(); api.tear(k); }
+          if (stretch >= TEAR_D * (pull.kind === 3 ? 1 + 0.8 * Grab.neckFrac() : 1)) { const k = pull.kind === 1 ? 'L' : (pull.kind === 2 ? 'R' : 'H'); endPull(); api.tear(k); }
         }
         sqP = sq;
       },
@@ -24924,7 +24974,7 @@ window.PX_EARLY = (function () {
       av.lieP = undefined; av.eFrom = undefined; av.ry = undefined; av.ghT = undefined; av.ghK = undefined; av.gT = undefined; av.lmT = undefined; av.plW = 0; av.nkP = undefined; av.pt = undefined;
       av.snap = !!snapped; av.snapDir = src ? src.snapDir || 1 : 1; av.nkW = src ? src.nkW || 0 : 0; av.snapNew = false;
       if (src) { av.lm = src.lm; src.lm = null; } else av.lm = null;                                  // (it is as limp as the figure was, and falls on from there)
-      const lm = av.lm || (av.lm = Limp.make()); lm.w = 1; lm.t = undefined; lm.free = true; lm.grab = null; lm.touch = false; if (!lm.arms[0].ok || !lm.rok) { lm.arms[0].ok = lm.arms[1].ok = false; }
+      const lm = av.lm || (av.lm = Limp.make()); lm.w = 1; lm.t = undefined; lm.free = true; lm.hitV = 0; lm.hitP = lm.hitP || new V3(); lm.hitN = lm.hitN || new V3(); o.tw = 0.8; o.hitT = 0; o.mo = 0; o.tug = null; lm.grab = null; lm.touch = false; if (!lm.arms[0].ok || !lm.rok) { lm.arms[0].ok = lm.arms[1].ok = false; }
       const lost = q[29] & 3584; av.gf = lost; av.fxd = lost; av.fxT = -9; av.gt = src && src.gt ? src.gt.slice() : [0, 0, 0]; av.gacc = [0, 0, 0]; av.bt = 0; av.pooled = src ? !!src.pooled : false; o.wet = lost ? 1 : 0;
       av.bru = src ? src.bru || 0 : 0.5; av.bruF = q[29] & (64 | 128 | 512 | 1024 | 2048 | 65536); av.bruT = 0; if (src && src.bruF !== undefined && !(src.bruF & 128)) av.bru = Math.min(1, av.bru + 0.3);
       list.push(o); return o;
@@ -24968,6 +25018,17 @@ window.PX_EARLY = (function () {
       // it has come to rest: nothing more to work out
       const v = Math.max(m.C.distanceToSquared(m.pC), m.Hp.distanceToSquared(m.pHp), m.arms[0].w.distanceToSquared(m.arms[0].pw), m.arms[1].w.distanceToSquared(m.arms[1].pw)) / (FIX * FIX);
       if (!o.held && m.touch && v < 0.012) { o.still += dt; if (o.still > 0.7) o.rest = true; } else o.still = 0;
+      // (v320) it slams into something: a thud, and what it has in it goes on the wall
+      if (o.hitT > 0) o.hitT -= dt;
+      if (m.hitV > 2.8 && o.hitT <= 0 && o.age > 0.4) {
+        o.hitT = 0.3; const hv = Math.min(1, (m.hitV - 2.2) / 6), p = m.hitP, q = m.hitN; if (far < 16) Ambience.thud(Math.pow(1 - far / 16, 2) * (0.3 + 0.7 * hv)); av.bru = Math.min(1, av.bru + 0.12 * hv);
+        if (o.wet > 0.05 || m.hitV > 4.2) { Gore.splat(p.x, p.y, p.z, q.x, q.y, q.z, 0.22 + 0.4 * hv); Gore.spray(p, q, 8 + Math.round(26 * hv), 1.6 + 1.6 * hv, 0.8, 0.5); Gore.mouth(av, 5 + Math.round(8 * hv)); }
+      }
+      m.hitV = 0;
+      // the first seconds: an arm jerks now and then, weaker each time
+      if (o.age < 5.5 && !o.held && !(s[29] & 2048)) { o.tw -= dt; if (o.tw <= 0) { o.tw = 0.12 + Math.random() * 0.75; const r = m.arms[Math.random() < 0.5 ? 0 : 1], k = (1 - o.age / 5.5) * 0.02; r.pw.x += (Math.random() - 0.5) * k; r.pw.y -= Math.random() * k * 0.9; r.pw.z += (Math.random() - 0.5) * k; r.pe.y -= Math.random() * k * 0.4; } o.still = 0; }
+      // a broken neck, or a bad beating: it runs out of the mouth for a while
+      if (o.age < 14 && (av.snap || av.bru > 0.7)) { o.mo -= dt; if (o.mo <= 0) { o.mo = 0.18 + Math.random() * (0.3 + o.age * 0.06); Gore.mouth(av, 1); } }
       // the trail it leaves where it is dragged while it bleeds
       if (o.wet > 0.05 && m.touch) {
         if (o.sx === undefined) { o.sx = m.Hp.x; o.sz = m.Hp.z; }
@@ -24977,6 +25038,34 @@ window.PX_EARLY = (function () {
     }
     return {
       die: die, find: find, take: take, hold: hold, aim: aim, letGo: let2, list: list,
+      // (v320) which limb of this body a paw at (x, y, z) is on: 0 the head, 3 the left arm, 4 the right (not the one it is held by), or -1
+      limb: function (o, x, y, z, maxD) {
+        const m = o.av.lm, f = o.s[29] | 0, hp = m.grab ? m.grab.pt : -1; let b = -1, bd = maxD;
+        if (!(f & 2048) && hp !== 0) { const d = Math.hypot(x - m.Hd.x, y - m.Hd.y, z - m.Hd.z) - 0.14; if (d < bd) { bd = d; b = 0; } }
+        for (let k = 0; k < 2; k++) if (!(f & (512 << k)) && hp !== 3 + k) { const d = Math.min(seg(o.av.sh[k], m.arms[k].e, x, y, z), seg(m.arms[k].e, m.arms[k].w, x, y, z)) - 0.055; if (d < bd) { bd = d; b = 3 + k; } }
+        return b;
+      },
+      // the place a limb grows from (its stretch is measured from there)
+      root: function (o, pt) { return pt === 0 ? o.av.lm.C : o.av.sh[pt - 3]; },
+      tug: function (o, pt, x, y, z) { if (pt < 0) { MP.Avatars.setPull(o.av, 0); o.av.lm.tug = null; return; } MP.Avatars.setPull(o.av, pt === 0 ? 3 : pt - 2, x, y, z); o.av.lm.tug = pt > 2 ? pt - 3 : null; o.rest = false; o.still = 0; },
+      // it comes off (kind 1 the left arm, 2 the right, 3 the head): blood, a stump, and the piece (returned); null when it is gone already
+      tear: function (o, kind) {
+        const bit = 256 << kind; if (!o || o.gone || (o.s[29] & bit)) return null; o.s[29] |= bit; o.wet = 1; o.rest = false; o.still = 0; MP.Avatars.setPull(o.av, 0); o.av.lm.tug = null; o.av.pooled = true;
+        Gore.tearFx(o.av, kind); return Gore.parts[Gore.parts.length - 1] || null;
+      },
+      // another player holds a limb of this kind near (x, y, z) that nobody had lost: it was torn off a body. Returns its colour, or null
+      shed: function (kind, x, y, z) {
+        let best = null, bd = 1.5; for (let i = 0; i < list.length; i++) { const o = list[i], m = o.av.lm; if (!m || !m.rok || (o.s[29] & (256 << kind))) continue; const d = Math.hypot(m.C.x - x, m.C.y - y, m.C.z - z) - (o.held ? 0.5 : 0); if (d < bd) { bd = d; best = o; } }
+        if (!best) return null; const p = this.tear(best, kind); if (!p) return null; const css = p.css; Gore.removePart(p); return css;
+      },
+      // the mace comes down on a body: it goes to pieces. (x, y, z): the head of the mace; r: how near; d: the way it swings
+      smash: function (x, y, z, r, d) {
+        for (let i = 0; i < list.length; i++) {
+          const o = list[i], m = o.av.lm; if (!m || !m.rok || (o.mine && Rag.state === 2) || Math.min(Math.hypot(m.C.x - x, m.C.y - y, m.C.z - z), Math.hypot(m.Hp.x - x, m.Hp.y - y, m.Hp.z - z), Math.hypot(m.Hd.x - x, m.Hd.y - y, m.Hd.z - z)) > r) continue;
+          const sp = o.av.cham ? 'cham' : (o.av.cat ? 'cat' : (o.av.bear ? 'bear' : 'fox')); a.copy(m.C).lerp(m.Hp, 0.4); a.y += 0.12; const col = avatarFur(o.av); drop(o); Gore.gib(a, d, col, sp); return true;
+        }
+        return false;
+      },
       // at load: one body is ready, so the first death does not stop the game to make it
       warm: function () { while (pool.length < 2) mk(); return pool[0].av; },
       isMine: function (o) { return !!o && o.mine; },
@@ -24987,6 +25076,7 @@ window.PX_EARLY = (function () {
           if (!meDead && !Rag.crushed && !Rag.eaten && !Rag.erased && !Hold.stk) { meDead = true; try { const q = MP.sample(); die(null, q, (MP.net && MP.net.id) | 0, !!Rag.snapped); } catch (e) { console.error('body', e); } }
         } else meDead = false;
         for (let i = list.length - 1; i >= 0; i--) step(list[i], dt, t);
+        if (list.length) MP.Avatars.maces(function (av, x, y, z, vx, vy, vz, sp, r) { if (sp > 3.2 && sp < 25 && Bodies.smash(x, y, z, r, { x: vx / sp, y: vy / sp * 0.4, z: vz / sp })) { const c = camera.matrixWorld.elements, d = Math.hypot(x - c[12], y - c[13], z - c[14]); if (d < 18) { Ambience.thud(Math.pow(1 - d / 18, 2)); Ambience.crack(0.6 * Math.pow(1 - d / 18, 2)); } } }, t);       // (v320: another player's Crusher)
       }
     };
   })();
@@ -25016,6 +25106,25 @@ window.PX_EARLY = (function () {
       held[slot] = null;
       if (c.body) Bodies.letGo(c.body, vx, vy, vz); else if (c.gib) Gore.freeGib(c.gib, vx, vy, vz); else if (!c.part.gone) Gore.freePart(c.part, vx, vy, vz);
     }
+    // (v320) SOFT: what can be squeezed until it bursts (gut, organ, hunk, eye, bit); told to the others for half a second as the same piece + 64
+    const SOFT = [7, 8, 9, 10, 11], trg = [false, false], popped = [null, null]; let tug = null, tugBuzz = 0;
+    function burst(slot) {
+      const c = held[slot], h = Grab.handOf(slot); if (!c || !c.gib) return false; held[slot] = null; popped[slot] = { k: c.gib.k, t: 0.5 }; Gore.squish(c.gib, null); if (h) { Elevator.buzz(h); Gore.soak(h.mesh, 1); }
+      Ambience.gore(0.55, slot ? 0.3 : -0.3, false); return true;
+    }
+    // a monster holds a body in one paw; the other takes a limb of it and pulls until it comes off
+    function tugEnd() { if (tug) { if (!tug.o.gone) Bodies.tug(tug.o, -1); tug = null; } }
+    function tugStep(dt) {
+      const bs = held[0] && held[0].body ? 0 : (held[1] && held[1].body ? 1 : -1), fs = 1 - bs, h = bs < 0 ? null : Grab.handOf(fs), gp = h && h.src && h.src.gamepad, sq = !!(gp && gp.buttons && gp.buttons[1] && gp.buttons[1].pressed);
+      if (!Mon.mon || bs < 0 || !h || !h.mesh.visible || !sq || Hold.active || Rag.state || (Monsters.isCrusher() && fs === 1) || Monsters.isStalker()) { tugEnd(); if (!sq) tugP = false; return; }
+      const o = held[bs].body; palm(fs, pt, 0);
+      if (!tug) { if (tugP || held[fs] || block[fs]) return; tugP = true; const k = Bodies.limb(o, pt.x, pt.y, pt.z, 0.2 * Math.max(1, Mon.k)); if (k < 0) return; tug = { o: o, k: k, s: fs, r0: pt.distanceTo(Bodies.root(o, k)) }; block[fs] = true; Elevator.buzz(h); }
+      if (tug.o !== o || o.gone) { tugEnd(); return; }
+      block[fs] = true; Bodies.tug(o, tug.k, pt.x, pt.y, pt.z); const f = Math.max(0, Math.min(1, (pt.distanceTo(Bodies.root(o, tug.k)) - tug.r0) / 0.33)); tugBuzz -= dt;
+      if (tugBuzz <= 0) { tugBuzz = 0.05; try { const ac = h.src.gamepad.hapticActuators && h.src.gamepad.hapticActuators[0]; if (Prefs.v.vib && ac && ac.pulse) ac.pulse(0.12 + 0.88 * Math.pow(f, 1.5), 70); } catch (e) { /* haptics are optional */ } }
+      if (f >= 1) { const kind = tug.k === 0 ? 3 : tug.k - 2, s = tug.s; tugEnd(); const p = Bodies.tear(o, kind); hands.forEach(function (q) { Elevator.buzz(q); Gore.soak(q.mesh, 1); }); if (p) { block[s] = false; pick(s, { part: p, u: kind === 3 ? 0 : 1 }); } }
+    }
+    let tugP = false; const pt = new V3();
     function lost(c) { return c.body ? c.body.gone || c.body.held === null : (c.gib ? c.gib.gone : c.part.gone); }
     // the nearest thing a paw at (x, y, z) could take, whichever kind it is (small things first when it is close)
     function nearest(x, y, z, d) {
@@ -25028,12 +25137,13 @@ window.PX_EARLY = (function () {
       any: function () { return !!(held[0] || held[1]); },
       kind: function (slot) { const c = held[slot]; return c ? (c.part ? c.part.kind : (c.body ? 4 : 7)) : 0; },
       part: function (slot) { return held[slot] ? held[slot].part || null : null; }, body: function (slot) { return held[slot] ? held[slot].body || null : null; }, gib: function (slot) { return held[slot] ? held[slot].gib || null : null; },
+      tugging: function () { return tug ? { k: tug.k, slot: tug.s } : null; }, burst: burst,
       pickNear: function (slot, d) { const at = pawAt(slot, pw); return at ? pick(slot, nearest(at.x, at.y, at.z, d || 0.3)) : false; },
       // what the pose says we carry: 3 bits per paw (the piece, and 4 when it hangs by its paw end), the left paw in the low bits
       code: function () {
         let c = 0;
         for (let s = 0; s < 2; s++) {
-          const q = held[s]; if (!q) continue;
+          const q = held[s]; if (!q) { if (popped[s]) c |= (7 << (3 * s)) | ((popped[s].k | 64) << (6 + 7 * s)); continue; }
           if (q.part) c |= (q.part.kind | (q.flip ? 4 : 0)) << (3 * s); else if (q.body) c |= (4 << (3 * s)) | ((q.pt | ((q.body.own & 7) << 3)) << (6 + 7 * s)); else c |= (7 << (3 * s)) | (q.gib.k << (6 + 7 * s));
         }
         return c;
@@ -25057,6 +25167,12 @@ window.PX_EARLY = (function () {
       // headset: squeeze the grip with a paw next to a piece to take it, let go to drop it (a flick of the paw throws it)
       vrStep: function (dt) {
         const hd = Grab.holding();
+        tugStep(dt);
+        for (let i = 0; i < hands.length; i++) {                             // (v320) grip + trigger on something soft: it bursts in the paw
+          const h = hands[i], slot = Grab.slotOf(h), c = held[slot], gp = h.src && h.src.gamepad, tr = !!(gp && gp.buttons && gp.buttons[0] && gp.buttons[0].pressed);
+          if (c && c.gib && tr && !trg[slot] && c.t >= 1 && SOFT.indexOf(c.gib.k) >= 0) burst(slot);
+          trg[slot] = tr;
+        }
         if (hd && Rip.pulling()) block[1 - hd.hand] = true;                // the paw that just pulled a limb off does not grab the pieces at once
         for (let i = 0; i < hands.length; i++) {
           const h = hands[i], gp = h.src && h.src.gamepad, slot = Grab.slotOf(h);
@@ -25073,7 +25189,9 @@ window.PX_EARLY = (function () {
       // every frame, after the paws have moved: the pieces hang from them
       update: function (dt) {
         for (let s = 0; s < 2; s++) {
+          if (popped[s] && (popped[s].t -= dt) <= 0) popped[s] = null;
           const c = held[s]; if (!c) continue;
+          if (c.gib ? c.gib.wet > 0 : (c.body ? c.body.wet > 0.3 : true)) { const hh = Grab.handOf(s); if (hh) Gore.soak(hh.mesh, c.part ? 0.8 : 0.6); }                      // (v320: what is carried comes off on the paws)
           const at = pawAt(s, pw);
           if (lost(c)) { held[s] = null; continue; }
           if (!at || Hold.active || Rag.state || Rip.lost(s)) { letGo(s, c.vx, c.vy, c.vz); continue; }
@@ -25910,7 +26028,7 @@ window.PX_EARLY = (function () {
       paw: function (i, pos, speed, k) {
         const now = performance.now();
         if (now - lastAll < 70 || now - lastP[i] < 140) return;
-        let wet = false; try { const hh = Grab.handOf(i); wet = hh ? Gore.step('me' + i, pos.x, pos.y, pos.z, hh.mesh.quaternion, k) : false; } catch (e) { /* the prints are optional */ }        // (v319: a paw that came down in blood)
+        let wet = false; try { const hh = Grab.handOf(i); wet = hh ? Gore.step('me' + i, pos.x, pos.y, pos.z, hh.mesh.quaternion, k, hh.mesh) : false; } catch (e) { /* the prints are optional */ }        // (v319: a paw that came down in blood)
         const kind = wet ? 'water' : kindAt(pos.x, pos.y - 0.1 * k, pos.z, lastB), vol = Math.min(1, 0.3 + 0.12 * speed) * (k > 1.2 ? 0.85 : 1);
         if (Ambience.step(kind, vol, i ? 0.3 : -0.3, 'p' + i)) { lastAll = lastP[i] = now; note(kind, vol, 'me'); }
       },
@@ -25932,7 +26050,7 @@ window.PX_EARLY = (function () {
               const b = under(pos.x, pos.y, pos.z);
               if (b) {
                 p.last = t;
-                const kind = Gore.step('av' + av.g.id + '.' + i, pos.x, pos.y, pos.z, av.hs[i].mesh.quaternion, K) ? 'water' : kindAt(pos.x, pos.y, pos.z, b), a = 1 - d / 18, vol = Math.min(0.9, 0.25 + 0.1 * -was) * a * a * (K > 1.2 ? 0.85 : 1), pan = Math.max(-0.9, Math.min(0.9, (dx * ce[0] + dy * ce[1] + dz * ce[2]) / (d || 1)));
+                const kind = Gore.step('av' + av.g.id + '.' + i, pos.x, pos.y, pos.z, av.hs[i].mesh.quaternion, K, av.hs[i].mesh) ? 'water' : kindAt(pos.x, pos.y, pos.z, b), a = 1 - d / 18, vol = Math.min(0.9, 0.25 + 0.1 * -was) * a * a * (K > 1.2 ? 0.85 : 1), pan = Math.max(-0.9, Math.min(0.9, (dx * ce[0] + dy * ce[1] + dz * ce[2]) / (d || 1)));
                 if (vol > 0.03 && Ambience.step(kind, vol, pan, 'r' + (av.name || '') + i)) note(kind, vol, 'other');
               }
             }
