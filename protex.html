@@ -3543,6 +3543,14 @@ window.PX_EARLY = (function () {
         });
         x.fillStyle = '#0a1a16'; x.fillRect(0, h * 0.93, w, h * 0.07);
         x.fillStyle = 'rgba(255,236,190,0.16)'; x.beginPath(); x.moveTo(w * 0.5, h * 0.9); x.lineTo(w * 0.28, h * 0.5); x.lineTo(w * 0.62, h * 0.5); x.fill();   // a headlight's beam
+      } else if (key === 'park') {                                   // The park: a lamp over a bench under golden leaves, in the rain
+        g.addColorStop(0, '#120c06'); g.addColorStop(1, '#3a2608'); x.fillStyle = g; x.fillRect(0, 0, w, h);
+        for (let i = 0; i < 130; i++) { x.fillStyle = ['#c89a30', '#8a6418', '#e0b848', '#6a4a10'][i % 4]; x.beginPath(); x.ellipse(r() * w, r() * r() * h * 0.45, 5, 3, r() * 3, 0, PI * 2); x.fill(); }
+        const lg = x.createRadialGradient(w * 0.72, h * 0.4, 2, w * 0.72, h * 0.4, 52); lg.addColorStop(0, 'rgba(255,240,190,0.95)'); lg.addColorStop(1, 'rgba(255,180,60,0)'); x.fillStyle = lg; x.fillRect(0, 0, w, h);
+        x.fillStyle = '#0c0a08'; x.fillRect(w * 0.71, h * 0.42, 4, h * 0.5); x.fillRect(w * 0.08, h * 0.2, w * 0.11, h * 0.75);
+        x.fillStyle = '#d8b27a'; for (let i = 0; i < 2; i++) x.fillRect(w * 0.28, h * (0.62 + i * 0.07), w * 0.34, 6); x.fillRect(w * 0.28, h * 0.77, w * 0.34, 7);
+        x.fillStyle = '#0c0a08'; x.fillRect(w * 0.29, h * 0.6, 4, h * 0.3); x.fillRect(w * 0.59, h * 0.6, 4, h * 0.3);
+        x.strokeStyle = 'rgba(230,220,200,0.45)'; x.lineWidth = 1.2; for (let i = 0; i < 34; i++) { const px = r() * w, py = r() * h; x.beginPath(); x.moveTo(px, py); x.lineTo(px - 2, py + 9); x.stroke(); }
       } else if (key === 'kill') {                                   // Kill the NPCs: a crosshair on a fox face
         g.addColorStop(0, '#3a1014'); g.addColorStop(1, '#16070a'); x.fillStyle = g; x.fillRect(0, 0, w, h);
         x.fillStyle = '#e8761a'; x.beginPath(); x.moveTo(w * 0.28, h * 0.25); x.lineTo(w * 0.42, h * 0.4); x.lineTo(w * 0.58, h * 0.4); x.lineTo(w * 0.72, h * 0.25); x.lineTo(w * 0.72, h * 0.62); x.lineTo(w * 0.5, h * 0.82); x.lineTo(w * 0.28, h * 0.62); x.closePath(); x.fill();
@@ -3562,7 +3570,7 @@ window.PX_EARLY = (function () {
         x.strokeStyle = '#e8e0d0'; x.lineWidth = 4; for (let k = -2; k <= 2; k++) { x.beginPath(); x.moveTo(w / 2 + k * 20, h * 0.15); x.lineTo(w / 2 + k * 26, h * 0.04); x.stroke(); }
       }
     }
-    ['br', 'pool', 'forest', 'kill', 'ai', 'mon'].forEach(function (k) { iconTex[k] = c.makeTex(160, 160, function (x, w, h) { drawIcon(k, x, w, h); }); });
+    ['br', 'pool', 'forest', 'park', 'kill', 'ai', 'mon'].forEach(function (k) { iconTex[k] = c.makeTex(160, 160, function (x, w, h) { drawIcon(k, x, w, h); }); });
     const plinths = [], buttons = [];
     PL_Z.forEach(function (pz, i) {
       const px = PL_X;
@@ -5796,6 +5804,23 @@ window.PX_EARLY = (function () {
         if (!target && bzLevel < 0.001) bzLevel = 0;
         try { bzG.gain.value = 0.045 * bzLevel; } catch (err) { /* ignore */ }
       },
+      // a light rain (the park): a soft hiss
+      rain: function (target) {
+        if (!ac || !running) return;
+        if (!this.rnG) {
+          if (!target) return;
+          try {
+            const n = ac.createBuffer(1, ac.sampleRate * 3, ac.sampleRate), d = n.getChannelData(0);
+            for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (Math.random() < 0.004 ? 2.4 : 0.55);
+            const src = ac.createBufferSource(); src.buffer = n; src.loop = true;
+            const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 700; const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 6500;
+            this.rnG = ac.createGain(); this.rnG.gain.value = 0; src.connect(hp); hp.connect(lp); lp.connect(this.rnG); this.rnG.connect(master); src.start(); nodes.push(src);
+          } catch (err) { return; }
+        }
+        this.rnL = (this.rnL || 0) + (target - (this.rnL || 0)) * 0.04;
+        if (!target && this.rnL < 0.001) this.rnL = 0;
+        try { this.rnG.gain.value = 0.05 * this.rnL; } catch (err) { /* ignore */ }
+      },
       // wind in the forest's trees (1 inside it, 0 elsewhere), and now and then an owl a long way off
       wind: function (target) {
         if (!ac || !running || !wdG) return;
@@ -5869,7 +5894,7 @@ window.PX_EARLY = (function () {
       ctx: function () { return ac; }, sfxOut: function () { return sfxBus; },                // (v250) for the Darkness sound: the audio context and the sound-effects bus (the SFX slider covers it)
       volumes: function () { return { mus: vol.mus, sfx: vol.sfx, bus: !!sfxBus, state: ac ? ac.state : 'none', g: { mus: musBus ? musBus.gain.value : null, sfx: sfxBus ? sfxBus.gain.value : null } }; },
       stop: function () {
-        running = false; rzOut = null; rzLevel = 0;
+        running = false; rzOut = null; rzLevel = 0; this.rnG = null; this.rnL = 0;
         for (const k in shyV) { try { shyV[k].o1.stop(); shyV[k].o2.stop(); } catch (err) { /* ignore */ } delete shyV[k]; }
         clearTimeout(timer); clearTimeout(mTimer); clearTimeout(wdT);
         nodes.forEach(function (n) { try { n.stop(); } catch (err) { /* already stopped */ } });
@@ -13188,7 +13213,7 @@ window.PX_EARLY = (function () {
       s[0] = rp.x + headL.x; s[1] = rp.y + headL.y; s[2] = rp.z + headL.z;
       if (Rag.state && !Hold.active) s[1] = rp.y + groundOffset() + 0.3;   // knocked out: lying on the ground (in a headset the virtual ground is floorY above the rig's origin); held in a monster's paw: hanging from it
       s[3] = myQ.x; s[4] = myQ.y; s[5] = myQ.z; s[6] = myQ.w;
-      let flags = (abilityT > 0 && !Survivors.isCat() ? 1 : 0) | (away ? 8 : 0) | ((Backrooms.takeFlag() | Poolrooms.takeFlag() | Forest.takeFlag() | Mines.takeFlag() | Hall.takeFlag() | Phantom.takeFlag()) ? 16 : 0) | (Mon.mon ? 32 : 0) | (rageT > 0 ? 32768 : 0) | SenDark.code() | (Steps.parity() ? 256 : 0) | ShyWind.code() | (Rag.state === 1 ? 64 : 0) | (Rag.state === 2 ? 128 : 0);   // bit 6/7: knocked out / dead.  bit 4: just teleported (the server lets this one jump); bit 5: you are the monster
+      let flags = (abilityT > 0 && !Survivors.isCat() ? 1 : 0) | (away ? 8 : 0) | ((Backrooms.takeFlag() | Poolrooms.takeFlag() | Forest.takeFlag() | Park.takeFlag() | Mines.takeFlag() | Hall.takeFlag() | Phantom.takeFlag()) ? 16 : 0) | (Mon.mon ? 32 : 0) | (rageT > 0 ? 32768 : 0) | SenDark.code() | (Steps.parity() ? 256 : 0) | ShyWind.code() | (Rag.state === 1 ? 64 : 0) | (Rag.state === 2 ? 128 : 0);   // bit 6/7: knocked out / dead.  bit 4: just teleported (the server lets this one jump); bit 5: you are the monster
       for (let i = 0; i < hands.length; i++) {
         const h = hands[i];
         const left = h.side === 'left' || (!h.side && h.i === 0);
@@ -14654,6 +14679,382 @@ window.PX_EARLY = (function () {
         return { trees: trees.length, logs: logs.length, rocks: rocks.length, wood: wood, solids: own.length, drawnTris: drawnTris, grass: grass.count, types: TYPES.map(function (T) { return { n: T.n, tris: T.g.map(function (g) { return g.tris; }) }; }) };
       },
       debug: { mGrass: mGrass, mLeaf: mLeaf, rockM: rockM, rockGeo: rockM.geometry, trees: trees, logs: logs, rocks: rocks, FU: FU, skyU: skyU, root: root, focus: focus, rebuildTrees: rebuildTrees, rebuildGrass: rebuildGrass, TYPES: TYPES, grass: grass }
+    };
+  })();
+
+  /* =====================================================================
+     THE PARK: a city park on a wet autumn night, 128 m x 128 m (the forest is 120 m), after the player's photograph: a straight gravel path under sodium lamps, a huge old tree over it, golden canopies,
+     black iron benches and railings, brick houses with lit windows beyond the railings (only a backdrop: the edge of the map is the railing) and a light rain.
+     No real lamps: every light is worked out once. The ground has a light picture of its own (with the shadows of trunks, benches and posts cut out of each lamp's pool); everything else carries its
+     light in its vertex colours. Built the first time it is needed.
+     ===================================================================== */
+  const Park = (function () {
+    const V3 = THREE.Vector3, PI = Math.PI;
+    const FS = 128, FX0 = 168, FZ0 = 44, CX = FX0 + FS / 2, CZ = FZ0 + FS / 2;          // (the server takes positions up to 400 m out)
+    const LOOK = { fog: 0x1d1408, dens: 0.0155 };
+    const spawn = new V3(CX, 0, CZ), bounds = { x0: FX0, x1: FX0 + FS, z0: FZ0, z1: FZ0 + FS };
+    const root = new THREE.Group(); root.visible = false; scene.add(root);
+    const own = [];
+    function box(x0, y0, z0, x1, y1, z1, mat) { const s = addSolid(x0, y0, z0, x1, y1, z1); if (mat) s.mat = mat; own.push(s); return s; }
+    let inList = true;
+    function listOut() { if (!inList) return; const set = new Set(own); let j = 0; for (let i = 0; i < solids.length; i++) if (!set.has(solids[i])) solids[j++] = solids[i]; solids.length = j; inList = false; }
+    function listIn() { if (inList) return; for (let i = 0; i < own.length; i++) solids.push(own[i]); inList = true; }
+
+    let built = false, rain = null, sky = null, rainU = null;
+    const LAMPS = [], HALF = FS / 2, LH = 4.15;
+    function cnv(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+    function tex(c, rep) { const t = new THREE.CanvasTexture(c); if (rep) t.wrapS = t.wrapT = THREE.RepeatWrapping; try { t.anisotropy = Math.max(1, Math.min(8, renderer.capabilities.getMaxAnisotropy())); } catch (e) { /* default */ } return t; }
+
+    // the light that reaches a point facing (nx, ny, nz): the dim orange night sky, and every lamp near it
+    const LO = [0, 0, 0];
+    function lit(x, y, z, nx, ny, nz) {
+      let r = 0.17 + 0.05 * ny, g = 0.135 + 0.045 * ny, b = 0.11 + 0.04 * ny;
+      for (let i = 0; i < LAMPS.length; i++) {
+        const L = LAMPS[i], dx = L.x - x, dz = L.z - z, q = dx * dx + dz * dz;
+        if (q > 400) continue;
+        const dy = L.y - y, d = Math.sqrt(q + dy * dy) + 1e-4, w = Math.max(0, (nx * dx + ny * dy + nz * dz) / d * 0.65 + 0.35), k = 2.1 * w / (1 + d * d / 22) * (1 - q / 400);
+        r += k * L.r; g += k * L.g; b += k * L.b;
+      }
+      LO[0] = Math.min(1.5, r); LO[1] = Math.min(1.25, g); LO[2] = Math.min(0.9, b);
+      return LO;
+    }
+
+    /* ---- geometry is poured into bins (one per material and part of the map, so what is behind you is not drawn) ---- */
+    function Bin() { return { p: [], u: [], c: [] }; }
+    const BINS = {};
+    function bin(mat, x, z) { const key = mat + '|' + Math.floor((x - CX) / 43) + ',' + Math.floor((z - CZ) / 43); return BINS[key] || (BINS[key] = Object.assign(Bin(), { mat: mat })); }
+    const va = new V3(), vn = new V3(), M4 = new THREE.Matrix4(), N3 = new THREE.Matrix3(), Q = new THREE.Quaternion(), E = new THREE.Euler(), PV = new V3(), SV3 = new V3();
+    // a ready shape, placed, with its light (col: its own colour, glow: not lit by anything, it is the light)
+    function add(mat, geo, col, x, y, z, rx, ry, rz, sx, sy, sz, glow) {
+      const g = geo.index ? geo.toNonIndexed() : geo, P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv, B = bin(mat, x, z);
+      M4.compose(PV.set(x, y, z), Q.setFromEuler(E.set(rx || 0, ry || 0, rz || 0)), SV3.set(sx || 1, sy || 1, sz || 1)); N3.getNormalMatrix(M4);
+      for (let i = 0; i < P.count; i++) {
+        va.fromBufferAttribute(P, i).applyMatrix4(M4); vn.fromBufferAttribute(N, i).applyMatrix3(N3).normalize();
+        const l = glow ? null : lit(va.x, va.y, va.z, vn.x, vn.y, vn.z);
+        B.p.push(va.x, va.y, va.z); B.u.push(U ? U.getX(i) : 0, U ? U.getY(i) : 0);
+        B.c.push(col[0] * (l ? l[0] : 1), col[1] * (l ? l[1] : 1), col[2] * (l ? l[2] : 1));
+      }
+    }
+    const rgb = function (hex) { return [(hex >> 16 & 255) / 255, (hex >> 8 & 255) / 255, (hex & 255) / 255]; };
+
+    /* ---- pictures ---- */
+    function speckle(x, W, r, n, cols, s0, s1) {
+      for (let i = 0; i < n; i++) { const px = r() * W, py = r() * W, s = s0 + r() * (s1 - s0); x.fillStyle = cols[(r() * cols.length) | 0]; x.beginPath(); x.ellipse(px, py, s, s * (0.4 + r() * 0.6), r() * PI, 0, PI * 2); x.fill(); }
+    }
+    function leafShape(x, px, py, L, a, col) {
+      x.save(); x.translate(px, py); x.rotate(a); x.fillStyle = col; x.beginPath(); x.moveTo(-L / 2, 0); x.quadraticCurveTo(-L * 0.1, -L * 0.36, L / 2, 0); x.quadraticCurveTo(-L * 0.1, L * 0.36, -L / 2, 0); x.fill();
+      x.strokeStyle = 'rgba(40,24,4,0.55)'; x.lineWidth = 1; x.beginPath(); x.moveTo(-L / 2, 0); x.lineTo(L / 2, 0); x.stroke(); x.restore();
+    }
+    const FALL = ['#c99a35', '#a97b22', '#8d5a1c', '#b8862c', '#6f4a18', '#d4ab45', '#7c6a26'];
+    function grassPic() {                                      // 4 m of lawn: blades and fallen leaves
+      const W = 1024, c = cnv(W, W), x = c.getContext('2d'), r = mkRand(771);
+      x.fillStyle = '#5f6128'; x.fillRect(0, 0, W, W);
+      speckle(x, W, r, 900, ['rgba(60,62,22,0.5)', 'rgba(128,120,48,0.4)', 'rgba(82,70,28,0.45)'], 8, 34);
+      const BL = ['#7d8032', '#999440', '#4b4f1f', '#6a6b2a', '#b0a54c'];
+      for (let i = 0; i < 9000; i++) { const px = r() * W, py = r() * W, a = -PI / 2 + (r() - 0.5) * 2.4, l = 6 + r() * 15; x.strokeStyle = BL[(r() * 5) | 0]; x.lineWidth = 1 + r() * 1.6; x.beginPath(); x.moveTo(px, py); x.lineTo(px + Math.cos(a) * l, py + Math.sin(a) * l); x.stroke(); }
+      for (let i = 0; i < 520; i++) leafShape(x, r() * W, r() * W, 12 + r() * 18, r() * PI * 2, FALL[(r() * FALL.length) | 0]);
+      return c;
+    }
+    function pathPic() {                                       // across: the path's width, with ragged grassy edges; along: 4 m of trodden grit and wet leaves
+      const W = 1024, c = cnv(W, W), x = c.getContext('2d'), r = mkRand(772);
+      x.beginPath(); x.moveTo(60, 0);
+      for (let j = 0; j <= 64; j++) x.lineTo(46 + Math.sin(j / 64 * PI * 2 * 3) * 16 + (j % 64 ? r() * 26 : 12), j / 64 * W);
+      for (let j = 64; j >= 0; j--) x.lineTo(W - 46 + Math.sin(j / 64 * PI * 2 * 4) * 16 - (j % 64 ? r() * 26 : 12), j / 64 * W);
+      x.closePath(); x.save(); x.clip();
+      x.fillStyle = '#8c7555'; x.fillRect(0, 0, W, W);
+      speckle(x, W, r, 800, ['rgba(120,92,56,0.45)', 'rgba(182,152,104,0.35)', 'rgba(92,70,42,0.4)'], 10, 46);
+      speckle(x, W, r, 16000, ['#c6a97a', '#6f5636', '#ad8e60', '#4f3d27', '#d8c092'], 0.8, 3.4);
+      for (let i = 0; i < 750; i++) { const side = r() < 0.72, px = side ? (r() < 0.5 ? 40 + r() * r() * 300 : W - 40 - r() * r() * 300) : r() * W; leafShape(x, px, r() * W, 14 + r() * 20, r() * PI * 2, FALL[(r() * FALL.length) | 0]); }
+      x.restore();
+      for (let i = 0; i < 500; i++) leafShape(x, r() < 0.5 ? 20 + r() * 80 : W - 20 - r() * 80, r() * W, 12 + r() * 18, r() * PI * 2, FALL[(r() * FALL.length) | 0]);
+      return c;
+    }
+    function barkPic() {
+      const W = 512, c = cnv(W, W), x = c.getContext('2d'), r = mkRand(773);
+      x.fillStyle = '#8d8478'; x.fillRect(0, 0, W, W);
+      for (let i = 0; i < 2600; i++) { const px = r() * W, py = r() * W, l = 14 + r() * 80, dk = r() < 0.6; x.strokeStyle = dk ? 'rgba(20,14,8,' + (0.25 + r() * 0.5) + ')' : 'rgba(220,210,190,' + (0.1 + r() * 0.3) + ')'; x.lineWidth = 1 + r() * (dk ? 6 : 3);
+        for (let o = -W; o <= 0; o += W) { x.beginPath(); x.moveTo(px, py + o); x.quadraticCurveTo(px + (r() - 0.5) * 14, py + o + l / 2, px + (r() - 0.5) * 8, py + o + l); x.stroke(); } }
+      return c;
+    }
+    function leavesPic() {                                     // a spray of leaves on see-through: one card of a canopy
+      const W = 256, c = cnv(W, W), x = c.getContext('2d'), r = mkRand(774);
+      x.strokeStyle = '#4a3416'; x.lineWidth = 3;
+      for (let i = 0; i < 9; i++) { x.beginPath(); x.moveTo(128, 128); x.lineTo(128 + Math.cos(i * 0.7) * 92, 128 + Math.sin(i * 0.7) * 92); x.stroke(); }
+      const C = ['#fff2b0', '#f1d57a', '#d9b654', '#bfa044', '#fbe48e', '#a8923c'];
+      for (let i = 0; i < 190; i++) { const a = r() * PI * 2, d = Math.sqrt(r()) * 108; leafShape(x, 128 + Math.cos(a) * d, 128 + Math.sin(a) * d, 20 + r() * 18, a + (r() - 0.5) * 2, C[(r() * C.length) | 0]); }
+      return c;
+    }
+    function brickPic(lit_) {                                  // one bay of a house front, 3.2 m x 3.2 m: brick, a sash window with a stone lintel, dark or lit
+      const W = 256, c = cnv(W, W), x = c.getContext('2d'), r = mkRand(775 + lit_);
+      x.fillStyle = '#6f6258'; x.fillRect(0, 0, W, W);
+      for (let j = 0; j < 32; j++) for (let i = -1; i < 12; i++) { const v = r() * 34; x.fillStyle = 'rgb(' + (128 + v | 0) + ',' + (70 + v * 0.6 | 0) + ',' + (48 + v * 0.4 | 0) + ')'; x.fillRect(i * 24 + (j % 2) * 12 + 1, j * 8 + 1, 22, 6); }
+      x.fillStyle = '#d8ccb4'; x.fillRect(72, 50, 112, 16); x.fillRect(70, 196, 116, 12);
+      x.fillStyle = '#e8dfcc'; x.fillRect(78, 66, 100, 130);
+      if (lit_) { const g = x.createLinearGradient(0, 70, 0, 192); g.addColorStop(0, '#ffe2a0'); g.addColorStop(1, '#f0a84a'); x.fillStyle = g; } else x.fillStyle = '#141a22';
+      x.fillRect(86, 74, 84, 114);
+      x.fillStyle = '#d8ccb4'; x.fillRect(86, 128, 84, 7); x.fillRect(125, 74, 6, 114);
+      if (lit_) { x.fillStyle = 'rgba(16,10,6,0.62)'; x.fillRect(0, 0, W, 74); x.fillRect(0, 188, W, W - 188); x.fillRect(0, 74, 86, 114); x.fillRect(170, 74, W - 170, 114); }
+      if (lit_ === 2) { x.fillStyle = 'rgba(150,70,30,0.75)'; x.fillRect(86, 74, 30, 114); x.fillRect(142, 74, 28, 54); }
+      return c;
+    }
+    function glowPic(inner) { const c = cnv(128, 128), x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 2, 64, 64, 63); g.addColorStop(0, inner); g.addColorStop(0.18, 'rgba(255,190,80,0.45)'); g.addColorStop(0.5, 'rgba(255,160,50,0.11)'); g.addColorStop(1, 'rgba(255,150,40,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); return c; }
+
+    /* ---- the paths: x or z of the middle, from, to, width ---- */
+    const PATHS = [{ z: true, at: 0, a: -61, b: 61, w: 4.6 }, { z: true, at: -27, a: -58, b: 58, w: 3.2 }, { z: false, at: -30, a: -58, b: 58, w: 3.2 }, { z: false, at: 24, a: -58, b: 58, w: 3.2 }, { z: true, at: 33, a: -58, b: 58, w: 2.8 }];
+    function onPath(x, z, m) { for (let i = 0; i < PATHS.length; i++) { const P = PATHS[i], u = P.z ? x : z, v = P.z ? z : x; if (Math.abs(u - P.at) < P.w / 2 + m && v > P.a - m && v < P.b + m) return true; } return false; }
+
+    function build() {
+      if (built) return;
+      built = true;
+      const r = mkRand(4242), R = function (a, b) { return a + r() * (b - a); };
+      // (lamps first: everything is lit from them)
+      const lamp = function (x, z) { LAMPS.push({ x: CX + x, y: LH, z: CZ + z, r: 1, g: 0.66 + r() * 0.06, b: 0.24 }); };
+      for (let z = -53; z <= 56; z += 13.5) lamp(3.0, z + 1.5);
+      for (let z = -46; z <= 50; z += 23) lamp(-29.3, z);
+      for (let z = -48; z <= 48; z += 24) lamp(35, z);
+      [-48, -14, 14, 48].forEach(function (x) { lamp(x, -32.3); lamp(x + 4, 26.3); });
+      [-55, 55].forEach(function (x) { [-50, -8, 46].forEach(function (z) { lamp(x, z); }); });
+      // trees: the great one by the path, and the rest wherever there is lawn
+      const trees = [{ x: -6.3, z: -7.5, r: 0.95, h: 5.2, cr: 9.5, n: 720, hero: true }];
+      [[-8, 17], [9, -20], [8.5, 9], [-9, -34], [10, 36], [-10, 45], [9, -46]].forEach(function (p) { trees.push({ x: p[0], z: p[1], r: R(0.2, 0.34), h: R(2.9, 3.6), cr: R(3.4, 4.3), n: 170 }); });
+      for (let t = 0; t < 900 && trees.length < 74; t++) {
+        const x = R(-58, 58), z = R(-58, 58), rr = R(0.2, 0.5);
+        if (onPath(x, z, 2.2) || Math.hypot(x, z) < 11 || (x > 1.5 && x < 8 && Math.abs(z) < 61)) continue;
+        if (trees.some(function (o) { return Math.hypot(o.x - x, o.z - z) < 7.5; }) || LAMPS.some(function (L) { return Math.hypot(L.x - CX - x, L.z - CZ - z) < 2; })) continue;
+        trees.push({ x: x, z: z, r: rr, h: R(3, 4.4), cr: R(3, 4.8), n: 120 });
+      }
+      // benches: facing their path
+      const benches = [];
+      [[-3.5, -1.5, PI / 2], [-3.5, -22, PI / 2], [-3.5, -40, PI / 2], [-3.5, 14, PI / 2], [-3.5, 31, PI / 2], [-3.5, 48, PI / 2], [3.5, 8, -PI / 2], [3.5, -30, -PI / 2], [3.5, 42, -PI / 2], [-24.6, -14, -PI / 2], [-24.6, 10, -PI / 2], [-24.6, 40, -PI / 2], [31, -18, PI / 2], [31, 34, PI / 2], [-14, -27.6, PI], [20, -27.6, PI], [-40, 21.6, 0], [14, 21.6, 0], [46, 21.6, 0]].forEach(function (b) { benches.push({ x: b[0], z: b[1], a: b[2] }); });
+
+      const cube = new THREE.BoxGeometry(1, 1, 1), cyl = new THREE.CylinderGeometry(1, 1, 1, 8), cylT = new THREE.CylinderGeometry(0.7, 1, 1, 8), ball = new THREE.SphereGeometry(1, 12, 9);
+      const BLACK = rgb(0x2c2a2a), WOODC = rgb(0xd8b27a), IRON = rgb(0x26262a), BARK = rgb(0x8a7058), GLOBE = [1, 0.93, 0.7];
+      /* ---- lamp posts ---- */
+      LAMPS.forEach(function (L) {
+        add('flat', cyl, BLACK, L.x, 0.09, L.z, 0, 0, 0, 0.24, 0.18, 0.24); add('flat', cylT, BLACK, L.x, 0.5, L.z, 0, 0, 0, 0.17, 0.66, 0.17); add('flat', cyl, BLACK, L.x, 0.86, L.z, 0, 0, 0, 0.13, 0.07, 0.13);
+        add('flat', cylT, BLACK, L.x, 2.3, L.z, 0, 0, 0, 0.085, 2.86, 0.085); add('flat', cyl, BLACK, L.x, 3.76, L.z, 0, 0, 0, 0.13, 0.07, 0.13);
+        add('flat', cyl, BLACK, L.x, 3.86, L.z, 0, 0, 0, 0.19, 0.06, 0.19);
+        add('glow', ball, GLOBE, L.x, LH, L.z, 0, 0, 0, 0.23, 0.29, 0.23, true);
+        add('flat', new THREE.ConeGeometry(1, 1, 8), BLACK, L.x, LH + 0.36, L.z, 0, 0, 0, 0.27, 0.2, 0.27); add('flat', ball, BLACK, L.x, LH + 0.5, L.z, 0, 0, 0, 0.05, 0.07, 0.05);
+        box(L.x - 0.1, -1, L.z - 0.1, L.x + 0.1, LH - 0.25, L.z + 0.1, 'metal');
+      });
+      /* ---- benches: cream-lit slats on black scrolled iron ---- */
+      const arc = new THREE.TorusGeometry(1, 0.1, 5, 14, PI * 1.25);
+      benches.forEach(function (b) {
+        const x = CX + b.x, z = CZ + b.z, c = Math.cos(b.a), s = Math.sin(b.a);
+        const at = function (mat, geo, col, lx, ly, lz, rx, sx, sy, sz, ry, rz) { const m = new THREE.Matrix4().makeRotationY(b.a), p = new V3(lx, ly, lz).applyMatrix4(m); add(mat, geo, col, x + p.x, ly, z + p.z, 0, 0, 0, 1, 1, 1); };
+        const part = function (geo, col, lx, ly, lz, sx, sy, sz, tilt, turn) {
+          const g = geo.clone(); g.scale(sx, sy, sz); if (turn) g.rotateY(turn); if (tilt) g.rotateX(tilt); g.translate(lx, ly, lz); g.rotateY(b.a);
+          add('flat', g, col, x, 0, z);
+        };
+        for (let i = 0; i < 4; i++) part(cube, WOODC, 0, 0.45, 0.2 - i * 0.125, 1.8, 0.035, 0.1);
+        for (let i = 0; i < 3; i++) part(cube, WOODC, 0, 0.62 + i * 0.135, -0.27 - i * 0.04, 1.8, 0.1, 0.035, -0.26);
+        [-0.93, 0, 0.93].forEach(function (lx) {
+          part(cube, IRON, lx, 0.23, 0.22, 0.055, 0.46, 0.055, 0.14); part(cube, IRON, lx, 0.23, -0.24, 0.055, 0.46, 0.055, -0.2); part(cube, IRON, lx, 0.62, -0.31, 0.055, 0.66, 0.055, -0.27);
+          part(cube, IRON, lx, 0.42, -0.02, 0.055, 0.04, 0.54);
+          if (lx) { part(cube, IRON, lx, 0.66, 0.02, 0.07, 0.045, 0.5); part(arc, IRON, lx, 0.56, 0.24, 0.1, 0.1, 0.1, 0, PI / 2); part(arc, IRON, lx, 0.14, 0.26, 0.09, 0.09, 0.09, 0, PI / 2); }
+        });
+        const hx = Math.abs(c) * 0.96 + Math.abs(s) * 0.3, hz = Math.abs(s) * 0.96 + Math.abs(c) * 0.3;
+        box(x - hx, -1, z - hz, x + hx, 0.47, z + hz, 'wood');
+        const bx = x - s * 0.3, bz = z - c * 0.3, kx = Math.abs(c) * 0.94 + Math.abs(s) * 0.07, kz = Math.abs(s) * 0.94 + Math.abs(c) * 0.07;
+        box(bx - kx, 0.4, bz - kz, bx + kx, 0.95, bz + kz, 'wood');
+      });
+      /* ---- trees: a tapering, flared trunk, boughs, and cards of leaves ---- */
+      const limb = function (a, b, r0, r1, col, sides) {
+        const d = new V3().subVectors(b, a), len = d.length(), g = new THREE.CylinderGeometry(r1, r0, len, sides, 1, true);
+        g.translate(0, len / 2, 0); g.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new V3(0, 1, 0), d.normalize())));
+        const U = g.attributes.uv; for (let i = 0; i < U.count; i++) U.setXY(i, U.getX(i) * Math.max(1, Math.round(r0 * 5)), U.getY(i) * len / 2.4);
+        g.translate(a.x - CX, a.y, a.z - CZ); add('bark', g, col, CX, 0, CZ);
+      };
+      const card = function (x, y, z, s, tint) {
+        const g = new THREE.PlaneGeometry(s, s); g.rotateX(R(-1.2, 1.2) - (r() < 0.5 ? PI / 2 : 0)); g.rotateY(R(0, 6.28)); g.rotateZ(R(-0.5, 0.5));
+        const l = lit(x, y, z, 0, -0.5, 0), k = R(0.75, 1.15), B = bin('leaf', x, z), P = g.index ? g.toNonIndexed() : g, A = P.attributes.position, U = P.attributes.uv;
+        const glowK = Math.max(0, l[0] - 0.3), cr = Math.min(1, tint[0] * k * (l[0] * 1.3 + glowK * 0.8 + 0.03)), cg = Math.min(1, tint[1] * k * (l[1] * 1.35 + glowK * 0.75 + 0.035)), cb = tint[2] * k * (l[2] + 0.02);
+        for (let i = 0; i < A.count; i++) { B.p.push(A.getX(i) + x, A.getY(i) + y, A.getZ(i) + z); B.u.push(U.getX(i), U.getY(i)); B.c.push(cr, cg, cb); }
+      };
+      const TINT = [[1, 0.9, 0.42], [0.95, 0.82, 0.34], [0.82, 0.8, 0.36], [1, 0.74, 0.3], [0.72, 0.72, 0.34]];
+      trees.forEach(function (t) {
+        const x = CX + t.x, z = CZ + t.z, col = t.hero ? rgb(0x6a5240) : BARK, sides = t.hero ? 20 : 9, lean = t.hero ? 0 : R(-0.25, 0.25);
+        const top = new V3(x + lean, t.h, z + lean * 0.6);
+        limb(new V3(x, -0.05, z), new V3(x, t.h * 0.16, z), t.r * (t.hero ? 1.45 : 1.3), t.r, col, sides);
+        limb(new V3(x, t.h * 0.16, z), top, t.r, t.r * 0.72, col, sides);
+        const nroot = t.hero ? 9 : 4;
+        for (let i = 0; i < nroot; i++) { const a = i / nroot * 6.2832 + R(-0.25, 0.25), L = t.r * R(1.7, 2.7); limb(new V3(x + Math.cos(a) * t.r * 0.55, t.r * R(0.8, 1.4), z + Math.sin(a) * t.r * 0.55), new V3(x + Math.cos(a) * L, -0.04, z + Math.sin(a) * L), t.r * 0.42, t.r * 0.08, col, 7); }
+        const nb = t.hero ? 9 : 4, tint = t.hero ? TINT[1] : TINT[(r() * TINT.length) | 0];
+        for (let i = 0; i < nb; i++) {
+          const a = i / nb * 6.2832 + R(-0.3, 0.3), L = t.cr * R(0.55, 0.85), base = new V3(top.x, t.h * R(0.82, 1), top.z), mid = new V3(x + Math.cos(a) * L * 0.55, t.h + R(0.5, 1.5), z + Math.sin(a) * L * 0.55), end = new V3(x + Math.cos(a) * L, t.h + R(0.8, 2.4), z + Math.sin(a) * L);
+          limb(base, mid, t.r * 0.46, t.r * 0.26, col, t.hero ? 10 : 6); limb(mid, end, t.r * 0.26, t.r * 0.07, col, t.hero ? 8 : 5);
+          if (t.hero) limb(mid, new V3(mid.x + R(-2, 2), mid.y + R(0.6, 2), mid.z + R(-2, 2)), t.r * 0.18, t.r * 0.04, col, 6);
+        }
+        for (let i = 0; i < t.n; i++) {
+          const a = R(0, 6.2832), d = Math.sqrt(r()) * t.cr, hump = 1 - (d / t.cr) * (d / t.cr);
+          const y = t.h + (t.hero ? -0.5 : -0.3) + r() * (1 + 3.4 * hump) + (d > t.cr * 0.75 ? -r() * 0.7 : 0);
+          card(x + Math.cos(a) * d, y, z + Math.sin(a) * d, t.hero ? R(1, 1.6) : R(1.1, 1.8), tint);
+        }
+        const k = t.r * 0.8;
+        box(x - k, -1, z - k, x + k, t.h, z + k, 'wood');
+        if (t.hero) { box(x - 3.4, t.h + 0.35, z - 0.3, x + 3.4, t.h + 0.75, z + 0.3, 'wood'); box(x - 0.3, t.h + 0.35, z - 3.4, x + 0.3, t.h + 0.75, z + 3.4, 'wood'); }
+      });
+      /* ---- the railing all round: the edge of the map ---- */
+      const EDGE = HALF - 0.4;
+      for (let side = 0; side < 4; side++) {
+        const put = function (u, geo, col, y, w, h) { const x = side < 2 ? u : (side === 2 ? -EDGE : EDGE), z = side < 2 ? (side === 0 ? -EDGE : EDGE) : u; add('flat', geo, col, CX + x, y, CZ + z, 0, side < 2 ? 0 : PI / 2, 0, w, h, w > 1 ? 0.05 : w); };
+        for (let u = -EDGE; u <= EDGE; u += 0.42) put(u, cube, BLACK, 0.68, 0.035, 1.36);
+        for (let u = -EDGE + 2; u <= EDGE; u += 4) { put(u, cube, BLACK, 0.3, 4, 0.06); put(u, cube, BLACK, 1.2, 4, 0.06); put(u - 2, cube, BLACK, 0.75, 0.11, 1.52); put(u - 2, ball, BLACK, 1.57, 0.09, 0.09); }
+      }
+      box(FX0 - 4, -6, FZ0 - 4, FX0 + 0.45, 60, FZ0 + FS + 4); box(FX0 + FS - 0.45, -6, FZ0 - 4, FX0 + FS + 4, 60, FZ0 + FS + 4);
+      box(FX0 - 4, -6, FZ0 - 4, FX0 + FS + 4, 60, FZ0 + 0.45); box(FX0 - 4, -6, FZ0 + FS - 0.45, FX0 + FS + 4, 60, FZ0 + FS + 4);
+      box(FX0 - 4, -6, FZ0 - 4, FX0 + FS + 4, 0, FZ0 + FS + 4);
+      /* ---- the houses beyond the railing (never reached), and a dark line of trees among them ---- */
+      const plane = new THREE.PlaneGeometry(1, 1);
+      for (let side = 0; side < 4; side++) {
+        const rot = [0, PI, PI / 2, -PI / 2][side];
+        let u = -HALF - 4;
+        while (u < HALF + 4) {
+          const bays = 3 + (r() * 4 | 0), wide = bays * 3.2, floors = 2 + (r() * 3 | 0), back = HALF + R(5, 10), tall = floors * 3.2, um = u + wide / 2, shade = R(0.55, 0.85);
+          const pos = function (uu, depth) { return side === 0 ? [CX + uu, CZ - depth] : side === 1 ? [CX + uu, CZ + depth] : side === 2 ? [CX - depth, CZ + uu] : [CX + depth, CZ + uu]; };
+          for (let i = 0; i < bays; i++) for (let j = 0; j < floors; j++) {
+            const p = pos(u + 1.6 + i * 3.2, back), q = r() < 0.66 ? 'win0' : (r() < 0.7 ? 'win1' : 'win2');
+            add(q, plane, q === 'win0' ? [shade, shade * 0.92, shade * 0.86] : [1, 0.95, 0.9], p[0], 1.6 + j * 3.2, p[1], 0, rot, 0, 3.2, 3.2, 1, true);
+          }
+          const roof = pos(um, back + 0.3);
+          add('far', cube, rgb(0x241a14), roof[0], tall + 0.25, roof[1], 0, rot, 0, wide + 0.5, 0.5, 0.9, true);
+          const gab = new THREE.CylinderGeometry(1, 1, 1, 3, 1); gab.rotateX(-PI / 2); gab.scale(wide / 1.73, 1.5, 0.6); gab.translate(0, 0.75, 0);
+          if (r() < 0.5) add('far', gab, rgb(0x1a1310), roof[0], tall + 0.45, roof[1], 0, rot, 0, 1, 1, 1, true);
+          for (let k = 0; k < 2; k++) { const c = pos(um + R(-wide / 3, wide / 3), back + 0.5); add('far', cube, rgb(0x33211a), c[0], tall + 1.2, c[1], 0, rot, 0, 0.7, 1.7, 0.7, true); }
+          if (r() < 0.45) {                                   // a white porch with a gable, lit from within
+            const c = pos(um, back - 0.5);
+            [-1.3, -0.45, 0.45, 1.3].forEach(function (o) { const d = pos(um + o, back - 0.9); add('far', cyl, rgb(0xcfc2a4), d[0], 1.5, d[1], 0, 0, 0, 0.13, 3, 0.13, true); });
+            const g2 = gab.clone(); g2.scale(1 / (wide / 1.73) * 1.9, 0.7, 1.8);
+            add('far', cube, rgb(0xd8ccae), c[0], 3.1, c[1], 0, rot, 0, 3.2, 0.25, 1.2, true); add('far', g2, rgb(0xc4b494), c[0], 3.2, c[1], 0, rot, 0, 1, 1, 1, true);
+          }
+          u += wide + R(0.5, 4);
+        }
+        for (let i = 0; i < 20; i++) {
+          const uu = R(-HALF - 6, HALF + 6), d = HALF + R(2.5, 7), p = side === 0 ? [uu, -d] : side === 1 ? [uu, d] : side === 2 ? [-d, uu] : [d, uu], s = R(2, 3.6);
+          for (let k = 0; k < 14; k++) card(CX + p[0] + R(-1.6, 1.6), R(2, 6), CZ + p[1] + R(-1.6, 1.6), s, [0.55, 0.5, 0.26]);
+          add('flat', cyl, rgb(0x2a2018), CX + p[0], 1.5, CZ + p[1], 0, 0, 0, 0.2, 3, 0.2);
+        }
+      }
+      /* ---- make the meshes ---- */
+      const T = { bark: tex(barkPic(), true), leaf: tex(leavesPic()), win0: tex(brickPic(0)), win1: tex(brickPic(1)), win2: tex(brickPic(2)) };
+      const MAT = {
+        flat: new THREE.MeshBasicMaterial({ vertexColors: true }), far: new THREE.MeshBasicMaterial({ vertexColors: true }), glow: new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }),
+        bark: new THREE.MeshBasicMaterial({ vertexColors: true, map: T.bark }), leaf: new THREE.MeshBasicMaterial({ vertexColors: true, map: T.leaf, alphaTest: 0.45, side: THREE.DoubleSide }),
+        win0: new THREE.MeshBasicMaterial({ vertexColors: true, map: T.win0 }), win1: new THREE.MeshBasicMaterial({ vertexColors: true, map: T.win1, fog: false }), win2: new THREE.MeshBasicMaterial({ vertexColors: true, map: T.win2, fog: false })
+      };
+      for (const key in BINS) {
+        const B = BINS[key], g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(B.p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(B.u, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(B.c, 3)); g.computeBoundingSphere();
+        const m = new THREE.Mesh(g, MAT[B.mat]); m.matrixAutoUpdate = false; root.add(m);
+        delete BINS[key];
+      }
+      /* ---- the ground and its light picture ---- */
+      const GS = FS + 24, LW = 1024, k = LW / GS, lc = cnv(LW, LW), x = lc.getContext('2d'), tc = cnv(LW, LW), tx = tc.getContext('2d');
+      const PX = function (wx) { return (wx - CX + GS / 2) * k; }, PZ = function (wz) { return (wz - CZ + GS / 2) * k; };
+      x.fillStyle = 'rgb(52,42,34)'; x.fillRect(0, 0, LW, LW);
+      const blockers = [];
+      trees.forEach(function (t) { blockers.push([CX + t.x, CZ + t.z, t.r * 1.15, 14]); });
+      benches.forEach(function (b) { [-0.6, 0, 0.6].forEach(function (o) { blockers.push([CX + b.x + Math.cos(b.a) * o, CZ + b.z - Math.sin(b.a) * o, 0.34, 1.2]); }); });
+      LAMPS.forEach(function (L) { blockers.push([L.x, L.z, 0.14, 1.5]); });
+      const RL = 15;
+      LAMPS.forEach(function (L) {
+        const lx = PX(L.x), lz = PZ(L.z), rp = RL * k;
+        tx.globalCompositeOperation = 'source-over'; tx.clearRect(0, 0, LW, LW);
+        const g = tx.createRadialGradient(lx, lz, 0, lx, lz, rp);
+        g.addColorStop(0, 'rgba(255,205,100,0.95)'); g.addColorStop(0.16, 'rgba(255,186,78,0.74)'); g.addColorStop(0.4, 'rgba(225,146,52,0.36)'); g.addColorStop(0.7, 'rgba(170,100,36,0.11)'); g.addColorStop(1, 'rgba(120,70,30,0)');
+        tx.fillStyle = g; tx.fillRect(lx - rp, lz - rp, rp * 2, rp * 2);
+        tx.globalCompositeOperation = 'destination-out';
+        blockers.forEach(function (b) {
+          const dx = b[0] - L.x, dz = b[1] - L.z, d = Math.hypot(dx, dz);
+          if (d < 0.4 || d > RL) return;
+          const nx = -dz / d * b[2], nz = dx / d * b[2], reach = b[3] / d;
+          for (let s = 0; s < 3; s++) {                        // three times, a little wider each, for a soft edge
+            const w = 0.75 + s * 0.3;
+            tx.fillStyle = 'rgba(0,0,0,0.34)'; tx.beginPath(); tx.moveTo(PX(b[0] + nx * w), PZ(b[1] + nz * w)); tx.lineTo(PX(b[0] + nx * w * 1.8 + dx / d * reach), PZ(b[1] + nz * w * 1.8 + dz / d * reach));
+            tx.lineTo(PX(b[0] - nx * w * 1.8 + dx / d * reach), PZ(b[1] - nz * w * 1.8 + dz / d * reach)); tx.lineTo(PX(b[0] - nx * w), PZ(b[1] - nz * w)); tx.closePath(); tx.fill();
+          }
+        });
+        x.globalCompositeOperation = 'lighter'; x.drawImage(tc, 0, 0);
+      });
+      x.globalCompositeOperation = 'source-over';
+      const blot = function (wx, wz, rad, a) { const g = x.createRadialGradient(PX(wx), PZ(wz), 0, PX(wx), PZ(wz), rad * k); g.addColorStop(0, 'rgba(0,0,0,' + a + ')'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(PX(wx) - rad * k, PZ(wz) - rad * k, rad * 2 * k, rad * 2 * k); };
+      trees.forEach(function (t) { blot(CX + t.x, CZ + t.z, t.r * 3.6, 0.7); for (let i = 0; i < 34; i++) blot(CX + t.x + R(-t.cr, t.cr), CZ + t.z + R(-t.cr, t.cr), R(0.3, 0.9), 0.3); });
+      benches.forEach(function (b) { blot(CX + b.x, CZ + b.z, 1.1, 0.55); });
+      const lightT = tex(lc); lightT.anisotropy = 4;
+      // a flat rectangle lying on the ground, with the picture repeated every 'rep' metres and the light laid over the whole map
+      const slab = function (x0, z0, x1, z1, y, uvf) {
+        const g = new THREE.BufferGeometry(), c = [[x0, z0], [x0, z1], [x1, z1], [x0, z0], [x1, z1], [x1, z0]], p = [], u = [], u2 = [];
+        c.forEach(function (q) { p.push(CX + q[0], y, CZ + q[1]); const t = uvf(q[0], q[1]); u.push(t[0], t[1]); u2.push((q[0] + GS / 2) / GS, 1 - (q[1] + GS / 2) / GS); });
+        g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setAttribute('uv2', new THREE.Float32BufferAttribute(u2, 2)); g.computeBoundingSphere();
+        return g;
+      };
+      const gm = new THREE.MeshBasicMaterial({ map: tex(grassPic(), true), lightMap: lightT, lightMapIntensity: 1.7 });
+      root.add(new THREE.Mesh(slab(-GS / 2, -GS / 2, GS / 2, GS / 2, 0, function (a, b) { return [a / 4, -b / 4]; }), gm));
+      const pm = new THREE.MeshBasicMaterial({ map: tex(pathPic(), true), lightMap: lightT, lightMapIntensity: 1.7, alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+      PATHS.forEach(function (P, i) {
+        const y = 0.006 + i * 0.002, w = P.w / 2;
+        root.add(new THREE.Mesh(P.z ? slab(P.at - w, P.a, P.at + w, P.b, y, function (a, b) { return [(a - P.at + w) / P.w, b / P.w]; }) : slab(P.a, P.at - w, P.b, P.at + w, y, function (a, b) { return [(b - P.at + w) / P.w, a / P.w]; }), pm));
+      });
+      /* ---- the glow round every lamp ---- */
+      const gt = tex(glowPic('rgba(255,246,214,1)')), sm = new THREE.SpriteMaterial({ map: gt, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false });
+      LAMPS.forEach(function (L) { const s = new THREE.Sprite(sm); s.position.set(L.x, LH, L.z); s.scale.set(2.7, 2.7, 1); root.add(s); });
+      /* ---- the sky: a cloudy night lit orange from the town below ---- */
+      const sg = new THREE.SphereGeometry(170, 32, 16), sp = sg.attributes.position, sc = [];
+      for (let i = 0; i < sp.count; i++) { const h = Math.max(0, sp.getY(i) / 170), n = 0.9 + 0.1 * Math.sin(sp.getX(i) * 0.06 + sp.getY(i) * 0.11) * Math.sin(sp.getZ(i) * 0.05), t = Math.pow(h, 0.45); sc.push((0.2 - 0.17 * t) * n, (0.135 - 0.11 * t) * n, (0.08 - 0.05 * t) * n); }
+      sg.setAttribute('color', new THREE.Float32BufferAttribute(sc, 3));
+      sky = new THREE.Mesh(sg, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false })); sky.renderOrder = -5; sky.position.set(CX, 0, CZ); root.add(sky);
+      /* ---- a light rain round you ---- */
+      const N = 650, rp = new Float32Array(N * 6), re = new Float32Array(N * 2);
+      for (let i = 0; i < N; i++) { const a = r() * 22, b = r() * 10, c = r() * 22; rp.set([a, b, c, a, b, c], i * 6); re[i * 2 + 1] = 1; }
+      const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.BufferAttribute(rp, 3)); rg.setAttribute('aEnd', new THREE.BufferAttribute(re, 1));
+      rainU = { uT: { value: 0 }, uC: { value: new THREE.Vector2(CX, CZ) } };
+      rain = new THREE.LineSegments(rg, new THREE.ShaderMaterial({ uniforms: rainU, transparent: true, depthWrite: false,
+        vertexShader: 'attribute float aEnd; uniform float uT; uniform vec2 uC; varying float vA;\nvoid main() { vec3 p; p.x = mod(position.x - uC.x, 22.0) - 11.0 + uC.x; p.z = mod(position.z - uC.y, 22.0) - 11.0 + uC.y; p.y = mod(position.y - uT * 8.5, 10.0) + aEnd * 0.26; p.x += aEnd * 0.018; vec4 mv = viewMatrix * vec4(p, 1.0); vA = clamp(1.0 + mv.z / 13.0, 0.0, 1.0) * (0.25 + 0.75 * aEnd); gl_Position = projectionMatrix * mv; }',
+        fragmentShader: 'varying float vA;\nvoid main() { gl_FragColor = vec4(0.86, 0.8, 0.7, 0.55 * vA); }' }));
+      rain.frustumCulled = false; root.add(rain);
+      root.updateMatrixWorld(true);
+      inList = true; listOut();                               // (the boxes were added while being made: out again until someone is inside)
+    }
+
+    let hemi = null; const HSV = { i: 0, c: 0, g: 0, on: false };
+    function hemiOn() {
+      if (HSV.on) return;
+      if (!hemi) scene.children.forEach(function (o) { if (o.isHemisphereLight) hemi = o; });
+      if (!hemi) return;
+      HSV.i = hemi.intensity; HSV.c = hemi.color.getHex(); HSV.g = hemi.groundColor.getHex(); HSV.on = true;
+      hemi.intensity = 0.85; hemi.color.setHex(0xffc874); hemi.groundColor.setHex(0x3a2a12);
+    }
+    function hemiOff() { if (!HSV.on || !hemi) return; hemi.intensity = HSV.i; hemi.color.setHex(HSV.c); hemi.groundColor.setHex(HSV.g); HSV.on = false; }
+    const safe = new V3(); let haveSafe = false, inP = false, tp = false, peeking = false;
+    const SV = { fog: 0, bg: 0, dens: 0 };
+    function look() { SV.fog = fog.color.getHex(); SV.bg = scene.background.getHex(); SV.dens = fog.density; fog.color.setHex(LOOK.fog); scene.background.setHex(LOOK.fog); fog.density = LOOK.dens; hemiOn(); }
+    function restoreLook() { fog.color.setHex(SV.fog); scene.background.setHex(SV.bg); fog.density = SV.dens; hemiOff(); }
+    function arrive() { vel.set(0, 0, 0); hands.forEach(function (h) { h.has = false; setTouch(h, false); }); tp = true; }
+    function frame(t, x, z) { rainU.uT.value = t % 1000; rainU.uC.value.set(x, z); sky.position.set(x, 0, z); }
+    return {
+      active: function () { return inP; },
+      bounds: bounds, spawn: spawn, pools: [],
+      enter: function () { if (inP) return; build(); look(); listIn(); root.visible = true; inP = true; haveSafe = false; arrive(); },
+      leave: function () { if (!inP) return; restoreLook(); inP = false; root.visible = false; listOut(); arrive(); },
+      peek: function (on, pos) {                              // for the hall's TV
+        if (inP) return;
+        if (on) { build(); look(); root.visible = true; peeking = true; if (pos) frame(performance.now() / 1000, pos.x, pos.z); }
+        else { if (peeking) restoreLook(); root.visible = false; peeking = false; }
+      },
+      takeFlag: function () { const f = tp; tp = false; return f; },
+      update: function (t) {
+        if (!inP) { if (!peeking && root.visible) root.visible = false; return; }
+        const px = rig.position.x, pz = rig.position.z, py = rig.position.y + floorY;
+        const inside = px > FX0 + 0.3 && px < FX0 + FS - 0.3 && pz > FZ0 + 0.3 && pz < FZ0 + FS - 0.3 && py > -2 && py < 40;
+        if (inside || liftCarrying()) { if (inside) { safe.set(px, rig.position.y, pz); haveSafe = true; } }
+        else if (haveSafe) { rig.position.copy(safe); vel.set(0, 0, 0); hands.forEach(function (h) { h.has = false; }); }
+        else if (Hall.inRound()) { Hall.rescue(); return; }
+        headLocal(headL);
+        frame(t, rig.position.x + headL.x, rig.position.z + headL.z);
+      },
+      reset: function () { if (inP || peeking) restoreLook(); inP = false; tp = false; peeking = false; root.visible = false; listOut(); },
+      ownSolids: own, info: function () { return { built: built, solids: own.length, lamps: LAMPS.length, meshes: root.children.length }; }
     };
   })();
 
@@ -20141,7 +20542,7 @@ window.PX_EARLY = (function () {
       takeFlag: function () { const f = tp; tp = false; return f; },
       update: function (t, dt) {
         if (root.visible !== inM) root.visible = inM;
-        const otherW = Backrooms.active() || Poolrooms.active() || Forest.active();                  // (the stub tunnel and its door trigger belong to the lobby's world only: the Backrooms' west end lies on the same x / z)
+        const otherW = Backrooms.active() || Poolrooms.active() || Forest.active() || Park.active();                  // (the stub tunnel and its door trigger belong to the lobby's world only: the Backrooms' west end lies on the same x / z)
         stubWorld(!(inM || otherW));
         if (renderer.xr.isPresenting || Desk.on) headLocal(headL); else headL.set(0, 0, 0);          // (before a game starts there is no head to read)
         const hx = rig.position.x + headL.x, hz = rig.position.z + headL.z, hy = rig.position.y + headL.y;
@@ -20209,9 +20610,10 @@ window.PX_EARLY = (function () {
     function setMap(m) {
       if (m === 'pool') { B = Poolrooms.bounds; SP = Poolrooms.spawn; AL = NOAL; PT = Poolrooms.pools; PH = Poolrooms.bounds; }
       else if (m === 'forest') { B = Forest.bounds; SP = Forest.spawn; AL = NOAL; PT = Forest.pools; PH = Forest.bounds; }
+      else if (m === 'park') { B = Park.bounds; SP = Park.spawn; AL = NOAL; PT = Park.pools; PH = Park.bounds; }
       else { B = Backrooms.bounds; SP = Backrooms.spawn; AL = Backrooms.alcove; PT = Backrooms.pits; PH = Backrooms.hall; }
     }
-    function botsOn() { return rmode === 'npc' ? (rmap === 'pool' ? Poolrooms.active() : (rmap === 'forest' ? Forest.active() : Backrooms.active())) : (rmode === 'off' ? false : Backrooms.active()); }
+    function botsOn() { return rmode === 'npc' ? (rmap === 'pool' ? Poolrooms.active() : (rmap === 'forest' ? Forest.active() : (rmap === 'park' ? Park.active() : Backrooms.active()))) : (rmode === 'off' ? false : Backrooms.active()); }
     function overPit(x, z, m) {
       if (x < PH.x0 - m || x > PH.x1 + m || z < PH.z0 - m || z > PH.z1 + m) return false;
       for (let i = 0; i < PT.length; i++) { const p = PT[i]; if (x > p.x0 - m && x < p.x1 + m && z > p.z0 - m && z < p.z1 + m) return true; }
@@ -21164,7 +21566,7 @@ window.PX_EARLY = (function () {
           if (!(Rag.state === 2 && Hold.active && Hold.stk)) Rag.t -= dt;            // (stuck on a stalker's spike: the clock waits until it is pushed off)
           if (Rag.t <= 0) {
             let hr = 0;
-            if (Rag.state === 2) { hr = Hall.onDeath(); if (!hr) { Backrooms.reset(); Poolrooms.reset(); Forest.reset(); Mines.reset(); restart(); } if (hr !== 1) { Rag.hits = 0; Rip.reset(); } }      // dead: back at the spawn, whole again (in a round: back in the fight, or out until the round ends)
+            if (Rag.state === 2) { hr = Hall.onDeath(); if (!hr) { Backrooms.reset(); Poolrooms.reset(); Forest.reset(); Park.reset(); Mines.reset(); restart(); } if (hr !== 1) { Rag.hits = 0; Rip.reset(); } }      // dead: back at the spawn, whole again (in a round: back in the fight, or out until the round ends)
             Rag.crushed = false;
             if (hr === 1) Rag.t = 1e6; else Rag.state = 0;
           }
@@ -21265,7 +21667,7 @@ window.PX_EARLY = (function () {
     const st = new Array(33).fill(0), hp = new THREE.Vector3();
     // ---- the map as a grid: 0.5 m cells, free when the body (two spheres of 42 cm, at 0.55 m and 1.3 m) fits and it is not over a pit ----
     function world() {
-      const b = map === 'pool' ? Poolrooms.bounds : (map === 'forest' ? Forest.bounds : Backrooms.bounds), nx = Math.ceil((b.x1 - b.x0) / CELL), nz = Math.ceil((b.z1 - b.z0) / CELL);
+      const b = map === 'pool' ? Poolrooms.bounds : (map === 'forest' ? Forest.bounds : (map === 'park' ? Park.bounds : Backrooms.bounds)), nx = Math.ceil((b.x1 - b.x0) / CELL), nz = Math.ceil((b.z1 - b.z0) / CELL);
       W = { x0: b.x0, z0: b.z0, x1: b.x1, z1: b.z1, nx: nx, nz: nz, c: new Uint8Array(nx * nz), bk: new Map(), n: -1, g: new Float32Array(nx * nz), from: new Int32Array(nx * nz), seen: new Uint32Array(nx * nz), done: new Uint32Array(nx * nz), cur: 0 };
       sync();
     }
@@ -21475,7 +21877,7 @@ window.PX_EARLY = (function () {
       plan: function (fx, fz, tx, tz) { if (!W) return null; const p = plan(fx, fz, tx, tz, 60000); return p ? { n: p.length, partial: partial, len: p.reduce(function (s, q, i) { return i ? s + Math.hypot(q.x - p[i - 1].x, q.z - p[i - 1].z) : 0; }, 0) } : null; },
       update: function (dt, t) {
         if (!armed || !W) return;
-        if (!(Backrooms.active() || Poolrooms.active() || Forest.active())) { if (av) av.g.visible = false; return; }
+        if (!(Backrooms.active() || Poolrooms.active() || Forest.active() || Park.active())) { if (av) av.g.visible = false; return; }
         headLocal(headL);
         const hx = rig.position.x + headL.x, hy2 = rig.position.y + headL.y, hz = rig.position.z + headL.z;
         if (!av) { av = MP.Avatars.addBot({ name: 'MONSTER', color: '#7a2a2a' }); av.tag.visible = false; av.tagOff = true; av.g.visible = false; }
@@ -22225,7 +22627,7 @@ window.PX_EARLY = (function () {
       applyPush(p, T); happyFace(p, t, T); blink(p, dt, T);
     }
     // ---- the owner's own Bramble ----
-    function worldKey() { try { return (Backrooms.active() ? 1 : 0) + (Poolrooms.active() ? 2 : 0) + (Forest.active() ? 4 : 0) + (Mines.active() ? 8 : 0); } catch (e) { return 0; } }
+    function worldKey() { try { return (Backrooms.active() ? 1 : 0) + (Poolrooms.active() ? 2 : 0) + (Forest.active() ? 4 : 0) + (Park.active() ? 16 : 0) + (Mines.active() ? 8 : 0); } catch (e) { return 0; } }
     function standStep(p, dt, t, gnd) {
       const dx = ox - p.x, dz = oz - p.z, d = Math.sqrt(dx * dx + dz * dz);
       if (d > C.follow.farTeleport || (gnd && Math.abs(gy - p.y) > 1.0)) { if (d > C.follow.farTeleport) gy = oy; nearOwner(p); return; }
@@ -23328,13 +23730,13 @@ window.PX_EARLY = (function () {
   const Surf = (function () {
     const log = [];
     let lastAll = 0; const lastP = [0, 0];
-    function where() { try { if (Backrooms.active()) return 'br'; if (Poolrooms.active()) return 'pool'; if (Forest.active()) return 'forest'; if (Mines.active()) return 'mines'; } catch (e) { /* not built yet */ } return 'lobby'; }
+    function where() { try { if (Backrooms.active()) return 'br'; if (Poolrooms.active()) return 'pool'; if (Forest.active()) return 'forest'; if (Park.active()) return 'park'; if (Mines.active()) return 'mines'; } catch (e) { /* not built yet */ } return 'lobby'; }
     function kindAt(x, y, z, b) {
       if (b && b.mat) return b.mat;
       const w = where();
       if (w === 'br') return 'carpet';
       if (w === 'pool') return y < Poolrooms.waterY - 0.05 ? 'water' : 'tile';
-      if (w === 'forest') return 'grass';
+      if (w === 'forest' || w === 'park') return 'grass';
       if (w === 'mines') { const G = Mines.geom; return (x >= G.HX0 - 0.3 && x <= G.HX1 + 0.3 && z >= G.HZ0 - 0.3 && z <= G.HZ1 + 0.3) ? 'stone' : 'gravel'; }
       { const S = Mines.geom.STUB; if (x >= S.x0 && x <= S.x1 && z >= S.z0 && z <= S.z1 && y < 2.2) return 'dirt'; }
       return 'stone';
@@ -23426,7 +23828,7 @@ window.PX_EARLY = (function () {
 function makeVote(env) {
   const S = env.scale || 1;
   const T_MAP = 12000 * S, T_MODE = 8000 * S, T_IDLE = 40000 * S, T_READY = 0;     // 12 s to vote for a map, 8 s for a mode, then the round starts at once
-  const MAPS = ['forest'], MODES = ['kill', 'mon', 'ai'];
+  const MAPS = ['forest', 'park'], MODES = ['kill', 'mon', 'ai'];
   const st = { ph: 'map', t0: 0, dur: 0, votes: {}, q: [], all: [], mapWin: null, modeWin: null, readyAt: 0, idleAt: 0, round: null, seq: 0, lastMon: 0 };
   let lastSig = '';
   function reset() { st.ph = 'map'; st.t0 = 0; st.dur = 0; st.votes = {}; st.mapWin = null; st.modeWin = null; st.readyAt = 0; st.idleAt = 0; st.round = null; }
@@ -23555,8 +23957,8 @@ function makeVote(env) {
   const Hall = (function () {
     const V3 = THREE.Vector3;
     const BOX = { x0: -7.1, x1: 7.1, z0: -23.1, z1: -10.25 };
-    const MAPN = { br: 'BACKROOMS', pool: 'POOL ROOMS', forest: 'DARK FOREST' }, MODEN = { kill: 'KILL THE NPCS', ai: 'AI MONSTER', mon: '1 MONSTER' };
-    const MAPK = [null, 'forest', null];                          // (the three plinths, left to right; only the middle one is a map now)
+    const MAPN = { br: 'BACKROOMS', pool: 'POOL ROOMS', forest: 'DARK FOREST', park: 'THE PARK' }, MODEN = { kill: 'KILL THE NPCS', ai: 'AI MONSTER', mon: '1 MONSTER' };
+    const MAPK = ['forest', null, 'park'];                        // (the three plinths, left to right: the two maps at the ends)
     const hl = new V3(), hp = new V3(), wp = new V3();
     const OFFLINE_CAP = { kill: 360000, ai: 600000 };
     let S = null, Sat = 0;                // the latest vote snapshot, and when it arrived
@@ -23642,18 +24044,19 @@ function makeVote(env) {
     }
     function slotVote(slot) {                                          // what the button of this plinth votes for right now
       if (!S) return null;
-      if (S.ph === 'map') { if (slot === 1) return ['map', 'forest']; }
+      if (S.ph === 'map') { if (MAPK[slot]) return ['map', MAPK[slot]]; }
       if (S.ph === 'mode') { if (slot === 0) return ['mode', 'kill']; if (slot === 1) return ['mode', 'ai']; if (slot === 2) return ['mode', S.can ? 'mon' : null]; }
       return null;
     }
 
     /* ---- sending you to a map and back ---- */
-    function mapMod() { return Forest; }
+    function mapMod(m) { return m === 'park' ? Park : Forest; }
     function leaveMaps() {
       const E = Elevator;
       if (Backrooms.active()) Backrooms.leave();
       if (Poolrooms.active()) Poolrooms.leave();
       if (Forest.active()) Forest.leave();
+      if (Park.active()) Park.leave();
       if (Mines.active()) Mines.leaveNow(false);
       E.at = 'lobby'; E.dest = 'lobby'; E.state = 'idle'; E.ox = 0; E.cabY = 0; E.carrying = false;
       for (const n in E.levels) E.levels[n].p = n === 'lobby' ? 1 : 0;
@@ -23677,7 +24080,7 @@ function makeVote(env) {
       if (!tv.hooked) { tv.hooked = true; tv.peek = function (m, on) { const M = mapMod(m); if (M && M.peek) M.peek(on, tv.pos); }; }
       let on = false, label = 'NO SIGNAL';
       const r = S && S.ph === 'round' && S.round;
-      if (r && !round && ins !== undefined && !Backrooms.active() && !Poolrooms.active() && !Forest.active() && HALLV.show) {
+      if (r && !round && ins !== undefined && !Backrooms.active() && !Poolrooms.active() && !Forest.active() && !Park.active() && HALLV.show) {
         let tid = 0;
         if (r.mode === 'mon') tid = r.mon;
         else r.ids.forEach(function (id) { if (tid || id === me()) return; const i = MP.Avatars.info(id); if (i && !(i.fl & 128)) tid = id; });
@@ -24950,7 +25353,7 @@ function makeVote(env) {
   // (v252) in the lobby and in the mines nobody may change INTO a monster with the button except Tobxz (the owner of Sen). Rounds decide the form themselves (Hall.lockForm), the Backrooms, the Pool rooms and the Forest are as free as before, and changing back to a fox is always allowed.
   const FORM_FREE = /[?&]debug\b/.test(location.search) && !/[?&]gate\b/.test(location.search);     // (a test page, ?debug, is not held by the lock unless it adds &gate)
   function formGate() {
-    if (FORM_FREE || Mon.mon || Hall.inRound() || Backrooms.active() || Poolrooms.active() || Forest.active()) return false;
+    if (FORM_FREE || Mon.mon || Hall.inRound() || Backrooms.active() || Poolrooms.active() || Forest.active() || Park.active()) return false;
     return !Monsters.owned('sen');
   }
   function monTick(dt, xDown, xHand) {
@@ -25774,8 +26177,8 @@ function makeVote(env) {
     CaneBling.vrStep(dt);
     Mines.vrStep(dt);
     Turn.step(dt);
-    Ambience.music(Backrooms.active() || Poolrooms.active() || Forest.active() || Mines.active() ? 0 : Math.max(0, Math.min(1, (rig.position.y + 6) / 3)));
-    Ambience.buzz(Backrooms.active() ? 1 : (Poolrooms.active() ? 0.4 : 0)); Ambience.wind(Forest.active() ? 1 : 0);
+    Ambience.music(Backrooms.active() || Poolrooms.active() || Forest.active() || Park.active() || Mines.active() ? 0 : Math.max(0, Math.min(1, (rig.position.y + 6) / 3)));
+    Ambience.buzz(Backrooms.active() ? 1 : (Poolrooms.active() ? 0.4 : 0)); Ambience.wind(Forest.active() ? 1 : (Park.active() ? 0.3 : 0)); Ambience.rain(Park.active() ? 1 : 0);
     Ambience.rasp(Mon.mon ? 1 : 0);
   }
 
@@ -26265,7 +26668,7 @@ function makeVote(env) {
         menu.hidden = true;
         hud.hidden = false;
         floorY = 0; calib = 30;
-        Backrooms.reset(); Poolrooms.reset(); Forest.reset(); Mines.reset(); Headlight.reset();
+        Backrooms.reset(); Poolrooms.reset(); Forest.reset(); Park.reset(); Mines.reset(); Headlight.reset();
         Mon.mon = false; Mon.k = 1; Mon.target = 1; formHeld = false; rageT = 0; rageCool = 0; Phantom.reset(); NeckTilt.reset(); Possess.end(); Possess.reset(); applyLocalForm();
         hands[0].side = 'left'; hands[1].side = 'right';
         applyBodyColor(CONFIG.bodyColor);
@@ -26292,7 +26695,7 @@ function makeVote(env) {
         camera.position.set(0, 1.6, 0);
         camera.rotation.set(0, 0, 0);
         abilityOverlay.scale.set(1, 1, 1); Gore.fit(null);
-        Backrooms.reset(); Poolrooms.reset(); Forest.reset(); Mines.reset(); Headlight.reset();
+        Backrooms.reset(); Poolrooms.reset(); Forest.reset(); Park.reset(); Mines.reset(); Headlight.reset();
         Ambience.stop();
         hud.hidden = true; pausePanel.hidden = true;
         menu.hidden = false;
@@ -26337,8 +26740,8 @@ function makeVote(env) {
         animate(dt, t);
         hudUpdate();
         for (const c in L) L[c] = false;
-        Ambience.music(Backrooms.active() || Poolrooms.active() || Forest.active() || Mines.active() ? 0 : Math.max(0, Math.min(1, (rig.position.y + 6) / 3)));
-        Ambience.buzz(Backrooms.active() ? 1 : (Poolrooms.active() ? 0.4 : 0)); Ambience.wind(Forest.active() ? 1 : 0);
+        Ambience.music(Backrooms.active() || Poolrooms.active() || Forest.active() || Park.active() || Mines.active() ? 0 : Math.max(0, Math.min(1, (rig.position.y + 6) / 3)));
+        Ambience.buzz(Backrooms.active() ? 1 : (Poolrooms.active() ? 0.4 : 0)); Ambience.wind(Forest.active() ? 1 : (Park.active() ? 0.3 : 0)); Ambience.rain(Park.active() ? 1 : 0);
         Ambience.rasp(Mon.mon ? 1 : 0);
       }
     };
@@ -26977,7 +27380,7 @@ function makeVote(env) {
     VRMenu.setOpen(false);
     floorY = 0;
     calib = 0;
-    Backrooms.reset(); Poolrooms.reset(); Forest.reset(); Mines.reset(); Headlight.reset();
+    Backrooms.reset(); Poolrooms.reset(); Forest.reset(); Park.reset(); Mines.reset(); Headlight.reset();
     Grab.reset();
     Mon.mon = false; Mon.k = 1; Mon.target = 1; formHeld = false; rageT = 0; rageCool = 0; Phantom.reset(); NeckTilt.reset(); Possess.end(); Possess.reset(); applyLocalForm();
     Turn.start();
@@ -27195,7 +27598,7 @@ function makeVote(env) {
     });
   }
   function shadowFrame(playing, ce) {
-    Shadows.use(Backrooms.active() ? 'back' : (Poolrooms.active() ? 'pool' : (Forest.active() ? 'forest' : (Mines.active() ? 'mines' : ''))));
+    Shadows.use(Backrooms.active() ? 'back' : (Poolrooms.active() ? 'pool' : (Forest.active() ? 'forest' : (Park.active() ? 'park' : (Mines.active() ? 'mines' : '')))));
     shSpots.length = 0;
     const put = function (o, r) { if (o && o.visible) { const e = o.matrixWorld.elements; shSpots.push([e[12], e[13], e[14], r]); } };
     if (playing) shSpots.push([ce[12], ce[13], ce[14], 0.36 * Mon.k]);
@@ -27234,8 +27637,8 @@ function makeVote(env) {
       scene.fog = playing ? fog : null;
     }
     Facility.update(t, dt);
-    { const wf = Backrooms.active() || Mines.active() ? 70 : (Forest.active() ? 110 : 160); if (camera.far !== wf) { camera.far = wf; camera.updateProjectionMatrix(); } }   // (the Backrooms' fog hides everything past 70 m anyway)
-    lightState(Backrooms.active() || Poolrooms.active() || Forest.active() || Mines.active() ? 2 : (HALLV && HALLV.show ? 0 : 1));
+    { const wf = Backrooms.active() || Mines.active() ? 70 : (Forest.active() ? 110 : (Park.active() ? 200 : 160)); if (camera.far !== wf) { camera.far = wf; camera.updateProjectionMatrix(); } }   // (the Backrooms' fog hides everything past 70 m anyway)
+    lightState(Backrooms.active() || Poolrooms.active() || Forest.active() || Park.active() || Mines.active() ? 2 : (HALLV && HALLV.show ? 0 : 1));
     if (Backrooms.active() !== facOff) {                                   // in the Backrooms the lobby, shaft, shop and hall cannot be seen: leave them out of the frame (about a quarter of its draw calls)
       facOff = Backrooms.active();
       FAC_KIDS.forEach(function (o) { if (facOff) { o.userData.vOn = o.visible; o.visible = false; } else if (o.userData.vOn !== undefined) { o.visible = o.userData.vOn; } });
@@ -27243,6 +27646,7 @@ function makeVote(env) {
     Backrooms.update(t);
     Poolrooms.update(t);
     Forest.update(t);
+    Park.update(t);
     Mines.update(t, dt);
     Bots.update(dt, t);
     Gore.update(dt, t);
@@ -27277,7 +27681,7 @@ function makeVote(env) {
       if (Cosmetics.anyTry() && camera.matrixWorld.elements[13] > SHOP_Y + 6) Cosmetics.clearTry();   // a try-on ends when you leave the shop
       MedkitBling.update(dt); Heal.update(dt);
       const B = LOBBY.bounds;
-      if (!Backrooms.active() && !Poolrooms.active() && !Forest.active() && !Mines.active() && !liftCarrying() && (rig.position.y + floorY < -12 || Math.abs(rig.position.x) > B.x1 + 8 || rig.position.z > B.z1 + 8 || rig.position.z < -(B.z1 + 20))) respawn();
+      if (!Backrooms.active() && !Poolrooms.active() && !Forest.active() && !Park.active() && !Mines.active() && !liftCarrying() && (rig.position.y + floorY < -12 || Math.abs(rig.position.x) > B.x1 + 8 || rig.position.z > B.z1 + 8 || rig.position.z < -(B.z1 + 20))) respawn();
     } else {
       menuCam.position.set(Math.sin(t * 0.08) * 15, 22, Math.cos(t * 0.08) * 15 + 2);
       menuCam.lookAt(0, 0.5, 0);

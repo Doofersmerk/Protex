@@ -1945,3 +1945,9 @@ A sharper floor (slabs with bevels and anchor bolts, cracks, stains, drag marks,
 ## v300: the pieces are the victim
 - When the Crusher's mace hits, the head, arms and the two torn halves of the body are cut from the victim's own model: fox, cat or bear, in their own coat. Ribs, spine and insides as before.
 - Much more blood: sprays, bigger pools, spatter round the spot, soaked pieces that keep bleeding.
+
+## v301: THE PARK
+- A new map in the vote (right-hand plinth; the Dark Forest is on the left): a city park on a rainy autumn night, 128 m x 128 m.
+- A gravel path under lamp posts, a huge old tree, golden leaves, benches, iron railings, lit brick houses beyond them (backdrop only, the railing is the edge), and a light rain with its sound.
+- All its lighting is worked out once when it is first opened, so there are no real-time lamps to slow the headset.
+- Needs the server update in this version (the vote lists both maps).
