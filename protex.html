@@ -1866,7 +1866,7 @@ window.PX_EARLY = (function () {
       document.fonts.load('700 40px "Barlow Condensed"'),
       document.fonts.load('600 40px "Barlow Condensed"'),
       document.fonts.load('20px "Share Tech Mono"')
-    ]).then(redrawTextures).catch(function () { /* fallback fonts are fine */ });
+    ]).then(redrawTextures).catch(function () { /* fallback fonts are fine */ }).then(function () { window.PX_FONTS = true; });
   }
 
   /* =====================================================================
@@ -32488,7 +32488,7 @@ function makeVote(env) {
   document.addEventListener('visibilitychange', function () { if (document.hidden) wasHid = true; else if (wasHid) wake(); });
   renderer.xr.addEventListener('sessionstart', function () {
     const sx = renderer.xr.getSession(); if (!sx || !sx.addEventListener) return;
-    sx.addEventListener('visibilitychange', function () { if (sx.visibilityState === 'hidden') wasHid = true; else if (sx.visibilityState === 'visible' && wasHid) wake(); });
+    sx.addEventListener('visibilitychange', function () { if (sx.visibilityState !== 'visible') { try { shedMaps(); Thin.all(); } catch (e) { console.error('PROTEX: thin', e); } } if (sx.visibilityState === 'hidden') wasHid = true; else if (sx.visibilityState === 'visible' && wasHid) wake(); });
   });
   // the parts of the lobby and the hall that the shop room leaves out of its frame (and out of the mirror's): everything above the shop except the two lobby lamps, which keep lighting it
   // (v284) shadows: baked now that every place is built; each frame, which places are looked up and where the moving round shadows are
@@ -32581,13 +32581,67 @@ function makeVote(env) {
   const LAST_STEPS = [['online', function () { MP.update(fT, fDt, fPlay); }], ['loose things', function () { Loose.update(Math.min(0.1, fDt)); }], ['the ball on the mace', function () { CrushLook.swing(fDt); }], ['staff paws', function () { StaffRoom.after(fDt); }], ['the misplaced', function () { Mimic.update(fT, fDt); }], ['the hollow maw', function () { MawArt.update(fDt); }], ['pets', function () { Pets.update(fT, fDt, fPlay); }]];
   /* ---- (v313) the picture's size follows the headset: when the frames come too slowly for a second, the picture is made 10% smaller (the headset stretches it), down to 70%; when that does not help, it is not the picture's fault and it goes back;
      and when there is time to spare it grows again, step by step. ---- */
+  /* ---- (v328) NOTHING TWICE. Every picture in the game is painted on a canvas and then handed to the graphics chip, and the canvas stayed behind: 350 of them, 250 MB, for nothing. When the headset comes back from its boundary or its menu it has to bring all of the
+     game's memory back at once, and with this much of it the whole headset choked (less than one picture a second, and then the headset itself went down). Now the canvas is let go once its picture is on the chip. If somebody does want to paint on it, or copy from it, it is read
+     back from the chip in that moment and stays from then on. ---- */
+  const Thin = (function () {
+    const HC = HTMLCanvasElement.prototype, W = Object.getOwnPropertyDescriptor(HC, 'width'), H = Object.getOwnPropertyDescriptor(HC, 'height'), C2 = CanvasRenderingContext2D.prototype, rec = new WeakMap(), st = { freed: 0, mb: 0, back: 0, sites: [], fail: 0 };
+    const STATE = ['fillStyle', 'strokeStyle', 'font', 'textAlign', 'textBaseline', 'lineWidth', 'lineCap', 'lineJoin', 'globalAlpha', 'globalCompositeOperation', 'imageSmoothingEnabled', 'shadowColor', 'shadowBlur', 'shadowOffsetX', 'shadowOffsetY'];
+    const VERBS = ['fillRect', 'clearRect', 'strokeRect', 'drawImage', 'fillText', 'strokeText', 'beginPath', 'putImageData', 'getImageData', 'save', 'setTransform', 'resetTransform', 'translate', 'rotate', 'scale', 'transform', 'fill', 'stroke', 'clip', 'measureText', 'getTransform'];
+    let gl = null, fb = null, list = null, li = 0, busy = false;
+    const held = function (t) { const p = renderer.properties.get(t); return p && p.__webglTexture && p.__version === t.version ? p.__webglTexture : null; };
+    function restore(c) {
+      const r = rec.get(c); if (!r || !r.free) return; r.free = false; busy = true; st.back++; st.mb -= r.w * r.h * 4e-6; if (st.sites.length < 40) st.sites.push(r.w + 'x' + r.h);
+      try {
+        delete c.width; delete c.height; VERBS.concat(STATE).forEach(function (v) { delete r.x[v]; });
+        let tx = null; r.tex.forEach(function (t) { tx = tx || held(t); if (r.disp.has(t)) t.dispose = r.disp.get(t); }); W.set.call(c, r.w); H.set.call(c, r.h);
+        if (tx) {
+          const px = new Uint8Array(r.w * r.h * 4), old = gl.getParameter(gl.FRAMEBUFFER_BINDING); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tx, 0);
+          if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE) gl.readPixels(0, 0, r.w, r.h, gl.RGBA, gl.UNSIGNED_BYTE, px); else st.fail++;
+          gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, null, 0); gl.bindFramebuffer(gl.FRAMEBUFFER, old);
+          const im = new ImageData(r.w, r.h), n = r.w * 4; for (let y = 0; y < r.h; y++) im.data.set(px.subarray(y * n, y * n + n), (r.flip ? r.h - 1 - y : y) * n); C2.putImageData.call(r.x, im, 0, 0);          // (a picture stands upside down on the chip)
+        } else st.fail++;
+        if (r.m) C2.setTransform.call(r.x, r.m); STATE.forEach(function (k) { r.x[k] = r.state[k]; });
+      } catch (e) { st.fail++; console.error('PROTEX: picture', e); }
+      busy = false;
+    }
+    function free(c, texs) {
+      if (rec.has(c)) return false; const w = c.width, h = c.height, x = c.getContext('2d'); if (!x || w * h < 60000) return false; const g = x.getContextAttributes ? x.getContextAttributes() : null; if (g && g.alpha === false) return false;
+      const r = { free: true, w: w, h: h, x: x, tex: texs, flip: texs[0].flipY, state: {}, m: null, disp: new Map() }; STATE.forEach(function (k) { r.state[k] = x[k]; }); try { r.m = x.getTransform(); } catch (e) { r.m = null; }
+      W.set.call(c, 1); H.set.call(c, 1); rec.set(c, r); STATE.forEach(function (k) { Object.defineProperty(x, k, { configurable: true, get: function () { restore(c); return x[k]; }, set: function (v) { restore(c); x[k] = v; } }); });
+      Object.defineProperty(c, 'width', { configurable: true, get: function () { return w; }, set: function (v) { restore(c); W.set.call(c, v); } }); Object.defineProperty(c, 'height', { configurable: true, get: function () { return h; }, set: function (v) { restore(c); H.set.call(c, v); } });
+      VERBS.forEach(function (v) { if (C2[v]) x[v] = function () { restore(c); return C2[v].apply(x, arguments); }; });
+      texs.forEach(function (t) { r.disp.set(t, t.dispose); t.dispose = function () { restore(c); return THREE.Texture.prototype.dispose.call(t); }; }); st.freed++; st.mb += w * h * 4e-6; return true;
+    }
+    const chk = function (i) { if (i && !busy && typeof i === 'object') { const r = rec.get(i); if (r && r.free) restore(i); } };
+    const dI = C2.drawImage; C2.drawImage = function (i) { chk(i); return dI.apply(this, arguments); }; const cP = C2.createPattern; C2.createPattern = function (i) { chk(i); return cP.apply(this, arguments); };
+    function hook() { gl = renderer.getContext(); fb = gl.createFramebuffer(); ['texImage2D', 'texSubImage2D'].forEach(function (n) { const o = gl[n]; gl[n] = function () { chk(arguments[arguments.length - 1]); return o.apply(gl, arguments); }; }); }
+    function gather() {                                                              // which canvas belongs to which pictures; one with a picture that is not on the chip yet, or that has been painted again since, is left alone
+      const by = new Map(), bad = new Set(), seen = new Set(); const one = function (t) { if (!t || !t.isTexture || seen.has(t)) return; seen.add(t); const c = t.image; if (!(c instanceof HTMLCanvasElement) || rec.has(c)) return; if (!held(t) || t.version > 2 || t.premultiplyAlpha || t.format !== THREE.RGBAFormat || t.type !== THREE.UnsignedByteType) { bad.add(c); return; } const l = by.get(c); if (l) l.push(t); else by.set(c, [t]); };
+      const mat = function (m) { if (!m) return; for (const k in m) { const v = m[k]; if (v && v.isTexture) one(v); } if (m.uniforms) for (const k in m.uniforms) one(m.uniforms[k] && m.uniforms[k].value); };
+      scene.traverse(function (o) { const m = o.material; if (m) { if (Array.isArray(m)) m.forEach(mat); else mat(m); } }); texList.forEach(function (e) { one(e.tex); });
+      list = []; by.forEach(function (l, c) { if (!bad.has(c)) list.push([c, l]); }); li = 0;
+    }
+    return {
+      state: st, all: function () { if (!gl) hook(); gather(); while (li < list.length) { const e = list[li++]; free(e[0], e[1]); } list = null; }, is: function (c) { const r = rec.get(c); return !!(r && r.free); }, restore: restore,
+      // a few in each picture, so that nobody notices
+      step: function () { if (!list) return; for (let n = 0; n < 2 && li < list.length; n++) { const e = list[li++]; if (e[1].every(held) && e[1].every(function (t) { return t.version <= 2; })) free(e[0], e[1]); } if (li >= list.length) list = null; },
+      go: function () { if (!gl) hook(); gather(); }
+    };
+  })();
+  // the shapes of the maps nobody is in: off the graphics chip (they are put back on it when the lift takes you there)
+  function shedMaps() {
+    let n = 0; const R = [[Forest, Forest.active()], [Park, Park.active()], [Station, Station.active()], [Mines, Mines.active()]], keep = new Set(), out = new Set();
+    try { scene.traverse(function (o) { if (!o.geometry) return; for (let a = o; a; a = a.parent) for (let i = 0; i < 4; i++) if (R[i][0].root === a) { (R[i][1] ? keep : out).add(o.geometry); return; } keep.add(o.geometry); }); const at = new Set(); keep.forEach(function (g) { for (const k in g.attributes) at.add(g.attributes[k]); }); out.forEach(function (g) { if (keep.has(g)) return; for (const k in g.attributes) if (at.has(g.attributes[k])) return; g.dispose(); n++; }); } catch (e) { console.error('PROTEX: maps', e); }
+    return n;
+  }
   const Fit = (function () {
-    let q = 1, sum = 0, cnt = 0, prev = 0, test = false, hold = 0, good = 0, lastT = 0; const st = { q: 1, ms: 0 };
-    return { state: st, frame: function (now, fr) {
+    let q = 1, sum = 0, cnt = 0, prev = 0, test = false, hold = 0, good = 0, lastT = 0, soft = false; const st = { q: 1, ms: 0 };
+    return { state: st, soft: function () { soft = true; q = st.q = 0.6; test = false; sum = cnt = good = 0; hold = 0; lastT = 0; }, frame: function (now, fr) {
       if (!fr || !renderer.xr.isPresenting) { lastT = 0; return; } const d = now - lastT; lastT = now; if (d > 0 && d < 60) { sum += d; cnt++; }
       if (cnt >= 60) {
         const A = sum / cnt; sum = cnt = 0; st.ms = A;
-        if (test) { test = false; if (A > prev * 0.97) { q = Math.min(1, q + 0.1); hold = now + 45000; } }
+        if (soft) { if (A < 17) q = Math.min(1, q + 0.1); if (q >= 1) soft = false; } else if (test) { test = false; if (A > prev * 0.97) { q = Math.min(1, q + 0.1); hold = now + 45000; } }
         else if (A > 15.4 && now > hold && q > 0.71) { prev = A; q -= 0.1; test = true; good = 0; }
         else if (A < 14.3 && q < 1) { if (++good >= 8) { good = 0; q = Math.min(1, q + 0.05); } } else good = 0; st.q = q;
       }
@@ -32598,29 +32652,45 @@ function makeVote(env) {
      whole headset down. Now it rests: nothing of the world is drawn or worked out, only one line of text on black, and four times a second the connection is kept alive (the others see you standing there). What you carry in the Mines is written down at
      that moment. As soon as the headset is back in the game everything goes on as it was. ---- */
   const Rest = (function () {
-    let on = false, lost = 0, back = 0, at = 0, S = null, G = null, lastNow = 0; const p = new THREE.Vector3(), q = new THREE.Quaternion(), st = { on: false, times: 0, why: '' };
+    let on = false, lost = 0, back = 0, at = 0, S = null, G = null, T2 = null, T1 = null, lastNow = 0, calm = 0, slow = 0, slowAt = -1e9, shed = 0; const p = new THREE.Vector3(), q = new THREE.Quaternion(), st = { on: false, times: 0, why: '' };
     function make() {
       S = new THREE.Scene(); S.background = new THREE.Color(0x030406); const T = makeTex(1024, 320, function (x, w, hh) { x.fillStyle = '#030406'; x.fillRect(0, 0, w, hh); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#e2b51d'; x.font = '700 120px "Barlow Condensed", "Arial Narrow", Impact, sans-serif'; x.fillText('PAUSED', w / 2, 100); x.fillStyle = '#c9d2d0'; x.font = '600 50px "Barlow Condensed", "Arial Narrow", Impact, sans-serif'; x.fillText('STEP BACK INTO YOUR BOUNDARY, OR CLOSE THE MENU', w / 2, 210, 980); x.fillStyle = '#5ce08a'; x.font = '600 40px "Barlow Condensed", "Arial Narrow", Impact, sans-serif'; x.fillText('YOUR THINGS ARE SAVED', w / 2, 272); });
+      T1 = T.tex; T2 = makeTex(1024, 320, function (x, w, hh) { x.fillStyle = '#030406'; x.fillRect(0, 0, w, hh); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#5ce08a'; x.font = '700 112px "Barlow Condensed", "Arial Narrow", Impact, sans-serif'; x.fillText('ONE MOMENT', w / 2, 105); x.fillStyle = '#c9d2d0'; x.font = '600 50px "Barlow Condensed", "Arial Narrow", Impact, sans-serif'; x.fillText('THE HEADSET IS CATCHING ITS BREATH', w / 2, 215, 980); }).tex; try { renderer.initTexture(T1); renderer.initTexture(T2); } catch (e) { /* at first use then */ }
       G = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.47), new THREE.MeshBasicMaterial({ map: T.tex, fog: false })); G.frustumCulled = false; S.add(G); S.matrixWorldNeedsUpdate = true;
     }
+    let gapT = 0; function begin(now) { on = st.on = true; st.times++; if (!S) make(); place(); at = 0; shed = now + 700; slow = 0; try { Mines.dig.keep(); } catch (e) { /* not in the Mines */ } }
     function place() { const e = camera.matrixWorld.elements; p.set(-e[8], 0, -e[10]); if (p.lengthSq() < 0.01) p.set(0, 0, -1); p.normalize(); G.position.set(e[12] + p.x * 1.9, e[13] - 0.05, e[14] + p.z * 1.9); G.rotation.set(0, Math.atan2(-p.x, -p.z), 0); }
     return {
       state: st, warm: function () { make(); }, force: 0,
       // true: this frame is a rest frame, and it is done
       frame: function (now, fr) {
         const dt = Math.min(0.2, Math.max(0, (now - lastNow) / 1000)); lastNow = now; let away = this.force > 0; st.why = away ? 'test' : '';
-        if (!away) { if (!renderer.xr.isPresenting) { if (on) this.end(); on = st.on = false; lost = 0; return false; } const s = renderer.xr.getSession(); if (s && s.visibilityState && s.visibilityState !== 'visible') { away = true; st.why = s.visibilityState; } else if (fr) { let ok = true; try { ok = !!fr.getViewerPose(renderer.xr.getReferenceSpace()); } catch (e) { ok = true; } lost = ok ? 0 : lost + dt; if (lost > 0.3) { away = true; st.why = 'no pose'; } } }
-        if (away) back = 0; else if (on) { back += dt; if (back > 0.15) { this.end(); return false; } } if (!away && !on) return false;
-        if (!on) { on = st.on = true; st.times++; if (!S) make(); place(); at = 0; try { Mines.dig.keep(); } catch (e) { /* not in the Mines */ } }
+        if (!away) { if (!renderer.xr.isPresenting) { if (on) this.end(); on = st.on = false; lost = 0; gapT = now; slow = 0; return false; } const s = renderer.xr.getSession(); if (s && s.visibilityState && s.visibilityState !== 'visible') { away = true; st.why = s.visibilityState; } else if (fr) { let ok = true; try { ok = !!fr.getViewerPose(renderer.xr.getReferenceSpace()); } catch (e) { ok = true; } lost = ok ? 0 : lost + dt; if (lost > 0.3) { away = true; st.why = 'no pose'; } } }
+        // (v328) back in the game: not everything at once. The headset still has to fetch the game's memory back, so for two and a half seconds only a line of text, then the world, first in a smaller picture that grows back by itself
+        const gap = now - gapT; gapT = now;
+        if (away) { back = 0; calm = 0; if (G && G.material.map !== T1) G.material.map = T1; } else if (on) { back += dt; if (back > 0.15 && !calm) { calm = now + (this.force < 0 ? 200 : 2500); if (T2) G.material.map = T2; place(); } if (calm && now > calm) { this.end(); return false; } }
+        else {                                                                       // four pictures out of six that took longer than a third of a second: the headset is choking. Stop drawing for a moment instead of pushing on until it goes down
+          if (gap > 330 && gap < 20000) slow += 1; else if (gap < 100) slow = Math.max(0, slow - 0.5); if (slow >= 4 && now - slowAt > 12000 && window.PX_LOADED && !document.hidden) { slow = 0; slowAt = now; st.choke = (st.choke || 0) + 1; st.why = 'slow'; if (!S) make(); G.material.map = T2; calm = now + 3000; back = 1; begin(now); }
+          if (!on) return false;
+        }
+        if (!on) begin(now); if (shed && now > shed) { shed = 0; st.shed = shedMaps(); try { Thin.all(); } catch (e) { console.error('PROTEX: thin', e); } }
         if (now - at > 250) { at = now; if (st.times && now - (st.pl || 0) > 2000) { st.pl = now; place(); } try { MP.update(now / 1000, 0.05, true); } catch (e) { if (!st.told) { st.told = true; console.error('PROTEX: rest', e); } } }
         const f = renderer.xr.enabled; renderer.render(S, camera); return true;
       },
-      end: function () { on = st.on = false; back = 0; wasHid = true; wake(); }
+      end: function () { on = st.on = false; back = 0; calm = 0; slow = 0; wasHid = true; Fit.soft(); wake(); }
     };
   })();
   Rest.warm();
+  // (v328) the page behind the headset: its own picture is not needed while the headset shows the game (a full screen, four samples a dot), and once the headset has left the game the lobby seen from above is drawn twice a second and no more
+  let flat = 0, flatT = 0;
+  renderer.xr.addEventListener('sessionstart', function () { flat = 1; try { renderer.domElement.width = renderer.domElement.height = 16; } catch (e) { /* it stays as it is */ } });
+  renderer.xr.addEventListener('sessionend', function () { flat = 2; flatT = performance.now() + 2500; try { resize(); } catch (e) { /* ignore */ } });
+  renderer.domElement.addEventListener('webglcontextrestored', function () { location.reload(); });          // (the graphics chip was taken away and given back: start clean. What you carried is kept)
+  let thinAt = 0; const T00 = performance.now();
   renderer.setAnimationLoop(function (now, xrFrame) {
     if (Rest.frame(now, xrFrame)) return;
+    if (flat === 2 && !Desk.on && !renderer.xr.isPresenting) { const n0 = performance.now(); if (n0 < flatT) return; flatT = n0 + 500; }
+    if (!thinAt && window.PX_LOADED && (window.PX_FONTS || performance.now() - T00 > 40000)) { thinAt = 1; try { Thin.go(); } catch (e) { console.error('PROTEX: thin', e); } } if (thinAt) Thin.step();
     Fit.frame(now, xrFrame);
     const dt = last ? Math.min((now - last) / 1000, 1 / 30) : 1 / 60;
     last = now;

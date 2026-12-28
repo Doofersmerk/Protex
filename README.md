@@ -2146,3 +2146,12 @@ A sharper floor (slabs with bevels and anchor bolts, cracks, stains, drag marks,
 - **Skins**: MEDIEVAL for the Crusher (polished steel, brass, mail, blue tabard and plume), 245 Neurochips; BAGGED for the Shy Guy (a canvas sack without holes, tied at the neck, that sways and breathes), 220 Neurochips. One skin for each monster can be on at the same time.
 - **Coffee**: ready in one minute (it was three), drunk in six seconds (it was fourteen). What is in it decides: 1 scoop LIGHT 1.15x for 12 minutes, 2 with cream CREAMY 1.2x for 10, 2 without BLACK 1.3x for 6, 3 DOUBLE 1.4x for 4. Another mug of the same adds its time (20 minutes at most). Touch another moderator's mug with yours: cheers, one minute more.
 - **Monsters have deep voices** in the voice chat, for everybody who hears them (not for themselves; a Wendigo in a stolen body keeps a normal voice).
+
+## v328: the pause and the resume
+
+Coming back from the boundary or the headset's menu dropped the game to less than one picture a second and could take the headset down. Measured on a pretend headset (`navigator.xr` with one fake session), the game's own work after a resume was normal (3 to 4 ms a picture, nothing built or sent again), so what was left is the amount of memory the headset has to fetch back at once. **This has not been measured on a real Quest.**
+
+- **`Thin`**: a canvas whose picture is on the graphics chip is let go (about 145 MB in play, 195 MB when everything has been seen). Painting on it, copying from it or uploading it again reads it back from the chip first; after that it stays.
+- **`shedMaps`**: at a pause, the shapes of the maps nobody is in leave the graphics chip (about 600 of 1690). They go back when the map is entered.
+- **`Rest`**: after a resume, 2.5 s of "ONE MOMENT" before the world is drawn, and then at 0.6 of the picture size, growing back in steps (`Fit.soft`). Four pictures slower than 0.33 s within a few stop the drawing for 3 s (at most once in 12 s).
+- The page's own canvas is 16 by 16 while the headset shows the game; after a session has ended the 2D lobby is drawn twice a second.
