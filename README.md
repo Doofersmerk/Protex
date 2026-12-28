@@ -2203,3 +2203,19 @@ In the BUY tab in the Mines every pack of XP now costs $1 for each XP (50, 100, 
 
 - **A pickaxe in somebody's paw that is not there** (seen in the lobby): when you left the Mines, the pickaxes your friends held were taken out of the cave, but they hang in the friend's paw, so they stayed on him on your screen (and there were two after going back in). They are now taken out of whatever they hang in. Bags, maps and ores were not affected.
 - **BUY tab**: 25 neurochips for $1,000 and 50 for $2,000 as well ($40 each, like the 5 for $200). XP on the left, chips on the right.
+
+## v339: blood that lies on the ground, and the sound that broke up
+
+**Blood.** A stain was one flat card. At the edge of a table, a step or a crate it stuck out into the air, and in the Mines, where the floor is never level, it floated or sank.
+- A stain or a pool is only drawn where there is ground under it. The part that hangs over an edge lands on the lower floor (also down a whole flight of steps), and some of it runs down the side. A pool does the same, once it has got that far.
+- Blood does not come out on the other side of a wall any more.
+- In the Mines it lies over the bumps, on the floor as it is drawn (checked: at most about 2 cm over it on open floor). On top of a boulder a big pool can still be partly hidden by the rock.
+- Cost: 0.02 ms for a big stain, 0.05 ms in the Mines (computer).
+
+**Sound.** Two faults, both measured:
+- The echo of every heavy monster footstep and every scream never ended by itself. After 60 footsteps the sound thread had about fourteen times its normal work (10% against 0.7%). Now 0.5% three seconds later.
+- A sound that was put together while a picture was slow to make began too late, lost its beginning and came in with a pop: 35 of 150 with 5 ms of work, which is why it was worst in the Mines. Every sound now begins one block ahead: 0 of 109 too late in the game.
+- Wind, buzz, rain, breath and music glide to a new loudness instead of stepping, and are taken off the wire when they are not heard.
+- Voices that go through the server keep more in hand after a gap.
+
+Not tried on a real Quest.

@@ -1536,7 +1536,7 @@ window.PX_EARLY = (function () {
     }
   };
   /* The Mines' ground, ceiling and walls are smooth fields instead of boxes (see Mines): while somebody is in there pushOut also asks Fld.fix to push the sphere off them. */
-  const Fld = { on: false, x: 0, y: 0, z: 0, fix: null };
+  const Fld = { on: false, x: 0, y: 0, z: 0, fix: null, floor: null };
   function setSolid(s, x0, y0, z0, x1, y1, z1) { s.x0 = x0; s.y0 = y0; s.z0 = z0; s.x1 = x1; s.y1 = y1; s.z1 = z1; }
 
   const unitBox = new THREE.BoxGeometry(1, 1, 1);
@@ -5553,6 +5553,9 @@ window.PX_EARLY = (function () {
     if (!sfxLim || sfxLimTo !== dest) { const c = ac.createDynamicsCompressor(); c.threshold.value = -8; c.knee.value = 6; c.ratio.value = 12; c.attack.value = 0.002; c.release.value = 0.08; c.connect(dest); sfxLim = c; sfxLimTo = dest; }
     return sfxLim;
   }
+  // (v339) the echo of a footstep or a scream is a ring: what comes out goes back in, and a ring never ends by itself. Each one went on being worked out, for nothing, until the browser happened to tidy up: after sixty steps of a monster the sound thread had fourteen times
+  // its normal work, and a sound thread that is late crackles and drops out. Now the ring is opened as soon as it has died away
+  function echoEnd(ac, t, secs, list) { setTimeout(function () { list.forEach(function (n) { try { n.disconnect(); } catch (e) { /* gone */ } }); }, Math.max(0, (t - ac.currentTime + secs) * 1000)); }
   function sfxOut(ac, dest, gain, panned) {                                              // (panned: dest is a stereo panner that already feeds the limiter)
     const out = ac.createGain(); out.gain.value = gain;
     out.connect(panned ? dest : sfxLimiter(ac, dest));
@@ -5590,7 +5593,7 @@ window.PX_EARLY = (function () {
       const fb = ac.createGain(); fb.gain.value = 0.34;
       const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 420;
       const wet = ac.createGain(); wet.gain.value = 0.3;
-      bus.connect(dl); dl.connect(lp); lp.connect(fb); fb.connect(dl); lp.connect(wet); wet.connect(out);
+      bus.connect(dl); dl.connect(lp); lp.connect(fb); fb.connect(dl); lp.connect(wet); wet.connect(out); echoEnd(ac, t, 1.6, [bus, dl, lp, fb, wet, out].concat(end !== dest ? [end] : []));
     }
     sfxSine(ac, bus, t, 92 * j, 42, 0.2, 0.9 * vol, 0.004, 0.36);                 // the boom
     sfxSine(ac, bus, t, 89 * j, 40, 0.2, 0.5 * vol, 0.004, 0.3);                  // (a second one a hair off: it beats, which is unsettling)
@@ -5723,7 +5726,7 @@ window.PX_EARLY = (function () {
       const fb = ac.createGain(); fb.gain.value = 0.4;
       const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2400;
       const wet = ac.createGain(); wet.gain.value = 0.32;
-      bus.connect(dl); dl.connect(lp); lp.connect(fb); fb.connect(dl); lp.connect(wet); wet.connect(out);
+      bus.connect(dl); dl.connect(lp); lp.connect(fb); fb.connect(dl); lp.connect(wet); wet.connect(out); echoEnd(ac, t, 3.8, [bus, dl, lp, fb, wet, out]);
     }
     // the throat: harsh voices into a clipper, then two vocal resonances, then a fast tremble
     const clip = ac.createWaveShaper();
@@ -5881,6 +5884,12 @@ window.PX_EARLY = (function () {
     // A budget for the synthesised sounds: a burst of action (a body blowing up, three tears at once, a monster's shriek) can ask for a dozen heavy sounds in the same instant. That is
     // far more than the headset's audio thread keeps up with, and when it falls behind the sound turns to static and cuts out. Each heavy sound has a cost and lasts a while; one that would
     // go over the budget is simply not played, and the same sound twice within 60 ms is one sound.
+    // (v339) when a sound has to begin. The sound card takes its sound in blocks of 20 to 50 ms, so "now" may be over by the time a sound has been put together: then its beginning was cut off and it came in with a pop
+    // (one sound in four when the pictures were slow to make, as in the Mines). Everything begins one block ahead.
+    function soon() { return ac.currentTime + Math.max(0.02, Math.min(0.05, (ac.baseLatency || 0.012) * 1.6)); }
+    // a loudness that glides to its new value: set outright once a picture, it moves in steps, and each step is a tick. A loop that is not heard is taken off the wire: it cost as much as one that is
+    const wire = new Map();
+    function glide(n, v, to) { let w = wire.get(n); if (!w) wire.set(n, w = { v: -1, on: true, t: 0 }); if (v > 0 && !w.on) { n.connect(to); w.on = true; } if (v !== w.v) { w.v = v; w.t = ac.currentTime; n.gain.setTargetAtTime(v, ac.currentTime, 0.03); } else if (!v && w.on && ac.currentTime - w.t > 0.4) { n.disconnect(to); w.on = false; } }
     const BUDGET = 10, voices = [];
     function admit(kind, cost, dur) {
       const now = ac.currentTime; let used = 0, last = -1;
@@ -5899,7 +5908,7 @@ window.PX_EARLY = (function () {
       wdT = setTimeout(watchdog, 1000);
     }
     // faint lobby music: a slow, slightly warped lift-music loop played through a muffled speaker
-    let mBus = null, mTimer = 0, mNext = 0, mStep = 0, mLevel = 0, bzG = null, bzLevel = 0, rzOut = null, rzLevel = 0, wdG = null, wdLevel = 0, owlT = 0;
+    let mFil = null, bzOut = null, mBus = null, mTimer = 0, mNext = 0, mStep = 0, mLevel = 0, bzG = null, bzLevel = 0, rzOut = null, rzLevel = 0, wdG = null, wdLevel = 0, owlT = 0;
     const CHORDS = [[57, 60, 64, 67], [50, 53, 57, 60], [55, 59, 62, 65], [48, 52, 55, 59]];   // Am7 Dm7 G7 Cmaj7
     const MEL = [76, 74, 72, 74, 69, 72, 74, 77, 79, 77, 74, 71, 72, 76, 79, 76];
     function mnote(f, t, dur, vol, type) {
@@ -5971,7 +5980,7 @@ window.PX_EARLY = (function () {
           mBus = ac.createGain(); mBus.gain.value = 0;
           const mf = ac.createBiquadFilter(); mf.type = 'lowpass'; mf.frequency.value = 1700; mf.Q.value = 0.6;
           const dl = ac.createDelay(1.0); dl.delayTime.value = 0.34; const fb = ac.createGain(); fb.gain.value = 0.3;
-          mBus.connect(mf); mf.connect(musBus); mf.connect(dl); dl.connect(fb); fb.connect(dl); dl.connect(musBus);   // a little room echo
+          mBus.connect(mf); mFil = mf; mf.connect(musBus); mf.connect(dl); dl.connect(fb); fb.connect(dl); dl.connect(musBus);   // a little room echo
           mNext = 0; mStep = 0; mLevel = 0;
           mtick();
           wdG = ac.createGain(); wdG.gain.value = 0; wdG.connect(master);                                                         // wind in the trees for the forest: noise through a band, its loudness swelling and falling slowly
@@ -5982,7 +5991,7 @@ window.PX_EARLY = (function () {
             const wg = ac.createGain(); wg.gain.value = 0.7; const lfo = ac.createOscillator(), lg = ac.createGain(); lfo.frequency.value = 0.11; lg.gain.value = 0.3; lfo.connect(lg); lg.connect(wg.gain);
             ws.connect(wf); wf.connect(wg); wg.connect(wdG); ws.start(); lfo.start(); nodes.push(ws); nodes.push(lfo); }
           bzG = ac.createGain(); bzG.gain.value = 0;                                  // fluorescent buzz for the Backrooms
-          const bl = ac.createBiquadFilter(); bl.type = 'lowpass'; bl.frequency.value = 520; bzG.connect(bl); bl.connect(master);
+          const bl = ac.createBiquadFilter(); bl.type = 'lowpass'; bl.frequency.value = 520; bzG.connect(bl); bl.connect(master); bzOut = bl;
           [100, 100.8, 200.3].forEach(function (fq, i) { const o = ac.createOscillator(); o.type = i === 2 ? 'square' : 'sawtooth'; o.frequency.value = fq; const g = ac.createGain(); g.gain.value = i === 2 ? 0.1 : 0.35; o.connect(g); g.connect(bzG); o.start(); nodes.push(o); });
         } catch (err) { running = false; }
       },
@@ -6004,44 +6013,44 @@ window.PX_EARLY = (function () {
       // a punch landing on flesh (vol 0..1)
       thud: function (vol) {
         if (!ac || !running || ac.state !== 'running' || !admit('thud', 1, 0.5)) return;
-        try { synthThud(ac, sfxDest(), ac.currentTime, vol === undefined ? 1 : vol); } catch (err) { /* audio is optional */ }
+        try { synthThud(ac, sfxDest(), soon(), vol === undefined ? 1 : vol); } catch (err) { /* audio is optional */ }
       },
       // a neck snapped
       crack: function (vol) {
         if (!ac || !running || ac.state !== 'running' || !admit('crack', 1, 0.4)) return;
-        try { synthCrack(ac, sfxDest(), ac.currentTime, vol === undefined ? 1 : vol); } catch (err) { /* audio is optional */ }
+        try { synthCrack(ac, sfxDest(), soon(), vol === undefined ? 1 : vol); } catch (err) { /* audio is optional */ }
       },
       // the transformation into the monster: a shriek (the old growl is still used for the return to a fox and for a grab)
       shriek: function (vol) {
         if (!ac || !running || ac.state !== 'running' || !admit('shriek', 3, 3)) return;
-        try { synthShriek(ac, sfxDest(), ac.currentTime, vol === undefined ? 1 : vol); } catch (err) { /* audio is optional */ }
+        try { synthShriek(ac, sfxDest(), soon(), vol === undefined ? 1 : vol); } catch (err) { /* audio is optional */ }
       },
       // one heavy footstep of a monster (vol 0..1, pan -1..1)
       thump: function (vol, pan) {
         if (!ac || !running || ac.state !== 'running' || !admit('thump', 1, 0.6)) return;
-        try { synthThump(ac, sfxDest(), ac.currentTime, vol === undefined ? 1 : vol, pan || 0); } catch (err) { /* audio is optional */ }
+        try { synthThump(ac, sfxDest(), soon(), vol === undefined ? 1 : vol, pan || 0); } catch (err) { /* audio is optional */ }
       },
       // (v260) the PROTEX Ore scene (about 6 s); synthProtex is for the tests (it plays into any audio context)
       synthProtex: function (ac, dest, t, vol) { synthProtex(ac, dest, t, vol); },
       protex: function (vol) {
         if (!ac || !running || ac.state !== 'running' || !admit('protex', 3, 6)) return false;
-        try { synthProtex(ac, sfxDest(), ac.currentTime, vol === undefined ? 1 : vol); return true; } catch (err) { /* audio is optional */ }
+        try { synthProtex(ac, sfxDest(), soon(), vol === undefined ? 1 : vol); return true; } catch (err) { /* audio is optional */ }
         return false;
       },
       // (v260) a paw or a foot landing on a surface: kind is gravel, dirt, stone, wood, metal, tile, carpet, grass or water; vol 0..1, pan -1..1; key tells the two paws apart
       step: function (kind, vol, pan, key) {
         if (!ac || !running || ac.state !== 'running' || !admit('step' + (key || ''), 0.6, 0.4)) return false;
-        try { synthStep(ac, sfxDest(), ac.currentTime, kind, vol === undefined ? 1 : vol, pan || 0); return true; } catch (err) { /* audio is optional */ }
+        try { synthStep(ac, sfxDest(), soon(), kind, vol === undefined ? 1 : vol, pan || 0); return true; } catch (err) { /* audio is optional */ }
         return false;
       },
       // a fox torn apart: the rip and the slap of flesh (head = the heavy one), and its scream (long for an arm, cut short for a head)
       gore: function (vol, pan, head) {
         if (!ac || !running || ac.state !== 'running' || !admit(head ? 'goreH' : 'goreA', head ? 3 : 2, head ? 2.5 : 1.2)) return;
-        try { synthGore(ac, sfxDest(), ac.currentTime, vol === undefined ? 1 : vol, pan || 0, !!head); } catch (err) { /* audio is optional */ }
+        try { synthGore(ac, sfxDest(), soon(), vol === undefined ? 1 : vol, pan || 0, !!head); } catch (err) { /* audio is optional */ }
       },
       // (v280) Bramble: kind (see synthBear), vol 0..1, pan -1..1, pitch
       maw: function (kind, vol, pan) {                                                 // (v316) the Hollow Maw: sinking away, coming out, the mouth opening, the bite, the shadow running by
-        if (!ac || !running || ac.state !== 'running' || !admit('maw' + kind, 1.5, 0.3)) return; const t = ac.currentTime, G = ac.createGain(); G.gain.value = 0.9 * vol; let end = this.sfxOut(); if (pan && ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = pan; p.connect(end); end = p; } G.connect(end);
+        if (!ac || !running || ac.state !== 'running' || !admit('maw' + kind, 1.5, 0.3)) return; const t = soon(), G = ac.createGain(); G.gain.value = 0.9 * vol; let end = this.sfxOut(); if (pan && ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = pan; p.connect(end); end = p; } G.connect(end);
         const growl = function (at, f0, f1, d, k) { [1, 1.51, 2.02].forEach(function (q, i) { const s = ac.createOscillator(), g = ac.createGain(), l = ac.createBiquadFilter(), w = ac.createOscillator(), wg = ac.createGain(); s.type = 'sawtooth'; s.frequency.setValueAtTime(f0 * q, at); s.frequency.exponentialRampToValueAtTime(f1 * q, at + d); w.frequency.value = 23 + 7 * i; wg.gain.value = f0 * 0.22; w.connect(wg); wg.connect(s.frequency); l.type = 'lowpass'; l.frequency.setValueAtTime(300, at); l.frequency.linearRampToValueAtTime(900, at + d * 0.4); l.frequency.linearRampToValueAtTime(180, at + d); g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(k / (1 + i), at + d * 0.25); g.gain.exponentialRampToValueAtTime(0.0001, at + d); s.connect(l); l.connect(g); g.connect(G); s.start(at); s.stop(at + d + 0.05); w.start(at); w.stop(at + d + 0.05); }); };
         if (kind === 'sink') { sfxNoiseBurst(ac, G, t, 'bandpass', 1100, 110, 0.9, 0.8, 0.08, 0.6); sfxSine(ac, G, t, 130, 34, 0.6, 0.6, 0.05, 0.6); }
         else if (kind === 'rise') { sfxNoiseBurst(ac, G, t, 'bandpass', 120, 1500, 0.9, 0.9, 0.22, 0.4); sfxSine(ac, G, t + 0.12, 38, 74, 0.4, 0.8, 0.03, 0.6); for (let i = 0; i < 7; i++) sfxNoiseBurst(ac, G, t + 0.14 + i * 0.035 + Math.random() * 0.02, 'bandpass', 2400 - i * 160, 900, 2.5, 0.8, 0.002, 0.05); growl(t + 0.18, 74, 46, 1.0, 0.5); }
@@ -6056,18 +6065,18 @@ window.PX_EARLY = (function () {
         else sfxNoiseBurst(ac, G, t, 'bandpass', 260, 420, 1.4, 0.4, 0.2, 0.35);
       },
       shimmer: function (inn, vol) {                                                   // (v314) the camouflage: a glassy rustle of small scales turning over, down when he goes, up when he comes back
-        if (!ac || !running || ac.state !== 'running') return; const t = ac.currentTime, G = ac.createGain(); G.gain.value = 0.16 * vol; G.connect(this.sfxOut());
+        if (!ac || !running || ac.state !== 'running') return; const t = soon(), G = ac.createGain(); G.gain.value = 0.16 * vol; G.connect(this.sfxOut());
         for (let i = 0; i < 16; i++) { const o = ac.createOscillator(), g = ac.createGain(), u = i / 15, at = t + u * 0.5 + Math.random() * 0.03, f = (inn ? 2600 - 1900 * u : 700 + 2100 * u) * (0.92 + Math.random() * 0.16); o.type = 'triangle'; o.frequency.setValueAtTime(f, at); o.frequency.exponentialRampToValueAtTime(f * (inn ? 0.8 : 1.2), at + 0.09); g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.4, at + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.11); o.connect(g); g.connect(G); o.start(at); o.stop(at + 0.13); }
       },
       bear: function (kind, vol, pan, pitch) {
         if (!ac || !running || ac.state !== 'running' || !admit('bear' + kind, kind === 'purr' ? 0.5 : 0.7, kind === 'purr' ? 1.0 : (kind === 'yawn' ? 0.9 : 0.5))) return false;
-        try { synthBear(ac, sfxDest(), ac.currentTime, kind, vol === undefined ? 1 : vol, pan || 0, pitch || 1); return true; } catch (err) { /* audio is optional */ }
+        try { synthBear(ac, sfxDest(), soon(), kind, vol === undefined ? 1 : vol, pan || 0, pitch || 1); return true; } catch (err) { /* audio is optional */ }
         return false;
       },
       // the Fish Bowl Helmet bursting (vol 0..1, pan -1..1)
       glass: function (vol, pan) {
         if (!ac || !running || ac.state !== 'running' || !admit('glass', 3, 1.8)) return;
-        try { synthGlass(ac, sfxDest(), ac.currentTime, vol === undefined ? 1 : vol, pan || 0); } catch (err) { /* audio is optional */ }
+        try { synthGlass(ac, sfxDest(), soon(), vol === undefined ? 1 : vol, pan || 0); } catch (err) { /* audio is optional */ }
       },
       // the Shy Guy's windup scream: one looping retro voice per screamer (key). level 0..1 is how loud it is for you, pan -1..1, prog 0..1 how far the windup has got (the pitch climbs and the sound opens up).
       // It is made of two stepped, crunchy tones that jump about like an old game's scream; call it every frame while it sounds, shyTick() ends the ones that stopped being called.
@@ -6174,13 +6183,13 @@ window.PX_EARLY = (function () {
         }
         rzLevel += (target - rzLevel) * 0.05;
         if (!target && rzLevel < 0.001) rzLevel = 0;
-        try { rzOut.gain.value = 0.16 * rzLevel; } catch (err) { /* ignore */ }
+        try { glide(rzOut, 0.16 * rzLevel, master); } catch (err) { /* ignore */ }
       },
       buzz: function (target) {
         if (!ac || !running || !bzG) return;
         bzLevel += (target - bzLevel) * 0.03;
         if (!target && bzLevel < 0.001) bzLevel = 0;
-        try { bzG.gain.value = 0.045 * bzLevel; } catch (err) { /* ignore */ }
+        try { glide(bzG, 0.045 * bzLevel, bzOut); } catch (err) { /* ignore */ }
       },
       // a light rain (the park): a soft hiss
       rain: function (target) {
@@ -6197,14 +6206,14 @@ window.PX_EARLY = (function () {
         }
         this.rnL = (this.rnL || 0) + (target - (this.rnL || 0)) * 0.04;
         if (!target && this.rnL < 0.001) this.rnL = 0;
-        try { this.rnG.gain.value = 0.05 * this.rnL; } catch (err) { /* ignore */ }
+        try { glide(this.rnG, 0.05 * this.rnL, master); } catch (err) { /* ignore */ }
       },
       // wind in the forest's trees (1 inside it, 0 elsewhere), and now and then an owl a long way off
       wind: function (target) {
         if (!ac || !running || !wdG) return;
         wdLevel += (target - wdLevel) * 0.03;
         if (!target && wdLevel < 0.001) wdLevel = 0;
-        try { wdG.gain.value = 0.05 * wdLevel; } catch (err) { /* ignore */ }
+        try { glide(wdG, 0.05 * wdLevel, master); } catch (err) { /* ignore */ }
         if (wdLevel > 0.5 && ac.state === 'running') {
           const now = ac.currentTime;
           if (!owlT) owlT = now + 6 + Math.random() * 10;
@@ -6228,13 +6237,13 @@ window.PX_EARLY = (function () {
         if (!ac || !running || !mBus) return;
         mLevel += (target - mLevel) * 0.03;
         if (!target && mLevel < 0.001) mLevel = 0;
-        try { mBus.gain.value = 0.32 * mLevel; } catch (err) { /* ignore */ }
+        try { glide(mBus, 0.32 * mLevel, mFil); } catch (err) { /* ignore */ }
       },
       // a short key-click for the multiplayer keyboard
       click: function () {
         if (!ac || !running || ac.state !== 'running') return;
         try {
-          const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain();
+          const t = soon(), o = ac.createOscillator(), g = ac.createGain();
           o.type = 'square'; o.frequency.setValueAtTime(1500, t); o.frequency.exponentialRampToValueAtTime(700, t + 0.03);
           g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.12, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
           o.connect(g); g.connect(sfxDest()); o.start(t); o.stop(t + 0.06);
@@ -6245,7 +6254,7 @@ window.PX_EARLY = (function () {
         if (vol === undefined) vol = 1;
         if (!ac || !running || ac.state !== 'running') return;
         try {
-          const t0 = ac.currentTime;
+          const t0 = soon();
           [[0, 1.0, 78], [0.15, 0.7, 70]].forEach(function (b) {
             const t = t0 + b[0];
             const o = ac.createOscillator(); o.type = 'sine';
@@ -6269,7 +6278,7 @@ window.PX_EARLY = (function () {
         try { g.gain.setTargetAtTime((k === 'mus' ? 0.35 : 1) * v / 100, ac.currentTime, 0.03); } catch (err) { /* ignore */ }
       },
       wake: function () { try { if (ac && ac.state !== 'running' && ac.state !== 'closed') { const r = ac.resume(); if (r && r.catch) r.catch(function () { /* the watchdog tries again */ }); } } catch (err) { /* ignore */ } },      // (v263) the headset woke up: the audio is brought back at once
-      ctx: function () { return ac; }, sfxOut: function () { return sfxBus; },                // (v250) for the Darkness sound: the audio context and the sound-effects bus (the SFX slider covers it)
+      ctx: function () { return ac; }, soon: soon, sfxOut: function () { return sfxBus; },                // (v250) for the Darkness sound: the audio context and the sound-effects bus (the SFX slider covers it)
       volumes: function () { return { mus: vol.mus, sfx: vol.sfx, bus: !!sfxBus, state: ac ? ac.state : 'none', g: { mus: musBus ? musBus.gain.value : null, sfx: sfxBus ? sfxBus.gain.value : null } }; },
       stop: function () {
         running = false; rzOut = null; rzLevel = 0; this.rnG = null; this.rnL = 0;
@@ -12618,21 +12627,84 @@ for (let y = 0; y < 1024; y += 5) for (let x = 0; x < 1024; x += 5) { const o = 
     /* ---- splats: every stain on the scenery is one card out of a ring of them, drawn in one go. aB = which shape, when it came, how strong, how long it stays. They come up in a blink, the ones on walls run,
        they shine while they are wet and go dark and dull as they dry, and the oldest fade away. ---- */
     const SPL_BIG = 230, SPL_CAP = 860;                                   // (the big ones have a ring of their own: a shower of small ones does not push them out)
-    const splGeo = new THREE.PlaneGeometry(1, 1);
+    const splGeo = new THREE.PlaneGeometry(1, 1, 2, 2);
+    /* ---- (v339) a stain lies on what is there, and nowhere else. Two things for that, both worked out once when it lands:
+       aK: the part of the card that has ground under it (measured from its middle, along the surface); the rest is not drawn. What hangs over the edge of a step or a table is put on the lower floor instead, and some of it spillR down the side.
+       aH: how high the ground is under each corner of the card (the Mines are smooth rock, no two spots of it are level), so the card lies over the bumps like a wet cloth. ---- */
+    const NOCUT = [-99, -99, 99, 99];
+    function bumpy(n, a) {                                               // (n by n corners; the middle one is the spot itself: 0)
+      const m = (n * n - 1) / 2, L = []; for (let i = 0; i < a; i++) L.push('dot(aH' + i + ', vec4(equal(vec4(gj), vec4(' + [0, 1, 2, 3].map(function (q) { return (i * 4 + q).toFixed(1); }).join(', ') + '))))');
+      return '\n  float gi = floor(uv.x * ' + (n - 1).toFixed(1) + ' + 0.5) + ' + n.toFixed(1) + ' * floor((1.0 - uv.y) * ' + (n - 1).toFixed(1) + ' + 0.5); float gj = gi > ' + (m + 0.5).toFixed(1) + ' ? gi - 1.0 : (gi > ' + (m - 0.5).toFixed(1) + ' ? -1.0 : gi);\n  float bh = ' + L.join(' + ') + '; vV = step(-5.0, bh); transformed.z += bh * vV;' + ONV;
+    }
+    const ONV = '\n  vec3 bw = mat3(instanceMatrix) * vec3(transformed.xy, 0.0), ba = abs(instanceMatrix[2].xyz); vC = ba.y > 0.6 ? bw.xz : (ba.x > ba.z ? bw.zy : bw.xy); vK = aK;\n';
+    const CUTF = 'if (vC.x < vK.x || vC.y < vK.y || vC.x > vK.z || vC.y > vK.w || vV < 0.98) discard;\n  ';
+    function lieOn(m, a) { const h = m.onBeforeCompile, v = 'varying vec2 vC;\nvarying vec4 vK;\nvarying float vV;\n'; let d = 'attribute vec4 aK;\n'; for (let i = 0; i < a; i++) d += 'attribute vec4 aH' + i + ';\n'; m.onBeforeCompile = function (sh) { h.call(this, sh); sh.vertexShader = d + v + sh.vertexShader; sh.fragmentShader = v + sh.fragmentShader; }; return m; }
+    function iatt(geo, name, n) { const a = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); a.setUsage(THREE.DynamicDrawUsage); geo.setAttribute(name, a); return a; }
+    const bLo = function (b, a) { return a === 0 ? b.x0 : (a === 1 ? b.y0 : b.z0); }, bHi = function (b, a) { return a === 0 ? b.x1 : (a === 1 ? b.y1 : b.z1); };
+    const NBX = [], TPS = [], RCT = [], PCS = []; let PLN = 0, PBX = null;      // PLN: the height of the surface it lies on, PBX: the box that is
+    function rcCut(L, a0, b0, a1, b1) {                                    // the rectangles in L without this one
+      for (let i = L.length - 1; i >= 0; i--) {
+        const r = L[i]; if (a0 >= r[2] - 1e-4 || a1 <= r[0] + 1e-4 || b0 >= r[3] - 1e-4 || b1 <= r[1] + 1e-4) continue; L.splice(i, 1);
+        if (a0 > r[0]) L.push([r[0], r[1], a0, r[3]]); if (a1 < r[2]) L.push([a1, r[1], r[2], r[3]]); const l = Math.max(a0, r[0]), h = Math.min(a1, r[2]);
+        if (b0 > r[1]) L.push([l, r[1], h, b0]); if (b1 < r[3]) L.push([l, b1, h, r[3]]);
+      }
+    }
+    // what is under a card with its middle at (cu, cv) on the plane at pl, reaching ru and rv: PCS = [height, u0, v0, u1, v1] for every piece of it (seen from the middle). N: the axis it faces along, sg: which way; deep: how far down a piece may fall
+    function beneath(N, sg, pl, cu, cv, ru, rv, deep, L) {
+      const U = N === 0 ? 2 : 0, V = N === 1 ? 2 : 1, c0 = cu - ru, c1 = cu + ru, d0 = cv - rv, d1 = cv + rv; NBX.length = PCS.length = 0; PBX = null; let bd = 0.07;
+      for (let i = 0; i < L.length; i++) {
+        const b = L[i]; if (bLo(b, U) >= c1 || bHi(b, U) <= c0 || bLo(b, V) >= d1 || bHi(b, V) <= d0) continue; const t = sg > 0 ? bHi(b, N) : -bLo(b, N), q = sg > 0 ? bLo(b, N) : -bHi(b, N), p = pl * sg; if (t < p - 0.07 - deep || q > p + 0.25) continue; b._t = t; b._q = q; NBX.push(b);
+        if (Math.abs(t - p) < bd && bLo(b, U) <= cu && bHi(b, U) >= cu && bLo(b, V) <= cv && bHi(b, V) >= cv) { bd = Math.abs(t - p); PBX = b; }
+      }
+      if (!PBX) for (let i = 0; i < NBX.length; i++) { const b = NBX[i]; if (Math.abs(b._t - pl * sg) < bd) { bd = Math.abs(b._t - pl * sg); PBX = b; } } if (!PBX) return false;
+      const top = PBX._t; PLN = top * sg; TPS.length = 0; TPS.push(top); if (deep) { NBX.forEach(function (b) { if (b._t < top - 0.02 && !TPS.some(function (q) { return Math.abs(q - b._t) < 0.008; })) TPS.push(b._t); }); TPS.sort(function (a, b) { return b - a; }); }
+      let w0 = c0, w1 = c1, e0 = d0, e1 = d1;                              // (a wall that stands in the way: it does not come out on the other side)
+      NBX.forEach(function (b) { if (b._t < top + 0.06) return; const a0 = bLo(b, U), a1 = bHi(b, U), b0 = bLo(b, V), b1 = bHi(b, V); if (b0 <= cv && b1 >= cv) { if (a0 >= cu) w1 = Math.min(w1, a0); else if (a1 <= cu) w0 = Math.max(w0, a1); } if (a0 <= cu && a1 >= cu) { if (b0 >= cv) e1 = Math.min(e1, b0); else if (b1 <= cv) e0 = Math.max(e0, b1); } });
+      for (let k = 0; k < TPS.length && k < 5; k++) {
+        const t = TPS[k]; RCT.length = 0;
+        NBX.forEach(function (b) { if (Math.abs(b._t - t) > 0.008) return; const a0 = Math.max(w0, bLo(b, U)), a1 = Math.min(w1, bHi(b, U)), b0 = Math.max(e0, bLo(b, V)), b1 = Math.min(e1, bHi(b, V)); if (a1 - a0 < 0.002 || b1 - b0 < 0.002) return; rcCut(RCT, a0, b0, a1, b1); RCT.push([a0, b0, a1, b1]); });
+        NBX.forEach(function (b) { if (b._t > t + 0.012) rcCut(RCT, bLo(b, U), bLo(b, V), bHi(b, U), bHi(b, V)); });
+        RCT.sort(function (a, b) { return (b[2] - b[0]) * (b[3] - b[1]) - (a[2] - a[0]) * (a[3] - a[1]); });
+        for (let i = 0; i < RCT.length && i < 4 && PCS.length < 7; i++) { const r = RCT[i]; if ((r[2] - r[0]) * (r[3] - r[1]) > 0.012 * ru * rv || !PCS.length) PCS.push([t * sg, r[0] <= c0 + 1e-4 ? -99 : r[0] - cu, r[1] <= d0 + 1e-4 ? -99 : r[1] - cv, r[2] >= c1 - 1e-4 ? 99 : r[2] - cu, r[3] >= d1 - 1e-4 ? 99 : r[3] - cv]); }
+      }
+      return PCS.length > 0;
+    }
+    // smooth rock: how far the surface lies from the plane through (x, y, z) that faces (nx, ny, nz), at a spot of that plane; -9: nothing there
+    function rockAt(x, y, z, nx, ny, nz) {
+      let d = 0.15; while (d < 0.8 && Fld.fix(x + nx * d, y + ny * d, z + nz * d, 0.05)) d += 0.1;
+      for (; d > -0.9; d -= d > -0.2 ? 0.05 : 0.1) if (Fld.fix(x + nx * d, y + ny * d, z + nz * d, 0.05)) return Math.max(-0.9, Math.min(0.8, (Fld.x - x) * nx + (Fld.y - y) * ny + (Fld.z - z) * nz - 0.05));
+      return -9;
+    }
+    // the heights of n by n corners into the attributes H, for card i (X and Y: its sides, in metres)
+    function drape(H, i, n, px, py, pz, Xx, Xy, Xz, Yx, Yy, Yz, nx, ny, nz) {
+      const m = (n * n - 1) / 2; for (let g = 0, j = 0; g < n * n; g++) { if (g === m) continue; const u = (g % n) / (n - 1) - 0.5, v = 0.5 - Math.floor(g / n) / (n - 1); H[j >> 2].array[i * 4 + (j & 3)] = ny === 1 ? Math.max(-1, Math.min(1, Fld.floor(px + Xx * u + Yx * v, pz + Xz * u + Yz * v) - py)) : rockAt(px + Xx * u + Yx * v, py + Xy * u + Yy * v, pz + Xz * u + Yz * v, nx, ny, nz); j++; }
+    }
+    function flatOut(H, i) { for (let k = 0; k < H.length; k++) H[k].array.fill(0, i * 4, i * 4 + 4); }
     const splB = new Float32Array(SPL_CAP * 4), splA = new THREE.InstancedBufferAttribute(splB, 4); splA.setUsage(THREE.DynamicDrawUsage); splGeo.setAttribute('aB', splA);
-    const splM = new THREE.InstancedMesh(splGeo, wetMat('splat', { map: SHEET, polygonOffsetFactor: -2, polygonOffsetUnits: -2 },
+    const splK = iatt(splGeo, 'aK', SPL_CAP), splH = [iatt(splGeo, 'aH0', SPL_CAP), iatt(splGeo, 'aH1', SPL_CAP)];
+    const splM = new THREE.InstancedMesh(splGeo, lieOn(wetMat('splat', { map: SHEET, polygonOffsetFactor: -2, polygonOffsetUnits: -2 },
       'vec3 transformed = vec3(position);\n  float bAge = uT - aB.y; float bCell = floor(aB.x + 0.5); float bRun = step(7.5, bCell) * step(bCell, 9.5); float bFade = 1.0 - smoothstep(aB.w * 0.86, aB.w, bAge);\n' +
-      '  transformed.xy *= mix(mix(0.45, 1.0, 1.0 - exp(-max(bAge, 0.0) * 17.0)), 1.0, bRun) * step(0.001, bFade);\n  vB = vec4(bRun, bAge, aB.z, bFade); vQ = uv;\n  vUv = (uv + vec2(mod(bCell, 4.0), 3.0 - floor(bCell / 4.0))) * 0.25;',
-      'vec4 bt = texture2D(map, vUv);\n  float cov = bt.a * vB.w * min(1.0, vB.z * 1.4);\n  cov *= mix(1.0, smoothstep(0.0, 0.05, 1.34 - exp(-vB.y * 0.45) - (1.0 - vQ.y)), vB.x);\n  if (cov < 0.03) discard;\n' +
+      '  transformed.xy *= mix(mix(0.45, 1.0, 1.0 - exp(-max(bAge, 0.0) * 17.0)), 1.0, bRun) * step(0.001, bFade);\n  vB = vec4(bRun, bAge, aB.z, bFade); vQ = uv;' + bumpy(3, 2) + '  vUv = (uv + vec2(mod(bCell, 4.0), 3.0 - floor(bCell / 4.0))) * 0.25;',
+      CUTF + 'vec4 bt = texture2D(map, vUv);\n  float cov = bt.a * vB.w * min(1.0, vB.z * 1.4);\n  cov *= mix(1.0, smoothstep(0.0, 0.05, 1.34 - exp(-vB.y * 0.45) - (1.0 - vQ.y)), vB.x);\n  if (cov < 0.03) discard;\n' +
       '  float dry = smoothstep(9.0, 60.0, vB.y), wet = 1.0 - dry, th = clamp(bt.r * (0.55 + 0.6 * vB.z), 0.0, 1.0);\n  vec3 bN = normalize(vTn + (vTx * (bt.g * 2.0 - 1.0) + vTy * (bt.b * 2.0 - 1.0)) * (0.9 - 0.5 * dry));\n  ' + WET +
       '  vec3 bc = mix(mix(vec3(0.46, 0.012, 0.018), vec3(0.115, 0.0, 0.005), smoothstep(0.08, 0.8, th)), mix(vec3(0.2, 0.022, 0.014), vec3(0.07, 0.006, 0.004), smoothstep(0.05, 0.7, th)) * (1.0 - 0.35 * smoothstep(0.32, 0.12, th)), dry);\n' +
-      '  diffuseColor = vec4(bc + bGl * smoothstep(0.05, 0.3, th), cov);'), SPL_CAP);
+      '  diffuseColor = vec4(bc + bGl * smoothstep(0.05, 0.3, th), cov);'), 2), SPL_CAP);
     splM.instanceMatrix.setUsage(THREE.DynamicDrawUsage); splM.frustumCulled = false; splM.count = 0; splM.visible = false; root.add(splM);
     let sIdx = SPL_BIG, bIdx = 0, sCnt = 0, sLast = -999, sLo = 1e9, sHi = -1, uLo = 1e9, uHi = -1, fresh = true;
     const big = [];                                                       // the last big fresh stains on the ground (a paw that steps in one gets wet)
     const crowd = new Uint8Array(4096); let crowdT = 0;                    // how many small stains lie in each quarter metre: where there are plenty already, most of the next are left out (they would not be seen, only drawn)
     const fX = new V3(), fY = new V3(), fZ = new V3(), fM = new THREE.Matrix4(), fP = new V3();
     function inBox(x, y, z) { const L = subOn ? SUB : solids; for (let i = 0; i < L.length; i++) { const b = L[i]; if (x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1 && z > b.z0 && z < b.z1) return true; } return false; }
+    const spillR = [], NB2 = NBX;
+    // one card of the ring, at fP with the sides fX and fY: q = [.., the cut], rock: it lies over the bumps
+    function card(sx, sy, nx, ny, nz, c, k, life, q, q0, rock) {
+      const L = Math.max(sx, sy) > 0.24, i = L ? bIdx : sIdx, e = splM.instanceMatrix.array, o = i * 16, l = 0.009 + 0.004 * R() + (rock ? 0.008 : 0);
+      if (L) bIdx = (i + 1) % SPL_BIG; else { sIdx = i + 1; if (sIdx >= SPL_CAP) sIdx = SPL_BIG; } if (i + 1 > sCnt) sCnt = i + 1;
+      e[o] = fX.x * sx; e[o + 1] = fX.y * sx; e[o + 2] = fX.z * sx; e[o + 3] = 0; e[o + 4] = fY.x * sy; e[o + 5] = fY.y * sy; e[o + 6] = fY.z * sy; e[o + 7] = 0; e[o + 8] = nx; e[o + 9] = ny; e[o + 10] = nz; e[o + 11] = 0; e[o + 12] = fP.x + nx * l; e[o + 13] = fP.y + ny * l; e[o + 14] = fP.z + nz * l; e[o + 15] = 1;
+      splB[i * 4] = c; splB[i * 4 + 1] = clock; splB[i * 4 + 2] = k; splB[i * 4 + 3] = life; if (q === NOCUT) splK.array.set(NOCUT, i * 4); else for (let g = 0; g < 4; g++) splK.array[i * 4 + g] = q[g + 1];
+      if (rock) drape(splH, i, 3, fP.x, fP.y, fP.z, fX.x * sx, fX.y * sx, fX.z * sx, fY.x * sy, fY.y * sy, fY.z * sy, nx, ny, nz); else flatOut(splH, i);
+      if (i < sLo) sLo = i; if (i > sHi) sHi = i; sLast = clock + 130; splM.count = sCnt; splM.visible = true;
+    }
     // one stain: at (x, y, z) on a surface facing (nx, ny, nz), sx by sy metres, shape c. (ax, ay, az): the way the shape points (its +x), or nothing: any way (a run always points down)
     function put(x, y, z, nx, ny, nz, sx, sy, c, ax, ay, az, k, life) {
       if (!bloodOn) return;
@@ -12642,19 +12714,24 @@ for (let y = 0; y < 1024; y += 5) for (let x = 0; x < 1024; x += 5) { const o = 
         if (ax === undefined) { const a = R() * 6.2832; fX.set(Math.cos(a), Math.sin(a), Math.cos(a * 1.7) * 0.6); } else fX.set(ax, ay, az);
         fX.addScaledVector(fZ, -fX.dot(fZ)); if (fX.lengthSq() < 1e-6) { fX.set(1, 0, 0).addScaledVector(fZ, -nx); if (fX.lengthSq() < 1e-6) fX.set(0, 0, 1); } fX.normalize(); fY.crossVectors(fZ, fX);
       }
-      fP.set(x, y, z);
-      if (Math.max(sx, sy) > 0.22 && !Fld.on) for (let it = 0; it < 3; it++) {              // a stain does not hang over an edge: it moves in and gets smaller
-        let mx = 0, my = 0, bad = 0;
-        for (let q = 0; q < 4; q++) { const u = q === 0 ? 0.36 : (q === 1 ? -0.36 : 0), v = q === 2 ? 0.36 : (q === 3 ? -0.36 : 0), px = fP.x + fX.x * u * sx + fY.x * v * sy - nx * 0.03, py = fP.y + fX.y * u * sx + fY.y * v * sy - ny * 0.03, pz = fP.z + fX.z * u * sx + fY.z * v * sy - nz * 0.03; if (!inBox(px, py, pz)) { bad++; mx -= u; my -= v; } }
-        if (!bad) break;
-        fP.addScaledVector(fX, mx * sx * 0.4).addScaledVector(fY, my * sy * 0.4); sx *= 0.72; sy *= 0.72; if (it === 2 && bad > 1) return;
+      fP.set(x, y, z); if (k === undefined) k = 0.75 + 0.35 * R(); if (!life) life = 100 + 30 * R();
+      const mx = Math.max(sx, sy), N = Math.abs(ny) > 0.98 ? 1 : (Math.abs(nx) > 0.98 ? 0 : (Math.abs(nz) > 0.98 ? 2 : -1)); let laid = false;
+      if (N >= 0) {                                                        // (v339) on boxes: only where there is ground, the rest on the floor below
+        const sg = (N === 0 ? nx : (N === 1 ? ny : nz)) > 0 ? 1 : -1, cu = N === 0 ? z : x, cv = N === 1 ? z : y, Xu = N === 0 ? fX.z : fX.x, Xv = N === 1 ? fX.z : fX.y, Yu = N === 0 ? fY.z : fY.x, Yv = N === 1 ? fY.z : fY.y, ru = (Math.abs(Xu) * sx + Math.abs(Yu) * sy) * 0.5, rv = (Math.abs(Xv) * sx + Math.abs(Yv) * sy) * 0.5, floor = N === 1 && sg > 0 && mx > 0.2 && c !== 11;
+        if (beneath(N, sg, N === 0 ? x : (N === 1 ? y : z), cu, cv, ru, rv, floor ? 1.7 : 0, subOn && mx < 0.5 && !floor ? SUB : solids)) {
+          laid = true; const P = PBX, pl = PLN, n = PCS.length, S = PCS.map(function (q) { return q.slice(); });
+          if (N === 0) fP.x = pl; else if (N === 1) fP.y = pl; else fP.z = pl;
+          for (let i = 0; i < n; i++) { const q = S[i]; if (N === 1) fP.y = q[0]; card(sx, sy, nx, ny, nz, c, k, life, q, 1, false); } fP.y = N === 1 ? pl : y;
+          if (floor && n > 1 && c !== 8 && c !== 9) [[P.x1 - x, 1, 0], [x - P.x0, -1, 0], [P.z1 - z, 0, 1], [z - P.z0, 0, -1]].forEach(function (e) {      // over the edge: some of it spillR down the side
+            const r = e[1] ? ru : rv; if (e[0] < 0 || e[0] > r * 0.72) return; const a = Math.sqrt(1 - Math.pow(e[0] / r, 2)) * (e[1] ? rv : ru) * 1.5, ex = x + e[1] * (e[0] + 0.03), ez = z + e[2] * (e[0] + 0.03); let f = pl - 0.7;
+            for (let i = 0; i < NB2.length; i++) { const b = NB2[i]; if (ex > b.x0 && ex < b.x1 && ez > b.z0 && ez < b.z1) { if (b.y1 > pl - 0.03) return; if (b.y1 > f) f = b.y1; } }
+            const hh = Math.min(pl - f + 0.05, mx * (0.6 + 0.5 * R())), w = Math.max(0.09, Math.min(a, mx * 0.75)); if (hh > 0.05) spillR.push([x + e[1] * e[0], pl - hh * 0.42, z + e[2] * e[0], e[1], 0, e[2], w, hh]);
+          });
+        }
       }
-      const L = Math.max(sx, sy) > 0.24, i = L ? bIdx : sIdx, e = splM.instanceMatrix.array, o = i * 16, l = 0.009 + 0.004 * R();
-      if (L) bIdx = (i + 1) % SPL_BIG; else { sIdx = i + 1; if (sIdx >= SPL_CAP) sIdx = SPL_BIG; } if (i + 1 > sCnt) sCnt = i + 1;
-      e[o] = fX.x * sx; e[o + 1] = fX.y * sx; e[o + 2] = fX.z * sx; e[o + 3] = 0; e[o + 4] = fY.x * sy; e[o + 5] = fY.y * sy; e[o + 6] = fY.z * sy; e[o + 7] = 0; e[o + 8] = nx; e[o + 9] = ny; e[o + 10] = nz; e[o + 11] = 0; e[o + 12] = fP.x + nx * l; e[o + 13] = fP.y + ny * l; e[o + 14] = fP.z + nz * l; e[o + 15] = 1;
-      splB[i * 4] = c; splB[i * 4 + 1] = clock; splB[i * 4 + 2] = k === undefined ? 0.75 + 0.35 * R() : k; splB[i * 4 + 3] = life || 100 + 30 * R();
-      if (i < sLo) sLo = i; if (i > sHi) sHi = i; sLast = clock + 130;
-      splM.count = sCnt; splM.visible = true;
+      if (!laid && Fld.on && ny > 0.6 && Math.abs(Fld.floor(x, z) - y) < 0.25) { laid = true; nx = nz = 0; ny = 1; fX.y = 0; if (fX.lengthSq() < 1e-6) fX.set(1, 0, 0); fX.normalize(); fZ.set(0, 1, 0); fY.crossVectors(fZ, fX); fP.y = Fld.floor(x, z); card(sx, sy, 0, 1, 0, c, k, life, NOCUT, 1, true); }
+      if (!laid) { if (N >= 0 && !Fld.on) return; card(sx, sy, nx, ny, nz, c, k, life, NOCUT, 1, Fld.on && mx > 0.13); }
+      while (spillR.length) { const q = spillR.pop(); put(q[0], q[1], q[2], q[3], q[4], q[5], q[6], q[7], R() < 0.5 ? 8 : 9, undefined, 0, 0, k, life); }
       if (ny > 0.7 && sx > 0.34 && c < 14 && c !== 11) { big.push({ x: fP.x, y: fP.y, z: fP.z, r: sx * 0.3, t: clock }); if (big.length > 30) big.shift(); }
     }
     function pick(a) { return a[(R() * a.length) | 0]; }
@@ -12720,7 +12797,7 @@ for (let y = 0; y < 1024; y += 5) for (let x = 0; x < 1024; x += 5) { const o = 
     function splStep() {                                                    // what was put down in this picture goes to the graphics chip, and only that
       const a = splM.instanceMatrix;
       if (a.updateRange.count === -1 && !fresh) { uLo = 1e9; uHi = -1; }        // (the last ones have been sent)
-      if (sHi >= sLo) { fresh = false; if (sLo < uLo) uLo = sLo; if (sHi > uHi) uHi = sHi; sLo = 1e9; sHi = -1; a.updateRange.offset = uLo * 16; a.updateRange.count = (uHi - uLo + 1) * 16; a.needsUpdate = true; splA.updateRange.offset = uLo * 4; splA.updateRange.count = (uHi - uLo + 1) * 4; splA.needsUpdate = true; }
+      if (sHi >= sLo) { fresh = false; if (sLo < uLo) uLo = sLo; if (sHi > uHi) uHi = sHi; sLo = 1e9; sHi = -1; a.updateRange.offset = uLo * 16; a.updateRange.count = (uHi - uLo + 1) * 16; a.needsUpdate = true; splA.updateRange.offset = uLo * 4; splA.updateRange.count = (uHi - uLo + 1) * 4; splA.needsUpdate = true; [splK, splH[0], splH[1]].forEach(function (b) { b.updateRange.offset = uLo * 4; b.updateRange.count = (uHi - uLo + 1) * 4; b.needsUpdate = true; }); }
       if (sCnt && clock > sLast) { sCnt = 0; sIdx = SPL_BIG; bIdx = 0; splB.fill(-999); splM.count = 0; splM.visible = false; fresh = true; sLo = 0; sHi = SPL_CAP - 1; }
       if (clock > crowdT) { crowdT = clock + 12; for (let i = 0; i < 4096; i++) crowd[i] >>= 1; }
     }
@@ -12786,39 +12863,49 @@ for (let y = 0; y < 1024; y += 5) for (let x = 0; x < 1024; x += 5) { const o = 
       if (any) chM.instanceMatrix.needsUpdate = true;
     }
 
-    /* ---- pools of blood under the dead: sixteen of them, drawn in one go. aB = its own number (its outline), when it began, how strong, when something last fell into it; aC = where that was (in the pool's own measure).
+    /* ---- pools of blood under the dead: two dozen of them, drawn in one go. aB = its own number (its outline), when it began, how strong, when something last fell into it; aC = where that was (in the pool's own measure).
        A pool does not grow like a picture that is blown up: it creeps outward along a wavy edge, thick and dark in the middle and thin and bright at the rim, and rings run over it when something drops in. ---- */
-    const POOLS = 16, POOL_LIFE = 170;
-    const poolGeo = new THREE.PlaneGeometry(1, 1);
+    const POOLS = 24, POOL_LIFE = 170, PG = 17;
+    const poolGeo = new THREE.PlaneGeometry(1, 1, PG - 1, PG - 1), pK = iatt(poolGeo, 'aK', POOLS), pH = iatt(poolGeo, 'aH0', POOLS), pHt = new THREE.DataTexture(new Float32Array(PG * PG * POOLS * 4), PG, PG * POOLS, THREE.RGBAFormat, THREE.FloatType); pHt.minFilter = pHt.magFilter = THREE.NearestFilter; pHt.generateMipmaps = false; pHt.needsUpdate = true;      // (pHt: the ground under each pool, 17 by 17 heights)
     const pB = new Float32Array(POOLS * 4), pBa = new THREE.InstancedBufferAttribute(pB, 4), pC = new Float32Array(POOLS * 4), pCa = new THREE.InstancedBufferAttribute(pC, 4); poolGeo.setAttribute('aB', pBa); poolGeo.setAttribute('aC', pCa);
     const poolMat = wetMat('pool', { polygonOffsetFactor: -3, polygonOffsetUnits: -3 },
-      'vec3 transformed = vec3(position);\n  float bAge = uT - aB.y; vB = vec4(aB.x, bAge, aB.z * (1.0 - smoothstep(' + (POOL_LIFE - 15).toFixed(1) + ', ' + POOL_LIFE.toFixed(1) + ', bAge)), uT - aB.w); vQ = uv * 2.0 - 1.0; vPc = aC;\n  transformed.xy *= step(0.001, vB.z);',
-      'float ra = length(vQ), an = atan(vQ.y, vQ.x), sd = vB.x;\n  float wb = 1.0 + 0.15 * sin(an * 3.0 + sd) + 0.08 * sin(an * 5.0 - sd * 2.1) + 0.055 * sin(an * 8.0 + sd * 3.7) + 0.03 * sin(an * 15.0 + sd * 1.3);\n' +
-      '  float gr = (1.0 - exp(-vB.y / 3.2)) * 0.76 + min(vB.y, 60.0) * 0.0006, dd = gr * wb - ra;\n  if (dd < 0.0) discard;\n  float aa = max(fwidth(dd), 0.004), cov = smoothstep(0.0, aa * 1.5, dd) * min(1.0, vB.z);\n' +
+      'vec3 transformed = vec3(position);\n  float bAge = uT - aB.y; vB = vec4(aB.x, bAge, aB.z * (1.0 - smoothstep(' + (POOL_LIFE - 15).toFixed(1) + ', ' + POOL_LIFE.toFixed(1) + ', bAge)), uT - aB.w); vQ = uv * 2.0 - 1.0; vPc = aC;\n  transformed.xy *= step(0.001, vB.z);' + '\n  float bh = texture2D(uHt, vec2((floor(uv.x * 16.0 + 0.5) + 0.5) / 17.0, (aH0.x * 17.0 + floor((1.0 - uv.y) * 16.0 + 0.5) + 0.5) / ' + (PG * POOLS).toFixed(1) + ')).r * aH0.y; vV = 1.0; transformed.z += bh;' + ONV,
+      CUTF + 'float ra = length(vQ), an = atan(vQ.y, vQ.x), sd = vB.x;\n  float wb = 1.0 + 0.15 * sin(an * 3.0 + sd) + 0.08 * sin(an * 5.0 - sd * 2.1) + 0.055 * sin(an * 8.0 + sd * 3.7) + 0.03 * sin(an * 15.0 + sd * 1.3);\n' +
+      '  if (vB.y <= 0.0) discard;\n  float gr = (1.0 - exp(-vB.y / 3.2)) * 0.76 + min(vB.y, 60.0) * 0.0006, dd = gr * wb - ra;\n  if (dd < 0.0) discard;\n  float aa = max(fwidth(dd), 0.004), cov = smoothstep(0.0, aa * 1.5, dd) * min(1.0, vB.z);\n' +
       '  float dry = smoothstep(60.0, 150.0, vB.y), wet = 1.0 - 0.75 * dry, rim = exp(-dd * vPc.w * 16.0);\n  vec2 di = vQ / max(ra, 0.001), rq = (vQ - vPc.xy) * vPc.w; float rr = length(rq), rt = vB.w, rw = cos(rr * 95.0 - rt * 34.0) * exp(-rt * 2.6) * exp(-abs(rr - rt * 0.36) * 11.0);\n' +
       '  vec2 ln = di * rim * 0.95 + rq / max(rr, 0.001) * rw * 0.33 + 0.018 * vec2(sin(vQ.x * 9.0 + sd + vB.y * 0.4), cos(vQ.y * 8.0 - sd));\n  vec3 bN = normalize(vTn + vTx * ln.x + vTy * ln.y);\n  ' + WET +
       '  vec3 bc = mix(vec3(0.125, 0.0, 0.005), vec3(0.42, 0.01, 0.016), rim * rim * 0.9) * (1.0 - 0.3 * dry);\n  bc += vec3(0.30, 0.31, 0.33) * pow(1.0 - bNV, 3.0) * 0.55 * wet + bGl * 0.95;\n  diffuseColor = vec4(bc, cov * 0.97);');
-    { const h = poolMat.onBeforeCompile; poolMat.onBeforeCompile = function (sh) { h.call(this, sh); sh.vertexShader = 'attribute vec4 aC;\nvarying vec4 vPc;\n' + sh.vertexShader; sh.fragmentShader = 'varying vec4 vPc;\n' + sh.fragmentShader; }; poolMat.extensions = { derivatives: true }; }
+    { const h = poolMat.onBeforeCompile; poolMat.onBeforeCompile = function (sh) { h.call(this, sh); sh.vertexShader = 'attribute vec4 aC;\nvarying vec4 vPc;\n' + sh.vertexShader; sh.fragmentShader = 'varying vec4 vPc;\n' + sh.fragmentShader; }; poolMat.extensions = { derivatives: true }; lieOn(poolMat, 1); const h2 = poolMat.onBeforeCompile; poolMat.onBeforeCompile = function (sh) { h2.call(this, sh); sh.uniforms.uHt = { value: pHt }; sh.vertexShader = 'uniform sampler2D uHt;\n' + sh.vertexShader; }; }
     const poolM = new THREE.InstancedMesh(poolGeo, poolMat, POOLS); poolM.frustumCulled = false; poolM.count = 0; poolM.visible = false; root.add(poolM);
     const pools = [];
     for (let i = 0; i < POOLS; i++) pools.push({ on: false, t0: 0, x: 0, y: 0, z: 0, r: 0, sx: 0, sz: 0, a: 0 });
-    let poolNext = 0;
+    let poolNext = 0; const laterR = [];
     function pool(x, y, z, r1) {
       if (!bloodOn) return;
       const f = floorBelow(x, y, z); if (f === null) return;
       for (let i = 0; i < POOLS; i++) { const q = pools[i]; if (q.on && clock - q.t0 < 25 && Math.abs(q.y - f) < 0.1 && Math.hypot(q.x - x, q.z - z) < 0.25 * q.r && r1 * BLOOD_L < q.r * 1.15) return; }          // (there is one here already, and it is big enough)
-      const i = poolNext, p = pools[i]; poolNext = (i + 1) % POOLS;
-      p.on = true; p.t0 = clock; p.r = r1 * BLOOD_L; p.x = x; p.y = f; p.z = z; p.a = R() * 6.28; p.hw = p.r / 0.9;
-      const c = Math.cos(p.a), s = Math.sin(p.a), w = p.hw * 2, h = w * (0.8 + 0.2 * R());
-      fM.set(c * w, -s * h, 0, x, 0, 0, 1, f + 0.012 + 0.0008 * (i % 4), -s * w, -c * h, 0, z, 0, 0, 0, 1); poolM.setMatrixAt(i, fM); p.h = h / 2;
-      pB[i * 4] = R() * 40; pB[i * 4 + 1] = clock; pB[i * 4 + 2] = 1; pB[i * 4 + 3] = -99; pC[i * 4 + 3] = p.hw;
-      poolM.count = Math.max(poolM.count, i + 1); poolM.visible = true; poolM.instanceMatrix.needsUpdate = pBa.needsUpdate = pCa.needsUpdate = true;
+      const a = R() * 6.28, r = r1 * BLOOD_L, w = r / 0.9 * 2, h = w * (0.8 + 0.2 * R()), c = Math.cos(a), s = Math.sin(a), seed = R() * 40, ru = (Math.abs(c) * w + Math.abs(s) * h) * 0.5, rv = (Math.abs(s) * w + Math.abs(c) * h) * 0.5;
+      const L = beneath(1, 1, f, x, z, ru, rv, 1.7, solids) && Math.abs(PLN - f) < 0.02 ? PCS.map(function (q) { return q.slice(); }) : null;                 // (v339: what flows over an edge goes on below it)
+      for (let g = 0; g < (L ? L.length : 1); g++) {
+        const i = poolNext, p = pools[i], y0 = L ? L[g][0] : (Fld.on && Math.abs(Fld.floor(x, z) - f) < 0.25 ? Fld.floor(x, z) : f); poolNext = (i + 1) % POOLS; p.k = L ? L[g] : null; p.rock = !L && Fld.on && Math.abs(Fld.floor(x, z) - f) < 0.25;
+        p.on = true; p.t0 = clock + (y0 < f - 0.02 ? 1.2 : 0); p.r = r; p.x = x; p.y = y0; p.z = z; p.a = a; p.hw = r / 0.9;
+        fM.set(c * w, -s * h, 0, x, 0, 0, 1, y0 + 0.012 + 0.0008 * (i % 4) + (p.rock ? 0.01 : 0), -s * w, -c * h, 0, z, 0, 0, 0, 1); poolM.setMatrixAt(i, fM); p.h = h / 2;
+        if (p.k) for (let q = 0; q < 4; q++) pK.array[i * 4 + q] = p.k[q + 1]; else pK.array.set(NOCUT, i * 4);
+        pH.array[i * 4] = i; pH.array[i * 4 + 1] = p.rock ? 1 : 0; if (p.rock) { for (let gz = 0, q = i * PG * PG * 4; gz < PG; gz++) for (let gx = 0; gx < PG; gx++, q += 4) { const u = gx / (PG - 1) - 0.5, v = 0.5 - gz / (PG - 1); pHt.image.data[q] = Math.max(-1, Math.min(1, Fld.floor(x + c * w * u - s * h * v, z - s * w * u - c * h * v) - y0)); } pHt.needsUpdate = true; }
+        pB[i * 4] = seed; pB[i * 4 + 1] = p.t0; pB[i * 4 + 2] = 1; pB[i * 4 + 3] = -99; pC[i * 4 + 3] = p.hw;
+        poolM.count = Math.max(poolM.count, i + 1);
+      }
+      if (L && L.length > 1) { const P = PBX, B = NBX.slice(); [[P.x1 - x, 1, 0], [x - P.x0, -1, 0], [P.z1 - z, 0, 1], [z - P.z0, 0, -1]].forEach(function (e) {      // where it comes to an edge it runs down the side, once it has got that far
+        const lim = r * 0.6; if (e[0] < 0 || e[0] > lim) return; const half = Math.sqrt(lim * lim - e[0] * e[0]) * 0.8, n = Math.min(4, 1 + Math.floor(half / 0.13)), at = clock + 0.4 - 3.2 * Math.log(1 - e[0] / (r * 0.74));
+        for (let g = 0; g < n; g++) { const o = (n > 1 ? (g / (n - 1) * 2 - 1) * half * 0.75 : 0) + (R() - 0.5) * 0.05, ex = x + e[1] * e[0] + e[2] * o, ez = z + e[2] * e[0] + e[1] * o; let fl = f - 0.6, no = false; B.forEach(function (b) { const qx = ex + e[1] * 0.03, qz = ez + e[2] * 0.03; if (qx > b.x0 && qx < b.x1 && qz > b.z0 && qz < b.z1) { if (b.y1 > f - 0.03) no = true; else if (b.y1 > fl) fl = b.y1; } }); if (no) continue; const hh = Math.min(f - fl + 0.06, 0.3 + 0.35 * R()); if (hh > 0.05) laterR.push([at + g * 0.35 * R(), ex, f - hh * 0.42, ez, e[1], 0, e[2], 0.2 + 0.14 * R(), hh]); }
+      }); }
+      poolM.visible = true; poolM.instanceMatrix.needsUpdate = pBa.needsUpdate = pCa.needsUpdate = pK.needsUpdate = true; pH.needsUpdate = true;
     }
-    function poolR(p) { return p.r * (1 - Math.exp(-(clock - p.t0) / 3.2)) * 0.82; }                                      // (how far it has come by now)
+    function poolR(p) { return p.r * (1 - Math.exp(-Math.max(0, clock - p.t0) / 3.2)) * 0.82; }                                      // (how far it has come by now)
     // is this point in a pool? Then something falls into it: rings, and now and then a drop jumps back out
     function ripple(x, y, z, rad) {
       for (let i = 0; i < POOLS; i++) {
-        const p = pools[i]; if (!p.on || Math.abs(p.y - y) > 0.06) continue; const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz); if (d > poolR(p)) continue;
+        const p = pools[i]; if (!p.on || Math.abs(p.y - y) > (p.rock ? 0.3 : 0.06)) continue; const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz); if (d > poolR(p) || (p.k && (dx < p.k[1] || dz < p.k[2] || dx > p.k[3] || dz > p.k[4]))) continue;
         if (clock - pB[i * 4 + 3] > 0.09 || rad > 0.03) { const c = Math.cos(p.a), s = Math.sin(p.a); pC[i * 4] = (dx * c - dz * s) / p.hw; pC[i * 4 + 1] = (-dx * s - dz * c) / p.h; pB[i * 4 + 3] = clock; pBa.needsUpdate = pCa.needsUpdate = true; }
         if (R() < 0.12) slot(x, y + 0.02, z, (R() - 0.5) * 0.8, 0.9 + R() * 0.9, (R() - 0.5) * 0.8, 1, 0.005 + 0.004 * R(), 0.5);
         return true;
@@ -12826,7 +12913,7 @@ for (let y = 0; y < 1024; y += 5) for (let x = 0; x < 1024; x += 5) { const o = 
       return false;
     }
     function poolStep() {
-      if (!poolM.visible) return;
+      if (!poolM.visible) { laterR.length = 0; return; } for (let i = laterR.length - 1; i >= 0; i--) if (clock > laterR[i][0]) { const q = laterR.splice(i, 1)[0]; put(q[1], q[2], q[3], q[4], q[5], q[6], q[7], q[8], R() < 0.5 ? 8 : 9, undefined, 0, 0, 1, 140); }
       let any = false; for (let i = 0; i < POOLS; i++) { const p = pools[i]; if (!p.on) continue; if (clock - p.t0 > POOL_LIFE) p.on = false; else any = true; }
       if (!any) { poolM.visible = false; poolM.count = 0; poolNext = 0; }
     }
@@ -15609,9 +15696,9 @@ for (let y = 0; y < 1024; y += 5) for (let x = 0; x < 1024; x += 5) { const o = 
         }
         function ship() { if (!pack.length) return; if (to.length) { send({ t: 'vc', to: to, q: seq = (seq + 1) % 60000, d: pack }); sent++; } pack = []; }
         function make(id) {
-          const c = ac(); if (!c || !can) return null; const R = { id: id, at: 0, ts: 0, seq: -1, dec: null, pan: c.createPanner(), gain: c.createGain(), last: performance.now() };
+          const c = ac(); if (!c || !can) return null; const R = { id: id, at: 0, ts: 0, seq: -1, cu: 0.14, dec: null, pan: c.createPanner(), gain: c.createGain(), last: performance.now() };
           R.pan.panningModel = 'equalpower'; R.pan.distanceModel = 'linear'; R.pan.refDistance = 1.5; R.pan.maxDistance = 24; R.pan.rolloffFactor = 1; R.gain.gain.value = 1.4; R.pan.connect(R.gain); R.gain.connect(c.destination); R.inp = c.createGain(); R.deep = deepen(c, R.inp, R.pan);
-          R.dec = new AudioDecoder({ output: function (a) { try { const n = a.numberOfFrames, b = c.createBuffer(1, n, a.sampleRate), f = b.getChannelData(0); a.copyTo(f, { planeIndex: 0, format: 'f32-planar' }); a.close(); const s = c.createBufferSource(); s.buffer = b; s.connect(R.inp); if (R.at < c.currentTime + 0.01) R.at = c.currentTime + 0.14; if (R.at > c.currentTime + 0.7) return; s.start(R.at); R.at += b.duration; heard++; } catch (e) { /* this slice is lost */ } }, error: function () { ins.delete(id); } });          // (0.14 s in hand against an uneven line; what comes too late to catch up is thrown away)
+          R.dec = new AudioDecoder({ output: function (a) { try { const n = a.numberOfFrames, b = c.createBuffer(1, n, a.sampleRate), f = b.getChannelData(0); a.copyTo(f, { planeIndex: 0, format: 'f32-planar' }); a.close(); const s = c.createBufferSource(); s.buffer = b; s.connect(R.inp); if (R.at < c.currentTime + 0.01) { if (c.currentTime - R.at < 0.3 && R.at) R.cu = Math.min(0.34, R.cu + 0.06); else R.cu = Math.max(0.14, R.cu - 0.02); R.at = c.currentTime + R.cu; } if (R.at > c.currentTime + 0.7) return; s.start(R.at); R.at += b.duration; heard++; } catch (e) { /* this slice is lost */ } }, error: function () { ins.delete(id); } });          // (0.14 s in hand against an uneven line; what comes too late to catch up is thrown away)
           R.dec.configure({ codec: 'opus', sampleRate: SR, numberOfChannels: 1 }); ins.set(id, R); return R;
         }
         function net2(m) {
@@ -18188,6 +18275,16 @@ for (let y = 0; y < 1024; y += 5) for (let x = 0; x < 1024; x += 5) { const o = 
     }
     const sdfAt = function (x, z) { return samp(sdf, x, z); }, groundAt = function (x, z) { return samp(gnd, x, z); }, ceilAt = function (x, z) { return samp(cei, x, z); };
 
+    // (v339) the floor as it is DRAWN: flat triangles between corners a metre apart. The field above is what you bump into; between two corners it can be some centimetres higher or lower than the picture, and blood that lay on it floated or sank
+    function drawnAt(x, z) {
+      for (let k = 0; k < boulders.length; k++) { const b = boulders[k], dx = x - b.x, dz = z - b.z; if (dx * dx + dz * dz < b.rb * b.rb) return Math.max(flatAt(x, z), groundAt(x, z)); }
+      return flatAt(x, z);
+    }
+    function flatAt(x, z) {
+      const a = Math.floor(x - MX), b = Math.floor(z - MZ), u = x - MX - a, v = z - MZ - b, y = function (p, q) { const X = MX + a + p, Z = MZ + b + q; return samp(gnd, X, Z) - 0.02 + 0.05 * ss(0, 3, Math.min(dRectH(X, Z), dRectT(X, Z))); };
+      if ((a + b) & 1) return u + v < 1 ? y(0, 0) * (1 - u - v) + y(1, 0) * u + y(0, 1) * v : y(1, 1) * (u + v - 1) + y(0, 1) * (1 - u) + y(1, 0) * (1 - v);
+      return v > u ? y(0, 0) * (1 - v) + y(0, 1) * (v - u) + y(1, 1) * u : y(0, 0) * (1 - u) + y(1, 0) * (u - v) + y(1, 1) * v;
+    }
     /* ---- collision from the fields: the ground, the ceiling and the walls are surfaces that a sphere is pushed off (pushOut calls this while somebody is in the Mines) ---- */
     const FX = { on: false, x: 0, y: 0, z: 0 };
     const ROCK_RC = 0.85, ROCK_TOP = 0.857;                                                    // a rock's block: 0.85 of its radius across, its top 0.857 of its radius above its middle
@@ -18246,7 +18343,7 @@ for (let y = 0; y < 1024; y += 5) for (let x = 0; x < 1024; x += 5) { const o = 
       }
       return hit;
     }
-    Fld.fix = function (x, y, z, r) { if (!fieldFix(x, y, z, r)) return false; Fld.x = FX.x; Fld.y = FX.y; Fld.z = FX.z; return true; };
+    Fld.floor = drawnAt; Fld.fix = function (x, y, z, r) { if (!fieldFix(x, y, z, r)) return false; Fld.x = FX.x; Fld.y = FX.y; Fld.z = FX.z; return true; };
 
     // the world's own boxes: safety floors and ceilings (everything real is in the fields) and the end of the world to the west
     box(MX - 6, -4, MZ - 6, MX + WW + 6, -2.6, MZ + WW + 6);
@@ -25000,7 +25097,7 @@ for (let y = 0; y < 1024; y += 5) for (let x = 0; x < 1024; x += 5) { const o = 
     function snd(kind, x, y, z, vol) {
       const ac = Ambience.ctx(), bus = Ambience.sfxOut(); if (!ac || !bus || ac.state !== 'running') return; const e = camera.matrixWorld.elements, dx = x - e[12], dy = y - e[13], dz = z - e[14], q = Math.hypot(dx, dy, dz), g = Math.pow(Math.max(0, 1 - q / 17), 2) * (vol === undefined ? 1 : vol); if (g < 0.012) return;
       try {
-        const t = ac.currentTime + 0.004; let to = sfxLimiter(ac, bus); if (ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = Math.max(-0.8, Math.min(0.8, (dx * e[0] + dz * e[2]) / Math.max(0.6, q) * 0.8)); p.connect(to); to = p; } const o = sfxOut(ac, to, g, true), R = Math.random;
+        const t = Ambience.soon(); let to = sfxLimiter(ac, bus); if (ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = Math.max(-0.8, Math.min(0.8, (dx * e[0] + dz * e[2]) / Math.max(0.6, q) * 0.8)); p.connect(to); to = p; } const o = sfxOut(ac, to, g, true), R = Math.random;
         if (kind === 'creak') { const f = 420 + R() * 260; for (let i = 0; i < 4; i++) sfxNoiseBurst(ac, o, t + i * 0.035, 'bandpass', f * (1 + i * 0.07), f * (1.05 + i * 0.07), 22, 1.5, 0.006, 0.04); }
         else if (kind === 'bang') { sfxSine(ac, o, t, 128, 52, 0.12, 0.7, 0.003, 0.16); sfxNoiseBurst(ac, o, t, 'bandpass', 420, 300, 1.1, 2.6, 0.002, 0.1); [610, 973, 1490].forEach(function (f, i) { sfxSine(ac, o, t, f * (1 + R() * 0.03), f * 0.99, 0.2, 0.07 / (i + 1), 0.002, 0.24 - i * 0.05); }); for (let i = 1; i < 4; i++) sfxNoiseBurst(ac, o, t + i * 0.045 + R() * 0.012, 'bandpass', 2100, 1700, 3, 0.7 / i, 0.001, 0.02); }
         else if (kind === 'tap') { sfxNoiseBurst(ac, o, t, 'bandpass', 520, 380, 1.4, 1.1, 0.002, 0.05); sfxSine(ac, o, t, 190, 120, 0.05, 0.16, 0.002, 0.07); }
@@ -29588,7 +29685,7 @@ function makeVote(env) {
     /* ---- sounds, made on the spot: the crunch of a change, and what a thing that breathes sounds like from close by ---- */
     let NB = null; function noise(ac) { if (!NB || NB.sampleRate !== ac.sampleRate) { NB = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = NB.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } return NB; }
     function crunch(x, z, out) {
-      try { const ac = Ambience.ctx(), bus = Ambience.sfxOut(); if (!ac || !bus) return; const d = Math.hypot(x - rig.position.x - headL.x, z - rig.position.z - headL.z), v = Math.pow(Math.max(0, 1 - d / 20), 1.6); if (v < 0.02) return; const t = ac.currentTime, G = ac.createGain(); G.gain.value = v * 0.9; G.connect(bus);
+      try { const ac = Ambience.ctx(), bus = Ambience.sfxOut(); if (!ac || !bus) return; const d = Math.hypot(x - rig.position.x - headL.x, z - rig.position.z - headL.z), v = Math.pow(Math.max(0, 1 - d / 20), 1.6); if (v < 0.02) return; const t = Ambience.soon(), G = ac.createGain(); G.gain.value = v * 0.9; G.connect(bus);
         for (let i = 0; i < 9; i++) { const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), at = t + (out ? i * 0.028 : i * 0.045) + Math.random() * 0.02; s.buffer = noise(ac); f.type = 'bandpass'; f.frequency.value = 260 + Math.random() * 1500; f.Q.value = 7; g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.5 + Math.random() * 0.5, at + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.05 + Math.random() * 0.06); s.connect(f); f.connect(g); g.connect(G); s.start(at, Math.random() * 0.8, 0.14); }
         const o = ac.createOscillator(), og = ac.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(out ? 60 : 150, t); o.frequency.exponentialRampToValueAtTime(out ? 210 : 48, t + 0.4); og.gain.setValueAtTime(0.0001, t); og.gain.exponentialRampToValueAtTime(0.22, t + 0.05); og.gain.exponentialRampToValueAtTime(0.0001, t + 0.48); const lf = ac.createBiquadFilter(); lf.type = 'lowpass'; lf.frequency.value = 520; o.connect(lf); lf.connect(og); og.connect(G); o.start(t); o.stop(t + 0.5); } catch (e) { /* audio is optional */ }
     }
@@ -32364,7 +32461,7 @@ function makeVote(env) {
     drawParts(); drawCof();
 
     /* ---- sounds, all made here ---- */
-    function snd(fn) { try { const ac = Ambience.ctx(), out = Ambience.sfxOut(); if (!ac || !out || ac.state !== 'running') return; fn(ac, out, ac.currentTime); } catch (e) { /* audio is optional */ } }
+    function snd(fn) { try { const ac = Ambience.ctx(), out = Ambience.sfxOut(); if (!ac || !out || ac.state !== 'running') return; fn(ac, out, Ambience.soon()); } catch (e) { /* audio is optional */ } }
     let nBuf = null; function noise(ac) { if (!nBuf || nBuf.sampleRate !== ac.sampleRate) { nBuf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); const d = nBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } const s = ac.createBufferSource(); s.buffer = nBuf; s.loop = true; return s; }
     function hiss(ac, out, t, dur, f, q, vol, type) { const s = noise(ac), b = ac.createBiquadFilter(), g = ac.createGain(); b.type = type || 'bandpass'; b.frequency.value = f; b.Q.value = q; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.05); g.gain.setValueAtTime(vol, t + Math.max(0.06, dur - 0.2)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); s.connect(b); b.connect(g); g.connect(out); s.start(t); s.stop(t + dur + 0.05); return b; }
     function tone(ac, out, t, f, dur, vol, type, f2) { const o = ac.createOscillator(), g = ac.createGain(); o.type = type || 'sine'; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); o.connect(g); g.connect(out); o.start(t); o.stop(t + dur + 0.05); }
