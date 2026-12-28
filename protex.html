@@ -14434,7 +14434,9 @@ for (let y = 0; y < 1024; y += 5) for (let x = 0; x < 1024; x += 5) { const o = 
     function warm() { if (!net.ws && !net.wantRoom && serverUrl() && performance.now() - lastTry > (net.serverOk ? 1500 : 8000)) connect(null, true); }
     function pingNow() { net.lastPing = performance.now(); send({ t: 'ping', c: performance.now() }); }
 
+    let newAt = 0;
     function leaveLocal(why) {
+      if (net.newb) { net.newb = false; if (!cleanName(ui.name) && net.name) ui.name = net.name; }
       try { Hall.netLost(); } catch (err) { /* ignore */ }
       net.wantRoom = false; net.code = ''; net.id = 0; net.token = ''; net.players = []; net.phase = 'lobby'; net.hostId = 0; net.admin = false; net.senOk = false; senSync();
       try { Admin.reset(); } catch (err) { /* the admin menu is optional */ }
@@ -14482,7 +14484,7 @@ for (let y = 0; y < 1024; y += 5) for (let x = 0; x < 1024; x += 5) { const o = 
           break;
         }
         case 'joined':
-          net.id = m.id; net.name = m.real || m.name || ''; net.token = m.token; net.code = m.code; net.slot = m.slot; net.color = m.color; net.wantRoom = true; net.tries = 0; net.furSent = undefined; net.admin = m.admin === true;
+          net.id = m.id; net.name = m.real || m.name || ''; net.token = m.token; net.code = m.code; net.slot = m.slot; net.color = m.color; net.wantRoom = true; net.tries = 0; net.furSent = undefined; net.admin = m.admin === true; net.newb = m.newb === true; if (net.newb) { ui.name = ''; ui.focus = 'name'; ui.shift = false; newAt = performance.now(); }          // (v343: he may pick his name at the lobby's computer, see Act.rename)
           try { Admin.syncJoined(m.dis === true); } catch (err) { /* the admin menu is optional */ }
           net.senOk = m.admin === true && m.sen === true; if (net.senOk) { try { localStorage.setItem('protex_sen', '1'); } catch (err) { /* storage is optional */ } } senSync();   // (v238: the server says he is yours when you are the verified Tobxz; the device remembers it)
           try { if (m.admin === true && Mines.dig) { const gl = Array.isArray(m.gifts) ? m.gifts : (m.gift ? [m.gift] : []); for (let gi = 0; gi < gl.length && gi < 8; gi++) Mines.dig.gift(gl[gi]); } } catch (err) { /* a gift is optional (v237: the server sends it only to the verified Tobxz; v267: a list, each added once) */ }
@@ -14515,7 +14517,7 @@ for (let y = 0; y < 1024; y += 5) for (let x = 0; x < 1024; x += 5) { const o = 
           for (const id in m.p) if (+id !== net.id) Avatars.push(+id, m.p[id]);
           break;
         case 'ev': {
-          const txt = { join: m.name + ' JOINED', leave: m.name + ' LEFT', drop: m.name + ' LOST CONNECTION', back: m.name + ' IS BACK', host: m.name + ' IS NOW THE HOST' }[m.k];
+          const txt = { join: m.name + ' JOINED', leave: m.name + ' LEFT', drop: m.name + ' LOST CONNECTION', back: m.name + ' IS BACK', host: m.name + ' IS NOW THE HOST', name: String(m.was || '') + ' IS NOW ' + m.name }[m.k];
           if (txt) pushLog(txt.toUpperCase());
           break;
         }
@@ -14535,6 +14537,10 @@ for (let y = 0; y < 1024; y += 5) for (let x = 0; x < 1024; x += 5) { const o = 
         case 'nb': case 'na': case 'nown': try { Bots.onNet(m); } catch (err) { /* the NPCs are optional */ } break;
         case 'cv': case 'cvall': try { Mines.net(m); } catch (err) { /* the shared cave is optional */ } break;
         case 'lift': { const L = m.id === 1 ? ElevatorB : Elevator; L.netQ.push(m); if (L.netQ.length > 60) L.netQ.shift(); } break;   // the server runs the lift; the game applies this on its next frame
+        case 'renamed':
+          if (m.ok) { net.name = ui.name = m.name; saveName(); ui.shift = false; newAt = 0; setMsg('YOUR NAME IS ' + String(m.name).toUpperCase() + ' NOW.', ''); try { Hall.say('YOUR NAME IS ' + String(m.name).toUpperCase() + ' NOW', 4); } catch (err) { /* optional */ } }
+          else setMsg(String(m.why || 'THAT NAME DOES NOT WORK.').toUpperCase(), 'err');
+          break;
         case 'err':
           if (m.code === 'RESUME_FAILED') leaveLocal('Your session expired.');
           else setMsg(String(m.msg || 'ERROR').toUpperCase(), 'err');
@@ -14575,11 +14581,16 @@ for (let y = 0; y < 1024; y += 5) for (let x = 0; x < 1024; x += 5) { const o = 
         const n = saved ? cleanName(ui.name) : '';             // (a name nobody picked is left to the server: it hands out a free Fox name)
         connect(function () { send({ t: 'quick', name: n, dev: devId() }); }, true);
       },
+      rename: function () {                                    // (v343)
+        if (!inRoom() || !net.newb) return; const n = cleanName(ui.name); ui.focus = 'name'; if (!n) { setMsg('TYPE A NAME FIRST.', 'err'); return; }
+        ui.name = n; setMsg('SAVING ' + n.toUpperCase() + '...', ''); send({ t: 'rename', name: n });
+      },
       leave: function () { autoOff = true; send({ t: 'leave' }); leaveLocal('You left the room.'); },
       start: function () { if (isHost()) send({ t: 'start' }); },
       end: function () { if (isHost()) send({ t: 'end' }); }
     };
     function typeChar(ch) {
+      if (ui.msgKind === 'err' && inRoom()) { ui.msg = ''; ui.msgKind = ''; }
       if (ui.focus === 'code') { if (ui.code.length < 4 && /[A-Za-z0-9]/.test(ch)) ui.code += ch.toUpperCase(); }
       else if (ui.name.length < 12) {
         if (ch === ' ' && (!ui.name || ui.name.slice(-1) === ' ')) return;
@@ -14595,6 +14606,7 @@ for (let y = 0; y < 1024; y += 5) for (let x = 0; x < 1024; x += 5) { const o = 
       else if (k.act === 'back') { if (ui.focus === 'code') ui.code = ui.code.slice(0, -1); else ui.name = ui.name.slice(0, -1); dirty(); }
       else if (k.act === 'shift') { ui.shift = !ui.shift; dirty(); }
       else if (k.act === 'enter') {
+        if (inRoom()) { Act.rename(); return; }
         if (ui.focus === 'name') { if (ui.mode === 'join') { ui.focus = 'code'; dirty(); } else setMsg('PRESS HOST OR JOIN.', ''); }
         else Act.join();
       }
@@ -15532,11 +15544,17 @@ for (let y = 0; y < 1024; y += 5) for (let x = 0; x < 1024; x += 5) { const o = 
             btn(c, 'joinMode', 330, 152, 280, 70, 'JOIN A ROOM');
           }
         } else {
+          const nw = net.newb;
+          if (nw) {
+            field(c, 'f:name', 30, 70, 390, 48, 'NEW HERE? TYPE YOUR NAME', ui.name, true); btn(c, 'rename', 440, 70, 180, 48, 'SAVE NAME', { primary: true, enabled: !!cleanName(ui.name), size: 26 });
+            c.textAlign = 'left'; c.textBaseline = 'alphabetic'; c.fillStyle = '#9aa6a1'; c.font = '600 18px ' + FONT_D; c.fillText('ROOM CODE', 30, 156); c.fillStyle = '#e2b51d'; c.font = '700 36px ' + FONT_D; c.fillText(net.code, 150, 161);
+          } else {
           c.fillStyle = '#9aa6a1'; c.font = '600 18px ' + FONT_D; c.textBaseline = 'alphabetic';
           c.fillText('ROOM CODE', 30, 66);
           c.fillStyle = '#e2b51d'; c.font = '700 76px ' + FONT_D; c.fillText(net.code, 30, 132);
           c.fillStyle = '#58b85c'; c.font = '700 22px ' + FONT_D;
           c.fillText('FREE PLAY: EVERYONE CAN SEE EACH OTHER', 30, 160);
+          }
           c.fillStyle = '#9aa6a1'; c.font = '600 18px ' + FONT_D;
           c.fillText('PLAYERS ' + net.players.length + '/' + net.max, 30, 190);
           net.players.slice(0, 8).forEach(function (p, i) {
@@ -15546,7 +15564,7 @@ for (let y = 0; y < 1024; y += 5) for (let x = 0; x < 1024; x += 5) { const o = 
             c.fillText((p.id === net.id ? '> ' : '  ') + p.name + (p.id === net.hostId ? '  [HOST]' : '') + (p.online ? '' : '  (LOST)'), 48, y);
             c.textAlign = 'right'; c.fillStyle = '#9aa6a1'; c.fillText(p.online && p.ping ? p.ping + ' ms' : '', 420, y); c.textAlign = 'left';
           });
-          c.fillStyle = '#9aa6a1'; c.font = '600 18px ' + FONT_D; c.textAlign = 'center'; c.fillText('SHARE THE CODE', 530, 100); c.textAlign = 'left';
+          c.fillStyle = '#9aa6a1'; c.font = '600 18px ' + FONT_D; c.textAlign = 'center'; if (!nw) c.fillText('SHARE THE CODE', 530, 100); c.textAlign = 'left';
           btn(c, 'leave', 440, 140, 180, 56, 'LEAVE ROOM', { size: 26 });
         }
         // message and log
@@ -15599,6 +15617,13 @@ for (let y = 0; y < 1024; y += 5) for (let x = 0; x < 1024; x += 5) { const o = 
       const kbInv = new THREE.Matrix4().copy(kb.matrixWorld).invert();
       drawKeyboard(''); drawScreen();
 
+      // (v343) a sign over the computer that only somebody new sees, until he has a name of his own
+      let sign = null, told = 0;
+      function signStep() {
+        const on = inRoom() && net.newb === true && newAt > 0; if (!on) { if (sign) sign.visible = false; told = 0; return; }
+        if (!sign) { const t = makeTex(512, 192, function (x) { x.clearRect(0, 0, 512, 192); x.fillStyle = 'rgba(8,10,10,0.86)'; x.fillRect(6, 6, 500, 124); x.strokeStyle = '#e2b51d'; x.lineWidth = 8; x.strokeRect(6, 6, 500, 124); x.fillStyle = '#e2b51d'; x.beginPath(); x.moveTo(216, 136); x.lineTo(296, 136); x.lineTo(256, 186); x.closePath(); x.fill(); x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '700 58px ' + FONT_D; x.fillText('PICK YOUR NAME', 256, 48, 460); x.fillStyle = '#e6eae8'; x.font = '700 38px ' + FONT_D; x.fillText('ON THIS COMPUTER', 256, 98, 460); }); sign = new THREE.Sprite(new THREE.SpriteMaterial({ map: t.tex, transparent: true, fog: false, depthWrite: false })); sign.scale.set(1.05, 0.394, 1); scene.add(sign); }
+        const n = performance.now(); sign.visible = true; sign.position.set(K.x, 1.98 + 0.045 * Math.sin(n / 420), K.z); if (told < 2 && n - newAt > (told ? 45000 : 5000)) { told++; try { Hall.say('NEW HERE? PICK YOUR NAME ON THE LOBBY COMPUTER', 7); } catch (e) { /* optional */ } }
+      }
       // finger tip of each paw, in world space
       const tip = new THREE.Vector3(), loc = new THREE.Vector3();
       function pokeAt(inv, W, H, PX, PY, list, test) {
@@ -15620,12 +15645,12 @@ for (let y = 0; y < 1024; y += 5) for (let x = 0; x < 1024; x += 5) { const o = 
       }
       return {
         update: function (presenting) {
-          kb.visible = !inRoom();
+          kb.visible = !inRoom() || net.newb === true; signStep();
           trayBack.visible = kb.visible;
           // redraw when something changed (and a few times a second so the caret blinks)
           const blink = Math.floor(performance.now() / 450) % 2;
           const flashing = ui.flash && performance.now() - ui.flashAt < 260 ? ui.flash : '';
-          if (drawnVer !== ui.ver || drawnFlash !== flashing || (drawnBlink !== blink && !inRoom())) {
+          if (drawnVer !== ui.ver || drawnFlash !== flashing || (drawnBlink !== blink && (!inRoom() || net.newb))) {
             drawnVer = ui.ver; drawnFlash = flashing; drawnBlink = blink;
             drawScreen();
             if (kb.visible) drawKeyboard(flashing.charAt(0) === 'k' ? flashing : '');

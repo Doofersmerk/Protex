@@ -2248,3 +2248,10 @@ Not tried on a real Quest.
 ## v342: the BAGGED sack fits
 
 - The sack lies close round the Shy Guy's head now (about a third narrower), tied right under the chin, with a shorter hem, and it swings less. Only the look changed.
+
+## v343: somebody new picks his name in the lobby
+
+- Whoever has no name yet (the server gives him a Fox name with two digits) gets the keyboard, a name field and SAVE NAME on the lobby's computer while he is in the room, with a sign over it that only he sees and a message when he comes in. Everybody sees the new name at once, and it is kept for the next time.
+- A name that is taken is refused, a moderator's name too. A mistake can be put right for as long as he stays; after that the name is his for good. Players who already have a name of their own cannot change it.
+- **The page and the server must be updated together** (new message `rename` / `renamed`).
+- Tested with two and three players on a computer: 16 checks. Not tried on a real Quest.

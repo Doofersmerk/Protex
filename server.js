@@ -350,10 +350,25 @@ function addPlayer(room, conn, name, dev) {
   conn.player = p;
   return p;
 }
+// (v343) somebody new is a player who has not picked a name yet: he goes by a Fox name with two digits, which the game or this server made up. For as long as he stays he may pick his own (more than once: a slip of the paw can be put right)
+const FOXNAME = /^fox ?\d{2}$/i;
+function rename(p, raw) {
+  const no = function (why) { if (p.conn) p.conn.send({ t: 'renamed', ok: false, why: why }); }, now = Date.now();
+  if (!p.newb) return no('Your name is already picked.');
+  if (p.nameAt && now - p.nameAt < 700) return no('Not so fast.'); p.nameAt = now;
+  const name = cleanName(raw), l = name.toLowerCase(), old = p.name, lo = old.toLowerCase(); if (!name) return no('Pick a name (letters and numbers).');
+  if (!p.dev) return no('Reload the game, then try again.'); if (ADMIN_NAMES.indexOf(l) >= 0 && claimed.get(l) !== p.dev) return no('That name belongs to somebody else. Pick another.');
+  if (l !== lo) { const blk = nameBlock(name, p.dev); if (blk) return no(blk); }          // (his own seat holds the name he has: that is not somebody else)
+  if (l !== lo && claimed.get(lo) === p.dev) { claimed.delete(lo); saveNames(); }          // (the one he had is free again)
+  claimName(name, p.dev); p.name = p.real = name;
+  p.conn.send({ t: 'renamed', ok: true, name: name });
+  if (name !== old) { broadcast(p.room, { t: 'ev', k: 'name', name: name, was: old }, p.id); sendRoom(p.room); }
+}
 function welcome(p) {
+  if (p.newb === undefined) p.newb = !p.disguised && FOXNAME.test(p.name);
   const adm = isAdmin(p);
   if (adm && !ADMIN_DEVS.length) console.log('ADMIN online:', p.real, 'device', p.dev, '(set ADMIN_DEVS to this to pin the admin menu to this device)');
-  p.conn.send({ t: 'joined', id: p.id, token: p.token, name: p.name, code: p.room.code, color: p.color, slot: p.slot, admin: adm || undefined, gift: (adm && giftsFor(p) && giftsFor(p)[0]) || undefined, gifts: (adm && giftsFor(p)) || undefined, sen: (adm && senFor(p)) || undefined, dis: p.disguised || undefined, real: p.disguised ? p.real : undefined, bowl: bowlWanted(p) || undefined, title: titleWanted(p) || undefined, owner: ownerWanted(p) || undefined });
+  p.conn.send({ t: 'joined', id: p.id, token: p.token, name: p.name, newb: p.newb || undefined, code: p.room.code, color: p.color, slot: p.slot, admin: adm || undefined, gift: (adm && giftsFor(p) && giftsFor(p)[0]) || undefined, gifts: (adm && giftsFor(p)) || undefined, sen: (adm && senFor(p)) || undefined, dis: p.disguised || undefined, real: p.disguised ? p.real : undefined, bowl: bowlWanted(p) || undefined, title: titleWanted(p) || undefined, owner: ownerWanted(p) || undefined });
   if (p.frozen) p.conn.send({ t: 'freeze', on: true });
   p.conn.send(roomInfo(p.room));
   // everyone's last known state, so a newcomer sees the others at once
@@ -1215,6 +1230,9 @@ function handle(conn, text) {
       sendRoom(q.room);
       return;
     }
+    case 'rename':
+      if (p && p.room) rename(p, m.name);
+      return;
     case 'leave':
       if (p) removePlayer(p, 'left');
       conn.send({ t: 'left' });
