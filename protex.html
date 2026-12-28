@@ -733,8 +733,8 @@ window.PX_EARLY = (function () {
 
   /* ---- the player's settings (saved in this browser; they stay across updates) ---- */
   const Prefs = (function () {
-    const LIM = { fov: [50, 110, 88], sens: [0, 100, 20], sat: [0, 200, 100], con: [50, 150, 100], mus: [50, 300, 100], sfx: [50, 300, 100], vib: [0, 1, 1], blood: [0, 1, 1], mic: [0, 1, 1] };    // [min, max, default]  (mus: music volume %, sfx: sound-effects volume %)
-    const v = { fov: LIM.fov[2], sens: LIM.sens[2], sat: LIM.sat[2], con: LIM.con[2], mus: LIM.mus[2], sfx: LIM.sfx[2], vib: LIM.vib[2], blood: LIM.blood[2], mic: LIM.mic[2] };
+    const LIM = { fov: [50, 110, 88], sens: [0, 100, 20], sat: [0, 200, 100], con: [50, 150, 100], mus: [50, 300, 100], sfx: [50, 300, 100], vib: [0, 1, 1], blood: [0, 1, 1], mic: [0, 1, 1], joy: [0, 1, 0] };    // [min, max, default]  (mus: music volume %, sfx: sound-effects volume %)
+    const v = { fov: LIM.fov[2], sens: LIM.sens[2], sat: LIM.sat[2], con: LIM.con[2], mus: LIM.mus[2], sfx: LIM.sfx[2], vib: LIM.vib[2], blood: LIM.blood[2], mic: LIM.mic[2], joy: LIM.joy[2] };
     try {
       const o = JSON.parse(localStorage.getItem('protex_settings') || '{}') || {};
       for (const k in LIM) if (typeof o[k] === 'number' && isFinite(o[k])) v[k] = Math.max(LIM[k][0], Math.min(LIM[k][1], Math.round(o[k])));
@@ -30014,6 +30014,19 @@ function makeVote(env) {
   }
 
   const BODY_STEP = 0.11, bodyStep = new THREE.Vector3();                              // metres: well under the thinnest wall and the body's own radius
+  /* ---- (v335) THE JOYSTICK: with JOYSTICK switched on in the settings the left stick walks you where you look, in the Mines and nowhere else (in a round everybody swings). The further you push it the faster, up to about 4.5 m/s on the ground, times whatever makes you faster or slower otherwise (a full bag, coffee,
+     the God pickaxe, the sprint). Swinging, jumping off the ground and climbing go on working. ---- */
+  const Joy = (function () {
+    const o = { on: false, x: 0, z: 0 }, f = { x: 0, z: 0 }, DEAD = 0.18, TOP = 5.3;
+    return { state: o, read: function () {
+      o.on = false; o.x = o.z = 0; if (!Prefs.v.joy || !Mines.active() || Hold.active || Rag.state || ShyWind.active() || SenDark.locks() || Admin.isFrozen()) return o;
+      for (let i = 0; i < hands.length; i++) {
+        const gp = hands[i].side === 'left' && hands[i].src && hands[i].src.gamepad, ax = gp && gp.axes; if (!ax) continue; const x = (ax.length >= 4 ? ax[2] : ax[0]) || 0, y = (ax.length >= 4 ? ax[3] : ax[1]) || 0, m = Math.hypot(x, y); if (m <= DEAD) continue;
+        const s = Math.min(1, (m - DEAD) / (1 - DEAD)) / m * TOP * curSpeed() / CHARACTER.speed; SenFly.vrForward(f); o.on = true; o.x = (f.x * -y - f.z * x) * s; o.z = (f.z * -y + f.x * x) * s;
+      }
+      return o;
+    } };
+  })();
   function stepVR(dt) {
     headLocal(headL);
     if (calib < 30) {
@@ -30117,17 +30130,19 @@ function makeVote(env) {
     if (flyNow) n = 0;                                                                              // flying: the paws do not push off things
     if (SenFly.justEnded()) { vel.x *= 0.4; vel.z *= 0.4; if (vel.y > 0) vel.y = 0; }               // (landing: most of the speed goes, you do not shoot off upward)
     if (Hold.active || Rag.state || ShyWind.active() || Admin.isFrozen() || SenDark.locks()) n = 0;   // restrained, knocked out, screaming its windup or frozen by an admin: no pushing off things
+    const joy = flyNow ? { on: false } : Joy.read(), joyG = joy.on && (vrGrounded || rig.position.y + floorY - Mines.dig.groundAt(rig.position.x + headL.x, rig.position.z + headL.z) < 1.3);          // (near the ground: also when you stand on your paws, which lifts you up to a metre off it)
     if (n > 0) {
       disp.multiplyScalar(curSpeed() / n);   // the fox moves 20% further per push than the base speed (80% while the ability is on)
       if (disp.length() > 0.5 * curSpeed()) disp.setLength(0.5 * curSpeed());
       if (rageT > 0 && isShy()) disp.y *= SHY.base / SHY.spd;                                              // a speed boost is for running: the up-and-down part of each push stays at the strength it has without the boost, so the body does not hop
       else if (abilityT > 0 && !Survivors.isCat()) disp.y *= CHARACTER.speed / CHARACTER.ability.speed;   // (the sprint the same way)
       { const gm = godM() * CoffeeUp.mul(); if (gm > 1) disp.y /= gm; const om = oreM(); if (om < 1) disp.y /= om; }                                                  // (v273: the God pickaxe is for running too: the up-and-down part of a push stays as it was)
+      if (joyG) { disp.x = joy.x * dt; disp.z = joy.z * dt; if (disp.y < 0) disp.y = 0; }          // (walking with the stick: a paw that brushes the ground does not hold you back, but a push down still makes you jump. Off the ground the paws have you: climbing)
       rig.position.add(disp);
       velEst.copy(disp).multiplyScalar(1 / dt);
       const maxSp = 9 * curSpeed();
       if (velEst.length() > maxSp) velEst.setLength(maxSp);
-      vel.lerp(velEst, 0.6);
+      vel.lerp(velEst, 0.6); if (!joyG) Joy.was = false;
     } else if (Hold.active) {
       vel.set(0, 0, 0);   // restrained: held at the holder's paw (see Grab)
     } else if (flyNow) {
@@ -30141,6 +30156,8 @@ function makeVote(env) {
         const fr = Math.exp(-3 * 1.05 * (abilityT > 0 && !Survivors.isCat() ? 1.15 : 1) * dt);   // ground friction: 5% stickier than before, and 15% more on top while the speed ability is on (was 7 originally, which felt too sticky)
         vel.x *= fr; vel.z *= fr;
       }
+      if (joy.on) { const k = 1 - Math.exp(-(vrGrounded ? 14 : 2.5) * dt); vel.x += (joy.x - vel.x) * k; vel.z += (joy.z - vel.z) * k; } else if (Joy.was && vrGrounded) { const k = Math.exp(-10 * dt); vel.x *= k; vel.z *= k; }          // (let go of the stick: you stop, you do not slide on)
+      if (joy.on) Joy.was = true; else if (Joy.was && vel.x * vel.x + vel.z * vel.z < 0.04) Joy.was = false;
       rig.position.addScaledVector(vel, dt);
     }
 
@@ -30941,7 +30958,7 @@ function makeVote(env) {
     const TX0 = 50, TX1 = 510;
     const ROWS = [{ k: 'sat', name: 'SATURATION', ly: 125, ty: 170 }, { k: 'con', name: 'CONTRAST', ly: 235, ty: 280 }, { k: 'mus', name: 'MUSIC', ly: 365, ty: 410 }, { k: 'sfx', name: 'SFX', ly: 475, ty: 520 }];
     const SEC = { y: 330, name: 'SOUNDS' };                       // a thin divider with a label above the two volume sliders
-    const MIC = { x0: 40, x1: 520, y0: 606, y1: 666 }, MPILL = { x0: 350, x1: 510, y0: 614, y1: 658 };      // the MIC row (all of it is the button) and the ON / OFF pill in it
+    const MIC = { x0: 40, x1: 520, y0: 588, y1: 640 }, MPILL = { x0: 350, x1: 510, y0: 593, y1: 635 }, JOY = { x0: 40, x1: 520, y0: 650, y1: 702 };      // the MIC row (all of it is the button) and the ON / OFF pill in it
     const CLOSE = { x0: 300, x1: 520, y0: 718, y1: 778 }, PERMB = { x0: 40, x1: 260, y0: 718, y1: 778 };            // (on the permissions page the left button is BACK)
     const PMIC = { x0: 40, x1: 520, y0: 120, y1: 262 }, PSTO = { x0: 40, x1: 520, y0: 282, y1: 424 };
     let page = 0;                                                  // 0: the settings, 1: the permissions page
@@ -31017,12 +31034,13 @@ function makeVote(env) {
         g.lineWidth = 4; g.strokeStyle = '#e2b51d'; g.stroke();
       }
       g.fillStyle = 'rgba(226,181,29,0.55)'; g.fillRect(40, MIC.y0 - 34, CW - 80, 2);
-      { const mon = !!Prefs.v.mic;
-        if (hover === 'mic') { rr(MIC.x0 - 6, MIC.y0, MIC.x1 - MIC.x0 + 12, MIC.y1 - MIC.y0, 12); g.fillStyle = 'rgba(226,181,29,0.14)'; g.fill(); }
-        g.fillStyle = '#e6eae8'; g.font = '34px ' + FONT; g.textAlign = 'left'; g.fillText('MIC', 40, MIC.y0 + 41);
-        rr(MPILL.x0, MPILL.y0, MPILL.x1 - MPILL.x0, MPILL.y1 - MPILL.y0, 22);
-        if (mon) { g.fillStyle = '#e2b51d'; g.fill(); } else { g.lineWidth = 3; g.strokeStyle = '#7d8684'; g.stroke(); }
-        g.fillStyle = mon ? '#0b0d0e' : '#7d8684'; g.font = 'bold 30px ' + FONT; g.textAlign = 'center'; g.fillText(mon ? 'ON' : 'OFF', (MPILL.x0 + MPILL.x1) / 2, MPILL.y0 + 33); }
+      [[MIC, 'mic', 'MIC', ''], [JOY, 'joy', 'JOYSTICK', 'MINES ONLY']].forEach(function (r) {          // the two switches: all of the line is the button
+        const b = r[0], on = !!Prefs.v[r[1]], py = b.y0 + 5;
+        if (hover === r[1]) { rr(b.x0 - 6, b.y0, b.x1 - b.x0 + 12, b.y1 - b.y0, 12); g.fillStyle = 'rgba(226,181,29,0.14)'; g.fill(); }
+        g.fillStyle = '#e6eae8'; g.font = '34px ' + FONT; g.textAlign = 'left'; g.fillText(r[2], 40, b.y0 + 38); if (r[3]) { const w = g.measureText(r[2]).width; g.fillStyle = '#7d8684'; g.font = '19px ' + FONT; g.fillText(r[3], 40 + w + 10, b.y0 + 36); }
+        rr(MPILL.x0, py, MPILL.x1 - MPILL.x0, 42, 21); if (on) { g.fillStyle = '#e2b51d'; g.fill(); } else { g.lineWidth = 3; g.strokeStyle = '#7d8684'; g.stroke(); }
+        g.fillStyle = on ? '#0b0d0e' : '#7d8684'; g.font = 'bold 30px ' + FONT; g.textAlign = 'center'; g.fillText(on ? 'ON' : 'OFF', (MPILL.x0 + MPILL.x1) / 2, py + 32);
+      });
       const c = hover === 'close';
       rr(CLOSE.x0, CLOSE.y0, CLOSE.x1 - CLOSE.x0, CLOSE.y1 - CLOSE.y0, 12);
       g.fillStyle = c ? '#e2b51d' : 'rgba(0,0,0,0)'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#e2b51d'; g.stroke();
@@ -31051,6 +31069,7 @@ function makeVote(env) {
       if (x > mx(PERMB.x0) && x < mx(PERMB.x1) && y < my(PERMB.y0) && y > my(PERMB.y1)) return 'perms';
       for (let i = 0; i < ROWS.length; i++) if (Math.abs(y - my(ROWS[i].ty)) < 0.06 * SC && x > mx(TX0) - 0.05 * SC && x < mx(TX1) + 0.05 * SC) return ROWS[i].k;
       if (x > mx(MIC.x0) && x < mx(MIC.x1) && y < my(MIC.y0) && y > my(MIC.y1)) return 'mic';
+      if (x > mx(JOY.x0) && x < mx(JOY.x1) && y < my(JOY.y0) && y > my(JOY.y1)) return 'joy';
       if (x > mx(CLOSE.x0) && x < mx(CLOSE.x1) && y < my(CLOSE.y0) && y > my(CLOSE.y1)) return 'close';
       return '';
     }
@@ -31088,7 +31107,7 @@ function makeVote(env) {
         const x = lv.x, y = lv.y, z = lv.z;
         if (eng[i]) {
           if (z > Z_OUT || z < -Z_LOST) eng[i] = null;
-          else { hv = eng[i]; if (['close', 'mic', 'perms', 'back', 'pmic', 'psto'].indexOf(eng[i]) < 0) drag(eng[i], x); }
+          else { hv = eng[i]; if (['close', 'mic', 'joy', 'perms', 'back', 'pmic', 'psto'].indexOf(eng[i]) < 0) drag(eng[i], x); }
         } else {
           const target = hit(x, y);
           if (target && z < Z_HOVER && z > -Z_BEHIND) { if (!hv) hv = target; }
@@ -31098,13 +31117,14 @@ function makeVote(env) {
             if (target === 'perms') { page = 1; sig = ''; try { Perm.refresh(); } catch (e) { /* ignore */ } eng[i] = target; hv = target; continue; }
             if (target === 'back') { page = 0; sig = ''; eng[i] = target; hv = target; continue; }
             if (target === 'pmic' || target === 'psto') { try { Perm.ask(target === 'pmic' ? 'mic' : 'sto'); } catch (e) { /* ignore */ } eng[i] = target; hv = target; continue; }
+            if (target === 'joy') { Prefs.v.joy = Prefs.v.joy ? 0 : 1; Prefs.save(); eng[i] = target; hv = target; continue; }
             if (target === 'mic') { Settings.setMic(!Prefs.v.mic); eng[i] = target; hv = target; continue; }      // one flip per poke: the finger has to come back out before it flips again
             eng[i] = target; hv = target; drag(target, x);
           }
         }
       }
       hover = hv;
-      const sg = Prefs.v.sat + '|' + Prefs.v.con + '|' + Prefs.v.mus + '|' + Prefs.v.sfx + '|' + Prefs.v.mic + '|' + hover + '|' + page + (page ? Perm.sig() : '');
+      const sg = Prefs.v.sat + '|' + Prefs.v.con + '|' + Prefs.v.mus + '|' + Prefs.v.sfx + '|' + Prefs.v.mic + '|' + Prefs.v.joy + '|' + hover + '|' + page + (page ? Perm.sig() : '');
       if (sg !== sig) { sig = sg; draw(); }
     }
     return { update: update, draw: draw, page: function (n) { if (n !== undefined) { page = n ? 1 : 0; sig = ''; draw(); } return page; }, at: function (px, py) { return hit(mx(px), my(py)); }, isOpen: function () { return open; }, setOpen: setOpen, mesh: mesh, pos: pos, frame: function () { return { pos: pos.clone(), quat: quat.clone() }; }, wristHand: function () { return wrist; }, size: { W: W, H: H, CW: CW, CH: CH }, canvas: cv };

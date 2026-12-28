@@ -2186,3 +2186,7 @@ The spike now opens the belly (`Guts`, in `Gore`): a torn hole in front and one 
 - 50% faster: he runs at 7.35 m/s (it was 4.9) and walks at 1.9.
 - The thrust hits within 0.8 m to the side of the spear (it was 0.42) and 1.15 m up or down (0.75), and he starts it from 3.2 m.
 - **He throws the spear** (mode 4): from 5.5 to 16 m, every 5 to 8 s. Half a second drawn back, then it flies straight at 17 m/s on a long chain, sticks in what it meets, and is hauled back in. It kills within 0.62 m. He leads a runner a little; stepping aside dodges it. It does not go into the ice shop. The aim travels with op `fm`, and every screen works the flight out from that.
+
+## v335: a joystick for the Mines
+
+`JOYSTICK` in the settings on the wrist (off until switched on, kept in the browser as `joy`). With it on, the left stick walks you where you look, in the Mines and nowhere else (`Joy` before `stepVR`): about 4.5 m/s at full tilt, times whatever makes you faster or slower otherwise. Paws on the ground do not hold you back; a push down still jumps; more than 1.3 m off the ground with a paw on something, the paws have you (climbing). The right stick turns, as before.
