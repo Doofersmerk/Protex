@@ -30015,11 +30015,11 @@ function makeVote(env) {
 
   const BODY_STEP = 0.11, bodyStep = new THREE.Vector3();                              // metres: well under the thinnest wall and the body's own radius
   /* ---- (v335) THE JOYSTICK: with JOYSTICK switched on in the settings the left stick walks you where you look, in the Mines and nowhere else (in a round everybody swings). The further you push it the faster, up to about 4.5 m/s on the ground, times whatever makes you faster or slower otherwise (a full bag, coffee,
-     the God pickaxe, the sprint). Swinging, jumping off the ground and climbing go on working. ---- */
+     the God pickaxe, the sprint). While it is on the stick is all that moves you there: the paws do not push you (v336). ---- */
   const Joy = (function () {
-    const o = { on: false, x: 0, z: 0 }, f = { x: 0, z: 0 }, DEAD = 0.18, TOP = 5.3;
-    return { state: o, read: function () {
-      o.on = false; o.x = o.z = 0; if (!Prefs.v.joy || !Mines.active() || Hold.active || Rag.state || ShyWind.active() || SenDark.locks() || Admin.isFrozen()) return o;
+    const o = { on: false, x: 0, z: 0, mode: false }, f = { x: 0, z: 0 }, DEAD = 0.18, TOP = 5.3;
+    return { state: o, owns: function () { return !!Prefs.v.joy && Mines.active(); }, read: function () {
+      o.on = false; o.x = o.z = 0; o.mode = !!Prefs.v.joy && Mines.active(); if (!o.mode || Hold.active || Rag.state || ShyWind.active() || SenDark.locks() || Admin.isFrozen()) return o;
       for (let i = 0; i < hands.length; i++) {
         const gp = hands[i].side === 'left' && hands[i].src && hands[i].src.gamepad, ax = gp && gp.axes; if (!ax) continue; const x = (ax.length >= 4 ? ax[2] : ax[0]) || 0, y = (ax.length >= 4 ? ax[3] : ax[1]) || 0, m = Math.hypot(x, y); if (m <= DEAD) continue;
         const s = Math.min(1, (m - DEAD) / (1 - DEAD)) / m * TOP * curSpeed() / CHARACTER.speed; SenFly.vrForward(f); o.on = true; o.x = (f.x * -y - f.z * x) * s; o.z = (f.z * -y + f.x * x) * s;
@@ -30130,19 +30130,18 @@ function makeVote(env) {
     if (flyNow) n = 0;                                                                              // flying: the paws do not push off things
     if (SenFly.justEnded()) { vel.x *= 0.4; vel.z *= 0.4; if (vel.y > 0) vel.y = 0; }               // (landing: most of the speed goes, you do not shoot off upward)
     if (Hold.active || Rag.state || ShyWind.active() || Admin.isFrozen() || SenDark.locks()) n = 0;   // restrained, knocked out, screaming its windup or frozen by an admin: no pushing off things
-    const joy = flyNow ? { on: false } : Joy.read(), joyG = joy.on && (vrGrounded || rig.position.y + floorY - Mines.dig.groundAt(rig.position.x + headL.x, rig.position.z + headL.z) < 1.3);          // (near the ground: also when you stand on your paws, which lifts you up to a metre off it)
+    const joy = flyNow ? { on: false } : Joy.read(); if (joy.mode) n = 0;          // (v336: with the joystick the paws do not push)
     if (n > 0) {
       disp.multiplyScalar(curSpeed() / n);   // the fox moves 20% further per push than the base speed (80% while the ability is on)
       if (disp.length() > 0.5 * curSpeed()) disp.setLength(0.5 * curSpeed());
       if (rageT > 0 && isShy()) disp.y *= SHY.base / SHY.spd;                                              // a speed boost is for running: the up-and-down part of each push stays at the strength it has without the boost, so the body does not hop
       else if (abilityT > 0 && !Survivors.isCat()) disp.y *= CHARACTER.speed / CHARACTER.ability.speed;   // (the sprint the same way)
       { const gm = godM() * CoffeeUp.mul(); if (gm > 1) disp.y /= gm; const om = oreM(); if (om < 1) disp.y /= om; }                                                  // (v273: the God pickaxe is for running too: the up-and-down part of a push stays as it was)
-      if (joyG) { disp.x = joy.x * dt; disp.z = joy.z * dt; if (disp.y < 0) disp.y = 0; }          // (walking with the stick: a paw that brushes the ground does not hold you back, but a push down still makes you jump. Off the ground the paws have you: climbing)
       rig.position.add(disp);
       velEst.copy(disp).multiplyScalar(1 / dt);
       const maxSp = 9 * curSpeed();
       if (velEst.length() > maxSp) velEst.setLength(maxSp);
-      vel.lerp(velEst, 0.6); if (!joyG) Joy.was = false;
+      vel.lerp(velEst, 0.6);
     } else if (Hold.active) {
       vel.set(0, 0, 0);   // restrained: held at the holder's paw (see Grab)
     } else if (flyNow) {
@@ -30209,7 +30208,7 @@ function makeVote(env) {
     bp.push([bx.x, bx.y, bx.z, 0.09], [bx.x, bx.y - torsoHcur * 0.4, bx.z, 0.07]);   // short torso hitbox
     for (let i = 0; i < hands.length; i++) {
       const h = hands[i];
-      if (!h.pts || !h.arm.visible) continue;
+      if (!h.pts || !h.arm.visible || joy.mode) continue;          // (v336: with the joystick the paws can hang into the floor; an arm in the floor must not push the body along)
       const s = h.pts[0], e = h.pts[1], w = h.pts[2];
       bp.push([s.x, s.y, s.z, 0.06]);                                              // shoulder
       bp.push([(s.x + e.x) / 2, (s.y + e.y) / 2, (s.z + e.z) / 2, 0.05]);          // upper arm
@@ -31086,7 +31085,8 @@ function makeVote(env) {
       let b = false, bh = null;
       for (let i = 0; i < hands.length; i++) {
         const gp = hands[i].src && hands[i].src.gamepad;                      // (a click of either thumbstick)
-        if (gp && gp.buttons && gp.buttons[3] && gp.buttons[3].pressed) { b = true; if (!bh) bh = hands[i]; }
+        if (gp && gp.buttons && gp.buttons[3] && gp.buttons[3].pressed && !(hands[i].side === 'left' && Joy.owns())) { b = true;          // (the left stick is for walking then: only the right one opens this)
+          if (!bh) bh = hands[i]; }
       }
       if (b && !wasB) setOpen(!open, bh);
       wasB = b;

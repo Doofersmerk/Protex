@@ -2190,3 +2190,7 @@ The spike now opens the belly (`Guts`, in `Gore`): a torn hole in front and one 
 ## v335: a joystick for the Mines
 
 `JOYSTICK` in the settings on the wrist (off until switched on, kept in the browser as `joy`). With it on, the left stick walks you where you look, in the Mines and nowhere else (`Joy` before `stepVR`): about 4.5 m/s at full tilt, times whatever makes you faster or slower otherwise. Paws on the ground do not hold you back; a push down still jumps; more than 1.3 m off the ground with a paw on something, the paws have you (climbing). The right stick turns, as before.
+
+## v336: the joystick is all of the movement
+
+With `JOYSTICK` on, in the Mines, the left stick alone moves you: forward, back, sideways, and anything between, against where you look. The paws do not push you there any more (so no jumping or climbing by arm), and an arm hanging into the floor does not shove you. A click of the left stick does not open the settings then; the right one does.
