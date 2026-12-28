@@ -542,6 +542,7 @@ function caveOps(p, ops) {
         const it = c.items.get(a[1]); if (!it) { if (typeof a[1] === 'string' && p.conn) p.conn.send({ t: 'cv', f: 0, a: [['rm', a[1]]] }); break; }
         const hand = a[2] === 1 ? 1 : (a[2] === 0 ? 0 : -1), w = a[3] === 1 ? 1 : 0, exp = Number.isInteger(a[4]) ? a[4] : 0;        // exp: who the grabber saw holding it (0: nobody)
         if (hand < 0 && !w) break;
+        if (it.org !== p.id && it.lo && it.lo.has(p.id) && !it.hold) it.org = p.id;                    // (v332: out of a Mother Lode's pile: the first one who takes it has it, and it is his from then on)
         if (it.org !== p.id) {                                      // (v260) nobody takes what is another player's: it stays where it is (in his paw, on his back, on the floor), and the grabber is told how things stand
           if (p.conn) p.conn.send({ t: 'cv', f: 0, a: [['rj', it.id, it.hold, it.hand, it.w, it.kp, it.o, r3(it.x), r3(it.y), r3(it.z), it.q[0], it.q[1], it.q[2], it.q[3]]] });
           break;
@@ -552,7 +553,7 @@ function caveOps(p, ops) {
         }
         it.hold = p.id; it.hand = hand; it.w = w; it.sim = p.id; it.r = 0;
         if (it.k === 'b') it.kp = p.id;                           // the ores in a bag go with it
-        all.push(['ow', it.id, p.id, hand, w, it.kp, it.o]);
+        if (it.lo) { it.lo = null; all.push(['ow', it.id, p.id, hand, w, it.kp, it.o, p.id]); } else all.push(['ow', it.id, p.id, hand, w, it.kp, it.o]);
         break;
       }
       case 'dr': {                                                // let go: from here it is simulated by the one who let go
@@ -610,17 +611,23 @@ function caveOps(p, ops) {
         a[1].slice(0, 50).forEach(function (r) {
           if (!Array.isArray(r) || r.length < 12 || typeof r[0] !== 'string' || !SID_RE.test(r[0]) || r[0].split('.')[0] !== String(p.id) || c.rocks.has(r[0]) || c.rocks.size >= CAVE_ROCKS) return;
           for (let i = 1; i < 10; i++) if (!cnum(r[i], WORLD)) return;
-          if (!Number.isInteger(r[9]) || r[9] < 0 || r[9] > 7 || !cnum(r[10], 1000) || !cnum(r[11], 1000) || r[11] < 1) return;
+          if (!Number.isInteger(r[9]) || r[9] < 0 || r[9] > 7 || !cnum(r[10], 8000) || !cnum(r[11], 8000) || r[11] < 1) return;
           const w = r.slice(0, 12).map(function (v, i) { return i === 0 ? v : r3(v); });
           c.rocks.set(w[0], { id: w[0], hp: w[10], w: w }); add.push(w);
         });
         if (add.length) out.push(['rp', add]);
         break;
       }
+      case 'lo': {                                                // (v332) the ores that spilled out of a Mother Lode, told by the one who broke it: everybody who hit it may take them
+        const L = c.lode; if (!L || L.p !== p.id || Date.now() - L.t > 15000 || !Array.isArray(a[1])) break;
+        c.lode = null; const ids = a[1].slice(0, 14).filter(function (id) { const it = typeof id === 'string' ? c.items.get(id) : null; if (!it || it.k !== 'o' || it.org !== p.id || it.hold) return false; it.lo = L.who; return true; });
+        if (ids.length) all.push(['lo', ids, Array.from(L.who)]);
+        break;
+      }
       case 'rh': {                                                // a hit on a rock: the server keeps the hit points, so a rock two players hit together breaks once
         const r = c.rocks.get(a[1]); if (!r || !cnum(a[2], 250) || a[2] <= 0) break;
-        r.hp -= a[2];
-        if (r.hp <= 0) { c.rocks.delete(r.id); all.push(['rb', r.id, p.id]); } else { r.w[10] = r.hp; all.push(['rh', r.id, r3(r.hp), p.id]); }
+        r.hp -= a[2]; if (r.w[4] > 1) (r.by = r.by || new Set()).add(p.id);                    // (v332: a Mother Lode, over 1 in size: who worked on it)
+        if (r.hp <= 0) { if (r.by) c.lode = { p: p.id, who: r.by, t: Date.now() }; c.rocks.delete(r.id); all.push(['rb', r.id, p.id]); } else { r.w[10] = r.hp; all.push(['rh', r.id, r3(r.hp), p.id]); }
         break;
       }
     }

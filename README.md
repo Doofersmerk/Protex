@@ -2170,3 +2170,8 @@ The spike now opens the belly (`Guts`, in `Gore`): a torn hole in front and one 
 ## v331: the Misplaced is 10% slower
 
 0.792 of a monster's normal speed (it was 0.88), for a player and for the AI. Its short pounce still multiplies that by 1.25.
+
+## v332: the Mother Lode, and your heart
+
+- **The Mother Lode** (`ML` in `Dig`): about every eight minutes one white glowing stone, twice the size of the others, grows in the caves, with 8000 hit points that everybody works on together (even the smallest pickaxe takes 5). When it breaks, 14 ores spill out, all above the diamond. Everybody who hit it may take any of them; the server keeps who did (`c.lode`, op `lo`), and the first to grab one owns it.
+- **Your heart** (`Dread`): in a round, with a monster you could see within 15 m, you hear your heart and feel it in both controllers, faster the nearer it is. A Misplaced that is a thing, or a Wendigo in somebody's body, gives nothing away.

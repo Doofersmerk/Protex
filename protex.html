@@ -14531,6 +14531,8 @@ for (let y = 0; y < 1024; y += 5) for (let x = 0; x < 1024; x += 5) { const o = 
         // the avatar of this player and its newest flags (for the monster's tearing)
         anyDark: function () { let r = false; const now = performance.now() / 1000; map.forEach(function (e) { if (r || !e.buf.length) return; const l = e.buf[e.buf.length - 1]; if (now - l.t < 6 && (((l.s[29] | 0) & 1744830464) === 134217728)) r = true; }); return r; },   // (v250) is some player (Sen) turning into or being Darkness? (bit 27; one whose poses stopped coming 6 s ago, a dropped connection, does not count)
         ground: function (x, y, z) { return groundUnder(x, y, z); },                       // (v253) the top of the highest thing under a point
+        // (v332) how far the nearest monster that can be SEEN is (one that is hidden as a thing, or that wears somebody's body, gives nothing away)
+        dread: function (x, y, z) { let d = 1e9; map.forEach(function (e) { const a = e.av; if (!a || !a.mon || a.dis || !a.g.visible || !e.buf.length) return; const p = a.head.position; if (Math.abs(p.y - y) > 3.2) return; const q = Math.hypot(p.x - x, p.z - z); if (q < d) d = q; }); return d; },
         info: function (id) { const e = map.get(id); if (!e || !e.buf.length) return null; return { av: e.av, fl: e.buf[e.buf.length - 1].s[29] | 0 }; },
         avatarOf: function (id) { const e = map.get(id); return e ? e.av : null; },                                   // (the avatar drawn for a player: for the tests)
         lastPose: function (id) { const e = map.get(id); return e && e.buf.length ? e.buf[e.buf.length - 1].s : null; },
@@ -19054,7 +19056,7 @@ for (let y = 0; y < 1024; y += 5) for (let x = 0; x < 1024; x += 5) { const o = 
          chest the next time ---- */
       let carrySig = '', carryT = 0;
       function carryList() {
-        const L = [], mine = function (it) { return !it.rack && !it.bt && !it.gh && !theirs(it); };
+        const L = [], mine = function (it) { return !it.rack && !it.bt && !it.gh && !it.lo && !theirs(it); };
         picks.forEach(function (k) { if (mine(k) && k.tier !== 4) L.push({ k: 'p', t: k.tier }); }); mapsW.forEach(function (k) { if (!mine(k) || k.worn || k.sub === 'band') return; L.push(k.sub === 'pot' ? { k: 'x', p: k.pk | 0 } : { k: 'm' }); });
         bagsW.forEach(function (b) { if (mine(b) && !b.worn && !b.fo) L.push({ k: 'b', t: b.tier }); }); ores.forEach(function (o) { if (mine(o) && !o.hov && !(o.sh >= 0)) L.push({ k: 'o', t: o.t, d: o.mut | 0 }); }); return L;
       }
@@ -20632,7 +20634,54 @@ for (let y = 0; y < 1024; y += 5) for (let x = 0; x < 1024; x += 5) { const o = 
       });
       const icePool = [];
       const rocks = ROCKCOL, rockPool = [], pend = [], pendI = [];                                                 // pend: when the next ones come back (seconds on the clock)
-      const iceN = function () { let n = 0; for (let i = 0; i < rocks.length; i++) if (rocks[i].ice) n++; return n; }, normN = function () { return rocks.length - iceN(); };
+      const iceN = function () { let n = 0; for (let i = 0; i < rocks.length; i++) if (rocks[i].ice) n++; return n; }, normN = function () { return rocks.length - iceN() - (ML.r ? 1 : 0); };
+      /* ---- (v332) THE MOTHER LODE: every eight minutes or so one big white glowing stone, twice the size of the others, grows somewhere in the caves, with a pillar of light over it. It is an ordinary shared rock for the server (only its size, over 1, says what it is), with 8000 hit
+         points that everybody works on together; even the smallest pickaxe takes 5. When it breaks, fourteen ores spill out, every one of them worth more than a diamond, and anybody who hit the stone may take any of them (the server knows who did: see 'lo'). The one who has been in the
+         caves longest makes it; it stays until it is broken. ---- */
+      const ML = { at: 180, T: 480, HP: 8000, SC: 1.04, g: null, r: null, beam: null, glow: null, sp: 0 }, isMl = function (r) { return r.sc > 1; };
+      function mlGeo() {                                                              // the shape of the ordinary stones, with finer facets, white: bright on top, a cool blue white in the folds
+        if (ML.g) return ML.g; const rs = mkRand(88031), ro = new THREE.IcosahedronGeometry(1, 2), p = ro.attributes.position;
+        for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), s = 0.82 + 0.34 * hs(Math.round(x * 30) * 0.61 + Math.round(y * 30) * 1.27 + Math.round(z * 30) * 2.03); p.setXYZ(i, x * s, y * s * 0.86, z * s); }
+        const g = icShade(ro, [0.93, 0.96, 1.0], 0.07, rs), c = g.attributes.color; for (let i = 0; i < c.count; i++) { const k = c.getX(i) / 0.93; c.setXYZ(i, Math.min(1, 0.4 + 0.6 * k), Math.min(1, 0.46 + 0.55 * k), Math.min(1, 0.56 + 0.46 * k)); } return ML.g = g;
+      }
+      function mlDress(r) {
+        r.ml = true; r.mine = 0; r.told = 20; ML.r = r; r.m = new THREE.Mesh(mlGeo(), matH); r.m.scale.set(r.sx, r.sy, r.sz); r.m.position.set(r.x, r.y, r.z); r.m.rotation.set(0, r.ry, 0); root.add(r.m);
+        if (!ML.beam) {
+          ML.beam = glowSprite('lodebeam', 0xdfeaff, 0.34, 1, 'lode'); root.add(ML.beam); ML.glow = glowSprite('lode', 0xeaf2ff, 0.62, 4.2, 'lode'); root.add(ML.glow);
+          const pm = new THREE.MeshBasicMaterial({ map: glowTex(), color: 0xd4e2ff, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }); pm.onBeforeCompile = function () { /* light: not darkened */ }; const pg = new THREE.PlaneGeometry(7.5, 7.5, 12, 12); pg.rotateX(-Math.PI / 2); ML.pool = new THREE.Mesh(pg, pm); root.add(ML.pool);
+        }
+        const gy = groundAt(r.x, r.z), H = Math.max(4, ceilAt(r.x, r.z) - gy); ML.beam.position.set(r.x, gy + H * 0.62, r.z); ML.beam.scale.set(2.1, H * 2.1, 1); ML.glow.position.set(r.x, r.y + 0.5, r.z); ML.pool.position.set(r.x, 0, r.z); { const q = ML.pool.geometry.attributes.position; for (let i = 0; i < q.count; i++) q.setY(i, groundAt(r.x + q.getX(i), r.z + q.getZ(i)) + 0.05); q.needsUpdate = true; ML.pool.geometry.computeBoundingSphere(); } ML.beam.visible = ML.glow.visible = ML.pool.visible = true;
+        const d = Math.round(Math.hypot(r.x - rig.position.x, r.z - rig.position.z)); try { Hall.say('A MOTHER LODE GREW IN THE CAVES, ' + d + ' M AWAY. FOLLOW THE WHITE LIGHT', 7); } catch (e) { /* optional */ } sound(0.8); setTimeout(function () { sound(0.5); }, 260);
+      }
+      function mlGone() { ML.r = null; if (ML.beam) ML.beam.visible = ML.glow.visible = ML.pool.visible = false; }
+      function mlSpot() {
+        let best = null, bs = -1e9;
+        for (let k = 0, n = 0; k < 900 && n < 30; k++) {
+          const x = MX + 10 + R() * (WWG - 20), z = MZ + 10 + R() * (WWG - 20); if (sdfAt(x, z) < 3 || Math.min(dRectH(x, z), dRectT(x, z)) < 9 || (BENCH.ok && Math.hypot(x - BENCH.x, z - BENCH.z) < 7) || inIce(x, z)) continue;
+          const g = groundAt(x, z); if (ceilAt(x, z) - g < 3.6 || Math.abs(groundAt(x + 1, z) - groundAt(x - 1, z)) > 0.5 || Math.abs(groundAt(x, z + 1) - groundAt(x, z - 1)) > 0.5) continue;
+          if (AVOID.some(function (q) { return Math.hypot(q.x - x, q.z - z) < q.r + 1.2; }) || rocks.some(function (q) { return Math.hypot(q.x - x, q.z - z) < 3.4; })) continue;
+          n++; const d = Math.hypot(x - rig.position.x, z - rig.position.z), s = -Math.abs(d - 42) + R() * 14; if (d > 12 && s > bs) { bs = s; best = { x: x, z: z, g: g }; }
+        }
+        return best;
+      }
+      function mlMake() { const s = mlSpot(); if (!s) { ML.at = clock + 15; return null; } const c = ML.SC, r = newRock(0, 0, ['', s.x, s.g + c * 0.62, s.z, c, c * 1.04, c * 1.12, c, R() * 6.28, 0, ML.HP, ML.HP]); shRockPut(r); return r; }
+      const mlMe = function () { if (!Sh.live) return true; if (!Sh.ready) return false; let lo = 1e9; Sh.who.forEach(function (i) { if (i < lo) lo = i; }); return lo === shMe(); };
+      function mlHit(r) { const k = Math.ceil(Math.max(0, r.hp) / r.max * 20); if (k < r.told) { r.told = k; popup(r.x, r.y + 1.5, r.z, k > 0 ? Math.ceil(r.hp) + ' / ' + r.max : 'IT BREAKS!', '#ffffff', true); } }          // (its health, each time another twentieth is gone)
+      const LODE = [9, 10, 36, 11, 12, 13, 14, 15];                                    // everything above the diamond that is money: amethyst, ruby, pyrite, emerald, exotic, fossil, radioactive, godly, as often against each other as in any rock
+      function mlLoot() { const out = []; let w = 0; LODE.forEach(function (t) { w += 1 / ORES[t].o; }); for (let n = 0; n < 14; n++) { let x = R() * w, g = LODE[0]; for (let i = 0; i < LODE.length; i++) { x -= 1 / ORES[LODE[i]].o; if (x <= 0) { g = LODE[i]; break; } } out.push(g); } return out; }
+      function mlBreak(r, mineToo) {                                                   // mineToo: it was my hit that broke it: the ores come out on my screen, and the others are told
+        ML.at = clock + ML.T; emit(r.x, r.y + 0.4, r.z, 40, 5); voidFx(r.x, r.y + 0.3, r.z, true); const d = Math.hypot(r.x - rig.position.x, r.z - rig.position.z), v = Math.max(0, 1 - d / 40); if (v > 0.03) { sound(v); setTimeout(function () { sound(v); }, 160); setTimeout(function () { sound(v * 0.7); }, 380); }
+        if (mineToo) {
+          const ids = []; mlLoot().forEach(function (t, i) { const a = i * 0.4488 + R() * 0.3, s = 1.0 + R() * 1.5, no = spawnOre(t, r.x + Math.cos(a) * 0.4, r.y + 0.7, r.z + Math.sin(a) * 0.4, Math.cos(a) * s, 3 + R() * 1.8, Math.sin(a) * s); if (Sh.live && no.n) { no.lo = true; ids.push(no.n); } if (ORES[t].god) popup(r.x, r.y + 1.4, r.z, 'GODLY ORE!!!', '#ffd34a', true); });
+          if (ids.length) shQ(['lo', ids]);
+        }
+        if (mineToo || r.mine > 0) { banner(r.x, r.y + 2.3, r.z, 'MOTHER LODE!', '14 ORES SPILL OUT', 'EVERYBODY WHO MINED IT CAN TAKE THEM', 5, true); hands.forEach(function (h) { Elevator.buzz(h); }); }
+      }
+      function mlUpdate(dt) {
+        const r = ML.r; if (!r) { if (clock > ML.at && mlMe()) mlMake(); return; }
+        ML.beam.material.opacity = 0.32 + 0.08 * Math.sin(clock * 2.1); ML.pool.material.opacity = 0.42 + 0.1 * Math.sin(clock * 2.1); const s = 4.0 + 0.45 * Math.sin(clock * 2.1); ML.glow.scale.set(s, s, 1);
+        ML.sp -= dt; if (ML.sp <= 0) { ML.sp = 0.6 + R() * 0.6; if (Math.hypot(r.x - rig.position.x, r.z - rig.position.z) < 26) emit(r.x + (R() - 0.5) * 1.6, r.y + 0.9, r.z + (R() - 0.5) * 1.6, 1, 1.6); }
+      }
       function newRock(x, z, w) {                                                                // w: a rock somebody else made, [id, x, y, z, scale, sx, sy, sz, turn, shape, hp, max]
         const ice = w ? inIce(w[1], w[3]) : inIce(x, z); let m = (ice ? icePool : rockPool).pop();          // (v277: a rock in the ice cave is an ice stone)
         if (!m) { m = ice ? new THREE.Mesh(iceGeos[(R() * 4) | 0], matH) : new THREE.Mesh(rockGeos[(R() * 4) | 0], rockMat); }
@@ -20642,9 +20691,10 @@ for (let y = 0; y < 1024; y += 5) for (let x = 0; x < 1024; x += 5) { const o = 
         m.geometry = (ice ? iceGeos : rockGeos)[gi];
         m.scale.set(sx, sy, sz); m.position.set(x, gy + sc * 0.62, z); m.rotation.set(0, ry, 0); m.visible = true; root.add(m);
         const r = { m: m, x: x, y: m.position.y, z: z, r: sc * 1.05, hp: hp, max: max, sc: sc, pulse: 0, gi: gi, sx: sx, sy: sy, sz: sz, ry: ry, ice: ice };
+        if (isMl(r)) { root.remove(m); (ice ? icePool : rockPool).push(m); mlDress(r); }
         rocks.push(r); return r;
       }
-      function dropRock(r) { const i = rocks.indexOf(r); if (i >= 0) rocks.splice(i, 1); if (r.m.parent) r.m.parent.remove(r.m); (r.ice ? icePool : rockPool).push(r.m); }
+      function dropRock(r) { if (r.ml) { if (ML.r === r) mlGone(); const j = rocks.indexOf(r); if (j >= 0) rocks.splice(j, 1); root.remove(r.m); return; } const i = rocks.indexOf(r); if (i >= 0) rocks.splice(i, 1); if (r.m.parent) r.m.parent.remove(r.m); (r.ice ? icePool : rockPool).push(r.m); }
       function rockSpot(ax, az, dmin, dmax) {                                                   // an open place in the cave near (ax, az), away from the hall, other rocks and the tunnel
         for (let k = 0; k < 90; k++) {
           const a = R() * 6.2832, d = dmin + R() * (dmax - dmin), x = ax + Math.cos(a) * d, z = az + Math.sin(a) * d;
@@ -22327,7 +22377,7 @@ for (let y = 0; y < 1024; y += 5) for (let x = 0; x < 1024; x += 5) { const o = 
         const keep = function (kind, it) { if (it.sub) { if (it.sub === 'pot') { if (chestPut('pot', it)) n++; else { save.potN[it.pk | 0] = Math.min(POT_MAX, save.potN[it.pk | 0] + 1); shRm(it); dropMap(it); persist(); n++; } } return; } if (chestPut(kind, it)) n++; };
         for (let s2 = 0; s2 < 2; s2++) if (held[s2]) { const c = held[s2]; held[s2] = null; keep(c.kind, c.it); }
         picks.slice().forEach(function (k) { if (!k.rack && !k.bt && k.sim !== false && !theirs(k)) keep('pick', k); });
-        ores.slice().forEach(function (o) { if (!o.bt && o.sim !== false && o.sh < 0 && !theirs(o)) keep('ore', o); });
+        ores.slice().forEach(function (o) { if (!o.bt && o.sim !== false && o.sh < 0 && !o.lo && !theirs(o)) keep('ore', o); });
         mapsW.slice().forEach(function (k) { if (!k.rack && !k.worn && !k.bt && k.sim !== false && !theirs(k)) keep('map', k); });
         bagsW.slice().forEach(function (b) { if (!b.rack && !b.worn && b.sim !== false && !theirs(b)) keep('bag', b); });
         persist(); return n;
@@ -22371,6 +22421,7 @@ for (let y = 0; y < 1024; y += 5) for (let x = 0; x < 1024; x += 5) { const o = 
           if (!it.lab) { it.lab = spriteOf((it.mult || it.mut) ? oreLabelX(it) : oreLabels[it.t], 0.38, 0.152); root.add(it.lab); }
           it.lab.visible = true;
         }
+        if (it.lo || it.lodeMe) { it.org0 = it.org; it.org = shMe(); it.gh = false; it.lo = it.lodeMe = false; }          // (v332: out of the Mother Lode's pile: mine from here on)
         if (Sh.live && !it.sub) shTook(slot, kind, it);
         Elevator.buzz(h); return true;
       }
@@ -22419,7 +22470,7 @@ for (let y = 0; y < 1024; y += 5) for (let x = 0; x < 1024; x += 5) { const o = 
       function nearestGrab(slot, p) {
         let best = null, bd = 9;
         const pc = hpos[slot];                                                                   // (an ore on the ground is a little hard to reach: the paw cannot go into the floor, so it also counts from the paw's own middle)
-        for (let i = 0; i < ores.length; i++) { const o = ores[i]; if (o.held >= 0 || o.sh >= 0 || o.hov || o.bt || theirs(o)) continue; const op = wp(o.m, wpV), d = Math.min(op.distanceTo(p), op.distanceTo(pc)); if (d < 0.27 && d < bd) { bd = d; best = { kind: 'ore', it: o }; } }
+        for (let i = 0; i < ores.length; i++) { const o = ores[i]; if (o.held >= 0 || o.sh >= 0 || o.hov || o.bt || (theirs(o) && !(o.lodeMe && !o.rh))) continue; const op = wp(o.m, wpV), d = Math.min(op.distanceTo(p), op.distanceTo(pc)); if (d < 0.27 && d < bd) { bd = d; best = { kind: 'ore', it: o }; } }
         for (let i = 0; i < 2; i++) { const b = belt[i]; if (!b) continue; const d = p.distanceTo(beltPoint(i, dkv)); if (d < 0.2 && d < bd) { bd = d; best = { kind: b.kind, it: b.it }; } }      // (v270: what is on your belt)
         for (let i = 0; i < picks.length; i++) {
           const k = picks[i]; if (k.held >= 0 || k.bt || theirs(k)) continue;
@@ -22627,9 +22678,9 @@ for (let y = 0; y < 1024; y += 5) for (let x = 0; x < 1024; x += 5) { const o = 
       function shRocksFlush() { while (Sh.rq.length) shQ(['rp', Sh.rq.splice(0, 30).map(shRockWire)]); }
       function shRockMake(w) { if (Sh.rks.has(w[0])) return; const r = newRock(0, 0, w); r.id = w[0]; Sh.rks.set(r.id, r); }
       function shSfx(x, z, v) { const d = Math.hypot(x - rig.position.x, z - rig.position.z), k = Math.max(0, 1 - d / 22); if (k > 0.03) sound(v * k); }
-      function shRockHit(rid, hp, by) { const r = Sh.rks.get(rid); if (!r) return; r.hp = hp; r.pulse = 0.16; if (by !== shMe()) { emit(r.x, r.y + 0.1, r.z, 3, 2.2); shSfx(r.x, r.z, 0.45); } }
+      function shRockHit(rid, hp, by) { const r = Sh.rks.get(rid); if (!r) return; r.hp = hp; r.pulse = 0.16; if (r.ml) mlHit(r); if (by !== shMe()) { emit(r.x, r.y + 0.1, r.z, 3, 2.2); shSfx(r.x, r.z, 0.45); } }
       function shRockBreak(rid, by) {
-        const r = Sh.rks.get(rid); if (!r) return; Sh.rks.delete(rid);
+        const r = Sh.rks.get(rid); if (!r) return; Sh.rks.delete(rid); if (r.ml) { mlBreak(r, by === shMe()); dropRock(r); return; }
         emit(r.x, r.y, r.z, 14, 3.4); shSfx(r.x, r.z, 1);
         if (by === shMe()) { popOres(r); (r.ice ? pendI : pend).push(clock + 10 + R() * 10); }                    // (the one whose hit broke it gets the ores, and the rock comes back from his side)
         dropRock(r);
@@ -22658,8 +22709,9 @@ for (let y = 0; y < 1024; y += 5) for (let x = 0; x < 1024; x += 5) { const o = 
           try {
             switch (a[0]) {
               case 'pu': shMake({ id: a[1], k: a[2], v: a[3], org: m.f, kp: a[2] === 'b' ? m.f : 0, hold: (a[11] >= 0 || a[12]) ? m.f : 0, hand: a[11], w: a[12], x: a[4], y: a[5], z: a[6], q: [a[7], a[8], a[9], a[10]], o: a[13] }); break;
-              case 'ow': shOwn(a[1], a[2], a[3], a[4], a[5], a[6]); break;
-              case 'rj': shReject(a); break;
+              case 'ow': { const it = Sh.ids.get(a[1]); if (it && a[7]) { it.org = a[7]; it.org0 = 0; it.lo = it.lodeMe = false; } shOwn(a[1], a[2], a[3], a[4], a[5], a[6]); break; }
+              case 'lo': (a[1] || []).forEach(function (id) { const it = Sh.ids.get(id); if (it && it.held < 0 && !it.rh) { it.lo = true; it.lodeMe = (a[2] || []).indexOf(me) >= 0; } }); break;          // (v332) the pile out of a Mother Lode, and who may take from it
+              case 'rj': { const it = Sh.ids.get(a[1]); if (it && it.org0) { it.org = it.org0; it.org0 = 0; if (theirs(it)) it.gh = true; } shReject(a); break; }
               case 'dr': { const it = Sh.ids.get(a[1]); if (it && it.held < 0 && it.sim !== true) { it.sim = false; shDetach(it, a[2], a[3], a[4], [a[5], a[6], a[7], a[8]]); } break; }
               case 'we': { const it = Sh.ids.get(a[1]); if (it && it.sim === false && it.rh) { it.rw = true; it.rb = 1; it.rhand = -1; shAttach(it); } break; }
               case 'bt': { const it = Sh.ids.get(a[1]); if (it && it.sim === false && it.rh) { it.rw = true; it.rb = 2 + (a[2] ? 1 : 0); it.rhand = -1; shAttach(it); } break; }
@@ -22763,15 +22815,17 @@ for (let y = 0; y < 1024; y += 5) for (let x = 0; x < 1024; x += 5) { const o = 
       /* ---- the mining ---- */
       let voidHit = false, godHit = false;
       function hitRock(r, dmg, sp, h) {
+        if (r.ml) { dmg = Math.max(5, dmg); r.mine += dmg; }
         r.hp -= dmg; r.pulse = 0.16;
         emit(r.x, r.y + 0.1, r.z, 3 + ((dmg > 2) ? 3 : 0), 2.2);
         godHit = dmg >= GOD_DMG; voidHit = !godHit && dmg >= VOID_DMG;                                                                    // (v265) was it the Void that hit: the ores of a rock it breaks may come out dark
         if (voidHit) voidFx(r.x, r.y, r.z); else if (godHit) voidFx(r.x, r.y, r.z, true);                                                      // (v265) the Void pickaxe: the rock is pulled into a point
         if (h) Elevator.buzz(h); sound(0.45 + Math.min(0.4, sp * 0.06));
-        if (r.id && Sh.live) { shQ(['rh', r.id, dmg]); return; }                                   // (a shared rock: the server counts the hit points and says when it breaks)
+        if (r.ml) mlHit(r); if (r.id && Sh.live) { shQ(['rh', r.id, dmg]); return; }                                   // (a shared rock: the server counts the hit points and says when it breaks)
         if (r.hp <= 0) breakRock(r);
       }
       function breakRock(r) {
+        if (r.ml) { mlBreak(r, true); dropRock(r); return; }
         emit(r.x, r.y, r.z, 14, 3.4); sound(1);
         popOres(r); dropRock(r); (r.ice ? pendI : pend).push(clock + 10 + R() * 10);
       }
@@ -23043,7 +23097,7 @@ for (let y = 0; y < 1024; y += 5) for (let x = 0; x < 1024; x += 5) { const o = 
         addCash: function (n) { save.cash = Math.max(0, money(save.cash + Math.floor(n))); hudDirty = true; persist(); },
         godSpeed: function () { return inside && ((held[0] && held[0].kind === 'pick' && held[0].it.tier === 4) || (held[1] && held[1].kind === 'pick' && held[1].it.tier === 4)) ? GOD_SPEED : 1; },          // (v273) 1.4x speed with the God pickaxe in a paw
         markMut: markMut, mcOf: mcOf, MUTX: MUTX, GM_P: GM_P, GM_X: GM_X, CM_P: CM_P, CM_X: CM_X, valOfBag: valOf, BENCH: BENCH, benchPut: benchPut, benchSync: benchSync, benchDraw: benchDraw, benchUpdate: benchUpdate, godUnlock: godUnlock, godRepair: godRepair, godHave: godHave, godCheck: godCheck, COL0: COL0, GOD_SPEED: GOD_SPEED, SHOP_PICKS: SHOP_PICKS,
-        enter: function () { inside = true; carrySig = ''; if (backN) { giftNote = 'YOUR THINGS ARE SAFE: ' + backN + ' IN THE CHEST'; backN = 0; } clock = 0; pend.length = 0; pendI.length = 0; hudDirty = true; cst.ver++; mapBuild(); if (lostNote) { popup(PAD.x, 1.7, PAD.z + 0.6, lostNote, '#ff7a6a', true); lostNote = ''; } if (giftNote) { popup(PAD.x, 2.0, PAD.z + 0.6, giftNote, '#ffd34a', true); giftNote = ''; } if (save.worn >= 0 && save.bags[save.worn] && !wornBag()) wear(bagItem(save.worn, false)); if (save.mapWorn && !wornMap()) wearMap(mapItem(false)); bandShow(); beltRestore(); luckShown = -1; godRepair(); benchSync(); benchDraw(); if (!shStart()) fill(PAD.x, PAD.z, 18, 80); },
+        enter: function () { inside = true; carrySig = ''; if (backN) { giftNote = 'YOUR THINGS ARE SAFE: ' + backN + ' IN THE CHEST'; backN = 0; } clock = 0; ML.at = 150 + R() * 60; pend.length = 0; pendI.length = 0; hudDirty = true; cst.ver++; mapBuild(); if (lostNote) { popup(PAD.x, 1.7, PAD.z + 0.6, lostNote, '#ff7a6a', true); lostNote = ''; } if (giftNote) { popup(PAD.x, 2.0, PAD.z + 0.6, giftNote, '#ffd34a', true); giftNote = ''; } if (save.worn >= 0 && save.bags[save.worn] && !wornBag()) wear(bagItem(save.worn, false)); if (save.mapWorn && !wornMap()) wearMap(mapItem(false)); bandShow(); beltRestore(); luckShown = -1; godRepair(); benchSync(); benchDraw(); if (!shStart()) fill(PAD.x, PAD.z, 18, 80); },
         leave: function () {
           cutEnd(); shLeave(); inside = false; beltClear(); bandShow();
           { for (let i = 0; i < mapsW.length; i++) { const k = mapsW[i]; if (k.sub === 'pot' && !k.rack && !k.bt && k.held < 0 && k.sim !== false) save.potN[k.pk | 0] = Math.min(POT_MAX, save.potN[k.pk | 0] + 1); }      // (v271: a potion is not lost, it goes back on the wall paid for)
@@ -23072,10 +23126,10 @@ for (let y = 0; y < 1024; y += 5) for (let x = 0; x < 1024; x += 5) { const o = 
         givePot: function (slot, pk) { if (held[slot]) letGo(slot); const it = potItem(false, pk); look(it.g, false); return take(slot, 'map', it); },
         giveMap: function (slot) { if (held[slot]) letGo(slot); const it = mapItem(false); look(it.g, false); return take(slot, 'map', it); },
         maps: mapsW, BUYS: BUYS, mapRack: function () { return mapRack; }, MAP_COST: MAP_COST, mapRedraw: mapRedraw, mapTex: mapTex, mapBaseTex: mapBaseTex, mapInfo: function () { mapBuild(); return { s: MP_.s, bx: MP_.bx, bz: MP_.bz, ox: MP_.ox, oy: MP_.oy }; },
-        hud: hudM, popOres: popOres, roll: roll, newRock: newRock, hit: hitRock, tipOf: function (slot) { return tipP[slot][2]; }, dropRock: dropRock, relocate: function () { relocT = 0; },
+        ML: ML, mlMake: mlMake, mlLoot: mlLoot, take: take, letGo: letGo, nearestGrab: nearestGrab, hud: hudM, popOres: popOres, roll: roll, newRock: newRock, hit: hitRock, tipOf: function (slot) { return tipP[slot][2]; }, dropRock: dropRock, relocate: function () { relocT = 0; },
         update: function (t, dt) {
           if (!inside) return;
-          clock += dt; if (hudDirty) hudDraw(); shUpdate(dt); cutUpdate(dt); voidFxUpdate(dt); animItems(clock); darkFxUpdate(dt); benchUpdate(dt); iceUpdate(dt); godT -= dt; if (godT <= 0) { godT = 2; godCheck(); }
+          clock += dt; if (hudDirty) hudDraw(); shUpdate(dt); cutUpdate(dt); voidFxUpdate(dt); animItems(clock); darkFxUpdate(dt); benchUpdate(dt); iceUpdate(dt); mlUpdate(dt); godT -= dt; if (godT <= 0) { godT = 2; godCheck(); }
           // rocks that were mined come back 10 to 20 s later, near where you are
           if (pendI.length) for (let i = pendI.length - 1; i >= 0; i--) if (pendI[i] <= clock && iceN() < ICE_ROCKS) { const s = iceSpot(); if (s) { shRockPut(newRock(s.x, s.z)); pendI.splice(i, 1); } else pendI[i] = clock + 3; }
           if (pend.length) for (let i = pend.length - 1; i >= 0; i--) if (pend[i] <= clock && normN() < ROCKS) {
@@ -29513,6 +29567,18 @@ function makeVote(env) {
       DUR: DUR, COOL: COOL, HOLD: HOLD, CLICK: CLICK
     };
   })();
+  /* ---- (v332) YOUR HEART: in a round, with a monster within 15 m, you hear your heart and feel it in both paws, the nearer the faster and the harder. ---- */
+  const Dread = (function () {
+    const FAR = 15, p = new THREE.Vector3(); let k = 0, look = 0, next = 0; const st = { k: 0, d: 1e9, beats: 0 };
+    function thump(a, ms) { if (!Prefs.v.vib) return; hands.forEach(function (h) { try { const q = h.src && h.src.gamepad && h.src.gamepad.hapticActuators && h.src.gamepad.hapticActuators[0]; if (q && q.pulse) q.pulse(a, ms); } catch (e) { /* haptics are optional */ } }); }
+    return { state: st, step: function (dt) {
+      look -= dt; if (look <= 0) {
+        look = 0.12; let d = 1e9; if (!Mon.mon && !Rag.state && (Hall.inRound() || AiMon.armed())) { headLocal(p); p.add(rig.position); d = MP.Avatars.dread(p.x, p.y, p.z); if (AiMon.armed() && AiMon.info() && AiMon.info().av.g.visible) { const q = AiMon.pos(); d = Math.min(d, Math.hypot(q.x - p.x, q.z - p.z)); } } st.d = d; st.k = Math.max(0, 1 - d / FAR);
+      }
+      k += (st.k - k) * Math.min(1, dt * 1.5); next -= dt; if (k < 0.03) { if (next < 0) next = 0; return; }
+      if (next <= 0) { next = 60 / (58 + 100 * k); st.beats++; const v = 0.1 + 0.75 * k * k; Ambience.beat(v); thump(0.12 + 0.6 * k * k, 40); setTimeout(function () { thump((0.12 + 0.6 * k * k) * 0.6, 35); }, 150); }
+    } };
+  })();
   // Y (sprint ability): starts on a fresh press when it is ready, counts down, then the cooldown; also the heartbeat and the red frame. Shared by both modes.
   // ---- SEN'S TWO ABILITY SLOTS (v251): while Sen is Darkness the top trigger (the index finger one) of each hand cycles THAT hand between its abilities, one hand at a time: FLIGHT and ERASE (erase is not made yet: the slot is there and does nothing). Left and right are separate, so you can have flight on one and erase on the other, or the same on both. A small label by the paw says what it is now. What a hand's slot means: the grip of a hand set to FLIGHT works the height of the flight (left grip down, right grip up, as before); the grip of a hand set to ERASE is kept for erase and does nothing for the flight yet. Both start on FLIGHT, so nothing changes until you cycle. Outside Darkness every hand works the flight like before and the trigger does nothing. A grip held together with the trigger is a fist (a punch), so that is not a cycle.
   const SenSlots = (function () {
@@ -29778,7 +29844,7 @@ function makeVote(env) {
       abilityBeat -= dt;
       if (abilityBeat <= 0) { abilityBeat = 60 / 164; Ambience.beat(Math.min(1, abilityT / 2)); }
     } else {
-      abilityBeat = 0;
+      abilityBeat = 0; try { Dread.step(dt); } catch (e) { if (!Dread.told) { Dread.told = true; console.error('PROTEX: heart', e); } }
     }
     { const rdy = isShy() && rageT <= 0 && rageCool <= 0 && ShySeen.seen(); if (rdy && !shyRdy) shyFlash = 0.6; shyRdy = rdy; if (!isShy()) shyFlash = 0; else shyFlash = Math.max(0, shyFlash - dt); }   // the Shy Guy's screen flashes red for 0.6 s each time its ability becomes ready (someone sees its face)
     abilityGlow += (((isShy() ? shyFlash > 0 : ((abilityT > 0 && !Survivors.isCat()) || rageT > 0)) ? 1 : (Camo.on() ? 0.7 : 0)) - abilityGlow) * Math.min(1, 14 * dt);
