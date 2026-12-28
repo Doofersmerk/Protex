@@ -7697,96 +7697,6 @@ window.PX_EARLY = (function () {
     function poly(c, pts, col) { c.fillStyle = col; c.beginPath(); pts.forEach(function (p, i) { if (i) c.lineTo(p.x, p.y); else c.moveTo(p.x, p.y); }); c.closePath(); c.fill(); }
     function kit() {                                                                // the pictures and materials: made the first time a stalker is needed
       if (KIT) return KIT;
-      const faceT = tex(1024, 1024, function (c) {                                  // (drawn in 512 units on a picture twice as fine)
-        c.scale(2, 2); const w = 512, h = 512;
-        const P = function (x, y) { return pix(w, h, 0.066, 0.108, x, y); };
-        c.fillStyle = '#d9c6bd'; c.fillRect(0, 0, w, h);
-        const f = P(0, 0.0), g = c.createRadialGradient(f.x, f.y, 6, f.x, f.y, 190);
-        g.addColorStop(0, '#eadfd7'); g.addColorStop(0.5, '#cdb4a9'); g.addColorStop(1, '#6e4a45');
-        c.fillStyle = g; c.fillRect(0, 0, w, h);
-        const ln = function (pts, col, wd) { c.strokeStyle = col; c.lineWidth = wd; c.lineCap = 'round'; c.beginPath(); pts.forEach(function (q, i) { const p = P(q[0], q[1]); if (i) c.lineTo(p.x, p.y); else c.moveTo(p.x, p.y); }); c.stroke(); };
-        // skin: sunken, grey and dead, with dark veins spreading from the eyes over the temples and the forehead
-        ell(c, P(0, 0.075), 0.05, 0.03, 'rgba(60,40,44,0.16)');
-        [-1, 1].forEach(function (s) {
-          ell(c, P(s * 0.04, -0.035), 0.017, 0.045, 'rgba(36,18,20,0.5)');          // hollow cheeks, deeper
-          ell(c, P(s * 0.046, -0.01), 0.008, 0.03, 'rgba(20,8,10,0.3)');
-          ln([[s * 0.03, 0.05], [s * 0.04, 0.062], [s * 0.046, 0.075], [s * 0.05, 0.09]], 'rgba(70,24,40,0.55)', 1.4);
-          ln([[s * 0.04, 0.045], [s * 0.054, 0.052], [s * 0.058, 0.066]], 'rgba(70,24,40,0.5)', 1.2);
-          ln([[s * 0.032, 0.02], [s * 0.046, 0.014], [s * 0.056, 0.0]], 'rgba(70,24,40,0.5)', 1.2);
-          ln([[s * 0.02, 0.07], [s * 0.026, 0.085], [s * 0.022, 0.1]], 'rgba(70,24,40,0.45)', 1.1);
-          ell(c, P(s * 0.027, 0.032), 0.03, 0.043, 'rgba(24,8,10,0.5)');            // the sunken, bruised sockets
-          ell(c, P(s * 0.027, 0.032), 0.024, 0.036, 'rgba(120,14,14,0.38)');       // red round the eyes
-          // the eyes: wide black holes, slanted down towards the nose
-          poly(c, [P(s * 0.014, 0.02), P(s * 0.019, 0.046), P(s * 0.031, 0.057), P(s * 0.042, 0.048), P(s * 0.044, 0.028), P(s * 0.036, 0.009), P(s * 0.024, 0.005)], '#020000');
-          ell(c, P(s * 0.025, 0.036), 0.0034, 0.0055, '#f4ece0');                    // a pale pinprick, staring
-          // a heavy brow bent down over each eye
-          poly(c, [P(s * 0.004, 0.068), P(s * 0.03, 0.082), P(s * 0.052, 0.072), P(s * 0.03, 0.07)], 'rgba(30,10,12,0.75)');
-        });
-        // the long nose, with a flat slit of a nostril each side
-        poly(c, [P(-0.004, 0.046), P(0.004, 0.046), P(0.013, -0.026), P(-0.013, -0.026)], 'rgba(86,34,30,0.6)');
-        poly(c, [P(0, 0.046), P(0.005, 0.046), P(0.016, -0.026), P(0.008, -0.03)], 'rgba(50,18,16,0.4)');
-        ell(c, P(-0.0078, -0.03), 0.0048, 0.0036, '#120505'); ell(c, P(0.0078, -0.03), 0.0048, 0.0036, '#120505');
-        // the mouth: stretched almost to the ears, a wide black hole full of needle teeth, cracks in the skin from its corners
-        const W = 0.056, up = function (x) { return -0.062 + 0.02 * (x / W) * (x / W); }, lo = function (x) { return -0.094 + 0.042 * (x / W) * (x / W); };
-        [-1, 1].forEach(function (s) {
-          ln([[s * W, -0.046], [s * 0.062, -0.034], [s * 0.065, -0.02]], 'rgba(40,6,6,0.85)', 2);
-          ln([[s * W, -0.05], [s * 0.063, -0.062], [s * 0.064, -0.08]], 'rgba(40,6,6,0.85)', 2);
-          ln([[s * 0.052, -0.044], [s * 0.058, -0.03]], 'rgba(40,6,6,0.6)', 1.2);
-          ell(c, P(s * W, -0.049), 0.007, 0.007, 'rgba(110,10,10,0.55)');
-        });
-        const m = []; for (let i = -10; i <= 10; i++) m.push(P(i * W / 10, up(i * W / 10))); for (let i = 10; i >= -10; i--) m.push(P(i * W / 10, lo(i * W / 10)));
-        poly(c, m, '#030000');
-        const tooth = function (x, y0, len, wd, dir) { poly(c, [P(x - wd / 2, y0), P(x + wd / 2, y0), P(x, y0 + dir * len)], '#f0e7d0'); c.strokeStyle = 'rgba(50,25,10,0.7)'; c.lineWidth = 0.8; c.stroke(); };
-        for (let i = -9; i <= 9; i++) {
-          const x = i * 0.0056, big = (Math.abs(i) === 3) ? 1.6 : 1, jag = 0.9 + 0.35 * ((i * 7 + 20) % 3) / 2;
-          tooth(x, up(x) + 0.001, 0.012 * big * jag, 0.0062, -1);
-          const x2 = x + 0.0028; tooth(x2, lo(x2) - 0.001, 0.011 * (Math.abs(i) === 2 ? 1.5 : 1) * jag, 0.0058, 1);
-        }
-        ell(c, P(0, lo(0) + 0.006), 0.016, 0.004, 'rgba(120,10,12,0.55)');          // the tongue, a dark red slit
-        for (let i = 0; i < 4; i++) { const x = (i - 1.5) * 0.016; ln([[x, lo(x) - 0.003], [x + 0.001, lo(x) - 0.012 - (i % 2) * 0.008]], 'rgba(120,10,10,0.7)', 1.6); }   // red drool
-        // (v292) finer work over the same face: pores, blotches, creases, veins, cracks, shading on the eyes and teeth
-        {
-          const rn = rng(77), inEye = function (x, y) { return Math.hypot((Math.abs(x) - 0.029) / 0.017, (y - 0.031) / 0.027) < 1; }, inMouth = function (x, y) { return Math.abs(x) < W && y < up(x) && y > lo(x); };
-          const free = function (x, y) { return !inEye(x, y) && !inMouth(x, y); };
-          for (let i = 0; i < 2600; i++) { const x = (rn() - 0.5) * 0.12, y = -0.09 + rn() * 0.19; if (!free(x, y)) continue; const s0 = 0.0003 + rn() * 0.0007;
-            ell(c, P(x, y), s0, s0, rn() < 0.7 ? 'rgba(70,36,36,' + (0.12 + rn() * 0.22).toFixed(2) + ')' : 'rgba(255,246,236,0.3)'); }
-          for (let i = 0; i < 60; i++) { const x = (rn() - 0.5) * 0.11, y = -0.085 + rn() * 0.18; if (!free(x, y)) continue; ell(c, P(x, y), 0.003 + rn() * 0.006, 0.003 + rn() * 0.006, rn() < 0.5 ? 'rgba(96,60,86,0.09)' : 'rgba(150,120,60,0.09)'); }
-          const branch = function (x, y, ang, n, wd, col) { for (let k = 0; k < n; k++) { const nx = x + Math.cos(ang) * 0.0055, ny = y + Math.sin(ang) * 0.0055; if (!free(nx, ny)) return; ln([[x, y], [nx, ny]], col, wd * (1 - k / (n + 1))); if (rn() < 0.3 && n - k > 2) branch(nx, ny, ang + (rn() < 0.5 ? 0.9 : -0.9), (n - k) >> 1, wd * 0.6, col); x = nx; y = ny; ang += (rn() - 0.5) * 0.9; } };
-          [-1, 1].forEach(function (k) {
-            const out = function (a) { return k > 0 ? a : Math.PI - a; };
-            [[0.046, 0.045, 0.7], [0.048, 0.022, -0.1], [0.03, 0.062, 1.4], [0.04, 0.003, -1.1], [0.018, 0.064, 1.9]].forEach(function (q) { branch(k * q[0], q[1], out(q[2]), 7, 1.1, 'rgba(78,28,70,0.55)'); });
-            for (let i = 0; i < 4; i++) {                                              // creases under the eyes and beside the nose and mouth
-              ln([[k * 0.014, 0.002 - i * 0.0045], [k * 0.028, -0.004 - i * 0.005], [k * 0.042, 0.005 - i * 0.004]], 'rgba(70,30,34,' + (0.5 - i * 0.1) + ')', 0.9);
-              ln([[k * (0.016 + i * 0.004), -0.022 - i * 0.002], [k * (0.03 + i * 0.006), -0.032 - i * 0.003], [k * (0.037 + i * 0.007), -0.041]], 'rgba(70,30,34,' + (0.42 - i * 0.09) + ')', 0.9);
-            }
-            // the eyes: a wet rim, lines radiating off the sockets, a faint red ring and a second small gleam
-            const E = [[0.014, 0.02], [0.019, 0.046], [0.031, 0.057], [0.042, 0.048], [0.044, 0.028], [0.036, 0.009], [0.024, 0.005], [0.014, 0.02]].map(function (q) { return [k * q[0], q[1]]; });
-            ln(E, 'rgba(150,40,44,0.85)', 2.2); ln(E.map(function (q) { return [q[0], q[1] - 0.0016]; }).slice(4), 'rgba(240,200,196,0.55)', 0.9);
-            for (let i = 0; i < 18; i++) { const a = i / 18 * Math.PI * 2 + rn() * 0.2, x0 = k * 0.029 + Math.cos(a) * 0.017, y0 = 0.031 + Math.sin(a) * 0.027; ln([[x0, y0], [x0 + Math.cos(a) * (0.003 + rn() * 0.006), y0 + Math.sin(a) * (0.003 + rn() * 0.006)]], 'rgba(60,10,14,0.6)', 0.8); }
-            const ic = P(k * 0.025, 0.036); c.strokeStyle = 'rgba(160,30,24,0.75)'; c.lineWidth = 1.2; c.beginPath(); c.ellipse(ic.x, ic.y, 0.0062 * ic.kx, 0.0092 * ic.ky, 0, 0, Math.PI * 2); c.stroke();
-            ell(c, P(k * 0.0335, 0.022), 0.0013, 0.0019, 'rgba(230,220,214,0.75)');
-            // the split corners of the mouth, sewn
-            [[0.0585, -0.043], [0.0622, -0.033], [0.064, -0.023]].forEach(function (q) { ln([[k * (q[0] - 0.004), q[1] - 0.0015], [k * (q[0] + 0.0035), q[1] + 0.0025]], 'rgba(14,6,6,0.9)', 1.5); });
-          });
-          ln([[0.007, 0.104], [0.012, 0.09], [0.006, 0.081], [0.015, 0.07], [0.019, 0.061]], 'rgba(30,8,10,0.85)', 1.6); ln([[0.012, 0.09], [0.022, 0.094]], 'rgba(30,8,10,0.7)', 0.9); ln([[0.006, 0.081], [-0.004, 0.076], [-0.006, 0.068]], 'rgba(30,8,10,0.6)', 0.8);
-          ln([[-0.0015, 0.04], [-0.001, -0.016]], 'rgba(255,244,236,0.5)', 2.2);      // the shine down the nose
-          for (let i = 0; i < 3; i++) ln([[-0.007, 0.052 + i * 0.004], [0, 0.0505 + i * 0.004], [0.007, 0.052 + i * 0.004]], 'rgba(70,30,34,0.4)', 0.9);
-          // gums and lips round the grin, each tooth stained at the root and lit down one side
-          [[up, 0.0026], [lo, -0.0026]].forEach(function (q) { const a = [], b = []; for (let i = -10; i <= 10; i++) { const x = i * W / 10; a.push([x, q[0](x) + q[1]]); b.push([x, q[0](x) + q[1] * 0.25]); } ln(a, 'rgba(84,22,28,0.8)', 2.6); ln(b, 'rgba(120,28,32,0.9)', 2); });
-          for (let i = -9; i <= 9; i++) {
-            const x = i * 0.0056, jag = 0.9 + 0.35 * ((i * 7 + 20) % 3) / 2, big = Math.abs(i) === 3 ? 1.6 : 1, x2 = x + 0.0028, big2 = Math.abs(i) === 2 ? 1.5 : 1;
-            [[x, up(x) + 0.001, 0.012 * big * jag, 0.0062, -1], [x2, lo(x2) - 0.001, 0.011 * big2 * jag, 0.0058, 1]].forEach(function (t) {
-              poly(c, [P(t[0] - t[3] / 2, t[1]), P(t[0] + t[3] / 2, t[1]), P(t[0], t[1] + t[4] * t[2] * 0.4)], 'rgba(150,104,40,0.5)');
-              ln([[t[0] - t[3] * 0.16, t[1] + t[4] * 0.001], [t[0] - t[3] * 0.02, t[1] + t[4] * t[2] * 0.8]], 'rgba(255,255,248,0.85)', 0.9);
-              ln([[t[0] + t[3] * 0.22, t[1] + t[4] * 0.001], [t[0] + t[3] * 0.04, t[1] + t[4] * t[2] * 0.82]], 'rgba(110,80,50,0.55)', 0.8);
-            });
-          }
-          for (let i = 0; i < 4; i++) { const x = (i - 1.5) * 0.016; ell(c, P(x + 0.001, lo(x) - 0.012 - (i % 2) * 0.008), 0.0016, 0.0022, 'rgba(120,10,10,0.85)'); ell(c, P(x + 0.0005, lo(x) - 0.0113 - (i % 2) * 0.008), 0.0005, 0.0007, 'rgba(255,200,200,0.8)'); }
-        }
-        const b = P(0, -0.094), bg = c.createLinearGradient(0, b.y, 0, h);          // the chin runs into black, the same black as the neck
-        bg.addColorStop(0, 'rgba(8,5,5,0)'); bg.addColorStop(0.3, 'rgba(8,5,5,0.9)'); bg.addColorStop(1, 'rgba(8,5,5,1)');
-        c.fillStyle = bg; c.fillRect(0, b.y, w, h - b.y);
-      });
       const torsoT = tex(256, 256, function (c, w, h) {
         const P = function (x, y) { return pix(w, h, 0.1, 0.125, x, y); };
         c.fillStyle = '#b8786a'; c.fillRect(0, 0, w, h);
@@ -7827,13 +7737,14 @@ window.PX_EARLY = (function () {
         skin: lam({ color: SKIN, emissive: new THREE.Color(SKIN).multiplyScalar(0.3) }),
         hair: lam({ color: 0x0b0909, emissive: 0x060404, side: THREE.DoubleSide }),
         fine: lam({ vertexColors: true, emissive: 0x040303, side: THREE.DoubleSide }),
-        face: lamT(faceT, 0.27), torso: lamT(torsoT, 0.24), band: lamT(bandT, 0.2),
+        face: null, faceB: lam({ vertexColors: true, emissive: 0x0a0808, side: THREE.DoubleSide }), torso: lamT(torsoT, 0.24), band: lamT(bandT, 0.2),
         up: lamT(armTex([0.04, 0.96], [2, 2]), 0.22),                               // the upper arm: wound with cord along its whole length
         fo: lamT(armTex([0.0, 0.2], [0.58, 0.96]), 0.22),                           // the forearm: cord at the wrist and at the elbow, bare between
         cloth: new THREE.MeshLambertMaterial({ color: 0x0b0908, emissive: 0x050404, side: THREE.DoubleSide }),
         tube: new THREE.CylinderGeometry(1, 1, 1, 12), spike: new THREE.ConeGeometry(1, 1, 8, 1),
         neck: new THREE.CylinderGeometry(1.2, 0.85, 1, 12)                          // the neck: narrower under the head, wider where it meets the chest
       };
+      KIT.face = lamT(facePic(), 0.27);
       return KIT;
     }
     const spA = new THREE.Vector3(), spB = new THREE.Vector3(), spC = new THREE.Vector3(), spD = new THREE.Vector3(), spQ = new THREE.Quaternion();
@@ -7941,12 +7852,99 @@ window.PX_EARLY = (function () {
       KIT.hairFine = hg;
       return hg;
     }
-    // the head: a long narrow skull with the painted face, and a tangled bundle of black hair all round it (loops and curls sticking out, a few long strands down to the shoulders)
+    /* ---- (v323) THE FACE, CARVED: the same pale long face with its slanted black eyes, the long nose and the sewn grin, but nothing of it is only painted any more. faceH says how far the skin stands out at a place (x, y in metres, seen from
+       the front); the mesh and the picture are both made from it. ---- */
+    const FA = 1.72, FT0 = 0.2, FT1 = 2.86, FW = 0.056;
+    function mUp(x) { return -0.062 + 0.02 * (x / FW) * (x / FW); }
+    function mLo(x) { return -0.0955 + 0.0435 * (x / FW) * (x / FW); }
+    function ss(a, b, v) { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); }
+    function g1(d, s) { return Math.exp(-d * d / (2 * s * s)); }
+    function eyeE(x, y) { const ax = Math.abs(x), k = (y - 0.031) / 0.0275; return Math.hypot((ax - 0.0295 - 0.0028 * k) / (0.0165 - 0.0035 * Math.max(0, -k)), k); }          // (1 on the rim of the eye: wide above, narrow below, bent towards the nose)
+    function faceH(x, y) {
+      const ax = Math.abs(x), e = eyeE(x, y); let h = 0;
+      h -= 0.0225 * (1 - ss(0.7, 1.1, e)); h += 0.0034 * g1(e - 1.17, 0.1) * (y > 0.03 ? 1.5 : 0.85); h -= 0.0045 * g1(e - 1.5, 0.16) * (y < 0.03 ? 1 : 0.2);                                                    // the pits, their swollen rims, the bags under them
+      h += 0.0095 * g1(y - (0.0635 + 0.16 * (ax - 0.028)), 0.0072) * g1(ax - 0.029, 0.019); h -= 0.0045 * g1(x, 0.005) * g1(y - 0.057, 0.007);                                                  // the brow, heavy, drawn down in the middle
+      const n = (0.052 - y) / 0.078, nc = Math.max(0, Math.min(1, n)), w = 0.0046 + 0.0062 * nc; h += (0.0045 + 0.0235 * Math.pow(nc, 1.15) + 0.0042 * g1(n - 0.36, 0.13)) * Math.exp(-Math.pow(ax / w, 2.2)) * ss(-0.035, -0.0255, y) * ss(0.063, 0.045, y);               // the long nose, with a hook in it
+      h += 0.0085 * g1(ax - 0.0104, 0.0034) * g1(y + 0.0235, 0.0052); h -= 0.012 * g1(ax - 0.0068, 0.0025) * g1(y + 0.0312, 0.0024);                                                            // its wings, and the slits
+      h += 0.0092 * g1(ax - 0.044, 0.0105) * g1(y + 0.006 - (ax - 0.04) * 0.55, 0.0088); h -= 0.0115 * g1(ax - 0.0395, 0.0095) * g1(y + 0.031, 0.0125); h -= 0.006 * g1(ax - 0.056, 0.008) * g1(y - 0.062, 0.018);               // cheekbones, starved cheeks, temples
+      const fx = ax - 0.016 - Math.max(0, -0.022 - y) * 1.55; h -= 0.0036 * g1(fx, 0.0022) * ss(-0.046, -0.036, y) * ss(-0.016, -0.024, y); h += 0.003 * g1(fx + 0.006, 0.004) * ss(-0.046, -0.036, y) * ss(-0.016, -0.024, y);          // the folds beside the nose
+      const u = mUp(ax), l = mLo(ax), ed = ss(FW + 0.0015, FW - 0.006, ax); if (y < u + 0.02 && y > l - 0.02) { h -= 0.03 * ss(-0.0004, 0.0036, Math.min(u - y, y - l)) * ed; const lp = ss(FW + 0.008, FW - 0.002, ax); h += (0.0042 * g1(y - u - 0.0034, 0.0026) + 0.0046 * g1(y - l + 0.0036, 0.0028)) * lp; }          // the mouth is a hole, its lips drawn back
+      { const cx = ax - FW, cy = y + 0.0425 - cx * 1.55; if (cx > -0.004 && cx < 0.0145) h -= 0.0062 * g1(cy, 0.0016) * ss(-0.004, 0.002, cx) * ss(0.0145, 0.009, cx); h += 0.0022 * g1(Math.abs(cy) - 0.0036, 0.0014) * ss(-0.002, 0.004, cx) * ss(0.0145, 0.008, cx); }               // the corners, split up into the cheeks
+      h += 0.0105 * g1(x, 0.019) * g1(y + 0.1035, 0.0105); h -= 0.0032 * g1(x, 0.026) * g1(y + 0.0885 + 0.012, 0.0028);                                                                            // the chin
+      h += 0.0011 * Math.sin((y + 0.012 * Math.abs(x) * 6) * 640) * g1(y - 0.086, 0.012) * ss(0.055, 0.03, ax); h += 0.0008 * Math.sin(Math.atan2(y - 0.031, ax - 0.029) * 13) * g1(e - 1.42, 0.16);               // wrinkles on the forehead and round the eyes
+      const F = Wendigo.tools.fbm; h += (F(x * 85 + 11, y * 85, 3) - 0.5) * 0.0026; const cr = Wendigo.tools.vein(x * 30 + 4, y * 30, 9, 0.011) * ss(0.4, 0.62, F(x * 24, y * 24 + 7, 1)) * ss(-0.02, 0.012, y); return h - 0.0013 * cr;
+    }
+    function facePt(a, th, out) { const s = Math.sin(th), x = 0.066 * s * Math.sin(a), y = 0.108 * Math.cos(th), k = Math.max(0, Math.min(1, Math.cos(a) * 2.2)), h = faceH(x, y) * k; out.set(x * (1 + h * 1.6), y + h * 0.05, 0.03 - 0.072 * s * Math.cos(a) - h); return out; }
+    function faceGeo() {
+      if (KIT.faceGeo) return KIT.faceGeo; const N = 78, M = 60, P = [], U = [], I = [], p = new THREE.Vector3(), warp = function (t) { return t + 0.055 * Math.sin(t * 6.2832 * 2) * 0; };
+      for (let i = 0; i <= N; i++) for (let j = 0; j <= M; j++) { const t = warp(i / N), q = j / M * 2 - 1, a = FA * (0.62 * q + 0.38 * q * q * q); facePt(a, FT0 + (FT1 - FT0) * t, p); P.push(p.x, p.y, p.z); U.push(0.5 + a / (2 * FA), 1 - t); }
+      for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { const o = i * (M + 1) + j; I.push(o, o + 1, o + M + 1, o + 1, o + M + 2, o + M + 1); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals(); return (KIT.faceGeo = g);
+    }
+    // the picture: first every spot by its height, how bent the skin is there and what it is; then the fine things, drawn over it
+    function facePic() {
+      const S = 420, B = 1024, base = document.createElement('canvas'); base.width = base.height = S; const T = Wendigo.tools, bc = base.getContext('2d'), im = bc.createImageData(S, S), D = im.data, H = new Float32Array(S * S), X = new Float32Array(S * S), Yy = new Float32Array(S * S), mx = T.mix3;
+      for (let j = 0; j < S; j++) { const th = FT0 + (FT1 - FT0) * (j + 0.5) / S, s = Math.sin(th), y = 0.108 * Math.cos(th); for (let i = 0; i < S; i++) { const a = ((i + 0.5) / S - 0.5) * 2 * FA, x = 0.066 * s * Math.sin(a), o = j * S + i; X[o] = x; Yy[o] = y; H[o] = faceH(x, y); } }
+      for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
+        const o = j * S + i, x = X[o], y = Yy[o], ax = Math.abs(x), e = eyeE(x, y), h = H[o], at = function (r) { return (H[Math.max(0, j - r) * S + i] + H[Math.min(S - 1, j + r) * S + i] + H[j * S + Math.max(0, i - r)] + H[j * S + Math.min(S - 1, i + r)]) / 4; }, k1 = h - at(3), k2 = h - at(11), n = T.fbm(x * 42 + 3, y * 42, 5), f = T.fbm(x * 190, y * 190, 8);
+        let c = mx([150, 126, 116], [226, 212, 198], 0.25 + n * 0.95); c = mx(c, [246, 236, 222], Math.max(0, k1 * 520) + Math.max(0, k2 * 60)); c = mx(c, [66, 38, 38], Math.max(0, -k1 * 620) + Math.max(0, -k2 * 95)); c = mx(c, [118, 84, 96], 0.75 * T.gs(ax - 0.039, 0.0115) * T.gs(y + 0.032, 0.014) * (0.6 + n)); c = mx(c, [112, 76, 82], Math.max(0, f - 0.55) * 1.8);
+        c = mx(c, [108, 22, 24], Math.min(1, 1.15 * T.gs(e - 1.05, 0.24) * (0.55 + n * 0.8))); c = mx(c, [84, 44, 62], 0.75 * T.gs(e - 1.5, 0.2) * (y < 0.03 ? 1 : 0.45)); if (e < 1) c = mx(c, [5, 1, 2], ss(1, 0.86, e));          // raw round the eyes, bruised under them, black inside
+        c = mx(c, [150, 70, 58], 0.5 * T.gs(x, 0.009) * T.gs(y + 0.016, 0.014) * n * 1.6); c = mx(c, [16, 4, 4], T.gs(ax - 0.0068, 0.0028) * T.gs(y + 0.0312, 0.0028) * 1.3);                                                     // the nose, sore at the end
+        const u = mUp(ax), l = mLo(ax), t = Math.min(u - y, y - l), lip = Math.min(Math.abs(y - u), Math.abs(y - l)); if (ax < FW + 0.004) { c = mx(c, [104, 20, 22], T.gs(lip, 0.0038) * (0.75 + 0.5 * f) * ss(FW + 0.005, FW - 0.002, ax)); if (t > -0.0002) c = mx(c, [30, 4, 5], ss(-0.0002, 0.0026, t) * ss(FW + 0.001, FW - 0.003, ax)); if (y < l + 0.001) c = mx(c, [96, 14, 14], 0.55 * T.gs(x + 0.004 * Math.sin(y * 200), 0.024) * ss(-0.12, -0.094, y) * (n + 0.25)); }
+        const cx = ax - FW, cy = y + 0.0425 - cx * 1.55; if (cx > -0.006 && cx < 0.017) c = mx(c, [70, 8, 9], T.gs(cy, 0.0034) * ss(0.017, 0.008, cx)); c = mx(c, [42, 22, 26], 0.8 * T.vein(x * 30 + 4, y * 30, 9, 0.012) * ss(0.4, 0.62, T.fbm(x * 24, y * 24 + 7, 1)) * ss(-0.02, 0.012, y));
+        c = mx(c, [14, 8, 8], ss(0.86, 1.18, Math.abs((i + 0.5) / S - 0.5) * 2 * 1.12) * 0.9); c = mx(c, [10, 6, 6], ss(-0.094, -0.1065, y) * ss(0.012, 0.045, ax + (-0.094 - y) * 1.4)); const q = o * 4; D[q] = c[0]; D[q + 1] = c[1]; D[q + 2] = c[2]; D[q + 3] = 255;
+      }
+      bc.putImageData(im, 0, 0);
+      return tex(B, B, function (c) {
+        c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; c.drawImage(base, 0, 0, B, B); const rn = rng(77), PX = function (x, y) { const th = Math.acos(Math.max(-1, Math.min(1, y / 0.108))), s = Math.max(0.05, Math.sin(th)), a = Math.asin(Math.max(-1, Math.min(1, x / (0.066 * s)))); return { x: (0.5 + a / (2 * FA)) * B, y: (th - FT0) / (FT1 - FT0) * B }; };
+        const ln = function (pts, col, wd) { c.strokeStyle = col; c.lineWidth = wd; c.lineCap = c.lineJoin = 'round'; c.beginPath(); pts.forEach(function (q, i) { const p = PX(q[0], q[1]); if (i) c.lineTo(p.x, p.y); else c.moveTo(p.x, p.y); }); c.stroke(); }, dot = function (x, y, r, col) { const p = PX(x, y); c.fillStyle = col; c.beginPath(); c.arc(p.x, p.y, r, 0, 6.2832); c.fill(); }, open = function (x, y) { return eyeE(x, y) > 1.04 && !(Math.abs(x) < FW + 0.002 && y < mUp(x) + 0.001 && y > mLo(x) - 0.001); };
+        for (let i = 0; i < 5200; i++) { const x = (rn() - 0.5) * 0.125, y = -0.1 + rn() * 0.2; if (open(x, y)) dot(x, y, 0.5 + rn() * 1.3, rn() < 0.72 ? 'rgba(74,36,36,' + (0.1 + rn() * 0.26).toFixed(2) + ')' : 'rgba(255,246,234,0.24)'); }               // pores
+        for (let i = 0; i < 46; i++) { const x = (rn() - 0.5) * 0.11, y = -0.03 + rn() * 0.12; if (!open(x, y)) continue; const p = PX(x, y), r = 3 + rn() * 9, g = c.createRadialGradient(p.x, p.y, 0, p.x, p.y, r); g.addColorStop(0, rn() < 0.5 ? 'rgba(120,40,46,0.4)' : 'rgba(84,72,104,0.34)'); g.addColorStop(1, 'rgba(90,40,50,0)'); c.fillStyle = g; c.fillRect(p.x - r, p.y - r, r * 2, r * 2); }          // blotches
+        const branch = function (x, y, a, n, w, col) { for (let k = 0; k < n; k++) { a += (rn() - 0.5) * 0.7; const nx = x + Math.cos(a) * 0.0042, ny = y + Math.sin(a) * 0.0042; if (!open(nx, ny) || Math.abs(nx) > 0.062) return; ln([[x, y], [nx, ny]], col, Math.max(0.6, w * (1 - k / (n + 1)))); if (rn() < 0.32 && n - k > 2) branch(nx, ny, a + (rn() < 0.5 ? 0.85 : -0.85), (n - k) >> 1, w * 0.62, col); x = nx; y = ny; } };
+        [-1, 1].forEach(function (k) {
+          const out = function (a) { return k > 0 ? a : Math.PI - a; }; [[0.046, 0.05, 0.7], [0.049, 0.026, -0.1], [0.032, 0.064, 1.4], [0.042, 0.002, -1.1], [0.018, 0.062, 1.9], [0.03, 0.0, -1.7], [0.05, 0.038, 0.35], [0.024, 0.066, 1.7]].forEach(function (q) { branch(k * q[0], q[1], out(q[2]), 10, 2.7, 'rgba(82,30,76,0.5)'); branch(k * q[0], q[1], out(q[2] + 0.3), 8, 1.4, 'rgba(120,28,40,0.5)'); });          // veins creeping out of the eyes
+          for (let i = 0; i < 46; i++) { const a = i / 46 * 6.2832 + rn() * 0.1, ex = 0.0165, ey = 0.0275, r0 = 1.02 + rn() * 0.05, r1 = r0 + 0.12 + rn() * 0.42; ln([[k * (0.0295 + Math.cos(a) * ex * r0), 0.031 + Math.sin(a) * ey * r0], [k * (0.0295 + Math.cos(a) * ex * r1), 0.031 + Math.sin(a) * ey * r1]], 'rgba(60,10,14,' + (0.25 + rn() * 0.35).toFixed(2) + ')', 1 + rn() * 1.3); }          // the skin pulled in towards them
+          for (let i = 0; i < 26; i++) { const a = 3.5 + rn() * 2.4, r0 = 1.0, x = 0.0295 + Math.cos(a) * 0.0165 * r0, y = 0.031 + Math.sin(a) * 0.0275 * r0; if (rn() < 0.55) ln([[k * x, y], [k * (x + 0.0006), y - 0.006 - rn() * 0.02]], 'rgba(24,4,8,' + (0.25 + rn() * 0.4).toFixed(2) + ')', 1 + rn() * 2.2); }          // black tears that have dried
+          for (let i = 0; i < 9; i++) { const x = FW - 0.002 + i * 0.0016; ln([[k * (x - 0.0032), -0.0425 + (x - FW) * 1.55 - 0.0022], [k * (x + 0.0012), -0.0425 + (x - FW) * 1.55 + 0.004]], 'rgba(120,22,22,0.5)', 1.2); }
+        });
+        ln([[0.007, 0.104], [0.012, 0.09], [0.006, 0.081], [0.015, 0.07], [0.017, 0.064]], 'rgba(26,6,8,0.9)', 3.6); ln([[0.0085, 0.103], [0.0135, 0.09], [0.0075, 0.081], [0.0165, 0.07]], 'rgba(255,240,228,0.35)', 1.2); ln([[0.012, 0.09], [0.022, 0.094], [0.028, 0.091]], 'rgba(26,6,8,0.75)', 2); ln([[0.006, 0.081], [-0.004, 0.076], [-0.006, 0.068]], 'rgba(26,6,8,0.7)', 1.8); ln([[0.015, 0.07], [0.0235, 0.074]], 'rgba(26,6,8,0.6)', 1.4);          // the crack in its forehead
+        for (let i = 0; i < 16; i++) { const x = (rn() - 0.5) * 0.085, l = mLo(x); ln([[x, l - 0.002], [x + (rn() - 0.5) * 0.002, l - 0.006 - rn() * 0.012]], 'rgba(96,8,10,' + (0.35 + rn() * 0.45).toFixed(2) + ')', 1.2 + rn() * 2.6); }          // what runs over the lower lip
+      });
+    }
+    // what stands on it: teeth, gums, the tongue, the eyes, the threads, wet strands of hair
+    function faceBits() {
+      if (KIT.faceBits) return KIT.faceBits; const T = Wendigo.tools, B = new T.Bits(), V = THREE.Vector3, U = T.units(), r = rng(515), p = new V(), on = function (x, y, lift) { const th = Math.acos(Math.max(-1, Math.min(1, y / 0.108))), a = Math.asin(Math.max(-1, Math.min(1, x / (0.066 * Math.sin(th))))); facePt(a, th, p); return new V(p.x, p.y, p.z - (lift || 0)); }, rim = function (x, y) { const th = Math.acos(y / 0.108), s = Math.sin(th), a = Math.asin(Math.max(-1, Math.min(1, x / (0.066 * s)))); return 0.03 - 0.072 * s * Math.cos(a); };
+      const tooth = function (x, y, d, len, w, br) { B.add(br ? U.stub : U.fang, 0x3a1c10, T.mDir(x, y, rim(x, y) + (d > 0 ? 0.0002 : 0.0032) + 0.002 * r(), (r() - 0.5) * 0.22 + x * 1.5, d, -0.26 + 0.2 * r(), w * 0.62, br ? len * 0.45 : len, d > 0 ? 3.1416 : 0), br ? 0xa89468 : 0xf0e6c8); };
+      for (let i = -10; i <= 10; i++) { const x = i * 0.0052, big = Math.abs(i) === 3 ? 1.55 : 1, jg = 0.82 + 0.4 * ((i * 7 + 30) % 5) / 4, br = i === 5 || i === -7, k = Math.abs(i) > 8 ? 0.62 : 1; tooth(x, mUp(x) + 0.0022, -1, 0.0165 * big * jg * k, 0.0056, br); const x2 = x + 0.0026; if (i < 10) tooth(x2, mLo(x2) + 0.0006, 1, 0.0172 * (Math.abs(i) === 2 ? 1.5 : 1) * (1.6 - jg) * k, 0.0053, i === -4); if (Math.abs(i) < 9) { B.add(U.fang, 0x3a1c10, T.mDir(x + 0.0026, mUp(x) + 0.001, rim(x, mUp(x)) + 0.0105, 0, -1, 0.12, 0.0024, 0.011 + 0.004 * r()), 0xa8966c); B.add(U.fang, 0x3a1c10, T.mDir(x, mLo(x) - 0.001, rim(x, mLo(x)) + 0.0105, 0, 1, 0.12, 0.0024, 0.01 + 0.004 * r(), 3.1416), 0xa8966c); } }          // needles, and a second row behind them
+      const line = function (f, dy, dz, rr, hx, hx2) { const P = []; for (let i = -16; i <= 16; i++) { const x = i / 16 * (FW - 0.0025), y = f(x) + dy; P.push(new V(x, y, rim(x, y) + dz)); } B.add(T.tube(P, rr, rr, 6, 3, 0.3), hx, null, hx2); }; line(mUp, 0.0016, 0.0044, 0.0036, 0x431014, 0x380c10); line(mLo, -0.0018, 0.0046, 0.0032, 0x431014, 0x380c10);
+      B.add(T.tube(T.sm([new V(0.004, -0.092, 0.002), new V(0.002, -0.087, -0.012), new V(-0.002, -0.083, -0.024), new V(-0.004, -0.0835, -0.031), new V(-0.0045, -0.0865, -0.0345)], 12), 0.0095, 0.0006, 7, 1, 0.1), 0x24070a, null, 0x4a1014);
+      [-1, 1].forEach(function (s) {
+        // the eye: a wet black ball deep in the pit, a pale point in it that stares, and one small gleam
+        B.add(U.ball, 0x020101, T.mAt(s * 0.0295, 0.0325, rim(0.0295, 0.0325) + 0.0195, 0, 0, 0, 0.0145, 0.021, 0.0105));
+        for (let i = 0; i < 6; i++) { const a = [0.5, 1.4, 2.5, 3.6, 4.6, 5.6][i] + r() * 0.3, x = 0.0295 + Math.cos(a) * 0.0158, y = 0.031 + Math.sin(a) * 0.026, A = on(s * x, y, 0.0002), C = new V(s * (0.0295 + Math.cos(a) * 0.0095), 0.031 + Math.sin(a) * 0.0165, A.z + 0.0125); B.add(T.tube([A, A.clone().lerp(C, 0.55).add(new V(0, -0.0012, 0.001)), C], 0.0011, 0.0004, 4, i), 0x5a0e10, null, 0x220405); }          // red strings from the rim into the dark
+        // the corners of the grin, split up into the cheeks and sewn shut again with black thread
+        for (let i = 0; i < 5; i++) { const cx = 0.0008 + i * 0.0026, x = FW + cx, y = -0.0425 + cx * 1.55, w = 0.0062 - i * 0.0004, A = on(s * Math.min(0.0655, x - 0.0036), y - w * 0.55, 0.0004), C = on(s * Math.min(0.0655, x + 0.0024), y + w * 0.75, 0.0004), M = A.clone().lerp(C, 0.5); M.z -= 0.0022; M.x += s * 0.001; B.add(T.tube(T.sm([A, M, C], 6), 0.00085, 0.00085, 5, i), 0x0a0808); B.add(U.pip, 0x3a0a0a, T.mAt(A.x, A.y, A.z, 0, 0, 0, 0.0013)); B.add(U.pip, 0x3a0a0a, T.mAt(C.x, C.y, C.z, 0, 0, 0, 0.0013)); if (i === 1 || i === 4) B.add(T.tube(T.sm([C, new V(C.x + s * 0.002, C.y - 0.005, C.z - 0.002), new V(C.x + s * 0.0005, C.y - 0.014 - 0.005 * r(), C.z - 0.001)], 6), 0.0007, 0.0003, 4, i), 0x0a0808); }
+      });
+      // three stitches in the crack of its forehead
+      [[0.0085, 0.0965], [0.0085, 0.0855], [0.0105, 0.0755]].forEach(function (q, i) { const A = on(q[0] - 0.0052, q[1] + 0.001, 0.0004), C = on(q[0] + 0.0056, q[1] - 0.0014, 0.0004), M = A.clone().lerp(C, 0.5); M.z -= 0.0018; B.add(T.tube(T.sm([A, M, C], 6), 0.0008, 0.0008, 5, i), 0x0a0808); });
+      // a few drops hanging from the chin and the teeth
+      [[-0.031, 0.019, 0.0012], [-0.022, 0.007, 0.0008], [-0.012, 0.011, 0.0009], [0.003, 0.03, 0.0013], [0.0085, 0.009, 0.0007], [0.026, 0.015, 0.001], [0.0365, 0.006, 0.0008]].forEach(function (q, i) { const A = on(q[0], mLo(q[0]) - 0.004, 0.0006), l = q[1]; B.add(T.tube([A, new V(A.x + 0.0005, A.y - l * 0.45, A.z - 0.0002), new V(A.x - 0.0004, A.y - l, A.z + 0.0022)], q[2], q[2] * 0.45, 5, i, 0.25), 0x300505, null, 0x4a0808); B.add(U.ball, 0x4a0808, T.mAt(A.x - 0.0004, A.y - l, A.z + 0.0022, 0, 0, 0, q[2] * 1.15, q[2] * 1.7, q[2] * 1.15)); });
+      // wet strands over the forehead and down the edge of the face: the hair does not end in a straight line any more
+      const hairS = function (x0, y0, x1, y1, bend, w) { const P = []; for (let i = 0; i <= 9; i++) { const t = i / 9, x = x0 + (x1 - x0) * t + bend * Math.sin(t * 3.1416) + 0.0016 * Math.sin(t * 11 + x0 * 300), y = y0 + (y1 - y0) * t; if (Math.abs(x) > 0.0645) break; const th = Math.acos(Math.max(-1, Math.min(1, y / 0.108))), sx = Math.sin(th), a = Math.asin(Math.max(-1, Math.min(1, x / (0.066 * sx)))), z = 0.03 - 0.072 * sx * Math.cos(a), h = Math.max(0.0008, faceH(x, y)); P.push(new V(x, y, z - h - 0.0022 - 0.012 * (1 - t) * (1 - t))); } if (P.length > 3) B.add(T.tube(P, w, w * 0.18, 5, 1, 0.1), 0x0e0a0a, null, 0x070505); };
+      for (let i = 0; i < 46; i++) { const x = (r() - 0.5) * 0.118, len = 0.018 + 0.05 * Math.pow(r(), 2.2) + 0.03 * Math.abs(x) / 0.06; hairS(x, 0.083, x + (r() - 0.5) * 0.026, 0.083 - len, (r() - 0.5) * 0.012, 0.0009 + r() * 0.0013); }
+      [[-0.022, 0.083, -0.037, -0.052, 0.01, 0.0019], [-0.016, 0.083, -0.043, -0.02, 0.012, 0.0014], [0.03, 0.083, 0.041, -0.075, -0.008, 0.0017], [0.012, 0.083, 0.005, 0.012, 0.006, 0.0012], [0.045, 0.08, 0.053, -0.05, 0.003, 0.0018], [-0.05, 0.08, -0.055, -0.062, 0.002, 0.002]].forEach(function (q) { hairS.apply(null, q); });
+      const m = B.mesh(null); return (KIT.faceBits = m.geometry);
+    }
+    function faceEyes(g) {                                                             // the pale points: they shine a little in the dark, as they always did
+      const m = KIT.pin || (KIT.pin = new THREE.MeshBasicMaterial({ color: 0xf4ece0 })), e = []; [-1, 1].forEach(function (s) { const a = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), m); a.scale.set(0.0026, 0.0044, 0.0016); a.position.set(s * 0.0255, 0.0365, -0.0285); g.add(a); e.push(a); const b = new THREE.Mesh(a.geometry, m); b.scale.set(0.0011, 0.0016, 0.0008); b.position.set(s * 0.034, 0.0225, -0.0265); g.add(b); }); return e;
+    }
+    // the head: a long narrow skull with the carved face, and a tangled bundle of black hair all round it (loops and curls sticking out, a few long strands down to the shoulders)
     function fillHead(g, sk0) {
       if (sk0) return kHead(g);
       const K = kit();
       g.scale.setScalar(HS);
-      const sk = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 24), K.face); sk.scale.set(0.066, 0.108, 0.072); sk.position.set(0, 0, 0.03); g.add(sk);
+      g.add(new THREE.Mesh(faceGeo(), K.face)); g.add(new THREE.Mesh(faceBits(), K.faceB)); g.userData.pins = faceEyes(g);
+      { const sk = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 12), dark); sk.scale.set(0.064, 0.105, 0.052); sk.position.set(0, 0, 0.045); g.add(sk); }          // (the back of the skull, under the hair)
       el(g, K.hair, 0.098, 0.07, 0.1, 0, 0.085, 0.04);                               // the mass of hair on top
       el(g, K.hair, 0.11, 0.145, 0.07, 0, -0.01, 0.09);                              // behind the head
       [-1, 1].forEach(function (s) {
@@ -9044,6 +9042,7 @@ window.PX_EARLY = (function () {
     const ph = (t * 0.29 + seed * 0.21) % 1, fl = Math.floor(t * 0.29 + seed * 0.21), snap = ph < 0.06 ? (1 - ph / 0.06) : 0, sg = (fl % 2) ? 1 : -1;
     g.rotation.z = 0.07 * Math.sin(t * 0.8 + seed) + sg * 0.3 * snap;
     g.rotation.x = 0.05 * snap + Math.sin(t * 1.3 + seed) * 0.02;
+    const e = g.userData.pins; if (e) { const q = Math.floor(t * 0.7 + seed), dx = 0.0022 * Math.sin(q * 12.9), dy = 0.0024 * Math.sin(q * 7.7), k = snap > 0 ? 1.35 : 1; for (let i = 0; i < 2; i++) { const s = i ? 1 : -1; e[i].position.set(s * 0.0265 + dx, 0.0355 + dy, -0.0285); e[i].scale.set(0.0026 * k, 0.0044 * k, 0.0016); } }          // (v323: the pale points jump from one thing to another)
   }
   /* ---- THE WENDIGO: the look of the third monster (your own body, and everybody else's view of it) ----
      A starved, hunched stag-headed horror: a skull-faced head, skin stretched grey and cracked over bone, with a long snout, a jaw that hangs open on a slavering red mouth full of
@@ -9191,7 +9190,9 @@ window.PX_EARLY = (function () {
     }
     /* ---- (v322) THE DETAIL: the skull, the jaw and the trunk are carved surfaces (rings along a line, pushed in and out where a socket, a ridge or a rib is), and their pictures are painted from the same carving, so every hollow is dark and
        every edge is worn; on them real teeth, sinew, antlers with pearls and hanging velvet, matted locks of fur, and what it has collected. ---- */
-    function noise3(x, y, z) { const f = function (a, b, c) { const s = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453; return s - Math.floor(s); }, i = Math.floor(x), j = Math.floor(y), k = Math.floor(z); let u = x - i, v = y - j, w = z - k; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v); w = w * w * (3 - 2 * w); const L = function (a, b, t) { return a + (b - a) * t; }; return L(L(L(f(i, j, k), f(i + 1, j, k), u), L(f(i, j + 1, k), f(i + 1, j + 1, k), u), v), L(L(f(i, j, k + 1), f(i + 1, j, k + 1), u), L(f(i, j + 1, k + 1), f(i + 1, j + 1, k + 1), u), v), w); }
+    const NT = (function () { const a = new Float32Array(4096), r = rnd(90210); for (let i = 0; i < 4096; i++) a[i] = r(); return a; })();
+    function nh(i, j, k) { return NT[(Math.imul(i, 73856093) ^ Math.imul(j, 19349663) ^ Math.imul(k, 83492791)) >>> 7 & 4095]; }
+    function noise3(x, y, z) { const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z); let u = x - i, v = y - j, w = z - k; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v); w = w * w * (3 - 2 * w); const a = nh(i, j, k), b = nh(i, j + 1, k), c = nh(i, j, k + 1), d = nh(i, j + 1, k + 1), e = a + (nh(i + 1, j, k) - a) * u, f = b + (nh(i + 1, j + 1, k) - b) * u, g = c + (nh(i + 1, j, k + 1) - c) * u, h = d + (nh(i + 1, j + 1, k + 1) - d) * u, p = e + (f - e) * v, q = g + (h - g) * v; return p + (q - p) * w; }
     function fbm(x, y, z) { return noise3(x, y, z) * 0.55 + noise3(x * 2.1, y * 2.1, z * 2.1) * 0.3 + noise3(x * 4.3, y * 4.3, z * 4.3) * 0.15; }
     function gs(d, s) { return Math.exp(-d * d / (2 * s * s)); }
     function lerpK(K, t, i) { const f = Math.min(K.length - 1.0001, Math.max(0, t * (K.length - 1))), k = Math.floor(f), u = f - k, a = K[Math.max(0, k - 1)][i], b = K[k][i], c = K[k + 1][i], d = K[Math.min(K.length - 1, k + 2)][i]; return 0.5 * (2 * b + (c - a) * u + (2 * a - 5 * b + 4 * c - d) * u * u + (3 * b - a - 3 * c + d) * u * u * u); }
@@ -9541,7 +9542,7 @@ window.PX_EARLY = (function () {
         av.neck.material = neckMat();
       }
     }
-    return { SKIN: SKIN, fillHead: fillHead, fillBody: fillBody, animate: animate, beat: beat, limb: limb, fit: fit, pre: pre, avatar: avatar, neckMat: neckMat, kit: kit };
+    return { SKIN: SKIN, fillHead: fillHead, fillBody: fillBody, tools: { fbm: fbm, vein: vein, gs: gs, mix3: mix3, Bits: Bits, units: units, tube: tube, sm: sm, mAt: mAt, mDir: mDir, carve: carve, paint: paint, lamT: lamT, tex: tex, rnd: rnd }, animate: animate, beat: beat, limb: limb, fit: fit, pre: pre, avatar: avatar, neckMat: neckMat, kit: kit };
   })();
   /* ---- THE SHY GUY: a tall, skinny, hunched horror with light gray skin (wrinkled in a few patches), no legs (the body tapers into one long smooth point),
      long thin arms with claws, a small bald head with sunken completely white eyes and a dark mouth ringed with yellow teeth. While its ability is on the eyes swell and the head shakes.
@@ -13896,6 +13897,7 @@ window.PX_EARLY = (function () {
         case 'vc': try { Voice.relay.net(m); } catch (err) { /* voice is optional */ } break;                       // (v322: somebody's voice, through the server)
         case 'pet': case 'pp': try { Pets.onNet(m); } catch (err) { /* the pets are optional */ } break;                  // (v280) another player's Bramble, and somebody petting yours
         case 'er': try { SenErase.onErase(m.id | 0, m.by | 0, m.bot === undefined ? -1 : (m.bot | 0), m.vl | 0); } catch (err) { /* erase is optional */ } break;
+        case 'dr': try { Loo.onNet(m); } catch (err) { console.error('PROTEX: washroom', err); } break;               // (v323) the stall doors, bolts, lids, flushes and taps
         case 'lo': try { Loose.onNet(m); } catch (err) { console.error('PROTEX: loose', err); } break;                  // (v321) organs, arms, heads and bodies
         case 'am': try { AiMon.onNet(m); } catch (err) { console.error('PROTEX: computer monster', err); } break;          // (v321) the computer's monster, from the player whose game runs it
         case 'mim': try { if (m.id !== net.id) Mimic.net(m); } catch (err) { console.error('mimic', err); } break;       // (v312) the Misplaced became a thing, or came out of it
@@ -16866,10 +16868,10 @@ window.PX_EARLY = (function () {
      ===================================================================== */
   const Station = (function () {
     const V3 = THREE.Vector3, PI = Math.PI, C = 4, SX = -304, SZ = 128, FAR = 230;
-    // L laboratory, M med bay, Q quarters, G cargo, R reactor, O observation deck, H hub, A airlock, C corridor
-    const MAP = ['######OOOOOOOOOO######', '######OOOOOOOOOO######', 'LLLL##OOOOOOOOOO##QQQQ', 'LLLL####CC##CC####QQQQ', 'LLLLCCCCCC##CCCCCCQQQQ', 'LLLL#C##HHHHHH##C#QQQQ', '#CC##C##HHHHHH##C##CC#', 'ACCCCCCCHHHHHHCCCCCCCA',
+    // L laboratory, M med bay, Q quarters, G cargo, R reactor, O observation deck, H hub, A airlock, C corridor, T the washroom (v323: walled in on all sides but for one doorway)
+    const MAP = ['######OOOOOOOOOO######', '######OOOOOOOOOO######', 'LLLL##OOOOOOOOOO##QQQQ', 'LLLL####CC##CC####QQQQ', 'LLLLCCCCCC##CCCCCCQQQQ', 'LLLL#C##HHHHHHTTC#QQQQ', '#CC##C##HHHHHHTTC##CC#', 'ACCCCCCCHHHHHHCCCCCCCA',
       'ACCCCCCCHHHHHHCCCCCCCA', '#CC##C##HHHHHH##C##CC#', 'MMMM#C##HHHHHH##C#GGGG', 'MMMMCCCCCC##CCCCCCGGGG', 'MMMM####CC##CC####GGGG', 'MMMM##RRRRRRRRRR##GGGG', '######RRRRRRRRRR##GGGG', '######RRRRRRRRRR######'];
-    const NX = 22, NZ = 16, W = NX * C, D = NZ * C, CX = SX + W / 2, CZ = SZ + D / 2, HGT = { L: 3.4, M: 3.4, Q: 3.2, G: 5.6, R: 6.2, O: 5.2, H: 6.4, A: 3.2, C: 3.1 };
+    const NX = 22, NZ = 16, W = NX * C, D = NZ * C, CX = SX + W / 2, CZ = SZ + D / 2, HGT = { L: 3.4, M: 3.4, Q: 3.2, G: 5.6, R: 6.2, O: 5.2, H: 6.4, A: 3.2, C: 3.1, T: 2.9 };
     const LOOK = { fog: 0x04070a, dens: 0.026 }, bounds = { x0: SX, x1: SX + W, z0: SZ, z1: SZ + D }, spawn = new V3(CX, 0, CZ + 6.5);
     const root = new THREE.Group(); root.visible = false; scene.add(root);
     const own = []; let inList = true, built = false, props = null, sky = null, planet = null, holo = null, spark = null, UK = null, dry = false, thing = null, relight = null;
@@ -16877,13 +16879,15 @@ window.PX_EARLY = (function () {
     function listOut() { if (!inList) return; const set = new Set(own); let j = 0; for (let i = 0; i < solids.length; i++) if (!set.has(solids[i])) solids[j++] = solids[i]; solids.length = j; inList = false; }
     function listIn() { if (inList) return; for (let i = 0; i < own.length; i++) solids.push(own[i]); inList = true; }
     const zone = function (i, k) { return i < 0 || k < 0 || i >= NX || k >= NZ ? '#' : MAP[k][i]; }, at = function (x, z) { return zone(Math.floor(x / C), Math.floor(z / C)); };
+    // (v323) what is on the other side of a square's edge; the washroom's walls stand ON the edge of its squares, so there it is rock but for the doorway
+    const nb = function (i, k, di, dk) { const a = zone(i, k), b = zone(i + di, k + dk); return (a === 'T') !== (b === 'T') && !(i === 14 && i + di === 14 && k + dk + k === 13) ? '#' : b; }, looParts = [], looSol = []; let looMesh = null;
 
     function build() {
       if (built) return; built = true; inList = true;
       const R = mkRand(40211), LAMPS = []; let B = Props.Bag(), GL = Props.Bag();
       /* ---- lamps: where, colour, how far; c: which fault it has (-1 none, 0 and 1 bad tubes, 2 the red alarm, 3 the reactor) ---- */
       const lamp = function (x, y, z, r, g, b, k, c, q) { if (!dry) LAMPS.push({ x: x, y: y, z: z, r: r * k, g: g * k, b: b * k, c: c === undefined ? -1 : c, q: q || 13, see: null, zn: at(x, z) }); };
-      const clearWay = function (ax, az, bx, bz) { const d = Math.hypot(bx - ax, bz - az), n = Math.ceil(d / 0.45); for (let i = 1; i < n; i++) { const t = i / n; if (at(ax + (bx - ax) * t, az + (bz - az) * t) === '#') return false; } return true; };
+      const clearWay = function (ax, az, bx, bz) { const d = Math.hypot(bx - ax, bz - az), n = Math.ceil(d / 0.45); let T0 = at(ax, az) === 'T'; for (let i = 1; i <= n; i++) { const t = i / n, x = ax + (bx - ax) * t, z = az + (bz - az) * t, q = at(x, z), T1 = q === 'T'; if (i < n && q === '#') return false; if (T1 !== T0) { T0 = T1; if (Math.abs(z - 28) > 0.7 || x < 56.5 || x > 59.5) return false; } } return true; };
       function sees(L, x, z) {
         if (!L.see) { L.see = new Int8Array(NX * NZ); for (let k = 0; k < NZ; k++) for (let i = 0; i < NX; i++) { if (zone(i, k) === '#' || Math.hypot((i + 0.5) * C - L.x, (k + 0.5) * C - L.z) > L.q + 4) continue; let n = 0; [[0.1, 0.1], [3.9, 0.1], [0.1, 3.9], [3.9, 3.9], [2, 2]].forEach(function (o) { if (clearWay(L.x, L.z, i * C + o[0], k * C + o[1])) n++; }); L.see[k * NX + i] = n === 5 ? 1 : (n ? 2 : 0); } }
         const i = Math.floor(x / C), k = Math.floor(z / C), v = i < 0 || k < 0 || i >= NX || k >= NZ ? 0 : L.see[k * NX + i]; return v === 1 || (v === 2 && clearWay(L.x, L.z, x, z));
@@ -16907,6 +16911,7 @@ window.PX_EARLY = (function () {
       tube(5, 13, 3.4, 0, GR, 0.5, -1, 11); tube(11, 13, 3.4, 0, CW, 0.95, 0, 12); tube(8, 20, 3.4, 1, CW, 0); tube(4, 45, 3.4, 0, CW, 1.05, -1, 12); tube(12, 45, 3.4, 0, CW, 0); tube(8, 52, 3.4, 1, CW, 0.9, 1, 12);
       tube(77, 13, 3.2, 0, WW, 0.8, -1, 12); tube(84, 13, 3.2, 0, WW, 0); tube(80, 20, 3.2, 1, WW, 0.7, 0, 11); tube(76, 46, 5.6, 0, WW, 1.5, -1, 15); tube(84, 46, 5.6, 0, WW, 0); tube(80, 55, 5.6, 1, WW, 1.4, 1, 15); lamp(80, 2.6, 58.5, 1, 0.16, 0.1, 0.7, 2, 9);
       [[38, 26], [50, 26], [38, 38], [50, 38]].forEach(function (q, i) { tube(q[0], q[1], 6.4, 1, CW, [1.5, 0, 1.2, 1.4][i], i === 2 ? 1 : -1, 15); }); lamp(44, 1.9, 32, 0.25, 0.75, 1, 1.0, -1, 10);
+      tube(58.6, 25.0, 2.9, 0, 0xd6efe6, 0.72, -1, 9); tube(62.1, 24.6, 2.9, 0, 0xd6efe6, 0.62, 1, 8); lamp(63.2, 2.0, 25.6, 0.72, 0.88, 0.92, 0.3, -1, 5); lamp(58.4, 2.6, 20.8, 0.8, 0.95, 0.9, 0.26, -1, 6); lamp(61.8, 2.6, 20.8, 0.8, 0.95, 0.9, 0.24, 1, 6);          // (v323: the washroom: two tubes, one of them bad, and the bar over the mirrors)
       lamp(44, 2.4, 58, 0.25, 0.62, 1, 1.7, 3, 17); lamp(34, 3.4, 58, 0.2, 0.5, 1, 0.7, 3, 13); lamp(54, 3.4, 58, 0.2, 0.5, 1, 0.7, 3, 13); [[28, 56], [60, 56]].forEach(function (q) { tube(q[0], q[1], 6.2, 0, RD, 0.9, 2, 12); });
       [30, 38, 46, 54, 60].forEach(function (x, i) { lamp(x, 3.2, 1.2, 0.42, 0.62, 0.74, 0.62, -1, 13); if (i % 2) { GL.fl = -1; GL.box(0x7fb8d8, x, 0.09, 11.6, 0.5, 0.05, 0.06); lamp(x, 0.4, 11.3, 0.3, 0.6, 0.85, 0.35, -1, 6); } });
       /* ---- walls, floors, ceilings: a picture on every square of 4 m, cut fine enough for the light to fall across it ---- */
@@ -16919,7 +16924,7 @@ window.PX_EARLY = (function () {
       const T4 = function (i) { const e = 0.004, x = i % 2 * 0.5, y = (i >> 1) * 0.5; return [x + e, y + e, x + 0.5 - e, y + 0.5 - e]; }, cor = function (x, y, z) { const d = Math.min(1, 0.55 + y * 0.45); return d; };
       const win = function (i, k, s) { const z = zone(i, k); return (z === 'O' && s === 0 && k === 0) || (z === 'Q' && s === 1 && k % 2 === 0) || (z === 'L' && s === 3 && k % 2 === 1) || (z === 'R' && s === 2 && i % 3 === 0); };
       for (let k = 0; k < NZ; k++) for (let i = 0; i < NX; i++) {
-        const z = zone(i, k); if (z === '#') continue; const x = i * C, zz = k * C, h = HGT[z], ft = z === 'H' ? 1 : (z === 'L' || z === 'M' ? 2 : (z === 'G' || z === 'R' || z === 'A' ? 3 : 0)), edge = [zone(i, k - 1), zone(i + 1, k), zone(i, k + 1), zone(i - 1, k)];
+        const z = zone(i, k); if (z === '#' || z === 'T') continue; const x = i * C, zz = k * C, h = HGT[z], ft = z === 'H' ? 1 : (z === 'L' || z === 'M' ? 2 : (z === 'G' || z === 'R' || z === 'A' ? 3 : 0)), edge = [nb(i, k, 0, -1), nb(i, k, 1, 0), nb(i, k, 0, 1), nb(i, k, -1, 0)];
         const ao = function (px, py, pz) { let a = 1; if (edge[0] === '#') a = Math.min(a, 0.55 + (pz - zz) * 0.6); if (edge[2] === '#') a = Math.min(a, 0.55 + (zz + C - pz) * 0.6); if (edge[3] === '#') a = Math.min(a, 0.55 + (px - x) * 0.6); if (edge[1] === '#') a = Math.min(a, 0.55 + (x + C - px) * 0.6); return Math.max(0.5, a); };
         { const t = T4(ft), rot = z === 'C' && (edge[1] !== '#' || edge[3] !== '#') && edge[0] === '#'; if (rot) panel('floor', [x, 0, zz], [0, 0, C], [C, 0, 0], 5, 5, t, ao); else panel('floor', [x, 0, zz + C], [C, 0, 0], [0, 0, -C], 5, 5, t, ao); }
         panel('ceil', [x, h, zz], [C, 0, 0], [0, 0, C], 3, 3, [0, 0, 1, 1], ao);
@@ -16952,7 +16957,7 @@ window.PX_EARLY = (function () {
       door(16, 18, 1, 0); door(72, 18, 1, 1); door(16, 46, 1, -1); door(72, 46, 1, 0); door(6, 24, 0, 0); door(10, 24, 0, 1); door(6, 40, 0, 0); door(10, 40, 0, 0); door(78, 24, 0, 0); door(82, 24, 0, -1); door(78, 40, 0, 0); door(82, 40, 0, 0); door(34, 12, 0, 0); door(38, 12, 0, 1); door(50, 12, 0, 0); door(54, 12, 0, 0); door(34, 52, 0, 0); door(38, 52, 0, 0); door(50, 52, 0, -1); door(54, 52, 0, 0); door(34, 20, 0, 0); door(38, 20, 0, 0); door(50, 20, 0, 0); door(54, 20, 0, 1); door(34, 44, 0, -1); door(38, 44, 0, 0); door(50, 44, 0, 0); door(54, 44, 0, 0);
       /* ---- corridors: pipes and a cable tray under the ceiling, rails, a thin line of light at the foot, panels and cables hanging down ---- */
       for (let k = 0; k < NZ; k++) for (let i = 0; i < NX; i++) { if (zone(i, k) !== 'C') continue; const x = i * C, z = k * C, wide = zone(i, k - 1) === 'C' || zone(i, k + 1) === 'C';
-        [0, 1, 2, 3].forEach(function (s) { const e = [zone(i, k - 1), zone(i + 1, k), zone(i, k + 1), zone(i - 1, k)][s]; if (e !== '#') return; const al = s % 2, px = s === 1 ? x + C : (s === 3 ? x : x + 2), pz = s === 2 ? z + C : (s === 0 ? z : z + 2), n = s === 0 ? [0, 1] : s === 1 ? [-1, 0] : s === 2 ? [0, -1] : [1, 0], L = function (c, off, y, r) { const ax = px + n[0] * off, az = pz + n[1] * off; if (al) B.rod(c, [ax, y, az - 2], [ax, y, az + 2], r, r, 8); else B.rod(c, [ax - 2, y, az], [ax + 2, y, az], r, r, 8); };
+        [0, 1, 2, 3].forEach(function (s) { const e = [nb(i, k, 0, -1), nb(i, k, 1, 0), nb(i, k, 0, 1), nb(i, k, -1, 0)][s]; if (e !== '#') return; const al = s % 2, px = s === 1 ? x + C : (s === 3 ? x : x + 2), pz = s === 2 ? z + C : (s === 0 ? z : z + 2), n = s === 0 ? [0, 1] : s === 1 ? [-1, 0] : s === 2 ? [0, -1] : [1, 0], L = function (c, off, y, r) { const ax = px + n[0] * off, az = pz + n[1] * off; if (al) B.rod(c, [ax, y, az - 2], [ax, y, az + 2], r, r, 8); else B.rod(c, [ax - 2, y, az], [ax + 2, y, az], r, r, 8); };
           L(0x5a4632, 0.16, 2.86, 0.07); L(0x59666a, 0.34, 2.93, 0.05); L(0x7a2a20, 0.13, 2.68, 0.032); L(0x8f989a, 0.1, 1.02, 0.024); const ax = px + n[0] * 0.05, az = pz + n[1] * 0.05; [-1.2, 1.2].forEach(function (q) { if (al) { B.box(F2, ax, 1.02, az + q, 0.1, 0.05, 0.05); B.box(F2, px + n[0] * 0.2, 2.8, az + q, 0.42, 0.05, 0.08); } else { B.box(F2, ax + q, 1.02, az, 0.05, 0.05, 0.1); B.box(F2, ax + q, 2.8, pz + n[1] * 0.2, 0.08, 0.05, 0.42); } });
           if ((i + k) % 3 === 0) { GL.fl = -1; if (al) GL.box(0x2f8fb8, px + n[0] * 0.02, 0.1, pz, 0.02, 0.03, 2.4); else GL.box(0x2f8fb8, px, 0.1, pz + n[1] * 0.02, 2.4, 0.03, 0.02); } });
         if (R() < 0.34) { let px = x + 0.8 + R() * 2.4, pz = z + 0.8 + R() * 2.4, y = 3.08; const n = 3 + (R() * 3 | 0), c = [0x15181a, 0x6e1f18, 0x1f3f5a][R() * 3 | 0]; for (let q = 0; q < n; q++) { const qx = px + (R() - 0.5) * 0.18, qz = pz + (R() - 0.5) * 0.18, qy = y - 0.16 - R() * 0.12; B.rod(c, [px, y, pz], [qx, qy, qz], 0.011, 0.011, 5); px = qx; pz = qz; y = qy; } }
@@ -16998,8 +17003,8 @@ window.PX_EARLY = (function () {
       [[-1, 0], [1, 0]].forEach(function (q, j) { for (let i = 0; i < (j ? 3 : 5); i++) { const x = 44 + q[0] * (4 + i * 5.2), t = j && i === 2 ? 0.5 : 0; B.box(0x1c2c5c, x, 3.1 - t * 1.6, -24 + t * 2, 4.8, 0.08, 9, 0.35 + t * 0.6, t, t * q[0] * 0.8); for (let k = 0; k < 5; k++) B.box(0x8a94a0, x + (k - 2) * 1.12, 3.15 - t * 1.6, -24 + t * 2, 0.05, 0.09, 9, 0.35 + t * 0.6, t, t * q[0] * 0.8); } B.rod(0x9aa4a6, [44, 3.1, -24], [44 + q[0] * (j ? 15 : 28), 3.1, -24], 0.16); });
       for (let i = 0; i < 16; i++) B.box([0x1c2c5c, 0x9aa4a6, 0x59666a][i % 3], 58 + R() * 22, -3 + R() * 12, -12 - R() * 30, 0.2 + R() * 1.4, 0.06, 0.2 + R() * 0.9, R() * 3, R() * 3, R() * 3);
       /* ---- the bones of the place: a rib at every 4 m of a tall wall, beams under its ceiling ---- */
-      for (let k = 0; k < NZ; k++) for (let i = 0; i < NX; i++) { const z = zone(i, k); if (z === '#' || z === 'C' || z === 'A') continue; const x = i * C, zz = k * C, h = HGT[z], tall = h > 4, c = tall ? 0x4a5458 : (z === 'Q' ? 0x5a5348 : 0x7c888b);
-        [[0, -1, x, zz, 0], [0, 1, x, zz + C, 0], [-1, 0, x, zz, 1], [1, 0, x + C, zz, 1]].forEach(function (q) { if (zone(i + q[0], k + q[1]) !== '#') return; const nx = -q[0], nz = -q[1], px = q[2] + nx * 0.09, pz = q[3] + nz * 0.09; if (q[4]) { if (zone(i, k - 1) === '#') return; } else if (zone(i - 1, k) === '#') return;
+      for (let k = 0; k < NZ; k++) for (let i = 0; i < NX; i++) { const z = zone(i, k); if (z === '#' || z === 'C' || z === 'A' || z === 'T') continue; const x = i * C, zz = k * C, h = HGT[z], tall = h > 4, c = tall ? 0x4a5458 : (z === 'Q' ? 0x5a5348 : 0x7c888b);
+        [[0, -1, x, zz, 0], [0, 1, x, zz + C, 0], [-1, 0, x, zz, 1], [1, 0, x + C, zz, 1]].forEach(function (q) { if (nb(i, k, q[0], q[1]) !== '#') return; const nx = -q[0], nz = -q[1], px = q[2] + nx * 0.09, pz = q[3] + nz * 0.09; if (q[4]) { if (zone(i, k - 1) === '#') return; } else if (zone(i - 1, k) === '#') return;
           B.box(c, px, h / 2, pz, q[4] ? 0.2 : 0.34, h, q[4] ? 0.34 : 0.2); B.box(F2, px + nx * 0.03, 0.28, pz + nz * 0.03, q[4] ? 0.24 : 0.46, 0.56, q[4] ? 0.46 : 0.24); B.box(F2, px + nx * 0.02, h - 0.2, pz + nz * 0.02, q[4] ? 0.24 : 0.5, 0.4, q[4] ? 0.5 : 0.24); for (let y = 1; y < h - 0.6; y += 0.9) B.box(F2, px + nx * 0.105, y, pz + nz * 0.105, q[4] ? 0.02 : 0.16, 0.05, q[4] ? 0.16 : 0.02); });
         if (tall && z !== 'R' && k % 2 === 0) { B.box(0x39434a, x + 2, h - 0.17, zz, C, 0.34, 0.16); B.box(0x4a5458, x + 2, h - 0.36, zz, C, 0.05, 0.34); } else if (!tall && i % 2 === 0) B.box(0x39434a, x, h - 0.07, zz + 2, 0.18, 0.14, C); }
       /* ---- what was left behind: shelves, screens, papers, cables on the floor, plates that came down, marks of a hand ---- */
@@ -17007,7 +17012,7 @@ window.PX_EARLY = (function () {
       shelf(9, 8.32, 0, 5); shelf(11.2, 8.32, 0, 4); shelf(0.3, 15, PI / 2, 5); shelf(0.3, 21.5, PI / 2, 4); shelf(2.2, 55.7, 0, 5); shelf(4.4, 55.7, 0, 5); shelf(15.7, 42.2, PI / 2, 4); shelf(78.4, 59.6, 0, 4); shelf(87.7, 54.5, PI / 2, 5); shelf(87.7, 57, PI / 2, 4); shelf(72.3, 22.4, PI / 2, 4); shelf(63.65, 10.4, PI / 2, 3);
       const scr = function (x, y, z, r, c, w, fl) { const s = Math.sin(r), k = Math.cos(r), h = w * 0.6; B.box(DK, x + s * 0.04, y, z + k * 0.04, w + 0.1, h + 0.1, 0.08, 0, r); GL.fl = fl; GL.box(c, x + s * 0.085, y, z + k * 0.085, w, h, 0.008, 0, r); for (let i = 0; i < 6; i++) GL.box(0x000000 | ((c >> 1) & 0x7f7f7f), x + s * 0.092 + k * (R() - 0.5) * w * 0.4, y + h * (0.36 - i * 0.14), z + k * 0.092 - s * (R() - 0.5) * w * 0.4, w * (0.2 + R() * 0.3), h * 0.05, 0.004, 0, r); lamp(x + s * 0.5, y, z + k * 0.5, (c >> 16 & 255) / 255, (c >> 8 & 255) / 255, (c & 255) / 255, 0.4 * w, fl, 5); };
       scr(5.9, 1.9, 8.02, 0, 0x2fa06a, 0.9, -1); scr(0.02, 1.7, 51.2, PI / 2, 0x2f8fc8, 0.9, 1); scr(15.98, 1.8, 50.8, -PI / 2, 0x2f8fc8, 0.7, -1); scr(24.02, 2.4, 10, PI / 2, 0x3a6ac8, 1.6, 0); scr(63.98, 2.4, 6, -PI / 2, 0x3a6ac8, 1.6, -1); scr(30.2, 2.6, 20.02, 0, 0x2f8fc8, 1.3, -1); scr(32.02, 2.3, 26, PI / 2, 0xc8501a, 1.3, 1); scr(55.98, 2.3, 26, -PI / 2, 0x2f8fc8, 1.3, -1); scr(55.98, 2.3, 38, -PI / 2, 0x2fa06a, 1.3, 0); scr(32.02, 2.3, 38, PI / 2, 0x2f8fc8, 1.3, -1); scr(72.02, 1.7, 13, PI / 2, 0xc8841a, 0.7, -1);
-      for (let k = 0; k < NZ; k++) for (let i = 0; i < NX; i++) { const z = zone(i, k); if (z === '#') continue; const x0 = i * C, z0 = k * C, rx = function () { return x0 + 0.5 + R() * 3; }, rz = function () { return z0 + 0.5 + R() * 3; };
+      for (let k = 0; k < NZ; k++) for (let i = 0; i < NX; i++) { const z = zone(i, k); if (z === '#' || z === 'T') continue; const x0 = i * C, z0 = k * C, rx = function () { return x0 + 0.5 + R() * 3; }, rz = function () { return z0 + 0.5 + R() * 3; };
         if (R() < 0.3) for (let q = 0, n = 2 + R() * 4 | 0; q < n; q++) { const px = rx(), pz = rz(), a = R() * 6; B.box([0xb8b4a0, 0xa8a48c, 0xc4c2b4][q % 3], px, 0.012 + q * 0.002, pz, 0.21, 0.003, 0.29, 0, a); }
         if (R() < 0.26) for (let q = 0; q < 8; q++) { const px = rx(), pz = rz(), w = 0.04 + R() * 0.13; B.box([0x59666a, 0x2c3336, 0x39434a][q % 3], px, w * 0.25, pz, w, w * 0.5, w * (0.5 + R()), R() * 0.4, R() * 6, 0); }
         if (R() < 0.2) { let px = rx(), pz = rz(), a = R() * 6; const c = [0x15181a, 0x6e1f18, 0x1f3f5a, 0x7a6a1a][R() * 4 | 0]; for (let q = 0; q < 9; q++) { a += (R() - 0.5) * 1.5; const qx = Math.max(x0 + 0.2, Math.min(x0 + 3.8, px + Math.sin(a) * 0.34)), qz = Math.max(z0 + 0.2, Math.min(z0 + 3.8, pz + Math.cos(a) * 0.34)); B.rod(c, [px, 0.018, pz], [qx, 0.018, qz], 0.015, 0.015, 5); px = qx; pz = qz; } }
@@ -17016,6 +17021,57 @@ window.PX_EARLY = (function () {
       [[0.02, 1.35, 33.6, 1], [32.02, 1.3, 34.8, 1]].forEach(function (q) { for (let f = 0; f < 4; f++) B.box(0x4a0a0a, q[0], q[1] - f * 0.015, q[2] + f * 0.045, 0.006, 0.34 + R() * 0.12, 0.022, 0.12 + f * 0.03, 0, 0); });
       /* ---- (v318) lived in, and left in a hurry. All of it goes into the same shapes as the walls' ribs and the furniture, so it costs no drawing of its own ---- */
       const NOTES = [];                                                            // flat pictures for signs(): [which, x, y, z, turn, width, brightness (0: the light of the place)]
+      /* ---- (v323) THE WASHROOM, between the hub and the west-east corridor: tiles, five stalls, three basins under what is left of the mirrors, three urinals. What stands still is made here; the doors, the bolts, the flushes, the lids
+         and the taps are Loo's (below) ---- */
+      { const X0 = 56.3, X1 = 63.7, Z0 = 20.3, Z1 = 27.7, H = 2.9, SW = 1.48, ZF = 22.25, dr = mkRand(5150), PN = 0x55787a, PN2 = 0x4a6a6e, WH = 0xc9cec9, WH2 = 0xaab2ae, ST2 = 0x8f989a, DK2 = 0x15191b, RST = 0x6a3a1c;
+        const ao = function (px, py, pz) { const d = Math.min(px - X0, X1 - px, pz - Z0, Z1 - pz), s = pz < ZF ? 0.82 : 1; return Math.max(0.5, Math.min(1, 0.56 + d * 0.8)) * s; }, aw = function (x, y) { return Math.min(1, 0.6 + y * 0.6) * Math.min(1, 0.62 + (H - y) * 0.9); };
+        for (let i = 0; i < 4; i++) for (let k = 0; k < 4; k++) { const w = (X1 - X0) / 4, d = (Z1 - Z0) / 4, x = X0 + i * w, z = Z0 + k * d; panel('tile', [x, 0, z + d], [w, 0, 0], [0, 0, -d], 5, 5, [0.503, 0.005, 0.997, 0.995], ao); panel('ceil', [x, H, z], [w, 0, 0], [0, 0, d], 3, 3, [0.25 * (i % 3), 0.25 * (k % 3), 0.25 * (i % 3) + 0.5, 0.25 * (k % 3) + 0.5], ao); }
+        const tw = function (ax, az, bx, bz) { const l = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(l / 1.85)); for (let i = 0; i < n; i++) panel('tile', [ax + (bx - ax) * i / n, 0, az + (bz - az) * i / n], [(bx - ax) / n, 0, (bz - az) / n], [0, H, 0], 5, 6, [0.003, 0.005, 0.003 + 0.494 * Math.min(1, l / n / 1.85), 0.995], aw); };
+        tw(X0, Z0, X1, Z0); tw(X1, Z0, X1, Z1); tw(X1, Z1, 59.5, Z1); tw(X0, Z1, X0, Z0); box(56, 0, 20, X0, 7, 28); box(X1, 0, 20, 64, 7, 28); box(56, 0, 20, 64, 7, Z0); box(60, 0, Z1, 64, 7, 28); door(58, 28, 0, 0); B.box(F2, 58, 0.004, 27.84, 2.9, 0.01, 0.36);
+        const rd = function (h, A, C2, a, n) { B.rod(h, A, C2, a, a, n || 7); };
+        /* the stalls: panels on steel feet, a rail along the top */
+        rd(ST2, [X0, 2.05, ZF], [X1, 2.05, ZF], 0.018, 8); for (let i = 1; i < 5; i++) { const x = X0 + SW * i; B.box(i % 2 ? PN : PN2, x, 1.08, (Z0 + ZF) / 2, 0.032, 1.84, ZF - Z0); B.box(ST2, x, 2.005, (Z0 + ZF) / 2, 0.036, 0.012, ZF - Z0); B.box(ST2, x, 0.155, (Z0 + ZF) / 2, 0.036, 0.012, ZF - Z0); box(x - 0.018, 0.15, Z0, x + 0.018, 2.01, ZF); }
+        for (let i = 0; i < 5; i++) { const x = X0 + SW * i, cx = x + 0.74, WZ = Z0;
+          [[x, x + 0.2], [x + 1.06, x + SW]].forEach(function (q, j) { const m = (q[0] + q[1]) / 2, w = q[1] - q[0]; B.box(i % 2 ? PN2 : PN, m, 1.08, ZF, w, 1.84, 0.032); [q[0] + 0.004, q[1] - 0.004].forEach(function (e) { B.box(ST2, e, 1.08, ZF, 0.008, 1.84, 0.036); }); B.box(ST2, m, 0.075, ZF, 0.045, 0.15, 0.045); B.box(ST2, m, 0.008, ZF, 0.1, 0.016, 0.1); B.box(ST2, m, 2.03, ZF, 0.05, 0.03, 0.04); box(q[0], 0.15, ZF - 0.018, q[1], 2.01, ZF + 0.018); if (j) { B.box(ST2, q[0] + 0.022, 0.98, ZF - 0.028, 0.044, 0.09, 0.026); B.box(DK2, q[0] + 0.012, 0.98, ZF - 0.03, 0.03, 0.034, 0.03); } });
+          B.box(DK2, x + 1.27, 1.72, ZF + 0.018, 0.09, 0.09, 0.004); for (let d = 0; d <= i; d++) B.box(WH, x + 1.27 + (d - i / 2) * 0.014, 1.72, ZF + 0.021, 0.006, 0.05, 0.002);                                          // its number, in strokes
+          // the toilet
+          B.lathe(WH, cx, 0, 20.86, [[0.115, 0], [0.125, 0.03], [0.095, 0.1], [0.1, 0.2], [0.17, 0.32], [0.205, 0.385], [0.208, 0.402], [0.195, 0.41], [0.16, 0.4], [0.135, 0.33], [0.07, 0.25], [0.0, 0.235]], 20); B.lathe(WH2, cx, 0, 20.86, [[0.142, 0.41], [0.142, 0.428], [0.16, 0.436], [0.198, 0.434], [0.212, 0.418], [0.206, 0.408]], 20); B.box(WH, cx, 0.27, 20.58, 0.19, 0.28, 0.24); B.box(WH, cx, 0.6, WZ + 0.105, 0.42, 0.36, 0.19); B.box(WH2, cx, 0.79, WZ + 0.108, 0.45, 0.03, 0.215); [-1, 1].forEach(function (s) { rd(ST2, [cx + s * 0.075, 0.43, 20.655], [cx + s * 0.075, 0.445, 20.655], 0.014, 6); });
+          rd(ST2, [cx + 0.24, 0.16, WZ + 0.02], [cx + 0.24, 0.16, WZ + 0.09], 0.012); rd(ST2, [cx + 0.24, 0.16, WZ + 0.09], [cx + 0.17, 0.42, WZ + 0.1], 0.009); B.cyl(DK2, cx, 0.012, 20.86, 0.14, 0.14, 0.004, 18); if (i === 2) { B.box(DK2, cx - 0.16, 0.24, 20.99, 0.006, 0.2, 0.006, 0.3, 0.4, 0.5); B.box(DK2, cx - 0.12, 0.17, 21.0, 0.005, 0.12, 0.006, 0.2, 0.3, -0.5); }
+          box(cx - 0.21, 0, WZ, cx + 0.21, 0.81, WZ + 0.2); box(cx - 0.19, 0, 20.48, cx + 0.19, 0.42, 21.05); rd(ST2, [x + SW - 0.02, 0.66, 21.0], [x + SW - 0.1, 0.66, 21.0], 0.008); if (i !== 3) { B.cyl(0xc4bca8, x + SW - 0.075, 0.66, 21.0, 0.05, 0.05, 0.095, 12, 0, 0, PI / 2); B.box(0xc4bca8, x + SW - 0.075, 0.66 - 0.05 - 0.06 * dr(), 20.952, 0.09, 0.1 + 0.12 * dr(), 0.002); } else B.cyl(0x6a5a48, x + SW - 0.075, 0.66, 21.0, 0.02, 0.02, 0.1, 9, 0, 0, PI / 2);
+          rd(ST2, [x + 0.05, 0.02, 20.42], [x + 0.05, 0.3, 20.42], 0.009); B.cyl(0xb8bcb4, x + 0.05 + 0.03, 0.07, 20.44, 0.045, 0.05, 0.14, 10); }
+        // what was scratched into them, and what somebody left behind
+        for (let g = 0; g < 4; g++) for (let i = 0; i < 5; i++) { const x = X0 + SW * 4 + 0.018; if (i < 4) B.box(0x141a1a, x, 1.32 - (g >> 1) * 0.17, 20.62 + (g % 2) * 0.24 + i * 0.03, 0.003, 0.11, 0.006); else B.box(0x141a1a, x, 1.32 - (g >> 1) * 0.17, 20.665 + (g % 2) * 0.24, 0.003, 0.17, 0.006, 0.9); }
+        for (let f = 0; f < 4; f++) { B.box(0x4a0a0a, X0 + SW * 3 + 0.02, 0.92 - f * 0.02, 21.2 + f * 0.045, 0.003, 0.36 + dr() * 0.16, 0.02, -0.25); B.box(0x4a0a0a, X0 + SW * 3 + 0.3 + f * 0.04, 0.008, 21.95 + f * 0.02, 0.018, 0.004, 0.62 + dr() * 0.2, 0, 0.12); } for (let i = 0; i < 30; i++) { const P = function (k) { const a = k / 30 * 2 * PI, r = 0.33 + 0.07 * Math.sin(a * 3 + 2) + 0.05 * Math.sin(a * 7); return [X0 + SW * 3 + 0.66 + Math.cos(a) * r, 0.007, 21.55 + Math.sin(a) * r * 0.85]; }; B.tri(0x4a0909, [X0 + SW * 3 + 0.66, 0.0072, 21.55], P(i + 1), P(i)); } [[0.2, 21.2], [1.15, 21.3], [0.95, 21.95], [0.35, 21.9]].forEach(function (q, i) { B.cyl(0x4a0909, X0 + SW * 3 + q[0], 0.006, q[1], 0.03 + i * 0.012, 0.03 + i * 0.012, 0.002, 12); });
+        /* the basins: a stone top on brackets, traps under it, the mirrors over it */
+        B.box(0x5d686a, 63.43, 0.77, 25.6, 0.54, 0.05, 3.5); B.box(0x4a5456, 63.18, 0.71, 25.6, 0.03, 0.1, 3.5); [23.95, 25.05, 26.15, 27.25].forEach(function (z) { B.box(F2, 63.5, 0.6, z, 0.36, 0.05, 0.04); B.box(F2, 63.66, 0.5, z, 0.05, 0.4, 0.04); }); box(63.16, 0.66, 23.85, X1, 0.8, 27.35);
+        [24.5, 25.6, 26.7].forEach(function (z, i) { B.lathe(WH, 63.42, 0, z, [[0.0, 0.7], [0.06, 0.705], [0.14, 0.735], [0.175, 0.785], [0.19, 0.8], [0.2, 0.797], [0.2, 0.79]], 20); B.cyl(DK2, 63.42, 0.709, z, 0.02, 0.02, 0.006, 9); rd(ST2, [63.63, 0.79, z], [63.63, 0.96, z], 0.016, 9); rd(ST2, [63.63, 0.95, z], [63.46, 0.97, z], 0.013, 8); rd(ST2, [63.46, 0.97, z], [63.44, 0.94, z], 0.012, 8); B.cyl(ST2, 63.63, 0.97, z, 0.02, 0.022, 0.03, 10); rd(ST2, [63.42, 0.7, z], [63.42, 0.5, z], 0.018); rd(ST2, [63.42, 0.5, z], [63.68, 0.46, z], 0.018); if (i === 1) B.box(0x3a0808, 63.38, 0.8, z + 0.18, 0.12, 0.003, 0.05, 0, 0.5);
+          B.box(DK2, 63.69, 1.5, z, 0.012, 0.92, 0.98); panel('tile', [63.682, 1.06, z - 0.47], [0, 0, 0.94], [0, 0.88, 0], 3, 3, [0.03 + i * 0.05, 0.34, 0.36 + i * 0.05, 0.78], function (x, y) { return 0.3 + 0.12 * Math.sin(y * 5 + z * 3); }); [[0.18, -0.2, 0.34], [0.05, 0.12, 0.2], [-0.24, 0.24, 0.26]].forEach(function (q) { B.box(0x5f747c, 63.6785, 1.5 + q[0], z + q[1], 0.002, q[2], 0.05, 0.6); }); B.box(0x23292b, 63.6782, 1.09, z - 0.2, 0.002, 0.05, 0.4); if (i === 1) { for (let k = 0; k < 13; k++) { const a = k / 13 * 6.283 + dr() * 0.3, l = 0.16 + dr() * 0.3; B.box(0xb8c8cc, 63.677, 1.56 + Math.cos(a) * l / 2, z + 0.06 + Math.sin(a) * l / 2, 0.002, l, 0.004, a); } B.box(DK2, 63.6768, 1.56, z + 0.06, 0.002, 0.07, 0.07, 0.5); for (let k = 0; k < 12; k++) { const px = 63.2 + dr() * 0.4, pz = z + (dr() - 0.5) * 0.7; B.tri(0x8fa4a8, [px, 0.8, pz], [px + 0.04 + dr() * 0.04, 0.801, pz + 0.01], [px + 0.01, 0.802, pz + 0.05]); } } });
+        GL.fl = -1; GL.box(0xbfe0e8, 63.66, 2.06, 25.6, 0.05, 0.045, 2.9); B.box(F1, 63.67, 2.1, 25.6, 0.07, 0.05, 3.1);
+        /* the wall opposite: three urinals between small screens, the drain, dryers, towels, a bin that has run over */
+        [60.75, 61.65, 62.55].forEach(function (x, i) { B.box(WH, x, 0.62, 27.62, 0.34, 0.62, 0.16); B.lathe(WH, x, 0, 27.55, [[0.02, 0.26], [0.1, 0.3], [0.155, 0.4], [0.165, 0.44], [0.13, 0.44], [0.08, 0.36], [0.0, 0.33]], 16); B.box(WH2, x, 0.94, 27.62, 0.36, 0.03, 0.18); rd(ST2, [x, 0.95, 27.66], [x, 1.16, 27.66], 0.012); B.cyl(ST2, x, 1.17, 27.65, 0.03, 0.03, 0.05, 10, PI / 2); if (i < 2) { B.box(PN2, x + 0.45, 0.85, 27.5, 0.03, 0.9, 0.4); box(x + 0.435, 0.4, 27.3, x + 0.465, 1.3, Z1); } box(x - 0.17, 0.26, 27.4, x + 0.17, 0.95, Z1); });
+        [24.3, 25.4].forEach(function (z) { B.box(0xb4bab8, 56.41, 1.12, z, 0.22, 0.3, 0.28); B.box(0x9aa2a0, 56.42, 0.965, z, 0.2, 0.02, 0.24); B.cyl(DK2, 56.44, 0.96, z, 0.045, 0.045, 0.03, 10); B.cyl(ST2, 56.525, 1.12, z, 0.035, 0.035, 0.02, 12, 0, 0, PI / 2); box(X0, 0.95, z - 0.14, 56.52, 1.27, z + 0.14); });
+        B.box(ST2, 56.36, 1.25, 26.45, 0.12, 0.38, 0.3); B.box(DK2, 56.4, 1.055, 26.45, 0.08, 0.02, 0.24); B.box(0xb0a890, 56.4, 1.0, 26.45, 0.006, 0.12, 0.2); B.lathe(0x4a5558, 56.72, 0, 26.45, [[0.17, 0], [0.19, 0.02], [0.215, 0.56], [0.225, 0.58], [0.2, 0.57], [0.18, 0.3]], 16); box(56.51, 0, 26.24, 56.93, 0.57, 26.66); for (let i = 0; i < 15; i++) { const a = dr() * 6.28, q = 0.14 + dr() * 0.55, up = i < 6; B.box(i % 3 ? 0xb0a890 : 0x9a927c, 56.72 + Math.sin(a) * (up ? 0.11 : q + 0.16), up ? 0.56 + dr() * 0.07 : 0.025, 26.45 + Math.cos(a) * (up ? 0.11 : q), 0.1, 0.05, 0.09, dr() * 3, dr() * 3, dr() * 3); }
+        B.cyl(F2, 60, 0.004, 24.9, 0.13, 0.13, 0.01, 18); for (let i = 0; i < 5; i++) B.box(DK2, 60 + (i - 2) * 0.045, 0.0105, 24.9, 0.018, 0.003, 0.2 - Math.abs(i - 2) * 0.045); { const g = bin('wet', 60.7, 23.4), n0 = g.p.length / 3, m = 40, put = function (r, c, x, z, y) { g.p.push(x, y, z); g.u.push(0.0625, 0.297); g.c.push(c * 1.2, c * 1.45, c * 1.5); g.f.push(0, 0, 0, 0); }; put(0, 0.2, 60.75, 23.5, 0.007); for (let i = 0; i <= m; i++) { const a = i / m * 2 * PI, r = 0.62 + 0.13 * Math.sin(a * 3 + 1) + 0.08 * Math.sin(a * 5) + 0.05 * Math.sin(a * 8 + 2); [[r * 0.8, 0.1], [r * 0.95, 0.7], [r, 0.06]].forEach(function (q) { put(q[0], q[1] * (0.7 + 0.5 * Math.max(0, Math.sin(a - 0.6))), 60.75 + Math.cos(a) * q[0] * 1.25, 23.5 + Math.sin(a) * q[0] * 0.8, 0.007); }); } for (let i = 0; i < m; i++) { const a = n0 + 1 + i * 3, b = a + 3; g.i.push(n0, b, a, a, b, b + 1, a, b + 1, a + 1, a + 1, b + 1, b + 2, a + 1, b + 2, a + 2); } }          // the water that never quite runs off
+        // the yellow sign nobody read, pipes under the ceiling, one of them leaking
+        [-1, 1].forEach(function (s) { const T = function (c, y, w, h, o) { B.box(c, 61.9, y, 24.75 + s * (0.012 + (0.58 - y) * 0.3 + o), w, h, 0.01, -s * 0.29); }; T(0xc9a01c, 0.29, 0.28, 0.6, 0); T(DK2, 0.37, 0.034, 0.2, 0.008); T(DK2, 0.21, 0.034, 0.036, 0.008); [-1, 1].forEach(function (q) { B.box(DK2, 61.9 + q * 0.125, 0.29, 24.75 + s * 0.108, 0.012, 0.56, 0.01, -s * 0.29); }); }); B.box(DK2, 61.9, 0.585, 24.75, 0.12, 0.02, 0.05); box(61.76, 0, 24.62, 62.04, 0.56, 24.88);
+        rd(0x5a4632, [X0, 2.74, 22.9], [X1, 2.74, 22.9], 0.05, 9); rd(0x59666a, [X0, 2.8, 23.12], [X1, 2.8, 23.12], 0.03, 8); rd(0x59666a, [60.7, 2.8, 23.12], [60.7, 2.8, 27.7], 0.025, 8); [57.5, 60.7, 63].forEach(function (x) { B.cyl(F2, x, 2.74, 22.9, 0.065, 0.065, 0.07, 10, 0, 0, PI / 2); B.box(F2, x, 2.84, 22.9, 0.05, 0.12, 0.05); }); B.box(RST, 60.7, 2.74, 22.9, 0.16, 0.112, 0.112); B.box(DK2, 57.4, 2.885, 25.4, 0.6, 0.02, 0.6); for (let i = 0; i < 7; i++) B.box(ST2, 57.4, 2.87, 25.16 + i * 0.08, 0.54, 0.012, 0.02, 0.5);
+        for (let i = 0; i < 34; i++) { const s = i % 4, a = dr(), h = 0.2 + dr() * 0.7, x = s === 0 ? X0 + 0.004 : s === 1 ? X1 - 0.004 : X0 + a * (X1 - X0), z = s < 2 ? Z0 + a * (Z1 - Z0) : (s === 2 ? Z0 + 0.004 : Z1 - 0.004); if (s === 3 && x < 60) continue; B.box(i % 3 ? 0x3a3a2c : 0x3a2a1c, x, dr() < 0.5 ? h / 2 : H - h / 2, z, s < 2 ? 0.003 : 0.02 + dr() * 0.05, h, s < 2 ? 0.02 + dr() * 0.05 : 0.003); }
+        for (let i = 0; i < 9; i++) { const x = 57 + dr() * 5.6, z = 22.6 + dr() * 4.4; B.box(0xa8a08a, x, 0.012, z, 0.1 + dr() * 0.12, 0.003, 0.09, 0, dr() * 3, 0.03); } NOTES.push([1, 58.95, 1.55, 20.31, 0, 0.001, 0], [1, X0 + 0.012, 1.55, 23.1, PI / 2, 0.5, 0]);
+        // the sign over the corridor: WC in blue tubes, to be read from both ends
+        { const x = 59.98, y = 2.42, z = 28.75; B.box(DK2, x, y, z, 0.05, 0.42, 0.66); B.box(ST2, x, y + 0.215, z, 0.06, 0.02, 0.68); B.box(ST2, x, y - 0.215, z, 0.06, 0.02, 0.68); [-0.24, 0.24].forEach(function (q) { rd(F2, [x, y + 0.2, z + q], [x, 3.1, z + q], 0.01); }); GL.fl = 0; [-1, 1].forEach(function (s) { const px = x + s * 0.03, V = function (u, v, l, a) { GL.box(0x8fe0ff, px, y + v, z - s * u, 0.012, l, 0.022, a * s); }; V(-0.245, 0, 0.27, 0.16); V(-0.185, -0.03, 0.2, -0.3); V(-0.125, -0.03, 0.2, 0.3); V(-0.065, 0, 0.27, -0.16); V(0.075, 0, 0.2, 0); V(0.15, 0.125, 0.13, PI / 2); V(0.15, -0.125, 0.13, PI / 2); }); lamp(x, y, z + 0.5, 0.5, 0.85, 1, 0.2, 0, 4); }
+        /* what moves: made here at its place, so that it gets the light of its place, and kept as points round its own hinge; Loo turns it */
+        const mov = function (k, i, ox, oy, oz, fn, up) { const b0 = B; B = Props.Bag(); fn(); const g = B.geo(), P = g.attributes.position, N = g.attributes.normal, K = g.attributes.color, U = g.attributes.uv, n = P.count, o = { k: k, i: i, o: [ox, oy, oz], n: n, p: new Float32Array(P.array.subarray(0, n * 3)), c: [], f: [], u: new Float32Array(U.array.subarray(0, n * 2)) }; B = b0;
+          for (let q = 0; q < n; q++) { const L = lit(ox + P.getX(q), oy + P.getY(q), oz + P.getZ(q), up ? 0 : N.getX(q), up ? Math.max(0.55, N.getY(q)) : N.getY(q), up ? 0.6 : N.getZ(q)), a = ao(ox + P.getX(q), 0, oz + P.getZ(q)) * 1.15; o.c.push(K.getX(q) * L[0] * a, K.getY(q) * L[1] * a, K.getZ(q) * L[2] * a); o.f.push(K.getX(q) * L[3] * a, K.getY(q) * L[4] * a, K.getZ(q) * L[5] * a, L[6]); } looParts.push(o); };
+        for (let i = 0; i < 5; i++) { const x = X0 + SW * i, cx = x + 0.74, c = i % 2 ? PN2 : PN;
+          mov('door', i, x + 0.22, 0, ZF, function () { B.box(c, 0.41, 1.08, 0, 0.81, 1.84, 0.028); [0.158, 2.002].forEach(function (y) { B.box(ST2, 0.41, y, 0, 0.82, 0.012, 0.034); }); [0.004, 0.816].forEach(function (u) { B.box(ST2, u, 1.08, 0, 0.01, 1.85, 0.034); }); [0.42, 1.78].forEach(function (y) { B.cyl(ST2, 0, y, 0, 0.019, 0.019, 0.13, 9); B.box(ST2, 0.07, y, 0.017, 0.13, 0.05, 0.006); B.box(ST2, 0.07, y, -0.017, 0.13, 0.05, 0.006); });
+            [-1, 1].forEach(function (s) { B.rod(ST2, [0.72, 1.12, s * 0.045], [0.72, 1.32, s * 0.045], 0.009, 0.009, 8); [1.13, 1.31].forEach(function (y) { B.rod(ST2, [0.72, y, 0], [0.72, y, s * 0.045], 0.008, 0.008, 7); }); }); B.box(ST2, 0.72, 1.025, 0.021, 0.17, 0.022, 0.006); B.box(ST2, 0.72, 0.935, 0.021, 0.17, 0.022, 0.006); [-1, 1].forEach(function (s) { B.box(ST2, 0.72 + s * 0.054, 0.98, 0.021, 0.062, 0.07, 0.006); });
+            [0.645, 0.795].forEach(function (u) { B.box(ST2, u, 0.98, -0.03, 0.02, 0.05, 0.034); }); B.box(ST2, 0.71, 0.98, -0.0155, 0.2, 0.075, 0.004); B.rod(ST2, [0.41, 1.72, -0.014], [0.41, 1.7, -0.06], 0.008, 0.008, 7); B.rod(ST2, [0.41, 1.7, -0.06], [0.41, 1.74, -0.07], 0.008, 0.008, 7);
+            if (i === 3) for (let q = 0; q < 5; q++) B.box(0x4a0a0a, 0.3 + q * 0.03, 0.72 - q * 0.02, -0.0155, 0.014, 0.3 + (q % 3) * 0.1, 0.003, 0, 0, 0.12); if (i === 1) for (let q = 0; q < 3; q++) B.box(0x232a2a, 0.3 + q * 0.07, 1.3, 0.0155, 0.01, 0.26, 0.003, 0, 0, 0.35 - q * 0.1); if (i === 4) { B.box(0xc8c0a0, 0.38, 1.42, 0.016, 0.2, 0.26, 0.003, 0, 0, 0.04); for (let q = 0; q < 4; q++) B.box(0x2a2a2a, 0.38, 1.5 - q * 0.045, 0.0185, 0.14 - (q % 2) * 0.04, 0.012, 0.002, 0, 0, 0.04); } });
+          mov('bolt', i, x + 0.22, 0, ZF, function () { B.rod(0xb8c0c0, [0.63, 0.98, -0.034], [0.825, 0.98, -0.034], 0.0125, 0.0125, 10); B.rod(0xb8c0c0, [0.71, 0.98, -0.034], [0.71, 0.98, -0.062], 0.009, 0.009, 8); B.cyl(0xc8cec8, 0.71, 0.98, -0.068, 0.019, 0.019, 0.016, 12, PI / 2); B.box(0x3ad070, 0.72, 0.98, 0.0165, 0.05, 0.068, 0.004); B.box(0xe03020, 0.67, 0.98, 0.0165, 0.05, 0.068, 0.004); });
+          mov('lid', i, cx, 0.443, 20.655, function () { B.cyl(WH2, 0, 0.008, 0.205, 0.2, 0.204, 0.016, 22); B.cyl(WH, 0, 0.019, 0.205, 0.176, 0.198, 0.008, 22); B.box(WH2, 0, 0.006, 0.03, 0.2, 0.014, 0.08); }, true);
+          mov('hand', i, cx - 0.14, 0.7, 20.497, function () { B.cyl(ST2, 0, 0, 0.012, 0.017, 0.017, 0.024, 10, PI / 2); B.rod(ST2, [0, 0, 0.026], [0.085, -0.004, 0.03], 0.0085, 0.007, 8); });
+          mov('pond', i, cx, 0.302, 20.86, function () { const w = i === 3 ? 0x5a1512 : 0x4a6a6c, w2 = i === 3 ? 0x7a2a20 : 0x86a4a4; B.cyl(w, 0, 0, 0, 0.118, 0.1, 0.006, 20); for (let q = 0; q < 6; q++) { const a = q * 1.047, r = 0.035 + (q % 3) * 0.026; B.box(w2, Math.sin(a) * r, 0.0036, Math.cos(a) * r, 0.05, 0.001, 0.005, 0, a, 0); } }); }
+        [24.5, 25.6, 26.7].forEach(function (z, i) { mov('jet', i, 63.443, 0.94, z, function () { const w = i === 1 ? 0x8a5a38 : 0xa8c4cc; B.cyl(w, 0, -0.115, 0, 0.0085, 0.0065, 0.23, 8); B.cyl(w, 0, -0.226, 0, 0.034, 0.05, 0.004, 12); for (let q = 0; q < 5; q++) { const a = q * 1.257; B.box(w, Math.sin(a) * 0.045, -0.218, Math.cos(a) * 0.045, 0.006, 0.02, 0.006, 0, a, 0.5); } }); }); }
       (function () {
         const r = mkRand(31818), E0 = new THREE.Euler(), Q0 = new THREE.Quaternion(), rr = function (a, b) { return a + r() * (b - a); }, pick = function (l) { return l[r() * l.length | 0]; };
         const LAB = 0x2f9a5c, MED = 0xb8322a, CREW = 0xd08a3a, CARGO = 0xc7a01c, CORE = 0x2f78c8, DECK = 0x7a5ac0, GREY = 0x9aa4a6, RED = 0xa8261c, WHITE = 0xc8ccc8, BRASS = 0xa8843a;
@@ -17099,7 +17155,7 @@ window.PX_EARLY = (function () {
           function (f) { f.box(F2, 0, 2.2, 0.03, 0.3, 0.2, 0.06); f.glow(0xffa040, 0, 2.2, 0.08, 0.2, 0.1, 0.06); [-0.08, 0, 0.08].forEach(function (a) { f.rod(DK, [a, 2.09, 0.12], [a, 2.31, 0.12], 0.008, 0.008, 4); }); const p = f.p(0, 0.5); lamp(p[0], 2.1, p[1], 1, 0.62, 0.28, 0.42, -1, 6); },
           function (f) { f.box(DK, 0, 1.55, 0.012, 0.62, 0.66, 0.02); f.box(F1, 0.4, 1.5, 0.2, 0.03, 0.66, 0.4); for (let i = 0; i < 7; i++) { const a = -0.24 + i * 0.075, e = rr(1.2, 1.4); f.rod([0x6e1f18, 0x1f3f5a, 0x7a6a1a, 0x3a5a3a][i % 4], [a, 1.86, 0.03], [a + rr(-0.04, 0.04), e + 0.2, 0.07], 0.01, 0.01, 4); f.rod([0x6e1f18, 0x1f3f5a, 0x7a6a1a, 0x3a5a3a][i % 4], [a, e + 0.2, 0.07], [a + rr(-0.05, 0.05), e, rr(0.08, 0.18)], 0.01, 0.01, 4); } f.box(0x2a6a4a, -0.12, 1.35, 0.03, 0.2, 0.14, 0.02); f.glow(0xffd080, 0.1, 1.32, 0.1, 0.02, 0.02, 0.02, 0); },
           function (f) { const p = f.p(0, 0.2); ring(0x2f78c8, p[0], 1.5, p[1], 0.15, 0.016, 10, f.t); f.rod(0x2f78c8, [-0.15, 1.5, 0.2], [0.15, 1.5, 0.2], 0.011); f.rod(0x2f78c8, [0, 1.35, 0.2], [0, 1.65, 0.2], 0.011); f.rod(ST, [0, 1.5, 0.02], [0, 1.5, 0.2], 0.022); f.rod(0x59666a, [0, 1.12, 0.05], [0, 2.6, 0.05], 0.045, 0.045, 8); }];
-        for (let k = 0, g = 0; k < NZ; k++) for (let i = 0; i < NX; i++) { if (zone(i, k) !== 'C') continue; const x = i * C, z = k * C; [0, 1, 2, 3].forEach(function (s) { if ([zone(i, k - 1), zone(i + 1, k), zone(i, k + 1), zone(i - 1, k)][s] !== '#' || r() < 0.42) return; const u = rr(-1.1, 1.1), px = s === 1 ? x + C : (s === 3 ? x : x + 2 + u), pz = s === 2 ? z + C : (s === 0 ? z : z + 2 + u); if (used.some(function (q) { return Math.hypot(q[0] - px, q[1] - pz) < 1.05; })) return; used.push([px, pz]); const t = [0, -PI / 2, PI, PI / 2][s], f = at3(px, pz, t); f.t = t; gear[g++ % gear.length](f); }); }
+        for (let k = 0, g = 0; k < NZ; k++) for (let i = 0; i < NX; i++) { if (zone(i, k) !== 'C') continue; const x = i * C, z = k * C; [0, 1, 2, 3].forEach(function (s) { if ([nb(i, k, 0, -1), nb(i, k, 1, 0), nb(i, k, 0, 1), nb(i, k, -1, 0)][s] !== '#' || r() < 0.42) return; const u = rr(-1.1, 1.1), px = s === 1 ? x + C : (s === 3 ? x : x + 2 + u), pz = s === 2 ? z + C : (s === 0 ? z : z + 2 + u); if (used.some(function (q) { return Math.hypot(q[0] - px, q[1] - pz) < 1.05; })) return; used.push([px, pz]); const t = [0, -PI / 2, PI, PI / 2][s], f = at3(px, pz, t); f.t = t; gear[g++ % gear.length](f); }); }
         // three little sweepers that ran out of power, one still blinking
         [[19.2, 31.9, 1.1, 0], [58.4, 18.9, 2.6, -1], [64.8, 46.9, 4, -1]].forEach(function (q) { B.cyl(0x3a4246, q[0], 0.055, q[1], 0.21, 0.22, 0.08, 16); B.cyl(GREY, q[0], 0.1, q[1], 0.17, 0.19, 0.02, 16); B.cyl(DK, q[0] + Math.sin(q[2]) * 0.1, 0.12, q[1] + Math.cos(q[2]) * 0.1, 0.04, 0.05, 0.03, 8); GL.fl = q[3]; GL.box(q[3] < 0 ? 0x601810 : 0x40ff90, q[0] + Math.sin(q[2]) * 0.2, 0.07, q[1] + Math.cos(q[2]) * 0.2, 0.05, 0.015, 0.02, 0, q[2]); });
       })();
@@ -17110,9 +17166,10 @@ window.PX_EARLY = (function () {
       { const g = GL.geo(), P = g.attributes.position, K = g.attributes.color; let q = 0; GL.runs.forEach(function (r) { for (let i = r.a; i < r.b; i++) { const b = bin('glow', P.getX(i - (i - r.a) % 3), P.getZ(i - (i - r.a) % 3)), n = b.p.length / 3, c = r.fl; b.p.push(P.getX(i), P.getY(i), P.getZ(i)); b.u.push(0, 0); if (c < 0) { b.c.push(K.getX(i), K.getY(i), K.getZ(i)); b.f.push(0, 0, 0, 0); } else { b.c.push(K.getX(i) * 0.08, K.getY(i) * 0.08, K.getZ(i) * 0.08); b.f.push(K.getX(i), K.getY(i), K.getZ(i), c); } b.i.push(n); } }); }
       UK = { value: new THREE.Vector4(1, 1, 1, 1) }; const mk = function (map, o) { const m = new THREE.MeshBasicMaterial(Object.assign({ map: map, vertexColors: true }, o || {})); m.onBeforeCompile = function (sh) { THREE.Material.prototype.onBeforeCompile.call(m, sh); sh.uniforms.uK4 = UK; sh.vertexShader = 'attribute vec4 aFl; uniform vec4 uK4;\n' + sh.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n  vColor.xyz += aFl.xyz * (aFl.w < 0.5 ? uK4.x : (aFl.w < 1.5 ? uK4.y : (aFl.w < 2.5 ? uK4.z : uK4.w)));'); }; return m; };
       const glowM = mk(null); const g0 = glowM.onBeforeCompile; glowM.onBeforeCompile = function (sh) { sh.uniforms.uK4 = UK; sh.vertexShader = 'attribute vec4 aFl; uniform vec4 uK4;\n' + sh.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n  vColor.xyz += aFl.xyz * (aFl.w < 0.5 ? uK4.x : (aFl.w < 1.5 ? uK4.y : (aFl.w < 2.5 ? uK4.z : uK4.w)));'); };
-      const MM = { wall: mk(TX.wall), floor: mk(TX.floor), ceil: mk(TX.ceil), det: mk(Props.mat().map), glow: glowM, glass: mk(TX.glass, { transparent: true, opacity: 0.55, depthWrite: false }) };
+      const MM = { wall: mk(TX.wall), floor: mk(TX.floor), ceil: mk(TX.ceil), det: mk(Props.mat().map), glow: glowM, glass: mk(TX.glass, { transparent: true, opacity: 0.55, depthWrite: false }), tile: mk(TX.tile), wet: mk(TX.tile, { transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }) };
       for (const k in surf) { const b = surf[k], g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(b.u, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(b.c, 3)); g.setAttribute('aFl', new THREE.Float32BufferAttribute(b.f, 4)); g.setIndex(b.p.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(b.i, 1) : new THREE.Uint16BufferAttribute(b.i, 1)); g.computeBoundingSphere(); const m = new THREE.Mesh(g, MM[b.m]); m.name = 'station ' + b.m; m._nw = true; m.position.set(SX, 0, SZ); if (b.m === 'glass') m.renderOrder = 3; root.add(m); }
       signs(NOTES, lit); space(); hologram();
+      { const P = [], K = [], F = [], U = [], by = {}; looParts.forEach(function (o) { o.at = P.length / 3; (by[o.k] || (by[o.k] = []))[o.i] = o; for (let i = 0; i < o.p.length; i++) P.push(o.p[i] + o.o[i % 3]); o.c.forEach(function (v) { K.push(v); }); o.f.forEach(function (v) { F.push(v); }); o.u.forEach(function (v) { U.push(v); }); o.c = o.f = o.u = null; }); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(K, 3)); g.setAttribute('aFl', new THREE.Float32BufferAttribute(F, 4)); g.boundingSphere = new THREE.Sphere(new V3(60, 1.2, 23.5), 5.5); looMesh = new THREE.Mesh(g, MM.det); looMesh.name = 'washroom'; looMesh._nw = looMesh._nf = true; looMesh.position.set(SX, 0, SZ); looMesh.userData.parts = by; root.add(looMesh); for (let i = 0; i < 5; i++) looSol.push(box(56.52 + 1.48 * i, -60, 22.23, 57.34 + 1.48 * i, -58, 22.27)); }          // (v323: the washroom's doors, bolts, lids, levers and water: see Loo)
       /* ---- (v313) one more pod, tank, shelf, console, suit or container, for the Misplaced: made by the same hands as the real ones and lit by the lamps of the place where it stands ---- */
       const MAKER = { pod: function () { pod(0, 0, 0, 1); }, tank: function () { tank(0, 0, 1); }, shelf: function () { shelf(0, 0, 0, 5); }, desk: function () { desk(0, 0, 0, 0x2a7ac0, -1); }, suit: function () { suit(0, 0, 0); }, cont: function () { cont(0, 0, 0, 0, [0x7a3a24, 0x2f5a6a, 0x4a5a3a, 0x7a5a24][R() * 4 | 0]); } };
       relight = function (o) {                                                     // the loose props: their own colours under the light of the place where they stand, on the station's own surface
@@ -17151,7 +17208,16 @@ window.PX_EARLY = (function () {
       ft(3, '#414b4f', function (X, Y) { for (let i = 0; i < 16; i++) for (let k = 0; k < 16; k++) { y.save(); y.translate(X + i * 32 + 16, Y + k * 32 + 16); y.rotate((i + k) % 2 ? 0.785 : -0.785); y.fillStyle = 'rgba(205,220,225,0.17)'; y.fillRect(-12, -3, 24, 6); y.fillStyle = 'rgba(0,0,0,0.25)'; y.fillRect(-12, 3, 24, 2); y.restore(); } y.strokeStyle = 'rgba(0,0,0,0.65)'; y.lineWidth = 5; y.strokeRect(X, Y, S / 2, S); y.strokeRect(X, Y, S, S / 2); });
       const c = cnv(512, 512), z = c.getContext('2d'); z.fillStyle = '#262d30'; z.fillRect(0, 0, S, S); for (let i = 0; i < 4; i++) for (let k = 0; k < 4; k++) { z.fillStyle = i * 4 + k !== 6 ? ((i + k) % 2 ? '#525e62' : '#495458') : '#15191b'; z.fillRect(i * 128 + 5, k * 128 + 5, 118, 118); z.strokeStyle = 'rgba(0,0,0,0.5)'; z.lineWidth = 3; z.strokeRect(i * 128 + 5, k * 128 + 5, 118, 118); } [['#5a4632', 60, 18], ['#5d6b70', 330, 26], ['#2a3a44', 366, 12]].forEach(function (q) { const g = z.createLinearGradient(q[1], 0, q[1] + q[2], 0); g.addColorStop(0, '#000'); g.addColorStop(0.45, q[0]); g.addColorStop(1, '#000'); z.fillStyle = g; z.fillRect(q[1], 0, q[2], S); }); wear(z, 0, 0, S, r, 300);
       const gl = cnv(256, 256), q = gl.getContext('2d'); q.fillStyle = 'rgba(120,170,190,0.10)'; q.fillRect(0, 0, 256, 256); const lg = q.createLinearGradient(0, 256, 256, 0); lg.addColorStop(0.3, 'rgba(200,230,255,0)'); lg.addColorStop(0.42, 'rgba(200,230,255,0.16)'); lg.addColorStop(0.5, 'rgba(200,230,255,0.02)'); lg.addColorStop(0.6, 'rgba(200,230,255,0.12)'); lg.addColorStop(0.7, 'rgba(200,230,255,0)'); q.fillStyle = lg; q.fillRect(0, 0, 256, 256); for (let i = 0; i < 60; i++) { q.fillStyle = 'rgba(210,225,230,' + (0.03 + r() * 0.1).toFixed(2) + ')'; q.fillRect(r() * 256, r() * 256, 1 + r() * 3, 1 + r() * 14); } q.strokeStyle = 'rgba(230,245,255,0.5)'; q.lineWidth = 1; for (let i = 0; i < 9; i++) { q.beginPath(); q.moveTo(196, 70); let px = 196, py = 70; for (let k = 0; k < 4; k++) { px += Math.cos(i * 0.7) * 16 + (r() - 0.5) * 12; py += Math.sin(i * 0.7) * 16 + (r() - 0.5) * 12; q.lineTo(px, py); } q.stroke(); }
-      return { wall: tex(w), floor: tex(f), ceil: tex(c, true), glass: tex(gl) };
+      // (v323) the washroom: its wall (left half: a dark foot, white tiles, a band, tired paint above) and its floor (right half: small tiles, two colours)
+      const tc = cnv(1024, 512), e = tc.getContext('2d'), rt = mkRand(777); { const W2 = 512, tw = W2 / 12, th = 28;
+        e.fillStyle = '#7c8a88'; e.fillRect(0, 0, W2, 512); for (let i = 0; i < 26; i++) { const px = rt() * W2, py = rt() * 210, q = 14 + rt() * 60, g = e.createRadialGradient(px, py, 0, px, py, q), k = rt() < 0.6; g.addColorStop(0, k ? 'rgba(48,56,40,0.35)' : 'rgba(190,200,192,0.2)'); g.addColorStop(1, 'rgba(60,60,40,0)'); e.fillStyle = g; e.fillRect(px - q, py - q, q * 2, q * 2); }
+        for (let i = 0; i < 14; i++) { const px = rt() * W2, py = rt() * 190; e.fillStyle = 'rgba(48,54,52,0.55)'; e.beginPath(); e.moveTo(px, py); for (let k = 1; k < 7; k++) e.lineTo(px + Math.cos(k) * (4 + rt() * 12), py + Math.sin(k) * (3 + rt() * 9)); e.fill(); }
+        const y0 = 512 - 9 * th - 24; e.fillStyle = '#3c4644'; e.fillRect(0, y0 - 16, W2, 512 - y0 + 16); for (let k = 0; k < 9; k++) for (let i = 0; i < 12; i++) { const v = 176 + rt() * 26 | 0, bad = rt(); if (bad < 0.025) { e.fillStyle = '#5a5f58'; e.fillRect(i * tw + 1.5, y0 + k * th + 1.5, tw - 3, th - 3); continue; } e.fillStyle = 'rgb(' + (v - 6) + ',' + (v + 4) + ',' + v + ')'; e.fillRect(i * tw + 1.5, y0 + k * th + 1.5, tw - 3, th - 3); e.fillStyle = 'rgba(255,255,255,0.22)'; e.fillRect(i * tw + 2.5, y0 + k * th + 2.5, tw - 6, 3); e.fillStyle = 'rgba(0,0,0,0.13)'; e.fillRect(i * tw + 2.5, y0 + (k + 1) * th - 5, tw - 5, 3); if (bad > 0.95) { e.strokeStyle = 'rgba(20,24,22,0.7)'; e.lineWidth = 1.3; e.beginPath(); e.moveTo(i * tw + rt() * tw, y0 + k * th); e.lineTo(i * tw + rt() * tw, y0 + k * th + th * 0.5); e.lineTo(i * tw + rt() * tw, y0 + (k + 1) * th); e.stroke(); } }
+        for (let i = 0; i < 24; i++) { e.fillStyle = i % 2 ? '#2f7a74' : '#285f5c'; e.fillRect(i * W2 / 24 + 1, y0 - 14, W2 / 24 - 2, 12); } e.fillStyle = '#283230'; e.fillRect(0, 488, W2, 24); e.fillStyle = 'rgba(255,255,255,0.12)'; e.fillRect(0, 488, W2, 2);
+        for (let i = 0; i < 20; i++) { const px = rt() * W2, l = 60 + rt() * 220, g = e.createLinearGradient(0, y0 - 40, 0, y0 - 40 + l); g.addColorStop(0, 'rgba(70,54,24,0)'); g.addColorStop(0.3, 'rgba(70,54,24,' + (0.12 + rt() * 0.2).toFixed(2) + ')'); g.addColorStop(1, 'rgba(70,54,24,0)'); e.fillStyle = g; e.fillRect(px, y0 - 40, 2 + rt() * 9, l); } { const g = e.createLinearGradient(0, 400, 0, 490); g.addColorStop(0, 'rgba(30,34,20,0)'); g.addColorStop(1, 'rgba(30,34,20,0.45)'); e.fillStyle = g; e.fillRect(0, 400, W2, 90); }
+        const n = 14, q = 512 / n; e.fillStyle = '#23292a'; e.fillRect(512, 0, 512, 512); for (let i = 0; i < n; i++) for (let k = 0; k < n; k++) { const v = rt() * 18 | 0, c = (i + k) % 2; if (rt() < 0.012) { e.fillStyle = '#34383a'; } else e.fillStyle = c ? 'rgb(' + (128 + v) + ',' + (138 + v) + ',' + (132 + v) + ')' : 'rgb(' + (54 + v) + ',' + (84 + v) + ',' + (84 + v) + ')'; e.fillRect(512 + i * q + 1.3, k * q + 1.3, q - 2.6, q - 2.6); e.fillStyle = 'rgba(255,255,255,0.1)'; e.fillRect(512 + i * q + 2, k * q + 2, q - 5, 2); }
+        for (let i = 0; i < 16; i++) { const px = 512 + rt() * 512, py = rt() * 512, r2 = 16 + rt() * 70; e.save(); e.beginPath(); e.rect(512, 0, 512, 512); e.clip(); const g = e.createRadialGradient(px, py, 0, px, py, r2); g.addColorStop(0, 'rgba(26,24,14,' + (0.2 + rt() * 0.28).toFixed(2) + ')'); g.addColorStop(1, 'rgba(26,24,14,0)'); e.fillStyle = g; e.fillRect(px - r2, py - r2, r2 * 2, r2 * 2); e.restore(); } }
+      return { wall: tex(w), floor: tex(f), ceil: tex(c, true), glass: tex(gl), tile: tex(tc) };
     }
     /* ---- the writing on the walls ---- */
     // (v318) four notices, a board with sums on it, two films of a chest: the lower half of the signs' picture
@@ -17197,7 +17263,7 @@ window.PX_EARLY = (function () {
       if (spark.visible) { const d = Math.min(0.05, Math.max(0, t - S.last)); S.last = t; S.t += d; for (let i = 0; i < 14; i++) { const v = S.v[i]; v[1] -= 9 * d; let y = A.getY(i) + v[1] * d; if (y < 0.02) { y = 0.02; v[1] *= -0.3; } A.setXYZ(i, A.getX(i) + v[0] * d, y, A.getZ(i) + v[2] * d); } A.needsUpdate = true; if (S.t > 1.1) spark.visible = false; }
     }
     return {
-      thing: function (id, x, y, z, r) { build(); return thing(id, x, y, z, r); }, active: function () { return inP; }, bounds: bounds, spawn: spawn, pools: [], root: root, map: MAP, geom: { SX: SX, SZ: SZ, C: C, NX: NX, NZ: NZ, zone: zone, HGT: HGT },
+      thing: function (id, x, y, z, r) { build(); return thing(id, x, y, z, r); }, loo: function () { return looMesh; }, looBox: function (i) { return looSol[i] || null; }, active: function () { return inP; }, bounds: bounds, spawn: spawn, pools: [], root: root, map: MAP, geom: { SX: SX, SZ: SZ, C: C, NX: NX, NZ: NZ, zone: zone, HGT: HGT },
       enter: function () { if (inP) return; build(); look(); listIn(); root.visible = true; inP = true; haveSafe = false; arrive(); },
       leave: function () { if (!inP) return; restoreLook(); inP = false; root.visible = false; listOut(); arrive(); },
       peek: function (on, pos) { if (inP) return; if (on) { build(); look(); root.visible = true; peeking = true; if (pos) frame(performance.now() / 1000, pos.x, pos.z); } else { if (peeking) restoreLook(); root.visible = false; peeking = false; } },
@@ -22826,7 +22892,7 @@ window.PX_EARLY = (function () {
     function genSpots(map, seed, n) {
       setMap(map);
       const r = mkRand(seed), cx = (B.x0 + B.x1) / 2, cz = (B.z0 + B.z1) / 2, a0 = r() * 6.2832, out = [];
-      const ok = function (x, z) { return x > B.x0 + 2 && x < B.x1 - 2 && z > B.z0 + 2 && z < B.z1 - 2 && !inBay(x, z, 2.5) && free(x, z) && free(x + 0.8, z) && free(x - 0.8, z) && free(x, z + 0.8) && free(x, z - 0.8); };
+      const ok = function (x, z) { return x > B.x0 + 2 && x < B.x1 - 2 && z > B.z0 + 2 && z < B.z1 - 2 && !(map === 'station' && Loo.room(x, z)) && !inBay(x, z, 2.5) && free(x, z) && free(x + 0.8, z) && free(x - 0.8, z) && free(x, z + 0.8) && free(x, z - 0.8); };
       // not a closet or an island: from the spot you can walk (in 1 m steps) over at least 300 clear squares
       const roomy = function (x, z) {
         const seen = new Set([0]), q = [[0, 0]]; let c = 0;
@@ -23872,7 +23938,7 @@ window.PX_EARLY = (function () {
      (role 2) draw it from that. Whoever it holds counts his own five seconds; when he dies or breaks free his pose says so. If the player who runs it leaves or dies, the next one takes over from where it stands.
      ===================================================================== */
   const AiMon = (function () {
-    const ID = 31000, HOLD_T = 5, STUN_T = 3, GRACE_T = 4, SPEED = 3.4, RUSH = 4.6, GRAB_D = 1.7, KILL_D = 1.5, CELL = 0.5, BR = 0.42, BK = 4;
+    const ID = 31000, HOLD_T = 5, STUN_T = 3, GRACE_T = 4, SPEED = 3.4, RUSH = 4.6, GRAB_D = 1.7, KILL_D = 1.5, CELL = 0.5, BR0 = 0.42, BR = BR0, BK = 4;
     let armed = false, map = '', av = null, mode = 'off', timer = 0, x = 0, z = 0, gy = 0, yaw = 0, walk = 0, holdT = 0, lostT = 0, stuckT = 0, sx = 0, sz = 0, pickT = 0, planT = 0;
     let W = null, path = [], pi = 0, tgt = null, side = 1, plans = 0, partial = false;
     let kind = '', lk = null, hideT = 0, huntT = 0, calmT = 0, tries = 0, force = null;                  // (v312) kind 'mis': the Misplaced. It goes and stands somewhere as a thing (often near a generator, sometimes as one), waits, comes out when somebody is near, hunts for a while and hides again
@@ -23938,6 +24004,7 @@ window.PX_EARLY = (function () {
       }
     }
     function bodyHit(px, pz) {
+      const BR = map === 'station' && Loo.tight(px, pz) ? 0.24 : BR0;                                              // (v323: it draws its shoulders in to get into a stall)
       const l = W.bk.get(Math.floor((px - W.x0) / BK) * 4096 + Math.floor((pz - W.z0) / BK));
       if (!l) return false;
       for (let i = 0; i < l.length; i++) {
@@ -24121,6 +24188,7 @@ window.PX_EARLY = (function () {
       kind: function () { return kind; }, force: function (k) { force = k; }, lurk: function () { return { lk: lk, hideT: hideT, huntT: huntT }; },
       end: function () { Mimic.drop(ID, true); armed = false; mode = 'off'; tgt = null; path = []; job = null; W = null; if (av) av.g.visible = false; },
       armed: function () { return armed; },
+      stale: function () { if (W) { W.n = -1; path = []; job = null; planT = 0; } },
       mode: function () { return mode; },
       holding: function () { return mode === 'hold' && (Bots.role() === 2 ? holdId === myId() && !brk : !holdId); },
       target: function () { return tgt ? tgt.kind : ''; },
@@ -24197,15 +24265,16 @@ window.PX_EARLY = (function () {
               const tdx = tgt.x - x, tdz = tgt.z - z, td = Math.hypot(tdx, tdz) || 1;
               tyaw = Math.atan2(-tdx, -tdz);
               let da = tyaw - yaw; da = Math.atan2(Math.sin(da), Math.cos(da)); yaw += da * Math.min(1, 9 * dt);
+              const dst = map === 'station' ? Loo.front(x, z, tgt.x, tgt.z) : null, gx = dst ? dst[0] : tgt.x, gz = dst ? dst[1] : tgt.z;                 // (v323: somebody behind a bolted stall door: to the door first)
               const sp = calmT > 0 ? 0 : (td < 5 ? RUSH : SPEED) * (kind === 'mis' ? 0.88 : 1); reach = td < 3.2;
               planT -= dt;
               if (job) { if (stepJob(job, 1500)) { path = job.res || []; pi = 1; partial = job.partial; planT = partial ? 0.6 : 1.4; plans++; job = null; } }
-              else if (!path.length || planT <= 0 || (Math.hypot(path[path.length - 1].x - tgt.x, path[path.length - 1].z - tgt.z) > 3 && planT < 1)) {   // a way to the prey, again every 1.4 s (or at once when it has moved a long way)
-                job = beginJob(x, z, tgt.x, tgt.z, 12000);
+              else if (!path.length || planT <= 0 || (Math.hypot(path[path.length - 1].x - gx, path[path.length - 1].z - gz) > (dst ? 0.8 : 3) && planT < 1)) {   // a way to the prey, again every 1.4 s (or at once when it has moved a long way)
+                job = beginJob(x, z, gx, gz, 12000);
                 if (!job) { path = []; planT = 0.5; }
               }
               let ok = false;
-              if (td < 3.5 && lineFree(x, z, tgt.x, tgt.z)) ok = walkTo(tgt.x, tgt.z, sp, dt);          // close and clear: straight at it
+              if (td < 3.5 && !dst && lineFree(x, z, tgt.x, tgt.z)) ok = walkTo(tgt.x, tgt.z, sp, dt);          // close and clear: straight at it
               else if (path.length) {
                 while (pi < path.length - 1 && (Math.hypot(path[pi].x - x, path[pi].z - z) < 0.35 || lineFree(x, z, path[pi + 1].x, path[pi + 1].z))) pi++;
                 const wp = path[Math.min(pi, path.length - 1)];
@@ -24214,7 +24283,8 @@ window.PX_EARLY = (function () {
               walk += sp * dt * 2.2;
               if (ok) stuckT = 0; else stuckT += dt;
               if (stuckT > 1.2) { path = []; planT = 0; job = null; side = -side; if (stuckT > 4) { relocate(); stuckT = 0; } }
-              if (tgt.kind === 'you') {
+              const kept = map === 'station' && Loo.guard(x, z, tgt.x, tgt.z, dt); if (kept) { stuckT = 0; reach = true; }                       // (v323: a bolted stall door: it beats on it)
+              if (kept) { /* not yet */ } else if (tgt.kind === 'you') {
                 if (td < GRAB_D * far && calmT <= 0 && hy2 > gy + 0.2 && hy2 < gy + 3.4 && !Hold.active && !Rag.state && !Escape.free()) { setMode('hold'); holdId = 0; lostT = 0; Ambience.growl(true); Ambience.thud(0.9); }
               } else if (tgt.kind === 'p') {                                                                   // (v321: another player: his own game does the rest)
                 if (td < GRAB_D * far && calmT <= 0 && tgt.y > gy + 0.2 && tgt.y < gy + 3.4 && !(tgt.fl & 33554432)) { setMode('hold'); holdId = tgt.id; lostT = 0; sendT = 0; const v = growlAt(x, z, 0.8); if (v > 0.05) Ambience.thud(v); }
@@ -24253,6 +24323,145 @@ window.PX_EARLY = (function () {
     };
   })();
 
+
+  /* =====================================================================
+     THE WASHROOM'S MOVING PARTS (v323): five stall doors on their hinges, their bolts, five lids, five flushes, three taps and two dryers.
+     A door is one angle and one speed: a paw, a head, a fox or a monster that comes against the leaf turns it, a paw that closes on it (the grip) carries it, and a weak spring brings it back to the frame, where it rattles to a stop.
+     The bolt slides under a paw, only while the door is shut; the strip in the little window outside goes from green to red with it. A bolted door is as solid as a wall. A monster can beat it open: three hard blows, and the bolt is gone.
+     In a room whoever touches a door says how it stands and how fast it turns ('dr'), and every screen swings it on from there; it always ends shut, so all of them end the same.
+     All the parts are ONE mesh: only the points of a part that moves are written again, and nothing is drawn or reckoned while nobody is near.
+     ===================================================================== */
+  const Loo = (function () {
+    const N = 5, X0 = 56.3, SW = 1.48, ZF = 22.25, LW = 0.82, BT = 0.05, OUT = 1.8, INN = -1.5, V3 = THREE.Vector3, SX = Station.geom.SX, SZ = Station.geom.SZ;
+    const D = [], L = [], T = [], F = []; for (let i = 0; i < N; i++) { D.push({ hx: SX + X0 + SW * i + 0.22, a: 0, w: 0, s: 0, to: 0, lk: false, hp: 0, sd: {}, tr: 0, held: -1, off: 0, ta: 0, sol: null, bt: 0, say: 0, shake: 0, d1: true }); L.push({ a: i % 3 ? 1.8 : 0, w: 0, say: 0, d1: true }); F.push({ t: 99, d1: true }); } for (let i = 0; i < 3; i++) T.push({ on: 0, me: false, n: 0, d1: true });
+    const hx = [new V3(), new V3()], was = [new V3(), new V3()], ok = [false, false], sp = [0, 0], prs = [false, false], M = new THREE.Matrix4(), M2 = new THREE.Matrix4(), v = new V3(), cam = new V3(), ops = []; let mesh = null, parts = null, live = false, dryT = 0, dripT = 3, clock = 0, tapT = 0;
+    const inOf = function (x, z) { const i = Math.floor((x - SX - X0) / SW); return z - SZ < ZF && z - SZ > 20.2 && i >= 0 && i < N && x - SX > X0 ? i : -1; };
+    function tell(o) { if (ops.length < 40) ops.push(o); }
+    const r3 = function (q) { return Math.round(q * 1000) / 1000; };
+    function sayDoor(i) { const d = D[i]; d.say = 0.09; tell(['d', i, r3(d.a), r3(Math.max(-9, Math.min(9, d.w))), d.lk ? 1 : 0, d.hp]); }
+    /* ---- what it sounds like ---- */
+    function snd(kind, x, y, z, vol) {
+      const ac = Ambience.ctx(), bus = Ambience.sfxOut(); if (!ac || !bus || ac.state !== 'running') return; const e = camera.matrixWorld.elements, dx = x - e[12], dy = y - e[13], dz = z - e[14], q = Math.hypot(dx, dy, dz), g = Math.pow(Math.max(0, 1 - q / 17), 2) * (vol === undefined ? 1 : vol); if (g < 0.012) return;
+      try {
+        const t = ac.currentTime + 0.004; let to = sfxLimiter(ac, bus); if (ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = Math.max(-0.8, Math.min(0.8, (dx * e[0] + dz * e[2]) / Math.max(0.6, q) * 0.8)); p.connect(to); to = p; } const o = sfxOut(ac, to, g, true), R = Math.random;
+        if (kind === 'creak') { const f = 420 + R() * 260; for (let i = 0; i < 4; i++) sfxNoiseBurst(ac, o, t + i * 0.035, 'bandpass', f * (1 + i * 0.07), f * (1.05 + i * 0.07), 22, 1.5, 0.006, 0.04); }
+        else if (kind === 'bang') { sfxSine(ac, o, t, 128, 52, 0.12, 0.7, 0.003, 0.16); sfxNoiseBurst(ac, o, t, 'bandpass', 420, 300, 1.1, 2.6, 0.002, 0.1); [610, 973, 1490].forEach(function (f, i) { sfxSine(ac, o, t, f * (1 + R() * 0.03), f * 0.99, 0.2, 0.07 / (i + 1), 0.002, 0.24 - i * 0.05); }); for (let i = 1; i < 4; i++) sfxNoiseBurst(ac, o, t + i * 0.045 + R() * 0.012, 'bandpass', 2100, 1700, 3, 0.7 / i, 0.001, 0.02); }
+        else if (kind === 'tap') { sfxNoiseBurst(ac, o, t, 'bandpass', 520, 380, 1.4, 1.1, 0.002, 0.05); sfxSine(ac, o, t, 190, 120, 0.05, 0.16, 0.002, 0.07); }
+        else if (kind === 'bolt') { sfxNoiseBurst(ac, o, t, 'bandpass', 2500, 2100, 4, 1.4, 0.001, 0.035); sfxNoiseBurst(ac, o, t + 0.055, 'bandpass', 3400, 2600, 5, 2.2, 0.001, 0.03); sfxSine(ac, o, t + 0.055, 1850, 1800, 0.05, 0.1, 0.001, 0.07); }
+        else if (kind === 'snap') { sfxNoiseBurst(ac, o, t, 'bandpass', 1500, 500, 1.2, 3.4, 0.001, 0.12); [1240, 2210, 3120].forEach(function (f) { sfxSine(ac, o, t + 0.01, f, f * 0.97, 0.3, 0.08, 0.001, 0.35); }); }
+        else if (kind === 'lid') { sfxNoiseBurst(ac, o, t, 'bandpass', 950, 700, 2, 1.8, 0.001, 0.045); sfxSine(ac, o, t, 240, 170, 0.05, 0.35, 0.002, 0.07); }
+        else if (kind === 'lever') { sfxNoiseBurst(ac, o, t, 'bandpass', 1700, 1300, 3, 1, 0.001, 0.04); }
+        else if (kind === 'flush') { sfxNoiseBurst(ac, o, t + 0.05, 'lowpass', 2400, 420, 0.6, 0.85, 0.25, 2.5); sfxNoiseBurst(ac, o, t + 0.1, 'bandpass', 900, 260, 1.4, 1.3, 0.3, 2.3); for (let i = 0; i < 9; i++) sfxNoiseBurst(ac, o, t + 1.7 + i * 0.13 + R() * 0.06, 'bandpass', 240 + R() * 330, 160, 7, 2.6 * (1 - i / 11), 0.01, 0.09); sfxNoiseBurst(ac, o, t + 2.4, 'bandpass', 3100, 4200, 2.2, 0.16, 0.6, 3.6); }
+        else if (kind === 'jet') { sfxNoiseBurst(ac, o, t, 'bandpass', 2300, 2500, 0.7, 0.34, 0.09, 0.34); sfxNoiseBurst(ac, o, t, 'bandpass', 620, 560, 2, 0.4, 0.08, 0.3); }
+        else if (kind === 'blow') { sfxNoiseBurst(ac, o, t, 'bandpass', 780, 800, 0.6, 0.9, 0.1, 0.34); sfxSine(ac, o, t, 212, 214, 0.4, 0.09, 0.1, 0.34); }
+        else if (kind === 'drip') { const f = 900 + R() * 500; sfxSine(ac, o, t, f, f * 1.7, 0.045, 0.32, 0.002, 0.07); sfxNoiseBurst(ac, o, t, 'highpass', 3000, 3000, 0.7, 0.14, 0.001, 0.015); }
+      } catch (e2) { /* audio is optional */ }
+    }
+    const at = function (d, kind, vol) { snd(kind, d.hx + 0.5, 1.1, SZ + ZF, vol); };
+    /* ---- a bolted door is a wall ---- */
+    function solid(i) { const d = D[i]; if (!d.sol) d.sol = Station.looBox(i); if (!d.sol) return; const y0 = d.lk ? 0.15 : -60, y1 = d.lk ? 2.01 : -58; if (d.sol.y0 === y0) return; d.sol.y0 = y0; d.sol.y1 = y1; try { AiMon.stale(); } catch (e) { /* no computer monster */ } }
+    function setLock(i, on, quiet) { const d = D[i]; if (d.lk === on) return; d.lk = on; d.to = on ? 1 : 0; if (on) { d.a = 0; d.w = 0; d.held = -1; } solid(i); if (!quiet) at(d, 'bolt', 0.8); d.d1 = true; }
+    /* ---- somebody comes against a leaf: who (a name for him), where, how thick, how fast. true: he touches it ---- */
+    function press(i, who, x, z, r, dt) {
+      const d = D[i], dx = x - d.hx, dz = z - (SZ + ZF); if (dx * dx + dz * dz > 1.7) { d.sd[who] = 0; return false; } const c = Math.cos(d.a), s = Math.sin(d.a), u = dx * c + dz * s, q = -dx * s + dz * c, R = r + 0.018;
+      if (u < 0.02 || u > LW + 0.015) { if (u > LW + r + 0.05 || u < -0.05) d.sd[who] = 0; return false; }
+      let k = d.sd[who]; if (!k || Math.abs(q) > R + 0.2) k = d.sd[who] = q >= 0 ? 1 : -1; const pen = R - k * q; if (pen <= 0) return false; if (pen > R + 0.34) { d.sd[who] = 0; return false; } if (d.lk) return true;
+      let da = -k * pen / Math.max(0.16, u); const m = 13 * dt + 0.02; da = Math.max(-m, Math.min(m, da)); const a0 = d.a; d.a = Math.max(INN, Math.min(OUT, d.a + da)); d.w = Math.max(-8, Math.min(8, (d.a - a0) / Math.max(dt, 0.004) * 0.85)); d.d1 = true; return true;
+    }
+    function blow(i, mine) {                                                   // a monster's blow on a bolted door
+      const d = D[i]; if (!d.lk || clock - d.bt < 0.28) return; d.bt = clock; d.shake = 1; at(d, 'bang', 1.25); d.hp = Math.min(3, d.hp + 1); if (d.hp >= 3) { setLock(i, false, true); at(d, 'snap', 1.1); d.w = -6.5; } if (mine) sayDoor(i); d.d1 = true;
+    }
+    function flush(i, mine) { const f = F[i]; if (f.t < 6) return false; f.t = 0; f.d1 = true; const x = SX + X0 + SW * i + 0.74; snd('lever', x - 0.1, 0.7, SZ + 20.5); snd('flush', x, 0.4, SZ + 20.8, 0.9); if (mine) tell(['f', i]); return true; }
+    /* ---- the points of a part, turned and written ---- */
+    function write(p, m) { const e = m.elements, A = mesh.geometry.attributes.position.array, B = p.p; let q = p.at * 3; for (let i = 0; i < B.length; i += 3) { const x = B[i], y = B[i + 1], z = B[i + 2]; A[q++] = e[0] * x + e[4] * y + e[8] * z + e[12]; A[q++] = e[1] * x + e[5] * y + e[9] * z + e[13]; A[q++] = e[2] * x + e[6] * y + e[10] * z + e[14]; } lo = Math.min(lo, p.at * 3); hi = Math.max(hi, q); }
+    let lo = 1e9, hi = 0;
+    function pose(k, i, yaw, pit, rol, x, y, z, sc) { const p = parts[k][i]; if (!p) return; M.makeRotationY(-yaw); if (pit) M.multiply(M2.makeRotationX(-pit)); if (rol) M.multiply(M2.makeRotationZ(rol)); if (sc !== undefined) M.scale(v.set(sc, k === 'pond' ? 1 : sc, sc)); M.setPosition(p.o[0] + (x || 0), p.o[1] + (y || 0), p.o[2] + (z || 0)); write(p, M); }
+    function drawAll(all) {
+      if (!mesh) return; lo = 1e9; hi = 0;
+      for (let i = 0; i < N; i++) {
+        const d = D[i], sh = d.shake > 0.02 ? Math.sin(clock * 70) * 0.018 * d.shake : 0; if (d.d1 || all || sh) { d.d1 = !!sh; const a = d.a + sh; pose('door', i, a); const b = d.s * BT; pose('bolt', i, a, 0, 0, Math.cos(a) * b, d.hp >= 3 ? -0.03 : 0, Math.sin(a) * b); }
+        if (L[i].d1 || all) { L[i].d1 = false; pose('lid', i, 0, L[i].a); }
+        const f = F[i]; if (f.d1 || all) { const t = f.t, dn = t < 0.12 ? t / 0.12 : Math.max(0, 1 - (t - 0.12) / 0.5), lv = t > 9 ? 0 : (t < 0.4 ? 0 : (t < 2.4 ? (t - 0.4) / 2 : Math.max(0, 1 - (t - 2.4) / 4.5))); pose('hand', i, 0, 0, -0.7 * dn); pose('pond', i, t < 9 ? -(t * 2 + 9 * Math.min(2.4, t) * Math.min(1, t)) : 0, 0, 0, 0, -0.085 * lv, 0, 1 - 0.5 * lv); if (t > 9) f.d1 = false; }
+      }
+      for (let i = 0; i < 3; i++) { const j = T[i]; if (j.on || j.d1 || all) { j.d1 = false; pose('jet', i, j.on ? clock * 9 : 0, 0, 0, 0, 0, 0, j.on ? 1 : 0.0001); } }
+      if (hi) { const P = mesh.geometry.attributes.position; P.updateRange.offset = all ? 0 : lo; P.updateRange.count = all ? -1 : hi - lo; P.needsUpdate = true; }
+    }
+    function start() { mesh = Station.loo(); if (!mesh) return false; parts = mesh.userData.parts; for (let i = 0; i < N; i++) solid(i); drawAll(true); return true; }
+    /* ---- our own paws ---- */
+    function paws(dt) {
+      const big = Mon.mon ? Mon.k : 1, rx = rig.position.x, ry = rig.position.y, rz = rig.position.z;
+      for (let h = 0; h < 2; h++) {
+        const H = Grab.handOf(h), p = hx[h]; if (!H || !H.mesh.visible || Mimic.on() || Rag.state) { ok[h] = false; for (let i = 0; i < N; i++) { D[i].sd['h' + h] = 0; if (L[i].sd) L[i].sd[h] = 0; if (D[i].held === h) D[i].held = -1; } continue; } p.copy(H.mesh.position); p.x += rx; p.y += ry; p.z += rz; if (!ok[h] || p.distanceTo(was[h]) > 1.2) was[h].copy(p); ok[h] = true;
+        sp[h] = p.distanceTo(was[h]) / Math.max(dt, 0.004); const b = H.src && H.src.gamepad && H.src.gamepad.buttons, sq = !!(b && b[1] && b[1].pressed), tr = !!(b && b[0] && b[0].pressed), tap = (sq || tr) && !prs[h]; prs[h] = sq || tr; const X = p.x - SX, Z = p.z - SZ, r = 0.052 * big; if (X < 56 || X > 64 || Z < 20 || Z > 29) { for (let i = 0; i < N; i++) if (D[i].held === h) D[i].held = -1; was[h].copy(p); continue; }
+        for (let i = 0; i < N; i++) {
+          const d = D[i]; if (Math.abs(p.x - d.hx - 0.4) > 1.4) { d.sd['h' + h] = 0; if (d.held === h) d.held = -1; continue; }
+          // the bolt
+          const kx = d.hx + 0.71 + d.s * BT, nk = Math.hypot(p.x - kx, p.y - 0.98, p.z - (SZ + ZF - 0.065)), shut = Math.abs(d.a) < 0.09 && d.hp < 3 && !Mon.mon; let onB = false;
+          if (shut && nk < 0.11 && p.z < SZ + ZF + 0.01) { onB = true; if (tap) { d.to = d.to ? 0 : 1; d.tr = 1; d.loc = true; Elevator.buzz(H); } else if (!d.tr) { const m = (p.x - was[h].x) / BT; if (Math.abs(m) > 0.02) { d.s = Math.max(0, Math.min(1, d.s + m * 1.15)); d.to = d.s > 0.5 ? 1 : 0; d.loc = true; d.d1 = true; } } }
+          if (onB) { const on = d.lk ? d.s > 0.42 : d.s > 0.58; if (on !== d.lk) { if (on) d.a = 0; setLock(i, on); d.w = 0; Elevator.buzz(H); sayDoor(i); } d.bolt = 0.2; d.sd['h' + h] = 0; continue; }
+          if (p.y < 0.1 || p.y > 2.05) { d.sd['h' + h] = 0; if (d.held === h) d.held = -1; continue; }
+          // a paw closed on the edge or the handle carries the door
+          if (sq && !d.lk && d.held < 0) { const dx = p.x - d.hx, dz = p.z - (SZ + ZF), c = Math.cos(d.a), s = Math.sin(d.a), u = dx * c + dz * s, q = -dx * s + dz * c; if (tap && u > 0.35 && u < LW + 0.09 && Math.abs(q) < 0.1 * big + 0.02) { d.held = h; d.off = Math.atan2(dz, dx) - d.a; Elevator.buzz(H); } }
+          if (d.held === h) { if (!sq || d.lk) { d.held = -1; sayDoor(i); } else { const a1 = Math.max(INN, Math.min(OUT, Math.atan2(p.z - (SZ + ZF), p.x - d.hx) - d.off)), k = 1 - Math.exp(-22 * dt), da = (a1 - d.a) * k; d.a += da; d.w = Math.max(-8, Math.min(8, da / Math.max(dt, 0.004))); d.d1 = true; d.tc = 0.15; d.sd['h' + h] = 0; if (Math.hypot(p.x - d.hx, p.z - (SZ + ZF)) > 1.35) d.held = -1; } continue; }
+          if (press(i, 'h' + h, p.x, p.z, r, dt)) { if (d.lk) { if (sp[h] > 1.7 && clock - d.bt > 0.28) { if (Mon.mon) { blow(i, true); Elevator.buzz(H); } else { d.bt = clock; d.shake = 0.35; d.d1 = true; at(d, 'tap', 0.8); } } } else d.tc = 0.15; }
+        }
+        // lids, levers, taps
+        for (let i = 0; i < N; i++) { const cx = SX + X0 + SW * i + 0.74; if (Math.abs(p.x - cx) > 0.42 || Z > 21.3) { if (L[i].sd) L[i].sd[h] = 0; continue; } const l = L[i], dy = p.y - 0.443, dz = Z - 20.655;
+          if (Math.abs(p.x - cx) < 0.24) { const u = Math.hypot(dy, dz), a = Math.atan2(dy, dz); if (tap && u < 0.52 && Math.abs(u * Math.sin(a - l.a)) < 0.13 && Math.abs(a - l.a) < 1.2) { l.w = l.a > 0.9 ? -2.6 : 7.6; l.a += l.w * 0.01; l.d1 = true; l.tc = 0; l.ig = clock + 0.7; Elevator.buzz(H); tell(['l', i, r3(Math.max(0, Math.min(1.8, l.a))), r3(l.w)]); } else if (u > 0.05 && u < 0.47 && !(clock < l.ig)) { const g = r + 0.012, q = u * Math.sin(a - l.a); if (Math.abs(q) < g && Math.abs(a - l.a) < 1.3) { const s = l.sd && l.sd[h] ? l.sd[h] : (q >= 0 ? 1 : -1); (l.sd || (l.sd = {}))[h] = s; const a0 = l.a; l.a = Math.max(0, Math.min(1.8, l.a - s * (g - s * q) / Math.max(0.1, u))); l.w = Math.max(-7, Math.min(7, (l.a - a0) / Math.max(dt, 0.004) * 0.7)); if (Math.abs(l.a - a0) > 1e-4) { l.d1 = true; l.tc = 0.12; } } else if (l.sd) l.sd[h] = 0; } else if (l.sd) l.sd[h] = 0; } else if (l.sd) l.sd[h] = 0;
+          if (Math.hypot(p.x - (cx - 0.1), p.y - 0.7, Z - 20.53) < 0.085 + r * 0.5 && F[i].t > 7) { if (flush(i, true)) Elevator.buzz(H); } }
+        was[h].copy(p);
+      }
+      for (let i = 0; i < 3; i++) { let on = false; for (let h = 0; h < 2; h++) if (ok[h] && Math.hypot(hx[h].x - SX - 63.42, hx[h].z - SZ - (24.5 + i * 1.1)) < 0.17 && hx[h].y > 0.66 && hx[h].y < 1.02) { on = true; const H = Grab.handOf(h); if (H && H.mesh.userData.blood > 0) H.mesh.userData.blood = Math.max(0.0401, H.mesh.userData.blood - dt * 0.45); } if (on !== T[i].me) { T[i].me = on; T[i].on += on ? 1 : -1; T[i].on = Math.max(0, T[i].on); T[i].d1 = true; tell(['t', i, on ? 1 : 0]); } }
+      dryT -= dt; if (dryT <= 0) { [24.3, 25.4].forEach(function (z) { for (let h = 0; h < 2; h++) if (ok[h] && Math.hypot(hx[h].x - SX - 56.45, hx[h].z - SZ - z) < 0.2 && hx[h].y > 0.6 && hx[h].y < 0.98) { snd('blow', SX + 56.4, 1, SZ + z, 0.8); dryT = 0.3; } }); }
+    }
+    /* ---- bodies: ours, the foxes the computer walks, its monster ---- */
+    function bodies(dt) {
+      const x = rig.position.x + headL.x, z = rig.position.z + headL.z, fy = rig.position.y + floorY, near = function (px, pz) { return pz - SZ < 23.8 && pz - SZ > 20 && px - SX > 56 && px - SX < 64; };
+      if (!Rag.state && !Mimic.on() && fy < 1.9 && near(x, z)) for (let i = 0; i < N; i++) { const d = D[i]; if (d.held < 0 && press(i, 'me', x, z, 0.17 * Mon.k, dt) && !d.lk) d.tc = 0.15; }
+      if (Bots.role() || Hall.inRound()) { const l = Bots.list; for (let b = 0; b < l.length; b++) { const q = l[b]; if (q && q.placed && q.dead <= 0 && near(q.x, q.z)) for (let i = 0; i < N; i++) press(i, 'b' + b, q.x, q.z, 0.2, dt); } }
+      if (AiMon.armed() && AiMon.info() && AiMon.info().av.g.visible) { const q = AiMon.pos(); if (near(q.x, q.z)) for (let i = 0; i < N; i++) press(i, 'ai', q.x, q.z, 0.3, dt); }
+    }
+    function swing(dt) {
+      for (let i = 0; i < N; i++) {
+        const d = D[i]; if (d.shake > 0) { d.shake -= dt * 3.2; d.d1 = true; if (d.shake < 0) d.shake = 0; } if (d.tc > 0) { d.tc -= dt; d.say -= dt; if (d.say <= 0) sayDoor(i); if (d.tc <= 0) sayDoor(i); }
+        if (d.bolt > 0) { d.bolt -= dt; if (d.bolt <= 0) d.tr = 0; } if (d.tr || !(d.bolt > 0)) { if (Math.abs(d.s - d.to) > 0.004) { d.s += Math.max(-9 * dt, Math.min(9 * dt, d.to - d.s)); d.d1 = true; const on = d.s > 0.5; if (d.loc && on !== d.lk && Math.abs(d.a) < 0.09 && d.hp < 3) { setLock(i, on); d.w = 0; sayDoor(i); } } else { d.s = d.to; d.loc = false; } }
+        if (d.lk || d.held >= 0) { d.ta = d.a; continue; } if (!d.w && Math.abs(d.a) < 0.0005) continue;
+        const a0 = d.a; d.w += -(2.3 * d.a + Math.sign(d.a) * 0.35) * dt; d.w *= Math.exp(-0.75 * dt); d.a += d.w * dt; d.d1 = true;
+        if (d.a > OUT || d.a < INN) { d.a = d.a > OUT ? OUT : INN; if (Math.abs(d.w) > 1.2) at(d, 'bang', Math.min(1, Math.abs(d.w) * 0.16)); d.w *= -0.32; }
+        if (a0 * d.a < 0) { const f = Math.abs(d.w); if (f > 0.9) at(d, 'tap', Math.min(0.9, f * 0.16)); d.w *= f > 2.4 ? 0.8 : 0.52; }          // (through the frame: the rubber takes some of it)
+        if (Math.abs(d.a) < 0.03 && Math.abs(d.w) < 0.22) { d.a = 0; d.w = 0; } d.cr = (d.cr || 0) + Math.abs(d.a - a0); if (d.cr > 0.42 && Math.abs(d.w) > 0.25) { d.cr = 0; if (Math.random() < 0.55) at(d, 'creak', 0.35 + (i === 1 ? 0.4 : 0)); }
+      }
+      for (let i = 0; i < N; i++) { const l = L[i]; if (l.tc > 0) { l.tc -= dt; l.say -= dt; if (l.say <= 0 || l.tc <= 0) { l.say = 0.12; tell(['l', i, r3(l.a), r3(l.w)]); } continue; } if ((l.a <= 0 && l.w <= 0) || (l.a >= 1.8 && l.w >= 0)) { l.w = 0; continue; } l.w -= Math.cos(l.a + 0.08) * 17 * dt; l.w *= Math.exp(-0.9 * dt); l.a += l.w * dt; l.d1 = true; if (l.a <= 0 || l.a >= 1.8) { l.a = l.a <= 0 ? 0 : 1.8; const f = Math.abs(l.w); if (f > 0.6) snd('lid', SX + X0 + SW * i + 0.74, 0.5, SZ + 20.7, Math.min(1.1, f * 0.17)); l.w = f > 1.4 ? -l.w * 0.22 : 0; } }
+      for (let i = 0; i < N; i++) if (F[i].t < 10) { F[i].t += dt; F[i].d1 = true; }
+      tapT -= dt; if (tapT <= 0) { tapT = 0.27; for (let i = 0; i < 3; i++) if (T[i].on) snd('jet', SX + 63.42, 0.8, SZ + 24.5 + i * 1.1, 0.75); }
+      dripT -= dt; if (dripT <= 0) { dripT = 1.4 + Math.random() * 3.6; snd('drip', SX + 60.7, 0.1, SZ + 23, 0.8); }
+    }
+    /* ---- the computer's monster before a bolted door: is it kept from what it is after? Only the screen that runs it asks ---- */
+    let aiT = 0;
+    function guard(x, z, tx, tz, dt) {
+      if (!Station.active()) return false; const i = inOf(tx, tz); if (i < 0 || inOf(x, z) === i || !D[i].lk) { return false; } const d = D[i], q = Math.hypot(d.hx + 0.41 - x, SZ + ZF - z); if (q < 1.25 && z > SZ + ZF) { aiT += dt; if (aiT > 1.05) { aiT = 0; blow(i, true); } } else aiT = 0.4; return true;
+    }
+    function front(x, z, tx, tz) { if (!Station.active()) return null; const i = inOf(tx, tz); return i < 0 || !D[i].lk || inOf(x, z) === i ? null : [D[i].hx + 0.41, SZ + ZF + 0.72]; }
+    /* ---- the news from the others ---- */
+    function onNet(m) {
+      if (m.all && typeof m.all === 'object') { reset(true); (m.all.d || []).forEach(function (q, i) { if (D[i] && Array.isArray(q)) door(i, q[0], 0, q[2], q[3], true); }); (m.all.l || []).forEach(function (a, i) { if (L[i]) { L[i].a = +a || 0; L[i].d1 = true; } }); return; }
+      if (!Array.isArray(m.o)) return; m.o.forEach(function (q) { const i = q[1] | 0;
+        if (q[0] === 'd' && D[i]) door(i, +q[2], +q[3], q[4], q[5] | 0, false); else if (q[0] === 'f' && F[i]) { F[i].t = 99; if (live) flush(i, false); } else if (q[0] === 'l' && L[i]) { L[i].a = Math.max(0, Math.min(1.8, +q[2] || 0)); L[i].w = +q[3] || 0; L[i].d1 = true; } else if (q[0] === 't' && T[i]) { T[i].on = Math.max(0, T[i].on + (q[2] ? 1 : -1)); T[i].d1 = true; } });
+    }
+    function door(i, a, w, lk, hp, quiet) { const d = D[i]; if (d.held >= 0 && !lk) return; if (hp > d.hp && !quiet) { d.shake = 1; d.bt = clock; at(d, 'bang', 1.25); if (hp >= 3) at(d, 'snap', 1.1); } d.hp = Math.max(0, Math.min(3, hp | 0)); if (!!lk !== d.lk) setLock(i, !!lk, quiet); if (!lk) { d.a = Math.max(INN, Math.min(OUT, a || 0)); d.w = Math.max(-9, Math.min(9, w || 0)); } if (quiet) d.s = d.to; d.d1 = true; }
+    function reset(soft) { for (let i = 0; i < N; i++) { const d = D[i]; d.a = d.w = d.s = d.to = d.hp = d.shake = 0; d.held = -1; d.sd = {}; d.tc = 0; d.tr = 0; d.lk = false; solid(i); d.d1 = true; L[i].a = i % 3 ? 1.8 : 0; L[i].w = 0; L[i].d1 = true; F[i].t = 99; F[i].d1 = true; } for (let i = 0; i < 3; i++) { T[i].on = 0; T[i].me = false; T[i].d1 = true; } if (!soft) ops.length = 0; }
+    let sendT = 0, inS = false;
+    return {
+      update: function (dt, t) {
+        clock = t; if (!Station.active()) { live = false; if (inS) { inS = false; reset(); } ops.length = 0; return; } inS = true; if (!mesh && !start()) return; dt = Math.min(0.05, dt);
+        const e = camera.matrixWorld.elements, X = e[12] - SX, Z = e[14] - SZ, near = X > 46 && X < 74 && Z > 19 && Z < 37; mesh.visible = near; live = near; if (near) { paws(dt); bodies(dt); } swing(dt); if (near) drawAll(false);
+        sendT -= dt; if (ops.length && sendT <= 0) { sendT = 0.05; try { if (MP.inRoom()) MP.send({ t: 'dr', o: ops.splice(0, 20) }); else ops.length = 0; } catch (err) { ops.length = 0; } }
+      },
+      onNet: onNet, guard: guard, front: front, inside: inOf, locked: function (i) { return D[i].lk; }, reset: reset, blow: blow,
+      tight: function (x, z) { return z - SZ < 23.1 && z - SZ > 20.2 && x - SX > X0 && x - SX < 63.7; }, room: function (x, z) { return x - SX > 55.8 && x - SX < 64.2 && z - SZ > 19.8 && z - SZ < 28.6; },
+      state: function () { return { d: D.map(function (d) { return [r3(d.a), r3(d.w), d.lk, d.hp, r3(d.s)]; }), l: L.map(function (l) { return r3(l.a); }), f: F.map(function (f) { return r3(f.t); }), t: T.map(function (q) { return q.on; }) }; }, D: D, L: L, F: F, T: T, flush: flush, lock: function (i, on) { setLock(i, on); D[i].s = D[i].to; }, draw: function () { drawAll(true); }
+    };
+  })();
 
   /* =====================================================================
      TEARING A FOX APART (monster only, while holding a fox)
@@ -31875,7 +32084,7 @@ function makeVote(env) {
     ['body', function () { if (fPres) stepVR(fDt); else DeskMode.step(fDt, fT); Mimic.pin(); }],
     ['menu', function () { VRMenu.update(fDt, fT, fPres); }], ['admin', function () { Admin.update(fDt, fT, fPres); }], ['staff room', function () { StaffRoom.update(fDt, fT, true); }], ['headlight', function () { Headlight.update(fDt, fPres); }], ['grab 2', function () { Grab.apply(fDt); }], ['admin 2', function () { Admin.apply(fDt); }],
     ['carry', function () { Carry.update(fDt); }], ['bodies', function () { Bodies.update(fDt, fT); }], ['cane', function () { CaneBling.update(fDt); }], ['hat', function () { HatBling.update(); }], ['suit', function () { SuitBling.update(); }], ['santa', function () { SantaBling.update(); }], ['gear', function () { Gear.update(fT); }], ['fish bowl', function () { FishBowl.update(fDt, fT); }],
-    ['medkit', function () { MedkitBling.update(fDt); }], ['heal', function () { Heal.update(fDt); }]
+    ['washroom', function () { Loo.update(fDt, fT); }], ['medkit', function () { MedkitBling.update(fDt); }], ['heal', function () { Heal.update(fDt); }]
   ];
   const MENU_STEPS = [['staff room', function () { StaffRoom.update(fDt, fT, false); }]];
   const LAST_STEPS = [['online', function () { MP.update(fT, fDt, fPlay); }], ['loose things', function () { Loose.update(Math.min(0.1, fDt)); }], ['the ball on the mace', function () { CrushLook.swing(fDt); }], ['staff paws', function () { StaffRoom.after(fDt); }], ['the misplaced', function () { Mimic.update(fT, fDt); }], ['the hollow maw', function () { MawArt.update(fDt); }], ['pets', function () { Pets.update(fT, fDt, fPlay); }]];

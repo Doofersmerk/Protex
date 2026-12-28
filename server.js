@@ -363,6 +363,7 @@ function welcome(p) {
   p.conn.send(liftMsg(p.room.lift, true)); p.conn.send(liftMsg(p.room.lift2, true));
   p.conn.send(p.room.vote.snap());
   if (p.room.vote.st.round) { p.conn.send(roundMsg(p.room)); if (p.room.vote.st.round.npc) p.conn.send({ t: 'nb', b: p.room.vote.st.round.npc }); if (p.room.vote.st.round.am) p.conn.send({ t: 'am', s: p.room.vote.st.round.am }); }
+  if (p.room.loo) p.conn.send({ t: 'dr', all: p.room.loo });
   if (p.room.loose && p.room.loose.size) p.conn.send({ t: 'lo', all: Array.from(p.room.loose, function (e) { const o = e[1]; return [e[0], o.ty, o.k, o.css, o.sp, o.src, o.s, o.rest, o.h, o.au]; }) });
 }
 
@@ -391,6 +392,18 @@ function loOps(p, L0) {
     else if (q[0] === 'x') { if (o.au !== p.id) continue; L.delete(id); out.push(['x', id, q[2] ? 1 : 0]); }
   }
   if (out.length) broadcast(p.room, { t: 'lo', f: p.id, o: out }, p.id);
+}
+/* ------------------------------------------------------------------ Null Station's washroom (v323): five doors [angle, speed, bolted, blows on the bolt (3: broken)], five lids [angle]. Whoever touches one says how it stands;
+   it is passed on, and the last word is kept for whoever comes later. ops: ['d', which, angle, speed, bolted, blows], ['l', which, angle, speed], ['f', which] a flush, ['t', which, on] a tap */
+function drOps(p, L) {
+  const R = p.room, S = R.loo || (R.loo = { d: [0, 1, 2, 3, 4].map(function () { return [0, 0, 0, 0]; }), l: [0, 1.8, 1.8, 0, 1.8] }), out = [], f = function (v, m) { return typeof v === 'number' && isFinite(v) && Math.abs(v) <= m; };
+  for (let i = 0; i < L.length && i < 24; i++) {
+    const q = L[i]; if (!Array.isArray(q) || !Number.isInteger(q[1]) || q[1] < 0 || q[1] > 4) continue; const k = q[1];
+    if (q[0] === 'd' && f(q[2], 2) && f(q[3], 10)) { const h = Number.isInteger(q[5]) && q[5] >= 0 && q[5] <= 3 ? Math.max(q[5], S.d[k][3]) : S.d[k][3], b = q[4] && h < 3 ? 1 : 0; S.d[k] = [q[2], 0, b, h]; out.push(['d', k, q[2], q[3], b, h]); }
+    else if (q[0] === 'l' && f(q[2], 2) && f(q[3], 10)) { S.l[k] = q[2] > 0.9 ? 1.8 : 0; out.push(['l', k, q[2], q[3]]); }
+    else if (q[0] === 'f') out.push(['f', k]); else if (q[0] === 't' && k < 3) out.push(['t', k, q[2] ? 1 : 0]);
+  }
+  if (out.length) broadcast(R, { t: 'dr', o: out }, p.id);
 }
 function loLeave(room, p) {                                  // he is gone: what he carried falls, and somebody else speaks for what still moves
   const L = room.loose; if (!L || !L.size) return; let nx = 0; room.players.forEach(function (q) { if (q.conn && q.id !== p.id && (!nx || q.id < nx)) nx = q.id; }); const out = [];
@@ -807,7 +820,7 @@ function makeVote(env) {
 function voteNew(room) {
   const V = makeVote({
     now: Date.now, rand: Math.random, scale: VOTE_SCALE,
-    onRound: function (r) { if (r.mode === 'kill' || r.mode === 'ai') r.own = pickOwner(room, r); broadcast(room, roundMsg(room)); },
+    onRound: function (r) { room.loo = null; if (r.mode === 'kill' || r.mode === 'ai') r.own = pickOwner(room, r); broadcast(room, roundMsg(room)); },
     onEnd: function (e) { broadcast(room, { t: 'roundend', why: e.why, who: e.who, map: e.map, mode: e.mode, mon: e.mon }); }
   });
   return V;
@@ -1273,6 +1286,7 @@ function handle(conn, text) {
       s[8] = r.ids.indexOf(who) >= 0 ? who : 0; r.am = s; r.ids.forEach(function (i) { const q = p.room.players.get(i); if (q && q.conn && q.id !== p.id) q.conn.send({ t: 'am', s: s }); });
       return;
     }
+    case 'dr': if (p && p.room && Array.isArray(m.o)) drOps(p, m.o); return;                       // (v323) the washroom's doors
     case 'lo': if (p && p.room && Array.isArray(m.o)) loOps(p, m.o); return;                       // (v321) organs, arms, heads, bodies: see the loose things
     case 'na': {                                               // somebody hits, holds, throws or tears an NPC: it goes to the player who runs them
       if (!p) return;
