@@ -2219,3 +2219,22 @@ In the BUY tab in the Mines every pack of XP now costs $1 for each XP (50, 100, 
 - Voices that go through the server keep more in hand after a gap.
 
 Not tried on a real Quest.
+
+## v340: a skin for every monster
+
+Five new skins, so that every monster in the shop has one (the Stalker has KRAMPUS, the Crusher MEDIEVAL, the Shy Guy BAGGED):
+
+| Skin | Monster | Price |
+|---|---|---|
+| TOXIC: green, slime over the head, glowing pustules, a leaking barrel on its back | the Monster | 230 chips |
+| FROSTBITE: ice from head to hands, icicles, snow, shards out of its back | the Wendigo | 240 chips |
+| BLACK WIDOW: black with red eyes, fangs and a big abdomen with the red hourglass | the Snapper | 235 chips |
+| MARIONETTE: a wooden jester with a painted face, bells and strings | the Misplaced | 225 chips |
+| ANGLER: a deep-sea fish with a glowing lure, fins and lights along its body | the Hollow Maw | 250 chips |
+
+- Shop and inventory: SKINS, MONSTER, now two columns. One skin can be on for each monster. PROTEX Ore gives them for a week like the others.
+- Everybody sees them. The signal is the skin bit; on the plain Monster that bit is Sen, so its skin is the Snapper's and the Maw's bit together. **The page and the server must be updated together** (the server's arm reach of the Maw).
+- They are only looks: size, speed, reach and abilities are the same.
+- The surfaces are painted once and kept, and the skins are made during the loading screen, so nothing stops when one walks in.
+
+Not tried on a real Quest.

@@ -954,7 +954,7 @@ function validState(a, prev, dt) {
   for (const h of [7, 14]) {                                   // hands stay within arm's reach of the head
     const dx = s[h] - s[0], dy = s[h + 1] - s[1], dz = s[h + 2] - s[2];
     const d = Math.hypot(dx, dy, dz);
-    const far = (s[29] & 335544320) === 335544320 ? MAX_REACH * 1.6 : (s[29] & 1073741824) ? MAX_REACH * 1.33 : MAX_REACH;       // (v313: the Misplaced's arms are 45% longer)
+    const far = (s[29] & 335544320) === 335544320 ? MAX_REACH * 1.6 : (s[29] & 1140850688) === 1073741824 ? MAX_REACH * 1.33 : MAX_REACH;       // (v313: the Misplaced's arms are 45% longer)
     if (d > far) { const k = far / d; s[h] = s[0] + dx * k; s[h + 1] = s[1] + dy * k; s[h + 2] = s[2] + dz * k; }
   }
   return s;
