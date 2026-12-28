@@ -2108,3 +2108,10 @@ A sharper floor (slabs with bevels and anchor bolts, cracks, stains, drag marks,
 - **The Stalker's face**: the head is one carved surface now, with the same ingredients as before (the wide grin, the pin-prick eyes in the black).
 - **The Wendigo** builds its picture faster (its noise comes from a table).
 - **The server and the page must be updated together.**
+
+## v324: FEWER PIECES IN EVERY PICTURE
+
+- **Your own body is drawn as one** (`Fuse`): the paws and arms you see were 40 to 60 separate pieces, each drawn for both eyes, on every map. Only the others' bodies had been put together before.
+- **One table for all bodies**: every body used to hand the graphics chip a small table of its own each frame (about 12 uploads a frame with 8 players). Now there is one, kept three times and written in turn, and bodies with the same kind of surface share it. The fur's glowing parts are taken in as well.
+- **The shop is not drawn from the lobby any more**: it was meant to be switched off up there, but its height was measured wrongly (boxes that are drawn as one were taken to lie on the lobby's floor).
+- Pieces a picture, eight players: Null Station 104 -> 58, the Park 129 -> 81, Mines 122 -> 77, lobby 219 -> 144. The game's own time for a frame fell by about a third in the test. The pictures before and after are the same to the pixel (`same.js`, `ownsame.js`).

@@ -621,19 +621,37 @@ window.PX_EARLY = (function () {
   const Fuse = (function () {
     const T = 5, NB = THREE.Object3D.prototype.onBeforeRender, NA = THREE.Object3D.prototype.onAfterRender, units = [], cache = new Map(), stat = { groups: 0, parts: 0, builds: 0, hits: 0, frees: 0 };
     let on = false, at = 0, n = 0; try { on = !!renderer.capabilities.isWebGL2 && renderer.capabilities.maxVertexTextures > 0 && renderer.capabilities.maxTextureSize >= 4096; } catch (e) { on = false; }
-    const HEAD = 'attribute float aPart;\nuniform highp sampler2D uParts;\nvarying vec3 vPartC;\nvarying vec3 vPartE;\nvoid main() {\n  int pI = int(aPart + 0.5) * 5;\n  vec4 pA = texelFetch(uParts, ivec2(pI, 0), 0), pB = texelFetch(uParts, ivec2(pI + 1, 0), 0), pC = texelFetch(uParts, ivec2(pI + 2, 0), 0);\n  vPartC = texelFetch(uParts, ivec2(pI + 3, 0), 0).rgb; vPartE = texelFetch(uParts, ivec2(pI + 4, 0), 0).rgb;\n';
+    const HEAD = 'attribute float aPart;\nuniform highp sampler2D uParts;\nvarying vec3 vPartC;\nvarying vec3 vPartE;\nvoid main() {\n  int pQ = int(aPart + 0.5) + int(fract(modelMatrix[3].y) * 8192.0 + 0.5);\n  ivec2 pI = ivec2((pQ % 128) * 5, pQ / 128);\n  vec4 pA = texelFetch(uParts, pI, 0), pB = texelFetch(uParts, pI + ivec2(1, 0), 0), pC = texelFetch(uParts, pI + ivec2(2, 0), 0);\n  vPartC = texelFetch(uParts, pI + ivec2(3, 0), 0).rgb; vPartE = texelFetch(uParts, pI + ivec2(4, 0), 0).rgb;\n';
     const NORM = 'vec3 pS = vec3(pA.x * pA.x + pB.x * pB.x + pC.x * pC.x, pA.y * pA.y + pB.y * pB.y + pC.y * pC.y, pA.z * pA.z + pB.z * pB.z + pC.z * pC.z), pN = normal / max(pS, vec3(1e-10));\nvec3 objectNormal = vec3(dot(pA.xyz, pN), dot(pB.xyz, pN), dot(pC.xyz, pN));\n';
     const POS = 'vec4 pP = vec4(position, 1.0);\nvec3 transformed = vec3(dot(pA, pP), dot(pB, pP), dot(pC, pP));\n';
+    /* (v324) ONE table for all bodies, not one each: a dozen small pictures were handed to the graphics chip every frame, and every body needed a surface of its own only to know its table. Now a body has a run of places in one table,
+       and says where it starts in the part of its height that is smaller than a metre (its corners are reckoned from there, so nothing moves). Bodies with the same kind of surface share it. The table is kept three times and written in
+       turn, so that the chip is never still reading the one that is being written. */
+    const CAP = 8192, ROW = 128, ALL = new Float32Array(CAP * T * 4), UP = { value: null }, slots = [], runs = [], mats = new Map(); let slot = 0;
+    function dirty(b, c) { for (let i = 0; i < slots.length; i++) { const s = slots[i]; if (b < s.lo) s.lo = b; if (b + c > s.hi) s.hi = b + c; } }
+    function room(c) { let b = 0, i = 0; for (; i < runs.length; i++) { if (runs[i][0] - b >= c) break; b = runs[i][0] + runs[i][1]; } if (b + c > CAP) return -1; runs.splice(i, 0, [b, c]); return b; }
+    function leave(b) { for (let i = 0; i < runs.length; i++) if (runs[i][0] === b) { runs.splice(i, 1); return; } }
+    if (on) { for (let i = 0; i < 3; i++) { const t = new THREE.DataTexture(ALL, ROW * T, CAP / ROW, THREE.RGBAFormat, THREE.FloatType); t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true; slots.push({ t: t, lo: 1e9, hi: 0 }); } UP.value = slots[0].t; }
+    function send() {                                                            // the rows that have changed since this copy of the table was written last
+      const s0 = slots[slot]; if (s0.lo >= s0.hi && renderer.properties.get(s0.t).__webglTexture) return; slot = (slot + 1) % 3; const s = slots[slot]; UP.value = s.t;
+      if (!renderer.properties.get(s.t).__webglTexture) { renderer.initTexture(s.t); s.lo = 1e9; s.hi = 0; return; }
+      const gl = renderer.getContext(), a = Math.floor(s.lo / ROW), b = Math.ceil(s.hi / ROW); renderer.state.bindTexture(gl.TEXTURE_2D, renderer.properties.get(s.t).__webglTexture); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, a, ROW * T, b - a, gl.RGBA, gl.FLOAT, ALL.subarray(a * ROW * T * 4, b * ROW * T * 4)); s.lo = 1e9; s.hi = 0; stat.sent = (b - a);
+    }
+    function dress(m0) {                                                         // the surface of a kind of parts
+      const o = { map: m0.map || null, side: m0.side, fog: m0.fog, alphaTest: m0.alphaTest, vertexColors: m0.vertexColors, depthWrite: m0.depthWrite, depthTest: m0.depthTest, toneMapped: m0.toneMapped, polygonOffset: m0.polygonOffset, polygonOffsetFactor: m0.polygonOffsetFactor, polygonOffsetUnits: m0.polygonOffsetUnits }, m = m0.isMeshLambertMaterial ? new THREE.MeshLambertMaterial(o) : new THREE.MeshBasicMaterial(o);
+      m.onBeforeCompile = hook; if (m0.userData.evc) { m.userData.evc = true; m.customProgramCacheKey = function () { return 'fused, its glow by its colours'; }; } if (m0.emissiveMap) m.emissiveMap = m0.emissiveMap; if (m0.defines) m.defines = Object.assign({}, m0.defines); return m;
+    }
     function hook(sh) {
-      THREE.Material.prototype.onBeforeCompile.call(this, sh); sh.uniforms.uParts = { value: this.userData.tex };
+      THREE.Material.prototype.onBeforeCompile.call(this, sh); sh.uniforms.uParts = UP;
       sh.vertexShader = sh.vertexShader.replace('void main() {', HEAD).replace('#include <beginnormal_vertex>', NORM).replace('#include <begin_vertex>', POS);
-      sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'varying vec3 vPartC;\nvarying vec3 vPartE;\nvoid main() {').replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb *= vPartC;').replace('vec3 totalEmissiveRadiance = emissive;', 'vec3 totalEmissiveRadiance = vPartE;');
+      sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'varying vec3 vPartC;\nvarying vec3 vPartE;\nvoid main() {').replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb *= vPartC;').replace('vec3 totalEmissiveRadiance = emissive;', this.userData.evc ? 'vec3 totalEmissiveRadiance = vPartE;\n#ifdef USE_COLOR\n  totalEmissiveRadiance *= vColor;\n#endif' : 'vec3 totalEmissiveRadiance = vPartE;');
     }
     function kind(o) {                                                           // the words that must be the same for two parts to be drawn together ('' = by itself)
       const m = o.material, g = o.geometry; if (!o.isMesh || o._nf || o._w || o.isInstancedMesh || o.isSkinnedMesh || o.layers.mask === 0 || o.renderOrder !== 0 || !m || Array.isArray(m) || !(m.isMeshLambertMaterial || m.isMeshBasicMaterial) || m.transparent || m.wireframe || m.flatShading || m.morphTargets || m.blending !== THREE.NormalBlending) return '';
-      if (Object.prototype.hasOwnProperty.call(m, 'onBeforeCompile') || o.onBeforeRender !== NB || o.onAfterRender !== NA || m.alphaMap || m.envMap || m.lightMap || m.aoMap || m.specularMap || m.clippingPlanes) return '';
+      if ((Object.prototype.hasOwnProperty.call(m, 'onBeforeCompile') && !m.userData.evc) || o.onBeforeRender !== NB || o.onAfterRender !== NA || m.alphaMap || m.envMap || m.lightMap || m.aoMap || m.specularMap || m.clippingPlanes) return '';
       const A = g && g.attributes; if (!A || !A.position || !A.normal || A.position.isInterleavedBufferAttribute || ((m.map || m.emissiveMap) && !A.uv) || (m.vertexColors && (!A.color || A.color.itemSize !== 3 || A.color.isInterleavedBufferAttribute)) || Object.keys(g.morphAttributes).length || g.drawRange.start !== 0 || g.drawRange.count !== Infinity || A.position.count > 9000 || A.position.usage !== THREE.StaticDrawUsage) return '';
-      return m.type + (m.map ? m.map.uuid : '-') + m.side + m.fog + m.toneMapped + m.depthWrite + m.depthTest + m.alphaTest + (m.polygonOffset ? m.polygonOffsetFactor + ',' + m.polygonOffsetUnits : '') + (m.vertexColors ? 'v' : '') + (m.emissiveMap ? 'e' + m.emissiveMap.uuid : '') + (m.defines ? JSON.stringify(m.defines) : '') + '|' + o.layers.mask;
+      return m.type + (m.userData.evc ? 'E' : '') + (m.map ? m.map.uuid : '-') + m.side + m.fog + m.toneMapped + m.depthWrite + m.depthTest + m.alphaTest + (m.polygonOffset ? m.polygonOffsetFactor + ',' + m.polygonOffsetUnits : '') + (m.vertexColors ? 'v' : '') + (m.emissiveMap ? 'e' + m.emissiveMap.uuid : '') + (m.defines ? JSON.stringify(m.defines) : '') + '|' + o.layers.mask;
     }
     /* ---- one shape out of many (kept for the next body that is made of the same parts) ---- */
     function shape(l, uv, vc) {
@@ -649,23 +667,22 @@ window.PX_EARLY = (function () {
       s = { sig: sig, refs: 1, a: { position: new THREE.BufferAttribute(P, 3), normal: new THREE.BufferAttribute(N, 3), aPart: new THREE.BufferAttribute(B, 1) }, i: new THREE.BufferAttribute(I, 1), geos: [] }; if (U) s.a.uv = new THREE.BufferAttribute(U, 2); if (C) s.a.color = new THREE.BufferAttribute(C, 3); cache.set(sig, s); stat.builds++; return s;
     }
     function unshape(s) { if (--s.refs > 0) return; cache.delete(s.sig); s.geos.forEach(function (g) { g.dispose(); }); }
-    function free(p, G) { if (p.o._fz !== p) return; p.o._fz = null; if (p.o.layers.mask === 0) p.o.layers.mask = p.mask; if (++p.o._fn > 12) p.o._nf = true; stat.frees++; if (G) { p.dead = true; G.D.fill(0, p.i * T * 4, p.i * T * 4 + 12); G.tex.needsUpdate = true; } }        // (six times out: it is a part that changes all the time, leave it alone)
-    function undo(u, key) { const G = u.groups.get(key); if (!G) return; G.l.forEach(function (p) { if (!p.dead) { free(p, null); p.o._fn--; } }); u.groups.delete(key); scene.remove(G.mesh); G.tex.dispose(); G.mesh.material.dispose(); unshape(G.s); stat.groups--; stat.parts -= G.l.length; }
+    function free(p, G) { if (p.o._fz !== p) return; p.o._fz = null; if (p.o.layers.mask === 0) p.o.layers.mask = p.mask; if (++p.o._fn > 12) p.o._nf = true; stat.frees++; if (G) { p.dead = true; G.D.fill(0, p.i * T * 4, p.i * T * 4 + 12); dirty(G.b + p.i, 1); } }        // (six times out: it is a part that changes all the time, leave it alone)
+    function undo(u, key) { const G = u.groups.get(key); if (!G) return; G.l.forEach(function (p) { if (!p.dead) { free(p, null); p.o._fn--; } }); u.groups.delete(key); scene.remove(G.mesh); leave(G.b); if (G.gm) G.gm.dispose(); if (--G.mt.refs < 1) { mats.delete(G.mt.k); G.mt.m.dispose(); } unshape(G.s); stat.groups--; stat.parts -= G.l.length; }
     function seen(o, top) { for (let a = o; a !== top; a = a.parent) if (!a || !a.visible) return false; return true; }
     function join(u, key, list) {
       undo(u, key); if (list.length < 2) return; const m0 = list[0].material, l = [];
       list.forEach(function (o) { if (o.layers.mask === 0) return; const e = o.matrixWorld.elements, d = e[0] * (e[5] * e[10] - e[6] * e[9]) - e[4] * (e[1] * e[10] - e[2] * e[9]) + e[8] * (e[1] * e[6] - e[2] * e[5]); if (o._fn === undefined) o._fn = 0; if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); const c = o.geometry.boundingSphere; l.push({ o: o, i: l.length, m: o.material, g: o.geometry, pv: o.geometry.attributes.position.version, map: o.material.map || null, mask: o.layers.mask, neg: d < 0, hid: true, hat: 0, dead: false, r: c ? c.center.length() + c.radius : 1 }); });
-      if (l.length < 2) return; const s = shape(l, !!(m0.map || m0.emissiveMap), !!m0.vertexColors), g = new THREE.BufferGeometry(); for (const k in s.a) g.setAttribute(k, s.a[k]); g.setIndex(s.i); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 3); s.geos.push(g);
-      const D = new Float32Array(l.length * T * 4), tex = new THREE.DataTexture(D, l.length * T, 1, THREE.RGBAFormat, THREE.FloatType); tex.minFilter = tex.magFilter = THREE.NearestFilter; tex.generateMipmaps = false; tex.needsUpdate = true;
-      const o = { map: m0.map || null, side: m0.side, fog: m0.fog, alphaTest: m0.alphaTest, vertexColors: m0.vertexColors, depthWrite: m0.depthWrite, depthTest: m0.depthTest, toneMapped: m0.toneMapped, polygonOffset: m0.polygonOffset, polygonOffsetFactor: m0.polygonOffsetFactor, polygonOffsetUnits: m0.polygonOffsetUnits }, m = m0.isMeshLambertMaterial ? new THREE.MeshLambertMaterial(o) : new THREE.MeshBasicMaterial(o); m.userData.tex = tex; m.onBeforeCompile = hook; if (u.gh < 1) { m.transparent = true; m.opacity = u.gh; } if (m0.emissiveMap) m.emissiveMap = m0.emissiveMap; if (m0.defines) m.defines = Object.assign({}, m0.defines);
-      const q = new THREE.Mesh(g, m); q.name = 'fused'; q._nw = q._nf = true; q.matrixAutoUpdate = false; q.layers.mask = l[0].mask; q.frustumCulled = u.cull; scene.add(q); l.forEach(function (p) { p.o._fz = p; p.o.layers.mask = 0; }); u.groups.set(key, { key: key, l: l, s: s, D: D, tex: tex, mesh: q }); stat.groups++; stat.parts += l.length;
+      if (l.length < 2) return; const b0 = room(l.length); if (b0 < 0) return; const s = shape(l, !!(m0.map || m0.emissiveMap), !!m0.vertexColors), g = new THREE.BufferGeometry(); for (const k in s.a) g.setAttribute(k, s.a[k]); g.setIndex(s.i); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 3); s.geos.push(g);
+      const D = ALL.subarray(b0 * T * 4, (b0 + l.length) * T * 4), mk = key.slice(0, key.lastIndexOf('|')); D.fill(0); dirty(b0, l.length); let mt = mats.get(mk); if (!mt) mats.set(mk, mt = { k: mk, m: dress(m0), refs: 0 }); mt.refs++; let m = mt.m, gm = null; if (u.gh < 1) { m = gm = dress(m0); m.transparent = true; m.opacity = u.gh; }
+      const q = new THREE.Mesh(g, m); q.name = 'fused'; q._nw = q._nf = true; q.matrixAutoUpdate = false; q.layers.mask = l[0].mask; q.frustumCulled = u.cull; scene.add(q); l.forEach(function (p) { p.o._fz = p; p.o.layers.mask = 0; }); u.groups.set(key, { key: key, l: l, s: s, D: D, b: b0, mt: mt, gm: gm, mesh: q }); stat.groups++; stat.parts += l.length;
     }
     /* ---- every picture: where each part is now ---- */
     const F = Math.fround;
     function place(u) {
       let show = true; for (let a = u.top; a && a !== scene; a = a.parent) if (!a.visible) { show = false; break; } if (show && !u.top.parent) show = false;
       u.groups.forEach(function (G) {
-        const M = G.mesh; if (!show) { M.visible = false; return; } const D = G.D, l = G.l, w = u.top.matrixWorld.elements, ox = Math.round(u.at ? u.at.matrixWorld.elements[12] : w[12]), oy = Math.round(u.at ? u.at.matrixWorld.elements[13] : w[13]), oz = Math.round(u.at ? u.at.matrixWorld.elements[14] : w[14]); let any = 0, ch = false, x0 = 1e9, y0 = 1e9, z0 = 1e9, x1 = -1e9, y1 = -1e9, z1 = -1e9, big = 0;
+        const M = G.mesh; if (!show) { M.visible = false; return; } const D = G.D, l = G.l, w = u.top.matrixWorld.elements, ox = Math.round(u.at ? u.at.matrixWorld.elements[12] : w[12]), oy = Math.floor(u.at ? u.at.matrixWorld.elements[13] : w[13]) + G.b / CAP, oz = Math.round(u.at ? u.at.matrixWorld.elements[14] : w[14]); let any = 0, ch = false, x0 = 1e9, y0 = 1e9, z0 = 1e9, x1 = -1e9, y1 = -1e9, z1 = -1e9, big = 0;
         if (ox !== M.matrixWorld.elements[12] || oy !== M.matrixWorld.elements[13] || oz !== M.matrixWorld.elements[14]) { M.matrix.makeTranslation(ox, oy, oz); M.matrixWorld.copy(M.matrix); ch = true; }
         for (let i = 0; i < l.length; i++) {
           const p = l[i]; if (p.dead) continue; const o = p.o, m = p.m; if (o.layers.mask !== 0 || o.material !== m || o.geometry !== p.g || p.g.attributes.position.version !== p.pv || m.map !== p.map || m.transparent) { free(p, G); continue; }
@@ -677,7 +694,7 @@ window.PX_EARLY = (function () {
           }
           const s = Math.max(Math.abs(e[0]) + Math.abs(e[1]) + Math.abs(e[2]), Math.abs(e[4]) + Math.abs(e[5]) + Math.abs(e[6]), Math.abs(e[8]) + Math.abs(e[9]) + Math.abs(e[10])) * p.r; if (s > big) big = s; if (X < x0) x0 = X; if (X > x1) x1 = X; if (Y < y0) y0 = Y; if (Y > y1) y1 = Y; if (Z < z0) z0 = Z; if (Z > z1) z1 = Z;
         }
-        M.visible = any > 0; if (ch) G.tex.needsUpdate = true; if (any) { const S = M.geometry.boundingSphere; S.center.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); S.radius = Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2 + big; }
+        M.visible = any > 0; if (ch) dirty(G.b, l.length); if (any) { const S = M.geometry.boundingSphere; S.center.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); S.radius = Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2 + big; }
       });
     }
     /* ---- now and then: is there a part that could join? (one body a frame) ---- */
@@ -687,7 +704,7 @@ window.PX_EARLY = (function () {
       let done = false; u.more = false; fresh.forEach(function (k) { const G = u.groups.get(k), l = by.get(k); if (!G && l.length < 2) return; if (done) { u.more = true; return; } done = true; if (G) { const keep = G.l.filter(function (p) { return !p.dead && p.o._fz === p && !(p.hid && n - p.hat > 200); }).map(function (p) { return p.o; }); undo(u, k); keep.forEach(function (o) { l.push(o); }); } join(u, k, l); });
     }
     const walk = scene.updateMatrixWorld;
-    scene.updateMatrixWorld = function (f) { walk.call(this, f); if (!on) return; for (let i = 0; i < units.length; i++) if (units[i].groups.size) place(units[i]); };
+    scene.updateMatrixWorld = function (f) { walk.call(this, f); if (!on) return; for (let i = 0; i < units.length; i++) if (units[i].groups.size) place(units[i]); if (units.length) send(); };
     return {
       add: function (top, o) { if (!on || top._fu) return; const u = { top: top, groups: new Map(), cull: !(o && o.near), at: (o && o.at) || null, not: (o && o.not) || null }; top._fu = u; units.push(u); },
       drop: function (top) { const u = top._fu; if (!u) return; top._fu = null; Array.from(u.groups.keys()).forEach(function (k) { undo(u, k); }); units.splice(units.indexOf(u), 1); },
@@ -695,12 +712,12 @@ window.PX_EARLY = (function () {
         if (n % 30 === 0) for (let i = 0; i < units.length; i++) { let bad = false; units[i].groups.forEach(function (G) { try { const q = renderer.properties.get(G.mesh.material).currentProgram; if (q && q.diagnostics && q.diagnostics.runnable === false) bad = true; } catch (e) { /* cannot be asked */ } }); if (bad) { console.error('PROTEX: bodies are drawn in parts on this device'); this.set(false); return; } }       // (a headset that cannot run the program draws the parts by themselves, as before: nobody is ever invisible)
         let w = -1; for (let i = 0; i < units.length; i++) if (units[i].more !== false && units[i].top.visible) { w = i; break; } if (w < 0) { if (n % 3) return; w = (at + 1) % units.length; } at = w; look(units[w]); if (units[w].more === undefined) units[w].more = false; },            // (called once a frame)
       now: function (top) { if (on && top._fu) { top.updateMatrixWorld(true); look(top._fu); } }, ghost: function (top, k, own) {                                           // (v314) how much of a body can be seen: 1 = all of it. own: only the parts drawn as one (your own rig also carries your watch and your tools)
-        const u = top._fu; if (u) { u.gh = k; u.groups.forEach(function (G) { const m = G.mesh.material; m.transparent = k < 1; m.opacity = k; }); } if (own) return;
+        const u = top._fu; if (u) { u.gh = k; u.groups.forEach(function (G) { if (k < 1) { if (!G.gm) { G.gm = dress(G.mt.m); G.gm.transparent = true; } G.gm.opacity = k; G.mesh.material = G.gm; } else if (G.gm) { G.mesh.material = G.mt.m; G.gm.dispose(); G.gm = null; } }); } if (own) return;
         if (k >= 1) { if (top._gh) { top._gh.forEach(function (o) { if (o.material === o._gc) o.material = o._gm; o._gc.dispose(); o._gc = o._gm = null; }); top._gh = null; } return; }
         const l = top._gh = top._gh || []; l.forEach(function (o) { o._gc.opacity = k; }); if ((top._gn = (top._gn || 0) + 1) % 10 !== 1) return;
         (function go(o) { if (!o.visible) return; if (o.isMesh && !o._fz && o.layers.mask && o.material && !Array.isArray(o.material) && o.material !== o._gc) { const m = o.material, c = new THREE.MeshLambertMaterial({ color: m.color || 0x888888, map: m.map || null, transparent: true, opacity: k, side: m.side, vertexColors: m.vertexColors }); if (m.emissive) c.emissive.copy(m.emissive); if (l.indexOf(o) < 0) l.push(o); else o._gc.dispose(); o._gm = m; o._gc = c; o.material = c; } for (let i = 0; i < o.children.length; i++) go(o.children[i]); })(top);
       },
-      mask: function (o) { return o._fz ? o._fz.mask : o.layers.mask; }, cover: function (o) { const p = o._fz; if (p) { units.forEach(function (u) { u.groups.forEach(function (G) { if (G.l[p.i] === p) { free(p, G); o._fn--; } }); }); } o.layers.mask = 0; }, on: function () { return on; }, set: function (v) { if (!v) units.forEach(function (u) { Array.from(u.groups.keys()).forEach(function (k) { undo(u, k); }); }); on = !!v; }, units: units, stat: stat
+      mask: function (o) { return o._fz ? o._fz.mask : o.layers.mask; }, cover: function (o) { const p = o._fz; if (p) { units.forEach(function (u) { u.groups.forEach(function (G) { if (G.l[p.i] === p) { free(p, G); o._fn--; } }); }); } o.layers.mask = 0; }, on: function () { return on; }, set: function (v) { if (!v) units.forEach(function (u) { Array.from(u.groups.keys()).forEach(function (k) { undo(u, k); }); }); on = !!v; }, units: units, stat: stat, runs: runs, mats: mats
     };
   })();
 
@@ -6549,7 +6566,7 @@ window.PX_EARLY = (function () {
     // a lit-from-within glow that follows the vertex colour: white fur keeps a neutral glow, orange fur an orange one
     function glowMat(side) {
       const mt = new THREE.MeshLambertMaterial({ color: 0xffffff, map: furMap.tex, vertexColors: true, emissive: 0x333333, side: side });
-      mt.onBeforeCompile = function (sh) { sh.fragmentShader = sh.fragmentShader.replace('vec3 totalEmissiveRadiance = emissive;', 'vec3 totalEmissiveRadiance = emissive;\n#ifdef USE_COLOR\n  totalEmissiveRadiance *= vColor;\n#endif'); THREE.Material.prototype.onBeforeCompile.call(mt, sh); };
+      mt.userData.evc = true; mt.onBeforeCompile = function (sh) { sh.fragmentShader = sh.fragmentShader.replace('vec3 totalEmissiveRadiance = emissive;', 'vec3 totalEmissiveRadiance = emissive;\n#ifdef USE_COLOR\n  totalEmissiveRadiance *= vColor;\n#endif'); THREE.Material.prototype.onBeforeCompile.call(mt, sh); };
       return mt;
     }
 
@@ -32033,7 +32050,8 @@ function makeVote(env) {
   }
   const LOBBYSIDE = [], lobbyWas = [], SHOPSIDE = [], shopWas = [], awayWas = []; let awayN = 0, farN = 0;
   FAC_KIDS.forEach(function (g) {
-    const bb = new THREE.Box3().setFromObject(g);
+    const bb = new THREE.Box3(), b1 = new THREE.Box3(), m1 = new THREE.Matrix4(); g.updateMatrixWorld(true);          // (v324: many boxes drawn as one say where they are in their own table; the shop's lay at the lobby's floor by their shape alone, so the whole shop was drawn under your feet)
+    g.traverse(function (o) { const q = o.geometry; if (!q || !q.attributes || !q.attributes.position) return; if (!q.boundingBox) q.computeBoundingBox(); if (o.isInstancedMesh) { for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m1); if (m1.elements[0] || m1.elements[1] || m1.elements[2]) bb.union(b1.copy(q.boundingBox).applyMatrix4(m1.premultiply(o.matrixWorld))); } } else bb.union(b1.copy(q.boundingBox).applyMatrix4(o.matrixWorld)); });
     const list = bb.min.y > -3 ? LOBBYSIDE : (bb.max.y < -2 ? SHOPSIDE : null);     // (the lift shaft spans both floors, the hall has its own switch: neither is in a list)
     if (!list) return;
     (function walk(o) { let lit = false; o.traverse(function (q) { if (q.isLight) lit = true; }); if (!lit) list.push(o); else o.children.forEach(walk); })(g);
@@ -32142,7 +32160,8 @@ function makeVote(env) {
       menuCam.lookAt(0, 0.5, 0);
       cam = menuCam;
     }
-    fPlay = playing; runSteps(LAST_STEPS); Fuse.step();
+    fPlay = playing; runSteps(LAST_STEPS); if (!rig._fu) Fuse.add(rig, { near: true, not: function (o) { return o === camera; } });          // (v324: your own paws and arms were 40 to 60 pieces, each drawn for both eyes, in every picture on every map)
+    Fuse.step();
     const ce = camera.matrixWorld.elements;
     try { shadowFrame(playing, ce); } catch (err) { if (!shadowFrame.failed) { shadowFrame.failed = true; console.error(err); } }
     // (v283, lag) below the lobby floor, the lobby cannot be seen; up in the lobby, the shop under your feet cannot either: leave the other floor out of the frame
