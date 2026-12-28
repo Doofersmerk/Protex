@@ -21082,16 +21082,16 @@ for (let y = 0; y < 1024; y += 5) for (let x = 0; x < 1024; x += 5) { const o = 
         x.fillStyle = 'rgba(0,0,0,0.18)'; for (let y = 0; y < h; y += 4) x.fillRect(0, y, w, 1);
         termT.tex.needsUpdate = true;
       }
-      const BUYS = [{ k: 'xp', n: 50, price: 50 }, { k: 'xp', n: 100, price: 100 }, { k: 'xp', n: 200, price: 200 }, { k: 'xp', n: 500, price: 500 }, { k: 'chips', n: 5, price: 200 }];      // the BUY tab: XP and NEUROCHIPS for cave cash (they go into the same wallet as the ones from quests and rounds)
+      const BUYS = [{ k: 'xp', n: 50, price: 50 }, { k: 'xp', n: 100, price: 100 }, { k: 'xp', n: 200, price: 200 }, { k: 'xp', n: 500, price: 500 }, { k: 'chips', n: 5, price: 200 }, { k: 'chips', n: 25, price: 1000 }, { k: 'chips', n: 50, price: 2000 }];      // the BUY tab: XP and NEUROCHIPS for cave cash (they go into the same wallet as the ones from quests and rounds)
       function walletOf() { try { const sh = Facility.built.shop; return sh && sh.addXp && sh.addChips && sh.wallet && sh.xpNeed ? sh : null; } catch (e) { return null; } }
       function buySig() { const sh = walletOf(), W = sh && sh.wallet; return W ? [W.lvl, W.xp, W.chips].join() : '-'; }
-      function buyTabDraw(x, btn, now) {                                                          // the BUY tab: five things to buy with the cash from the ores
+      function buyTabDraw(x, btn, now) {                                                          // the BUY tab: things to buy with the cash from the ores
         cashLine(x);
         x.textAlign = 'left'; x.font = '400 15px ' + FONT_M;
         const sh = walletOf(), W = sh && sh.wallet;
         if (now - term.msgAt < 2500) { x.fillStyle = term.msg.charAt(0) === '+' ? '#7dff9a' : '#ff6a52'; x.fillText(term.msg, 16, 94, 480); }
         else { x.fillStyle = '#2aa352'; x.fillText(W ? 'LEVEL ' + W.lvl + ':  ' + W.xp + ' / ' + sh.xpNeed(W.lvl) + ' XP      ' + W.chips + ' NEUROCHIPS' : 'XP AND NEUROCHIPS', 16, 94, 484); }
-        for (let i = 0; i < BUYS.length; i++) { const B = BUYS[i]; btn(8, 104 + i * 39, 496, 35, B.n + (B.k === 'xp' ? ' XP' : ' NEUROCHIPS') + '   $' + B.price + '   BUY', false, 'y' + i, 17); }
+        for (let i = 0, row = [0, 0]; i < BUYS.length; i++) { const B = BUYS[i], c = B.k === 'xp' ? 0 : 1; btn(8 + c * 251, 106 + row[c]++ * 48, 245, 43, B.n + (c ? ' NEUROCHIPS' : ' XP') + '  $' + fm(B.price), false, 'y' + i, 17); }          // (v338: XP on the left, chips on the right)
       }
       function mapTabDraw(x, btn, now) {                                                         // the ETC.. tab (v270): the map, the waist band and the luck potions (v271: three of them)
         cashLine(x);
@@ -21150,7 +21150,7 @@ for (let y = 0; y < 1024; y += 5) for (let x = 0; x < 1024; x += 5) { const o = 
         }
         else if (id.charAt(0) === 'y' && id.length === 2) {                                         // the BUY tab: XP and NEUROCHIPS go into the wallet (the one the quests and the rounds pay into)
           const B = BUYS[+id.charAt(1)], sh = walletOf(), nw = performance.now();
-          if (!B) { /* not one of the five */ }
+          if (!B) { /* not one of them */ }
           else if (!sh) { term.msg = 'THE WALLET IS NOT READY YET'; term.msgAt = nw; }
           else if (save.cash < B.price) { term.msg = 'NOT ENOUGH, NEED $' + fm(B.price - save.cash) + ' MORE'; term.msgAt = nw; }
           else {
@@ -23271,7 +23271,7 @@ for (let y = 0; y < 1024; y += 5) for (let x = 0; x < 1024; x += 5) { const o = 
           godRepair(); benchReset(); iceReset(); persist(); for (let s = 0; s < 2; s++) if (held[s]) { const c = held[s]; held[s] = null; if (c.kind === 'ore') dropOre(c.it); else if (c.kind === 'bag') dropBag(c.it); else if (c.kind === 'map') dropMap(c.it); else { const k = picks.indexOf(c.it); if (k >= 0) picks.splice(k, 1); if (c.it.g.parent) c.it.g.parent.remove(c.it.g); } }
           for (let i = rocks.length - 1; i >= 0; i--) dropRock(rocks[i]); pend.length = 0;
           for (let i = ores.length - 1; i >= 0; i--) dropOre(ores[i]);
-          for (let i = picks.length - 1; i >= 0; i--) if (!picks[i].rack) { root.remove(picks[i].g); picks.splice(i, 1); }
+          for (let i = picks.length - 1; i >= 0; i--) if (!picks[i].rack) { const pg = picks[i].g; if (pg.parent) pg.parent.remove(pg); picks.splice(i, 1); }          // (v338: out of whatever it hangs in. One that a friend holds hangs in HIS paw, not in the cave: it stayed there, and you went on seeing it in the lobby)
           for (let i = bagsW.length - 1; i >= 0; i--) if (!bagsW[i].rack) dropBag(bagsW[i]);              // (the one on your back comes back with you next time: it is saved)
           for (let i = mapsW.length - 1; i >= 0; i--) if (!mapsW[i].rack) dropMap(mapsW[i]);
           chips.forEach(function (c) { c.m.visible = false; }); spk.forEach(function (c) { c.m.visible = false; }); SH.t = 0; SH.run = 0; SHI.t = 0; SHI.run = 0; SHI.chips.forEach(function (c) { c.m.visible = false; }); SHI.spk.forEach(function (c) { c.m.visible = false; }); SHI.pv = false; pops.forEach(function (p) { p.t = 0; p.s.visible = false; }); hudM.visible = false; tipOk[0] = tipOk[1] = false;

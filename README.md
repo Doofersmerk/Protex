@@ -2198,3 +2198,8 @@ With `JOYSTICK` on, in the Mines, the left stick alone moves you: forward, back,
 ## v337: XP costs $1 each
 
 In the BUY tab in the Mines every pack of XP now costs $1 for each XP (50, 100, 200, 500). It was $30, $70, $150 and $325. Neurochips are as they were (5 for $200).
+
+## v338: no more ghost pickaxes; bigger chip packs
+
+- **A pickaxe in somebody's paw that is not there** (seen in the lobby): when you left the Mines, the pickaxes your friends held were taken out of the cave, but they hang in the friend's paw, so they stayed on him on your screen (and there were two after going back in). They are now taken out of whatever they hang in. Bags, maps and ores were not affected.
+- **BUY tab**: 25 neurochips for $1,000 and 50 for $2,000 as well ($40 each, like the 5 for $200). XP on the left, chips on the right.
