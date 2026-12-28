@@ -946,7 +946,7 @@ function validState(a, prev, dt) {
   for (const h of [7, 14]) {                                   // hands stay within arm's reach of the head
     const dx = s[h] - s[0], dy = s[h + 1] - s[1], dz = s[h + 2] - s[2];
     const d = Math.hypot(dx, dy, dz);
-    const far = (s[29] & 335544320) === 335544320 ? MAX_REACH * 1.6 : (s[29] & 1073741824) ? MAX_REACH * 1.15 : MAX_REACH;       // (v313: the Misplaced's arms are 45% longer)
+    const far = (s[29] & 335544320) === 335544320 ? MAX_REACH * 1.6 : (s[29] & 1073741824) ? MAX_REACH * 1.33 : MAX_REACH;       // (v313: the Misplaced's arms are 45% longer)
     if (d > far) { const k = far / d; s[h] = s[0] + dx * k; s[h + 1] = s[1] + dy * k; s[h + 2] = s[2] + dz * k; }
   }
   return s;
@@ -1046,8 +1046,8 @@ function handle(conn, text) {
         broadcast(p.room, { t: 'mug', id: p.id, h: m.h, l: m.l, c: m.c, q: q }, p.id); return;
       }
       if (m.k === 'cof') {                                                                      // the coffee machine of this room: [scoops of beans 0..2, water 0..1, cream 0..1, seconds left of the brewing, the pot 0..1]
-        const s = m.s, top = [2, 1, 1, 600, 1];
-        if (!p.room || !Array.isArray(s) || s.length !== 5 || !s.every(function (v, i) { return typeof v === 'number' && v >= 0 && v <= top[i]; })) return;
+        const s = m.s, top = [3, 1, 1, 600, 1, 4];
+        if (!p.room || !Array.isArray(s) || (s.length !== 5 && s.length !== 6) || !s.every(function (v, i) { return typeof v === 'number' && v >= 0 && v <= top[i]; })) return;
         p.room.cof = { s: s.map(function (v) { return Math.round(v * 100) / 100; }), at: Date.now() };
         broadcast(p.room, { t: 'cof', s: p.room.cof.s }, p.id); return;
       }
@@ -1589,5 +1589,7 @@ gameHtml();                                                     // (read and pac
 server.listen(PORT, BIND, function () {
   console.log('PROTEX server on http://' + BIND + ':' + PORT + '  (rooms of up to ' + MAX_PLAYERS + ', ' + TICK_HZ + ' Hz)');
 });
-process.on('SIGTERM', function () { process.exit(0); });
+// (v327) a new version is put up: everybody is told three seconds ahead (what they carry in the Mines goes into their chests), then this server goes
+let goingDown = false;
+process.on('SIGTERM', function () { if (goingDown) return; goingDown = true; const s = JSON.stringify({ t: 'upd', s: 3 }); try { conns.forEach(function (c) { try { c.send(s); } catch (e) { /* gone */ } }); } catch (e) { /* nobody */ } setTimeout(function () { process.exit(0); }, conns.size ? 3000 : 50); });
 process.on('uncaughtException', function (e) { console.error('unexpected error (the server goes on):', e && e.stack || e); if (e && (e.code === 'EADDRINUSE' || e.code === 'EACCES')) process.exit(1); });
