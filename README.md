@@ -2175,3 +2175,8 @@ The spike now opens the belly (`Guts`, in `Gore`): a torn hole in front and one 
 
 - **The Mother Lode** (`ML` in `Dig`): about every eight minutes one white glowing stone, twice the size of the others, grows in the caves, with 8000 hit points that everybody works on together (even the smallest pickaxe takes 5). When it breaks, 14 ores spill out, all above the diamond. Everybody who hit it may take any of them; the server keeps who did (`c.lode`, op `lo`), and the first to grab one owns it.
 - **Your heart** (`Dread`): in a round, with a monster you could see within 15 m, you hear your heart and feel it in both controllers, faster the nearer it is. A Misplaced that is a thing, or a Wendigo in somebody's body, gives nothing away.
+
+## v333: the Chained One of the ice caves
+
+- **`Beast`** (in `Dig`): a hunched thing in rusted mail under a hood, one long clawed arm it runs on, the other wound in chain and ending in a spear. It walks about the ice caves, roars when it sees somebody (26 m, in plain view), runs at him with the spear drawn back (4.9 m/s) and thrusts; a thrust that hits kills. It never leaves the ice and does not go into the shop. The legs, the arm and the spear are worked out from where the feet land; five loose chains have weight of their own; there is snow on it. The player in the ice with the lowest number works it out and tells the others (op `fm`); every screen judges its own player.
+- **Killed by it, your stuff stays there** (`graveMake`, `save.graves`): what you held, wore, had on the belt or lying about goes into a bundle at that spot. Only you see it. It is kept in the save until you squeeze a paw on it: the bag goes back on, the pickaxe into the paw, the rest into the bag or the chest. The God Pickaxe is never lost.
