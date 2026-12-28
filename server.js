@@ -618,7 +618,7 @@ function caveOps(p, ops) {
         if (add.length) out.push(['rp', add]);
         break;
       }
-      case 'fm': if (cnum(a[1], WORLD) && cnum(a[2], WORLD) && cnum(a[3], 1000) && Number.isInteger(a[4]) && a[4] >= 0 && a[4] < 5) out.push(['fm', a[1], a[2], a[3], a[4], p.id]); break;          // (v333) where the Chained One of the ice caves is, told by the one who works it out
+      case 'fm': if (cnum(a[1], WORLD) && cnum(a[2], WORLD) && cnum(a[3], 1000) && Number.isInteger(a[4]) && a[4] >= 0 && a[4] < 5 && cnum(a[5], WORLD) && cnum(a[6], WORLD) && cnum(a[7], WORLD)) out.push(['fm', a[1], a[2], a[3], a[4], p.id, a[5], a[6], a[7]]); break;          // (v333) where the Chained One of the ice caves is, told by the one who works it out
       case 'lo': {                                                // (v332) the ores that spilled out of a Mother Lode, told by the one who broke it: everybody who hit it may take them
         const L = c.lode; if (!L || L.p !== p.id || Date.now() - L.t > 15000 || !Array.isArray(a[1])) break;
         c.lode = null; const ids = a[1].slice(0, 14).filter(function (id) { const it = typeof id === 'string' ? c.items.get(id) : null; if (!it || it.k !== 'o' || it.org !== p.id || it.hold) return false; it.lo = L.who; return true; });
