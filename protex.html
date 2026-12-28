@@ -455,16 +455,17 @@ window.PX_EARLY = (function () {
   const HUNTER = { dur: 15, cool: 60, spd: 1.6, thr: 3, pun: 4, ping: 5 }, WDG_SPD = 1.2, WDG_ARM = 1.05;
   // THE SHY GUY: 15% longer arms and 70% slower than the normal monster, and it cannot punch until its ability is on. VIOLENT VISUAL can only start while someone is looking at its face (see ShySeen). It lasts 60 s (10 s cooldown): 2.3x the normal monster's speed, 70% more gravity, and the usual rage bonus doubled (1.5x becomes 2x: reach, grab range, throws, punches)
   const LONG_ARM = 1.15;                                                              // (v280) player arms are 15% longer (not THE MONSTER's, not Bramble's)
-  const SHY = { dur: 60, cool: 10, spd: 2.3, base: 0.30, arm: 1.15, mul: 2, grav: 3.5 };
+  const SHY = { dur: 60, cool: 10, spd: 2.3 / 1.4, base: 0.30 / 1.4, arm: 2.0 / (1.08 * LONG_ARM), grow: 2.0 / (1.08 * LONG_ARM) / 1.15, mul: 2, grav: 3.5 };
   function isWdg() { return !!Mon.mon && Monsters.isWendigo(); }
   function isShy() { return !!Mon.mon && Monsters.isShy(); }
   function rageCoolT() { return Monsters.isWendigo() ? HUNTER.cool : (Monsters.isShy() ? SHY.cool : RAGE.cool); }   // (the wendigo keeps its own 60 s)
   function rageDur() { return isWdg() ? HUNTER.dur : (isShy() ? SHY.dur : RAGE.dur); }
   function rageM() { return rageT > 0 && !isWdg() ? (isShy() ? SHY.mul : RAGE.mul) : 1; }                       // 1.5 while raging (reach, grab range, jump); the wendigo's hunt does not change those
-  function spdM() { return isWdg() ? (rageT > 0 ? HUNTER.spd : WDG_SPD) : (isShy() ? (rageT > 0 ? SHY.spd : SHY.base) : rageM() * (Mon.mon && Monsters.isMis() ? Mimic.speed() * 0.792 : (Mon.mon && Monsters.isMaw() ? MawArt.speed() : 1))); }   // how much faster it moves
+  function spdM() { return isWdg() ? (rageT > 0 ? HUNTER.spd : WDG_SPD) : (isShy() ? (rageT > 0 ? SHY.spd : SHY.base) : rageM() * (Mon.mon && Monsters.isMis() ? Mimic.speed() * 0.839 : (Mon.mon && Monsters.isMaw() ? MawArt.speed() : 1))); }   // how much faster it moves
   function thrM() { return rageT > 0 ? (isWdg() ? HUNTER.thr : (isShy() ? SHY.mul : RAGE.mul)) : 1; }            // how much harder it throws
   function punM() { return rageT > 0 ? (isWdg() ? HUNTER.pun : (isShy() ? SHY.mul : RAGE.mul)) : 1; }            // how much harder it punches
   function plainMon() { return Mon.mon && Monsters.current() === 'monster'; }                                       // (v280) THE MONSTER keeps its own arms; every other player body has LONG_ARM longer ones
+  function gripM() { return armM() / (isShy() ? SHY.grow : 1); }                                   // (v341: his arms are 2 m long now; how near somebody must be to his paw to be taken or hit is what it was)
   function armM() { return (isWdg() ? WDG_ARM : (isShy() ? SHY.arm : 1)) * (plainMon() ? 1 : LONG_ARM) * (Mon.mon && Monsters.isCrusher() ? 1.1 : (Mon.mon && Monsters.isMis() ? MisLook.ARM / LONG_ARM : (Mon.mon && Monsters.isMaw() ? MawLook.ARM / LONG_ARM : 1))); }          // arm length (the crusher reaches another 10% further)
   function gravM() { return isShy() && rageT > 0 ? SHY.grav : 1; }                                                // more gravity while the shy guy's ability is on
   function godM() { try { return Mines.godSpeed(); } catch (e) { return 1; } }                                    // (v273) 1.4x with the God pickaxe in a paw (the mines)
@@ -3123,7 +3124,7 @@ window.PX_EARLY = (function () {
     [[-11.2, 0.5, 8.9], [-10.1, 0.5, 9.0], [-10.7, 1.5, 8.95]].forEach(function (p) { prop(p[0], p[1], p[2], 1.0, 1.0, 1.0, 0x5a4630); });
     [[9.8, 9.0, 0x2b4d6b], [10.5, 9.3, 0x6b3f1f], [10.6, 8.3, 0x3a5a2d]].forEach(function (p) {
       bBarrels.add(p[0], 0.45, p[1], 0.6, 0.9, 0.6, { c: p[2] });
-      c.solidBox(p[0], 0.45, p[1], 0.6, 0.9, 0.6);
+      c.solidBox(p[0], 0.45, p[1], 0.6, 0.9, 0.6); solids[solids.length - 1].ix = solids[solids.length - 1].iz = 0.15;
     });
     /* ---- barrel and crate detail (the collision boxes above stay as they are) ---- */
     function shade(col, k) {
@@ -11296,7 +11297,7 @@ for (let y = 0; y < 1024; y += 5) for (let x = 0; x < 1024; x += 5) { const o = 
           const bk = Math.round(x / 45) + ',' + Math.round(z / 45); if (!bins.has(bk)) bins.set(bk, [[], [], [], []]); const BN = bins.get(bk), P = BN[0], N = BN[1], C = BN[2], U = BN[3];
           m.compose(a.set(x, y, z), q.setFromAxisAngle(Y, ry), new V(1, 1, 1)); const gg = geo(g[0]), A = gg.attributes, e = m.elements;
           for (let i = 0; i < A.position.count; i++) { const px = A.position.getX(i), py = A.position.getY(i), pz = A.position.getZ(i), nx = A.normal.getX(i), ny = A.normal.getY(i), nz = A.normal.getZ(i); P.push(e[0] * px + e[8] * pz + x, py + y, e[2] * px + e[10] * pz + z); N.push(e[0] * nx + e[8] * nz, ny, e[2] * nx + e[10] * nz); C.push(A.color.getX(i), A.color.getY(i), A.color.getZ(i)); U.push(A.uv.getX(i), A.uv.getY(i)); }
-          const c = Math.abs(Math.cos(ry)), s = Math.abs(Math.sin(ry)), bw = (d.w * c + d.d * s) / 2 * (Math.min(c, s) > 0.2 ? 0.86 : 1), bd = (d.w * s + d.d * c) / 2 * (Math.min(c, s) > 0.2 ? 0.86 : 1), b = { x0: x - bw, x1: x + bw, y0: y, y1: y + (g[0] === 'chair' ? 0.5 : g[0] === 'plant' ? 0.4 : d.h), z0: z - bd, z1: z + bd, mat: g[0] === 'crate' || g[0] === 'chair' ? 'wood' : 'metal', prop: 1 };
+          const c = Math.abs(Math.cos(ry)), s = Math.abs(Math.sin(ry)), bw = (d.w * c + d.d * s) / 2 * (Math.min(c, s) > 0.2 ? 0.86 : 1), bd = (d.w * s + d.d * c) / 2 * (Math.min(c, s) > 0.2 ? 0.86 : 1), b = { x0: x - bw, x1: x + bw, y0: y, y1: y + (g[0] === 'chair' ? 0.5 : g[0] === 'plant' ? 0.4 : d.h), z0: z - bd, z1: z + bd, mat: g[0] === 'crate' || g[0] === 'chair' ? 'wood' : 'metal', prop: 1 }; if (g[0] === 'barrel' || g[0] === 'can' || g[0] === 'plant') b.ix = b.iz = 0.15; else if (Math.min(c, s) > 0.12) b.ix = b.iz = 0.13;          // (v341: ix, iz: how much of each side of the box is only air, see beneath)
           own.push(b); solids.push(b); out.push({ k: g[0], x: x, z: z, y: y, r: ry });
         });
       });
@@ -11309,7 +11310,7 @@ for (let y = 0; y < 1024; y += 5) for (let x = 0; x < 1024; x += 5) { const o = 
   /* ---- THE MISPLACED (v312, level 110): something that is not part of the place, and looks as if it were. A hunched dark body without legs that hangs in the air and ends in a point, arms far too long with the elbows held
      high, big blunt hands, and a pale mask that comes to a point, with two black holes for eyes. All of it wears the same small square dots as the worn metal of the building. ---- */
   const MisLook = (function () {
-    const V = THREE.Vector3, PI = Math.PI, ARM = 1.42 * 1.45; let K = null;
+    const V = THREE.Vector3, PI = Math.PI, ARM = 2.1 / 1.08; let K = null;          // (v341: arms of 2.1 m)
     function dots(w, h, seed, lo, hi, tint, extra) {                            // a picture of small square dots, kept hard-edged
       const t = makeTex(w, h, function (x) { const r = mkRand(seed); for (let i = 0; i < w; i++) for (let k = 0; k < h; k++) { let v = lo + r() * r() * (hi - lo); if (r() < 0.12) v *= 0.6; x.fillStyle = 'rgb(' + Math.round(v * tint[0]) + ',' + Math.round(v * tint[1]) + ',' + Math.round(v * tint[2]) + ')'; x.fillRect(i, k, 1, 1); } if (extra) extra(x, r); });
       t.tex.magFilter = THREE.NearestFilter; t.tex.anisotropy = 1; t.tex.generateMipmaps = true; t.tex.minFilter = THREE.LinearMipmapLinearFilter; t.tex.wrapS = t.tex.wrapT = THREE.RepeatWrapping; return t.tex;
@@ -12851,12 +12852,12 @@ for (let y = 0; y < 1024; y += 5) for (let x = 0; x < 1024; x += 5) { const o = 
         if (Math.abs(t - p) < bd && bLo(b, U) <= cu && bHi(b, U) >= cu && bLo(b, V) <= cv && bHi(b, V) >= cv) { bd = Math.abs(t - p); PBX = b; }
       }
       if (!PBX) for (let i = 0; i < NBX.length; i++) { const b = NBX[i]; if (Math.abs(b._t - pl * sg) < bd) { bd = Math.abs(b._t - pl * sg); PBX = b; } } if (!PBX) return false;
-      const top = PBX._t; PLN = top * sg; TPS.length = 0; TPS.push(top); if (deep) { NBX.forEach(function (b) { if (b._t < top - 0.02 && !TPS.some(function (q) { return Math.abs(q - b._t) < 0.008; })) TPS.push(b._t); }); TPS.sort(function (a, b) { return b - a; }); }
+      const top = PBX._t; PLN = top * sg; NBX.forEach(function (b) { const i = b.ix || 0, k = b.iz || 0; b._i = N === 1 ? i * (b.x1 - b.x0) : (N === 0 ? Math.max(k, k > 0.1 ? 0.27 : 0) * (b.z1 - b.z0) : Math.max(i, i > 0.1 ? 0.27 : 0) * (b.x1 - b.x0)); b._k = N === 1 ? k * (b.z1 - b.z0) : 0; }); TPS.length = 0; TPS.push(top); if (deep) { NBX.forEach(function (b) { if (b._t < top - 0.02 && !TPS.some(function (q) { return Math.abs(q - b._t) < 0.008; })) TPS.push(b._t); }); TPS.sort(function (a, b) { return b - a; }); }
       let w0 = c0, w1 = c1, e0 = d0, e1 = d1;                              // (a wall that stands in the way: it does not come out on the other side)
       NBX.forEach(function (b) { if (b._t < top + 0.06) return; const a0 = bLo(b, U), a1 = bHi(b, U), b0 = bLo(b, V), b1 = bHi(b, V); if (b0 <= cv && b1 >= cv) { if (a0 >= cu) w1 = Math.min(w1, a0); else if (a1 <= cu) w0 = Math.max(w0, a1); } if (a0 <= cu && a1 >= cu) { if (b0 >= cv) e1 = Math.min(e1, b0); else if (b1 <= cv) e0 = Math.max(e0, b1); } });
       for (let k = 0; k < TPS.length && k < 5; k++) {
         const t = TPS[k]; RCT.length = 0;
-        NBX.forEach(function (b) { if (Math.abs(b._t - t) > 0.008) return; const a0 = Math.max(w0, bLo(b, U)), a1 = Math.min(w1, bHi(b, U)), b0 = Math.max(e0, bLo(b, V)), b1 = Math.min(e1, bHi(b, V)); if (a1 - a0 < 0.002 || b1 - b0 < 0.002) return; rcCut(RCT, a0, b0, a1, b1); RCT.push([a0, b0, a1, b1]); });
+        NBX.forEach(function (b) { if (Math.abs(b._t - t) > 0.008) return; const a0 = Math.max(w0, bLo(b, U) + b._i), a1 = Math.min(w1, bHi(b, U) - b._i), b0 = Math.max(e0, bLo(b, V) + b._k), b1 = Math.min(e1, bHi(b, V) - b._k); if (a1 - a0 < 0.002 || b1 - b0 < 0.002) return; rcCut(RCT, a0, b0, a1, b1); RCT.push([a0, b0, a1, b1]); });
         NBX.forEach(function (b) { if (b._t > t + 0.012) rcCut(RCT, bLo(b, U), bLo(b, V), bHi(b, U), bHi(b, V)); });
         RCT.sort(function (a, b) { return (b[2] - b[0]) * (b[3] - b[1]) - (a[2] - a[0]) * (a[3] - a[1]); });
         for (let i = 0; i < RCT.length && i < 4 && PCS.length < 7; i++) { const r = RCT[i]; if ((r[2] - r[0]) * (r[3] - r[1]) > 0.012 * ru * rv || !PCS.length) PCS.push([t * sg, r[0] <= c0 + 1e-4 ? -99 : r[0] - cu, r[1] <= d0 + 1e-4 ? -99 : r[1] - cv, r[2] >= c1 - 1e-4 ? 99 : r[2] - cu, r[3] >= d1 - 1e-4 ? 99 : r[3] - cv]); }
@@ -16785,7 +16786,7 @@ for (let y = 0; y < 1024; y += 5) for (let x = 0; x < 1024; x += 5) { const o = 
         logs.push({ x: x, z: z, L: L, rad: rad, alongX: alongX, c: 0.7 + r() * 0.3 });
         placed.push([x, z, L * 0.5 + 0.3]);
         const hx = alongX ? L / 2 : rad * 0.9, hz = alongX ? rad * 0.9 : L / 2;
-        box(x - hx, -1, z - hz, x + hx, rad * 1.8, z + hz).mat = 'wood'; i++;
+        { const b = box(x - hx, -1, z - hz, x + hx, rad * 1.8, z + hz); b.mat = 'wood'; b.ix = alongX ? 0.03 : 0.2; b.iz = alongX ? 0.2 : 0.03; } i++;
       }
       for (let i = 0, tries = 0; i < 20 && tries < 400; tries++) {
         const near = i < 5, a = r() * PI * 2, d = near ? CLR_R - 2.5 + r() * 3 : 0, x = near ? CX + Math.cos(a) * d : FX0 + 6 + r() * (FS - 12), z = near ? CZ + Math.sin(a) * d : FZ0 + 6 + r() * (FS - 12);
@@ -16794,7 +16795,7 @@ for (let y = 0; y < 1024; y += 5) for (let x = 0; x < 1024; x += 5) { const o = 
         if (near && !room(x, z, Math.max(sx, sz) + 0.2)) continue;
         rocks.push({ x: x, z: z, sx: sx, sy: sy, sz: sz, ry: r() * PI, c: 0.7 + r() * 0.4 });
         placed.push([x, z, Math.max(sx, sz)]);
-        box(x - sx * 0.82, -1, z - sz * 0.82, x + sx * 0.82, sy * 0.72, z + sz * 0.82).mat = 'stone'; i++;
+        box(x - sx * 0.82, -1, z - sz * 0.82, x + sx * 0.82, sy * 0.72, z + sz * 0.82); { const b = own[own.length - 1]; if (b && b.x0 === x - sx * 0.82) { b.mat = 'stone'; b.ix = b.iz = 0.22; } } i++;
       }
     })();
     TYPES.forEach(function (T) {
@@ -16872,7 +16873,7 @@ for (let y = 0; y < 1024; y += 5) for (let x = 0; x < 1024; x += 5) { const o = 
       /* the camp, on the first spot with room for it */
       for (let i = 0; i < 6000 && !dressU.camp; i++) {
         const an = r() * 6.283, d = R(20, 44), x = CX + Math.cos(an) * d, z = CZ + Math.sin(an) * d, q = (r() * 4 | 0) * PI / 2, c = Math.cos(q), s = Math.sin(q), w = function (u, v) { return [x + u * c + v * s, z - u * s + v * c]; }; if (![[0, 0.6], [0, -0.6], [0.35, -2.35], [-0.6, -1.9], [1.3, -1.8]].every(function (p) { const g = w(p[0], p[1]); return free(g[0], g[1], p[1] > -1 ? 1.35 : 0.75); })) continue;
-        { const g = w(0.1, -1.0); dressU.camp = { x: x, z: z, q: q, at: w, gx: g[0], gz: g[1] }; } put(Dress.camp(r), x, 0, z, q, 1, 0, 0, [[1.25, 1.05, -1.75, 6.5], [0.35, 0.22, -2.35, 1.6]]); const bx = function (u0, v0, u1, v1, h) { const A = w(u0, v0), B = w(u1, v1); box(Math.min(A[0], B[0]), -1, Math.min(A[1], B[1]), Math.max(A[0], B[0]), h, Math.max(A[1], B[1])).mat = 'carpet'; };
+        { const g = w(0.1, -1.0); dressU.camp = { x: x, z: z, q: q, at: w, gx: g[0], gz: g[1] }; } put(Dress.camp(r), x, 0, z, q, 1, 0, 0, [[1.25, 1.05, -1.75, 6.5], [0.35, 0.22, -2.35, 1.6]]); const bx = function (u0, v0, u1, v1, h) { const A = w(u0, v0), B = w(u1, v1); box(Math.min(A[0], B[0]), -1, Math.min(A[1], B[1]), Math.max(A[0], B[0]), h, Math.max(A[1], B[1])); const b = own[own.length - 1]; b.mat = 'carpet'; b.ix = b.iz = 0.2; };
         bx(-0.84, -1.15, 0.84, 0.05, 0.24); bx(-0.56, -1.15, 0.56, 0.05, 0.58); bx(-0.2, -1.15, 0.2, 0.05, 1.02); bx(-0.8, 0.05, 0.8, 1.15, 0.18); bx(-0.46, 0.05, 0.46, 1.15, 0.38); bx(-0.17, 0.05, 0.17, 0.6, 0.78); bx(-0.17, 0.6, 0.17, 1.15, 0.54); bx(-0.05, -2.75, 0.75, -1.95, 0.08); bx(-0.92, -1.9, -0.58, -1.58, 0.42);
         const L = w(1.25, -1.75), F = w(0.35, -2.35), gt = makeTex(64, 64, function (x2) { const g = x2.createRadialGradient(32, 32, 1, 32, 32, 32); g.addColorStop(0, 'rgba(255,190,96,0.62)'); g.addColorStop(0.3, 'rgba(240,130,44,0.24)'); g.addColorStop(1, 'rgba(160,60,10,0)'); x2.fillStyle = g; x2.fillRect(0, 0, 64, 64); }).tex, cg = new THREE.Group(), pl = function (p, s2) { const g = new THREE.PlaneGeometry(s2, s2); g.rotateX(-PI / 2); const o = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: gt, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); o.position.set(p[0], 0.03, p[1]); cg.add(o); return o; }, sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: gt, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
         sp.position.set(L[0], 1.045, L[1]); sp.scale.set(0.95, 0.95, 1); cg.add(sp); dressU.camp.lights = [pl(L, 5.2), sp, pl(F, 1.9)]; root.add(cg); dressU.camp.g = cg;
@@ -24439,7 +24440,7 @@ for (let y = 0; y < 1024; y += 5) for (let x = 0; x < 1024; x += 5) { const o = 
         const h = handBySlot(slot), t = byKey(key);
         if (!h || !t) return false;
         mh.copy(h.mesh.position).add(rig.position);
-        if (distTo(t, mh) > 1.3 * Mon.k * rageM() * armM()) return false;
+        if (distTo(t, mh) > 1.3 * Mon.k * rageM() * gripM()) return false;
         grab(slot, t);
         return true;
       },
@@ -24471,7 +24472,7 @@ for (let y = 0; y < 1024; y += 5) for (let x = 0; x < 1024; x += 5) { const o = 
           // a squeeze (grip, with or without the trigger: a full fist) grabs when the paw is next to a fox and not mid-thrust, so a punch comes first
           if (sq && !MawArt.calm() && !(Mon.mon && Monsters.isStalker()) && !hold && !noGrab[slot] && gripT[slot] > 0.15 && pv[slot].length() < 1.5 && !Hold.active && h.mesh.visible && !Carry.has(slot)) {   // (a paw with a severed limb in it cannot also take a fox)
             mh.copy(h.mesh.position).add(rig.position);
-            const t = nearest(mh, GRAB_R * Mon.k * rageM() * armM() / (Mon.mon && Monsters.isMis() ? 1.45 : 1));
+            const t = nearest(mh, GRAB_R * Mon.k * rageM() * gripM() / (Mon.mon && Monsters.isMis() ? 1.45 : 1));
             if (t) grab(slot, t);
           }
           if (hold && hold.hand === slot) {
@@ -24503,7 +24504,7 @@ for (let y = 0; y < 1024; y += 5) for (let x = 0; x < 1024; x += 5) { const o = 
             if (su.spW) { mh.copy(su.spW).addScaledVector(su.spV, 0.55 * su.spF).add(rig.position); mh.y += IMPALE - 0.34; }
             Bots.carry(hold.bot, mh); hold.bot.av.speared = performance.now() / 1000; if (su.spW) MP.Avatars.skewer(hold.bot.av, su.spW, su.spV, su.spF, rig.position);
           }
-          else if (hold.kind === 'b') { mh.copy(h.mesh.position).add(rig.position); if (Bots.carry(hold.bot, mh) > 1.7 * Mon.k * rageM() * armM()) release(); }   // (the fox cannot be dragged through a wall: pull it too far round a corner and it slips out of the paw)
+          else if (hold.kind === 'b') { mh.copy(h.mesh.position).add(rig.position); if (Bots.carry(hold.bot, mh) > 1.7 * Mon.k * rageM() * gripM()) release(); }   // (the fox cannot be dragged through a wall: pull it too far round a corner and it slips out of the paw)
           else if (hold.kind === 'p') {
             mh.copy(h.mesh.position).add(rig.position);
             if (hold.spike) { const su = h.arm.userData; if (su.spW) { mh.copy(su.spW).addScaledVector(su.spV, 0.55 * su.spF).add(rig.position); mh.y += IMPALE - 0.34; } }       // (on a spike: half way along it, the chest on it)
@@ -24697,7 +24698,7 @@ for (let y = 0; y < 1024; y += 5) for (let x = 0; x < 1024; x += 5) { const o = 
           if (sp < PUNCH_V * Math.max(1, Mon.k * 0.8)) continue;                 // it has to be a real thrust
           pd.x = v.x / sp; pd.y = v.y / sp; pd.z = v.z / sp;
           po.x = h.mesh.position.x + rig.position.x; po.y = h.mesh.position.y + rig.position.y; po.z = h.mesh.position.z + rig.position.z;
-          let rch = 0.45 * Mon.k * rageM() * armM();
+          let rch = 0.45 * Mon.k * rageM() * gripM();
           const sk = h.arm.userData;
           if (Monsters.isStalker() && sk.spW && sk.spkMesh && sk.spkMesh.visible) {          // the stalker pierces: a thrust along the spike, and the whole length of it can hit
             if (pd.x * sk.spV.x + pd.y * sk.spV.y + pd.z * sk.spV.z < 0.5) continue;

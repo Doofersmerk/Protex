@@ -2238,3 +2238,9 @@ Five new skins, so that every monster in the shop has one (the Stalker has KRAMP
 - The surfaces are painted once and kept, and the skins are made during the loading screen, so nothing stops when one walks in.
 
 Not tried on a real Quest.
+
+## v341: arm lengths, and blood on round things
+
+- The Shy Guy's arms are 2.0 m long (they were 1.43), the Misplaced's 2.1 m (they were 2.22), shoulder to wrist. How fast they move, and how near somebody has to be to a paw to be grabbed or hit, is reckoned to be the same as before. The server lets the Shy Guy's paws be that far from his head: **the page and the server must be updated together**.
+- Blood on barrels, trash cans, logs, rocks and turned crates only lies where the thing really is (they are solid as a square box, and it stuck out at the corners).
+- Not tried on a real Quest. Some older tests fail or do not finish (Hollow Maw hold and teleport, Misplaced hiding, neck twist, chest after a reload, direct voice): not yet compared with an older version.
