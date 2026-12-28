@@ -235,8 +235,8 @@ function isAdmin(p) {
 // the Fish Bowl Helmet (an admin-only cosmetic): it is on only while the server says so, and only for somebody who is an admin right now.
 // bowlWanted: the admin asked for it (what the WEAR / TAKE OFF row of his inventory shows); hasBowl: the others see it (a disguised admin does not wear it: the disguise hides every cosmetic)
 // v237: a gift of Mines cash for the verified Tobxz (the name AND the device that owns it, the same check as the admin menu): the game adds it once per device (it remembers the id)
-const GIFTS = { tobxz: [{ id: 'tobxz-99k', cash: 99000 }, { id: 'tobxz-5k', cash: 5000 }, { id: 'tobxz-2m', cash: 2000000 }, { id: 'tobxz-god', god: true }], textr: [{ id: 'textr-4k', cash: 4000 }, { id: 'textr-void-3', pick: 3, inv: true }, { id: 'textr-sun', bag: 3 }] };                          // (v267: a list; each one is added once per device, by its id; v279: { god: true } gives the God Pickaxe, in the chest)
-function giftsFor(p) { const g = GIFTS[String((p && (p.real || p.name)) || '').toLowerCase()]; return g && isAdmin(p) ? g.map(function (x) { return x.god ? { id: x.id, god: true } : (x.cash ? { id: x.id, cash: x.cash } : { id: x.id, pick: x.pick, bag: x.bag, inv: x.inv }); }) : null; }
+const GIFTS = { tobxz: [{ id: 'tobxz-99k', cash: 99000 }, { id: 'tobxz-5k', cash: 5000 }, { id: 'tobxz-2m', cash: 2000000 }, { id: 'tobxz-god', god: true }], textr: [{ id: 'textr-4k', cash: 4000 }, { id: 'textr-void-3', pick: 3, inv: true }, { id: 'textr-sun', bag: 3 }, { id: 'textr-luck5', pot: 1 }], brick: [{ id: 'brick-luck2', pot: 0 }, { id: 'brick-bramble', pet: 'bramble' }] };                          // (v267: a list; each one is added once per device, by its id; v279: { god: true } gives the God Pickaxe, in the chest)
+function giftsFor(p) { const g = GIFTS[String((p && (p.real || p.name)) || '').toLowerCase()]; return g && isAdmin(p) ? g.map(function (x) { return x.god ? { id: x.id, god: true } : (x.cash ? { id: x.id, cash: x.cash } : { id: x.id, pick: x.pick, bag: x.bag, inv: x.inv, pot: x.pot, pet: x.pet }); }) : null; }
 // v238: Sen, the monster that only Tobxz can play: told to the client in `joined` for the verified Tobxz (name + the device that owns it), nobody else (not the other moderators either)
 function senFor(p) { return isAdmin(p) && String((p && (p.real || p.name)) || '').toLowerCase() === 'tobxz'; }
 function bowlWanted(p) { return !!(p && p.bowl === true && isAdmin(p)); }
@@ -361,6 +361,7 @@ function welcome(p) {
   p.room.players.forEach(function (q) { if (q.state && q.id !== p.id) all[q.id] = q.state; });
   if (Object.keys(all).length) p.conn.send({ t: 'snap', p: all });
   p.conn.send(liftMsg(p.room.lift, true)); p.conn.send(liftMsg(p.room.lift2, true));
+  p.room.players.forEach(function (q) { if (q.mim && q.id !== p.id) p.conn.send({ t: 'mim', id: q.id, k: q.mim.k, p: q.mim.p }); });       // (v326: who is a thing just now, for whoever comes in or comes back)
   p.conn.send(p.room.vote.snap());
   if (p.room.vote.st.round) { p.conn.send(roundMsg(p.room)); if (p.room.vote.st.round.npc) p.conn.send({ t: 'nb', b: p.room.vote.st.round.npc }); if (p.room.vote.st.round.am) p.conn.send({ t: 'am', s: p.room.vote.st.round.am }); }
   if (p.room.loo) p.conn.send({ t: 'dr', all: p.room.loo });
@@ -478,27 +479,34 @@ function caveNew(p, a) {
   const sid = a[0], k = a[1], v = a[2], hand = a[10], w = a[11];
   if (typeof sid !== 'string' || !SID_RE.test(sid) || sid.split('.')[0] !== String(p.id)) return null;
   if (k !== 'p' && k !== 'b' && k !== 'o' && k !== 'm') return null;
-  if (!Number.isInteger(v) || v < 0 || v > 40 || (hand !== -1 && hand !== 0 && hand !== 1) || (w !== 0 && w !== 1)) return null;
+  if (!Number.isInteger(v) || v < 0 || v > 40 || (hand !== -1 && hand !== 0 && hand !== 1) || !Number.isInteger(w) || w < 0 || w > 3 || (w === 1 && k !== 'b') || (w > 1 && k === 'b')) return null;          // (w: 0 not worn, 1 on the back, 2 and 3 on the belt (v326))
   if (!cnum(a[3], WORLD) || !cnum(a[4], WORLD) || !cnum(a[5], WORLD)) return null;
   const q = caveQuat(a, 6); if (!q) return null;
   const o = k === 'b' ? caveOres(a[12] || []) : null; if (k === 'b' && !o) return null;
-  const held = hand >= 0 || w === 1;
+  const held = hand >= 0 || w > 0;
   return { id: sid, k: k, v: v, org: p.id, kp: k === 'b' ? p.id : 0, hold: held ? p.id : 0, hand: hand, w: w, sim: p.id, x: a[3], y: a[4], z: a[5], q: q, r: 0, o: o };
 }
-function caveHello(p, mine) {
+function caveRoom(c, p, k, out) {                        // (v326) is there room for one more? An ore too many pushes out the oldest loose ore; a pickaxe, a bag or a map always finds room (they used to be refused when a lot of ore lay about, and then nobody saw them)
+  let n = 0, old = null, all = null; c.items.forEach(function (q) { if (q.k === 'o' && !q.hold) { if (!all) all = q; if (q.org === p.id && !old) old = q; } if (q.org === p.id) n++; });
+  const kick = function (q) { if (!q) return false; c.items.delete(q.id); out.push(['rm', q.id]); return true; };
+  if (n > 260 && !kick(old)) return false;
+  return c.items.size < CAVE_ITEMS || kick(all) || k !== 'o';
+}
+function caveHello(p, mine, olds) {
   const room = p.room;
   { const c0 = caveOf(room, false); if (c0 && c0.who.has(p.id)) caveLeave(room, p); }      // (a second hello from the same player, after a new connection: what he held before is gone)
   const c = caveOf(room, true), gen = !c.seeded; c.seeded = true;                           // (the first one in builds the rocks)
   c.who.add(p.id);
   const add = [];
-  if (Array.isArray(mine)) mine.slice(0, 6).forEach(function (a) {
-    const it = caveNew(p, a); if (!it || c.items.has(it.id) || c.items.size >= CAVE_ITEMS || it.hold !== p.id) return;
+  if (Array.isArray(olds)) olds.slice(0, 300).forEach(function (id) { const it = c.items.get(id); if (it && it.org === p.id && !it.hold) { c.items.delete(id); add.push(['rm', id]); } });          // (v326: his loose things from before the connection was lost: he tells them again under new names)
+  if (Array.isArray(mine)) mine.slice(0, 8).forEach(function (a) {
+    const it = caveNew(p, a); if (!it || c.items.has(it.id) || it.hold !== p.id || !caveRoom(c, p, it.k, add)) return;
     c.items.set(it.id, it); add.push(['pu'].concat(a));
   });
   const items = [], rocks = [];
-  c.items.forEach(function (it) { items.push(caveItemWire(it)); });
+  c.items.forEach(function (it) { if (it.k !== 'o' || it.hold) items.push(caveItemWire(it)); }); c.items.forEach(function (it) { if (it.k === 'o' && !it.hold) items.push(caveItemWire(it)); });
   c.rocks.forEach(function (r) { rocks.push(r.w); });
-  if (p.conn) p.conn.send({ t: 'cvall', gen: gen, items: items.slice(0, 400), rocks: rocks, who: Array.from(c.who) });
+  if (p.conn) p.conn.send({ t: 'cvall', gen: gen, items: items, rocks: rocks, who: Array.from(c.who) });
   add.unshift(['jn', p.id]);
   caveSend(room, c, { t: 'cv', f: p.id, a: add }, p.id);
 }
@@ -518,7 +526,7 @@ function caveLeave(room, p) {                            // p left the cave (or 
 }
 function caveOps(p, ops) {
   const room = p.room; if (!room) return;
-  if (ops.length && Array.isArray(ops[0]) && ops[0][0] === 'hi') { caveHello(p, ops[0][1]); return; }
+  if (ops.length && Array.isArray(ops[0]) && ops[0][0] === 'hi') { caveHello(p, ops[0][1], ops[0][2]); return; }
   const c = caveOf(room, false); if (!c || !c.who.has(p.id)) return;
   const out = [], all = [];                                       // out: told to the others; all: told to everybody, the sender too
   for (let n = 0; n < ops.length; n++) {
@@ -526,8 +534,7 @@ function caveOps(p, ops) {
     switch (a[0]) {
       case 'by': caveLeave(room, p); return;
       case 'pu': {                                                // a new thing (a pickaxe taken off the rack, an ore that flew out of a rock...)
-        const it = caveNew(p, a.slice(1)); if (!it || c.items.has(it.id) || c.items.size >= CAVE_ITEMS) break;
-        let mine = 0; c.items.forEach(function (q) { if (q.org === p.id) mine++; }); if (mine > 260) break;
+        const it = caveNew(p, a.slice(1)); if (!it || c.items.has(it.id) || !caveRoom(c, p, it.k, all)) break;
         c.items.set(it.id, it); out.push(a);
         break;
       }
@@ -559,6 +566,17 @@ function caveOps(p, ops) {
       case 'we': {                                                // a bag let go behind your back: it is on your back
         const it = c.items.get(a[1]); if (!it || it.hold !== p.id || it.k !== 'b') break;
         it.hand = -1; it.w = 1; out.push(['we', it.id]);
+        break;
+      }
+      case 'bt': {                                                // (v326) hung on the belt (0 left, 1 right)
+        const it = c.items.get(a[1]); if (!it || it.hold !== p.id || it.k === 'b') break;
+        it.hand = -1; it.w = a[2] ? 3 : 2; out.push(['bt', it.id, a[2] ? 1 : 0]);
+        break;
+      }
+      case 'ask': {                                               // (v326) a player whose screen does not have a thing (or has it wrong) asks what it is
+        if (!Array.isArray(a[1]) || !p.conn) break; const l = [];
+        a[1].slice(0, 60).forEach(function (id) { if (typeof id !== 'string') return; const it = c.items.get(id); l.push(it ? ['it'].concat(caveItemWire(it)) : ['rm', id]); });
+        if (l.length) p.conn.send({ t: 'cv', f: -1, a: l });
         break;
       }
       case 'mv': {                                                // where the loose things this player simulates are now: [sid, x, y, z, rest, qx, qy, qz, qw] (no quaternion for an ore)
@@ -610,6 +628,13 @@ function caveOps(p, ops) {
   if (out.length) caveSend(room, c, { t: 'cv', f: p.id, a: out }, p.id);
   if (all.length) caveSend(room, c, { t: 'cv', f: p.id, a: all });
 }
+
+setInterval(function () {                                       // (v326) every 2.5 seconds: who holds what in the cave, so that a screen that missed something puts itself right
+  rooms.forEach(function (room) {
+    const c = room.cave; if (!c || !c.who.size) return; const l = []; c.items.forEach(function (it) { if (it.hold) l.push([it.id, it.hold, it.hand, it.w]); });
+    caveSend(room, c, { t: 'cv', f: -1, a: [['hd', l]] });
+  });
+}, 2500);
 
 /* ------------------------------------------------------------------ the lift (one cab per room, run here so every player sees the same one) */
 // Stops: L1 the lobby (y 0), B1 the shop (y -8), B2 the Backrooms (the cab rides down to y -16 and is then set down in the Backrooms' own lift bay, 66.9 m east),
@@ -953,12 +978,13 @@ function handle(conn, text) {
     case 'mim': {                                              // (v312) the Misplaced is a thing now (k: which, p: [x, y, z, turn]), or has come out of it (k: -1): only from a live monster of that kind, near where it stands; told to the others
       if (!p || !p.room || !p.state || !((p.state[29] | 0) & 32) && m.k !== -1) return;
       const k = m.k; if (!Number.isInteger(k) || k < -1 || k > 40) return;
-      const nw = Date.now(); if (k >= 0 && p.mimAt && nw - p.mimAt < 300) return;
+      const nw = Date.now(); if (k >= 0 && p.mim && p.mim.k === k && p.mimAt && nw - p.mimAt < 300) return;
       if (k < 0) { if (!p.mim) return; p.mim = 0; broadcast(p.room, { t: 'mim', id: p.id, k: -1 }, p.id); return; }
       const q = m.p; if (((p.state[29] | 0) & 335544320) !== 335544320 || ((p.state[29] | 0) & 128)) return;
-      if (!Array.isArray(q) || q.length !== 4 || !q.every(function (v) { return typeof v === 'number' && isFinite(v); }) || Math.abs(q[3]) > 13) return;
+      if (!Array.isArray(q) || q.length !== 4 || !q.every(function (v) { return typeof v === 'number' && isFinite(v); }) || Math.abs(q[3]) > 100000) return;
+      q[3] = Math.round(Math.atan2(Math.sin(q[3]), Math.cos(q[3])) * 100) / 100;          // (v326: somebody who has turned round many times is still allowed to be a thing)
       if (Math.hypot(q[0] - p.state[0], q[2] - p.state[2]) > 6 || Math.abs(q[1] - p.state[1]) > 5) return;
-      p.mimAt = nw; p.mim = 1; broadcast(p.room, { t: 'mim', id: p.id, k: k, p: q }, p.id);
+      p.mimAt = nw; p.mim = { k: k, p: q }; broadcast(p.room, { t: 'mim', id: p.id, k: k, p: q }, p.id);
       return;
     }
     case 'vc': {                                               // (v322) a voice that cannot go straight from headset to headset (two strict routers): { to: [who], q: number, d: up to 6 slices of Opus, base64 }. Passed on as it is, never kept; dropped for somebody whose line is full
@@ -1319,6 +1345,7 @@ function handle(conn, text) {
       if (inStaff(s) && !isAdmin(p)) return;                                       // (the staff room: moderators only)
       const wasDark = !p.state || ((p.state[29] | 0) & 134217728);                      // (v256) the moment the flags say Darkness: a 1 in 3 chance of the voice line "You all know the truth."
       p.state = s; p.stateAt = now; p.dirty = true;
+      if (p.mim && p.room && (!((s[29] | 0) & 32) || ((s[29] | 0) & 128))) { p.mim = 0; broadcast(p.room, { t: 'mim', id: p.id, k: -1 }, p.id); }          // (v326: no longer the monster: no longer a thing)
       if (!wasDark && ((s[29] | 0) & 134217728) && p.room && Math.random() < 1 / 3) broadcast(p.room, { t: 'vl', n: 3 });
       return;
     }
