@@ -2166,3 +2166,7 @@ The spike now opens the belly (`Guts`, in `Gore`): a torn hole in front and one 
 - **PROTEX Ore**: sold, it opens the shop's cosmetics and skins for a week and pays no money (it paid $100,000 as well).
 - **On the Stalker's spike** (`Limp.stiff`): the body is one stiff piece that sits on the spike and turns and tilts with it; only the head and the arms are loose.
 - **An update puts everybody out of the game**: things go into the chest, VR ends, the page tries to close itself, and `/updated` (`updated.html`) takes the game's place, so nothing of the old version keeps running. It works from the update after this one on, for whoever is on v330 or later.
+
+## v331: the Misplaced is 10% slower
+
+0.792 of a monster's normal speed (it was 0.88), for a player and for the AI. Its short pounce still multiplies that by 1.25.

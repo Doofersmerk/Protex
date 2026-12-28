@@ -461,7 +461,7 @@ window.PX_EARLY = (function () {
   function rageCoolT() { return Monsters.isWendigo() ? HUNTER.cool : (Monsters.isShy() ? SHY.cool : RAGE.cool); }   // (the wendigo keeps its own 60 s)
   function rageDur() { return isWdg() ? HUNTER.dur : (isShy() ? SHY.dur : RAGE.dur); }
   function rageM() { return rageT > 0 && !isWdg() ? (isShy() ? SHY.mul : RAGE.mul) : 1; }                       // 1.5 while raging (reach, grab range, jump); the wendigo's hunt does not change those
-  function spdM() { return isWdg() ? (rageT > 0 ? HUNTER.spd : WDG_SPD) : (isShy() ? (rageT > 0 ? SHY.spd : SHY.base) : rageM() * (Mon.mon && Monsters.isMis() ? Mimic.speed() * 0.88 : (Mon.mon && Monsters.isMaw() ? MawArt.speed() : 1))); }   // how much faster it moves
+  function spdM() { return isWdg() ? (rageT > 0 ? HUNTER.spd : WDG_SPD) : (isShy() ? (rageT > 0 ? SHY.spd : SHY.base) : rageM() * (Mon.mon && Monsters.isMis() ? Mimic.speed() * 0.792 : (Mon.mon && Monsters.isMaw() ? MawArt.speed() : 1))); }   // how much faster it moves
   function thrM() { return rageT > 0 ? (isWdg() ? HUNTER.thr : (isShy() ? SHY.mul : RAGE.mul)) : 1; }            // how much harder it throws
   function punM() { return rageT > 0 ? (isWdg() ? HUNTER.pun : (isShy() ? SHY.mul : RAGE.mul)) : 1; }            // how much harder it punches
   function plainMon() { return Mon.mon && Monsters.current() === 'monster'; }                                       // (v280) THE MONSTER keeps its own arms; every other player body has LONG_ARM longer ones
@@ -24710,7 +24710,7 @@ for (let y = 0; y < 1024; y += 5) for (let x = 0; x < 1024; x += 5) { const o = 
               tyaw = Math.atan2(-tdx, -tdz);
               let da = tyaw - yaw; da = Math.atan2(Math.sin(da), Math.cos(da)); yaw += da * Math.min(1, 9 * dt);
               const dst = map === 'station' ? Loo.front(x, z, tgt.x, tgt.z) : null, gx = dst ? dst[0] : tgt.x, gz = dst ? dst[1] : tgt.z;                 // (v323: somebody behind a bolted stall door: to the door first)
-              const sp = calmT > 0 ? 0 : (td < 5 ? RUSH : SPEED) * (kind === 'mis' ? 0.88 : 1); reach = td < 3.2;
+              const sp = calmT > 0 ? 0 : (td < 5 ? RUSH : SPEED) * (kind === 'mis' ? 0.792 : 1); reach = td < 3.2;
               planT -= dt;
               if (job) { if (stepJob(job, 1500)) { path = job.res || []; pi = 1; partial = job.partial; planT = partial ? 0.6 : 1.4; plans++; job = null; } }
               else if (!path.length || planT <= 0 || (Math.hypot(path[path.length - 1].x - gx, path[path.length - 1].z - gz) > (dst ? 0.8 : 3) && planT < 1)) {   // a way to the prey, again every 1.4 s (or at once when it has moved a long way)
