@@ -1395,6 +1395,7 @@ function sendGame(req, res, g) {
 }
 const STATIC = {
   '/manifest.webmanifest': ['manifest.webmanifest', 'application/manifest+json', 'no-cache'],
+  '/updated': ['updated.html', 'text/html; charset=utf-8', 'public, max-age=86400'],                       // (v330: where everybody ends up when the game is updated)
   '/sw.js': ['sw.js', 'application/javascript; charset=utf-8', 'no-cache'],
   '/three.min.js': ['three.min.js', 'application/javascript; charset=utf-8', 'public, max-age=604800'],     // (the 3D library, r128: used only when its own host does not answer)
   '/icon-192.png': ['icon-192.png', 'image/png'],

@@ -2159,3 +2159,10 @@ Coming back from the boundary or the headset's menu dropped the game to less tha
 ## v329: the Stalker's spike
 
 The spike now opens the belly (`Guts`, in `Gore`): a torn hole in front and one behind, four lengths of gut (one hangs to the floor, two hang as loops, one is dragged through and lies over the spike), three organs that drop out one after the other, and blood that comes in pushes for the first seconds. The more the arm moves, the faster it all slips out. Off the spike everything falls, lies in coils and is gone after about 40 s. Each screen works it out by itself (nothing is sent); at most four at a time; about 0.2 ms a picture each on the test computer, and nothing once it lies still.
+
+## v330: pyrite, a stiff body on the spike, everybody out at an update
+
+- **Pyrite**: a new ore of the ordinary caves, 1 in 215, $230 (dark $257.60, god $391, cursed $851). It is number 36, at the end of the list, because bags and chests are saved by number; `ICE1` is where the ice ores end. The ore that a potion hands out instead of a blocked one can be pyrite too.
+- **PROTEX Ore**: sold, it opens the shop's cosmetics and skins for a week and pays no money (it paid $100,000 as well).
+- **On the Stalker's spike** (`Limp.stiff`): the body is one stiff piece that sits on the spike and turns and tilts with it; only the head and the arms are loose.
+- **An update puts everybody out of the game**: things go into the chest, VR ends, the page tries to close itself, and `/updated` (`updated.html`) takes the game's place, so nothing of the old version keeps running. It works from the update after this one on, for whoever is on v330 or later.

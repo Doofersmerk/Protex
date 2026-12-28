@@ -1,0 +1,14 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PROTEX was updated</title>
+<style>html,body{margin:0;height:100%;background:#120304;color:#eee;font:22px/1.4 system-ui,Arial,sans-serif}body{display:flex;align-items:center;justify-content:center;text-align:center}h1{margin:0 0 10px;font-size:46px;letter-spacing:.04em}p{margin:0 0 30px;color:#c9b9b9}button{font:700 28px system-ui,Arial,sans-serif;padding:20px 46px;border:0;border-radius:12px;background:#e2b51d;color:#1a0f00;cursor:pointer}</style></head>
+<body><main><h1>PROTEX WAS UPDATED</h1><p>Your things are saved in your chest.<br>Close the game and open it again to get the new version.</p><button id="b">OPEN THE NEW VERSION</button></main>
+<script>
+(function () {
+  var to = '/', was = false;
+  try { to = sessionStorage.getItem('protex_from') || '/'; } catch (e) { /* the front door then */ }
+  if (to.charAt(0) !== '/' || to.charAt(1) === '/') to = '/';
+  function go() { location.replace(to); }
+  document.getElementById('b').addEventListener('click', go);
+  document.addEventListener('visibilitychange', function () { if (document.hidden) was = true; else if (was) go(); });   // closed and opened again, but the headset had kept this page
+  setTimeout(function () { try { window.close(); } catch (e) { /* the button is there */ } }, 300);
+})();
+</script></body></html>

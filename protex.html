@@ -6460,6 +6460,25 @@ window.PX_EARLY = (function () {
       a.w.copy(h.p); a.pw.copy(a.w); TA.copy(a.w).sub(S); let l = TA.length() || 1e-6; if (l > seg * 1.99) { a.w.copy(S).addScaledVector(TA, seg * 1.99 / l); TA.copy(a.w).sub(S); l = seg * 1.99; }
       TB.set(0, -1, 0).addScaledVector(TA, TA.y / (l * l)); if (TB.lengthSq() < 1e-6) TB.set(1, 0, 0); TB.normalize(); a.e.copy(S).addScaledVector(TA, 0.5).addScaledVector(TB, Math.sqrt(Math.max(0, seg * seg - l * l / 4))); a.pe.copy(a.e);
     }
+    /* (v330) ON THE STALKER'S SPIKE the body is stiff: it sits on the spike as one piece and turns and tilts with it, the way it was turned when it was hit. Only the head (on its neck) and the arms are loose.
+       lm.stf = { W: where the spike goes through the chest, D: which way it points } (or W null: only upright, where the body is) */
+    const SX = new THREE.Vector3(), SY = new THREE.Vector3(), SZ = new THREE.Vector3(), SU = new THREE.Vector3(), SR = new THREE.Vector3(), SC = new THREE.Vector3();
+    function stiff(lm, P, yaw, K, dt) {
+      const f = lm.stf; let a = lm.sf; SZ.set(0, 0, 1); if (f.D && f.D.lengthSq() > 0.5) SZ.copy(f.D).normalize();
+      SX.set(SZ.z, 0, -SZ.x); if (SX.lengthSq() < 0.01 && a) SX.copy(a.x); if (SX.lengthSq() < 1e-6) SX.set(1, 0, 0); SX.normalize(); SY.crossVectors(SZ, SX).normalize();
+      if (!a) { const cx = Math.cos(yaw), cz = -Math.sin(yaw); a = lm.sf = { x: new THREE.Vector3(), u: [SX.y, SY.y, SZ.y], r: [SX.x * cx + SX.z * cz, SY.x * cx + SY.z * cz, SZ.x * cx + SZ.z * cz], k: 0 }; }
+      a.x.copy(SX); a.k = Math.min(1, a.k + dt / 0.12);
+      SU.set(0, 0, 0).addScaledVector(SX, a.u[0]).addScaledVector(SY, a.u[1]).addScaledVector(SZ, a.u[2]).normalize(); SR.set(0, 0, 0).addScaledVector(SX, a.r[0]).addScaledVector(SY, a.r[1]).addScaledVector(SZ, a.r[2]); SR.addScaledVector(SU, -SR.dot(SU)).normalize();
+      const on = f.W && Math.hypot(f.W.x - P.x, f.W.y - P.y, f.W.z - P.z) < 2.5; if (on) SC.copy(f.W).addScaledVector(SU, 0.13); else SC.set(P.x, P.y - 0.17 * K, P.z);
+      TA.copy(SC).sub(lm.C).multiplyScalar(a.k); lm.C.add(TA); lm.Hd.addScaledVector(TA, 0.35); lm.pHd.addScaledVector(TA, 0.35);          // (the head is left behind a little: it swings)
+      lm.Hp.copy(lm.C).addScaledVector(SU, -0.475 * K); lm.Sd.copy(lm.C).addScaledVector(SR, 0.2 * K); lm.pC.copy(lm.C); lm.pHp.copy(lm.Hp); lm.pSd.copy(lm.Sd);
+    }
+    function headSub(lm, K) {
+      integrate(lm.Hd, lm.pHd, GRAV * CONFIG.gravity * FIX * FIX, 0.988); const neck = 0.14 * K, lo = 0.3;
+      TU.copy(lm.C).sub(lm.Hp).normalize(); TA.copy(lm.Hd).sub(lm.C); const l = TA.length() || 1e-6; TA.multiplyScalar(1 / l); const cs = TA.dot(TU);
+      if (cs < lo) { TA.addScaledVector(TU, -cs); if (TA.lengthSq() < 1e-6) TA.crossVectors(TU, TB.set(1, 0, 0)); TA.normalize().multiplyScalar(Math.sqrt(1 - lo * lo)).addScaledVector(TU, lo); }
+      lm.Hd.copy(lm.C).addScaledVector(TA, neck); if (pushOut(lm.Hd, 0.2 * K, TC)) lm.Hd.add(TC);
+    }
     function rag(lm, P, yaw, lean, K, dt) {
       if (!lm.rok) {                                                   // it starts from the standing pose, moving the way the head was moving
         const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
@@ -6475,7 +6494,7 @@ window.PX_EARLY = (function () {
       if (lm.free) {
         const n = Math.floor(lm.racc / FIX), h = lm.grab && lm.grab.ok ? lm.grab : null; if (h) h.k = Math.min(1, h.k + dt / 0.16); if (n) lm.touch = false;
         for (let i = 1; i <= n; i++) { lm.racc -= FIX; freeSub(lm, K, h, i / n); } if (h && n) h.q.copy(h.p);
-      } else while (lm.racc >= FIX) { lm.racc -= FIX; ragSub(lm, P, K); }
+      } else if (lm.stf) { stiff(lm, P, yaw, K, dt); while (lm.racc >= FIX) { lm.racc -= FIX; headSub(lm, K); } } else while (lm.racc >= FIX) { lm.racc -= FIX; ragSub(lm, P, K); }
       // the torso's turn comes straight from the three points (chest, hips, side): the spine gives "up", the side point gives "right", so it rolls and twists as a rigid body
       TD.copy(lm.C).sub(lm.Hp); if (TD.lengthSq() < 1e-8) TD.set(0, 1, 0); TD.normalize();              // up along the torso
       TB.copy(lm.Sd).sub(lm.C); TB.addScaledVector(TD, -TB.dot(TD));                                      // right, flat to the spine
@@ -6484,7 +6503,7 @@ window.PX_EARLY = (function () {
       TA.crossVectors(TB, TD);                                                                              // back (the front is -z)
       basisQ(TB, TD, TA, QT);
       if (QT.dot(lm.qb) < 0) { QT.x = -QT.x; QT.y = -QT.y; QT.z = -QT.z; QT.w = -QT.w; }
-      lm.qb.slerp(QT, 1 - Math.exp(-40 * dt)).normalize();
+      lm.qb.slerp(QT, lm.stf ? 1 : 1 - Math.exp(-40 * dt)).normalize();
       // the head turns with the torso, and leans along the neck
       TB.copy(lm.Hd).sub(lm.C); if (TB.lengthSq() < 1e-8) TB.set(0, 1, 0); TB.normalize();
       TA.set(0, 1, 0).applyQuaternion(lm.qb);
@@ -14147,18 +14166,23 @@ for (let y = 0; y < 1024; y += 5) for (let x = 0; x < 1024; x += 5) { const o = 
     }
 
     let reloading = false;
-    function newServer() {                          // (v248) reset for everyone: the rooms went with the old server, so the page reloads at once and comes back on the newest version (the menu, no room)
+    // (v330) THE GAME WAS UPDATED: everybody is put out of it, completely. First what they carry goes into the chest, then VR ends, then the app closes; where a headset does not let a page close itself, a small page that says so
+    // takes the game's place (so nothing of the old version is left running), with a button to the new one.
+    function newServer() {
       if (reloading) return;
       reloading = true;
-      try { Mines.dig.saveAll(); } catch (e) { /* (v270) what you carry in the mines goes into the chest before the page comes back on the new version */ }
-      try { sessionStorage.removeItem('protex_token'); } catch (e) { /* ignore */ }
-      try { setMsg('THE GAME WAS UPDATED. RELOADING...', 'warn'); } catch (e) { /* ignore */ }
-      setTimeout(function () { try { location.reload(); } catch (e) { /* ignore */ } }, 400);
+      try { Mines.dig.saveAll(); } catch (e) { /* (v270) what you carry in the mines goes into the chest first */ }
+      try { sessionStorage.removeItem('protex_token'); sessionStorage.setItem('protex_from', location.pathname + location.search); } catch (e) { /* ignore */ }
+      try { setMsg('THE GAME WAS UPDATED', 'warn'); } catch (e) { /* ignore */ }
+      let gone = false; const out = function () { if (gone) return; gone = true; try { renderer.setAnimationLoop(null); } catch (e) { /* ignore */ } try { window.close(); } catch (e) { /* not allowed here */ } setTimeout(function () { try { location.replace('/updated'); } catch (e) { location.reload(); } }, 250); };
+      const x = renderer.xr.getSession && renderer.xr.getSession(); if (x) { try { const p = x.end(); if (p && p.then) p.then(out, out); } catch (e) { out(); } setTimeout(out, 1500); } else setTimeout(out, 200);
     }
+    setTimeout(function () { try { if (/^http/.test(location.protocol)) fetch('/updated').catch(function () { /* it is asked for again then */ }); } catch (e) { /* ignore */ } }, 25000);          // (that page is kept at hand: the server is busy changing over in that moment)
     function onMessage(m) {
       switch (m.t) {
         case 'upd':                                                           // (v327) the game is updated in a moment: everything I have in the Mines goes into my chest now (and once more when the page starts again)
-          try { const n9 = Mines.active() ? Mines.dig.saveAll() : 0; Hall.say(Mines.active() ? 'UPDATE IN 3 SECONDS: YOUR THINGS ARE IN YOUR CHEST' : 'THE GAME IS UPDATED IN 3 SECONDS', 5); } catch (err) { console.error('update', err); }
+          try { const n9 = Mines.active() ? Mines.dig.saveAll() : 0; Hall.say(Mines.active() ? 'UPDATE! YOUR THINGS ARE IN YOUR CHEST. THE GAME CLOSES NOW' : 'UPDATE! THE GAME CLOSES IN 3 SECONDS', 5); } catch (err) { console.error('update', err); }
+          setTimeout(newServer, Math.max(500, Math.min(5000, (+m.s || 3) * 1000 - 300)));
           break;
         case 'hello':
           net.max = m.max || net.max;
@@ -14475,12 +14499,13 @@ for (let y = 0; y < 1024; y += 5) for (let x = 0; x < 1024; x += 5) { const o = 
             const r = c >= 1000 ? c - 1000 : 0, hm = e.av.hs[r ? r & 1 : c & 1], u = hm && hm.arm ? hm.arm.userData : null;
             if (!u || !u.spW || !u.spkMesh || !u.spkMesh.visible) return;
             const ve = map.get(vid), vdead = !!(ve && ve.buf.length && (ve.buf[ve.buf.length - 1].s[29] & 128));
-            if (vdead) ve.av.speared = now;
+            if (vdead) { ve.av.speared = now; MP.Avatars.skewer(ve.av, u.spW, u.spV, u.spF, null); }
             out.push({ id: id, vid: vid, vdead: vdead, u: u });
           });
           return out;
         },
-        speared: function (id) { const e = map.get(id); if (e) e.av.speared = performance.now() / 1000; },
+        speared: function (id, S, D, F) { const e = map.get(id); if (e) { e.av.speared = performance.now() / 1000; if (S) MP.Avatars.skewer(e.av, S, D, F, null); } },
+        skewer: function (av, S, D, F, off) { const k = av.skS || (av.skS = { W: null, D: null }); if (!k.w) { k.w = new THREE.Vector3(); k.d = new THREE.Vector3(); } k.W = k.w.copy(S).addScaledVector(D, 0.55 * F); if (off) k.W.add(off); k.D = k.d.copy(D); },
         // has a thrown body just hit this player? (the newest pose of whoever was thrown says so: slot 30 = who was hit, slot 31 = 5000 + the number of the hit)
         hitterOf: function (myId) {
           const now = performance.now() / 1000;
@@ -14845,10 +14870,11 @@ for (let y = 0; y < 1024; y += 5) for (let x = 0; x < 1024; x += 5) { const o = 
             if (hs > 0.5) lm.spinAx.set(lm.vz / hs, 0, -lm.vx / hs); else lm.spinAx.set(-rx, 0, -rz);
           }
         }
+        if (!lm.free) { if (av.speared && nowN - av.speared < 0.5 && lim) { lm.stf = av.skS || (av.skS = { W: null, D: null }); } else if (lm.stf) { lm.stf = lm.sf = null; if (av.skS) av.skS.W = av.skS.D = null; } }          // (v330: on a spike)
         if (lm.w > 0) Limp.rag(lm, P, yaw, s[22], K, dtR);                                    // the torso and the head are ragdolls: the chain moves, then it is drawn
         if (lm.w > 0) {
           if (sn) av.head.quaternion.slerp(lm.qb, lm.w);                                                   // a snapped neck: the head sits straight on the body (it is not ragdolled, it does not nod or roll)
-          else { av.head.quaternion.slerp(lm.qh, 0.85 * lm.w); av.head.quaternion.multiply(tmpQ.setFromEuler(tmpE.set(lm.lp * lm.w * 0.4, 0, lm.lr * lm.w * 0.4))); }
+          else { av.head.quaternion.slerp(lm.qh, 0.85 * lm.w); av.head.quaternion.multiply(tmpQ.setFromEuler(tmpE.set(lm.lp * lm.w * (lm.stf ? 0.8 : 0.4), 0, lm.lr * lm.w * (lm.stf ? 0.9 : 0.4)))); }
           av.head.position.lerp(lm.Hd, lm.w);
         }
         {                                                                                            // the head of a held fox being twisted by a monster, or (snapped) hanging on a loose neck: about the neck's own axis
@@ -18916,7 +18942,7 @@ for (let y = 0; y < 1024; y += 5) for (let x = 0; x < 1024; x += 5) { const o = 
         { n: 'Amethyst', p: 92, o: 80, c: [0.66, 0.3, 0.92], s: 1 }, { n: 'Ruby', p: 150, o: 145, c: [0.92, 0.1, 0.2], s: 1 }, { n: 'Emerald', p: 275, o: 250, c: [0.1, 0.85, 0.35], s: 1 },
         { n: 'Exotic Ore', p: 400, o: 450, c: [1.0, 0.25, 0.85], s: 1 }, { n: 'Monster Fossil', p: 900, o: 1200, c: [0.9, 0.84, 0.66], s: 2 }, { n: 'Radioactive Ore', p: 1500, o: 3000, c: [0.5, 1.0, 0.12], s: 3 },
         { n: 'Godly Ore', p: 25000, o: 950000, c: [1.0, 0.85, 0.35], s: 3, god: true },
-        { n: 'PROTEX Ore', p: 100000, o: 2000000, c: [1.0, 0.2, 0.22], s: 3, protex: true },          // (v260) 1 in 2,000,000: sold at the shredder it gives every cosmetic and skin in the shop for a week (see Shop.protexOre)
+        { n: 'PROTEX Ore', p: 0, o: 2000000, c: [1.0, 0.2, 0.22], s: 3, protex: true },          // (v260) 1 in 2,000,000: sold at the shredder it gives every cosmetic and skin in the shop for a week (see Shop.protexOre)
         { n: 'Red Chalice', p: 0, o: 9000, c: [0.95, 0.15, 0.2], s: 3, col: true }, { n: 'Green Chalice', p: 0, o: 9000, c: [0.15, 0.9, 0.35], s: 3, col: true },        // (v273) the four COLLECTABLES: they do not sell (the shredder and the bags turn them away), the chest keeps them (its COLLECTABLES tab) and the crafting bench far in the back makes them into the God Pickaxe
         { n: 'Blue Chalice', p: 0, o: 9000, c: [0.25, 0.5, 1.0], s: 3, col: true }, { n: 'God Fragment', p: 0, o: 12000, c: [1.0, 0.9, 0.55], s: 3, col: true },
         /* (v277) the 15 ICE ORES: they come out of the ice stones of the ice cave and nowhere else, and they sell for SNOWFLAKES (p, the value in snowflakes), not for money; o is 1 in how many (in the ice cave, x2.5 luck) */
@@ -18926,14 +18952,15 @@ for (let y = 0; y < 1024; y += 5) for (let x = 0; x < 1024; x += 5) { const o = 
         { n: 'Obsynite', p: 150, o: 600, c: [0.25, 0.1, 0.4], s: 0, ice: true }, { n: 'Nytherium', p: 300, o: 1000, c: [0.5, 0.15, 0.8], s: 3, ice: true, fx: [0xa040ff, 0.36, 0.5, 3.4] },
         { n: 'Xyphorium', p: 700, o: 2500, c: [0.15, 0.5, 1.0], s: 3, ice: true, fx: [0x3a8aff, 0.36, 0.5, 4.2] }, { n: 'Vantacite', p: 1200, o: 4500, c: [0.18, 0.18, 0.24], s: 0, ice: true },
         { n: 'Velkrith', p: 2500, o: 7500, c: [0.9, 0.15, 0.15], s: 3, ice: true, fx: [0xff2a20, 0.4, 0.55, 2.8] }, { n: 'Morvethium', p: 5000, o: 15000, c: [0.7, 0.08, 0.18], s: 3, ice: true, fx: [0xff3050, 0.42, 0.6, 1.8] },
-        { n: 'Korvaxium', p: 12000, o: 50000, c: [0.9, 0.65, 0.15], s: 3, ice: true, fx: [0xffc030, 0.45, 0.65, 1.3] }, { n: 'Zyrakron', p: 30000, o: 100000, c: [0.7, 0.5, 1.0], s: 3, ice: true, fx: [0xd0a0ff, 0.5, 0.75, 2.4] }
+        { n: 'Korvaxium', p: 12000, o: 50000, c: [0.9, 0.65, 0.15], s: 3, ice: true, fx: [0xffc030, 0.45, 0.65, 1.3] }, { n: 'Zyrakron', p: 30000, o: 100000, c: [0.7, 0.5, 1.0], s: 3, ice: true, fx: [0xd0a0ff, 0.5, 0.75, 2.4] },
+        { n: 'Pyrite', p: 230, o: 215, c: [0.9, 0.76, 0.36], s: 0 }          // (v330) 36: an ore of the ordinary caves, between the ruby and the emerald. It stands last because everything that is kept (bags, chest) goes by number: ICE1 is where the ice ores end
       ];
       const PICKS = [
         { n: 'COBBLE', price: 25, dmg: 1, hard: 1, c: [0.62, 0.62, 0.58] }, { n: 'IRON', price: 100, dmg: 3, hard: 1.3, c: [0.82, 0.84, 0.88] }, { n: 'RUBY', price: 250, dmg: 7, hard: 1.65, c: [0.92, 0.12, 0.22] },
         { n: 'VOID', price: 650, dmg: 60, hard: 1, c: [0.55, 0.18, 0.95], note: 'ONE HIT  -  1.2x LUCK, LESS JUNK  -  25% DARK' },          // (v265) a rock has 20 to 40 hit points: 60 breaks every one of them with one swing (v277: an ice stone has 175 to 200, so the Void needs 3 or 4 swings there; the server takes hits of up to 250)
         { n: 'GOD', price: 0, dmg: 225, hard: 1, c: [1.0, 0.85, 0.35], god: true, note: 'ONE HIT  -  5x TOKEN LUCK  -  1.4x SPEED' }          // (v273) not for sale: made on the crafting bench from the three chalices and the God Fragment, kept no matter what
       ];
-      const SHOP_PICKS = 4, GOD_DMG = 225, GOD_TOKEN = 5, GOD_SPEED = 1.4, COL0 = 17, ICE0 = 21, isCol = function (t) { return t >= COL0 && t < COL0 + 4; }, isIce = function (t) { return t >= ICE0; }, ICE_LUCK = 2.5, ICE_ROCKS = 40, ICE_HP0 = 175, ICE_HP1 = 200, BENCH = { x: 0, z: 0, y: 0, ok: false, W: 0.95, TOP: 0.95, sl: [], placed: [null, null, null, null], fl: [], t: -1, fx: null };      // (v273) the pickaxes in the shop; the God Pickaxe's blow (a rock has 20 to 40 hit points; the server takes up to 60), its luck for the PROTEX ore, its speed; the first collectable and a test for them
+      const SHOP_PICKS = 4, GOD_DMG = 225, GOD_TOKEN = 5, GOD_SPEED = 1.4, COL0 = 17, ICE0 = 21, ICE1 = 36, isCol = function (t) { return t >= COL0 && t < COL0 + 4; }, isIce = function (t) { return t >= ICE0 && t < ICE1; }, ICE_LUCK = 2.5, ICE_ROCKS = 40, ICE_HP0 = 175, ICE_HP1 = 200, BENCH = { x: 0, z: 0, y: 0, ok: false, W: 0.95, TOP: 0.95, sl: [], placed: [null, null, null, null], fl: [], t: -1, fx: null };      // (v273) the pickaxes in the shop; the God Pickaxe's blow (a rock has 20 to 40 hit points; the server takes up to 60), its luck for the PROTEX ore, its speed; the first collectable and a test for them
       // the backpacks: price, how many ores they hold, colours, size (w, h, d)
       const BAGS = [
         { n: 'LEATHER', price: 50, cap: 15, c: [0.52, 0.31, 0.15], tr: [0.3, 0.17, 0.08], sz: [0.3, 0.36, 0.14] },
@@ -19072,7 +19099,7 @@ for (let y = 0; y < 1024; y += 5) for (let x = 0; x < 1024; x += 5) { const o = 
         if (!oreLabelsX[key]) { const mk = mkd, why = (mk ? MUTN[mk] + ' ' + (MUTP[mk] || '+12%') : '') + (mk && it.mult > 1 ? '  ' : '') + (it.mult > 1 ? 'SUN +7%' : ''); oreLabelsX[key] = labelCanvas((mk ? MUTN[mk] + ' ' : '') + ORES[it.t].n.toUpperCase(), (ORES[it.t].ice ? '\u2744' : '$') + fm(unitWorth(it.t, it.mult, mk)) + '  \u00B7  ' + why, MUTC[mk] || '#ffe08a'); }
         return oreLabelsX[key];
       };
-      const oreLabels = ORES.map(function (o) { return labelCanvas(o.n.toUpperCase(), (o.col ? 'COLLECTABLE' : (o.ice ? '\u2744' : '$') + inN(o.p)) + '  \u00B7  1 in ' + inN(o.o), hex(o.c.map(function (v) { return Math.min(1, 0.45 + v * 0.7); }))); });
+      const oreLabels = ORES.map(function (o) { return labelCanvas(o.n.toUpperCase(), (o.col ? 'COLLECTABLE' : o.protex ? 'FREE SHOP' : (o.ice ? '\u2744' : '$') + inN(o.p)) + '  \u00B7  1 in ' + inN(o.o), hex(o.c.map(function (v) { return Math.min(1, 0.45 + v * 0.7); }))); });
 
       /* ---- materials: the ones you find in the dark, and the ones in your paws (they do not go dark, or you could not see what you hold) ---- */
       const matG = new THREE.MeshBasicMaterial({ vertexColors: true });
@@ -19177,7 +19204,7 @@ for (let y = 0; y < 1024; y += 5) for (let x = 0; x < 1024; x += 5) { const o = 
         }
         const out = [];
         const lazy = {};                                                                             // (v277) the ice ores are finished after all 15 are made: they get their frost first
-        function mk(i, seed, f) { const rnd = rng(seed), parts = []; f(rnd, parts, noise(rnd, 2.2)); if (i >= 21) lazy[i] = { parts: parts, seed: seed }; else out[i] = fit(merge(parts), TARGET[i]); }
+        function mk(i, seed, f) { const rnd = rng(seed), parts = []; f(rnd, parts, noise(rnd, 2.2)); if (i >= 21 && i < 36) lazy[i] = { parts: parts, seed: seed }; else out[i] = fit(merge(parts), TARGET[i]); }
 
         const clamp01 = function (t) { return Math.max(0, Math.min(1, t)); };
         const dodeca = function (rnd, f, sx, sy, sz, amp) { const g = new THREE.DodecahedronGeometry(1, 0), v = new V3(); return each(g, function (p) { v.copy(p).normalize(); const k = 1 + amp * f(v.x * 1.8, v.y * 1.8, v.z * 1.8); p.multiplyScalar(k); p.x *= sx; p.y *= sy; p.z *= sz; }); };
@@ -19555,6 +19582,19 @@ for (let y = 0; y < 1024; y += 5) for (let x = 0; x < 1024; x += 5) { const o = 
           crystal(6, 0.34, 0.24, 1.0, 0.6, 0.005, rnd).forEach(function (g, i) { cl(put(g, 0, -0.6, 0), i); });
           fib(6, 0.2, 0.8).forEach(function (d, i) { const len = 0.7 + rnd() * 0.5; crystal(6, 0.2, 0.14, len * 0.6, len * 0.4, 0.004, rnd).forEach(function (g) { cl(aim(g, new V3(d.x * 0.9, 0.8, d.z * 0.9), d.x * 0.45, -0.58, d.z * 0.45), i); }); P.push(paint(put(lump(0, 0, f, 1, 1, 1, 1, true), d.x * 0.45 + d.x * 0.35, -0.58 + len + 0.04, d.z * 0.45 + d.z * 0.35, 0, 0, 0, 0.07), hsv(i / 6).map(function (q) { return q * 1.1; }), { rnd: rnd, k: 1.6, gloss: 2, grain: 0, ao: 0 })); });
         });
+        /* 36 PYRITE (v330): sharp brassy cubes grown into and through each other, every face ruled with fine lines that run another way on the next face, a rusty bloom here and there, tiny cubes scattered on a lump of dark slate */
+        mk(36, 3737, function (rnd, P, f) {
+          const BR = [0.6, 0.52, 0.31], PALE = [0.7, 0.63, 0.43], LINE = [0.44, 0.37, 0.2], RUST = [0.42, 0.27, 0.15], n2 = noise(rnd, 2.6);
+          P.push(paint(put(lump(2, 0.16, f, 2.2, 1.25, 0.5, 1.05), 0, -0.52, 0, 0, 0.4, 0, 0.92), [0.17, 0.18, 0.2], { rnd: rnd, jit: 0.09, grain: 0.1, gloss: 0.5, fn: function (c) { return n2(c.x * 3, c.y * 3, c.z * 3) > 0.5 ? [0.27, 0.27, 0.28] : null; } }));
+          const cube = function (x, y, z, s, rx, ry, rz, seg) {
+            for (let a = 0; a < 6; a++) {                                                              // each face its own sheet of strips: the lines of the three pairs of faces stand at right angles to each other
+              const g = new THREE.PlaneGeometry(2, 2, 1, seg), M = [[0, 0, 0], [0, PI, 0], [-PI / 2, 0, PI / 2], [PI / 2, 0, PI / 2], [0, PI / 2, PI / 2], [0, -PI / 2, PI / 2]][a]; g.translate(0, 0, 1); g.rotateZ(M[2]); if (M[0]) g.rotateX(M[0]); if (M[1]) g.rotateY(M[1]);
+              P.push(paint(put(g, x, y, z, rx, ry, rz, s, s * 0.96, s * 1.03), BR, { rnd: rnd, gloss: 0.75, grain: 0.06, ao: 0.16, jit: 0.02, fn: function (c, n, k) { const st = k >> 1, v = n2(c.x * 1.7, c.y * 1.7, c.z * 1.7); if (v > 0.55) return RUST; return st % 4 === 1 ? LINE : (st % 4 === 3 ? PALE : null); } }));
+            }
+          };
+          cube(-0.12, 0.12, 0.02, 0.5, 0.12, 0.5, 0.1, 13); cube(0.52, -0.06, 0.24, 0.34, -0.3, 1.1, 0.35, 10); cube(-0.62, -0.12, -0.3, 0.3, 0.5, 0.2, -0.4, 9); cube(0.26, 0.52, -0.26, 0.25, 0.7, 0.9, 0.2, 8); cube(-0.42, 0.02, 0.6, 0.22, 0.2, 0.7, 0.6, 7); cube(0.4, -0.2, -0.6, 0.24, 0.1, 0.35, 0.25, 7);
+          for (let i = 0; i < 9; i++) { const a = i * 0.72 + rnd() * 0.4, q = 0.86 + rnd() * 0.18, s = 0.045 + rnd() * 0.05; P.push(paint(put(new THREE.BoxGeometry(1, 1, 1), Math.cos(a) * q, -0.4 + rnd() * 0.16, Math.sin(a) * q * 0.88, rnd() * 3, rnd() * 3, rnd() * 3, s * 2), i % 3 ? BR : PALE, { rnd: rnd, gloss: 0.9, grain: 0, ao: 0 })); }
+        });
         /* (v277) FROST ON THE ICE ORES. When the 15 models are made each one gets its rime: needles of frost growing out of it, flakes of hoar lying on it, a few little caps of snow, and (the glowing ones) veins of light that run over its skin. Every piece is set ON the real surface (a ray is shot at the stone from outside and the piece stands where it lands, turned to face away from it), so nothing hangs in the air and nothing sinks in. The body is still sized by its own shape, the frost only adds to it */
         {
           const rcm = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })), rc = new THREE.Raycaster(), RO = new V3(), RD = new V3();
@@ -19627,7 +19667,7 @@ for (let y = 0; y < 1024; y += 5) for (let x = 0; x < 1024; x += 5) { const o = 
         return out;
       }
 
-      const ORE_SIZE = [0.09, 0.1, 0.092, 0.092, 0.092, 0.085, 0.095, 0.092, 0.1, 0.105, 0.098, 0.105, 0.11, 0.11, 0.105, 0.115, 0.13, 0.15, 0.15, 0.15, 0.17, 0.09, 0.095, 0.095, 0.1, 0.1, 0.105, 0.11, 0.11, 0.115, 0.12, 0.115, 0.125, 0.13, 0.135, 0.145], oreR = [];        // (how big each one is: its radius in metres)
+      const ORE_SIZE = [0.09, 0.1, 0.092, 0.092, 0.092, 0.085, 0.095, 0.092, 0.1, 0.105, 0.098, 0.105, 0.11, 0.11, 0.105, 0.115, 0.13, 0.15, 0.15, 0.15, 0.17, 0.09, 0.095, 0.095, 0.1, 0.1, 0.105, 0.11, 0.11, 0.115, 0.12, 0.115, 0.125, 0.13, 0.135, 0.145, 0.102], oreR = [];        // (how big each one is: its radius in metres)
       const oreGeo = buildOreGeos(THREE, ORE_SIZE);
       oreGeo.forEach(function (g, i) { g.computeBoundingSphere(); oreR[i] = Math.max(0.05, (g.userData.hitR || g.boundingSphere.radius) * 0.8); });       // (how far its middle stays above the floor)
       oreR[16] = 0.02;                                                                           // (the PROTEX ticket is flat: it lies on the floor, so its middle is only a little above it)
@@ -19689,6 +19729,7 @@ for (let y = 0; y < 1024; y += 5) for (let x = 0; x < 1024; x += 5) { const o = 
         /* 14 Radioactive */ { sh: 0x0c2a0c, gl: 0x80ff30, ac: 0xc0ff60, dk: 0x0a200a, p: [['drip', 6, 0.9, 0.8], ['sparks', 6, 1.6, 0.6], ['wisps', 3, 0.7, 1.0]] },
         /* 15 Godly */ { sh: 0x30280a, gl: 0xffe070, ac: 0xffffff, dk: 0x2a2008, p: [['halo', 1, 0.8, 1.2], ['orbit', 5, 1.1, 0.8], ['sparks', 8, 1.8, 0.6]] }
       ];
+      DFX[36] = /* Pyrite */ { sh: 0x2a200c, gl: 0xe0b040, ac: 0xffe49a, dk: 0x2a1e0c, p: [['orbit', 5, 1.1, 0.7], ['sparks', 6, 1.5, 0.55]] };
       const dkGeo = { oct: new THREE.OctahedronGeometry(1, 0), tet: new THREE.TetrahedronGeometry(1, 0), flame: new THREE.ConeGeometry(0.5, 2, 5), spike: new THREE.ConeGeometry(0.35, 2.4, 4), tor: new THREE.TorusGeometry(1, 0.045, 4, 28) };
       const dkMats = {};
       function dkMat(hex, add, op) {
@@ -20867,7 +20908,7 @@ for (let y = 0; y < 1024; y += 5) for (let x = 0; x < 1024; x += 5) { const o = 
       };
       function shredFeed(o, S) {                                                                 // an ore goes into the hopper: it is paid for now, and slides down to the cutters (S: which shredder; the one in the shop hall if it is left out)
         S = S || SH; const pp = o.m.position, P = unitWorth(o.t, o.mult, o.mut), ice = !!ORES[o.t].ice; shRm(o);
-        if (ice) save.snow = money(save.snow + P); else save.cash = money(save.cash + P); hudDirty = true; persist(); popup(pp.x, 1.4, pp.z, (ice ? '+\u2744' : '+$') + fm(P), ice ? '#9fe8ff' : o.mut === 3 ? '#ff7a6a' : (o.mut === 2 ? '#ffe27a' : (o.mut ? '#c98bff' : (o.mult ? '#ffd860' : '#6df08a')))); sound(0.35);
+        if (ice) save.snow = money(save.snow + P); else save.cash = money(save.cash + P); hudDirty = true; persist(); if (!ORES[o.t].protex) popup(pp.x, 1.4, pp.z, (ice ? '+\u2744' : '+$') + fm(P), ice ? '#9fe8ff' : o.mut === 3 ? '#ff7a6a' : (o.mut === 2 ? '#ffe27a' : (o.mut ? '#c98bff' : (o.mult ? '#ffd860' : '#6df08a')))); sound(0.35);
         if (ORES[o.t].protex) pxSold(pp);
         o.sh = 0; o.shr = S; o.s0 = pp.clone(); o.rest = true; o.v.set(0, 0, 0); S.t = Math.max(S.t, 1.5); S.n++;
       }
@@ -21960,7 +22001,7 @@ for (let y = 0; y < 1024; y += 5) for (let x = 0; x < 1024; x += 5) { const o = 
         D.drop.instanceMatrix.needsUpdate = D.ring.instanceMatrix.needsUpdate = true;
       }
       function iceUpdate(dt) {                                                                   // the lock, the sign, the frost sheet, the fog, the banner and the wrist panel, the things that turn and drift, the snow, and the beat of the glowing ores
-        for (let t = ICE0; t < ORES.length; t++) { const fx = ORES[t].fx; if (!fx) continue; const m = GLOWM['icefx' + t]; if (m) m.opacity = fx[1] * (0.7 + 0.3 * Math.sin(clock * fx[3] + t)); const sm = GLOWM['icestar' + t]; if (sm) { sm.rotation = clock * (0.3 + 0.1 * (t % 3)) * (t % 2 ? 1 : -1) + t; sm.opacity = Math.min(1, fx[1] * 1.7) * (0.5 + 0.5 * Math.sin(clock * fx[3] * 1.3 + t * 2.1)); } }
+        for (let t = ICE0; t < ICE1; t++) { const fx = ORES[t].fx; if (!fx) continue; const m = GLOWM['icefx' + t]; if (m) m.opacity = fx[1] * (0.7 + 0.3 * Math.sin(clock * fx[3] + t)); const sm = GLOWM['icestar' + t]; if (sm) { sm.rotation = clock * (0.3 + 0.1 * (t % 3)) * (t % 2 ? 1 : -1) + t; sm.opacity = Math.min(1, fx[1] * 1.7) * (0.5 + 0.5 * Math.sin(clock * fx[3] * 1.3 + t * 2.1)); } }
         iceOreFx();
         if (!ICE.ok || !ICEC.ready) return;
         ICET.value = clock; iceHead(); const hx = iceHv.x + rig.position.x, hy = iceHv.y + rig.position.y, hz = iceHv.z + rig.position.z, k = iceK(hx, hz), now = inIce(hx, hz), bbx = ICEC.bb, near = !!bbx && hx > bbx.x0 - 10 && hx < bbx.x1 + 10 && hz > bbx.z0 - 10 && hz < bbx.z1 + 10, nearG = Math.hypot(hx - ICE.gx, hz - ICE.gz) < 55;
@@ -22814,7 +22855,7 @@ for (let y = 0; y < 1024; y += 5) for (let x = 0; x < 1024; x += 5) { const o = 
       }
       function luckKind() { for (let k = POTS.length - 1; k >= 0; k--) if (save.luckT[k] > 0) return k; return -1; }      // (v271: the strongest potion that has time left is the one that works; the others wait, their time does not run)
       function luckMul(k, t) { const P = POTS[k]; return t < P.zero ? 0 : (t < P.lowN ? P.low : P.high); }
-      function iceRank(t) { return Math.round((t - ICE0) * 16 / (ORES.length - 1 - ICE0)); }       // (v277) an ice ore stands in for one of the 17 old ores where a potion or the Void pickaxe counts "the first five" and so on
+      function iceRank(t) { return Math.round((t - ICE0) * 16 / (ICE1 - 1 - ICE0)); }       // (v277) an ice ore stands in for one of the 17 old ores where a potion or the Void pickaxe counts "the first five" and so on
       function rollIce(voidRock, noFill) {                                                               // (v277) in an ice stone: only the ice ores (and the collectables) can come, with the ice cave's 2.5x luck on top of the potions and the Void pickaxe
         const out = [], lk = luckKind(), pr = []; let blocked = 0, wsum = 0;
         for (let t = 0; t < ORES.length; t++) {
@@ -22824,7 +22865,7 @@ for (let y = 0; y < 1024; y += 5) for (let x = 0; x < 1024; x += 5) { const o = 
           if (m === 0) { pr.push(0); if (R() < k / ORES[t].o) blocked++; continue; }
           const pt = k * m / ORES[t].o; pr.push(pt); wsum += pt; if (R() < pt) out.push(t);
         }
-        while (!noFill && blocked-- > 0 && wsum > 0) { let x = R() * wsum, t = ICE0; for (; t < ORES.length - 1; t++) { x -= pr[t]; if (x < 0) break; } out.push(t); }
+        while (!noFill && blocked-- > 0 && wsum > 0) { let x = R() * wsum, t = ICE0; for (; t < ICE1 - 1; t++) { x -= pr[t]; if (x < 0) break; } out.push(t); }
         return out;
       }
       function roll(voidRock, noFill, godRock, iceRock) {                                                          // (v272) an ore that a potion makes impossible does not come, but the rock still gives its ore: the hit goes to one of the ores that can come, in proportion to their chances (noFill: the plain rolls, for the tests)
@@ -22837,7 +22878,7 @@ for (let y = 0; y < 1024; y += 5) for (let x = 0; x < 1024; x += 5) { const o = 
           if (m === 0) { pr.push(0); if (R() < k / ORES[t].o) blocked++; continue; }
           const pt = k * m / ORES[t].o; pr.push(pt); wsum += pt; if (R() < pt) out.push(t);
         }
-        while (!noFill && blocked-- > 0 && wsum > 0) { let x = R() * wsum, t = 0; for (; t < COL0 - 1; t++) { x -= pr[t]; if (x < 0) break; } out.push(t); }
+        while (!noFill && blocked-- > 0 && wsum > 0) { let x = R() * wsum, t = 0; for (; t < ORES.length - 1; t++) { x -= pr[t]; if (x < 0) break; } out.push(t); }
         return out;
       }      // (v271: a luck potion in you: see POTS, on top of the Void pickaxe)          // every ore rolls on its own: 1 in N (in a rock the Void broke: x0.8 for the first five ores, x1.2 for the rest)
       function popOres(r) {
@@ -23477,6 +23518,7 @@ for (let y = 0; y < 1024; y += 5) for (let x = 0; x < 1024; x += 5) { const o = 
       }
       st[21] = yaw; st[22] = 0; st[29] = 2 | 4 | (lie === 2 ? 128 : lie ? 64 : (b.thrown > 0 ? 65536 : 0)) | (b.la ? 512 : 0) | (b.ra ? 1024 : 0) | (b.hd ? 2048 : 0) | (b.bleed > 0 ? 4096 : 0) | (b.bl && !b.la ? 131072 : 0) | (b.br && !b.ra ? 262144 : 0); st[30] = 0; st[31] = 0; st[32] = 0;
       MP.Avatars.neckBot(b.av, null, false, !!(b.snap && b.dead > 0));
+      if (b.spear && b.dead > 0 && !(b.av.speared && performance.now() / 1000 - b.av.speared < 0.2)) b.av.speared = performance.now() / 1000;          // (an NPC on somebody else's spike)
       if (b.dead <= 0) b.bod = false; else if (!b.bod && !b.spear && !b.crush && !b.eaten && !b.erased && b.av.g.visible && b.av.lm && b.av.lm.w > 0.5) { try { b.bod = !!Bodies.die(b.av, st, 100 + b.i, !!b.snap); } catch (err) { console.error('PROTEX: body', err); } }       // (v319: the dead leave a body)
       if (b.bod) { b.av.g.visible = false; return; }
       MP.Avatars.poseBot(b.av, st, t);
@@ -23954,7 +23996,7 @@ for (let y = 0; y < 1024; y += 5) for (let x = 0; x < 1024; x += 5) { const o = 
           else if (hold.kind === 'b' && hold.spike) {
             const su = h.arm.userData; mh.copy(h.mesh.position).add(rig.position);
             if (su.spW) { mh.copy(su.spW).addScaledVector(su.spV, 0.55 * su.spF).add(rig.position); mh.y += IMPALE - 0.34; }
-            Bots.carry(hold.bot, mh); hold.bot.av.speared = performance.now() / 1000;
+            Bots.carry(hold.bot, mh); hold.bot.av.speared = performance.now() / 1000; if (su.spW) MP.Avatars.skewer(hold.bot.av, su.spW, su.spV, su.spF, rig.position);
           }
           else if (hold.kind === 'b') { mh.copy(h.mesh.position).add(rig.position); if (Bots.carry(hold.bot, mh) > 1.7 * Mon.k * rageM() * armM()) release(); }   // (the fox cannot be dragged through a wall: pull it too far round a corner and it slips out of the paw)
           else if (hold.kind === 'p') {
@@ -24024,7 +24066,7 @@ for (let y = 0; y < 1024; y += 5) for (let x = 0; x < 1024; x += 5) { const o = 
         {                                                                                   // blood where a spike goes through a fox: one wound per spike, drawn from the spike itself
           if (hold && hold.spike) {
             const h = handBySlot(hold.hand), su = h && h.arm ? h.arm.userData : null;
-            if (su && su.spW && su.spkMesh && su.spkMesh.visible) { wS.copy(su.spW).add(rig.position); Gore.wound('m', su, wS, su.spV, su.spF, dt); if (hold.kind === 'p') MP.Avatars.speared(hold.id); }
+            if (su && su.spW && su.spkMesh && su.spkMesh.visible) { wS.copy(su.spW).add(rig.position); Gore.wound('m', su, wS, su.spV, su.spF, dt); if (hold.kind === 'p') MP.Avatars.speared(hold.id, wS, su.spV, su.spF); }
           }
           const myId = MP.net && MP.net.id;
           MP.Avatars.spikes(spkL).forEach(function (sp) {
