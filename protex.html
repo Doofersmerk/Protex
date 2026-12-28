@@ -9123,11 +9123,11 @@ window.PX_EARLY = (function () {
         ember: new THREE.MeshBasicMaterial({ color: 0xffb04a }),
         cord: lam({ color: 0x1b1612, emissive: 0x0a0806 })
       };
-      KIT.antler = KIT.bone.clone(); KIT.antler.side = THREE.DoubleSide;
+      detail(KIT);
       return KIT;
     }
     // ---- little helpers: an ellipsoid, a cone, geometry merged into one mesh ----
-    function E(g, mat, sx, sy, sz, x, y, z, rx, ry, rz) { const m = new THREE.Mesh(SPH, mat); m.scale.set(sx, sy, sz); m.position.set(x, y, z); if (rx || ry || rz) m.rotation.set(rx || 0, ry || 0, rz || 0); g.add(m); return m; }
+    const SPHL = new THREE.SphereGeometry(1, 9, 6); function E(g, mat, sx, sy, sz, x, y, z, rx, ry, rz) { const m = new THREE.Mesh(Math.max(sx, sy, sz) < 0.021 ? SPHL : SPH, mat); m.scale.set(sx, sy, sz); m.position.set(x, y, z); if (rx || ry || rz) m.rotation.set(rx || 0, ry || 0, rz || 0); g.add(m); return m; }
     function cn(g, mat, r, len, x, y, z, rx, ry, rz, sides) { const m = new THREE.Mesh(sides === 5 ? CONE5 : CONE, mat); m.scale.set(r, len, r); m.position.y = len / 2; const w = new THREE.Group(); w.position.set(x, y, z); w.rotation.set(rx || 0, ry || 0, rz || 0); w.add(m); g.add(w); return w; }   // (a cone standing on its base at x, y, z, its tip along +y before the rotation)
     // a batch collects meshes and bakes them into one mesh per material (fewer draw calls)
     function Batch() { this.isBatch = true; this.m = new Map(); }
@@ -9189,88 +9189,209 @@ window.PX_EARLY = (function () {
       });
       return new THREE.Mesh(merge(gs), mat);
     }
-    // ---- the head: faces -z, about the size of the other monster's ----
-    function fillHead(g) {
-      const K = kit(), r = rnd(2024), S = new Batch(), J = new Batch();
-      const cx = 0, cy = 0.02, cz = 0.055, rx = 0.08, ry = 0.082, rz = 0.092;
-      E(S, K.skin, rx, ry, rz, cx, cy, cz);                                            // the skull
-      E(S, K.skull, 0.074, 0.074, 0.07, 0, 0.026, 0.0, -0.1, 0, 0);                        // the front of the skull is bare bone, the hide holds only on the back of it
-      E(S, K.skull, 0.088, 0.02, 0.045, 0, 0.054, -0.02);                                // a heavy brow of bone
-      E(S, K.skin, 0.05, 0.05, 0.06, 0, -0.02, 0.02);                                  // the cheeks and the back of the jaw
-      E(S, K.skull, 0.04, 0.012, 0.05, 0, 0.083, 0.005, -0.3, 0, 0);                      // bare bone showing through the forehead
-      E(S, K.skull, 0.018, 0.008, 0.03, 0.05, 0.07, 0.07, -0.2, 0, -0.5); E(S, K.skull, 0.016, 0.008, 0.026, -0.052, 0.072, 0.05, -0.2, 0, 0.6);
-      // the snout: long and narrow, a ridge of bare nose bone along the top, a black leathery nose, the nostrils open
-      E(S, K.skull, 0.037, 0.03, 0.125, 0, -0.012, -0.155);
-      E(S, K.skull, 0.027, 0.023, 0.075, 0, -0.01, -0.215);
-      E(S, K.skull, 0.012, 0.01, 0.11, 0, 0.016, -0.15, 0.05, 0, 0);
-      E(S, K.skull, 0.022, 0.02, 0.026, 0, -0.01, -0.272);                                   // the blunt bare tip of the muzzle
-      [-1, 1].forEach(function (s) {
-        E(S, K.hole, 0.0075, 0.019, 0.012, s * 0.0115, -0.006, -0.289, 0, 0, s * 0.32);    // the nose is two long open slits in the bone
-        E(S, K.leather, 0.0045, 0.02, 0.006, s * 0.0215, -0.004, -0.281, 0, 0, s * 0.32);   // a rotted rim of hide
+    /* ---- (v322) THE DETAIL: the skull, the jaw and the trunk are carved surfaces (rings along a line, pushed in and out where a socket, a ridge or a rib is), and their pictures are painted from the same carving, so every hollow is dark and
+       every edge is worn; on them real teeth, sinew, antlers with pearls and hanging velvet, matted locks of fur, and what it has collected. ---- */
+    function noise3(x, y, z) { const f = function (a, b, c) { const s = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453; return s - Math.floor(s); }, i = Math.floor(x), j = Math.floor(y), k = Math.floor(z); let u = x - i, v = y - j, w = z - k; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v); w = w * w * (3 - 2 * w); const L = function (a, b, t) { return a + (b - a) * t; }; return L(L(L(f(i, j, k), f(i + 1, j, k), u), L(f(i, j + 1, k), f(i + 1, j + 1, k), u), v), L(L(f(i, j, k + 1), f(i + 1, j, k + 1), u), L(f(i, j + 1, k + 1), f(i + 1, j + 1, k + 1), u), v), w); }
+    function fbm(x, y, z) { return noise3(x, y, z) * 0.55 + noise3(x * 2.1, y * 2.1, z * 2.1) * 0.3 + noise3(x * 4.3, y * 4.3, z * 4.3) * 0.15; }
+    function gs(d, s) { return Math.exp(-d * d / (2 * s * s)); }
+    function lerpK(K, t, i) { const f = Math.min(K.length - 1.0001, Math.max(0, t * (K.length - 1))), k = Math.floor(f), u = f - k, a = K[Math.max(0, k - 1)][i], b = K[k][i], c = K[k + 1][i], d = K[Math.min(K.length - 1, k + 2)][i]; return 0.5 * (2 * b + (c - a) * u + (2 * a - 5 * b + 4 * c - d) * u * u + (3 * b - a - 3 * c + d) * u * u * u); }
+    // keys: [z (or y), centre, half width, half height, how square]; axis 'z' or 'y'; dig(p, a, t): how far a point is pushed out (+) or in (-) along its own direction. Returns { at(t, a, out) , geo(n, m) }
+    function carve(keys, axis, dig) {
+      const p = new V(), at = function (t, a, out, raw) {
+        const L = lerpK(keys, t, 0), c = lerpK(keys, t, 1), w = Math.max(0.0005, lerpK(keys, t, 2)), h = Math.max(0.0005, lerpK(keys, t, 3)), e = lerpK(keys, t, 4), ca = Math.cos(a), sa = Math.sin(a), x = Math.sign(ca) * Math.pow(Math.abs(ca), e), y = Math.sign(sa) * Math.pow(Math.abs(sa), e);
+        if (axis === 'z') out.set(x * w, c + y * h, L); else out.set(x * w, L, c + y * h); const l = Math.hypot(x * w, y * h) || 1, d = raw ? 0 : dig(out, a, t) * Math.min(1, t * 30, (1 - t) * 30); if (axis === 'z') { out.x += x * w / l * d; out.y += y * h / l * d; } else { out.x += x * w / l * d; out.z += y * h / l * d; } return out;
+      };
+      return { at: at, dig: dig, geo: function (n, m) {
+        const P = new Float32Array((n + 1) * (m + 1) * 3), U = new Float32Array((n + 1) * (m + 1) * 2), I = [];
+        for (let i = 0; i <= n; i++) for (let j = 0; j <= m; j++) { const o = i * (m + 1) + j; at(i / n, (j % m) / m * 6.283185, p); P[o * 3] = p.x; P[o * 3 + 1] = p.y; P[o * 3 + 2] = p.z; U[o * 2] = j / m; U[o * 2 + 1] = i / n; }
+        for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const a = i * (m + 1) + j, b = a + m + 1; if (axis === 'z') I.push(a, b, a + 1, b, b + 1, a + 1); else I.push(a, a + 1, b, b, a + 1, b + 1); }
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals();
+        const N = g.attributes.normal; for (let i = 0; i <= n; i++) { const a = i * (m + 1), b = a + m; const x = N.getX(a) + N.getX(b), y = N.getY(a) + N.getY(b), z = N.getZ(a) + N.getZ(b), l = Math.hypot(x, y, z) || 1; N.setXYZ(a, x / l, y / l, z / l); N.setXYZ(b, x / l, y / l, z / l); } return g;
+      } };
+    }
+    // its picture: every texel asks the carving where it is, how deep, and how bent the surface is there, and ink(p, d, k, t, a) gives the colour
+    function paint(cv, w, h, ink) {
+      return tex(w, h, function (c) {
+        const im = c.createImageData(w, h), D = im.data, H = new Float32Array(w * h), Q = [], p = new V();
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const t = 1 - (y + 0.5) / h, a = (x + 0.5) / w * 6.283185; cv.at(t, a, p, true); const d = cv.dig(p, a, t); H[y * w + x] = d; Q.push(p.x, p.y, p.z); }
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+          const o = y * w + x, y0 = Math.max(0, y - 3) * w, y1 = Math.min(h - 1, y + 3) * w, k = H[o] - (H[y0 + x] + H[y1 + x] + H[y * w + (x + 3) % w] + H[y * w + (x + w - 3) % w]) / 4; p.set(Q[o * 3], Q[o * 3 + 1], Q[o * 3 + 2]);
+          const q = ink(p, H[o], k, 1 - y / h, x / w * 6.283185); D[o * 4] = q[0]; D[o * 4 + 1] = q[1]; D[o * 4 + 2] = q[2]; D[o * 4 + 3] = 255;
+        }
+        c.putImageData(im, 0, 0);
       });
-      // the eyes: deep black sockets under the brow, a small pale ember in each that flickers
+    }
+    function mix3(a, b, t) { t = t < 0 ? 0 : (t > 1 ? 1 : t); return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
+    // thin dark lines where a noise passes through its middle: cracks, veins
+    function vein(x, y, z, w) { return Math.max(0, 1 - Math.abs(fbm(x, y, z) - 0.5) / w); }
+
+    /* ---- the shapes ---- */
+    let SH = null;
+    function shapes() {
+      if (SH) return SH; SH = {};
+      const E1 = new V(0.05, 0.03, -0.034), so = function (p) { const x = Math.abs(p.x) - E1.x, y = p.y - E1.y, z = p.z - E1.z; return Math.sqrt(x * x * 0.75 + y * y * 1.15 + z * z); };
+      // the skull: from the back of the head to the tip of the muzzle
+      SH.skull = carve([[0.15, 0.034, 0.012, 0.012, 1], [0.142, 0.034, 0.046, 0.05, 1], [0.105, 0.03, 0.071, 0.077, 0.95], [0.055, 0.029, 0.077, 0.081, 0.9], [0.01, 0.027, 0.077, 0.075, 0.82], [-0.03, 0.02, 0.074, 0.063, 0.74], [-0.066, 0.002, 0.05, 0.047, 0.74], [-0.105, -0.008, 0.035, 0.037, 0.74], [-0.15, -0.0135, 0.0285, 0.031, 0.72], [-0.195, -0.0155, 0.026, 0.0265, 0.72], [-0.235, -0.0165, 0.0265, 0.0225, 0.74], [-0.265, -0.0175, 0.0245, 0.017, 0.8], [-0.285, -0.019, 0.017, 0.01, 1], [-0.291, -0.02, 0.0004, 0.0004, 1]], 'z', function (p, a, t) {
+        let d = 0; const q = so(p), ax = Math.abs(p.x), top = Math.sin(a);
+        d -= 0.05 * Math.pow(gs(q, 0.0225), 1.6); d += 0.0105 * gs(q - 0.0385, 0.0065) * (p.y > 0.035 ? 1.5 : 0.85);                                             // the socket and its rim, heavier above
+        d += 0.006 * gs(ax, 0.007) * Math.max(0, top) * (p.z > 0.02 ? 1 : 0.35);                                                     // a crest along the top
+        d -= 0.007 * gs(p.z + 0.012, 0.02) * gs(ax - 0.03, 0.012) * Math.max(0, top);                                             // the temples fall in
+        if (p.z < -0.05) { d += 0.0045 * gs(ax, 0.008) * Math.max(0, top); d -= 0.006 * gs(ax - 0.026, 0.007) * Math.max(0, top) * gs(p.z + 0.12, 0.05); d -= 0.0055 * gs(p.y + 0.02, 0.008) * gs(p.z + 0.1, 0.022); }          // the bridge of the nose, a hollow each side of it, and one in front of the eye
+        { const nz = (p.z + 0.247) / 0.032, wd = 0.0125 * (1 - 0.35 * nz); if (Math.abs(nz) < 1.25 && top > 0) d -= 0.024 * Math.pow(Math.max(0, 1 - nz * nz * 0.64), 0.7) * gs(ax, wd * 0.62) * Math.min(1, top * 1.6); d += 0.0035 * gs(ax - wd * 1.35, 0.0035) * gs(nz, 0.6) * Math.max(0, top); if (ax < 0.0022 && Math.abs(nz) < 0.9 && top > 0) d += 0.012; }                                    // the two open slits of the nose
+        if (top < -0.2 && p.z < -0.045 && p.z > -0.27) d += 0.0026 * (0.5 + 0.5 * Math.cos(p.z * 299));                                // the roots of the teeth
+        d += (fbm(p.x * 90, p.y * 90, p.z * 90) - 0.5) * 0.0034; const cr = vein(p.x * 19 + 3, p.y * 19, p.z * 19, 0.011); return d - 0.0014 * cr;
+      });
+      // the hide that is left on the back of it: torn off in front in long tatters
+      SH.edge = function (a) { return 0.004 + 0.02 * Math.sin(a * 3 + 1) + 0.016 * Math.sin(a * 7.3) + 0.013 * Math.sin(a * 13.1 + 2) - (Math.sin(a) < -0.2 ? 0.03 : 0); };
+      SH.jaw = carve([[0.05, 0.012, 0.004, 0.004, 1], [0.045, 0.01, 0.05, 0.02, 0.8], [0.02, 0.0, 0.05, 0.024, 0.75], [-0.02, -0.01, 0.042, 0.02, 0.7], [-0.07, -0.014, 0.036, 0.016, 0.68], [-0.13, -0.016, 0.031, 0.0145, 0.68], [-0.19, -0.016, 0.026, 0.0135, 0.7], [-0.24, -0.016, 0.02, 0.013, 0.75], [-0.272, -0.013, 0.013, 0.012, 0.9], [-0.284, -0.011, 0.002, 0.002, 1]], 'z', function (p, a) {
+        const top = Math.sin(a), ax = Math.abs(p.x); let d = 0; if (top > 0.2) d -= 0.012 * gs(ax, 0.013) * (p.z < 0.02 ? 1 : 0); if (top < -0.3) d -= 0.006 * gs(ax, 0.01);            // the floor of the mouth is a trough between two bars of bone
+        d += 0.0035 * gs(p.z + 0.265, 0.014) * (top < 0 ? 1 : 0); if (top > 0) d += 0.002 * (0.5 + 0.5 * Math.cos(p.z * 314)) * gs(ax - 0.026, 0.01); return d + (fbm(p.x * 95 + 9, p.y * 95, p.z * 95) - 0.5) * 0.003 - 0.0012 * vein(p.x * 30 + 7, p.y * 30, p.z * 30, 0.02);
+      });
+      // the trunk, from the shoulders down: a cage of ribs in stretched skin, a belly that has fallen in, the bones of the hips. On its left side something has opened it
+      const RB = function (y, a) { const f = 0.5 - 0.5 * Math.sin(a), s = (y + 0.028 + 0.03 * f) / 0.0245; return s; };          // (which rib: they slope down towards the front; front is -z, a = -90 degrees)
+      SH.gash = function (p) { return Math.hypot((p.x - 0.066) * 1.15, (p.y + 0.128) * 0.78, (p.z + 0.036) * 0.8); };
+      SH.body = carve([[0.006, 0.002, 0.004, 0.004, 1], [0.0, 0.003, 0.055, 0.03, 1], [-0.02, 0.003, 0.115, 0.049, 0.98], [-0.05, 0.001, 0.112, 0.062, 0.92], [-0.095, 0.0, 0.103, 0.066, 0.92], [-0.14, 0.0, 0.098, 0.064, 0.92], [-0.18, 0.002, 0.089, 0.056, 0.94], [-0.215, 0.008, 0.066, 0.041, 0.96], [-0.25, 0.012, 0.047, 0.028, 1], [-0.282, 0.007, 0.057, 0.034, 0.95], [-0.312, 0.004, 0.062, 0.038, 0.95], [-0.34, 0.004, 0.044, 0.03, 1], [-0.356, 0.004, 0.003, 0.003, 1]], 'y', function (p, a) {
+        const back = Math.sin(a), ax = Math.abs(p.x), s = RB(p.y, a), r = Math.pow(0.5 + 0.5 * Math.cos(s * 6.2832), 2.2), in0 = Math.min(1, Math.max(0, (p.y + 0.215) / 0.03)) * Math.min(1, Math.max(0, (-0.026 - p.y) / 0.012)); let d = 0;
+        const side = 1 - gs(ax, 0.016); d += (0.0125 * r - 0.0098) * in0 * (0.2 + 0.8 * side);                                          // the ribs, and the skin sucked in between them
+        if (back < 0) { d += 0.0042 * gs(ax, 0.009) * in0; d -= 0.02 * gs(ax, 0.034) * gs(p.y + 0.228, 0.026); d -= 0.0065 * gs(ax - 0.022, 0.009) * gs(p.y + 0.028, 0.012); }             // the breastbone, the hollow under it, the pits over the collar bones
+        else { d += 0.0045 * gs(ax, 0.01); d -= 0.0052 * gs(ax - 0.022, 0.008); }                                                     // the spine in its furrow
+        d += 0.013 * gs(ax - 0.05, 0.016) * gs(p.y + 0.284, 0.013) * (back < 0.3 ? 1 : 0.5);                                                // the hips
+        const g = SH.gash(p); d -= 0.044 * Math.max(0, 1 - Math.pow(g / 0.034, 4)) * (g < 0.034 ? 1 : 0); d += 0.0045 * gs(g - 0.037, 0.0045);           // the wound
+        return d + (fbm(p.x * 60, p.y * 60, p.z * 60) - 0.5) * 0.004;
+      });
+      return SH;
+    }
+    // small coloured bits, all in one mesh: geometries with their own colour
+    function Bits() { this.l = []; }
+    Bits.prototype.add = function (g, hex, m, hex2, mot) {                                  // hex2: the colour at its far end (v = 1)
+      g = g.clone(); if (m) g.applyMatrix4(m); const n = g.attributes.position.count, C = new Float32Array(n * 3), a = new THREE.Color(hex).multiplyScalar(1.45), b = hex2 === undefined ? a : new THREE.Color(hex2).multiplyScalar(1.45), u = g.attributes.uv; for (let i = 0; i < n; i++) { const t = u ? Math.max(0, Math.min(1, u.getY(i))) : 0; C[i * 3] = a.r + (b.r - a.r) * t; C[i * 3 + 1] = a.g + (b.g - a.g) * t; C[i * 3 + 2] = a.b + (b.b - a.b) * t; if (mot) { const q = g.attributes.position, n = 0.55 + 0.9 * fbm(q.getX(i) * 85, q.getY(i) * 85, q.getZ(i) * 85 + 5); C[i * 3] *= n; C[i * 3 + 1] *= n; C[i * 3 + 2] *= n; } } g.setAttribute('color', new THREE.BufferAttribute(C, 3)); this.l.push(g); return this;
+    };
+    Bits.prototype.mesh = function (mat) {
+      let nv = 0, ni = 0; this.l.forEach(function (g) { nv += g.attributes.position.count; ni += g.index ? g.index.count : g.attributes.position.count; }); const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), C = new Float32Array(nv * 3), I = new Uint32Array(ni); let vo = 0, io = 0;
+      this.l.forEach(function (g) { const p = g.attributes.position; P.set(p.array, vo * 3); N.set(g.attributes.normal.array, vo * 3); C.set(g.attributes.color.array, vo * 3); if (g.index) { for (let i = 0; i < g.index.count; i++) I[io + i] = g.index.array[i] + vo; io += g.index.count; } else { for (let i = 0; i < p.count; i++) I[io + i] = vo + i; io += p.count; } vo += p.count; });
+      const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.BufferAttribute(P, 3)); o.setAttribute('normal', new THREE.BufferAttribute(N, 3)); o.setAttribute('color', new THREE.BufferAttribute(C, 3)); o.setIndex(new THREE.BufferAttribute(I, 1)); this.l.length = 0; return new THREE.Mesh(o, mat);
+    };
+    const mA = new THREE.Matrix4(), qA = new THREE.Quaternion(), pA = new V(), sA = new V(), dA = new V(), eA = new THREE.Euler();
+    function mAt(x, y, z, rx, ry, rz, sx, sy, sz) { return mA.compose(pA.set(x, y, z), qA.setFromEuler(eA.set(rx || 0, ry || 0, rz || 0)), sA.set(sx === undefined ? 1 : sx, sy === undefined ? sx === undefined ? 1 : sx : sy, sz === undefined ? sx === undefined ? 1 : sx : sz)); }
+    function mDir(x, y, z, dx, dy, dz, r, len, spin) { dA.set(dx, dy, dz).normalize(); qA.setFromUnitVectors(Y, dA); if (spin) qA.multiply(new THREE.Quaternion().setFromAxisAngle(Y, spin)); return mA.compose(pA.set(x, y, z), qA, sA.set(r, len, r)); }
+    let UN = null;
+    function units() {                                                                 // shapes one unit long, standing on their base
+      if (UN) return UN; UN = {}; const bent = function (n, k, r0, r1, s, lump) { const P = []; for (let i = 0; i <= n; i++) { const t = i / n; P.push(new V(0, t, -k * t * t)); } return tube(P, r0, r1, s, 1, lump || 0); };
+      UN.fang = bent(4, 0.26, 1, 0.06, 6); UN.stub = bent(2, 0.05, 1, 0.62, 6, 0.1); UN.horn = bent(6, 0.45, 1, 0.05, 7, 0.08);
+      // a lock of matted fur: four curved blades that hang together at the root and come apart towards the end
+      const lp = [], lu = [], li = []; for (let b = 0; b < 4; b++) { const a = b * 1.5708 + 0.4, ca = Math.cos(a), sa = Math.sin(a), n = 4, o0 = lp.length / 3, w0 = 0.62, sp = 0.6 + 0.5 * b; for (let i = 0; i <= n; i++) { const t = i / n, w = w0 * (1 - Math.pow(t, 1.5) * 0.96), ox = Math.cos(a + 1.2) * sp * t * t * 1.6, oz = Math.sin(a + 1.2) * sp * t * t * 1.6, y = t * (1 - 0.12 * b); lp.push(ox - ca * w, y, oz - sa * w, ox + ca * w, y, oz + sa * w); lu.push(0, t, 1, t); if (i) { const k = o0 + i * 2; li.push(k - 2, k - 1, k, k, k - 1, k + 1); } } }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(lp, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(lu, 2)); g.setIndex(li); g.computeVertexNormals(); const N = g.attributes.normal, Q = g.attributes.position; for (let i = 0; i < N.count; i++) { const x = Q.getX(i), z = Q.getZ(i), l = Math.hypot(x, z) || 1; N.setXYZ(i, x / l * 0.8, 0.6, z / l * 0.8); } UN.lock = g;
+      UN.cyl = new THREE.CylinderGeometry(1, 1, 1, 7, 1); UN.cyl.translate(0, 0.5, 0); UN.ball = new THREE.SphereGeometry(1, 8, 6); UN.pip = new THREE.IcosahedronGeometry(1, 0); if (!UN.pip.attributes.uv) UN.pip.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(UN.pip.attributes.position.count * 2), 2));
+      const fe = [], fu = [], fi = []; for (let i = 0; i <= 6; i++) { const t = i / 6, w = 0.16 * Math.sin(Math.min(1, t * 1.25 + 0.12) * Math.PI) * (i % 2 ? 1 : 0.8); fe.push(-w, t, 0.02 * Math.sin(t * 3), 0, t, 0.05, w, t, 0.02 * Math.sin(t * 3)); fu.push(0, t, 0, t, 0, t); if (i) { const k = i * 3; fi.push(k - 3, k - 2, k, k, k - 2, k + 1, k - 2, k - 1, k + 1, k + 1, k - 1, k + 2); } } UN.feather = new THREE.BufferGeometry(); UN.feather.setAttribute('position', new THREE.Float32BufferAttribute(fe, 3)); UN.feather.setAttribute('uv', new THREE.Float32BufferAttribute(fu, 2)); UN.feather.setIndex(fi); UN.feather.computeVertexNormals();
+      return UN;
+    }
+    // something on a cord: kind 0 a bone, 1 a feather, 2 a small bird's skull, 3 teeth
+    function charm(B, x, y, z, len, kind, r) {
+      const U = units(); B.add(U.cyl, 0x2a1d12, mAt(x, y - len, z, 0, 0, 0, 0.0011, len, 0.0011)); const b = y - len;
+      if (kind === 0) { B.add(U.cyl, 0xb5a57e, mAt(x, b - 0.04, z, 0, 0, 0.12, 0.0032, 0.042, 0.0032)); [[-0.003, 0.002], [0.003, 0.002], [-0.003, -0.041], [0.003, -0.041]].forEach(function (q) { B.add(U.ball, 0xcdbf98, mAt(x + q[0] - q[1] * 0.1, b + q[1], z, 0, 0, 0, 0.0044)); }); }
+      else if (kind === 1) { for (let i = 0; i < 2; i++) B.add(U.feather, 0x15120f, mAt(x, b + 0.004, z, Math.PI + 0.15 * (i ? 1 : -1), i * 1.9 + r() * 2, 0, 0.045 + 0.012 * i), i ? 0x4d4238 : 0x2b2420); }
+      else if (kind === 2) { B.add(U.ball, 0xc2b48d, mAt(x, b - 0.01, z, 0, 0, 0, 0.0095, 0.0092, 0.011)); B.add(U.fang, 0x5f5138, mDir(x, b - 0.012, z - 0.007, 0, -0.45, -1, 0.0042, 0.024)); [-1, 1].forEach(function (s) { B.add(U.ball, 0x070403, mAt(x + s * 0.0065, b - 0.0095, z - 0.0045, 0, 0, 0, 0.0036)); }); }
+      else for (let i = 0; i < 3; i++) B.add(U.fang, 0x6b4a26, mDir(x + (i - 1) * 0.005, b + 0.002, z, (i - 1) * 0.3, -1, 0.1, 0.0032, 0.017 + 0.004 * (i % 2)), 0xe6dcbc);
+    }
+    function detail(K) {                                                               // the pictures that belong to the carvings, made once with the kit
+      const SX = shapes(), BONE = [190, 178, 148], PALE = [222, 213, 188], BR = [96, 74, 48], DK = [26, 17, 11], RED = [92, 16, 12];
+      const bone = function (p, d, k, extra, seed) {
+        const n = fbm(p.x * 38 + seed, p.y * 38, p.z * 38), f = fbm(p.x * 160, p.y * 160 + seed, p.z * 160); let c = mix3(BR, BONE, 0.38 + n * 1.0); c = mix3(c, PALE, Math.max(0, k * 420)); c = mix3(c, DK, Math.max(0, -k * 520)); c = mix3(c, DK, Math.max(0, -d * 60)); c = mix3(c, [5, 3, 2], Math.max(0, (-d - 0.009) * 150)); c = mix3(c, BR, Math.max(0, f - 0.5) * 1.8); const cm = Math.max(0, Math.min(1, (fbm(p.x * 14 + 40, p.y * 14, p.z * 14) - 0.42) * 6)); c = mix3(c, DK, 0.8 * cm * vein(p.x * 19 + (seed ? 7 : 3), p.y * 19, p.z * 19, 0.0085)); c = mix3(c, DK, 0.42 * cm * vein(p.x * 52 + 5, p.y * 52, p.z * 52, 0.013)); return extra ? extra(c, n, f) : c;
+      };
+      K.skullD = lamT(paint(SX.skull, 512, 512, function (p, d, k, t, a) {
+        return bone(p, d, k, function (c, n, f) { const low = Math.max(0, -Math.sin(a)); c = mix3(c, RED, (p.z < -0.05 ? 0.62 : 0.15) * low * (0.45 + n)); c = mix3(c, [58, 14, 10], 0.5 * gs(p.z + 0.29, 0.016) * (0.2 + n)); if (p.z < -0.02 && n > 0.56) c = mix3(c, RED, (n - 0.56) * 2.6); if (p.z > 0.03) c = mix3(c, [58, 60, 40], Math.max(0, f - 0.42) * 1.1);                // old blood round the mouth, moss on the crown
+          const st = Math.abs(p.x + 0.0018 * Math.sin(p.z * 420) + 0.001 * Math.sin(p.z * 1130)); if (Math.sin(a) > 0.5 && p.z > -0.2) c = mix3(c, DK, 0.7 * gs(st, 0.0011)); const s2 = Math.abs(p.z - 0.004 + 0.003 * Math.sin(p.x * 340)); if (Math.sin(a) > 0.2) c = mix3(c, DK, 0.55 * gs(s2, 0.0013)); return c; }, 0);          // the seams of the skull
+      }), 0.24);
+      K.jawD = lamT(paint(SX.jaw, 256, 256, function (p, d, k, t, a) { return bone(p, d, k, function (c, n) { const up = Math.max(0, Math.sin(a)); c = mix3(c, RED, up * (0.6 + n * 0.5)); return mix3(c, RED, 0.5 * gs(p.z + 0.275, 0.03) * (0.3 + n)); }, 4); }), 0.22);
+      K.bodyD = lamT(paint(SX.body, 512, 512, function (p, d, k, t, a) {
+        const n = fbm(p.x * 26, p.y * 26, p.z * 26), f = fbm(p.x * 120, p.y * 120, p.z * 120), g = SX.gash(p); let c = mix3([64, 56, 47], [128, 116, 97], n * 1.05); c = mix3(c, [186, 174, 146], Math.max(0, k * 300) * 0.8); c = mix3(c, [24, 17, 13], Math.max(0, -k * 420)); c = mix3(c, [24, 17, 13], Math.max(0, -d * 58) * 0.8);
+        c = mix3(c, [70, 46, 74], 0.42 * vein(p.x * 17 + 2, p.y * 17, p.z * 17, 0.035)); c = mix3(c, [30, 22, 17], 0.55 * vein(p.x * 44 + 8, p.y * 44, p.z * 44, 0.022)); c = mix3(c, [38, 28, 20], Math.max(0, f - 0.55) * 1.6); if (n > 0.64) c = mix3(c, [112, 32, 24], (n - 0.64) * 3);          // veins, cracks, sores
+        if (g < 0.036) c = mix3([12, 3, 3], [84, 12, 10], Math.max(0, f * 1.5 - 0.35) * (g > 0.02 ? 1 : 0.5)); else c = mix3(c, [96, 16, 12], gs(g - 0.036, 0.011) * 0.95); if (p.y < -0.13 && Math.abs(p.x - 0.07 + 0.01 * Math.sin(p.y * 90)) < 0.016 && Math.sin(a) < 0.3) c = mix3(c, [74, 10, 9], 0.75 * Math.max(0, 1 - (-0.13 - p.y) / 0.15) * (0.4 + f));          // the wound, and what ran out of it
+        return c;
+      }), 0.24);
+      // the hide on its head: the skin's own picture with hair lying back over it
+      K.scalp = lamT(tex(256, 256, function (c, w, h) { const r = rnd(611); c.fillStyle = '#4a4036'; c.fillRect(0, 0, w, h); for (let i = 0; i < 260; i++) { c.fillStyle = r() < 0.5 ? 'rgba(20,14,10,0.16)' : 'rgba(140,122,100,0.1)'; c.beginPath(); c.arc(r() * w, r() * h, 3 + r() * 16, 0, 6.2832); c.fill(); } for (let i = 0; i < 1500; i++) { const x = r() * w, y = r() * h, l = 6 + r() * 18; c.strokeStyle = r() < 0.7 ? 'rgba(18,13,9,' + (0.2 + r() * 0.4).toFixed(2) + ')' : 'rgba(132,116,94,' + (0.15 + r() * 0.25).toFixed(2) + ')'; c.lineWidth = 0.7 + r(); c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + (r() - 0.5) * 6, y + l * 0.5, x + (r() - 0.5) * 8, y + l); c.stroke(); } const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(96,16,12,0.9)'); g.addColorStop(0.13, 'rgba(70,14,10,0.35)'); g.addColorStop(0.24, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); }), 0.26); K.scalp.side = THREE.DoubleSide;
+      // teeth: brown and split at the root, cream towards the point
+      K.toothD = lamT(tex(64, 128, function (c, w, h) { const r = rnd(77), g = c.createLinearGradient(0, h, 0, 0); g.addColorStop(0, '#3a130c'); g.addColorStop(0.14, '#6d4a28'); g.addColorStop(0.45, '#c4ae7e'); g.addColorStop(1, '#efe6cb'); c.fillStyle = g; c.fillRect(0, 0, w, h); for (let i = 0; i < 46; i++) { const x = r() * w; c.strokeStyle = r() < 0.7 ? 'rgba(60,38,18,' + (0.15 + r() * 0.35).toFixed(2) + ')' : 'rgba(255,250,232,0.3)'; c.lineWidth = 0.6 + r() * 1.3; c.beginPath(); c.moveTo(x, h); c.lineTo(x + (r() - 0.5) * 7, h * (0.1 + r() * 0.7)); c.stroke(); } for (let i = 0; i < 9; i++) { c.fillStyle = 'rgba(90,14,10,0.4)'; c.fillRect(r() * w, h * (0.5 + r() * 0.5), 2 + r() * 5, 6 + r() * 18); } }), 0.26);
+      // antlers: grooves along the beam, dark and mossy at the burr, polished and stained at the points
+      const ant = lamT(tex(128, 512, function (c, w, h) { const r = rnd(1313), g = c.createLinearGradient(0, h, 0, 0); g.addColorStop(0, '#33281b'); g.addColorStop(0.25, '#6b563b'); g.addColorStop(0.6, '#9c8560'); g.addColorStop(0.86, '#d6c7a0'); g.addColorStop(0.95, '#8a5a40'); g.addColorStop(1, '#4a120c'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+        for (let i = 0; i < 210; i++) { const x = r() * w, y = r() * h, l = 40 + r() * 190; c.strokeStyle = r() < 0.62 ? 'rgba(30,20,11,' + (0.16 + r() * 0.4).toFixed(2) + ')' : 'rgba(236,222,186,' + (0.1 + r() * 0.24).toFixed(2) + ')'; c.lineWidth = 0.8 + r() * 2.6; c.beginPath(); c.moveTo(x, y); c.bezierCurveTo(x + (r() - 0.5) * 8, y - l * 0.3, x + (r() - 0.5) * 8, y - l * 0.6, x + (r() - 0.5) * 7, y - l); c.stroke(); }
+        for (let i = 0; i < 120; i++) { const y = h * (0.45 + r() * 0.55); c.fillStyle = r() < 0.5 ? 'rgba(66,72,42,' + (0.14 + r() * 0.25).toFixed(2) + ')' : 'rgba(18,12,7,0.35)'; c.beginPath(); c.arc(r() * w, y, 1 + r() * 5, 0, 6.2832); c.fill(); } }), 0.26); ant.side = THREE.DoubleSide; K.antler = ant;
+      K.bits = lam({ vertexColors: true, emissive: 0x0c0a08, side: THREE.DoubleSide }); K.furV = lam({ vertexColors: true, emissive: 0x12100d, side: THREE.DoubleSide }); K.gum = lam({ color: 0x5a1a18, emissive: 0x1c0605 }); K.mouth = lam({ color: 0x430c0c, emissive: 0x180303 });
+      K.joint = lamT(tex(128, 128, function (c, w, h) { const r = rnd(515); c.fillStyle = '#7a6d58'; c.fillRect(0, 0, w, h); for (let i = 0; i < 240; i++) { c.fillStyle = r() < 0.6 ? 'rgba(24,16,11,0.17)' : 'rgba(206,192,160,0.13)'; c.beginPath(); c.arc(r() * w, r() * h, 2 + r() * 12, 0, 6.2832); c.fill(); } for (let i = 0; i < 34; i++) { let x = r() * w, y = r() * h; c.strokeStyle = r() < 0.75 ? 'rgba(20,12,8,0.6)' : 'rgba(110,24,18,0.7)'; c.lineWidth = 0.7 + r() * 1.2; c.beginPath(); c.moveTo(x, y); for (let k = 0; k < 6; k++) { x += (r() - 0.5) * 18; y += (r() - 0.5) * 18; c.lineTo(x, y); } c.stroke(); } }), 0.24);
+      // the hide it wears: stiff, cracked, singed at the hem
+      K.hide = lamT(tex(128, 256, function (c, w, h) { const r = rnd(909); c.fillStyle = '#4a3a2b'; c.fillRect(0, 0, w, h); for (let i = 0; i < 300; i++) { c.fillStyle = r() < 0.6 ? 'rgba(20,13,8,0.14)' : 'rgba(150,120,86,0.09)'; c.beginPath(); c.arc(r() * w, r() * h, 2 + r() * 12, 0, 6.2832); c.fill(); } for (let i = 0; i < 120; i++) { let x = r() * w, y = r() * h; c.strokeStyle = 'rgba(16,10,6,0.5)'; c.lineWidth = 0.7 + r(); c.beginPath(); c.moveTo(x, y); for (let k = 0; k < 5; k++) { x += (r() - 0.5) * 16; y += (r() - 0.5) * 16; c.lineTo(x, y); } c.stroke(); } c.strokeStyle = 'rgba(170,150,116,0.75)'; c.lineWidth = 2; for (let y = 20; y < h; y += 13) { c.beginPath(); c.moveTo(w * 0.5 - 6, y - 3); c.lineTo(w * 0.5 + 6, y + 3); c.stroke(); } c.strokeStyle = 'rgba(12,8,5,0.8)'; c.beginPath(); c.moveTo(w * 0.5, 14); c.lineTo(w * 0.5, h); c.stroke(); const g = c.createLinearGradient(0, h, 0, 0); g.addColorStop(0, 'rgba(8,4,3,0.95)'); g.addColorStop(0.3, 'rgba(60,12,8,0.35)'); g.addColorStop(0.55, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); }), 0.22); K.hide.side = THREE.DoubleSide;
+      // the glow round the ember in its socket
+      K.halo = new THREE.MeshBasicMaterial({ map: tex(64, 64, function (c) { const g = c.createRadialGradient(32, 32, 1, 32, 32, 31); g.addColorStop(0, 'rgba(255,170,70,0.85)'); g.addColorStop(0.3, 'rgba(255,110,24,0.32)'); g.addColorStop(1, 'rgba(255,70,0,0)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64); }), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }); K.halo._nf = K.halo._nw = true;
+      K.heart = lam({ color: 0x9fd4e8, emissive: 0x2f7f9a });
+    }
+    // ---- the head (v322): faces -z, about the size of the other monster's ----
+    function fillHead(g) {
+      const K = kit(), r = rnd(2024), SX = shapes(), U = units(), S = new Batch(), J = new Batch(), B = new Bits(), T = new Bits(), F = new Bits(), p = new V(), n1 = new V();
+      S.add(new THREE.Mesh(SX.skull.geo(50, 36), K.skullD));
+      // the hide on the back of the skull: a shell just over the bone, its front edge torn, thick and curling away
+      { const N = 7, M = 40, P = [], Uv = [], I = []; for (let i = 0; i <= N; i++) for (let j = 0; j <= M; j++) { const a = (j % M) / M * 6.283185, z1 = SX.edge(a), z = 0.151 + (z1 - 0.151) * (i / N); let lo = 0, hi = 0.62; for (let q = 0; q < 14; q++) { const m = (lo + hi) / 2; SX.skull.at(m, a, p, true); if (p.z > z) lo = m; else hi = m; } SX.skull.at(lo, a, p); const l = Math.hypot(p.x, p.y - 0.024) || 1, lift = 0.0036 + (i === N ? 0.0065 + 0.003 * Math.sin(a * 19) : 0) + 0.0022 * fbm(p.x * 60, p.y * 60, p.z * 60); P.push(p.x + p.x / l * lift, p.y + (p.y - 0.024) / l * lift, p.z); Uv.push(j / M * 3, i / N * 0.999); }
+        for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { const a = i * (M + 1) + j, b = a + M + 1; I.push(a, b, a + 1, b, b + 1, a + 1); } const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); G.setAttribute('uv', new THREE.Float32BufferAttribute(Uv, 2)); G.setIndex(I); G.computeVertexNormals(); S.add(new THREE.Mesh(G, K.scalp));
+        for (let i = 0; i < 26; i++) { const a = i / 26 * 6.2832 + r() * 0.15; if (Math.sin(a) < -0.55) continue; const z = SX.edge(a); let lo = 0, hi = 0.62; for (let q = 0; q < 12; q++) { const m = (lo + hi) / 2; SX.skull.at(m, a, p, true); if (p.z > z) lo = m; else hi = m; } SX.skull.at(lo, a, p); const l = Math.hypot(p.x, p.y - 0.024) || 1, nx = p.x / l, ny = (p.y - 0.024) / l; T.add(U.lock, i % 3 ? 0x3a2a20 : 0x5a1410, mDir(p.x + nx * 0.006, p.y + ny * 0.006, p.z + 0.004, nx * 0.55, ny * 0.4 - 0.25, -1, 0.0042 + r() * 0.003, 0.014 + r() * 0.02, r() * 6), 0x140c08); }          // tatters along the tear
+      }
       g.userData.eyes = [];
       [-1, 1].forEach(function (s) {
-        E(S, K.hole, 0.034, 0.03, 0.026, s * 0.047, 0.03, -0.036);
-        E(S, K.skull, 0.012, 0.03, 0.012, s * 0.081, 0.03, -0.03, 0, 0, s * 0.1);
-        E(S, K.skin, 0.03, 0.012, 0.022, s * 0.046, 0.056, -0.04, 0.4, 0, -s * 0.25);                 // the lid fold over the socket
-        const em = E(g, K.ember.clone(), 0.0095, 0.0095, 0.006, s * 0.046, 0.03, -0.054); g.userData.eyes.push(em);
-        E(S, K.skin, 0.028, 0.02, 0.04, s * 0.062, -0.018, -0.03);                                   // sunken cheeks
-        E(S, K.hole, 0.014, 0.022, 0.024, s * 0.066, -0.016, -0.026);
-        // the cheekbone: a bare bar of bone from under the eye back to the ear
-        const cheek = tube(sm([new V(s * 0.052, -0.004, -0.055), new V(s * 0.07, 0.002, -0.01), new V(s * 0.078, 0.008, 0.04)], 10), 0.0075, 0.0058, 6, 1, 0.1); S.add(new THREE.Mesh(cheek, K.skull));
+        // the socket: a pit with dried strings across it, and far down in it the ember, with its glow
+        E(S, K.hole, 0.0225, 0.0215, 0.013, s * 0.0375, 0.0285, -0.0215, 0, s * 0.75, 0);
+        const em = E(g, K.ember.clone(), 0.0095, 0.0095, 0.006, s * 0.0425, 0.0285, -0.0375), hl = new THREE.Mesh(new THREE.CircleGeometry(2.1, 14), K.halo); hl.rotation.y = Math.PI + s * 0.5; hl.position.set(s * 0.3, 0, -0.7); em.add(hl); g.userData.eyes.push(em);
+        for (let i = 0; i < 5; i++) { const a = 0.4 + i * 1.25 + s * 0.3, c1 = new V(s * 0.05 + Math.cos(a) * 0.022, 0.03 + Math.sin(a) * 0.02, -0.042 + Math.abs(Math.cos(a)) * 0.006), c2 = new V(s * 0.041 + Math.cos(a + 2.6) * 0.006, 0.028 + Math.sin(a + 2.6) * 0.006, -0.032); T.add(tube(sm([c1, c1.clone().lerp(c2, 0.5).add(new V(0, -0.0025, -0.002)), c2], 6), 0.0017, 0.0006, 4, i), 0x6a1410, null, 0x2a0806); }
+        // the cheekbone: an arch of bone that stands free of the skull, from under the eye back to the jaw's hinge
+        S.add(new THREE.Mesh(tube(sm([new V(s * 0.05, -0.004, -0.066), new V(s * 0.0745, 0.0005, -0.036), new V(s * 0.087, 0.003, 0.0), new V(s * 0.0865, 0.009, 0.036), new V(s * 0.074, 0.016, 0.062)], 16), 0.0105, 0.0075, 8, 2, 0.12), K.bone));
+        S.add(new THREE.Mesh(tube(sm([new V(s * 0.081, 0.003, -0.012), new V(s * 0.0765, 0.026, -0.014), new V(s * 0.066, 0.05, -0.012)], 10), 0.0062, 0.0056, 7, 4, 0.12), K.bone));            // the bar behind the eye
+        // what still holds the jaw: cords of sinew from the arch and the temple down to the hinge, some torn through
+        [[0.082, 0.004, 0.012, 0.047, -0.056, 0.012, 0.0036], [0.08, 0.006, 0.026, 0.049, -0.052, 0.026, 0.0042], [0.078, 0.002, -0.004, 0.044, -0.058, 0.0, 0.0026], [0.07, 0.012, 0.042, 0.05, -0.044, 0.042, 0.0046], [0.062, 0.028, 0.03, 0.079, -0.004, 0.022, 0.004]].forEach(function (q, i) { const A = new V(s * q[0], q[1], q[2]), C = new V(s * q[3], q[4], q[5]); T.add(tube(sm([A, A.clone().lerp(C, 0.5).add(new V(s * 0.006, 0, 0.003 * (i % 2 ? 1 : -1))), C], 10), q[6], q[6] * 0.7, 6, i, 0.18), 0x7a231b, null, 0x4a120e); });
+        [[0.083, 0.001, -0.018, 0.03], [0.085, 0.002, 0.004, 0.042], [0.05, -0.03, -0.05, 0.026], [0.04, -0.036, -0.09, 0.02]].forEach(function (q, i) { T.add(tube(sm([new V(s * q[0], q[1], q[2]), new V(s * (q[0] + 0.004), q[1] - q[3] * 0.5, q[2] - 0.003), new V(s * (q[0] - 0.002), q[1] - q[3], q[2] + 0.002)], 7), 0.0024, 0.0005, 5, i, 0.2), 0x7a1c16, null, 0x3a0a08); });
+        E(S, K.hole, 0.03, 0.03, 0.03, s * 0.036, -0.026, 0.004);                                               // the dark behind them
       });
-      // the roof of the mouth, the gums and the upper fangs
-      E(S, K.mouth, 0.03, 0.009, 0.105, 0, -0.05, -0.14);
-      E(S, K.gum, 0.035, 0.008, 0.112, 0, -0.045, -0.146);
-      const up = [];
-      for (let i = 0; i < 10; i++) {
-        const z = -0.05 - i * 0.021, xo = 0.032 - i * 0.0017, len = (i === 4 ? 0.058 : 0.02 + (i % 3) * 0.008 + (i > 7 ? -0.006 : 0)), rr = i === 4 ? 0.0078 : 0.0052 + (i % 2) * 0.0008;
-        [-1, 1].forEach(function (s) { up.push([s * xo, -0.047, z, s * 0.1 + (i === 4 ? s * 0.12 : 0), -1, (i === 4 ? -0.1 : 0.02), rr, len]); });
-      }
-      S.add(tufts(up, K.tooth));
-      // the lower jaw hangs open on a hinge under the skull: the jaw bone, the lower fangs, the tongue, the beard of fur and strings of drool
-      const jaw = new THREE.Group(); jaw.position.set(0, -0.042, 0.03); g.add(jaw); g.userData.jaw = jaw;
-      E(J, K.skull, 0.032, 0.017, 0.125, 0, -0.012, -0.155);
-      E(J, K.skin, 0.04, 0.03, 0.045, 0, -0.01, -0.01);
-      E(J, K.skull, 0.013, 0.006, 0.1, 0.021, -0.03, -0.165, 0, -0.1, 0.3); E(J, K.skull, 0.013, 0.006, 0.1, -0.021, -0.03, -0.165, 0, 0.1, -0.3);
-      E(J, K.skull, 0.013, 0.012, 0.014, 0, -0.026, -0.275);                                         // the chin bone showing at the tip
-      E(J, K.gum, 0.026, 0.006, 0.108, 0, -0.0, -0.15);
-      const lo = [];
-      for (let i = 0; i < 9; i++) {
-        const z = -0.075 - i * 0.02, xo = 0.025 - i * 0.0015, len = (i === 5 ? 0.05 : 0.016 + (i % 3) * 0.007), rr = i === 5 ? 0.0072 : 0.0048;
-        [-1, 1].forEach(function (s) { lo.push([s * xo, -0.003, z, -s * 0.08, 1, (i === 5 ? 0.12 : 0), rr, len]); });
-      }
-      J.add(tufts(lo, K.tooth));
-      E(J, K.tongue, 0.014, 0.008, 0.088, 0, 0.002, -0.12);
-      const tg = E(jaw, K.tongue, 0.011, 0.006, 0.05, 0, -0.012, -0.235, 0.35, 0, 0); g.userData.tongue = tg;   // the tip lolls over the lip
-      g.userData.drool = [];
-      for (let i = 0; i < 6; i++) { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.0012, 0.0018, 1, 4), K.drool); const len = 0.03 + r() * 0.05; m.scale.y = len; const z = -0.1 - i * 0.03; m.position.set((i % 2 ? 1 : -1) * 0.02, -0.003 - len / 2, z); jaw.add(m); g.userData.drool.push({ m: m, len: len, z: z, i: i }); }
-      const beard = []; for (let i = 0; i < 16; i++) { const z = -0.04 - i * 0.015, sx = (i % 2 ? 1 : -1); beard.push([sx * 0.02, -0.03, z, sx * 0.3, -1, 0.15 + r() * 0.2, 0.006 + r() * 0.004, 0.04 + r() * 0.04]); }
-      J.add(tufts(beard, K.fur));
-      // the ears: long, ragged, laid back and out; the inside paler, one torn
+      // the roof of the mouth, the gums, and the upper teeth: none like the next, some broken off, two long dagger teeth
+      E(S, K.mouth, 0.027, 0.008, 0.108, 0, -0.041, -0.145); for (let i = 0; i < 9; i++) E(S, K.gum, 0.02 - i * 0.001, 0.0032, 0.0052, 0, -0.0475, -0.07 - i * 0.02);          // (ridged)
+      const TT = function (Bt, x, y, z, dx, dy, dz, rr, len, broke, spin) { const m = new THREE.Mesh(broke ? U.stub : U.fang, K.toothD); m.matrixAutoUpdate = false; m.matrix.copy(mDir(x, y, z, dx, dy, dz, rr, len, spin)); const w = new THREE.Group(); w.add(m); Bt.add(w); };
+      for (let i = 0; i < 12; i++) { const t = i / 11, z = -0.058 - t * 0.21, xo = 0.0345 - 0.0135 * Math.min(1, t * 2.2), dag = i === 5, br = i === 2 || i === 8, len = dag ? 0.064 : (br ? 0.011 : 0.02 + 0.011 * ((i * 5) % 4) / 3 - (i > 9 ? 0.004 : 0)), rr = dag ? 0.0076 : 0.0048 + 0.0011 * (i % 2);
+        [-1, 1].forEach(function (s) { const b2 = br && s > 0, l2 = b2 ? len : (br ? 0.024 : len); TT(S, s * xo, -0.035, z, s * (0.12 + 0.1 * r()), -1, (dag ? 0.12 : (r() - 0.5) * 0.3), rr, l2 + 0.008, b2, s > 0 ? 1.6 : -1.6); }); }
+      [-1, 1].forEach(function (s) { TT(S, s * 0.0085, -0.026, -0.279, s * 0.2, -1, -0.32, 0.0042, 0.024, false, 0); TT(S, s * 0.0165, -0.028, -0.273, s * 0.25, -1, -0.2, 0.0046, s > 0 ? 0.013 : 0.027, s > 0, 0); });
+      // the gums: one ragged roll of flesh along the teeth, drawn back from them
+      const gumline = function (Bt, f, y, z0, z1, rr) { const P = []; for (let i = 0; i <= 44; i++) { const t = i / 44 * 2 - 1, a = 1 - Math.abs(t), z = z0 + (z1 - z0) * a, s = t < 0 ? -1 : 1, end = Math.min(1, (1 - a) * 9); P.push(new V(s * f(a) * end, y + 0.0011 * Math.sin(i * 2.9), z - 0.006 * (1 - end))); } Bt.add(new THREE.Mesh(tube(P, rr, rr, 6, 2, 0.24), K.gum)); };
+      gumline(S, function (a) { return 0.034 - 0.0135 * Math.min(1, a * 2.2); }, -0.0365, -0.046, -0.274, 0.0046); gumline(J, function (a) { return 0.0285 - a * 0.0135; }, -0.0048, -0.066, -0.27, 0.0041);
+      // the lower jaw hangs open on its hinge
+      const jaw = new THREE.Group(); jaw.position.set(0, -0.042, 0.03); g.add(jaw); g.userData.jaw = jaw; J.add(new THREE.Mesh(SX.jaw.geo(26, 20), K.jawD));
+      [-1, 1].forEach(function (s) { J.add(new THREE.Mesh(tube(sm([new V(s * 0.045, 0.002, 0.026), new V(s * 0.056, 0.022, 0.03), new V(s * 0.06, 0.044, 0.024)], 9), 0.0118, 0.0078, 7, 3, 0.1), K.bone)); });          // up to the hinge
+      const JT = new Bits(); for (let i = 0; i < 11; i++) { const t = i / 10, z = -0.075 - t * 0.19, xo = 0.0285 - t * 0.0135, dag = i === 6, br = i === 3 || i === 9, len = dag ? 0.052 : (br ? 0.01 : 0.017 + 0.01 * ((i * 7) % 5) / 4), rr = dag ? 0.007 : 0.0045; [-1, 1].forEach(function (s) { const b2 = br && s < 0; TT(J, s * xo, -0.007, z, s * 0.1, 1, (dag ? -0.1 : (r() - 0.5) * 0.25), rr, (b2 ? len : (br ? 0.02 : len)) + 0.006, b2, s > 0 ? 1.6 : -1.6);  }); }
+      [-1, 1].forEach(function (s) { TT(J, s * 0.0065, -0.008, -0.272, s * 0.12, 1, -0.45, 0.0038, 0.021, false, 0); });
+      // the tongue: long and split, black at the root, over the front teeth and down
+      const tgP = sm([new V(0, -0.012, 0.0), new V(0.001, -0.002, -0.06), new V(-0.002, 0.0, -0.13), new V(0.001, -0.004, -0.19), new V(0, -0.008, -0.225)], 18); JT.add(tube(tgP, 0.0125, 0.0105, 8, 1, 0.07), 0x2e0a0c, null, 0x6e2222);
+      const tg = new THREE.Group(); tg.position.set(0, -0.0085, -0.222); jaw.add(tg); g.userData.tongue = tg; { const tb = new Bits(); [-1, 1].forEach(function (s) { tb.add(tube(sm([new V(s * 0.002, 0, 0.004), new V(s * 0.0035, 0.004, -0.028), new V(s * 0.006, -0.008, -0.058), new V(s * 0.0105, -0.036, -0.071), new V(s * 0.0145, -0.062, -0.068)], 14), 0.0082, 0.0012, 7, s, 0.08), 0x6e2222, null, 0x3c0f10); }); tg.add(tb.mesh(K.bits)); }
+      // blood and spit: strings that hang from the teeth and swing
+      g.userData.drool = []; for (let i = 0; i < 9; i++) { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.0007, 0.0017, 1, 5), K.drool), len = 0.03 + r() * 0.075; m.scale.y = len; const z = -0.085 - i * 0.021; m.position.set((i % 2 ? 1 : -1) * (0.029 - i * 0.0014), -0.013 - len / 2, z); jaw.add(m); g.userData.drool.push({ m: m, len: len, z: z, i: i }); }
+      for (let i = 0; i < 4; i++) { const s = i % 2 ? 1 : -1, z = -0.06 - i * 0.026; JT.add(tube(sm([new V(s * 0.034, -0.012, z), new V(s * 0.0375, -0.03, z - 0.002), new V(s * 0.035, -0.052 - i * 0.004, z + 0.002)], 7), 0.0026, 0.0005, 5, i, 0.2), 0x6a1712, null, 0x2e0907); }          // strips of what it ate
+      // the beard: long wet locks off the jaw
+      for (let i = 0; i < 26; i++) { const z = 0.01 - i * 0.0105, s = i % 2 ? 1 : -1; JT.add(U.lock, 0x1a1410, mDir(s * (0.03 - i * 0.0006), -0.026, z, s * 0.22, -1, 0.12 + r() * 0.25, 0.0052 + r() * 0.0035, 0.045 + r() * 0.05, r() * 6), 0x57493a); }
+      jaw.add(JT.mesh(K.bits));
+      // the ears: long and ragged, cupped, laid back; veins inside, notches and a hole torn in the rim
       [-1, 1].forEach(function (s) {
-        const ear = new THREE.Group(); ear.position.set(s * 0.082, 0.07, 0.07); ear.rotation.set(0.0, s * 0.5, -s * 1.0); g.add(ear);
-        E(ear, K.skin, 0.013, 0.07, 0.046, 0, 0.055, 0); E(ear, K.ear, 0.0085, 0.06, 0.038, -s * 0.0035, 0.055, -0.006);
-        E(ear, K.hole, 0.006, 0.016, 0.014, s * 0.002, 0.108, 0.016);                                  // a torn notch near the tip
+        const ear = new THREE.Group(); ear.position.set(s * 0.08, 0.066, 0.075); ear.rotation.set(0.0, s * 0.5, -s * 1.0); g.add(ear); const N = 10, M = 8, P = [], C = [], I = [], c1 = new THREE.Color(0x57493d), c2 = new THREE.Color(0x9a6f62), c3 = new THREE.Color(0x2a1a14), cc = new THREE.Color();
+        for (let k = 0; k < 2; k++) for (let i = 0; i <= N; i++) for (let j = 0; j <= M; j++) { const t = i / N, q = j / M * 2 - 1, notch = Math.max(0, Math.sin(t * 17 + s * 2 + (q > 0 ? 2 : 0))) * 0.16 * t * (Math.abs(q) > 0.9 ? 1 : 0), w = 0.034 * Math.sin(Math.min(1, t * 0.86 + 0.16) * Math.PI) * (1 - notch) + 0.004, cup = 0.02 * (1 - q * q) * (1 - t * 0.6); P.push(s * (cup - 0.008) + (k ? -s * 0.0022 : 0), t * 0.142 * (1 - 0.1 * q * q), q * w + 0.012 * t * t); cc.copy(k ? c2 : c1).lerp(c3, Math.max(Math.abs(q) > 0.86 ? 0.8 : 0, k ? 0.55 * Math.max(0, 1 - Math.abs(Math.sin(q * 5 + t * 2)) / 0.16) : 0.35 * r())); C.push(cc.r, cc.g, cc.b); if (i && j) { const a = (k * (N + 1) + i) * (M + 1) + j; if (!(i === 7 && j === (s > 0 ? 3 : 6))) I.push(a, a - 1, a - M - 1, a - 1, a - M - 2, a - M - 1); } }
+        const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); G.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); G.setIndex(I); G.computeVertexNormals(); ear.add(new THREE.Mesh(G, K.bits)); const fb = new Bits(); for (let i = 0; i < 9; i++) fb.add(U.lock, 0x1c1611, mDir(s * 0.004, 0.012 + i * 0.012, (i % 2 ? 1 : -1) * (0.016 + 0.01 * r()), s * 0.3, 0.7, (i % 2 ? 1 : -1) * 0.5, 0.0035, 0.024 + r() * 0.02, r() * 6), 0x54483b); ear.add(fb.mesh(K.furV));
         (s > 0 ? g.userData.earR = ear : g.userData.earL = ear);
       });
-      // the antlers: each grows from a rough burr on the skull
+      // the antlers: a burr like a crown of knuckles, the grooved beam full of pearls, and rags of velvet that never came off
+      const main = function (s, t) { const M = [[0.045, 0.085, 0.05], [0.08, 0.17, 0.075], [0.135, 0.265, 0.06], [0.2, 0.345, 0.0], [0.235, 0.425, -0.085]].map(function (q) { return new V(q[0] * s, q[1], q[2]); }); return new THREE.CatmullRomCurve3(M).getPoint(t); };
       [-1, 1].forEach(function (s) {
-        E(S, K.skull, 0.024, 0.02, 0.024, s * 0.046, 0.086, 0.052, 0.3, 0, -s * 0.3);
-        for (let i = 0; i < 7; i++) { const a = i / 7 * 6.2832; E(S, K.skull, 0.006, 0.006, 0.006, s * 0.046 + Math.cos(a) * 0.022, 0.082 + Math.sin(a * 2) * 0.004, 0.052 + Math.sin(a) * 0.022); }
+        E(S, K.skullD, 0.022, 0.024, 0.022, s * 0.045, 0.08, 0.05, 0.3, 0, -s * 0.3); for (let i = 0; i < 13; i++) { const a = i / 13 * 6.2832, q = 0.0052 + 0.0026 * r(); E(S, K.antler, q, q * 1.2, q, s * 0.047 + Math.cos(a) * 0.0215, 0.091 + Math.cos(a) * s * -0.004 + r() * 0.004, 0.0525 + Math.sin(a) * 0.0215); }
         S.add(new THREE.Mesh(antlerGeo(s), K.antler));
+        for (let i = 0; i < 34; i++) { const t = 0.02 + 0.6 * Math.pow(r(), 1.3), q = main(s, t), a = r() * 6.2832, rr = 0.0155 - 0.0095 * t; T.add(U.pip, r() < 0.5 ? 0x5e4a31 : 0x8a7450, mAt(q.x + Math.cos(a) * rr, q.y + r() * 0.004, q.z + Math.sin(a) * rr, a, a * 2, 0, 0.0018 + 0.0022 * r())); }
+        for (let i = 0; i < 9; i++) { const t = 0.24 + i * 0.085 + r() * 0.04, q = main(s, Math.min(0.98, t)), len = 0.03 + r() * 0.07; T.add(U.lock, 0x4a1f18, mDir(q.x + (r() - 0.5) * 0.008, q.y - 0.004, q.z + (r() - 0.5) * 0.008, (r() - 0.5) * 0.35, -1, (r() - 0.5) * 0.35, 0.0034 + r() * 0.003, len, r() * 6), 0x1d1410); }
       });
-      // fur: matted tufts over the back and sides of the skull and down the neck
-      const fur = [];
-      for (let i = 0; i < 110; i++) {
-        const th = r() * 6.2832, ph = Math.acos(r() * 2 - 1), dx = Math.sin(ph) * Math.cos(th), dy = Math.cos(ph), dz = Math.sin(ph) * Math.sin(th);
-        if (dz < -0.15 || dy < -0.7) continue;
-        fur.push([cx + dx * rx * 0.97, cy + dy * ry * 0.97, cz + dz * rz * 0.97, dx * 0.5, dy * 0.4 - 0.55, dz * 0.5 + 0.6, 0.0045 + r() * 0.005, 0.045 + r() * 0.08]);
-      }
-      for (let i = 0; i < 34; i++) { const a = r() * 6.2832; fur.push([Math.cos(a) * 0.065, -0.05 - r() * 0.03, 0.06 + Math.sin(a) * 0.05 + 0.03, Math.cos(a) * 0.3, -1, 0.5, 0.006 + r() * 0.004, 0.07 + r() * 0.1]); }   // the mane under the skull
-      S.add(tufts(fur, K.fur));
-      S.flush(g); J.flush(jaw);
+      // what hangs from them, and swings: bones, feathers, a bird's skull, teeth
+      g.userData.hang = []; [[1, 0.5, 0.055, 2], [1, 0.76, 0.05, 1], [-1, 0.42, 0.06, 0], [-1, 0.68, 0.045, 1], [-1, 0.86, 0.05, 3]].forEach(function (q, i) { const h = new THREE.Group(), at = main(q[0], q[1]); h.position.copy(at); h.position.y -= 0.006; const hb = new Bits(); hb.add(new THREE.TorusGeometry(0.0085, 0.0014, 5, 10), 0x2a1d12, mAt(0, 0.005, 0, 1.57, 0, 0)); charm(hb, 0, 0, 0, q[2], q[3], r); if (i % 2 === 0) charm(hb, 0.007, 0, 0.003, q[2] * 0.6, 3 - q[3] === 2 ? 1 : 0, r); h.add(hb.mesh(K.bits)); g.add(h); g.userData.hang.push(h); });
+      // the mane: matted locks over the back of the skull and down the neck, longer the lower they grow
+      for (let i = 0; i < 210; i++) { const a = r() * 6.2832, t = 0.03 + 0.3 * r(); if (Math.sin(a) < -0.75) continue; SX.skull.at(t, a, p); if (p.z < 0.034 + 0.02 * r()) continue; const l = Math.hypot(p.x, p.y - 0.024, (p.z - 0.055) * 0.8) || 1; n1.set(p.x / l, (p.y - 0.024) / l, (p.z - 0.055) / l); F.add(U.lock, 0x17120e, mDir(p.x, p.y, p.z, n1.x * 0.5, n1.y * 0.3 - 0.65, n1.z * 0.4 + 0.7, 0.0045 + r() * 0.0045, 0.055 + r() * 0.085, r() * 6), r() < 0.24 ? 0x6e6150 : 0x3d332a); }
+      for (let i = 0; i < 64; i++) { const a = r() * 6.2832; F.add(U.lock, 0x15110d, mDir(Math.cos(a) * 0.058, -0.035 - r() * 0.035, 0.075 + Math.sin(a) * 0.048, Math.cos(a) * 0.34, -1, 0.3 + r() * 0.4, 0.0065 + r() * 0.005, 0.09 + r() * 0.12, r() * 6), r() < 0.22 ? 0x6e6150 : 0x3a3027); }
+      g.add(T.mesh(K.bits)); g.add(F.mesh(K.furV)); S.flush(g); J.flush(jaw);
     }
     // the head moves: a slow sway, now and then a twitch, the jaw working and sometimes gaping wide, the embers flickering, the drool swinging, the ears flicking
     function animate(g, t, seed) {
@@ -9282,91 +9403,115 @@ window.PX_EARLY = (function () {
       u.eyes.forEach(function (e, i) { const f = 0.6 + 0.4 * Math.sin(t * (3 + i * 1.7) + seed * (i + 1)); e.material.color.setRGB(1, 0.55 + 0.3 * f, 0.15 + 0.15 * f); e.scale.setScalar(0.0095 * (0.85 + 0.25 * f)); });
       u.drool.forEach(function (d) { d.m.rotation.z = Math.sin(t * 2 + d.i + seed) * 0.12; });
       if (u.earL) { u.earL.rotation.x = 0.12 * Math.sin(t * 1.3 + seed) + (ph > 0.5 && ph < 0.53 ? 0.35 : 0); u.earR.rotation.x = 0.1 * Math.sin(t * 1.1 + seed * 2) + (ph > 0.8 && ph < 0.83 ? 0.35 : 0); }
-      if (u.tongue) u.tongue.rotation.x = 0.35 + 0.15 * Math.sin(t * 2.2 + seed);
+      if (u.tongue) { u.tongue.rotation.x = 0.1 * Math.sin(t * 2.2 + seed); u.tongue.rotation.z = 0.12 * Math.sin(t * 1.4 + seed); }
+      if (u.hang) u.hang.forEach(function (q, i) { q.rotation.z = -g.rotation.z + 0.13 * Math.sin(t * (1.5 + i * 0.23) + i * 2 + seed); q.rotation.x = -g.rotation.x + 0.11 * Math.sin(t * (1.2 + i * 0.19) + i + seed); });          // (v322: what hangs from the antlers swings)
     }
-    // ---- the body: the frame of the fox torso (the group sits so that the shoulder joints are at its top; no legs) ----
+    // ---- the body (v322): the frame of the fox torso (the group sits so that the shoulder joints are at its top; no legs) ----
     function fillBody(g) {
-      const K = kit(), r = rnd(808), B = new Batch();
+      const K = kit(), r = rnd(808), SX = shapes(), U = units(), B = new Batch(), T = new Bits(), F = new Bits(), p = new V();
       g.position.set(0, -0.07, 0.03);
-      const YC = -0.115, RX = 0.098, RY = 0.125, RZ = 0.06;
-      E(B, K.torso, RX, RY, RZ, 0, YC, 0);                                                           // the chest, sunken
-      E(B, K.skin, 0.15, 0.028, 0.048, 0, -0.03, 0);                                                // the shoulder line
-      E(B, K.torso, 0.068, 0.062, 0.046, 0, -0.245, 0);                                            // the hollow belly
-      E(B, K.skin, 0.04, 0.045, 0.036, 0, -0.29, 0);                                               // the thin waist
-      // the ribs: eight pairs of bone arcs round the chest, sloping down towards the front
-      const ribs = [];
-      for (let k = 0; k < 8; k++) {
-        const y = -0.035 - k * 0.024, sh = Math.sqrt(Math.max(0.05, 1 - Math.pow((y - YC) / RY, 2))), pts = [];
-        for (let a = -2.0; a <= 2.0; a += 0.25) pts.push(new V(Math.sin(a) * (RX * sh + 0.004), y - 0.012 * Math.cos(a) - 0.004 * k * Math.abs(Math.sin(a)), -Math.cos(a) * (RZ * sh + 0.004) + 0.0));
-        ribs.push(tube(pts, 0.0062, 0.0058, 6, k, 0.05, 1));
-      }
-      B.add(new THREE.Mesh(merge(ribs), K.bone));
-      E(B, K.bone, 0.008, 0.07, 0.008, 0, -0.1, -0.064);                                            // the breastbone
+      const surf = function (y, a, out) { let lo = 0, hi = 1; for (let q = 0; q < 14; q++) { const m = (lo + hi) / 2; SX.body.at(m, a, p, true); if (p.y > y) lo = m; else hi = m; } return SX.body.at(lo, a, out); };
+      B.add(new THREE.Mesh(SX.body.geo(74, 38), K.bodyD));
+      // the bones that have come through: the collar bones, four ribs whose skin has gone, the shoulder blades, the hips
       [-1, 1].forEach(function (s) {
-        B.add(new THREE.Mesh(tube(sm([new V(0, -0.03, -0.052), new V(s * 0.05, -0.022, -0.046), new V(s * 0.1, -0.026, -0.03), new V(s * 0.146, -0.034, -0.01)], 14), 0.0072, 0.0058, 6, 3, 0.05), K.bone));     // the collar bones
-        E(B, K.bone, 0.036, 0.046, 0.007, s * 0.06, -0.1, 0.056, 0.1, 0, -s * 0.25);                   // the shoulder blades, standing out of the back
-        E(B, K.bone, 0.024, 0.016, 0.034, s * 0.088, -0.285, -0.015, 0.2, 0, s * 0.4);                 // the hip bones
-        cn(B, K.bone, 0.012, 0.045, s * 0.095, -0.275, -0.03, -0.9, 0, -s * 0.7);                      // jutting forward
-        E(B, K.knob, 0.026, 0.024, 0.026, s * 0.15, -0.03, 0.0);                                       // the shoulder knobs
+        B.add(new THREE.Mesh(tube(sm([new V(s * 0.006, -0.03, -0.054), new V(s * 0.05, -0.02, -0.052), new V(s * 0.1, -0.021, -0.034), new V(s * 0.15, -0.03, -0.008)], 16), 0.0088, 0.0066, 7, 3, 0.12), K.bone)); E(B, K.bone, 0.0095, 0.0085, 0.009, s * 0.007, -0.031, -0.056);
+        const bl = new THREE.Mesh(new THREE.BufferGeometry(), K.bone), bp = [[0.028, -0.036, 0], [0.098, -0.03, 0.004], [0.112, -0.05, 0.0], [0.052, -0.142, 0.002], [0.044, -0.148, 0], [0.03, -0.09, 0]], P = [], I = [], Uv = []; bp.forEach(function (q) { P.push(s * q[0], q[1], 0.071 + q[2]); Uv.push(q[0] * 6, 0.5 + q[1] * 2); }); bp.forEach(function (q) { P.push(s * q[0], q[1], 0.063 + q[2]); Uv.push(q[0] * 6, 0.4); }); P.push(s * 0.062, -0.076, 0.08, s * 0.062, -0.076, 0.062); Uv.push(0.4, 0.8, 0.4, 0.5);
+        for (let i = 0; i < 6; i++) { const j = (i + 1) % 6; if (s > 0) I.push(12, i, j, 13, j + 6, i + 6, i, i + 6, j, j, i + 6, j + 6); else I.push(12, j, i, 13, i + 6, j + 6, i, j, i + 6, j, j + 6, i + 6); } bl.geometry.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); bl.geometry.setAttribute('uv', new THREE.Float32BufferAttribute(Uv, 2)); bl.geometry.setIndex(I); bl.geometry.computeVertexNormals(); B.add(bl);
+        B.add(new THREE.Mesh(tube(sm([new V(s * 0.034, -0.06, 0.079), new V(s * 0.07, -0.046, 0.084), new V(s * 0.115, -0.034, 0.074)], 8), 0.0068, 0.0055, 6, 5, 0.12), K.bone));              // the ridge of the blade
+        E(B, K.joint, 0.027, 0.025, 0.027, s * 0.152, -0.03, 0.0); for (let i = 0; i < 5; i++) E(B, K.bone, 0.0085, 0.0075, 0.0085, s * (0.158 + 0.012 * Math.cos(i * 1.3)), -0.018 - 0.004 * i, 0.017 * Math.sin(i * 1.3));          // the shoulder, worn to the knob
+        const hp = tube(sm([new V(s * 0.03, -0.302, -0.036), new V(s * 0.066, -0.276, -0.036), new V(s * 0.083, -0.27, -0.008), new V(s * 0.07, -0.28, 0.03)], 12), 0.0082, 0.0088, 7, 2, 0.15); B.add(new THREE.Mesh(hp, K.bone)); { const m = new THREE.Mesh(U.horn, K.bone); m.matrixAutoUpdate = false; m.matrix.copy(mDir(s * 0.078, -0.275, -0.024, s * 0.7, 0.32, -0.75, 0.0085, 0.04)); const w = new THREE.Group(); w.add(m); B.add(w); }
       });
-      for (let i = 0; i < 10; i++) { const y = -0.04 - i * 0.022, sh = Math.sqrt(Math.max(0.05, 1 - Math.pow((y - YC) / RY, 2))); E(B, K.bone, 0.0105, 0.009, 0.0105, 0, y, RZ * sh + 0.002); }   // the spine, knob by knob
-      // the hide cloth: ragged strips hanging from a cord belt, with bone charms and a dangling bundle
-      const belt = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 20, 1, true), K.hide); belt.scale.set(0.086, 0.026, 0.064); belt.position.set(0, -0.292, 0.002); B.add(belt);
-      for (let i = 0; i < 13; i++) {
-        const a = i / 13 * 6.2832, len = 0.1 + r() * 0.08, w = 0.034 + r() * 0.012;
-        const m = new THREE.Mesh(new THREE.BoxGeometry(w, len, 0.004), K.hide);
-        m.position.set(Math.cos(a) * 0.092, -0.3 - len / 2, Math.sin(a) * 0.07); m.rotation.set(0, Math.atan2(-Math.cos(a), -Math.sin(a)), 0.05 * Math.sin(i * 3)); B.add(m);
-        cn(B, K.hide, w * 0.55, 0.02 + r() * 0.015, m.position.x, -0.3 - len, m.position.z, Math.PI, m.rotation.y, 0); 
-      }
-      [[0.07, -0.305, -0.072, 0.18, 1], [-0.045, -0.305, -0.078, 0.12, -1], [0.0, -0.305, -0.08, 0.22, 0]].forEach(function (c, i) {                     // bone charms on cords
-        const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.0013, 0.0013, 1, 4), K.cord); cord.scale.y = c[3]; cord.position.set(c[0], c[1] - c[3] / 2, c[2]); B.add(cord);
-        const b = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.008, 0.05, 6), K.tooth); b.position.set(c[0], c[1] - c[3] - 0.02, c[2]); b.rotation.z = 0.3 * c[4]; B.add(b);
-        E(B, K.tooth, 0.011, 0.01, 0.011, c[0], c[1] - c[3] - 0.05, c[2]);
-      });
-      // fur: a thick dark mane over the shoulders and the upper back, a ridge of it down the spine, and a few tufts at the hips and the chest
-      const fur = [];
-      for (let i = 0; i < 90; i++) {
-        const sd = r() < 0.5 ? -1 : 1, x = sd * (0.04 + r() * 0.12), y = -0.02 - r() * 0.09, z = 0.0 + (r() - 0.35) * 0.1;
-        fur.push([x, y, z, sd * 0.35, 0.2 - r() * 0.6, 0.35 + r() * 0.3, 0.008 + r() * 0.01, 0.05 + r() * 0.07]);
-      }
-      for (let i = 0; i < 40; i++) { const y = -0.05 - i * 0.0062; fur.push([(r() - 0.5) * 0.03, y, 0.062 + (r() * 0.01), (r() - 0.5) * 0.4, -0.25, 1, 0.006 + r() * 0.005, 0.04 + r() * 0.04]); }
-      for (let i = 0; i < 14; i++) { const sd = i % 2 ? 1 : -1; fur.push([sd * (0.05 + r() * 0.04), -0.07 - r() * 0.05, -0.058 - r() * 0.01, sd * 0.4, -0.6, -0.5, 0.004 + r() * 0.004, 0.025 + r() * 0.03]); }       // wisps on the chest
-      for (let i = 0; i < 14; i++) { const sd = i % 2 ? 1 : -1; fur.push([sd * (0.08 + r() * 0.02), -0.29 - r() * 0.02, 0.02 + r() * 0.04, sd * 0.8, -0.5, 0.3, 0.006 + r() * 0.004, 0.04 + r() * 0.04]); }
-      B.add(tufts(fur, K.fur));
-      const lt = []; for (let i = 0; i < 30; i++) { const sd = r() < 0.5 ? -1 : 1; lt.push([sd * (0.05 + r() * 0.1), -0.03 - r() * 0.07, 0.01 + (r() - 0.3) * 0.08, sd * 0.4, 0.1, 0.5, 0.004 + r() * 0.005, 0.03 + r() * 0.04]); }
-      B.add(tufts(lt, K.furLight));
-      B.flush(g);
+      for (let i = 0; i < 16; i++) { const s = i % 2 ? 1 : -1, n = i >> 1; let P = []; const out = function () { if (P.length > 2) B.add(new THREE.Mesh(tube(P, 0.0052, 0.0046, 5, i, 0.14), K.bone)); P = []; }; for (let k = 0; k <= 18; k++) { const a = -1.5708 + s * (0.13 + k / 18 * 2.75), f = 0.5 - 0.5 * Math.sin(a), y = -0.028 - 0.03 * f - (n + (n > 5 ? 0.05 : 0)) * 0.0245; if (y < -0.216 || k < [0, 0, 0, 0, 2, 4, 6, 8][n]) { out(); continue; } surf(y, a, p); if (SX.gash(p) < 0.036) { out(); continue; } const l = Math.hypot(p.x, p.z) || 1; P.push(new V(p.x + p.x / l * 0.0012, p.y, p.z + p.z / l * 0.0012)); } out(); }
+      E(B, K.bone, 0.0085, 0.066, 0.0065, 0, -0.105, -0.0665, 0.05, 0, 0);
+      // the wound in its left side: broken ribs sticking out of it, what is left inside, and deep in there a heart of ice that still beats
+      const W = new V(0.066, -0.128, -0.036); [[0.03, 0.055, -0.045, 1, 0.1, -0.7], [0.005, 0.06, -0.05, 0.9, -0.1, -0.8], [-0.022, 0.056, -0.047, 0.85, -0.35, -0.75]].forEach(function (q, i) { const m = new THREE.Mesh(U.horn, K.bone); m.matrixAutoUpdate = false; m.matrix.copy(mDir(0.088 - i * 0.004, W.y + q[0], -0.014, -0.35 + 0.2 * i, 0.12 - 0.22 * i, -1, 0.0056, 0.034 + 0.008 * (i % 2))); const w = new THREE.Group(); w.add(m); B.add(w); });
+      [[0.05, -0.105, -0.02, 0.075, -0.15, -0.018], [0.072, -0.1, -0.012, 0.05, -0.155, -0.022], [0.04, -0.12, -0.03, 0.082, -0.135, -0.016]].forEach(function (q, i) { const A = new V(q[0], q[1], q[2]), C = new V(q[3], q[4], q[5]); T.add(tube(sm([A, A.clone().lerp(C, 0.5).add(new V(0.004, -0.006, 0.004)), C], 8), 0.0028, 0.0016, 5, i, 0.2), 0x7a1c16, null, 0x3a0a08); });
+      [[0.052, -0.158, -0.056, 0.05], [0.062, -0.162, -0.054, 0.08], [0.076, -0.156, -0.04, 0.036]].forEach(function (q, i) { T.add(tube(sm([new V(q[0], q[1], q[2]), new V(q[0] + 0.004, q[1] - q[3] * 0.5, q[2] - 0.007), new V(q[0] - 0.002, q[1] - q[3], q[2] - 0.004)], 9), 0.0046 - i * 0.0008, 0.0009, 6, i, 0.25), 0x8a2a22, null, 0x3a0a08); });
+      const heart = new THREE.Group(); heart.position.set(0.05, -0.126, -0.022); E(heart, K.heart, 0.0125, 0.0155, 0.0115, 0, 0, 0, 0, 0, 0.4); E(heart, K.heart, 0.0085, 0.009, 0.008, 0.007, 0.011, 0.001); E(heart, K.heart, 0.0075, 0.008, 0.007, -0.007, 0.0115, 0.001); for (let i = 0; i < 7; i++) { const m = new THREE.Mesh(UN.fang, K.heart); m.matrixAutoUpdate = false; m.matrix.copy(mDir(0, 0, 0, Math.cos(i * 2.4), Math.sin(i * 1.7), -0.4 - 0.5 * (i % 2), 0.0028, 0.02 + 0.005 * (i % 3))); heart.add(m); } const hh = new Batch(); heart.updateMatrixWorld(true); { const keep = heart.position.clone(); heart.position.set(0, 0, 0); heart.updateMatrixWorld(true); hh.add(heart); while (heart.children.length) heart.remove(heart.children[0]); hh.flush(heart); heart.position.copy(keep); } g.add(heart); g.userData.heart = heart;
+      // the spine: every bone of it, with its spur
+      for (let i = 0; i < 12; i++) { const y = -0.028 - i * 0.0232; surf(y, 1.5708, p); E(B, K.bone, 0.0115, 0.0082, 0.009, 0, y, p.z + 0.001); const m = new THREE.Mesh(U.horn, K.bone); m.matrixAutoUpdate = false; m.matrix.copy(mDir(0, y, p.z + 0.004, 0, -0.55, 1, 0.0062, (i < 6 ? 0.034 : 0.022) + 0.005 * (i % 2))); const w = new THREE.Group(); w.add(m); B.add(w); [-1, 1].forEach(function (s) { E(B, K.bone, 0.009, 0.0036, 0.0046, s * 0.0125, y + 0.001, p.z - 0.0035, 0, 0, s * 0.3); }); }
+      // round its neck: a cord of teeth, and one small skull that is not an animal's
+      const nk = [], NK = 15; for (let i = 0; i <= NK; i++) { const a = -2.5 + i / NK * 5, q = new V(Math.sin(a) * 0.074, -0.03 - 0.052 * Math.pow(Math.max(0, Math.cos(a * 0.62)), 2), -Math.cos(a) * 0.066 - 0.004); nk.push(q); if (i > 1 && i < NK - 1 && i !== 7 && i !== 8) T.add(U.fang, 0x5f4122, mDir(q.x, q.y - 0.002, q.z - 0.003, Math.sin(a) * 0.4, -1, -0.12, 0.0042, 0.019 + 0.008 * ((i * 3) % 4) / 3, r() * 6), 0xe6dcbc); } T.add(tube(new THREE.CatmullRomCurve3(nk).getPoints(24), 0.0021, 0.0021, 5, 1, 0.2), 0x2c1e13);
+      { const y = -0.101, z = -0.0775; T.add(U.ball, 0xbdae88, mAt(0, y, z, 0.15, 0, 0, 0.0155, 0.0165, 0.0165)); T.add(U.ball, 0xa99a76, mAt(0, y - 0.0135, z - 0.0045, 0, 0, 0, 0.0098, 0.0075, 0.0095)); [-1, 1].forEach(function (s) { T.add(U.ball, 0x050302, mAt(s * 0.0062, y - 0.0005, z - 0.0125, 0, 0, 0, 0.0046, 0.005, 0.0045)); }); T.add(U.ball, 0x050302, mAt(0, y - 0.0085, z - 0.0145, 0, 0, 0, 0.0019, 0.0028, 0.0025)); for (let i = 0; i < 5; i++) T.add(U.pip, 0xd8cca6, mAt((i - 2) * 0.0032, y - 0.0165, z - 0.013 + Math.abs(i - 2) * 0.0008, 0, 0, 0, 0.0016, 0.0024, 0.0014)); }
+      // the hide it wears: two layers of torn strips on a twisted rope, stiff, each with its own hang; bones, feathers and teeth between them
+      const rope = []; for (let i = 0; i <= 24; i++) { const a = i / 24 * 6.2832; rope.push(new V(Math.cos(a) * 0.078, -0.296 + 0.003 * Math.sin(a * 3), Math.sin(a) * 0.055 + 0.003)); } [0, 1].forEach(function (k) { T.add(tube(rope.map(function (q, i) { const w = i * 1.57 + k * 3.1416, a = i / 24 * 6.2832; return new V(q.x + Math.cos(a) * 0.003 * Math.cos(w), q.y + 0.0036 * Math.sin(w), q.z + Math.sin(a) * 0.003 * Math.cos(w)); }), 0.0046, 0.0046, 6, k, 0.08), k ? 0x4a3826 : 0x35271a); });
+      const strip = function (a, rx, rz, y0, len, w, seed) {
+        const n = 7, m = 4, P = [], Uv = [], I = [], ca = Math.cos(a), sa = Math.sin(a); for (let i = 0; i <= n; i++) { const t = i / n; for (let j = 0; j <= m; j++) { const q = j / m - 0.5, cut = i === n ? 0.05 + 0.09 * Math.abs(Math.sin(j * 2.7 + seed * 1.7)) : 0, out = 0.012 * Math.sin(t * 2.4) + 0.006 * Math.sin(t * 5 + seed) + 0.004 * Math.cos(q * 7 + seed), x = q * w * (1 - 0.35 * t * Math.abs(Math.sin(seed))); P.push(ca * (rx + out) - sa * x, y0 - t * len + cut * len, sa * (rz + out) + ca * x + 0.003); Uv.push(j / m, 1 - t * 0.999); } }
+        for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const o = i * (m + 1) + j; I.push(o, o + 1, o + m + 1, o + 1, o + m + 2, o + m + 1); } const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); G.setAttribute('uv', new THREE.Float32BufferAttribute(Uv, 2)); G.setIndex(I); G.computeVertexNormals(); return new THREE.Mesh(G, K.hide);
+      };
+      for (let i = 0; i < 9; i++) B.add(strip(i / 9 * 6.2832 + 0.2, 0.072, 0.052, -0.292, 0.17 + 0.05 * r(), 0.062, i)); for (let i = 0; i < 12; i++) { const a = i / 12 * 6.2832 + 0.1 * r(); B.add(strip(a, 0.08, 0.06, -0.297, 0.075 + 0.075 * r(), 0.036 + 0.012 * r(), i + 20)); }
+      [[-1.25, 0.05, 0], [-1.9, 0.085, 1], [-0.75, 0.07, 3], [-2.5, 0.055, 2], [0.4, 0.06, 0], [1.5, 0.08, 1], [2.4, 0.05, 3]].forEach(function (q) { charm(T, Math.cos(q[0]) * 0.094, -0.3, Math.sin(q[0]) * 0.074 + 0.003, q[1], q[2], r); });
+      // its fur: a mantle of long locks over the shoulders, a crest down the spine, and what is left of it on the chest and the hips
+      for (let i = 0; i < 200; i++) { const sd = i % 2 ? 1 : -1, x = sd * (0.012 + r() * 0.148), z = -0.045 + r() * 0.105, y = -0.004 - r() * 0.075 * Math.min(1, 0.4 + Math.max(0, z) * 12); F.add(U.lock, 0x15110d, mDir(x, y - Math.abs(x) * 0.1, z + (z > 0.02 ? 0.012 : 0), sd * (0.35 + r() * 0.5), -0.5 - r() * 0.5, z > 0.015 ? 0.75 : -0.35, 0.0056 + r() * 0.0056, 0.055 + r() * 0.085, r() * 6), r() < 0.24 ? 0x6e6150 : 0x3c3229); }
+      for (let i = 0; i < 70; i++) { const y = -0.03 - r() * 0.25; surf(y, 1.5708 + (r() - 0.5) * 0.5, p); F.add(U.lock, 0x120e0b, mDir(p.x, p.y, p.z, (r() - 0.5) * 0.9, -0.55, 1, 0.005 + r() * 0.005, 0.045 + r() * 0.05, r() * 6), 0x463b30); }
+      for (let i = 0; i < 26; i++) { const sd = i % 2 ? 1 : -1, y = -0.045 - r() * 0.06; surf(y, -1.5708 + sd * (0.2 + r() * 0.9), p); F.add(U.lock, 0x1a140f, mDir(p.x, p.y, p.z, p.x * 4, -1, -0.5, 0.0034 + r() * 0.003, 0.03 + r() * 0.035, r() * 6), 0x5a4c3d); }
+      for (let i = 0; i < 30; i++) { const a = r() * 6.2832; surf(-0.262 - r() * 0.03, a, p); F.add(U.lock, 0x120e0b, mDir(p.x, p.y, p.z, Math.cos(a) * 0.7, -0.8, Math.sin(a) * 0.7, 0.005 + r() * 0.004, 0.04 + r() * 0.045, r() * 6), 0x40362b); }
+      g.add(T.mesh(K.bits)); g.add(F.mesh(K.furV)); B.flush(g);
     }
-    // ---- the arms: long and stringy, knobbly at the joints, a bone spur at each elbow, matted fur and bone bracers ----
+    // (v322) the body is alive too: the heart beats twice and rests
+    function beat(g, t, seed) { const h = g && g.userData.heart; if (!h) return; const q = ((t * 0.62 + seed * 0.17) % 1), b = Math.max(0, 1 - Math.abs(q - 0.08) / 0.07) + 0.7 * Math.max(0, 1 - Math.abs(q - 0.27) / 0.08); h.scale.setScalar(1 + 0.16 * b); }
+    // ---- the arms: long and stringy, knobbly at the joints; cords of sinew over the bone, a horn at each elbow, matted locks, and bones tied round the wrists ----
+    let AG = null;
+    function armGeos() {
+      if (AG) return AG; const U = units(), r = rnd(3131), a = new Bits(); AG = {};
+      // the sinew of a limb, one unit long: nine cords that run from joint to joint, some split, and a long scar
+      for (let i = 0; i < 9; i++) { const f = i / 9 * 6.2832 + r() * 0.3, P = [], w = 0.7 + 0.45 * r(); for (let k = 0; k <= 8; k++) { const t = 0.02 + k / 8 * 0.96, q = 0.9 + 0.16 * Math.sin(t * 3.1416) + 0.05 * Math.sin(t * 9 + i); P.push(new V(Math.cos(f + t * 0.5 * (i % 2 ? 1 : -1)) * q, t, Math.sin(f + t * 0.5 * (i % 2 ? 1 : -1)) * q)); } a.add(tube(P, 0.24 * w, 0.17 * w, 5, i, 0.12), i % 4 === 0 ? 0x6e2a20 : 0x857763, null, i % 4 === 0 ? 0x4a1612 : 0x574b3d); }
+      AG.sinew = a.mesh(null).geometry;
+      const b = new Bits(); b.add(U.horn, 0x6a5638, mAt(0, 0, 0), 0xe4d9b8); for (let i = 0; i < 6; i++) b.add(U.ball, 0x7a6a4c, mAt(Math.cos(i * 1.05) * 0.95, 0.03, Math.sin(i * 1.05) * 0.95, 0, 0, 0, 0.34, 0.05, 0.34)); AG.spur = b.mesh(null).geometry;
+      // round the wrist, one unit long: cord wound round and round, with finger bones and a feather tied under it
+      const c = new Bits(), P2 = []; for (let i = 0; i <= 44; i++) { const f = i / 44 * 6.2832 * 5.5, t = i / 44; P2.push(new V(Math.cos(f) * 0.98, 0.06 + t * 0.88, Math.sin(f) * 0.98)); } c.add(tube(P2, 0.085, 0.085, 5, 1, 0.1), 0x3a2a1b); for (let i = 0; i < 6; i++) { const f = i * 1.0472 + 0.2; c.add(U.cyl, 0x83775a, mAt(Math.cos(f) * 1.13, -0.12, Math.sin(f) * 1.13, 0, 0, 0.05 * (i % 3 - 1), 0.15, 1.2 + 0.18 * (i % 3), 0.15)); [-0.12, 1.1 + 0.18 * (i % 3)].forEach(function (y) { c.add(U.ball, 0x978a6a, mAt(Math.cos(f) * 1.13, y, Math.sin(f) * 1.13, 0, 0, 0, 0.21, 0.12, 0.21)); }); } AG.wrap = c.mesh(null).geometry; AG.lock = (function () { const d = new Bits(); d.add(U.lock, 0x120e0b, mAt(0, 0, 0), 0x51453a); return d.mesh(null).geometry; })();
+      return AG;
+    }
+    // the hand: skin and bone. Four fingers and a thumb twice as long as anybody's, every joint a knot, a cord of sinew down the back of each, and claws; it closes with the paw's own fingers
+    function bone1(B, l, r0, r1, z0) {
+      const n = 9, m = 8, P = [], Uv = [], I = []; for (let i = 0; i <= n; i++) { const t = i / n, q = (r0 + (r1 - r0) * t) * (0.7 + 0.5 * gs(t, 0.1) + 0.42 * gs(t - 1, 0.1)); for (let j = 0; j <= m; j++) { const a = j / m * 6.2832; P.push(Math.cos(a) * q * 0.9, Math.sin(a) * q, z0 - t * l); Uv.push(j / m, t); } }
+      for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const a = i * (m + 1) + j, b = a + m + 1; I.push(a, b, a + 1, b, b + 1, a + 1); } const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); G.setAttribute('uv', new THREE.Float32BufferAttribute(Uv, 2)); G.setIndex(I); G.computeVertexNormals(); B.add(G, 0x5e5346, null, 0x4a4035, true);
+      B.add(tube([new V(-r0 * 0.85, 0, z0 + 0.002), new V(-r0 * 0.72, 0.0008, z0 - l * 0.35), new V(-r1 * 0.74, -0.0006, z0 - l * 0.7), new V(-r1 * 0.95, 0, z0 - l)], r0 * 0.3, r1 * 0.26, 5, 1, 0.1), 0x8a7c64, null, 0x6e6250); B.add(units().ball, 0x8f8264, mAt(-r1 * 0.62, 0, z0 - l, 0, 0, 0, r1 * 0.72, r1 * 0.66, r1 * 0.8));          // (the knuckle's bone shows)
+    }
+    function wHand(hnd) {
+      const K = kit(), U = units(), made = [], F = hnd.userData.fingers, r = rnd(4242), pb = new Bits(), pg = carve([[0.05, 0, 0.004, 0.004, 1], [0.046, 0, 0.017, 0.023, 0.9], [0.02, 0, 0.018, 0.033, 0.9], [-0.02, 0.002, 0.0175, 0.049, 0.85], [-0.048, 0.003, 0.016, 0.054, 0.85], [-0.064, 0.003, 0.0115, 0.048, 0.9], [-0.07, 0.003, 0.002, 0.02, 1]], 'z', function (p, a) { const back = -Math.cos(a), d = 0.0042 * Math.max(0, back) * (0.5 + 0.5 * Math.cos((p.y - 0.004) * 214)) * Math.min(1, Math.max(0, (0.03 - p.z) / 0.04)); return d - 0.006 * Math.max(0, -back) * gs(p.y, 0.016) * gs(p.z + 0.01, 0.024) - 0.0026 * Math.max(0, back) + (fbm(p.x * 80, p.y * 80, p.z * 80) - 0.5) * 0.004; });
+      pb.add(pg.geo(16, 26), 0x5e5346, null, 0x4a4035, true); const Q = [[0.05, -0.054, 0.078, 0.07, F.pointer], [0.018, -0.063, 0.092, 0.08, F.pointer], [-0.016, -0.062, 0.088, 0.076, F.pinky], [-0.046, -0.05, 0.07, 0.064, F.pinky]];
+      Q.forEach(function (q, i) { pb.add(tube(sm([new V(-0.014, q[0] * 0.35, 0.036), new V(-0.0205, q[0] * 0.75, -0.012), new V(-0.0125, q[0], q[1] + 0.004)], 8), 0.0032, 0.0027, 5, i, 0.1), 0x8a7c64, null, 0x6e6250); pb.add(U.ball, 0x8f8264, mAt(-0.0095, q[0], q[1] + 0.002, 0, 0, 0, 0.0085, 0.0092, 0.0092)); }); for (let i = 0; i < 12; i++) pb.add(U.lock, 0x1c1612, mDir(-0.012 + 0.004 * r(), (r() - 0.5) * 0.05, 0.036 - r() * 0.03, -0.7, (r() - 0.5) * 0.6, -0.9, 0.0038 + 0.002 * r(), 0.026 + 0.022 * r(), r() * 6), 0x574a3b);
+      pb.add(tube(sm([new V(-0.021, 0.03, 0.012), new V(-0.0235, 0.008, -0.004), new V(-0.0215, -0.022, -0.018)], 8), 0.0022, 0.0008, 4, 1, 0.3), 0x7a1c16, null, 0x3a0a08); const pm = pb.mesh(K.bits); hnd.add(pm); made.push(pm);
+      const digit = function (y, z, l1, l2, rr, like, th) {
+        const f = new THREE.Group(), j = new THREE.Group(), a = new Bits(), b = new Bits(); f.position.set(0, y, z); j.position.z = -l1; f.add(j); f.userData = { j: j, rest: -0.34, restBase: th ? -0.5 : 0.1, base: th ? 0.35 : 1 }; j.rotation.y = -0.34; f.rotation.x = th ? 1.0 : -y * 4.6; if (th) f.rotation.y = -0.5; hnd.add(f); made.push(f); like.userData.mir = (like.userData.mir || []).concat([f]);
+        bone1(a, l1, rr, rr * 0.86, 0); f.add(a.mesh(K.bits)); const l3 = l2 * 0.52; bone1(b, l3, rr * 0.86, rr * 0.74, 0); const B2 = new Bits(), M = new THREE.Matrix4().makeRotationY(-0.38).setPosition(0, 0, -l3); bone1(B2, l2 - l3, rr * 0.74, rr * 0.62, 0); B2.l.forEach(function (g) { g.applyMatrix4(M); b.l.push(g); });
+        const CL = l2 * 0.92, tip = new V(0, 0, -(l2 - l3) + 0.004).applyMatrix4(M); b.add(tube(sm([tip, new V(tip.x + 0.002, 0, tip.z - CL * 0.4), new V(tip.x + 0.016, 0, tip.z - CL * 0.78), new V(tip.x + 0.036, 0, tip.z - CL)], 12), rr * 0.66, 0.0006, 7, 1, 0.05), 0x2a211a, null, 0x0c0807); b.add(U.ball, 0x5a1410, mAt(tip.x, 0, tip.z + 0.001, 0, 0, 0, rr * 0.72, rr * 0.74, rr * 0.6)); j.add(b.mesh(K.bits)); return f;
+      };
+      Q.forEach(function (q) { digit(q[0], q[1], q[2], q[3], 0.0098, q[4]); }); digit(0.04, -0.004, 0.06, 0.056, 0.0108, F.thumb, true); return made;
+    }
+    function handOn(hnd, u, on) {
+      const pw = hnd && hnd.userData.paw; if (!pw) return; if (on) { if (!u.wH) u.wH = wHand(hnd); } pw[0].visible = pw[1].visible = !on;
+      for (let i = 2; i < 5; i++) { const f = pw[i]; [f, f.userData.j].forEach(function (q) { q.children.forEach(function (c) { if (c.isMesh) { if (on) Fuse.cover(c); else c.layers.mask = 1; } }); }); } (u.wH || []).forEach(function (m) { if (m.parent === hnd) m.visible = on; });
+    }
     function makeExtras(arm) {
-      const K = kit(), x = { spur: new THREE.Mesh(CONE, K.bone), tufts: [], rings: [] };
-      arm.add(x.spur);
-      const defs = [[0, 0.22, 0.4, 0.8], [0, 0.4, 2.8, 1.0], [0, 0.55, 5.0, 0.9], [0, 0.72, 1.7, 1.0], [1, 0.12, 0.6, 1.0], [1, 0.3, 3.4, 0.8], [1, 0.5, 5.4, 0.7]];
-      defs.forEach(function (d) { const m = new THREE.Mesh(CONE5, d[3] > 0 ? K.fur : K.furLight); arm.add(m); x.tufts.push({ m: m, seg: d[0], t: d[1], phi: d[2], k: d[3] }); });
-      for (let i = 0; i < 2; i++) { const m = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 10), K.bone); arm.add(m); x.rings.push(m); }
-      return x;
+      const K = kit(), G = armGeos(), x = { spur: new THREE.Mesh(G.spur, K.bits), tufts: [], rings: [], cords: [] }; arm.add(x.spur);
+      const defs = [[0, 0.12, 0.2, 1.3], [0, 0.2, 2.4, 1.2], [0, 0.27, 4.4, 1.2], [0, 0.4, 1.2, 1.1], [0, 0.52, 3.3, 1.0], [0, 0.66, 5.3, 1.0], [0, 0.8, 1.9, 1.1], [0, 0.92, 4.0, 1.2], [1, 0.08, 0.6, 1.2], [1, 0.18, 3.0, 1.1], [1, 0.3, 5.2, 1.0], [1, 0.44, 1.6, 0.9], [1, 0.58, 3.9, 0.8]];
+      defs.forEach(function (d) { const m = new THREE.Mesh(G.lock, K.furV); arm.add(m); x.tufts.push({ m: m, seg: d[0], t: d[1], phi: d[2], k: d[3] }); });
+      for (let i = 0; i < 2; i++) { const m = new THREE.Mesh(G.sinew, K.bits); arm.add(m); x.cords.push(m); } const m = new THREE.Mesh(G.wrap, K.bits); arm.add(m); x.rings.push(m); return x;
     }
     const fA = new V(), fB = new V(), fC = new V(), fD = new V(), fP = new V(), fQ = new V(), fO = new V();
     function fit(u, a, e, w, K) {
       const r = 0.062 * K * SF, x = u.wx;
-      u.shoulder.scale.setScalar(0.066 * K * SF * 1.3); u.elbow.scale.setScalar(0.05 * K * SF * 1.55); u.wrist.scale.setScalar(0.04 * K * SF * 1.35);
+      u.shoulder.scale.setScalar(0.066 * K * SF * 1.12); u.elbow.scale.setScalar(0.05 * K * SF * 1.42); u.wrist.scale.setScalar(0.04 * K * SF * 1.35);
       if (!x) return;
       fA.copy(e).sub(a); fB.copy(w).sub(e);
       fC.copy(a).add(w).multiplyScalar(0.5); fO.copy(e).sub(fC); if (fO.lengthSq() < 1e-6) fO.set(0, 0, 1); fO.normalize();         // outward: where the elbow bends
-      placeLimb(x.spur, fD.copy(e).addScaledVector(fO, -0.006 * K), fQ.copy(e).addScaledVector(fO, 0.085 * K), r * 0.62);
+      stand(x.spur, fD.copy(e).addScaledVector(fO, -0.006 * K), fQ.copy(e).addScaledVector(fO, 0.105 * K), r * 0.6);
+      stand(x.cords[0], a, e, r * 0.93); stand(x.cords[1], e, w, r * 0.74);
       x.tufts.forEach(function (tf) {
         const s0 = tf.seg ? e : a, d = tf.seg ? fB : fA, L = d.length() || 1e-3;
         fP.crossVectors(d, Y); if (fP.lengthSq() < 1e-6) fP.set(1, 0, 0); fP.normalize(); fQ.crossVectors(d, fP).normalize();
         fC.copy(fP).multiplyScalar(Math.cos(tf.phi)).addScaledVector(fQ, Math.sin(tf.phi));
         fD.copy(s0).addScaledVector(d, tf.t).addScaledVector(fC, r * 0.8);
-        fQ.copy(d).multiplyScalar(0.45 / L).addScaledVector(fC, 0.75); fQ.y -= 0.35; fQ.normalize();
-        fP.copy(fD).addScaledVector(fQ, (0.07 + 0.03 * Math.sin(tf.phi * 3)) * K * tf.k);
-        placeLimb(tf.m, fD, fP, 0.012 * K * tf.k);
+        fQ.copy(d).multiplyScalar(0.55 / L).addScaledVector(fC, 0.6); fQ.y -= 0.45; fQ.normalize();
+        fP.copy(fD).addScaledVector(fQ, (0.085 + 0.03 * Math.sin(tf.phi * 3)) * K * tf.k);
+        stand(tf.m, fD, fP, 0.0115 * K * tf.k);
       });
-      fA.copy(w).sub(e).normalize();
-      placeLimb(x.rings[0], fC.copy(w).addScaledVector(fA, -0.075), fD.copy(w).addScaledVector(fA, -0.045), r * 1.45);
-      placeLimb(x.rings[1], fC.copy(w).addScaledVector(fA, -0.035), fD.copy(w).addScaledVector(fA, -0.005), r * 1.3);
+      fA.copy(w).sub(e).normalize(); stand(x.rings[0], fC.copy(w).addScaledVector(fA, -0.085), fD.copy(w).addScaledVector(fA, -0.008), r * 1.02);
     }
+    // a shape one unit long that stands on its base (placeLimb wants its middle)
+    const sD = new V(); function stand(m, a, b, rad) { sD.copy(b).sub(a); const L = sD.length() || 1e-4; m.position.copy(a); m.scale.set(rad, L, rad); m.quaternion.setFromUnitVectors(Y, sD.multiplyScalar(1 / L)); }
     function limb(hnd, arm, on) {                                                   // the wendigo's arm and paw on or off
       const u = arm.userData, m = on ? 1 : 0;
       if ((u.wdgMode || 0) === m) return;
@@ -9374,14 +9519,14 @@ window.PX_EARLY = (function () {
       const K = kit();
       if (m) {
         u.wo = [u.upper.material, u.fore.material, u.shoulder.material, u.elbow.material, u.wrist.material];
-        u.upper.material = K.up; u.fore.material = K.fo; u.shoulder.material = u.elbow.material = u.wrist.material = K.knob;
-        u.sf = SF;
+        u.upper.material = K.up; u.fore.material = K.fo; u.shoulder.material = u.elbow.material = u.wrist.material = K.joint;
+        u.sf = SF; handOn(hnd, u, true);
         if (!u.wx) u.wx = makeExtras(arm);
-        u.wx.spur.visible = true; u.wx.tufts.forEach(function (t) { t.m.visible = true; }); u.wx.rings.forEach(function (t) { t.visible = true; });
+        u.wx.spur.visible = true; u.wx.tufts.forEach(function (t) { t.m.visible = true; }); u.wx.rings.concat(u.wx.cords).forEach(function (t) { t.visible = true; });
       } else {
         if (u.wo) { u.upper.material = u.wo[0]; u.fore.material = u.wo[1]; u.shoulder.material = u.wo[2]; u.elbow.material = u.wo[3]; u.wrist.material = u.wo[4]; }
-        u.sf = 1;
-        if (u.wx) { u.wx.spur.visible = false; u.wx.tufts.forEach(function (t) { t.m.visible = false; }); u.wx.rings.forEach(function (t) { t.visible = false; }); }
+        u.sf = 1; handOn(hnd, u, false);
+        if (u.wx) { u.wx.spur.visible = false; u.wx.tufts.forEach(function (t) { t.m.visible = false; }); u.wx.rings.concat(u.wx.cords).forEach(function (t) { t.visible = false; }); }
       }
     }
     function neckMat() { return kit().skin; }
@@ -9396,7 +9541,7 @@ window.PX_EARLY = (function () {
         av.neck.material = neckMat();
       }
     }
-    return { SKIN: SKIN, fillHead: fillHead, fillBody: fillBody, animate: animate, limb: limb, fit: fit, pre: pre, avatar: avatar, neckMat: neckMat, kit: kit };
+    return { SKIN: SKIN, fillHead: fillHead, fillBody: fillBody, animate: animate, beat: beat, limb: limb, fit: fit, pre: pre, avatar: avatar, neckMat: neckMat, kit: kit };
   })();
   /* ---- THE SHY GUY: a tall, skinny, hunched horror with light gray skin (wrinkled in a few patches), no legs (the body tapers into one long smooth point),
      long thin arms with claws, a small bald head with sunken completely white eyes and a dark mouth ringed with yellow teeth. While its ability is on the eyes swell and the head shakes.
@@ -13748,6 +13893,7 @@ window.PX_EARLY = (function () {
           break;
         }
         case 'rtc': try { Voice.onRtc(m); } catch (err) { /* voice is optional */ } break;
+        case 'vc': try { Voice.relay.net(m); } catch (err) { /* voice is optional */ } break;                       // (v322: somebody's voice, through the server)
         case 'pet': case 'pp': try { Pets.onNet(m); } catch (err) { /* the pets are optional */ } break;                  // (v280) another player's Bramble, and somebody petting yours
         case 'er': try { SenErase.onErase(m.id | 0, m.by | 0, m.bot === undefined ? -1 : (m.bot | 0), m.vl | 0); } catch (err) { /* erase is optional */ } break;
         case 'lo': try { Loose.onNet(m); } catch (err) { console.error('PROTEX: loose', err); } break;                  // (v321) organs, arms, heads and bodies
@@ -14346,7 +14492,7 @@ window.PX_EARLY = (function () {
         if (av.mon && av.shy && ((s[29] | 0) & 8388608)) shyRemote(av, s); else av.shyT0 = 0;
         if (av.mon && av.shy && av.g.visible && !((s[29] | 0) & (8388608 | 32768 | 200))) cryRemote(av, s);                    // (v261) crying while his ability (the windup and the violent visual) is not on
         av.k += ((av.mon ? MON_SIZE : 1) - av.k) * 0.15;
-        if (av.mon) { if (av.stk) animateStalkerHead(av.stkH, t, av.g.id); else if (av.wdg) Wendigo.animate(av.wdgH, t, av.g.id); else if (av.shy) ShyLook.animate(av.shyH, t, av.g.id, !!((s[29] | 0) & 32768)); else if (av.spd) { SpiderLook.animateHead(av.spdH, t, av.g.id); SpiderLook.animateBody(av.spdB, t, av.g.id); } else if (av.mis) { MisLook.animate(av.misH, t, av.g.id); MisLook.sway(av.misB, t, av.g.id); } else if (av.maw) { MawLook.animate(av.mawH, t, av.g.id, ((s[29] | 0) & 134217728) ? 1 : 0); MawLook.sway(av.mawB, t, av.g.id); } else animateMonHead(av.monH, t, av.g.id); }
+        if (av.mon) { if (av.stk) animateStalkerHead(av.stkH, t, av.g.id); else if (av.wdg) { Wendigo.animate(av.wdgH, t, av.g.id); Wendigo.beat(av.wdgB, t, av.g.id); } else if (av.shy) ShyLook.animate(av.shyH, t, av.g.id, !!((s[29] | 0) & 32768)); else if (av.spd) { SpiderLook.animateHead(av.spdH, t, av.g.id); SpiderLook.animateBody(av.spdB, t, av.g.id); } else if (av.mis) { MisLook.animate(av.misH, t, av.g.id); MisLook.sway(av.misB, t, av.g.id); } else if (av.maw) { MawLook.animate(av.mawH, t, av.g.id, ((s[29] | 0) & 134217728) ? 1 : 0); MawLook.sway(av.mawB, t, av.g.id); } else animateMonHead(av.monH, t, av.g.id); }
         // falling over and getting up change the head's height by a metre or more in one update: ease the whole avatar through it (0.6 s) instead of popping
         {
           const lie = ((s[29] | 0) & 192) ? 1 : 0;
@@ -15089,6 +15235,51 @@ window.PX_EARLY = (function () {
           const P = peers.get(m.f); if (P && P.pc.signalingState === 'have-local-offer') P.pc.setRemoteDescription(d).catch(function () { drop(m.f); });
         }
       }
+      /* ---- (v322) THE VOICE THROUGH THE SERVER: a direct link between two headsets does not come up when both sit behind a strict router (a hotspot, a school, some providers): those two could never hear each other, while everybody else heard both.
+         So when a link to somebody is not up after a few seconds, our voice goes to him through the game's own server instead: packed small (Opus, 24 kbit/s), three slices of 20 ms at a time, and only while somebody speaks. As soon as the direct
+         link does come up the server is out of it again. ---- */
+      const Relay = (function () {
+        const SR = 48000, WAIT = 6000, since = new Map(), ins = new Map(); let enc = null, node = null, srcN = null, state = 0, pack = [], seq = 0, loud = 0, to = [], ts = 0, sent = 0, heard = 0, pre = [];
+        const can = typeof AudioEncoder !== 'undefined' && typeof AudioDecoder !== 'undefined' && typeof AudioData !== 'undefined' && typeof AudioWorkletNode !== 'undefined';
+        function b64(u) { let s = ''; for (let i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return btoa(s); }
+        function un(s) { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
+        // the microphone in slices of 20 ms, cut on the sound's own thread, so that a slow frame loses nothing
+        function open() {
+          if (state || !can || !mic) return; const c = ac(); if (!c || !c.audioWorklet) return; state = 1; const n = Math.round(c.sampleRate / 50);
+          const code = 'registerProcessor("cut", class extends AudioWorkletProcessor { constructor() { super(); this.b = new Float32Array(' + n + '); this.n = 0; } process(i) { const x = i[0] && i[0][0]; if (x) for (let k = 0; k < x.length; k++) { this.b[this.n++] = x[k]; if (this.n === this.b.length) { this.port.postMessage(this.b.slice(0)); this.n = 0; } } return true; } });', url = URL.createObjectURL(new Blob([code], { type: 'application/javascript' }));
+          c.audioWorklet.addModule(url).then(function () {
+            URL.revokeObjectURL(url); srcN = c.createMediaStreamSource(mic); node = new AudioWorkletNode(c, 'cut', { numberOfInputs: 1, numberOfOutputs: 1 }); const hush = c.createGain(); hush.gain.value = 0; srcN.connect(node); node.connect(hush); hush.connect(c.destination);
+            enc = new AudioEncoder({ output: function (k) { const u = new Uint8Array(k.byteLength); k.copyTo(u); pack.push(b64(u)); if (pack.length >= 3) ship(); }, error: function (e) { console.error('voice', e); state = 3; } }); enc.configure({ codec: 'opus', sampleRate: c.sampleRate, numberOfChannels: 1, bitrate: 24000 }); state = 2;
+            node.port.onmessage = function (e) { slice(e.data, c.sampleRate); };
+          }).catch(function (e) { console.error('voice', e); state = 3; });
+        }
+        function push(f, sr) { if (enc.state !== 'configured' || enc.encodeQueueSize > 12) return; const a = new AudioData({ format: 'f32-planar', sampleRate: sr, numberOfFrames: f.length, numberOfChannels: 1, timestamp: ts, data: f }); ts += Math.round(f.length / sr * 1e6); enc.encode(a); a.close(); }
+        function slice(f, sr) {
+          if (state !== 2 || !to.length || !Prefs.v.mic) { pre.length = 0; loud = 0; return; } let m = 0; for (let i = 0; i < f.length; i += 2) { const v = Math.abs(f[i]); if (v > m) m = v; }
+          if (m > 0.008) { if (loud <= 0) { pre.forEach(function (q) { push(q, sr); }); pre.length = 0; } loud = 25; } if (loud > 0) { loud--; push(f, sr); if (loud === 0) setTimeout(ship, 60); } else { pre.push(f); if (pre.length > 4) pre.shift(); }          // (half a second goes on after the last word; the 80 ms before the first are kept, so no word loses its beginning)
+        }
+        function ship() { if (!pack.length) return; if (to.length) { send({ t: 'vc', to: to, q: seq = (seq + 1) % 60000, d: pack }); sent++; } pack = []; }
+        function make(id) {
+          const c = ac(); if (!c || !can) return null; const R = { id: id, at: 0, ts: 0, seq: -1, dec: null, pan: c.createPanner(), gain: c.createGain(), last: performance.now() };
+          R.pan.panningModel = 'equalpower'; R.pan.distanceModel = 'linear'; R.pan.refDistance = 1.5; R.pan.maxDistance = 24; R.pan.rolloffFactor = 1; R.gain.gain.value = 1.4; R.pan.connect(R.gain); R.gain.connect(c.destination);
+          R.dec = new AudioDecoder({ output: function (a) { try { const n = a.numberOfFrames, b = c.createBuffer(1, n, a.sampleRate), f = b.getChannelData(0); a.copyTo(f, { planeIndex: 0, format: 'f32-planar' }); a.close(); const s = c.createBufferSource(); s.buffer = b; s.connect(R.pan); if (R.at < c.currentTime + 0.01) R.at = c.currentTime + 0.14; if (R.at > c.currentTime + 0.7) return; s.start(R.at); R.at += b.duration; heard++; } catch (e) { /* this slice is lost */ } }, error: function () { ins.delete(id); } });          // (0.14 s in hand against an uneven line; what comes too late to catch up is thrown away)
+          R.dec.configure({ codec: 'opus', sampleRate: SR, numberOfChannels: 1 }); ins.set(id, R); return R;
+        }
+        function net2(m) {
+          const id = m.f | 0; if (!Array.isArray(m.d) || (peers.get(id) && peers.get(id).pc.connectionState === 'connected')) return; let R = ins.get(id); if (!R || R.dec.state !== 'configured') R = make(id); if (!R) return; R.last = performance.now();
+          m.d.forEach(function (q) { try { R.dec.decode(new EncodedAudioChunk({ type: 'key', timestamp: R.ts, data: un(q) })); R.ts += 20000; } catch (e) { /* a broken slice */ } });
+        }
+        function gone(id) { const R = ins.get(id); if (R) { ins.delete(id); try { R.dec.close(); } catch (e) { /* closed */ } try { R.pan.disconnect(); R.gain.disconnect(); } catch (e) { /* gone */ } } since.delete(id); }
+        return {
+          can: can, net: net2, inputs: ins, targets: function () { return to; }, stats: function () { return { state: state, to: to.slice(), sent: sent, heard: heard }; },
+          // twice a second: to whom does it have to go through the server
+          check: function () {
+            const now = performance.now(), L = [], here = new Set(); (net.players || []).forEach(function (p) { if (p.id === net.id || !p.online) return; here.add(p.id); const P = peers.get(p.id); if (P && P.pc.connectionState === 'connected') { since.delete(p.id); if (ins.has(p.id)) gone(p.id); return; } if (!since.has(p.id)) since.set(p.id, now); if (now - since.get(p.id) > WAIT && !Safety.blocked(p.id)) L.push(p.id); });
+            since.forEach(function (v, k) { if (!here.has(k)) gone(k); }); to = L; if (to.length) open();
+          },
+          clear: function () { ins.forEach(function (R, id) { gone(id); }); since.clear(); to = []; }
+        };
+      })();
       function sync(players) {                                            // the players of the room changed: link to the new ones (the lower id calls), drop the ones that left
         if (typeof RTCPeerConnection === 'undefined') return;
         const here = {};
@@ -15096,11 +15287,11 @@ window.PX_EARLY = (function () {
         peers.forEach(function (P, id) { if (!here[id]) drop(id); });
         for (const k in here) { const id = +k; if (!peers.has(id) && net.id < id) make(id, true); }
       }
-      function close() { Array.from(peers.keys()).forEach(drop); outQ.length = 0; }
+      function close() { Array.from(peers.keys()).forEach(drop); outQ.length = 0; Relay.clear(); }
       const fw = new THREE.Vector3(), ps = new THREE.Vector3();
       let wakeAt = 0;
       function update(t) {
-        pump(t);
+        pump(t); if (t >= (update.rl || 0)) { update.rl = t + 0.5; try { Relay.check(); } catch (e) { console.error('voice', e); } }
         if (peers.size && t >= (update.wd || 0)) {                                   // (v258) a link that never comes up (a lost offer or answer, a stuck set-up) or that stays broken is dropped, so the next roster (every 4 s) makes it again: it used to be kept for ever, and those two could never hear each other
           update.wd = t + 1;
           const nowMs = performance.now();
@@ -15111,8 +15302,8 @@ window.PX_EARLY = (function () {
             if (nowMs - P.at > 15000) drop(id);                                      // (still "new" or "connecting" after 15 s)
           });
         }
-        if (ctx && peers.size && ctx.state !== 'running' && ctx.state !== 'closed' && t >= wakeAt) { wakeAt = t + 1; try { const r = ctx.resume(); if (r && r.catch) r.catch(function () {}); } catch (e) { /* ignore */ } }      // (the voices cut out: bring them back at once)
-        if (!ctx || !peers.size) {
+        if (ctx && (peers.size || Relay.inputs.size) && ctx.state !== 'running' && ctx.state !== 'closed' && t >= wakeAt) { wakeAt = t + 1; try { const r = ctx.resume(); if (r && r.catch) r.catch(function () {}); } catch (e) { /* ignore */ } }      // (the voices cut out: bring them back at once)
+        if (!ctx || (!peers.size && !Relay.inputs.size)) {
           // a voice link that never came up is tried again after a while (the lower id calls)
           return;
         }
@@ -15120,15 +15311,16 @@ window.PX_EARLY = (function () {
         fw.set(-e[8], -e[9], -e[10]).normalize();
         if (L.positionX) { L.positionX.value = e[12]; L.positionY.value = e[13]; L.positionZ.value = e[14]; L.forwardX.value = fw.x; L.forwardY.value = fw.y; L.forwardZ.value = fw.z; L.upX.value = 0; L.upY.value = 1; L.upZ.value = 0; }
         else { L.setPosition(e[12], e[13], e[14]); L.setOrientation(fw.x, fw.y, fw.z, 0, 1, 0); }
-        peers.forEach(function (P, id) {
+        const place = function (P, id) {
           if (!P.pan) return;
           if (P.gain) P.gain.gain.value = Safety.muted(id) ? 0 : 1.4;                       // (a muted or blocked player is not heard)
           const inf = Avatars.info(id); if (!inf || !inf.av) return;
           inf.av.head.getWorldPosition(ps);
           if (P.pan.positionX) { P.pan.positionX.value = ps.x; P.pan.positionY.value = ps.y; P.pan.positionZ.value = ps.z; } else P.pan.setPosition(ps.x, ps.y, ps.z);
-        });
+        };
+        peers.forEach(place); Relay.inputs.forEach(place);                                   // (a voice through the server comes from its owner's head too)
       }
-      return { start: start, unlock: ac, mute: mute, sync: sync, close: close, onRtc: onRtc, update: update, count: function () { return peers.size; }, peers: peers, micStream: function () { return mic; }, audio: function () { return ctx; } };
+      return { relay: Relay, start: start, unlock: ac, mute: mute, sync: sync, close: close, onRtc: onRtc, update: update, count: function () { return peers.size; }, peers: peers, micStream: function () { return mic; }, audio: function () { return ctx; } };
     })();
 
     try { if (serverUrl()) { connect(null, true); if (/^https?:/.test(location.protocol)) fetch('/health', { cache: 'no-store' }).catch(function () {}); } } catch (e) { /* ignore */ }

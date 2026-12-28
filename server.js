@@ -129,9 +129,9 @@ class Conn {
     setTimeout(function () { try { s.destroy(); } catch (e) { /* ignore */ } }, 1000);
     if (this.onclose) this.onclose();
   }
-  allow() {                                                   // token bucket: 80 messages burst, 55 per second sustained
+  allow() {                                                   // token bucket: 120 messages burst, 80 per second sustained (v322: a voice through the server is 17 more)
     const now = Date.now();
-    this.tokens = Math.min(80, this.tokens + (now - this.tokenAt) / 1000 * 55);        // (v321: the one who runs the NPCs and the computer's monster sends his pose, theirs and his loose things: about 38 a second)
+    this.tokens = Math.min(120, this.tokens + (now - this.tokenAt) / 1000 * 80);        // (v321: the one who runs the NPCs and the computer's monster sends his pose, theirs and his loose things: about 38 a second)
     this.tokenAt = now;
     if (this.tokens < 1) { this.strikes++; return false; }
     this.tokens -= 1;
@@ -946,6 +946,11 @@ function handle(conn, text) {
       if (!Array.isArray(q) || q.length !== 4 || !q.every(function (v) { return typeof v === 'number' && isFinite(v); }) || Math.abs(q[3]) > 13) return;
       if (Math.hypot(q[0] - p.state[0], q[2] - p.state[2]) > 6 || Math.abs(q[1] - p.state[1]) > 5) return;
       p.mimAt = nw; p.mim = 1; broadcast(p.room, { t: 'mim', id: p.id, k: k, p: q }, p.id);
+      return;
+    }
+    case 'vc': {                                               // (v322) a voice that cannot go straight from headset to headset (two strict routers): { to: [who], q: number, d: up to 6 slices of Opus, base64 }. Passed on as it is, never kept; dropped for somebody whose line is full
+      if (!p || !p.room || !Array.isArray(m.to) || m.to.length < 1 || m.to.length > 16 || !Array.isArray(m.d) || m.d.length < 1 || m.d.length > 6 || !m.d.every(function (v) { return typeof v === 'string' && v.length < 900; })) return;
+      const o = JSON.stringify({ t: 'vc', f: p.id, q: m.q | 0, d: m.d }); new Set(m.to).forEach(function (i) { const q = Number.isInteger(i) && i !== p.id ? p.room.players.get(i) : null; if (q && q.conn) q.conn.send(o, true); });
       return;
     }
     case 'rtc': {                                              // voice chat set-up between two players of the same room (offers, answers): passed on as it is, never stored
