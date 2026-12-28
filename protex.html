@@ -13353,6 +13353,114 @@ for (let y = 0; y < 1024; y += 5) for (let x = 0; x < 1024; x += 5) { const o = 
         drop(tv.x, tv.y, tv.z, (R() - 0.5) * 0.5, -0.1 + R() * 0.3, (R() - 0.5) * 0.5, 1.2 + R(), 0.6 + 0.5 * R());
       }
     }
+    /* ---- (v329) THE STALKER'S SPIKE OPENS THE BELLY: a torn hole in front and one behind, and what is inside slides out of it. Four lengths of gut (soft ropes that hang, swing with the arm, slip further out the more he moves it, and pile up in coils on the floor), one of them
+       dragged through on the spike and hanging over it, and three organs that drop out one after the other. The heart still beats for a few seconds: the blood comes in pushes. Pushed off the spike everything falls and stays lying for a while. Every screen makes its own. ---- */
+    const Guts = (function () {
+      const N = 20, SUB2 = 3, RN = (N - 1) * SUB2 + 1, K = 7, ST = 4, MAX = 4, SEG = 0.078, list = [], a = new V3(), b = new V3(), c = new V3(), e1 = new V3(), e2 = new V3(), out = new V3(), sd = new V3(), UP = new V3(0, 1, 0);
+      const mat = new THREE.MeshPhongMaterial({ vertexColors: true, specular: 0x6a4646, shininess: 52, emissive: 0x1c0507 }); let holeG = null, orgG = null;
+      const LONG = [1, 0.62, 0.88, 0.7], THICK = [0.03, 0.027, 0.033, 0.026], LOOP = [0, 1, 1, 0];          // (LOOP: both ends are still inside: it hangs as a loop)
+      function skin(sp) {                                                            // the colours: pink to purple, veins, bruised patches, dark with blood near the hole
+        const n = ST * RN * K, col = new Float32Array(n * 3), ix = [], cc = new THREE.Color(), c2 = new THREE.Color(); let v = 0;
+        for (let s = 0; s < ST; s++) { const ph = sp.ph[s]; for (let i = 0; i < RN; i++) for (let k = 0; k < K; k++, v++) {
+          const m = 0.5 + 0.5 * Math.sin(i * 0.33 + ph * 3), vein = Math.pow(Math.max(0, Math.sin(i * 0.6 + k * 1.8 + ph)), 6), wet = Math.max(0, 1 - i / 12) * 0.55 + 0.3 * Math.pow(Math.max(0, Math.sin(i * 0.25 + k * 0.9 + ph * 5)), 3);
+          cc.setHex(0xc4746a).lerp(c2.setHex(0x8c3f4e), m * 0.75).lerp(c2.setHex(0x4a1428), vein * 0.7).lerp(c2.setHex(0x5a060c), Math.min(0.9, wet)); if (k === 0) cc.lerp(c2.setHex(0xd8b48c), 0.35); col[v * 3] = cc.r; col[v * 3 + 1] = cc.g; col[v * 3 + 2] = cc.b;
+          if (i < RN - 1) { const q = s * RN * K + i * K, k2 = (k + 1) % K; ix.push(q + k, q + K + k, q + k2, q + k2, q + K + k, q + K + k2); }
+        } }
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setIndex(ix); return g;
+      }
+      function holeGeo() {                                                           // a ragged hole looking along +z: dark inside, flaps of skin and flesh folded outward, the ends of two ribs, a loop of gut in it
+        if (holeG) return holeG; const B = gibBake(), ball = new THREE.SphereGeometry(1, 8, 6), cyl = new THREE.CylinderGeometry(1, 0.8, 1, 6), r = mkRand(4417), F = [0x9c2630, 0x7a141c, 0xb84a4e, 0x5e0a12];
+        B.add(ball, 0x120102, 0, 0, -0.012, 0, 0, 0, 0.075, 0.1, 0.022); for (let i = 0; i < 16; i++) { const q = i / 16 * 6.283 + (r() - 0.5) * 0.35, w = 1 + 0.35 * (r() - 0.5); B.add(ball, F[(r() * 4) | 0], Math.cos(q) * 0.074 * w, Math.sin(q) * 0.098 * w, 0.002, 0, 0, q + 1.57 + (r() - 0.5) * 0.7, 0.03 + 0.012 * r(), 0.016 + 0.01 * r(), 0.012 + 0.008 * r()); }          // (the torn edge: lumps lying along it, one into the next)
+        for (let i = 0; i < 7; i++) { const q = r() * 6.283, w = 1.05 + 0.25 * r(); B.add(ball, i % 2 ? 0x5a0a10 : 0x74141a, Math.cos(q) * 0.09 * w, Math.sin(q) * 0.115 * w, 0.004, 0, 0, q + (r() - 0.5), 0.034, 0.02, 0.006); }
+        for (let i = 0; i < 4; i++) { const x = (i - 1.5) * 0.034 + 0.01 * r(); B.add(cyl, 0x7a1a20, x, -0.1 - 0.02 * r(), 0.014, 0.15 * r(), 0, 0.3 * (r() - 0.5), 0.0075, 0.07 + 0.05 * r(), 0.004); }                                                                  // (strips hanging from its lower lip)
+        for (let i = 0; i < 2; i++) { const s = i ? 1 : -1; B.add(cyl, 0xd2c09a, s * 0.044, 0.078, 0.016, 1.0, 0, s * 0.8, 0.008, 0.055, 0.008); B.add(ball, 0x7a141c, s * 0.052, 0.088, 0.03, 0, 0, 0, 0.0095); }
+        for (let i = 0; i < 5; i++) { const q = i * 1.257 + 0.4; B.add(ball, i % 2 ? 0x9a4a4c : 0x7e363e, Math.cos(q) * 0.034, Math.sin(q) * 0.042 - 0.02, -0.002, 0, 0, q + 1.2, 0.034, 0.022, 0.018); }
+        return holeG = B.geo();
+      }
+      function orgGeo() {
+        if (orgG) return orgG; const ball = new THREE.SphereGeometry(1, 10, 8), cyl = new THREE.CylinderGeometry(1, 0.7, 1, 6), mk = function (f) { const B = gibBake(); f(B); return B.geo(); };
+        return orgG = [mk(function (B) { B.add(ball, 0x5a1016, 0, 0, 0, 0, 0, 0.2, 0.075, 0.034, 0.05); B.add(ball, 0x6e1a1e, 0.055, 0.004, 0.012, 0, 0.3, -0.2, 0.046, 0.026, 0.038); B.add(ball, 0x4a0a10, -0.035, 0.012, 0.02, 0, 0, 0, 0.04, 0.026, 0.03); B.add(cyl, 0xa84a4e, 0.01, 0.036, -0.02, 0.4, 0, 0.4, 0.009, 0.05, 0.009); }),
+          mk(function (B) { B.add(ball, 0xb56a5e, 0, 0, 0, 0, 0, 0.4, 0.056, 0.036, 0.036); B.add(ball, 0xa3565a, 0.036, 0.022, 0, 0, 0, 0.9, 0.034, 0.024, 0.026); B.add(cyl, 0xc08070, -0.056, -0.018, 0, 0, 0, 1.2, 0.012, 0.05, 0.012); B.add(ball, 0x5a060c, 0.01, 0.016, 0.022, 0, 0, 0, 0.03, 0.016, 0.018); }),
+          mk(function (B) { B.add(ball, 0x7c1c28, 0, 0, 0, 0, 0, 0, 0.026, 0.038, 0.02); B.add(ball, 0x7c1c28, 0.012, 0.018, 0, 0, 0, 0, 0.018, 0.018, 0.016); B.add(cyl, 0xb8606a, -0.024, 0, 0, 0, 0, 1.4, 0.006, 0.05, 0.006); })];
+      }
+      function make(key) {
+        const sp = { key: key, t: 0, slip: 0, seen: clock, att: true, life: 42, still: 0, O: new V3(), OB: new V3(), d: new V3(), S: new V3(), F: 1, last: new V3(), ph: [], s: [], fl: null, flT: 0, beat: 0, drip: 0, org: [], wetT: 0, fresh: true };
+        for (let s = 0; s < ST; s++) { sp.ph.push(R() * 6); sp.s.push({ p: new Float32Array(N * 3), q: new Float32Array(N * 3), on: false, l: 0, sp: false }); }
+        sp.g = skin(sp); sp.m = new THREE.Mesh(sp.g, mat); sp.m.frustumCulled = false; sp.h = [0, 1].map(function () { const m = new THREE.Mesh(holeGeo(), mat); m.scale.setScalar(0.01); root.add(m); return m; }); root.add(sp.m); list.push(sp);
+        if (list.length > MAX) kill(0); return sp;
+      }
+      function kill(i) { const sp = list[i]; root.remove(sp.m); sp.h.forEach(function (m) { root.remove(m); }); sp.org.forEach(function (o) { root.remove(o.m); }); sp.g.dispose(); list.splice(i, 1); }
+      function sound(p, v) { try { headLocal(headL); const d = Math.hypot(p.x - rig.position.x - headL.x, p.y - rig.position.y - headL.y, p.z - rig.position.z - headL.z), u = Math.pow(Math.max(0, 1 - d / 22), 2) * v; if (u > 0.02 && (Desk.on || renderer.xr.isPresenting)) Ambience.gore(Math.min(1, u), 0, false); } catch (e) { /* no sound then */ } }
+      function anchor(sp, s, o) {                                                    // where a length comes out: three in front, low in the hole, one behind on the spike
+        if (s === 3) { o.copy(sp.OB); o.y += 0.012; return o; } sd.set(-out.z, 0, out.x); return o.copy(sp.O).addScaledVector(sd, (s - 1) * 0.045).addScaledVector(out, 0.012 + 0.008 * s).setY(sp.O.y - 0.022 - 0.012 * (s & 1));
+      }
+      // called for as long as the spike is in: A the middle of the wound
+      function feed(key, A, S, d, F, dt) {
+        let sp = null; for (let i = 0; i < list.length; i++) if (list[i].key === key && list[i].att) sp = list[i];
+        const nu = !sp; if (nu) sp = make(key); sp.seen = clock; sp.d.copy(d); sp.S.copy(S); sp.F = F; out.set(-d.x, 0, -d.z); if (out.lengthSq() < 0.01) out.set(0, 0, 1); out.normalize();
+        sp.O.copy(A).addScaledVector(out, 0.178); sp.O.y -= 0.1; sp.OB.copy(A).addScaledVector(d, 0.15);
+        if (nu) { sp.last.copy(A); chunks(sp.OB, d, 9); chunks(sp.O, out, 4); }
+        const v = dt > 0 ? sp.last.distanceTo(A) / dt : 0; sp.last.copy(A); sp.t += dt; sp.slip = Math.min(1, sp.slip + dt * (0.24 + Math.min(1.1, Math.max(0, v - 0.35) * 0.7)));          // (the more he moves the arm, the faster it comes)
+        if (v > 1.6 && R() < dt * 9) { chunks(sp.O, out, 1); spray(sp.O, out, 9, 1.4, 0.8, 0.3); }
+        sp.beat -= dt; if (sp.t < 6.5 && sp.beat <= 0) { sp.beat = 0.52 + sp.t * 0.07; const k = 1 - sp.t / 7; a.copy(out); a.y = 0.25; a.normalize(); spray(sp.O, a, Math.round(6 + 26 * k), 0.9 + 1.5 * k, 0.45, 0.4); }
+        sp.wetT -= dt; if (sp.wetT <= 0 && sp.slip < 1) { sp.wetT = 0.7 + 0.5 * R(); sound(sp.O, nu ? 0.9 : 0.4); }
+        for (let i = 0; i < 2; i++) { const m = sp.h[i], z = Math.min(1, sp.t * 5) * (i ? 0.82 : 1.05); m.scale.set(z, z, z); a.copy(i ? d : out); m.quaternion.setFromUnitVectors(ZAX, a.normalize()); m.position.copy(i ? sp.OB : sp.O); if (!i) m.position.y += 0.035; m.position.addScaledVector(a, -0.012); }
+        for (let i = sp.org.length; i < 3; i++) if (sp.t > 0.45 + i * 0.75) { const m = new THREE.Mesh(orgGeo()[i], mat); m.position.copy(sp.O); m.rotation.set(R() * 6, R() * 6, R() * 6); root.add(m); sp.org.push({ m: m, v: new V3(out.x * (0.5 + 0.6 * R()) + (R() - 0.5) * 0.5, 0.5, out.z * (0.5 + 0.6 * R()) + (R() - 0.5) * 0.5), w: new V3((R() - 0.5) * 9, (R() - 0.5) * 9, (R() - 0.5) * 9), rest: false }); sound(sp.O, 0.6); spray(sp.O, out, 14, 0.8, 0.7, 0.2); } else break;
+      }
+      function sim(sp, dt) {
+        const h = Math.min(dt, 1 / 40), g = 9.8 * h * h; sp.flT -= dt; if (sp.flT <= 0 || !sp.fl) { sp.flT = 0.3; const f = floorBelow(sp.s[0].on ? sp.s[0].p[N * 3 - 3] : sp.O.x, sp.O.y + 0.1, sp.s[0].on ? sp.s[0].p[N * 3 - 1] : sp.O.z); sp.fl = [f === null ? sp.O.y - 30 : f]; } const fy = sp.fl[0]; let mv = 0;
+        out.set(-sp.d.x, 0, -sp.d.z); if (out.lengthSq() < 0.01) out.set(0, 0, 1); out.normalize();
+        for (let s = 0; s < ST; s++) {
+          const q = sp.s[s], P = q.p, O = q.q, ph = sp.ph[s]; anchor(sp, s, a); if (!q.on) { q.on = true; for (let i = 0; i < N; i++) { P[i * 3] = O[i * 3] = a.x; P[i * 3 + 1] = O[i * 3 + 1] = a.y - i * 0.0004; P[i * 3 + 2] = O[i * 3 + 2] = a.z; } }
+          const go = Math.max(0, Math.min(1, sp.slip * 1.5 - s * 0.14)), L = SEG * LONG[s] * go * go * (3 - 2 * go) + 0.0015, hang = sp.att && s === 3; q.l = L;
+          for (let i = 0; i < N; i++) {
+            const j = i * 3; let vx = P[j] - O[j], vy = P[j + 1] - O[j + 1], vz = P[j + 2] - O[j + 2]; const low = P[j + 1] <= fy + THICK[s] * (1 + 0.9 * Math.floor(i / 10)) + (sp.att ? 0 : s * 0.012) + 0.012, f = low ? 0.6 : 0.988; if (vx * vx + vy * vy + vz * vz > 0.02) { vx *= 0.4; vy *= 0.4; vz *= 0.4; }
+            O[j] = P[j]; O[j + 1] = P[j + 1]; O[j + 2] = P[j + 2]; P[j] += vx * f; P[j + 1] += vy * 0.988 - g; P[j + 2] += vz * f; if (low && sp.still < 1.5) {                                    // lying down: it is laid in coils round the place where it landed
+              if (!q.c) q.c = [P[j] + Math.cos(s * 1.7 + sp.ph[0]) * 0.15, P[j + 2] + Math.sin(s * 1.7 + sp.ph[0]) * 0.15]; const w = i * 0.6 * (s & 1 ? -1 : 1) + ph, rr = 0.075 + 0.0065 * i, k = Math.min(1, dt * 3.2), tx = (q.c[0] + Math.cos(w) * rr - P[j]) * k, tz = (q.c[1] + Math.sin(w) * rr - P[j + 2]) * k; P[j] += tx; O[j] += tx; P[j + 2] += tz; O[j + 2] += tz; if (tx * tx + tz * tz > 4e-7) mv = Math.max(mv, 0.002); }
+            mv = Math.max(mv, Math.abs(vx) + Math.abs(vz) + (low ? 0 : Math.abs(vy)));
+          }
+          for (let n = 0; n < 7; n++) {
+            if (sp.att) { P[0] = a.x; P[1] = a.y; P[2] = a.z; if (LOOP[s]) { const j = N * 3 - 3, w = s === 1 ? 0.075 : -0.07; P[j] = a.x - out.z * w; P[j + 1] = a.y + 0.012; P[j + 2] = a.z + out.x * w; } if (hang) { const j = 21, u = Math.min(0.3, sp.slip * 0.6) * Math.min(1, sp.F); P[j] = sp.OB.x + sp.d.x * u; P[j + 1] = sp.OB.y + sp.d.y * u + 0.045; P[j + 2] = sp.OB.z + sp.d.z * u; } }
+            for (let i = 0; i < N - 1; i++) { const j = i * 3, dx = P[j + 3] - P[j], dy = P[j + 4] - P[j + 1], dz = P[j + 5] - P[j + 2], l = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-6; if (l <= L && l >= L * 0.86) continue; const pin = (sp.att && i === 0) || (hang && i === 7) ? 0 : ((hang && i === 6) || (sp.att && LOOP[s] && i === N - 2) ? 1 : 0.5), k = (l - (l > L ? L : L * 0.86)) / l, x = dx * k, y = dy * k, z = dz * k; P[j] += x * pin; P[j + 1] += y * pin; P[j + 2] += z * pin; P[j + 3] -= x * (1 - pin); P[j + 4] -= y * (1 - pin); P[j + 5] -= z * (1 - pin); }
+            if (n & 1) for (let i = 0; i < N - 2; i++) { const j = i * 3, dx = P[j + 6] - P[j], dy = P[j + 7] - P[j + 1], dz = P[j + 8] - P[j + 2], l = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-6, m = L * 1.35; if (l >= m) continue; const k = (l - m) / l * 0.3, x = dx * k, y = dy * k * 0.3, z = dz * k; if (i) { P[j] += x; P[j + 1] += y; P[j + 2] += z; } P[j + 6] -= x; P[j + 7] -= y; P[j + 8] -= z; }          // (it does not fold sharper than a hose)
+            for (let i = 0; i < N; i++) { const j = i * 3 + 1, m = fy + THICK[s] * (1 + 0.9 * Math.floor(i / 10)) + (sp.att ? 0 : s * 0.012); if (P[j] < m) P[j] = m; }
+          }
+          if (!q.sp && P[N * 3 - 2] <= fy + 0.04 && go > 0.3) { q.sp = true; splat(P[N * 3 - 3], fy + 0.004, P[N * 3 - 1], 0, 1, 0, 0.45 + 0.3 * R()); if (s === 0) pool(P[N * 3 - 3], fy + 0.1, P[N * 3 - 1], 0.42); }
+        }
+        sp.org.forEach(function (o) { if (o.rest) return; o.v.y -= 9.8 * dt; o.m.position.addScaledVector(o.v, Math.min(dt, 0.03)); o.m.rotation.x += o.w.x * dt; o.m.rotation.y += o.w.y * dt; o.m.rotation.z += o.w.z * dt; const y = fy + 0.026; if (o.m.position.y < y) { o.m.position.y = y; if (!o.hit) { o.hit = true; splat(o.m.position.x, fy + 0.004, o.m.position.z, 0, 1, 0, 0.5); sound(o.m.position, 0.45); } if (o.v.y < -1.2) { o.v.y *= -0.18; o.v.x *= 0.5; o.v.z *= 0.5; o.w.multiplyScalar(0.4); } else { o.rest = true; o.m.rotation.x = Math.round(o.m.rotation.x / Math.PI) * Math.PI; o.m.rotation.z = Math.round(o.m.rotation.z / Math.PI) * Math.PI; } } mv = 1; });
+        sp.drip -= dt; if (sp.drip <= 0 && (sp.att || sp.life > 38)) { sp.drip = 0.16 + 0.2 * R(); const q = sp.s[(R() * ST) | 0].p, j = ((2 + R() * (N - 3)) | 0) * 3; if (q[j + 1] > fy + 0.08) drop(q[j], q[j + 1] - 0.02, q[j + 2], 0, -0.1, 0, 1.3 + R(), 0.6 + 0.6 * R()); }
+        return mv;
+      }
+      function draw(sp) {                                                            // the ropes as tubes: lumpy, coiled round their own line, thin where they leave the body
+        const P = sp.g.attributes.position.array, Q = sp.g.attributes.normal.array, fade = sp.att ? 1 : Math.min(1, sp.life / 3); let v = 0;
+        for (let s = 0; s < ST; s++) {
+          const p = sp.s[s].p, ph = sp.ph[s], go = Math.min(1, sp.s[s].l / (SEG * LONG[s])), at = function (i, o) { const x = i / SUB2, k = Math.min(N - 2, x | 0), f = x - k, j = k * 3, h = Math.max(0, k - 1) * 3, n = Math.min(N - 1, k + 2) * 3, f2 = f * f, f3 = f2 * f, w0 = -0.5 * f3 + f2 - 0.5 * f, w1 = 1.5 * f3 - 2.5 * f2 + 1, w2 = -1.5 * f3 + 2 * f2 + 0.5 * f, w3 = 0.5 * f3 - 0.5 * f2; return o.set(p[h] * w0 + p[j] * w1 + p[j + 3] * w2 + p[n] * w3, p[h + 1] * w0 + p[j + 1] * w1 + p[j + 4] * w2 + p[n + 1] * w3, p[h + 2] * w0 + p[j + 2] * w1 + p[j + 5] * w2 + p[n + 2] * w3); };
+          at(0, a); e1.set(1, 0, 0);
+          for (let i = 0; i < RN; i++) {
+            if (i < RN - 1) at(i + 1, b); else b.copy(a).addScaledVector(c, 0.01); c.subVectors(b, a); if (c.lengthSq() < 1e-9) c.set(0, -1, 0); c.normalize(); e1.addScaledVector(c, -e1.dot(c)); if (e1.lengthSq() < 1e-4) e1.set(c.y, c.z, c.x).addScaledVector(c, -(c.y * c.x + c.z * c.y + c.x * c.z)); e1.normalize(); e2.crossVectors(c, e1);
+            const u = i / (RN - 1), co = 0.02 * go * Math.min(1, i / 7) * (LOOP[s] && sp.att ? Math.min(1, (RN - 1 - i) / 7) : 1) * (sp.fl && a.y < sp.fl[0] + 0.17 ? 0.3 : 1), q = i * 0.62 + ph, ox = Math.cos(q) * co, oy = Math.sin(q) * co, end = i === 0 || i === RN - 1 ? 0.35 : 1, rad = fade * (0.4 + 0.6 * go) * THICK[s] * end * (1 + 0.13 * Math.sin(i * 1.25 + ph) + 0.05 * Math.sin(i * 0.4 + ph) + (s === 2 ? 0.75 * Math.exp(-Math.pow((u - 0.8) * 9, 2)) : 0));
+            let cy = a.y + e1.y * ox + e2.y * oy; const cx = a.x + e1.x * ox + e2.x * oy, cz = a.z + e1.z * ox + e2.z * oy, fl = sp.fl ? sp.fl[0] + rad * 0.85 : -1e9; if (cy < fl) cy = fl;
+            for (let k = 0; k < K; k++, v += 3) { const w = k / K * 6.2832, x = Math.cos(w), y = Math.sin(w), nx = e1.x * x + e2.x * y, ny = e1.y * x + e2.y * y, nz = e1.z * x + e2.z * y; Q[v] = nx; Q[v + 1] = ny; Q[v + 2] = nz; P[v] = cx + nx * rad; P[v + 1] = cy + ny * rad; P[v + 2] = cz + nz * rad; }
+            a.copy(b);
+          }
+        }
+        sp.g.attributes.position.needsUpdate = true; sp.g.attributes.normal.needsUpdate = true;
+      }
+      return {
+        list: list, feed: function (key, A, S, d, F, dt) { try { feed(key, A, S, d, F, dt); } catch (e) { if (!list.told) { list.told = true; console.error('PROTEX: guts', e); } } },
+        clear: function () { while (list.length) kill(0); },
+        step: function (dt) {
+          for (let i = list.length - 1; i >= 0; i--) {
+            const sp = list[i]; if (sp.att && clock - sp.seen > 0.3) {                // off the spike: it all comes with it, in one last rush
+              sp.att = false; sp.slip = 1; sp.h.forEach(function (m) { m.visible = false; }); chunks(sp.O, DOWN, 8); spray(sp.O, sp.d, 60, 1.3, 0.9, 0.3); sound(sp.O, 0.9); if (sp.fl) splat(sp.O.x, sp.fl[0] + 0.004, sp.O.z, 0, 1, 0, 0.8);
+            }
+            if (!sp.att) { sp.life -= dt; if (sp.life <= 0) { kill(i); continue; } if (sp.life < 3) { sp.org.forEach(function (o) { o.m.scale.setScalar(Math.max(0.01, sp.life / 3)); }); draw(sp); } }
+            if (sp.still > 1.5 && !sp.att) continue;                                 // (it has come to rest: nothing to work out)
+            const mv = sim(sp, dt); sp.still = mv < 0.0012 && !sp.att ? sp.still + dt : 0; if (!sp.att && sp.life < 34) sp.still = 9; draw(sp);
+          }
+        }
+      };
+    })();
     /* ---- a spike through a fox: key tells wounds apart, u is the arm's userData (it holds the spike), S where the spike starts in the world, d its direction (unit), F its length ---- */
     const wounds = new Map(), wA = new V3(), wB = new V3(), wC = new V3(), wD = new V3();
     function sleeve(u, on) {                                          // the blood on the spike: a slightly fatter copy of it from 40% of the way out to the tip, a child of it so it moves with it
@@ -13378,6 +13486,7 @@ for (let y = 0; y < 1024; y += 5) for (let x = 0; x < 1024; x += 5) { const o = 
       w.u = u; w.seen = clock; w.t += dt;
       sleeve(u, true);
       if (!bloodOn) return;
+      Guts.feed(key, wA, S, d, F, dt);
       w.a += dt * (w.t < 1.5 ? 14 : 8);                                 // running out of the wound (heavier at first)
       while (w.a >= 1) { w.a -= 1; drop(wA.x + (R() - 0.5) * 0.07, wA.y - 0.03 + (R() - 0.5) * 0.05, wA.z + (R() - 0.5) * 0.07, (R() - 0.5) * 0.3, -0.15 - R() * 0.3, (R() - 0.5) * 0.3, 1.4 + R(), 0.7 + 0.7 * R()); }
       w.b += dt * 3;                                                   // and dripping off the spike beyond it
@@ -13472,6 +13581,7 @@ for (let y = 0; y < 1024; y += 5) for (let x = 0; x < 1024; x += 5) { const o = 
 
     // everything wet is gone: the drops, the stains, the pools, the prints
     function wetClear() {
+      Guts.clear();
       for (let i = 0; i < MAXD; i++) { dLife[i] = 0; dP[i * 4 + 1] = -9999; dP[i * 4 + 3] = 0; }
       dHigh = 0; dLive = 0; dNext = 0; dGeo.instanceCount = 0; drops.visible = false;
       sCnt = 0; sIdx = SPL_BIG; bIdx = 0; splB.fill(-999); splM.count = 0; splM.visible = false; sLo = 0; sHi = SPL_CAP - 1; crowd.fill(0); big.length = 0; leaks.length = 0; soles.clear(); gloves.forEach(function (h) { h.userData.blood = 0; h.userData.gloves.forEach(function (m) { m.visible = false; }); }); gloves.clear();
@@ -13852,6 +13962,7 @@ for (let y = 0; y < 1024; y += 5) for (let x = 0; x < 1024; x += 5) { const o = 
       },
       hideOverlays: function () { const s = [false, bleedV.visible, false]; bleedV.visible = false; try { s[2] = CrsFx.hide(); } catch (e) { /* (not made yet) */ } return s; },
       showOverlays: function (s) { bleedV.visible = s[1]; try { CrsFx.show(s[2]); } catch (e) { /* (not made yet) */ } },
+      guts: Guts,
       update: function (dt, t) {
         clock += dt;
         UT.value = clock; uAmb.value = ambient();
@@ -13866,7 +13977,7 @@ for (let y = 0; y < 1024; y += 5) for (let x = 0; x < 1024; x += 5) { const o = 
         partStep(dt);
         } finally { pushSub = null; subOn = false; }                       // (whatever happens: everybody else looks at the whole world again)
         poolStep();
-        woundStep();
+        woundStep(); Guts.step(dt);
         gloveStep(dt);
         splStep();
       },

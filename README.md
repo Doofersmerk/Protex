@@ -2155,3 +2155,7 @@ Coming back from the boundary or the headset's menu dropped the game to less tha
 - **`shedMaps`**: at a pause, the shapes of the maps nobody is in leave the graphics chip (about 600 of 1690). They go back when the map is entered.
 - **`Rest`**: after a resume, 2.5 s of "ONE MOMENT" before the world is drawn, and then at 0.6 of the picture size, growing back in steps (`Fit.soft`). Four pictures slower than 0.33 s within a few stop the drawing for 3 s (at most once in 12 s).
 - The page's own canvas is 16 by 16 while the headset shows the game; after a session has ended the 2D lobby is drawn twice a second.
+
+## v329: the Stalker's spike
+
+The spike now opens the belly (`Guts`, in `Gore`): a torn hole in front and one behind, four lengths of gut (one hangs to the floor, two hang as loops, one is dragged through and lies over the spike), three organs that drop out one after the other, and blood that comes in pushes for the first seconds. The more the arm moves, the faster it all slips out. Off the spike everything falls, lies in coils and is gone after about 40 s. Each screen works it out by itself (nothing is sent); at most four at a time; about 0.2 ms a picture each on the test computer, and nothing once it lies still.
