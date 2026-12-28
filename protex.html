@@ -21082,7 +21082,7 @@ for (let y = 0; y < 1024; y += 5) for (let x = 0; x < 1024; x += 5) { const o = 
         x.fillStyle = 'rgba(0,0,0,0.18)'; for (let y = 0; y < h; y += 4) x.fillRect(0, y, w, 1);
         termT.tex.needsUpdate = true;
       }
-      const BUYS = [{ k: 'xp', n: 50, price: 30 }, { k: 'xp', n: 100, price: 70 }, { k: 'xp', n: 200, price: 150 }, { k: 'xp', n: 500, price: 325 }, { k: 'chips', n: 5, price: 200 }];      // the BUY tab: XP and NEUROCHIPS for cave cash (they go into the same wallet as the ones from quests and rounds)
+      const BUYS = [{ k: 'xp', n: 50, price: 50 }, { k: 'xp', n: 100, price: 100 }, { k: 'xp', n: 200, price: 200 }, { k: 'xp', n: 500, price: 500 }, { k: 'chips', n: 5, price: 200 }];      // the BUY tab: XP and NEUROCHIPS for cave cash (they go into the same wallet as the ones from quests and rounds)
       function walletOf() { try { const sh = Facility.built.shop; return sh && sh.addXp && sh.addChips && sh.wallet && sh.xpNeed ? sh : null; } catch (e) { return null; } }
       function buySig() { const sh = walletOf(), W = sh && sh.wallet; return W ? [W.lvl, W.xp, W.chips].join() : '-'; }
       function buyTabDraw(x, btn, now) {                                                          // the BUY tab: five things to buy with the cash from the ores

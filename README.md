@@ -2194,3 +2194,7 @@ The spike now opens the belly (`Guts`, in `Gore`): a torn hole in front and one 
 ## v336: the joystick is all of the movement
 
 With `JOYSTICK` on, in the Mines, the left stick alone moves you: forward, back, sideways, and anything between, against where you look. The paws do not push you there any more (so no jumping or climbing by arm), and an arm hanging into the floor does not shove you. A click of the left stick does not open the settings then; the right one does.
+
+## v337: XP costs $1 each
+
+In the BUY tab in the Mines every pack of XP now costs $1 for each XP (50, 100, 200, 500). It was $30, $70, $150 and $325. Neurochips are as they were (5 for $200).
