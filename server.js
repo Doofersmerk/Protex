@@ -15,7 +15,7 @@
  *   MAX_CONNECTIONS  sockets at once                          (default 1000)
  *   ALLOWED_ORIGINS  comma list of Origin values allowed for WebSockets, e.g. https://play.example.com
  *                    (default: any origin, since the server holds no private data)
- *   GAME_FILE        path of the game page                    (default ./protex.html next to this file)
+ *   GAME_FILE        path of the game page                    (default ./index.html next to this file; a plain page since the game was deleted)
  *   TICK_HZ          how often player state is broadcast      (default 15)
  *   Real-money Neurochip packs (all off unless STRIPE_SECRET_KEY is set; these ARE secrets: set them in the host's environment, never in a file):
  *   STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET  from the Stripe dashboard (the webhook points at <PUBLIC_URL>/pay/hook, event checkout.session.completed)
@@ -36,7 +36,7 @@ const MAX_ROOMS = +process.env.MAX_ROOMS || 200;
 const MAX_CONNECTIONS = +process.env.MAX_CONNECTIONS || 1000;
 const TICK_HZ = Math.max(5, Math.min(30, +process.env.TICK_HZ || 15));
 const ALLOWED = (process.env.ALLOWED_ORIGINS || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean);
-const GAME_FILE = process.env.GAME_FILE || path.join(__dirname, 'protex.html');
+const GAME_FILE = process.env.GAME_FILE || path.join(__dirname, 'index.html');
 
 const GHOST_MS = 30000;          // how long a dropped player's seat is held for reconnection
 const AWAY_MS = 8000;            // the same, for a player whose headset session has ended: it leaves after this much silence
@@ -1424,18 +1424,9 @@ const STATIC = {
   '/manifest.webmanifest': ['manifest.webmanifest', 'application/manifest+json', 'no-cache'],
   '/updated': ['updated.html', 'text/html; charset=utf-8', 'public, max-age=86400'],                       // (v330: where everybody ends up when the game is updated)
   '/sw.js': ['sw.js', 'application/javascript; charset=utf-8', 'no-cache'],
-  '/three.min.js': ['three.min.js', 'application/javascript; charset=utf-8', 'public, max-age=604800'],     // (the 3D library, r128: used only when its own host does not answer)
   '/icon-192.png': ['icon-192.png', 'image/png'],
   '/icon-512.png': ['icon-512.png', 'image/png'],
   '/icon-512-maskable.png': ['icon-512-maskable.png', 'image/png'],
-  '/darkness.mp3': ['darkness.mp3', 'audio/mpeg'],                 // (v250) the sound everyone hears while Sen is Darkness
-  '/voice1.mp3': ['voice1.mp3', 'audio/mpeg'],                     // (v256) Darkness voice lines: 1 "Aren't you tired of fighting?" / 2 "You can't outrun the emptiness.." (erase kills) / 3 "You all know the truth." (turning into Darkness)
-  '/voice2.mp3': ['voice2.mp3', 'audio/mpeg'],
-  '/voice3.mp3': ['voice3.mp3', 'audio/mpeg'],
-  '/wendigo_ping.mp3': ['wendigo_ping.mp3', 'audio/mpeg'],         // (v261) monster voice lines: the wendigo's hunt, the stalker's kill, the snapper's neck snap, and the shy guy's crying (a loop)
-  '/stalker_kill.mp3': ['stalker_kill.mp3', 'audio/mpeg'],
-  '/snapper_snap.mp3': ['snapper_snap.mp3', 'audio/mpeg'],
-  '/shy_cry.mp3': ['shy_cry.mp3', 'audio/mpeg'],
   '/privacy': ['privacy.html', 'text/html; charset=utf-8'],
   '/.well-known/assetlinks.json': ['assetlinks.json', 'application/json', 'no-cache']
 };
@@ -1567,7 +1558,7 @@ const server = http.createServer(function (req, res) {
   }
   if (url === '/' || url === '/index.html' || url === '/protex.html') {
     const g = gameHtml();
-    if (!g) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('protex.html not found next to server.js (or set GAME_FILE).'); }
+    if (!g) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('index.html not found next to server.js (or set GAME_FILE).'); }
     return sendGame(req, res, g);
   }
   const asset = STATIC[url];
