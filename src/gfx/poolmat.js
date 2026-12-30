@@ -13,7 +13,7 @@ const sun = new T.Vector3(.66, .40, .47).normalize();
 export const POOLF = /* glsl */`uniform sampler2D tW; uniform vec4 uHole[2]; const float WATER = ${WATER.toFixed(3)}; const vec3 SUN = vec3(${sun.toArray().map(v => v.toFixed(4)).join(',')}), SUNC = vec3(1.55, 1.30, .98);
 float ln(float x, float w) { float f = max(fwidth(x), .002), a = x - f * .5, b = x + f * .5; return clamp((floor(b) * w + min(fract(b), w) - floor(a) * w - min(fract(a), w)) / f, 0., 1.); }
 float caus(vec2 p) { float a = texture2D(tW, p * .30 + uTime * vec2(.010, .014)).r, b = texture2D(tW, p.yx * .26 + .37 - uTime * vec2(.013, -.007)).r; return min(a, b) * 4.1; }          // about 1 on average
-vec4 hall(vec2 p) { vec2 c = mod(floor((p - .3) / 16.), 61.); return vec4(hash12(c + 7.), hash12(c + 19.3), hash12(c + 41.7), hash12(c + 3.1)); }
+vec4 hall(vec2 p) { vec2 c = mod(floor((p - .4) / 16.), 61.); return vec4(hash12(c + 7.), hash12(c + 19.3), hash12(c + 41.7), hash12(c + 3.1)); }
 vec3 glaze(vec2 p) { float h = hall(p).y; return h < .66 ? vec3(.80, .755, .625) : (h < .78 ? vec3(.80, .80, .76) : (h < .87 ? vec3(.68, .77, .69) : (h < .91 ? vec3(.80, .69, .62) : vec3(.68, .75, .77)))); }
 vec4 plan(vec2 p) { return texture2D(uSM, (p + uBase) / SPAN); }
 float soft(float L) { return .34 * gOut + 1.02 * L / (1. + .35 * L); }

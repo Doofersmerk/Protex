@@ -20,5 +20,6 @@ export const F = {
   c_cabinet:  { w: .94, h: .92, d: .5, block: 1, store: 10, doors: { model: 'c_cabinet_door', at: [[-.435, .46, .222, 1], [.435, .46, .222, -1]], max: 1.9 }, at: [0, .5, .1], sound: 'locker' }, c_barrel: { w: .58, h: .88, d: .58, block: 1, tap: { at: [0, .14, .34], ml: 60000 }, fill: 1 },
   c_lamp:     { w: .3, h: 1.6, d: .3, block: 1, lamp: { units: 1, w: .62, y: 1.48 } }, c_lampw: { w: .16, h: .3, d: .2, wall: 1, y: 1.85, lamp: { units: 1, w: .5, y: 1.75, z: .12 } }, c_lampc: { w: .3, h: .36, d: .3, y: 2.698, hang: 1, lamp: { units: 2, w: 1.0, y: 2.38 } }, c_picture: { w: .52, h: .52, d: .03, wall: 1, y: 1.6 }, c_plant: { w: .24, h: .7, d: .24, block: 1 }, c_tiles: { w: 1.2, h: .016, d: 1.2 }, c_rug: { w: 1.5, h: .02, d: 1.0 },
   c_floor:    { w: 1.2, h: .1, d: 1.2, deck: 1 }, c_ceil: { w: 1.2, h: .08, d: 1.2, hang: 1 }, c_stairs: { w: .8, h: .92, d: 1.3, steps: [[-.48, .18], [-.24, .36], [0, .54], [.24, .72], [.48, .90]] }, c_window: { w: .8, h: 2.7, d: .2 }, c_doorframe: { w: 1, h: 2.1, d: .22, frame: 1 }, c_door: { w: .9, h: 2.05, d: .05, swing: 1, leaf: 'c_door', alone: 1 },
-  door:     { w: 1.0, h: 2.1, d: 0.24, y: 0, swing: 1, leaf: 'door', casing: 'doorframe' }
+  door:     { w: 1.0, h: 2.1, d: 0.24, y: 0, swing: 1, leaf: 'door', casing: 'doorframe' },
+  pdoor:    { w: 1.1, h: 2.14, d: .2, swing: 1, lim: 1, own: 1, posts: [[-.505, -.044], [.505, -.044]] }
 };
