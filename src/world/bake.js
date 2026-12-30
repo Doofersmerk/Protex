@@ -48,7 +48,7 @@ function bounce(src, k) {                                                       
   for (let i = 0; i < n * n; i++) src[i] = src[i] * (1 - k * 0.35) + tmp[i] * k;
 }
 const enc = v => Math.max(0, Math.min(255, Math.round(Math.sqrt(Math.max(0, v) / 2) * 255)));
-export const GAIN = 0.62; const full = v => v === WALL || v === BUILT || v === REINF || v === 9;
+export const GAIN = 0.92; const full = v => v === WALL || v === BUILT || v === REINF || v === 9;
 
 export function bakeLight(lamps) {
   D.fill(0); DX.fill(0); DZ.fill(0); F.fill(0); let fl = false;

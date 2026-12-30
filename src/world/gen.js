@@ -126,14 +126,14 @@ function mend(M, rooms, fill) {
   }
 }
 
-// the lamps hang in the grid of the ceiling: 1.2 x 0.6 m, every 3 m one way and 2.4 m the other
+// the lamps hang in the grid of the ceiling: 1.2 x 0.6 m, every 4.8 m one way and 3.6 m the other
 export const LAMP = { off: 0, on: 1, dim: 2, flick: 3 };
 function lamps(b, r) {
   const L = [], X0 = b.bx * BL, Z0 = b.bz * BL, mod = (a, n) => ((a % n) + n) % n, D = b.dark, has = new Set();
   const clear = (x, z) => { for (let j = -3; j < 3; j++) for (let i = -4; i < 4; i++) { const px = x + i, pz = z + j; if (px < 0 || pz < 0 || px >= BL || pz >= BL || b.M[pz * BL + px] !== OPEN) return false; } return true; };
   const add = (x, z) => { const v = r(), s = D ? (v < 0.12 - 0.08 * D ? LAMP.on : (v < 0.2 ? LAMP.flick : (v < 0.26 ? LAMP.dim : LAMP.off))) : (v < 0.80 ? LAMP.on : (v < 0.90 ? LAMP.off : (v < 0.965 ? LAMP.dim : LAMP.flick))); L.push({ x, z, s, w: 0.86 + 0.24 * r() }); const q = b.R[z * BL + x]; if (q >= 0) { has.add(q); if (s === LAMP.on) b.rooms[q].lit = (b.rooms[q].lit || 0) + 1; } };
-  for (let z = 6 - mod(Z0, 12); z < BL; z += 12) for (let x = 9 - mod(X0, 15); x < BL; x += 15) if (z > 0 && x > 0 && clear(x, z)) add(x, z);
-  b.rooms.forEach(q => { if (has.has(q.n)) return; const x = Math.round((q.x0 + q.x1) / 6) * 3, z = Math.round((q.z0 + q.z1) / 6) * 3; if (clear(x, z)) { add(x, z); if (Math.max(q.x1 - q.x0, q.z1 - q.z0) > 40) for (const s of [-15, 15, -30, 30]) { const X = q.x1 - q.x0 > q.z1 - q.z0 ? x + s : x, Z = X === x ? z + Math.sign(s) * Math.abs(s) : z; if (X > q.x0 + 4 && X < q.x1 - 4 && Z > q.z0 + 3 && Z < q.z1 - 3 && clear(X, Z)) add(X, Z); } } });
+  for (let z = 6 - mod(Z0, 18); z < BL; z += 18) for (let x = 9 - mod(X0, 24); x < BL; x += 24) if (z > 0 && x > 0 && clear(x, z)) add(x, z);
+  b.rooms.forEach(q => { if (has.has(q.n)) return; const x = Math.round((q.x0 + q.x1) / 6) * 3, z = Math.round((q.z0 + q.z1) / 6) * 3; if (clear(x, z)) { add(x, z); if (Math.max(q.x1 - q.x0, q.z1 - q.z0) > 40) for (const s of [-24, 24, -48, 48]) { const X = q.x1 - q.x0 > q.z1 - q.z0 ? x + s : x, Z = X === x ? z + Math.sign(s) * Math.abs(s) : z; if (X > q.x0 + 4 && X < q.x1 - 4 && Z > q.z0 + 3 && Z < q.z1 - 3 && clear(X, Z)) add(X, Z); } } });
   if (b.hall) { const h = b.hall.house; for (const l of L) { const x = l.x * PX, z = l.z * PX; if (inHouse(b.hall, x, z)) l.s = LAMP.off, l.gone = 1; else l.w *= .82; } const M2 = L.filter(l => !l.gone); if (h) for (const [x, z] of [[(h.X + h.split) / 2, h.Z + h.d / 2], [(h.split + h.X + h.w) / 2, h.Z + h.d / 2]]) M2.push({ x: Math.round(x), z: Math.round(z), s: h.lit ? LAMP.on : LAMP.off, w: .72, in: 1 }); return M2; } return L;
 }
 export function spawnPoint() { return { x: 24, z: 24 }; }                     // metres: the middle of block 0, 0

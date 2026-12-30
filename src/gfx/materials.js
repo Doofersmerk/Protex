@@ -44,7 +44,7 @@ void main() {
     vec2 uv = vec2(along, y) / 1.2; col = texture2D(tC, uv).rgb; vec4 mac = texture2D(tM, vec2(along * .0833 + plane * .37, plane * .291 + y * .05)); vec4 mac2 = texture2D(tM, vec2(along * .4167 - plane * .13, y * .31 + plane * .7));
     vec3 g = texture2D(tG, vec2(along / 4.8 + floor(plane * 5. + .5) * .273, 1. - (y > 2.7 ? 1.3 : y) / 2.7)).rgb;
     float wet = smoothstep(.35, .75, mac.g + mac.r * .5), dirt = g.r * (.30 + .9 * mac.g) + mac2.g * .10, ring = g.g * smoothstep(.47, .66, mac.g * .7 + mac.b * .45);
-    col *= mix(vec3(1.), vec3(.60, .55, .44), clamp(dirt, 0., 1.)); col *= mix(vec3(1.), vec3(.66, .50, .28), clamp(ring * .8, 0., 1.)); col *= mix(vec3(1.), vec3(.5, .44, .36), g.b * .55); col *= .90 + .2 * mac2.g;
+    col *= mix(vec3(1.), vec3(.60, .55, .44), clamp(dirt * .62, 0., 1.)); col *= mix(vec3(1.), vec3(.66, .50, .28), clamp(ring * .42, 0., 1.)); col *= mix(vec3(1.), vec3(.5, .44, .36), g.b * .32); col *= .90 + .2 * mac2.g;
     #if NORMALS == 1
     vec3 nm = texture2D(tN, uv).rgb; vec2 q = (nm.rg - .5) * 2.; N = normalize(n + vec3(tg.x, 0., tg.y) * q.x * .8 - vec3(0., 1., 0.) * -q.y * .8); rough = nm.b;
     #endif
@@ -81,8 +81,8 @@ void main() {
   #if NORMALS == 1
   vec2 q = (texture2D(tN, uv).rg - .5) * 2. * (1. - far); N = normalize(vec3(q.x, 1., q.y));
   #endif
-  float damp = clamp(m.r * 1.15 + m2.r * .25 - .12, 0., 1.), stain = clamp(m.b * .8 + m2.b * .45, 0., 1.);
-  col *= mix(1., .52, damp * .85); col *= mix(vec3(1.), vec3(.56, .43, .30), stain * .7); col *= .86 + .28 * m.g; col *= mix(1., .90 + .2 * m2.g, .8);
+  float damp = clamp(m.r * 1.15 + m2.r * .25 - .36, 0., 1.), stain = clamp(m.b * .8 + m2.b * .45 - .22, 0., 1.);
+  col *= mix(1., .58, damp * .8); col *= mix(vec3(1.), vec3(.60, .48, .35), stain * .55); col *= .86 + .28 * m.g; col *= mix(1., .90 + .2 * m2.g, .8);
   float shade = L * (.90 + .75 * dot(N.xz, l.yz)); vec3 c = col * LAMP * shade * 1.42; vec3 V = normalize(vP - cameraPosition);
   float fres = .02 + .30 * pow(1. - max(0., -V.y), 5.); c += mirror(vP, V, normalize(mix(vec3(0., 1., 0.), N, .22)), mix(.9, .25, damp)) * (fres * (.25 + 2.2 * damp) + .035 * damp) * L;
   c += col * torch(vP, N); gl_FragColor = vec4(grain(finish(c, vD, vP, L), gl_FragCoord.xy), 1.);
@@ -100,7 +100,7 @@ void main() {
   L = max(L, .62 * gOut);
   #endif
   vec3 col = texture2D(tC, uv).rgb; vec2 tile = floor(vL.xz / .6); float h = hash12(mod(tile, 40.) + 3.1); vec3 m = texture2D(tM, vL.xz / 12. + .17).rgb, m2 = texture2D(tM, vL.zx / 3. + h * .7).rgb;
-  float st = clamp(m2.b * 1.3 * step(.80, h) + m.b * .75, 0., 1.); col *= mix(vec3(1.), vec3(.60, .44, .24), st * .85); col *= .90 + .16 * fract(h * 7.7) - .12 * step(.93, fract(h * 13.3)); vec3 N = vec3(0., -1., 0.);
+  float st = clamp(m2.b * 1.3 * step(.80, h) + m.b * .75, 0., 1.); col *= mix(vec3(1.), vec3(.60, .44, .24), st * .5); col *= .90 + .16 * fract(h * 7.7) - .12 * step(.93, fract(h * 13.3)); vec3 N = vec3(0., -1., 0.);
   #if NORMALS == 1
   vec2 q = (texture2D(tN, uv).rg - .5) * 2.; N = normalize(vec3(q.x, -1., q.y));
   #endif

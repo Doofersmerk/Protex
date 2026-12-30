@@ -50,7 +50,7 @@ export class Player {
     this.rig.updateMatrixWorld(true); this.headNow();
   }
   ground(x, z, y) { let g = 0; for (const b of this.boxes(x, z)) { if (!b.low || b.h > y + .3) continue; const lx = (x - b.x) * b.c - (z - b.z) * b.s, lz = (x - b.x) * b.s + (z - b.z) * b.c; if (Math.abs(lx) < b.w && Math.abs(lz) < b.d) g = Math.max(g, b.h); } return g; }
-  foot(x, z, g) { const wet = this.damp ? this.damp(x, z) : 0; if (wet > .55 && Math.random() < .8) A.any('wet', 4, { gain: .32 * g }); else A.any('step', 8, { gain: .42 * g }); this.onStep && this.onStep(x, z, g); }
+  foot(x, z, g) { const wet = this.damp ? this.damp(x, z) : 0; if (wet > .68 && Math.random() < .8) A.any('wet', 4, { gain: .32 * g }); else A.any('step', 8, { gain: .42 * g }); this.onStep && this.onStep(x, z, g); }
   sitOn(p) { this.sit = { ...p, hx: this.head.x, hz: this.head.z }; this.rig.position.x += p.x - this.head.x; this.rig.position.z += p.z - this.head.z; this.rig.updateMatrixWorld(true); this.headNow(); this.last = { x: p.x, z: p.z }; this.crouchOn = false; this.y = 0; }
   stand() { const s = this.sit; if (!s) return; this.sit = null; const p = s.out || { x: s.x, z: s.z }; this.rig.position.x += p.x - this.head.x; this.rig.position.z += p.z - this.head.z; this.last = { x: p.x, z: p.z }; this.rig.updateMatrixWorld(true); this.onStand && this.onStand(); }
   black(to = 1, speed = 2.4) { this.fadeTo = to; this.fadeSpeed = speed; return new Promise(r => { const t = setInterval(() => { if (Math.abs(this.fade - to) < .01 || this.fadeTo !== to) { clearInterval(t); r(); } }, 16); }); }
