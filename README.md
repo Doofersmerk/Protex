@@ -8,6 +8,8 @@ A Backrooms survival game for Meta Quest, in the browser (WebXR, three.js). Leve
 - `server.js`, `server/` the server (no dependencies)
 - `tools/` makes textures, labels, models (Blender as a Python module), sounds, music and letters. Nothing is downloaded
 - `tests/` `node tests/gen.test.mjs`, `loot`, `survival`, `items`
+- `server/social.js`, `server/ws.js` people, friends, invitations, open worlds and the wire between players. Worlds live in the headset of their host; the server only passes messages on. Friend lists are kept by the headsets too, so a server without a lasting disk loses nothing (set `DATA_DIR` where there is one)
+- `src/net/` the same from the headset's side: `link.js` sign-in and friends, `net.js` hosting and joining, `people.js` the bodies of the others, `voice.js` voices
 - `legacy/` the earlier PROTEX multiplayer server and its tests, kept as it was
 
 Branches: `test` is the test site, `main` is the real one.
