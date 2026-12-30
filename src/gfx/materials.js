@@ -6,20 +6,28 @@ export const U = {
   uLM: { value: null }, uSM: { value: null }, uTime: { value: 0 }, uFlick: { value: 1 }, uOut: { value: new T.Vector4(0, 0, 1, 1) }, uBase: { value: new T.Vector2() },
   uGrade: { value: new T.Vector4(1, 1, 1, 0) },          // brightness, contrast, colour, grain
   uFog: { value: new T.Vector2(0.021, 1) }, uTorch: { value: new T.Vector4(0, 0, 0, 0) }, uTorchDir: { value: new T.Vector3(0, 0, -1) }, uMind: { value: 0 }, uHall: { value: [new T.Vector4(), new T.Vector4()] },
-  uLamp: { value: new T.Vector3(1, .955, .74) }, uHaze: { value: new T.Vector3(.150, .132, .052) }, uEdge: { value: new T.Vector3(.075, .066, .026) }, uCast: { value: new T.Vector3(1.02, 1, .93) }, uCeil: { value: H }          // colour of the light, the haze, what is at the end of sight, the film, and how high the ceiling is: another level sets others
+  uLamp: { value: new T.Vector3(1, .955, .74) }, uHaze: { value: new T.Vector3(.150, .132, .052) }, uEdge: { value: new T.Vector3(.075, .066, .026) }, uCast: { value: new T.Vector3(1.02, 1, .93) }, uCeil: { value: H }, uSoft: { value: 0 }          // colour of the light, the haze, what is at the end of sight, the film, and how high the ceiling is: another level sets others
 };
 export const COMMON = /* glsl */`
-uniform sampler2D uLM, uSM; uniform float uTime, uFlick, uMind; uniform vec4 uOut, uGrade; uniform vec2 uFog, uBase; uniform vec4 uTorch; uniform vec3 uTorchDir, uLamp, uHaze, uEdge, uCast; uniform float uCeil;
+uniform sampler2D uLM, uSM; uniform float uTime, uFlick, uMind; uniform vec4 uOut, uGrade; uniform vec2 uFog, uBase; uniform vec4 uTorch; uniform vec3 uTorchDir, uLamp, uHaze, uEdge, uCast; uniform float uCeil, uSoft;
 #define LAMP uLamp
 #define CEIL uCeil
 const float SPAN = ${(RING * CHM).toFixed(1)};
 float gOut;
-vec4 lightAt(vec2 p) { vec4 l = texture2D(uLM, (p + uBase) / SPAN); gOut = mix(uOut.w, 1., smoothstep(uOut.z * .75, uOut.z, distance(p, uOut.xy))); float a = l.r * l.r * 2., f = l.a * l.a * 2. * uFlick; return vec4(max(0., a + f - .012) * gOut + .012, (l.gb - .498) * 2., 1.); }
+vec4 lightAt(vec2 p) { vec4 l = texture2D(uLM, (p + uBase) / SPAN); gOut = mix(uOut.w, 1., smoothstep(uOut.z * .75, uOut.z, distance(p, uOut.xy))); float a = l.r * l.r * 2., f = l.a * l.a * 2. * uFlick; vec4 o = vec4(max(0., a + f - .012) * gOut + .012, (l.gb - .498) * 2., 1.);
+  #ifndef POOLS
+  // in the pools everything that is not tile (hands, things, people) gets the same soft light as the room: daylight from all sides, from the windows, and from the roof
+  if (uSoft > .5) { float d = l.a * 10., up = texture2D(uSM, (p + vec2(4.45, 3.17) + uBase) / SPAN).g; o.x = gOut * (.46 + 1.05 * o.x / (1. + .35 * o.x) + step(.25, d) * exp(-d * .055) * .34 + smoothstep(.12, .95, up) * .42); o.yz *= .62; }
+  #endif
+  return o; }
 vec2 lampAt(vec2 p) { return texture2D(uSM, (p + uBase) / SPAN).rg; }
 float hash12(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 vec3 mirror(vec3 p, vec3 v, vec3 n, float rough) { vec3 r = reflect(v, n); if (r.y < .06) return vec3(0.); vec2 h = p.xz + r.xz * (CEIL - p.y) / r.y; vec2 s = lampAt(h); float k = rough < .5 ? mix(s.r, s.g, rough * 2.) : s.g; return LAMP * k * gOut * smoothstep(9., 2., distance(h, p.xz)); }
 vec3 torch(vec3 p, vec3 n) { if (uTorch.w <= 0.) return vec3(0.); vec3 d = uTorch.xyz - p; float l = length(d); d /= l; float c = dot(-d, uTorchDir), spot = smoothstep(.86, .985, c) * .8 + smoothstep(.6, .95, c) * .16; return vec3(1., .93, .78) * uTorch.w * spot * max(0., dot(n, d) * .85 + .15) * 14. / (1. + l * l * 1.1); }
 vec3 finish(vec3 c, float dist, vec3 p, float L) {
+  #ifndef POOLS
+  if (uSoft > .5 && p.y < -.13) { float dp = -.13 - p.y, way = cameraPosition.y < -.13 ? dp * .6 + dist * .7 : dp * (1. + 1. / max(.30, abs(normalize(p - cameraPosition).y))); c = mix(c * exp(-way * vec3(.80, .125, .20)), vec3(.012, .150, .128) * L, 1. - exp(-way * .25)); }          // what is under water
+  #endif
   float f = 1. - exp(-pow(dist * uFog.x * (1. + uMind * .9), 1.7)); f = clamp(f * uFog.y, 0., 1.); vec3 haze = uHaze * mix(.55, 1., gOut) ; c = mix(c, haze * (.35 + .65 * min(1., L * 1.4)), f); c = mix(c, uEdge * mix(.55, 1., gOut), smoothstep(40., 47.5, dist));
   c *= uGrade.x * 1.22; c = c * (1. + c * .09) / (1. + c * .55);                               // shoulder of old tape
   float y = dot(c, vec3(.3, .59, .11)); c = mix(vec3(y), c, 1.12 * uGrade.z * (1. - .55 * uMind)); c = mix(vec3(.18), c, uGrade.y); c = max(c, 0.); c.rgb = c * uCast + vec3(.0030, .0032, .0016);
@@ -32,7 +40,7 @@ void main() { vL = position; vK = kind; vec4 w = modelMatrix * vec4(position, 1.
 const HEADF = /* glsl */`precision highp float; varying vec3 vP; varying vec3 vL; varying vec3 vN; varying float vD; varying float vK;` + COMMON;
 
 const mats = []; export const setDefine = (k, v) => mats.forEach(m => { if (m.defines[k] !== v) { m.defines[k] = v; m.needsUpdate = true; } });
-export function make(o) { const m = new T.ShaderMaterial({ vertexShader: o.vs || VERT, fragmentShader: HEADF + o.fs, uniforms: { ...U, ...o.u }, defines: { NORMALS: 1, ...o.d }, ...o.m }); mats.push(m); return m; }
+export function make(o) { const m = new T.ShaderMaterial({ vertexShader: o.vs || VERT, fragmentShader: HEADF + o.fs, uniforms: { ...U, ...o.u }, defines: { NORMALS: 1, ...(o.fs.includes('const vec3 SUN = ') ? { POOLS: 1 } : {}), ...o.d }, ...o.m }); mats.push(m); return m; }
 
 export function wallMat(t, dmg, tall) {
   const u = { tC: { value: t.wall_c }, tN: { value: t.wall_n }, tG: { value: t.wall_g }, tM: { value: t.macro } }, fs = /* glsl */`uniform sampler2D tC, tN, tG, tM;
