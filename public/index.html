@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hollow Reality</title>
+<meta name="description" content="Level 0. A survival game for Meta Quest."><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon-192.png"><meta name="theme-color" content="#17140a">
+<style>
+@font-face{font-family:AN;src:url(fonts/archivo-narrow-latin-600-normal.woff2);font-weight:600}@font-face{font-family:SE;src:url(fonts/special-elite-latin-400-normal.woff2)}
+html,body{margin:0;height:100%;background:#17140a;color:#d9cda4;font:20px/1.45 SE,"Courier New",monospace;overflow:hidden}canvas{position:fixed;inset:0;width:100%!important;height:100%!important}
+#f{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;box-sizing:border-box;padding:min(8vw,90px);background:linear-gradient(90deg,rgba(18,15,6,.86),rgba(18,15,6,.25) 70%,rgba(18,15,6,0))}
+h1{font:600 clamp(52px,9vw,132px)/.88 AN,Arial Narrow,sans-serif;letter-spacing:.01em;margin:0 0 22px;color:#efeada;text-transform:uppercase}p{margin:0 0 26px;max-width:34em}
+button{align-self:flex-start;font:600 34px/1 AN,Arial Narrow,sans-serif;color:#17140a;background:#e6d793;border:0;padding:20px 34px;cursor:pointer}button:hover,button:focus-visible{background:#fff3b8;outline:3px solid #fff}button[disabled]{background:none;color:#a89c74;padding-left:0;cursor:default}#e{color:#e59a7c;margin:18px 0 0;min-height:1.4em}
+</style></head>
+<body><div id="f"><h1>Hollow<br>Reality</h1><p id="t">Level 0. Put the headset on, headphones if you have them.</p><button id="go" disabled>Loading</button><p id="e" role="status"></p></div>
+<script src="game.js"></script></body></html>

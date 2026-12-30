@@ -1,9 +1,17 @@
-# PROTEX
+# Hollow Reality
 
-The game itself was deleted on 2026-12-28. What is left:
+A Backrooms survival game for Meta Quest, in the browser (WebXR, three.js). Level 0 only, endless, built so that more can follow.
 
-- **Multiplayer server** (`server.js`, no dependencies): rooms and codes, quick join, names, voice links, moderators, bans and reports, votes and rounds. Start it with `npm start`, test it with `npm test`.
-- **Meta Quest app files**: `manifest.webmanifest`, the icons, `sw.js`, `assetlinks.json`, `privacy.html`, `STORE_LISTING.md` and the app builder in `.github/workflows/build-apk.yml`.
-- `index.html`: the plain page that opens where the game was. `updated.html`: where players were sent by an update.
+- `src/` the game, `src/config.js` every balancing number, `src/items.js` things to carry, `src/furniture.js` what stands in rooms
+- `src/world/` plan (`gen.js`), placement (`furnish.js`), baked light and walls (`bake.js`), streaming (`stream.js`)
+- `public/` what the browser gets. `npm run build` writes `game.js` and `worker.js` there; they are committed, so the server only runs `npm start`
+- `server.js`, `server/` the server (no dependencies)
+- `tools/` makes textures, labels, models (Blender as a Python module), sounds, music and letters. Nothing is downloaded
+- `tests/` `node tests/gen.test.mjs`, `loot`, `survival`, `items`
+- `legacy/` the earlier PROTEX multiplayer server and its tests, kept as it was
 
-The last version of the game is v343, commit `37d5714` in this repository's history.
+Branches: `test` is the test site, `main` is the real one.
+
+`/?dev` opens the page without a headset, for tests.
+
+Hands: `generic-hand` from WebXR Input Profiles (MIT). Fonts: SIL Open Font Licence. three.js: MIT.

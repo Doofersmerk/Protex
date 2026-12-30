@@ -1,0 +1,64 @@
+// How things open, and what they look like open. Everything is done with two hands: one holds, the other twists, pulls, tears or lifts.
+import * as T from 'three'; import { ITEMS } from './items.js'; import { S } from './settings.js'; import { A } from './audio.js'; import { plainMat } from './gfx/batch.js'; import { make, U } from './gfx/materials.js';
+const V = () => new T.Vector3(), a = V(), b = V(), c = V(), d = V(), lip = V(), q1 = new T.Quaternion(), q2 = new T.Quaternion(), p1 = V(), s1 = V(), M = new T.Matrix4(), N = new T.Matrix4();
+const can = o => ({ how: 'pull', open: o, lid: 'lid', at: [0, .056, .014], mouth: [0, .055, 0], hint: 'Pull the ring.' });
+export const OPENS = {
+  water: { how: 'twist', body: 'water_b', liq: 'water_l', cap: 'water_cap', at: [0, .098, 0], mouth: [0, .104, 0], turns: .75, up: .008, neck: .55 }, almond: { how: 'twist', body: 'almond_b', liq: 'almond_l', cap: 'almond_cap', at: [0, .092, 0], mouth: [0, .094, 0], turns: .55, up: .006, neck: .5 }, jug: { how: 'twist', body: 'jug_b', liq: 'jug_l', cap: 'jug_cap', at: [0, .136, 0], mouth: [0, .143, 0], turns: .85, up: .009, neck: .45 },
+  can_beans: can('open_beans'), can_peaches: can('open_peaches'), can_soup: can('open_soup'), ration: { ...can('open_ration'), at: [0, .036, .014], mouth: [0, .036, 0], lidS: 1.24 },
+  bar: { how: 'tear', open: 'bar_o1', open2: 'bar_o2', at: [.052, 0, 0], mouth: [.06, 0, 0], hint: 'Take the other end and tear it open.' }, cookies: { how: 'tear', open: 'open_cookies', at: [.085, 0, 0], mouth: [.09, 0, 0], piece: 'cookie', hint: 'Take the other end and tear it open.' }, fruit: { how: 'tear', open: 'open_fruit', at: [0, .082, 0], mouth: [0, .09, 0], piece: 'apricot', hint: 'Take the top and tear it open.' }, crisps: { how: 'tear', open: 'open_crisps', at: [0, .078, 0], mouth: [0, .085, 0], piece: 'chip', hint: 'Take the top and tear it open.' },
+  crackers: { how: 'flap', open: 'open_crackers', at: [0, .090, 0], mouth: [0, .1, 0], piece: 'cracker', hint: 'Lift the flap on top.' }, aid: { how: 'flap', open: 'open_aid', at: [0, .01, .05], piece: 'gauze', lid: 'aid_lid', hint: 'Lift the lid.' }
+};
+export const isOpen = it => { const O = OPENS[it.k]; return !O || (O.how === 'twist' ? !!it.nc : !!it.o); };
+
+// drawing: glass and liquid have their own passes; far away a bottle is the simple closed model
+export class ItemArt {
+  constructor(g) { this.b = g.batch; this.gl = g.glass; this.lq = g.liquid; }
+  draw(k, it, m, hot = 0, far = 16) {
+    const O = OPENS[k], B = this.b; if (!O) return B.add(k, m, hot, far); const e = m.elements, dx = e[12] - B.cx, dz = e[14] - B.cz, near = dx * dx + dz * dz < 42;
+    if (O.how === 'twist') { if (!near) return B.add(k, m, hot, far); this.gl.add(O.body, m, hot, far); if (!(it && it.nc)) { const r = it && it.r || 0; N.makeRotationY(r * O.turns * 6.2832).setPosition(O.at[0], O.at[1] + r * O.up, O.at[2]); B.add(O.cap, M.multiplyMatrices(m, N), hot, far); } const q = it && it.q != null ? it.q : 1; if (q > .004) this.lq.add(O.liq, m, this.level(O.liq, m, q), far); return; }
+    if (it && it.o) { B.add(O.open2 && it.q != null && it.q < .5 ? O.open2 : O.open, m, hot, far); if (O.lid === 'aid_lid') { N.makeRotationX(-1.9).setPosition(0, .0175, -.0575); B.add('aid_lid', M.multiplyMatrices(m, N), 0, far); } return; }
+    const p = it && it.p || 0; if (p > .02 && O.lid) { B.add(O.open, m, hot, far); if (O.lid === 'aid_lid') N.makeRotationX(-1.9 * p).setPosition(0, .0175, -.0575); else { const s = O.lidS || 1; N.makeTranslation(0, O.at[1] - .002, -.034 * s).multiply(M.makeRotationX(-1.7 * p)).multiply(M.makeTranslation(0, 0, .034 * s)).scale(a.set(s, 1, s)); } return B.add(O.lid, M.multiplyMatrices(m, N), hot, far); } B.add(k, m, hot, far);
+  }
+  level(k, m, q) { const i = this.lq.info[k], e = m.elements; const cy = e[1] * i.c.x + e[5] * i.c.y + e[9] * i.c.z + e[13], sc = Math.hypot(e[4], e[5], e[6]), uy = Math.abs(e[5]) / sc, ex = (uy * i.size.y * .5 + Math.sqrt(Math.max(0, 1 - uy * uy)) * i.size.x * .5) * sc; return cy + (2 * q - 1) * ex; }
+}
+
+export class Streams {                                                            // water falling out of a bottle
+  constructor(scene) { this.mat = make({ vs: 'attribute float w; varying vec3 vP, vL, vN; varying float vD, vK; varying float vW; void main(){ vW = w; vL = position; vN = vec3(0., 1., 0.); vK = 0.; vec4 q = modelMatrix * vec4(position, 1.); vP = q.xyz; vec4 mv = modelViewMatrix * vec4(position, 1.); vD = length(mv.xyz); gl_Position = projectionMatrix * mv; }', fs: 'varying float vW; uniform vec3 uCol; void main(){ vec4 l = lightAt(vP.xz); float e = 1. - vW * vW; vec3 c = uCol * LAMP * l.x * (.6 + .9 * pow(1. - e, 2.)) + LAMP * l.x * step(.82, fract(vP.y * 23. + uTime * 9.)) * .35 * e; gl_FragColor = vec4(finish(c, vD, vP, l.x), (.28 + .5 * (1. - e)) * smoothstep(1., .9, abs(vW)));\n#include <colorspace_fragment>\n}', u: { uCol: { value: new T.Color(.62, .74, .74) } }, m: { transparent: true, depthWrite: false, side: T.DoubleSide } }); this.s = [0, 1, 2].map(() => { const g = new T.BufferGeometry(), n = 18; g.setAttribute('position', new T.BufferAttribute(new Float32Array(n * 6), 3).setUsage(T.DynamicDrawUsage)); const w = new Float32Array(n * 2), ix = []; for (let i = 0; i < n; i++) { w[i * 2] = -1; w[i * 2 + 1] = 1; if (i) ix.push(i * 2 - 2, i * 2 - 1, i * 2, i * 2 - 1, i * 2 + 1, i * 2); } g.setAttribute('w', new T.BufferAttribute(w, 1)); g.setIndex(ix); const m = new T.Mesh(g, this.mat); m.frustumCulled = false; m.visible = false; m.renderOrder = 8; scene.add(m); return { m, pts: Array.from({ length: n }, V), n: 0 }; }); }
+  clear() { this.s.forEach(s => { s.m.visible = false; }); }
+  // from p with speed v; the points it passes come back, for whoever wants to drink from it
+  show(i, p, v, wide, world, cam) { const s = this.s[i], P = s.pts, dt = .026; let x = p.x, y = p.y, z = p.z, vy = v.y, end = 0; for (let k = 0; k < P.length; k++) { P[k].set(x, y, z); if (!end) { vy -= 9.8 * dt; const X = x + v.x * dt, Z = z + v.z * dt; let Y = y + vy * dt; if (world.solid(X, Z, Y, Y)) end = k + 1; else { x = X; z = Z; if (Y < .004) { Y = .004; end = k + 2; } y = Y; } } } s.end = end || P.length; const A0 = s.m.geometry.attributes.position; for (let k = 0; k < P.length; k++) { a.copy(P[Math.min(P.length - 1, k + 1)]).sub(P[Math.max(0, k - 1)]); b.copy(cam).sub(P[k]); a.cross(b); const l = a.length() || 1, w = wide * (1 - .45 * Math.min(1, k / 9)) * (1 + .16 * Math.sin(k * 2.1 + U.uTime.value * 31)); a.multiplyScalar(w / l); A0.setXYZ(k * 2, P[k].x - a.x, P[k].y - a.y, P[k].z - a.z); A0.setXYZ(k * 2 + 1, P[k].x + a.x, P[k].y + a.y, P[k].z + a.z); } A0.needsUpdate = true; s.m.visible = true; return s; }
+}
+
+// ---- the second hand
+export function pinch(s, out) { return out.set(s.right ? -.012 : .012, -.055, -.042).applyMatrix4(s.h.grip.matrixWorld); }
+export function begin(G, s) {                                                     // a free hand closes near the opening of what the other one holds. true: it has something to do there
+  const o = G.other(s), it = o.held; if (!it || o.op) return false; const O = OPENS[it.k]; if (!O) return false; a.fromArray(O.at).applyMatrix4(o.m); pinch(s, b); const n = Math.min(b.distanceTo(a), s.pos.distanceTo(a)); if (n > (O.how === 'twist' ? .075 : .085)) return false;
+  if (isOpen(it)) { if (!O.piece) return false; const t = ITEMS[it.k], one = 1 / (t.eat ? t.eat.bites : t.heal.uses), q = it.q == null ? 1 : it.q; if (q <= .001) return false; it.q = Math.max(0, Math.round((q - one) * 1e4) / 1e4); const pc = { k: O.piece }; if (it.f != null) pc.f = it.f; G.setHeld(s, pc); s.byTrig = s.h.b.trigger; A.play(O.piece === 'gauze' ? 'grab' : 'wrapper', { gain: .35, rate: 1.1 }); s.h.buzz(.3, 18); if (it.q <= .001) { G.setHeld(o, null); A.play('paper', { gain: .5 }); } return true; }
+  if ((it.c || 1) > 1) { const rest = { ...it, c: it.c - 1 }; if (rest.c === 1) delete rest.c; delete it.c; const l = G.inv.add(rest); if (l) G.sess.req({ a: 'drop', it: l, p: o.pos.toArray(), r: [0, 0, 0, 1], v: [0, 0, 0] }); }
+  s.op = { O, it, o, how: O.how, ang: null, step: 0, d0: 0 }; pinch(s, c); s.op.l0 = c.clone().applyMatrix4(N.copy(o.m).invert()); s.op.d0 = b.copy(c).distanceTo(o.pos); s.h.buzz(.25, 15); return true;
+}
+export function work(G, s) {
+  const w = s.op, { O, it, o } = w, h = s.h; if (!(h.b.grip || h.b.trigger) || o.held !== it) { if (it.p && w.how !== 'twist') it.p = 0; s.op = null; return; } pinch(s, c);
+  if (w.how === 'twist') {
+    o.m.decompose(p1, q1, s1); h.grip.getWorldQuaternion(q2); q1.invert().multiply(q2); const g = 2 * Math.atan2(q1.y, q1.w); if (w.ang == null) w.ang = g; let dl = g - w.ang; dl = Math.atan2(Math.sin(dl), Math.cos(dl)); w.ang = g; if (Math.abs(dl) > .6) dl = 0; const r0 = it.r || 0, r = Math.max(0, r0 + dl / (6.2832 * O.turns)); it.r = Math.min(1, r); w.step += Math.abs(it.r - r0); if (w.step > .055) { w.step = 0; h.buzz(.30, 10); o.h.buzz(.12, 8); }
+    if (it.q == null && it.r > .10) { it.q = 1; A.play('cap', { gain: .7 }); h.buzz(.8, 45); } if (r0 > .02 && it.r <= .001) { A.play('put', { gain: .35, rate: 1.5 }); h.buzz(.6, 30); s.op.shut = true; }
+    a.fromArray(O.at).applyMatrix4(o.m); if (it.r >= 1 || (it.r > .45 && a.distanceTo(c) > .13)) { it.nc = 1; it.r = 0; s.op = null; G.setHeld(s, { k: O.cap }); s.capAway = false; s.byTrig = h.b.trigger; A.play('cap', { gain: .35, rate: 1.4 }); h.buzz(.5, 25); G.onOpened && G.onOpened(it); } else if (a.distanceTo(c) > .16) s.op = null; return;
+  }
+  let p = 0; if (w.how === 'tear') p = (c.distanceTo(o.pos) - w.d0) / .055; else { d.copy(c).applyMatrix4(N.copy(o.m).invert()).sub(w.l0); p = w.how === 'pull' ? (d.y * .75 - d.z * .75) / .062 : d.y / .045; } p = Math.max(0, Math.min(1, p)); if (p > (it.p || 0) + .12 || (w.how === 'tear' && p > .05 && !w.snd)) { h.buzz(.35 + p * .3, 16); if (!w.snd) { w.snd = true; A.play(w.how === 'pull' ? 'canopen' : (w.how === 'tear' ? 'wrapper' : (it.k === 'aid' ? 'cap' : 'box')), { gain: .75 }); } } it.p = Math.max(w.how === 'pull' ? (it.p || 0) : 0, p);
+  if (p >= 1) { it.o = 1; delete it.p; if (it.q == null) it.q = 1; s.op = null; h.buzz(.8, 50); o.h.buzz(.5, 40); if (w.how === 'pull') { G.setHeld(s, { k: 'lid' }); s.byTrig = h.b.trigger; } else A.play('paper', { gain: .6 }); G.onOpened && G.onOpened(it); }
+}
+export function recap(G, s) { const o = G.other(s), it = o.held, O = it && OPENS[it.k]; if (!O || O.how !== 'twist' || !it.nc || O.cap !== s.held.k) return false; a.fromArray(O.at).applyMatrix4(o.m); b.setFromMatrixPosition(s.m); const far = a.distanceTo(b); if (far > .075) s.capAway = true; if (!s.capAway || far > .032) return false; it.nc = 0; delete it.nc; it.r = .97; const tr = s.byTrig; G.setHeld(s, null); s.byTrig = tr; s.op = { O, it, o, how: 'twist', ang: null, step: 0 }; s.h.buzz(.5, 20); A.play('put', { gain: .25, rate: 1.7 }); return true; }
+
+// ---- pouring. An open bottle that is tipped runs out, whether there is a mouth under it or not
+export function pour(G, s, dt) {
+  const it = s.held, O = OPENS[it.k], t = ITEMS[it.k].drink, q = it.q == null ? 1 : it.q; let flow = 0; const L = 'pour' + s.i; if (it.nc && q > 0) {
+    a.set(0, 1, 0).transformDirection(s.m); const th = -.45 + O.neck * 1.5 * Math.sqrt(q) - .02; if (a.y < th) flow = Math.min(1, .15 + (th - a.y) * 1.5);
+    if (flow > 0) {
+      const rate = (it.k === 'jug' ? 190 : 85) * flow; let ml = Math.min(q * t.ml, rate * dt); p1.fromArray(O.mouth).applyMatrix4(s.m); d.copy(a).multiplyScalar(.28 + .5 * flow); d.addScaledVector(G.velocity(s), .5); const mouth = lip.set(0, -.088, -.082).applyMatrix4(G.player.camera.matrixWorld); let got = false; const st = G.streams.show(s.i, p1, d, .0035 + .0045 * flow, G.world, G.player.head);
+      if (p1.distanceTo(mouth) < .062) got = 'lips'; else for (let i = 0; i < Math.min(12, st.end); i++) if (st.pts[i].distanceTo(mouth) < .06) { got = 'air'; break; }
+      if (got) { if (got === 'lips') { G.streams.s[s.i].m.visible = false; ml = Math.min(ml, 62 * dt); } const k = (got === 'lips' ? 1 : .75) * ml / t.ml; G.surv.drink(t.thirst * k, (t.sanity || 0) * k, (t.hunger || 0) * k); s.gul = (s.gul || 0) + dt; if (s.gul > .52) { s.gul = 0; A.any('gulp', 3, { gain: .7 }); s.h.buzz(.2, 20); } G.onDrink && G.onDrink(it); }
+      else { const o = G.other(s), oi = o.held, OO = oi && OPENS[oi.k]; if (OO && OO.how === 'twist' && oi.nc) { c.fromArray(OO.mouth).applyMatrix4(o.m); for (let i = 0; i < Math.min(14, st.end); i++) if (st.pts[i].distanceTo(c) < .03) { G.fill(o, ml); break; } } }
+      it.q = Math.max(0, q - ml / t.ml); if (it.q < .003) it.q = 0; A.loop(L, 'pour', got === 'lips' ? 0 : .12 + .3 * flow, { at: st.pts[Math.min(st.pts.length - 1, st.end)], bus: 'fx', ref: .5, slew: .05 });
+    }
+  } if (!flow) { G.streams.s[s.i].m.visible = false; A.end(L); }
+}

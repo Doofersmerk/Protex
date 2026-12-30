@@ -1,0 +1,2 @@
+import { bakeChunk } from './bake.js'; import { forget } from './gen.js';
+self.onmessage = e => { const m = e.data; if (m.t === 'reset') { forget(); return; } if (m.t !== 'chunk') return; try { const c = bakeChunk(m.seed, m.cx, m.cz, m.opt); c.job = m.job; self.postMessage(c, [c.mask.buffer, c.mesh.pos.buffer, c.mesh.nor.buffer, c.mesh.idx.buffer, c.lm.buffer, c.sm.buffer, c.lamps.buffer]); } catch (err) { self.postMessage({ job: m.job, cx: m.cx, cz: m.cz, err: String(err && err.stack || err) }); } };

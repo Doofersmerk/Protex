@@ -1,5 +1,5 @@
-names.json
-orders.json
-reports.json
-bans.json
-mods.json
+node_modules/
+*.log
+data/
+public/look.js
+public/look.html

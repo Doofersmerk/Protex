@@ -1,0 +1,80 @@
+// All loose geometry: one instanced mesh per model, filled anew every frame with what is near and in view. One material, two atlases.
+import * as T from 'three'; import { make } from './materials.js'; import { HEAD } from '../config.js';
+const PV = /* glsl */`
+#include <common>
+#include <skinning_pars_vertex>
+varying vec3 vP, vL, vN; varying float vD, vK, vMetal, vHot, vGl; varying vec2 vUv; 
+#ifdef USE_INSTANCING
+attribute float hot;
+#endif
+#ifndef PLAIN
+attribute vec4 color;
+#endif
+void main() {
+  vUv = uv; vL = position; vK = 0.; 
+  #ifdef PLAIN
+  vMetal = 0.; vGl = 0.;
+  #else
+  vMetal = color.r; vGl = color.g;
+  #endif
+  vec3 objectNormal = normal; vec3 transformed = position;
+  #include <skinbase_vertex>
+  #include <skinnormal_vertex>
+  #include <skinning_vertex>
+  vec4 lp = vec4(transformed, 1.); vec3 n = objectNormal; vHot = 0.;
+  #ifdef USE_INSTANCING
+  lp = instanceMatrix * lp; n = mat3(instanceMatrix) * n; vHot = hot;
+  #endif
+  vec4 w = modelMatrix * lp; vP = w.xyz; vN = mat3(modelMatrix) * n; vec4 mv = modelViewMatrix * lp; vD = length(mv.xyz); gl_Position = projectionMatrix * mv;
+}`;
+const PF = /* glsl */`uniform sampler2D tC, tN; uniform vec4 uTint; uniform float uHeat; varying float vMetal, vHot, vGl; varying vec2 vUv;
+vec3 bent(vec3 n, vec3 p, vec2 uv, vec2 q) { vec3 dx = dFdx(p), dy = dFdy(p); vec2 ux = dFdx(uv), uy = dFdy(uv); vec3 a = cross(dy, n), b = cross(n, dx); vec3 t = a * ux.x + b * uy.x, u = a * ux.y + b * uy.y; float k = max(dot(t, t), dot(u, u)); if (k < 1e-12) return n; k = inversesqrt(k); return normalize(t * k * q.x + u * k * q.y + n * sqrt(max(.05, 1. - dot(q, q)))); }
+void main() {
+  #ifdef LIQUID
+  if (vP.y > vHot) discard;
+  #endif
+  vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n;
+  #ifdef LIQUID
+  if (!gl_FrontFacing) n = vec3(0., 1., 0.);
+  #endif
+  vec3 V = normalize(vP - cameraPosition);
+  #ifdef PLAIN
+  vec3 col = SURFACE; float rough = .62; vec3 N = n;
+  #else
+  vec4 tx = texture2D(tC, vUv); vec3 col = tx.rgb; vec3 nr = texture2D(tN, vUv).rgb; float rough = nr.b; vec3 N = n;
+  #if NORMALS == 1
+  N = bent(n, vP, vUv, (nr.rg - .5) * 2.);
+  #endif
+  #endif
+  col *= uTint.rgb; vec4 l = lightAt(vP.xz + n.xz * .10); float L = l.x, up = N.y;
+  float shade = L * (.50 + .55 * dot(N.xz, l.yz) + .42 * up); shade = max(shade, L * .10); shade *= mix(1., .72, smoothstep(.5, 0., vP.y) * (1. - max(0., up)));
+  vec3 bounceTint = mix(vec3(1.), vec3(1.10, .92, .58), max(0., -up) * .8 + .15); vec3 dif = col * LAMP * bounceTint * shade * 1.42;
+  float fr = .04 + .5 * pow(1. - abs(dot(V, N)), 5.); vec3 F = mix(vec3(fr), col * (.9 + fr), vMetal); vec3 env = mirror(vP, V, N, rough) * 1.5; vec3 r = reflect(V, N); env += LAMP * L * mix(vec3(.10, .075, .03), vec3(.42, .38, .22), smoothstep(-.5, .6, r.y)) * (1.2 - rough * .7);
+  vec3 c = dif * (1. - vMetal * .85) + F * env * (1.15 - rough); c += col * torch(vP, N); 
+  #ifndef LIQUID
+  c += vHot * vec3(1., .92, .66) * (.05 + .22 * pow(1. - abs(dot(V, n)), 2.)) * (.4 + L);
+  #endif
+  c += uHeat * col; float al = uTint.a;
+  #ifdef GLASS
+  float ff = pow(1. - abs(dot(V, n)), 2.2); al = mix(1., clamp(.10 + .62 * ff + dot(env, vec3(.5)) * .5, 0., .92), vGl); c = mix(c, c * .8 + F * env * 1.6, vGl);
+  #endif
+  #ifdef LIQUID
+  al = gl_FrontFacing ? .50 : .62;
+  #endif
+ 
+  gl_FragColor = vec4(grain(finish(c, vD, vP, L), gl_FragCoord.xy), al);
+  #include <colorspace_fragment>
+}`;
+export function propMat(tex, o = {}) { return make({ vs: PV, fs: PF, u: { tC: { value: tex.props_c }, tN: { value: tex.props_n }, uTint: { value: new T.Vector4(1, 1, 1, 1) }, uHeat: { value: 0 }, ...o.u }, d: o.d, m: o.m }); }
+export const plainMat = (surface, m, cut) => make({ vs: PV, fs: cut ? PF.replace('void main() {', 'void main() { ' + cut) : PF, u: { tC: { value: null }, tN: { value: null }, uTint: { value: new T.Vector4(1, 1, 1, 1) }, uHeat: { value: 0 } }, d: { PLAIN: 1, SURFACE: surface }, m });
+
+export class Batch {
+  constructor(scene, geos, mat, order = 1, only) { this.order = order; if (only) geos = Object.fromEntries(Object.entries(geos).filter(([k]) => only.test(k))); this.g = geos; this.mat = mat; this.root = new T.Group(); scene.add(this.root); this.m = new Map(); this.o = new T.Vector3(); this.info = {}; for (const k in geos) { geos[k].computeBoundingBox(); geos[k].computeBoundingSphere(); const b = geos[k].boundingBox; this.info[k] = { r: geos[k].boundingSphere.radius, c: geos[k].boundingSphere.center.clone(), lo: b.min.clone(), hi: b.max.clone(), size: b.getSize(new T.Vector3()) }; } }
+  mesh(k, n) { const old = this.m.get(k), cap = Math.max(8, Math.ceil(n * 1.6)); if (old) { this.root.remove(old); old.dispose(); } const g = old ? old.geometry : this.g[k].clone(); const m = new T.InstancedMesh(g, this.mat, cap); m.instanceMatrix.setUsage(T.DynamicDrawUsage); g.setAttribute('hot', new T.InstancedBufferAttribute(new Float32Array(cap), 1).setUsage(T.DynamicDrawUsage)); m.frustumCulled = false; m.renderOrder = this.order; m.count = 0; m.cap = cap; this.root.add(m); this.m.set(k, m); if (old) { m.instanceMatrix.array.set(old.instanceMatrix.array); m.count = old.count; g.attributes.hot.array.set(old.hotA || []); } return m; }
+  begin(cam, ox, oz) { this.root.position.set(ox, 0, oz); this.o.set(ox, 0, oz); const e = cam.matrixWorld.elements; this.cx = e[12]; this.cz = e[14]; this.fx = -e[8]; this.fz = -e[10]; const l = Math.hypot(this.fx, this.fz) || 1; this.fx /= l; this.fz /= l; this.looksFlat = l > .45; for (const m of this.m.values()) m.count = 0; }
+  add(k, mat, hot = 0, far = 26) {                                                 // matrix in world space
+    const e = mat.elements, dx = e[12] - this.cx, dz = e[14] - this.cz, d2 = dx * dx + dz * dz; if (d2 > far * far) return; if (this.looksFlat && d2 > 9 && dx * this.fx + dz * this.fz < -.5) return; const i = this.info[k]; if (!i) return; if (d2 > 36 && i.r < .12 && d2 > 196) return;
+    let m = this.m.get(k); if (!m) m = this.mesh(k, 6); if (m.count >= m.cap) m = this.mesh(k, m.cap + 4); const n = m.count++, a = m.instanceMatrix.array, q = n * 16; for (let j = 0; j < 16; j++) a[q + j] = e[j]; a[q + 12] -= this.o.x; a[q + 14] -= this.o.z; m.geometry.attributes.hot.array[n] = hot;
+  }
+  end() { for (const m of this.m.values()) { m.visible = m.count > 0; if (m.count) { m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(0, m.count * 16); m.instanceMatrix.needsUpdate = true; m.geometry.attributes.hot.needsUpdate = true; } } }
+}
