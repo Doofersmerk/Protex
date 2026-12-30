@@ -14,6 +14,8 @@ export const SILL = 0.9, WTOP = 2.0;
 // where a pixel is solid, from the floor up
 export const SOLID = [[], [[0, H]], [[HEAD, H]], [[0, HALF]], [[0, H]], [[0, H]], [[0, HALF]], [[0, SILL], [WTOP, H]], [[HEAD, H]], [[0, H]], [[HEAD, H]], [[0, SILL], [WTOP, H]]];       // 9 to 11: the walls, doors and windows of a house in a hall
 
+export const POOLB = 120, POOLZ = POOLB * BLM;      // from this block on it is Level 37
+
 export const DIFF = {
   explorer: { name: 'Explorer', need: 0.6, recover: 1.5, loot: 1.5, harm: 0.6, guard: 96 },
   standard: { name: 'Standard', need: 1.0, recover: 1.0, loot: 1.0, harm: 1.0, guard: 144 },

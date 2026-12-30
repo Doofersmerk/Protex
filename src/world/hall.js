@@ -1,7 +1,7 @@
 // The rare places: a whole block that is one hall, with a ceiling so high that the haze gets there first. Stairs, galleries, a door nobody can reach any more, or a house. Pure numbers: the plan, the light, the picture and the collisions all read this.
-import { BL, PX } from '../config.js'; import { hash, rand } from '../rng.js';
+import { POOLB, BL, PX } from '../config.js'; import { hash, rand } from '../rng.js';
 export const TOP = 9.6, DECK = 4.14, DECK2 = 7.2, RISE = .18, RUN = .28, EVERY = 46;
-export function isHall(seed, bx, bz) { if (Math.max(Math.abs(bx), Math.abs(bz)) < 2) return false; const h = (x, z) => hash(seed, x, z, 771) % EVERY === 0; if (!h(bx, bz)) return false; return !(h(bx - 1, bz) || h(bx, bz - 1) || h(bx - 1, bz - 1) || h(bx + 1, bz - 1)); }
+export function isHall(seed, bx, bz) { if (bz >= POOLB - 1 || Math.max(Math.abs(bx), Math.abs(bz)) < 2) return false; const h = (x, z) => hash(seed, x, z, 771) % EVERY === 0; if (!h(bx, bz)) return false; return !(h(bx - 1, bz) || h(bx, bz - 1) || h(bx - 1, bz - 1) || h(bx + 1, bz - 1)); }
 const plans = new Map();
 export function hallPlan(seed, bx, bz) {
   const k = seed + ':' + bx + ':' + bz; if (plans.has(k)) return plans.get(k); let P = null; if (isHall(seed, bx, bz)) {
