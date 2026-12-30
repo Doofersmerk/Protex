@@ -114,12 +114,22 @@ void main() {
 }
 // lamps: one instanced quad each, instance colour = strength, state
 export function lampMat(t) {
-  return make({ u: { tC: { value: t.lamp } }, vs: /* glsl */`attribute vec4 lamp; attribute vec2 st; varying vec3 vP; varying vec3 vL; varying vec3 vN; varying float vD; varying float vK; varying vec2 vS;
-void main() { vec3 p = vec3(lamp.x, ${(H - 0.006).toFixed(3)} + lamp.y, lamp.z) + vec3(position.x * 1.2, 0., position.z * .6) * (1. + step(1., lamp.y)); vS = st; vL = position; vN = vec3(0., -1., 0.); vK = lamp.w; vP = (modelMatrix * vec4(p, 1.)).xyz; vec4 mv = modelViewMatrix * vec4(p, 1.); vD = length(mv.xyz); gl_Position = projectionMatrix * mv; }`,
-    fs: /* glsl */`uniform sampler2D tC; varying vec2 vS;
-void main() { vec2 uv = vL.xz + .5; if (vK > .5) uv.x = 1. - uv.x; vec3 t = texture2D(tC, uv).rgb; vec4 l = lightAt(vP.xz); float on = vS.x < .5 ? 0. : (vS.x < 1.5 ? 1. : (vS.x < 2.5 ? .30 : uFlick * .95 + .03)); on *= vS.y * mix(.04, 1., gOut); vec3 V = normalize(vP - cameraPosition);
-  float tubes = smoothstep(.62, .98, t.r); if (vS.x > 1.5 && vS.x < 2.5) t = mix(t, t * vec3(1., .72, .46), .8); vec3 c = t * t * vec3(1.02, .985, .80) * on * (2.6 + 1.6 * tubes) + t * vec3(.36, .33, .20) * (.10 + l.x * .55); c *= mix(.75, 1., abs(V.y));
-  c += t * torch(vP, vec3(0., -1., 0.)) * .5; float f = vD; gl_FragColor = vec4(finish(c, f * mix(1., .72, min(1., on)), vP, l.x), 1.);
+  return make({ u: { tM: { value: t.macro } }, vs: /* glsl */`attribute vec4 lamp; attribute vec2 st; varying vec3 vP; varying vec3 vL; varying vec3 vN; varying float vD; varying float vK; varying vec2 vS;
+void main() { vec3 p = vec3(lamp.x, ${(H - 0.006).toFixed(3)} + lamp.y, lamp.z) + vec3(position.x * 1.2, 0., position.z * .6) * (1. + step(1., lamp.y)); vS = st; vL = position; vN = vec3(0., -1., 0.); vec3 o = (modelMatrix * vec4(lamp.xyz, 1.)).xyz; vK = fract(sin(dot(floor(o.xz * 5. + .5), vec2(12.9898, 78.233))) * 4375.85); vP = (modelMatrix * vec4(p, 1.)).xyz; vec4 mv = modelViewMatrix * vec4(p, 1.); vD = length(mv.xyz); gl_Position = projectionMatrix * mv; }`,
+    // a fitting for two tubes: painted frame, a cover of ribbed plastic, and what is behind it. Some dead ones have lost their cover
+    fs: /* glsl */`uniform sampler2D tM; varying vec2 vS;
+void main() { vec2 m = vL.xz * vec2(1.2, .6); vec2 a = vec2(.6, .3) - abs(m); float e = min(a.x, a.y), fw = fwidth(m.x) + fwidth(m.y); vec4 l = lightAt(vP.xz); vec3 V = normalize(vP - cameraPosition), amb = LAMP * (.05 + l.x * .62), c; float st = floor(vS.x + .5), h = vK; bool dead = st < .5, half1 = st > 1.5 && st < 2.5; float on = dead ? 0. : (half1 ? .34 : (st > 2.5 ? uFlick * .97 + .02 : 1.)); on *= vS.y * mix(.04, 1., gOut); vec3 mac = texture2D(tM, m * .9 + h * 7.).rgb;
+  float side = h > .5 ? 1. : -1., d = abs(abs(m.y) - .145), ends = smoothstep(.575, .47, abs(m.x)), g = exp(-d * d / .0042) * ends; bool bare = dead && fract(h * 13.7) < .42; float lit = half1 ? smoothstep(-.13, .12, m.y * side) : 1.;
+  if (e < .024) { float b = smoothstep(.024, .018, e); c = vec3(.70, .69, .62) * amb * (.80 + .22 * mac.g) * mix(.35, 1., b) * mix(1., .72, smoothstep(.006, .0, e)); c += vec3(1., .97, .80) * on * .22 * b; }
+  else if (bare) { // no cover: a white tray, the box in the middle, two dead tubes with black ends
+    float y = abs(m.y); float slope = y < .045 ? 1. : mix(.55, .86, smoothstep(.05, .29, y)); c = vec3(.74, .73, .67) * amb * slope * (.82 + .24 * mac.g); c *= 1. - .55 * smoothstep(.012, .0, abs(y - .048)) - .45 * smoothstep(.035, .0, a.x - .024); c *= 1. - .40 * smoothstep(.050, .018, d) * step(.05, y);
+    if (d < .019) { float q = d / .019, sh = sqrt(1. - q * q); float en = smoothstep(.43, .53, abs(m.x)); vec3 tb = vec3(.80, .80, .76) * (.42 + .62 * sh); tb = mix(tb, vec3(.13, .115, .10) * (.5 + .7 * sh), en * .92); if (abs(m.x) > .540) tb = vec3(.46, .45, .42) * (.4 + .7 * sh); c = tb * amb * 1.12; c += LAMP * l.x * .10 * smoothstep(.75, 1., sh); } if (abs(m.x) > .545 && d < .030 && d > .019) c = vec3(.60, .59, .55) * amb * .7;
+  } else { // ribbed plastic: little pyramids, soft from further away
+    vec2 p = m / .0125, f = abs(fract(p) - .5) * 2.; float rel = (max(f.x, f.y) - .66) * (1. - smoothstep(.2, .9, fw / .0125)); vec3 pl = vec3(.74, .715, .60) * (.93 + .12 * mac.g); float rim = 1. - .28 * smoothstep(.05, .0, e - .024); float old = smoothstep(.55, .9, mac.r * .7 + mac.b * .5);
+    vec3 off = pl * amb * rim * (1. + rel * .16) * (1. - .15 * exp(-d * d / .0012) * ends) * (1. - .42 * exp(-d * d / .0016) * exp(-pow((abs(m.x) - .50) / .045, 2.))); off = mix(off, off * vec3(.82, .72, .48), old * .6); vec3 K = vec3(1.02, .985, .80);
+    if (half1) { float dy = smoothstep(.30, .52, abs(m.x)); K = mix(vec3(1.0, .88, .66), vec3(1.15, .50, .20), dy); } c = off + K * on * rim * (1. + rel * .10) * (lit * ((half1 ? .95 : .70) + 2.6 * g) + (1. - lit) * .16);
+    vec2 bc = floor(m / .06), bf = fract(m / .06) - .5; float bh = hash12(bc + floor(h * 97.)); vec2 bo = vec2(fract(bh * 37.), fract(bh * 91.)) - .5; float bug = smoothstep(.055, .030, length((bf - bo * .7) * vec2(1., 1.5))) * step(.90, bh) * smoothstep(.10, .03, min(a.x, a.y) - .024 + (bh - .95) * 1.2); c *= 1. - .70 * bug; }
+  c *= mix(.78, 1., abs(V.y)); c += vec3(.6) * torch(vP, vec3(0., -1., 0.)) * .5; gl_FragColor = vec4(finish(c, vD * mix(1., .72, min(1., on)), vP, l.x), 1.);
   #include <colorspace_fragment>
 }`, m: { side: T.DoubleSide } });
 }

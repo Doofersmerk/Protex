@@ -9,10 +9,11 @@ export const SALVAGE = {                                                        
   nails:    { name: 'Nails', kg: 0.05, stack: 20, raw: 1, text: 'A handful, some straight.' },
   concrete: { name: 'Concrete', kg: 0.8, stack: 6, raw: 1, tool: 'bash', text: 'From inside a pillar.' },
   fabricr:  { name: 'Cloth', kg: 0.15, stack: 8, raw: 1, text: 'Cut from a couch or a mattress.' },
+  tile:     { name: 'Tile', kg: 0.25, stack: 20, raw: 1, text: 'Glazed, cream, twenty centimetres. Still a little warm.' },
   hammer:   { name: 'Hammer', kg: 0.6, stack: 1, tier: 'rare', tool: 'hammer', text: 'Goes through a wall better than you do.' },
   crowbar:  { name: 'Crowbar', kg: 1.1, stack: 1, tier: 'veryrare', tool: 'hammer', text: 'Takes a wall apart.' }
 };
-export const RAW = ['drywall', 'stud', 'scrap', 'wire', 'insul', 'nails', 'concrete', 'fabricr'];
+export const RAW = ['drywall', 'stud', 'scrap', 'wire', 'insul', 'nails', 'concrete', 'fabricr', 'tile'];
 // a wall is dealt with in panels: one side of it, 0.8 m wide, floor to ceiling. Mask: 2.5 cm per point
 export const PW = 4, PWm = PW * PX, MW = 32, MH = 108, TEX = 0.025, TILE = 34, TILEH = 110;
 export const HIT = { fist: { r: .072, k: .46 }, bash: { r: .098, k: .70 }, hammer: { r: .135, k: 1.1 }, rip: { r: .19, k: 1.8 }, weak: 1.7, speed: 1.35, open: .62, thick: .0127 };

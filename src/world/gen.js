@@ -10,7 +10,7 @@ export function styleOf(seed, bx, bz) {
   const a = vnoise(seed + 11, bx * 0.43 + 0.37, bz * 0.43 + 0.71), b = vnoise(seed + 23, bx * 0.61, bz * 0.61), r = hash(seed, bx, bz, 5) / 4294967296;
   if (isHall(seed, bx, bz)) return 'hall'; if (r > 0.93) return 'vast'; if (r < 0.055) return 'office'; if (a > 0.63) return b > 0.5 ? 'pillars' : 'open'; if (a < 0.33) return b > 0.52 ? 'cramped' : 'long'; return r > 0.86 ? 'pillars' : 'classic';
 }
-export function darkOf(seed, bx, bz) { if (Math.abs(bx) <= 1 && Math.abs(bz) <= 1) return 0; const d = vnoise(seed + 41, bx * 0.55 + 9.3, bz * 0.55 + 4.1); return d > 0.8 ? 1 : (d > 0.72 ? 0.55 : 0); }
+export function darkOf(seed, bx, bz) { if (Math.abs(bx) <= 1 && Math.abs(bz) <= 1) return 0; const d = vnoise(seed + 41, bx * 0.55 + 9.3, bz * 0.55 + 4.1); return d > 0.90 ? 1 : (d > 0.85 ? 0.55 : 0); }
 const STYLE = {
   classic: { min: 13, max: 44, hall: 0.30, open: 0.42, extra: 0.62, wide: 0.62 }, pillars: { min: 34, max: 110, hall: 0.12, open: 0.55, extra: 0.8, wide: 0.8 }, open: { min: 40, max: 160, hall: 0.05, open: 0.6, extra: 0.9, wide: 0.85 },
   vast: { min: 96, max: 260, hall: 0.0, open: 0.7, extra: 0.95, wide: 0.95 }, hall: { min: 300, max: 300, hall: 0, open: 0.0, extra: 0.6, wide: 0.75 },
@@ -131,7 +131,7 @@ export const LAMP = { off: 0, on: 1, dim: 2, flick: 3 };
 function lamps(b, r) {
   const L = [], X0 = b.bx * BL, Z0 = b.bz * BL, mod = (a, n) => ((a % n) + n) % n, D = b.dark, has = new Set();
   const clear = (x, z) => { for (let j = -3; j < 3; j++) for (let i = -4; i < 4; i++) { const px = x + i, pz = z + j; if (px < 0 || pz < 0 || px >= BL || pz >= BL || b.M[pz * BL + px] !== OPEN) return false; } return true; };
-  const add = (x, z) => { const v = r(), s = D ? (v < 0.12 - 0.08 * D ? LAMP.on : (v < 0.2 ? LAMP.flick : (v < 0.26 ? LAMP.dim : LAMP.off))) : (v < 0.80 ? LAMP.on : (v < 0.90 ? LAMP.off : (v < 0.965 ? LAMP.dim : LAMP.flick))); L.push({ x, z, s, w: 0.86 + 0.24 * r() }); const q = b.R[z * BL + x]; if (q >= 0) { has.add(q); if (s === LAMP.on) b.rooms[q].lit = (b.rooms[q].lit || 0) + 1; } };
+  const add = (x, z) => { const v = r(), s = D ? (v < (D < 1 ? 0.60 : 0.08) ? LAMP.on : (v < (D < 1 ? 0.64 : 0.12) ? LAMP.flick : (v < (D < 1 ? 0.68 : 0.15) ? LAMP.dim : LAMP.off))) : (v < 0.962 ? LAMP.on : (v < 0.980 ? LAMP.off : (v < 0.990 ? LAMP.dim : LAMP.flick))); L.push({ x, z, s, w: 0.86 + 0.24 * r() }); const q = b.R[z * BL + x]; if (q >= 0) { has.add(q); if (s === LAMP.on) b.rooms[q].lit = (b.rooms[q].lit || 0) + 1; } };
   for (let z = 6 - mod(Z0, 18); z < BL; z += 18) for (let x = 9 - mod(X0, 24); x < BL; x += 24) if (z > 0 && x > 0 && clear(x, z)) add(x, z);
   b.rooms.forEach(q => { if (has.has(q.n)) return; const x = Math.round((q.x0 + q.x1) / 6) * 3, z = Math.round((q.z0 + q.z1) / 6) * 3; if (clear(x, z)) { add(x, z); if (Math.max(q.x1 - q.x0, q.z1 - q.z0) > 40) for (const s of [-24, 24, -48, 48]) { const X = q.x1 - q.x0 > q.z1 - q.z0 ? x + s : x, Z = X === x ? z + Math.sign(s) * Math.abs(s) : z; if (X > q.x0 + 4 && X < q.x1 - 4 && Z > q.z0 + 3 && Z < q.z1 - 3 && clear(X, Z)) add(X, Z); } } });
   if (b.hall) { const h = b.hall.house; for (const l of L) { const x = l.x * PX, z = l.z * PX; if (inHouse(b.hall, x, z)) l.s = LAMP.off, l.gone = 1; else l.w *= .82; } const M2 = L.filter(l => !l.gone); if (h) for (const [x, z] of [[(h.X + h.split) / 2, h.Z + h.d / 2], [(h.split + h.X + h.w) / 2, h.Z + h.d / 2]]) M2.push({ x: Math.round(x), z: Math.round(z), s: h.lit ? LAMP.on : LAMP.off, w: .72, in: 1 }); return M2; } return L;
