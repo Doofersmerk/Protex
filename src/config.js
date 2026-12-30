@@ -9,6 +9,11 @@ export const HEAD = 2.1;               // underside of a lintel
 export const HALF = 1.04;              // top of a half-height wall
 export const OPEN = 0, WALL = 1, LINTEL = 2, LOW = 3;       // what a pixel of the plan can be
 
+export const BUILT = 4, REINF = 5, HALFB = 6, WINDOW = 7, LINB = 8;      // what players build: board wall, sheet metal wall, half wall, window, opening with a header
+export const SILL = 0.9, WTOP = 2.0;
+// where a pixel is solid, from the floor up
+export const SOLID = [[], [[0, H]], [[HEAD, H]], [[0, HALF]], [[0, H]], [[0, H]], [[0, HALF]], [[0, SILL], [WTOP, H]], [[HEAD, H]]];
+
 export const DIFF = {
   explorer: { name: 'Explorer', need: 0.6, recover: 1.5, loot: 1.5, harm: 0.6, guard: 96 },
   standard: { name: 'Standard', need: 1.0, recover: 1.0, loot: 1.0, harm: 1.0, guard: 144 },

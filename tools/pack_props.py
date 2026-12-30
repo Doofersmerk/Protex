@@ -2,11 +2,11 @@
 import bpy, numpy as np, os
 from PIL import Image
 W='/home/claude/work/bake'; OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','public'); bpy.ops.wm.open_mainfile(filepath=W+'/props.blend')
-for more in ('/props2.blend','/props3.blend','/props4.blend'):
+for more in ('/props2.blend','/props3.blend','/props4.blend','/props6.blend','/props5.blend'):
     if os.path.exists(W+more):
         with bpy.data.libraries.load(W+more) as (a,b): b.objects=[n for n in a.objects if n not in bpy.data.objects]
         for o in b.objects: bpy.context.scene.collection.objects.link(o)
-obs=[o for o in bpy.data.objects if o.type=='MESH' and os.path.exists(f'{W}/{o.name}.npz')]; D={o.name:np.load(f'{W}/{o.name}.npz') for o in obs}; size={n:d['c'].shape[0] for n,d in D.items()}; AW,AH=4096,3072
+obs=[o for o in bpy.data.objects if o.type=='MESH' and os.path.exists(f'{W}/{o.name}.npz')]; D={o.name:np.load(f'{W}/{o.name}.npz') for o in obs}; size={n:d['c'].shape[0] for n,d in D.items()}; AW,AH=4096,4096
 SM={'couch':512,'desk':512,'cabinet':384,'locker':384,'shelf':384,'mattress':512,'box_open':384,'chair':384,'cooler':384,'fountain':384,'door':512,'radio':768}
 for n in size: size[n]=min(size[n],SM.get(n,9999))
 pos={}; sky=np.zeros(AW//64,int)                                                    # lowest place first, in steps of 64
@@ -20,7 +20,7 @@ def fitto(a,s):
     if a.shape[0]==s: return a
     return np.dstack([np.asarray(Image.fromarray(a[...,k].astype('f4')).resize((s,s),Image.LANCZOS)) for k in range(a.shape[2])])
 for n,(x,y) in pos.items():
-    d=D[n]; s=size[n]; c=d['c'].astype('f4'); ao=d['ao'].astype('f4'); c=c*(.34+.66*np.clip(ao,0,1)**.8); r=d['r'].astype('f4'); nm=d['n'].astype('f4'); c,r,nm=fitto(c,s),fitto(r,s),fitto(nm,s); C[y:y+s,x:x+s]=c; N[y:y+s,x:x+s,:2]=nm[...,:2]; N[y:y+s,x:x+s,2]=r[...,0]   # rows from the bottom, as uv
+    d=D[n]; s=size[n]; c=d['c'].astype('f4'); ao=d['ao'].astype('f4'); c=c*(.34+.66*np.clip(ao,0,1)**.8); c=c*(.88 if n.startswith('c_') or n.startswith('stud') else 1); r=d['r'].astype('f4'); nm=d['n'].astype('f4'); c,r,nm=fitto(c,s),fitto(r,s),fitto(nm,s); C[y:y+s,x:x+s]=c; N[y:y+s,x:x+s,:2]=nm[...,:2]; N[y:y+s,x:x+s,2]=r[...,0]   # rows from the bottom, as uv
 Image.fromarray((np.clip(enc(np.clip(C[::-1],0,1)),0,1)*255+.5).astype('uint8')).save(OUT+'/tex/props_c.jpg',quality=90,subsampling=0); Image.fromarray((np.clip(N[::-1],0,1)*255+.5).astype('uint8')).resize((AW//2,AH//2),Image.LANCZOS).save(OUT+'/tex/props_n.jpg',quality=90,subsampling=0)
 for o in obs:
     x,y=pos[o.name]; s=size[o.name]; uv=o.data.uv_layers['UV']; a=np.empty(len(uv.data)*2,'f4'); uv.data.foreach_get('uv',a); a=a.reshape(-1,2); a[:,0]=(x+a[:,0]*s)/AW; a[:,1]=(y+a[:,1]*s)/AH; uv.data.foreach_set('uv',a.ravel())

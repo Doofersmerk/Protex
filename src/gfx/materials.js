@@ -31,10 +31,10 @@ const HEADF = /* glsl */`precision highp float; varying vec3 vP; varying vec3 vL
 const mats = []; export const setDefine = (k, v) => mats.forEach(m => { if (m.defines[k] !== v) { m.defines[k] = v; m.needsUpdate = true; } });
 export function make(o) { const m = new T.ShaderMaterial({ vertexShader: o.vs || VERT, fragmentShader: HEADF + o.fs, uniforms: { ...U, ...o.u }, defines: { NORMALS: 1, ...o.d }, ...o.m }); mats.push(m); return m; }
 
-export function wallMat(t) {
-  return make({ u: { tC: { value: t.wall_c }, tN: { value: t.wall_n }, tG: { value: t.wall_g }, tM: { value: t.macro } }, fs: /* glsl */`uniform sampler2D tC, tN, tG, tM;
+export function wallMat(t, dmg) {
+  const u = { tC: { value: t.wall_c }, tN: { value: t.wall_n }, tG: { value: t.wall_g }, tM: { value: t.macro } }, fs = /* glsl */`uniform sampler2D tC, tN, tG, tM;
 void main() {
-  vec3 n = normalize(vN); float y = vL.y; vec2 tg = vec2(n.z, -n.x); float along = abs(n.x) > .5 ? vL.z * -sign(n.x) : vL.x * sign(n.z); float plane = abs(n.x) > .5 ? vL.x : vL.z;
+  vec3 n = normalize(vN); float y = vL.y; vec2 tg = vec2(n.z, -n.x); float along = abs(n.x) > .5 ? vL.z * -sign(n.x) : vL.x * sign(n.z); float plane = mod((abs(n.x) > .5 ? vL.x : vL.z) + .01, 24.) - .01;
   vec3 smp = vP + n * .1; vec4 l = lightAt(smp.xz); float L = l.x; vec3 col; float rough = .85, sheen = 0.; vec3 N = n;
   vec3 V = normalize(vP - cameraPosition); float shade;
   if (vK < .5) {
@@ -46,7 +46,16 @@ void main() {
     vec3 nm = texture2D(tN, uv).rgb; vec2 q = (nm.rg - .5) * 2.; N = normalize(n + vec3(tg.x, 0., tg.y) * q.x * .8 - vec3(0., 1., 0.) * -q.y * .8); rough = nm.b;
     #endif
   } else if (vK < 1.5) { col = vec3(.30, .245, .125) * (.8 + .4 * texture2D(tM, vec2(along * .41, plane)).g); rough = .45; float s = texture2D(tG, vec2(along / 2.4, .9)).b; col *= 1. - .5 * s; col *= smoothstep(-.02, .035, y) * .55 + .45; }
-  else { col = texture2D(tC, vL.xz / 1.2).rgb * .82; }
+  else if (vK < 2.5) { col = texture2D(tC, vL.xz / 1.2).rgb * .82; }
+  else if (vK < 3.5) { vec4 mac = texture2D(tM, vec2(along * .9 + plane, y * .7)); col = vec3(.47, .435, .35) * (.84 + .28 * mac.g); float sx = abs(fract(along / .8 + .5) - .5) * .8, sy = abs(fract(y / .3 + .5) - .5) * .3, jo = smoothstep(.030, .024, sx); col = mix(col, vec3(.62, .60, .53) * (.9 + .2 * mac.r), jo * .75); float sc = smoothstep(.012, .008, length(vec2(abs(fract(along / .4 + .25) - .5) * .4 - .0, sy))); col = mix(col, vec3(.64, .62, .55), sc * .8); rough = .95; }
+  else if (vK < 4.5) { vec4 mac = texture2D(tM, vec2(along * .7, y * .8 + plane)); float w = sin(along * 62.); col = vec3(.21, .215, .20) * (.8 + .4 * mac.g) * (.86 + .14 * w); col = mix(col, vec3(.20, .11, .06), smoothstep(.45, .8, mac.b + mac.r * .4) * .8); N = normalize(n + vec3(tg.x, 0., tg.y) * cos(along * 62.) * .5); rough = .4; float sx = abs(fract(along / .8 + .5) - .5) * .8; col *= mix(1., .5, smoothstep(.006, .002, sx)); }
+  else { vec4 mac = texture2D(tM, vec2(along * 2.1, y * 1.7)); float e = abs(fract(along * 5.) - .5); col = mix(vec3(.60, .58, .52), vec3(.50, .36, .20) * (.8 + .4 * texture2D(tM, vec2(along * 6., y * .4)).g), step(e, .42)); col *= .8 + .35 * mac.g; rough = .95; }
+  #ifdef DMG
+  vec2 mm = texture2D(tMask, vMu).rg; float jag = (texture2D(tM, vL.xy * 1.9 + vL.zx * 1.7).g - .5) * .34 + (hash12(floor(vec2(along, y) * 260.)) - .5) * .10; float hp = mm.r + jag * (1. - mm.r) * 1.6;
+  if (vK < .5 && !(vIn > .5)) { if (hp < .43) discard; float px = 1. / 1024.; vec2 gd = vec2(texture2D(tMask, vMu + vec2(px, 0.)).r - texture2D(tMask, vMu - vec2(px, 0.)).r, texture2D(tMask, vMu + vec2(0., px)).r - texture2D(tMask, vMu - vec2(0., px)).r); N = normalize(N - vec3(tg.x, 0., tg.y) * gd.x * 1.6 - vec3(0., gd.y * 1.6, 0.)); float bare = smoothstep(.70, .60, hp); vec3 paper = vec3(.40, .33, .22), gy = vec3(.74, .72, .66) * (.85 + .3 * hash12(floor(vec2(along, y) * 420.))); col = mix(col, mix(paper, gy, smoothstep(.60, .50, hp)), bare); col *= 1. - .30 * smoothstep(.98, .80, hp) * smoothstep(.62, .74, hp); }
+  else if (vIn > .5) { if (vIn < 1.5) { if (hp < .43) discard; vec4 mac = texture2D(tM, vec2(along * .9, y * .7)); col = vec3(.42, .355, .26) * (.75 + .4 * mac.g); rough = .95; } else { vec4 mac = texture2D(tM, vec2(along * 1.7, y * 1.9)); col = vec3(.33, .32, .285) * (.62 + .8 * mac.g) * (.85 + .3 * hash12(floor(vec2(along, y) * 90.))); rough = .95; } }
+  col = mix(col, vec3(.16, .012, .008) * (.7 + .6 * hash12(floor(vec2(along, y) * 300.))), clamp(mm.g * 1.25 - .1, 0., .92));
+  #endif
   float dirl = dot(N.xz, l.yz); shade = L * (.60 + .62 * dirl + .26 * N.y);
   shade *= (1. - .40 * exp(-y / .11)) * (1. - .34 * exp(-(CEIL - y) / .16)) * mix(1., .86, smoothstep(1.7, 2.7, y)) * (1. - .10 * smoothstep(1.2, 0., y));
   vec3 bounceTint = mix(vec3(1.), vec3(1.05, .93, .66), smoothstep(1.4, 0., y) * .7);
@@ -56,7 +65,9 @@ void main() {
   c += col * torch(vP, N);
   gl_FragColor = vec4(grain(finish(c, vD, vP, L), gl_FragCoord.xy), 1.);
   #include <colorspace_fragment>
-}` });
+}`;
+  if (!dmg) return make({ u, fs });
+  return make({ u: { ...u, tMask: { value: dmg } }, d: { DMG: 1 }, m: { side: T.DoubleSide }, vs: VERT.replace('void main() {', 'attribute vec3 mu; varying vec2 vMu; varying float vIn; void main() { vMu = mu.xy; vIn = mu.z;'), fs: 'uniform sampler2D tMask; varying vec2 vMu; varying float vIn;' + fs });
 }
 export function floorMat(t) {
   return make({ u: { tC: { value: t.carpet_c }, tN: { value: t.carpet_n }, tM: { value: t.macro } }, fs: /* glsl */`uniform sampler2D tC, tN, tM;

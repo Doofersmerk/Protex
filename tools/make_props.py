@@ -348,7 +348,114 @@ def _():                                                                     # a
     P=[(0,.034*math.cos(a)*.80,-.026+.0275*math.sin(a)) for a in np.linspace(math.radians(118),math.radians(422),15)]
     for q0,q1 in zip(P,P[1:]): a,b=Vector(q0),Vector(q1); d=b-a; box(.0185,d.length*1.10,.0028,tuple((a+b)/2),rubber,.0006,(math.degrees(math.atan2(d.z,d.y)),0,0),1)
     box(.022,.010,.004,(0,0,-.0545),chrome,.001)
-if only=={'radio+'}: only={d[0] for d in model_defs[R0:]}
+B0=len(model_defs)
+# ================================================================ salvage, and what people build from it (python3 tools/make_props.py build+)
+pine=mat('pine',(186,146,92),.75,0,(214,182,132),.45,.18,7,.20,grain=(1.1,15,15)); piney=mat('piney',(182,142,90),.75,0,(214,182,132),.45,.18,7,.20,grain=(15,1.1,15)); pinez=mat('pinez',(184,144,92),.75,0,(214,182,132),.45,.18,7,.20,grain=(15,15,1.1)); gyp=mat('gyp',(196,192,180),.95,0,(222,220,210),.35,.4,120,.08); ypaper=mat('ypaper',(172,150,74),.85,0,(188,170,116),.3,.12,50,.10); brownp=mat('brownp',(150,132,104),.95,0,None,.4,.12,50,.1); wool=mat('wool',(206,158,146),1.,0,None,.35,1.3,130,.22); cloth=mat('cloth',(124,96,60),.97,0,None,.5,.6,230,.18); cloth2=mat('cloth2',(94,98,76),.97,0,None,.5,.6,230,.18); conc=mat('conc',(140,136,124),.95,0,(168,164,152),.4,1.0,60,.18); galv=mat('galv',(150,152,146),.4,1,(120,96,66),.45,.08); lampw=mat('lampw',(236,226,186),.6,0,None,.1,0,8,.04); lampw['glow']=1; screw=mat('screw',(120,116,104),.4,1,None,.4)
+def pk(sx,sy,sz,at,rot=(0,0,0),m=None): a=max((sx,0),(sy,1),(sz,2))[1]; return box(sx,sy,sz,at,m or (pine,piney,pinez)[a],.0025,rot,1)
+def scr(*P): [cyl(.004,.003,p[:3],screw,(90,0,0) if len(p)<4 else p[3],8,.0006) for p in P]
+def shard(m1,m2,w,h,t,sd,at=(0,0,0),rot=(0,0,0),n=9):                       # a broken plate: paper on both sides, crumbly edge
+    g=np.random.default_rng(sd); A=[(a+g.normal()*.12,.62+.42*g.random()) for a in np.linspace(0,6.283,n,endpoint=False)]; 
+    for z,k,m in ((0,1.0,gyp),(t*.52,.985,m1),(-t*.52,.97,m2)):
+        bm=bmesh.new(); V=[bm.verts.new((math.cos(a)*r_*w/2*k,math.sin(a)*r_*h/2*k,0)) for a,r_ in A]; f=bm.faces.new(V); e=bmesh.ops.extrude_face_region(bm,geom=[f]); tt=t if m is gyp else .0006; [setattr(v,'co',v.co+Vector((0,0,tt))) for v in e['geom'] if isinstance(v,bmesh.types.BMVert)]; [setattr(v,'co',v.co-Vector((0,0,tt/2))) for v in bm.verts]; fin(bm,m,(at[0],at[1],at[2]+z),rot,0,1)
+@D('drywall',256)
+def _(): shard(ypaper,brownp,.24,.19,.0127,4); shard(ypaper,brownp,.10,.08,.0127,8,(.09,-.055,.016),(8,5,40),7)
+@D('stud',128)
+def _(): box(.62,.038,.089,(0,0,0),pine,.0025,seg=1); [cyl(.0016,.05,(x,.0,.045),screw,(0,12*s,0),6,.0004) for x,s in ((-.27,1),(.25,-1))]
+@D('studf',256)
+def _(): box(.038,.089,2.62,(0,0,1.33),pinez,.002,seg=1); [scr((x,-.0452,z)) for x in (0,) for z in np.arange(.3,2.6,.4)]
+@D('scrap',256)
+def _(): box(.095,.055,.0015,(0,0,-.018),galv,.0003); [box(.095,.0015,.036,(0,y,0),galv,.0003) for y in (-.027,.027)]; [box(.0015,.055,.036,(x,0,0),galv,.0003) for x in (-.047,.047)]; box(.15,.028,.0025,(.02,.012,.021),galv,.0004,(6,4,24)); box(.0025,.026,.09,(-.055,-.01,.02),galv,.0004,(0,38,10)); [cyl(.006,.004,(x,-.028,0),steel,(90,0,0),10) for x in (-.02,.02)]
+@D('wire',256)
+def _():
+    P=[]; [P.append((.055*math.cos(a)*(1+.05*math.sin(a*2.3)),.055*math.sin(a)*(1+.06*math.cos(a*1.7)),-.012+.0032*a/6.283*1.6+.002*math.sin(a*3))) for a in np.linspace(0,6.283*4.2,66)]; tube(P,.0032,black,6,0); tube([(.055,.01,.012),(.09,.03,.018),(.12,.01,.010)],.0032,black,6,.02); tube([(.118,.011,.010),(.135,.004,.012)],.0013,copper,5,0); tube([(.118,.012,.011),(.133,.018,.014)],.0013,copper,5,0)
+@D('wirev',128)
+def _(): tube([(0,0,-.75),(.012,.01,-.4),(-.010,-.006,0),(.008,.008,.35),(0,0,.75)],.0045,black,6,.10); [box(.016,.012,.004,(0,0,z),galv,.0005) for z in (-.6,-.05,.5)]
+@D('insul',256)
+def _(): soft(.19,.15,.085,(0,0,0),wool,amp=.017,cut=7,puff=.40,seed=31)
+@D('insulv',256)
+def _(): soft(.34,.12,.52,(0,0,0),wool,amp=.012,cut=8,puff=.16,seed=32)
+@D('nails',128)
+def _():
+    g=np.random.default_rng(6)
+    for i in range(9): a=g.random()*180; at=(g.normal()*.014,g.normal()*.014,.003+i*.0018); lathe([(0,-.030),(.0015,-.026),(.0015,.027),(.0036,.0275),(.0036,.029),(0,.029)],screw,at,(90+g.normal()*8,0,a),6)
+@D('concrete',256)
+def _(): soft(.17,.14,.11,(0,0,0),conc,amp=.020,cut=4,puff=.30,seed=33); tube([(-.05,.02,.03),(.10,.03,.045)],.005,mat('rebar',(112,70,44),.8,1,None,.3),6,0)
+@D('fabricr',128)
+def _(): [box(.20,.15,.010,(0,0,-.018+i*.0105),cloth if i%2 else cloth2,.004,(0,0,i*2.4-3),2) for i in range(4)]
+@D('hammer',256)
+def _(): lathe([(0,-.150),(.0125,-.150),(.0155,-.12),(.0125,-.06),(.0105,.05),(.0115,.125),(0,.126)],mat('hick',(172,128,74),.5,0,(200,164,110),.4,.1,6,.2,grain=(14,14,1.2)),n=12); box(.022,.024,.030,(0,0,.137),steel,.003); lathe([(0,0),(.0125,0),(.0135,.004),(.0115,.012),(.0085,.022),(.0095,.036),(0,.036)],steel,(-.048,0,.137),(0,90,0),14); [box(.052,.007,.012,(.036,y,.133),steel,.003,(0,14,s*7)) for y,s in ((-.007,-1),(.007,1))]
+@D('crowbar',256)
+def _(): tube([(0,0,-.30),(0,0,.24),(.012,0,.285),(.045,0,.305),(.075,0,.285)],.0085,mat('crow',(120,30,22),.5,0,(110,104,94),.4),8,.03); [box(.05,.011,.006,(.088,y,.262),steel,.002,(0,52,s*8)) for y,s in ((-.007,-1),(.007,1))]; box(.024,.007,.05,(0,.004,-.315),steel,.002,(12,0,0))
+# --- furniture: 2 x 4, board and screws, stuffed with what came out of the wall
+@D('c_chair',384)
+def _(): [pk(.038,.06,.44,(x,y,.22)) for x in (-.19,.19) for y in (-.19,)]; [pk(.038,.06,.92,(x,.20,.46),(-3,0,0)) for x in (-.19,.19)]; [pk(.44,.085,.02,(0,-.17+i*.095,.45)) for i in range(5)]; [pk(.42,.02,.07,(0,.205+.012*i,.62+i*.115)) for i in range(3)]; [pk(.02,.36,.05,(x,0,.25)) for x in (-.21,.21)]; scr(*[(x,-.222,.36) for x in (-.19,.19)])
+@D('c_armchair',512)
+def _(): [pk(.09,.78,.04,(x,0,.60)) for x in (-.36,.36)]; [pk(.05,.05,.60,(x,y,.30)) for x in (-.36,.36) for y in (-.34,.32)]; [pk(.72,.04,.09,(0,y,.26)) for y in (-.34,.32)]; [pk(.02,.62,.09,(x,0,.26)) for x in (-.36,.36)]; soft(.62,.62,.16,(0,-.03,.39),cloth,amp=.007,cut=7,puff=.22,seed=51); soft(.62,.16,.52,(0,.27,.68),cloth,(-12,0,0),.008,7,.24,52)
+@D('c_couch',512)
+def _(): [pk(.09,.82,.04,(x,0,.60)) for x in (-.86,.86)]; [pk(.05,.05,.60,(x,y,.30)) for x in (-.86,0,.86) for y in (-.35,.34) if not(x==0 and y<0)]; [pk(1.72,.04,.10,(0,y,.26)) for y in (-.35,.34)]; [soft(.82,.66,.17,(x,-.03,.39),cloth2,amp=.008,cut=7,puff=.22,seed=60+i) for i,x in enumerate((-.42,.42))]; [soft(.82,.17,.52,(x,.28,.68),cloth2,(-12,0,0),.009,7,.24,70+i) for i,x in enumerate((-.42,.42))]
+def bed(n,w): 
+    def go():
+        [pk(.07,.07,.34 if y<0 else .82,(x,y,.17 if y<0 else .41)) for x in (-w/2+.03,w/2-.03) for y in (-.97,.97)]; [pk(.03,1.9,.14,(x,0,.24)) for x in (-w/2+.02,w/2-.02)]; [pk(w,.03,.14,(0,y,.24)) for y in (-.98,.98)]; [pk(w-.06,.025,.10,(0,.98,.52+i*.13)) for i in range(3)]; soft(w-.05,1.88,.17,(0,0,.385),tick,amp=.009,cut=9,puff=.10,seed=80); soft(w-.02,1.25,.06,(0,-.30,.468),cloth2,amp=.012,cut=9,puff=.12,seed=81)
+        for i in range(1 if w<1.2 else 2): soft(.52,.34,.11,((0 if w<1.2 else (-.34,.34)[i]),.74,.50),tick,(6,0,3*i),.008,6,.32,82+i)
+    D(n,512)(go)
+bed('c_bed',.94); bed('c_bed2',1.5)
+@D('c_table',384)
+def _(): [pk(1.2,.115,.024,(0,-.30+i*.12,.74)) for i in range(6)]; [pk(.05,.07,.73,(x,y,.365)) for x in (-.52,.52) for y in (-.28,.28)]; [pk(1.06,.024,.08,(0,y,.68)) for y in (-.28,.28)]; [pk(.024,.56,.08,(x,0,.68)) for x in (-.52,.52)]
+@D('c_desk',384)
+def _(): [pk(1.3,.115,.024,(0,-.24+i*.12,.74)) for i in range(5)]; [pk(.05,.05,.73,(x,y,.365)) for x in (-.60,.60) for y in (-.24,.24)]; box(1.16,.012,.34,(0,.25,.52),gyp,.002); [box(.012,.48,.46,(x,0,.48),gyp,.002) for x in (.20,.60)]; pk(.40,.48,.018,(.40,0,.26)); pk(.40,.48,.018,(.40,0,.50))
+@D('c_bookshelf',384)
+def _(): [pk(.024,.26,1.90,(x,0,.95)) for x in (-.42,.42)]; [pk(.82,.26,.024,(0,0,z)) for z in (.08,.44,.80,1.16,1.52,1.88)]; box(.84,.010,1.88,(0,.128,.95),brownp,.001)
+@D('c_shelf',384)
+def _(): [pk(.05,.05,1.80,(x,y,.90)) for x in (-.55,.55) for y in (-.20,.20)]; [pk(1.14,.10,.022,(0,-.16+j*.107,z)) for z in (.20,.72,1.24,1.76) for j in range(4)]; [pk(.022,.40,.05,(x,0,z-.03)) for x in (-.58,.58) for z in (.20,.72,1.24,1.76)]
+@D('c_cabinet',384)
+def _(): [box(.016,.44,.88,(x,0,.45),gyp,.002) for x in (-.44,.44)]; box(.88,.012,.88,(0,.215,.45),gyp,.002); [pk(.92,.115,.024,(0,-.18+i*.12,.90)) for i in range(4)]; [pk(.86,.42,.018,(0,0,z)) for z in (.05,.46)]; [pk(.04,.04,.88,(x,-.20,.45)) for x in (-.43,.43)]
+@D('c_cabinet_door',256)
+def _(): [pk(.136,.018,.80,(.073+i*.14,-.009,0)) for i in range(3)]; [pk(.40,.016,.07,(.215,-.026,z)) for z in (-.28,.28)]; box(.02,.03,.10,(.385,-.036,.02),galv,.003); [box(.05,.006,.03,(.02,-.02,z),galv,.001) for z in (-.28,.28)]
+@D('c_nightstand',256)
+def _(): [pk(.04,.04,.50,(x,y,.25)) for x in (-.19,.19) for y in (-.16,.16)]; [pk(.44,.09,.02,(0,-.14+i*.094,.51)) for i in range(4)]; pk(.40,.34,.018,(0,0,.18)); [box(.010,.32,.20,(x,0,.40),gyp,.001) for x in (-.20,.20)]
+@D('c_workbench',512)
+def _():
+    [pk(1.5,.14,.045,(0,-.29+i*.145,.86)) for i in range(5)]; [pk(.089,.089,.84,(x,y,.42)) for x in (-.66,.66) for y in (-.27,.27)]; [pk(1.24,.038,.089,(0,y,.18)) for y in (-.27,.27)]; [pk(1.24,.12,.02,(0,-.20+i*.13,.235)) for i in range(4)]; box(1.4,.012,.55,(0,.345,1.16),brownp,.002); [pk(.04,.03,.60,(x,.33,1.14)) for x in (-.66,.66)]
+    box(.16,.06,.05,(-.52,-.33,.91),steel,.006); cyl(.008,.18,(-.52,-.42,.91),steel,(90,0,0),10); tube([(-.60,-.50,.91),(-.44,-.50,.91)],.006,steel,8,0); [cyl(.003,.05,(-.3+i*.12,.32,1.26+.05*(i%2)),screw,(90,0,0),6) for i in range(6)]; tube([(.18,.325,1.20),(.18,.325,1.02)],.010,mat('hick2',(172,128,74),.5),8,0); box(.09,.02,.025,(.18,.325,1.21),steel,.003)
+@D('c_crate',384)
+def _():
+    for s in (-1,1): [pk(.60,.014,.105,(0,s*.20,.07+i*.112)) for i in range(4)]; [pk(.014,.40,.105,(s*.30,0,.07+i*.112)) for i in range(4)]
+    [pk(.045,.045,.45,(x,y,.235)) for x in (-.27,.27) for y in (-.17,.17)]; [pk(.58,.095,.014,(0,-.145+i*.098,.022)) for i in range(4)]
+@D('c_crate_lid',256)
+def _(): [pk(.62,.100,.016,(0,-.053-i*.104,.008)) for i in range(4)]; [pk(.05,.38,.018,(x,-.21,.024)) for x in (-.2,.2)]; tube([(-.06,-.425,.0),(-.06,-.45,.01),(.06,-.45,.01),(.06,-.425,.0)],.006,strap,8,.02)
+@D('c_lamp',384)
+def _():
+    pk(.34,.09,.03,(0,0,.015)); pk(.09,.34,.03,(0,0,.040)); pk(.038,.038,1.42,(0,0,.75)); tube([(0,-.022,.06),(0,-.024,1.40)],.004,black,6,0); lathe([(.15,1.36),(.105,1.62),(.10,1.62),(.145,1.36)],mat('shade',(214,196,146),.9,0,None,.2,.3,100,.08),n=18); lathe([(0,1.44),(.022,1.45),(.032,1.485),(.022,1.52),(0,1.53)],lampw,n=14); tube([(.03,-.1,.012),(.12,-.24,.006),(.26,-.26,.006)],.004,black,6,.06)
+@D('c_lampw',256)
+def _(): pk(.12,.022,.20,(0,-.011,0)); tube([(0,-.022,.03),(0,-.10,.05),(0,-.115,.0)],.008,galv,8,.03); lathe([(.030,.0),(.075,-.075),(.071,-.075),(.027,.0)],galv,(0,-.115,.0),n=16); lathe([(0,-.085),(.020,-.075),(.028,-.050),(.016,-.018),(0,-.012)],lampw,(0,-.115,0),n=12)
+@D('c_lampc',256)
+def _(): cyl(.05,.022,(0,0,-.011),galv); tube([(0,0,-.02),(0,0,-.26)],.0035,black,6,0); lathe([(.02,-.24),(.05,-.255),(.15,-.33),(.146,-.33),(.045,-.262)],galv,n=20); lathe([(0,-.355),(.024,-.345),(.034,-.315),(.02,-.275),(0,-.27)],lampw,n=12)
+@D('c_barrel',384)
+def _(): lathe([(0,.0),(.27,.0),(.285,.012),(.285,.29),(.293,.30),(.285,.31),(.285,.57),(.293,.58),(.285,.59),(.285,.86),(.292,.872),(.28,.88),(.27,.866),(0,.866)],mat('drum',(58,84,96),.5,0,(130,100,72),.5,.06),n=26); cyl(.03,.02,(.17,0,.876),steel); tube([(0,-.285,.14),(0,-.33,.14),(0,-.34,.115)],.012,chrome,8,.02); box(.05,.012,.010,(0,-.31,.165),red,.003)
+@D('c_picture',256)
+def _(): plane(.44,.44,(0,-.012,0),L('plan2',.9,wear=None)); [pk(.52,.022,.035,(0,-.011,z)) for z in (-.24,.24)]; [pk(.035,.022,.45,(x,-.011,0)) for x in (-.24,.24)]
+@D('c_plant',256)
+def _():
+    lathe([(0,.002),(.075,.002),(.10,.16),(.106,.165),(.098,.165),(.092,.14),(0,.14)],tin,n=16); g=np.random.default_rng(14); gr=mat('leafg',(84,104,58),.8,0,None,.3)
+    for i in range(9): a=i*.70; h=.34+.30*g.random(); r_=.10+.13*g.random(); tube([(0,0,.13),(r_*.3*math.cos(a),r_*.3*math.sin(a),.13+h*.6),(r_*math.cos(a),r_*math.sin(a),.13+h)],.0028,copper,5,.08); plane(.075,.17,(r_*1.15*math.cos(a),r_*1.15*math.sin(a),.13+h+.02),gr if i%4 else ypaper,(-46,0,math.degrees(a)+90),2,4,lambda u,v:.02*math.sin(v*3)+.012*abs(u-.5),False)
+@D('c_rug',256)
+def _(): soft(1.5,1.0,.016,(0,0,.008),cloth,amp=.002,cut=8,puff=.02,seed=91); [box(1.36,.07,.004,(0,y,.017),cloth2,.001) for y in (-.36,-.24,.24,.36)]
+@D('c_floor',256)
+def _(): [pk(1.196,.145,.024,(0,-.525+i*.150,.088)) for i in range(8)]; [pk(.04,1.18,.075,(x,0,.038)) for x in (-.56,0,.56)]
+@D('c_ceil',256)
+def _(): box(1.196,1.196,.0127,(0,0,.006),gyp,.001); [pk(1.18,.038,.07,(0,y,.048)) for y in (-.55,0,.55)]; [scr((x,y,-.0005,(0,0,0))) for x in (-.5,-.2,.2,.5) for y in (-.55,0,.55)]
+@D('c_stairs',384)
+def _(): [pk(.80,.27,.030,(0,-.48+i*.24,.165+i*.18)) for i in range(5)]; [box(.040,1.46,.20,(x,.0,.40),pine,.003,(36.9,0,0),1) for x in (-.36,.36)]; [pk(.05,.05,.86,(x,.52,.43)) for x in (-.36,.36)]
+@D('c_window',384)
+def _(): [pk(.05,.16,1.10,(x,0,1.45)) for x in (-.375,.375)]; [pk(.80,.16,.05,(0,0,z)) for z in (.925,1.975)]; pk(.03,.05,1.0,(0,0,1.45)); pk(.70,.05,.03,(0,0,1.45)); pk(.88,.24,.03,(0,0,.90))
+@D('c_window_b',128)
+def _(): box(.70,.006,1.0,(0,0,1.45),clear,0)
+@D('c_door',384)
+def _(): [pk(.145,.030,2.02,(.078+i*.149,0,1.02)) for i in range(6)]; [pk(.86,.024,.12,(.45,s*.026,z)) for s in (-1,1) for z in (.35,1.70)]; [box(.12,.024,1.45,(.45,s*.026,1.02),pinez,.003,(0,s*0+31,0),1) for s in (-1,1)]; [tube([(.82,s*.03,.94),(.82,s*.07,.94),(.82,s*.07,1.10),(.82,s*.03,1.10)],.009,galv,8,.02) for s in (-1,1)]; [box(.10,.044,.04,(.05,0,z),galv,.003) for z in (.35,1.70)]
+@D('c_doorframe',256)
+def _(): [pk(.05,.22,2.10,(x,0,1.05)) for x in (-.475,.475)]; pk(1.0,.22,.05,(0,0,2.075))
+if only=={'build+'}: only={d[0] for d in model_defs[B0:]}
+if only=={'radio+'}: only={d[0] for d in model_defs[R0:B0]}
 if only=={'+'}: only={d[0] for d in model_defs[NEW:R0]}
 # ---------------------------------------------------------------- build, unwrap, bake
 names=[]
@@ -358,7 +465,7 @@ for name,size,fn in model_defs:
     for o in P: o.select_set(True); bpy.context.view_layer.objects.active=o
     bpy.ops.object.transform_apply(location=True,rotation=True,scale=True)
     for o in P:
-        me=o.data; ca=me.color_attributes.new('Col','FLOAT_COLOR','POINT'); mt=me.materials[0]['metal']; gl=me.materials[0].get('glass',0); [setattr(d,'color',(mt,gl,0,1)) for d in ca.data]
+        me=o.data; ca=me.color_attributes.new('Col','FLOAT_COLOR','POINT'); mt=me.materials[0]['metal']; gl=me.materials[0].get('glass',0); gw=me.materials[0].get('glow',0); [setattr(d,'color',(mt,gl,gw,1)) for d in ca.data]
         if 'lab' not in me.uv_layers: me.uv_layers.new(name='lab')
     if len(P)>1: bpy.ops.object.join()
     o=bpy.context.view_layer.objects.active; o.name=o.data.name=name; uv=o.data.uv_layers.new(name='UV'); o.data.uv_layers.active=uv; uv.active_render=True; bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.smart_project(angle_limit=math.radians(60),island_margin=.008 if size>=256 else .02,area_weight=0,scale_to_bounds=False); bpy.ops.uv.pack_islands(margin=.008 if size>=256 else .02,rotate=True); bpy.ops.object.mode_set(mode='OBJECT'); names.append((name,size)); o.hide_render=True
@@ -372,4 +479,4 @@ from PIL import Image
 for name,size in names:
     if not only and os.path.exists(f'{WORK}/{name}.npz') and os.environ.get('KEEP'): continue
     o=bpy.data.objects[name]; o.hide_render=False; c=bake(o,size,'DIFFUSE'); r_=bake(o,size,'ROUGHNESS'); n=bake(o,size,'NORMAL'); S.world.light_settings.distance=.35; ao=bake(o,size,'AO'); o.hide_render=True; np.savez_compressed(f'{WORK}/{name}.npz',c=c.astype('f2'),r=r_[...,:1].astype('f2'),n=n.astype('f2'),ao=ao[...,:1].astype('f2')); print(name,size,flush=True)
-bpy.ops.wm.save_as_mainfile(filepath=WORK+(os.environ.get('SAVE','/props3.blend' if 'radio' in only else '/props2.blend') if only else '/props.blend'))
+bpy.ops.wm.save_as_mainfile(filepath=WORK+(os.environ.get('SAVE','/props3.blend' if 'radio' in only else ('/props5.blend' if 'c_table' in only else '/props2.blend')) if only else '/props.blend'))

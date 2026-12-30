@@ -1,5 +1,7 @@
 // What can be carried. kg; stack: how many share one pocket; food takes hunger away over a while, water takes thirst away.
+import { SALVAGE } from './build/materials.js';
 export const ITEMS = {
+  ...SALVAGE,
   bar:         { name: 'Oat bar', kg: 0.06, stack: 4, tier: 'common', eat: { hunger: 13, bites: 3, thirst: -1 }, text: 'Oats and molasses. The date on the wrapper has rubbed off.' },
   crackers:    { name: 'Soda crackers', kg: 0.45, stack: 1, tier: 'uncommon', eat: { hunger: 34, bites: 12, thirst: -7 }, text: 'Four stacks in waxed paper. Dry, filling, makes you thirsty.' },
   can_beans:   { name: 'Baked beans', kg: 0.48, stack: 2, tier: 'uncommon', eat: { hunger: 30, bites: 6, thirst: 3 }, open: true, text: 'Pull ring. Cold beans are still beans.' },

@@ -1,6 +1,6 @@
 // The body's needs. All rates are in config.js, per in-game hour; nothing here draws anything.
-import { NEEDS, DIFF } from './config.js';
-export const freshBody = () => ({ health: 100, hunger: NEEDS.hungerStart, thirst: NEEDS.thirstStart, stamina: 100, fatigue: NEEDS.fatigueStart, sanity: 92, condition: 100, stomach: [], t: 0, ate: 0, drank: 0, slept: 0, dist: 0, died: 0, miles: {}, places: 0 });
+import { NEEDS, DIFF } from './config.js'; import { SORE } from './build/materials.js';
+export const freshBody = () => ({ health: 100, hunger: NEEDS.hungerStart, thirst: NEEDS.thirstStart, stamina: 100, fatigue: NEEDS.fatigueStart, sanity: 92, condition: 100, stomach: [], t: 0, ate: 0, drank: 0, slept: 0, dist: 0, died: 0, sore: [0, 0], wrap: [0, 0], miles: {}, places: 0 });
 const cl = v => Math.max(0, Math.min(100, v)), ramp = (v, a, b) => Math.max(0, Math.min(1, (v - a) / (b - a)));
 export class Survival {
   constructor(b, diff) { this.b = { ...freshBody(), ...b }; this.setDiff(diff); this.warned = {}; this.sprint = false; this.windedT = 0; }
@@ -18,6 +18,7 @@ export class Survival {
     const sn = N.sanity; let ds = 0; const dark = ramp(.22 - e.light, 0, .2); ds -= sn.dark * dark; if (fs > 0) ds -= sn.tired * fs; if (e.near) ds += sn.company; else ds -= sn.alone; if (e.sleep || e.rest > 0) ds += sn.rest * (e.sleep ? .6 : 1) * e.rest; else if (dark === 0 && b.sanity < 60) ds += sn.calm * .4; b.sanity = cl(b.sanity + ds * h * (ds < 0 ? D.harm : D.recover));
     return b.health <= 0;
   }
+  hands(secs) { const b = this.b, D = this.D; b.sore = b.sore || [0, 0]; b.wrap = b.wrap || [0, 0]; for (let i = 0; i < 2; i++) { b.sore[i] = Math.max(0, b.sore[i] - secs / 3600 * SORE.heal * D.recover * (b.wrap[i] > 0 ? 2.5 : 1)); b.wrap[i] = Math.max(0, b.wrap[i] - secs / 3600 * 14); } }
   canSprint() { return this.b.stamina > 4 && this.windedT <= 0; }
   jump() { if (this.b.stamina < NEEDS.stamina.jump) return false; this.b.stamina -= NEEDS.stamina.jump; return true; }
   pace() { const b = this.b, N = NEEDS; return 1 - .10 * ramp(b.thirst, N.severe, 100) - .08 * ramp(b.hunger, N.severe, 100) - .10 * ramp(b.fatigue, 82, 100) - .10 * ramp(60 - b.condition, 0, 50); }

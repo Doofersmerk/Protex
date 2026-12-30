@@ -1,0 +1,6 @@
+// Electricity: panels give units, lamps take them, cables join them. Too much on one panel and all of it stays dark.
+import { F } from '../furniture.js';
+export function power(w, kind) {                                                   // kind(id): what a thing is ('panel', 'c_lamp' ...) or null. Returns what is lit, and the state of every panel
+  const adj = new Map(), add = (a, b) => { if (!adj.has(a)) adj.set(a, []); adj.get(a).push(b); }; for (const [a, b] of w.links || []) { add(a, b); add(b, a); } const lit = new Set(), panels = {}, seen = new Set();
+  for (const s of adj.keys()) { const k = kind(s); if (!k || !F[k] || !F[k].supply || seen.has(s)) continue; let give = 0, need = 0; const net = [], st = [s]; seen.add(s); while (st.length) { const n = st.pop(), f = F[kind(n)] || {}; net.push(n); if (f.supply && !w.open[n + '/9']) give += f.supply; if (f.lamp && !w.open[n + '/8']) need += f.lamp.units; for (const m of adj.get(n) || []) if (!seen.has(m)) { seen.add(m); st.push(m); } } const ok = give > 0 && need <= give; for (const n of net) { const f = F[kind(n)] || {}; if (f.supply) panels[n] = { give, need, ok }; if (f.lamp && ok && !w.open[n + '/8']) lit.add(n); } } return { lit, panels };
+}

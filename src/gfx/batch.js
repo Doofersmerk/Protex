@@ -3,7 +3,7 @@ import * as T from 'three'; import { make } from './materials.js'; import { HEAD
 const PV = /* glsl */`
 #include <common>
 #include <skinning_pars_vertex>
-varying vec3 vP, vL, vN; varying float vD, vK, vMetal, vHot, vGl; varying vec2 vUv; 
+varying vec3 vP, vL, vN; varying float vD, vK, vMetal, vHot, vGl, vGw; varying vec2 vUv; 
 #ifdef USE_INSTANCING
 attribute float hot;
 #endif
@@ -13,9 +13,9 @@ attribute vec4 color;
 void main() {
   vUv = uv; vL = position; vK = 0.; 
   #ifdef PLAIN
-  vMetal = 0.; vGl = 0.;
+  vMetal = 0.; vGl = 0.; vGw = 0.;
   #else
-  vMetal = color.r; vGl = color.g;
+  vMetal = color.r; vGl = color.g; vGw = color.b;
   #endif
   vec3 objectNormal = normal; vec3 transformed = position;
   #include <skinbase_vertex>
@@ -27,7 +27,7 @@ void main() {
   #endif
   vec4 w = modelMatrix * lp; vP = w.xyz; vN = mat3(modelMatrix) * n; vec4 mv = modelViewMatrix * lp; vD = length(mv.xyz); gl_Position = projectionMatrix * mv;
 }`;
-const PF = /* glsl */`uniform sampler2D tC, tN; uniform vec4 uTint; uniform float uHeat; varying float vMetal, vHot, vGl; varying vec2 vUv;
+const PF = /* glsl */`uniform sampler2D tC, tN; uniform vec4 uTint; uniform float uHeat; varying float vMetal, vHot, vGl, vGw; varying vec2 vUv;
 vec3 bent(vec3 n, vec3 p, vec2 uv, vec2 q) { vec3 dx = dFdx(p), dy = dFdy(p); vec2 ux = dFdx(uv), uy = dFdy(uv); vec3 a = cross(dy, n), b = cross(n, dx); vec3 t = a * ux.x + b * uy.x, u = a * ux.y + b * uy.y; float k = max(dot(t, t), dot(u, u)); if (k < 1e-12) return n; k = inversesqrt(k); return normalize(t * k * q.x + u * k * q.y + n * sqrt(max(.05, 1. - dot(q, q)))); }
 void main() {
   #ifdef LIQUID
@@ -52,7 +52,7 @@ void main() {
   float fr = .04 + .5 * pow(1. - abs(dot(V, N)), 5.); vec3 F = mix(vec3(fr), col * (.9 + fr), vMetal); vec3 env = mirror(vP, V, N, rough) * 1.5; vec3 r = reflect(V, N); env += LAMP * L * mix(vec3(.10, .075, .03), vec3(.42, .38, .22), smoothstep(-.5, .6, r.y)) * (1.2 - rough * .7);
   vec3 c = dif * (1. - vMetal * .85) + F * env * (1.15 - rough); c += col * torch(vP, N); 
   #ifndef LIQUID
-  c += vHot * vec3(1., .92, .66) * (.05 + .22 * pow(1. - abs(dot(V, n)), 2.)) * (.4 + L);
+  float ho = vHot > 1.5 ? vHot - 2. : vHot; c += vGw * step(1.5, vHot) * vec3(3.4, 2.9, 1.9); c += ho * vec3(1., .92, .66) * (.05 + .22 * pow(1. - abs(dot(V, n)), 2.)) * (.4 + L);
   #endif
   c += uHeat * col; float al = uTint.a;
   #ifdef GLASS
@@ -61,12 +61,15 @@ void main() {
   #ifdef LIQUID
   al = gl_FrontFacing ? .50 : .62;
   #endif
+  #ifdef GHOST
+  c = uTint.rgb * (.25 + .55 * dot(tx.rgb, vec3(.33)) + .5 * fr) * (.55 + .6 * max(.3, L)); al = uTint.a;
+  #endif
  
   gl_FragColor = vec4(grain(finish(c, vD, vP, L), gl_FragCoord.xy), al);
   #include <colorspace_fragment>
 }`;
 export function propMat(tex, o = {}) { return make({ vs: PV, fs: PF, u: { tC: { value: tex.props_c }, tN: { value: tex.props_n }, uTint: { value: new T.Vector4(1, 1, 1, 1) }, uHeat: { value: 0 }, ...o.u }, d: o.d, m: o.m }); }
-export const plainMat = (surface, m, cut) => make({ vs: PV, fs: cut ? PF.replace('void main() {', 'void main() { ' + cut) : PF, u: { tC: { value: null }, tN: { value: null }, uTint: { value: new T.Vector4(1, 1, 1, 1) }, uHeat: { value: 0 } }, d: { PLAIN: 1, SURFACE: surface }, m });
+export const plainMat = (surface, m, cut, more = '', mu = {}) => make({ vs: PV, fs: more + (cut ? PF.replace('void main() {', 'void main() { ' + cut) : PF), u: { tC: { value: null }, tN: { value: null }, uTint: { value: new T.Vector4(1, 1, 1, 1) }, uHeat: { value: 0 }, ...mu }, d: { PLAIN: 1, SURFACE: surface }, m });
 
 export class Batch {
   constructor(scene, geos, mat, order = 1, only) { this.order = order; if (only) geos = Object.fromEntries(Object.entries(geos).filter(([k]) => only.test(k))); this.g = geos; this.mat = mat; this.root = new T.Group(); scene.add(this.root); this.m = new Map(); this.o = new T.Vector3(); this.info = {}; for (const k in geos) { geos[k].computeBoundingBox(); geos[k].computeBoundingSphere(); const b = geos[k].boundingBox; this.info[k] = { r: geos[k].boundingSphere.radius, c: geos[k].boundingSphere.center.clone(), lo: b.min.clone(), hi: b.max.clone(), size: b.getSize(new T.Vector3()) }; } }
