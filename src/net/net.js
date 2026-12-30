@@ -74,7 +74,7 @@ export class Net {
     if (this.crowd.size && t - (this.at || 0) > 1000 / NET.hz) { this.at = t; this.link.bin(pack(this.mine()), true); } this.folk.update(dt); this.voice.frame(dt);
   }
   draw(B) { if (this.on) this.folk.draw(B); }
-  goTo(slot) { const g = this.g, h = this.folk.head(slot); if (!h || this.going) return; this.going = true; (async () => { await g.player.black(1, 1.4); if (g.player.sit) g.player.stand(); await g.settle(h.x, h.z, g.player.yaw); const p = g.freeNear(h.x, h.z); g.player.place(p[0], p[1], g.player.yaw); this.going = false; g.player.black(0, 1); })(); }
+  goTo(slot) { const g = this.g, h = this.folk.head(slot); if (!h || this.going) return; this.going = true; (async () => { await g.player.black(1, 1.4); if (g.player.sit) g.player.stand(); await g.settle(h.x, h.z, g.player.yaw); const p = g.freeNear(h.x, h.z); g.player.place(p[0], p[1], g.player.yaw); g.player.y = h.floor || 0; this.going = false; g.player.black(0, 1); })(); }
   // ---------------------------------------------------------------- invitations
   invited(m) { m.sure = true; this.invites = this.invites.filter(i => i.w.s !== m.w.s); this.invites.push(m); A.ui('mile'); const g = this.g; this.now = m; this.card.visible = true; this.card.dirty = true; this.cardT = now() + 25000; g.front(this.card.obj, .62, -.16, .2); this.redraw(); }
   decline(m) { this.invites = this.invites.filter(i => i !== m); this.card.visible = false; this.redraw(); }

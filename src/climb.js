@@ -5,7 +5,7 @@ export class Climb {
   reset() { this.fresh = true; this.v.set(0, 0, 0); this.hist = []; this.h.forEach(h => { h.on = false; }); }
   floor(x, z, y) { let g = this.p.ground(x, z, y); const w = this.p.world; if (w.solid(x, z, .5, .5) && !w.solid(x, z, 1.1, 1.1) && y > .8) g = Math.max(g, 1.04); for (const b of this.p.boxes(x, z)) { if (b.h > y + .16 || b.h < .1) continue; const lx = (x - b.x) * b.c - (z - b.z) * b.s, lz = (x - b.x) * b.s + (z - b.z) * b.c; if (Math.abs(lx) < b.w && Math.abs(lz) < b.d) g = Math.max(g, b.h); } return g; }
   hit(q, fist) {                                                                  // does a hand at q touch something?
-    if (q.y < R || q.y > H - R) return true; if (fist) return false; const w = this.p.world; if (w.solid(q.x + R, q.z, q.y - R * .6, q.y + R * .6) || w.solid(q.x - R, q.z, q.y - R * .6, q.y + R * .6) || w.solid(q.x, q.z + R, q.y - R * .6, q.y + R * .6) || w.solid(q.x, q.z - R, q.y - R * .6, q.y + R * .6)) return true;
+    if (q.y < R || q.y > (this.p.halls ? this.p.halls.ceil(q.x, q.z) : H) - R) return true; if (fist) return false; const w = this.p.world; if (w.solid(q.x + R, q.z, q.y - R * .6, q.y + R * .6) || w.solid(q.x - R, q.z, q.y - R * .6, q.y + R * .6) || w.solid(q.x, q.z + R, q.y - R * .6, q.y + R * .6) || w.solid(q.x, q.z - R, q.y - R * .6, q.y + R * .6)) return true;
     for (const b of this.p.boxes(q.x, q.z)) { if (q.y > b.h + R || q.y < b.y - R) continue; const lx = (q.x - b.x) * b.c - (q.z - b.z) * b.s, lz = (q.x - b.x) * b.s + (q.z - b.z) * b.c; if (Math.abs(lx) < b.w + R * .7 && Math.abs(lz) < b.d + R * .7) return true; } return false;
   }
   // what the hands do to the body in this frame: { x, y, z } and whether they hold on to anything

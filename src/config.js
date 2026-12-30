@@ -12,7 +12,7 @@ export const OPEN = 0, WALL = 1, LINTEL = 2, LOW = 3;       // what a pixel of t
 export const BUILT = 4, REINF = 5, HALFB = 6, WINDOW = 7, LINB = 8;      // what players build: board wall, sheet metal wall, half wall, window, opening with a header
 export const SILL = 0.9, WTOP = 2.0;
 // where a pixel is solid, from the floor up
-export const SOLID = [[], [[0, H]], [[HEAD, H]], [[0, HALF]], [[0, H]], [[0, H]], [[0, HALF]], [[0, SILL], [WTOP, H]], [[HEAD, H]]];
+export const SOLID = [[], [[0, H]], [[HEAD, H]], [[0, HALF]], [[0, H]], [[0, H]], [[0, HALF]], [[0, SILL], [WTOP, H]], [[HEAD, H]], [[0, H]], [[HEAD, H]], [[0, SILL], [WTOP, H]]];       // 9 to 11: the walls, doors and windows of a house in a hall
 
 export const DIFF = {
   explorer: { name: 'Explorer', need: 0.6, recover: 1.5, loot: 1.5, harm: 0.6, guard: 96 },

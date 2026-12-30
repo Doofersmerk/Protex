@@ -25,7 +25,7 @@ function shine(l) {
   const flick = l.s === LAMP.flick, I = l.w * (l.s === LAMP.dim ? 0.38 : 1), hh = (H / PX) * (H / PX);
   for (let a = 0; a < NA; a++) {                                                 // how far one sees from the lamp in every direction
     let f = R, A = 1e9, B = 0; const c = CA[a], s = SA[a];
-    for (let t = 0.5; t < f; t += 0.5) { const v = reg[((l.z + s * t) | 0) * RN + ((l.x + c * t) | 0)]; if (v === OPEN) continue; if (v === WALL || v === BUILT || v === REINF) { f = t; break; } if (v === LINTEL || v === LINB) f = Math.min(f, t * H / (H - HEAD)); else { if (v === WINDOW) f = Math.min(f, t * 3.9); if (A > 1e8) { A = t; B = t * H / (H - (v === WINDOW ? SILL : HALF)); } } }
+    for (let t = 0.5; t < f; t += 0.5) { const v = reg[((l.z + s * t) | 0) * RN + ((l.x + c * t) | 0)]; if (v === OPEN) continue; if (v === WALL || v === BUILT || v === REINF || v === 9) { f = t; break; } if (v === LINTEL || v === LINB || v === 10) f = Math.min(f, t * H / (H - HEAD)); else { if (v === WINDOW || v === 11) f = Math.min(f, t * 3.9); if (A > 1e8) { A = t; B = t * H / (H - (v === WINDOW || v === 11 ? SILL : HALF)); } } }
     far[a] = f; la[a] = A; lb[a] = B;
   }
   const x0 = Math.max(0, Math.floor(l.x - R) - MG + IN), x1 = Math.min(DN, Math.ceil(l.x + R) - MG + IN), z0 = Math.max(0, Math.floor(l.z - R) - MG + IN), z1 = Math.min(DN, Math.ceil(l.z + R) - MG + IN), K = NA / (2 * Math.PI);
@@ -37,7 +37,7 @@ function shine(l) {
   }
 }
 function bounce(src, k) {                                                         // light that has been on a wall or the carpet: carried in four directions until something is in the way
-  const PS = [0.915, 0, 0.6, 0.45, 0, 0, 0.45, 0.3, 0.6], pass = v => PS[v], n = DN, off = MG - IN; const T = new Float32Array(n * n); for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) T[z * n + x] = pass(reg[(z + off) * RN + x + off]);
+  const PS = [0.915, 0, 0.6, 0.45, 0, 0, 0.45, 0.3, 0.6, 0, 0.6, 0.3], pass = v => PS[v], n = DN, off = MG - IN; const T = new Float32Array(n * n); for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) T[z * n + x] = pass(reg[(z + off) * RN + x + off]);
   tmp.set(src);
   for (let it = 0; it < 3; it++) {
     acc.fill(0);
@@ -48,7 +48,7 @@ function bounce(src, k) {                                                       
   for (let i = 0; i < n * n; i++) src[i] = src[i] * (1 - k * 0.35) + tmp[i] * k;
 }
 const enc = v => Math.max(0, Math.min(255, Math.round(Math.sqrt(Math.max(0, v) / 2) * 255)));
-export const GAIN = 0.62; const full = v => v === WALL || v === BUILT || v === REINF;
+export const GAIN = 0.62; const full = v => v === WALL || v === BUILT || v === REINF || v === 9;
 
 export function bakeLight(lamps) {
   D.fill(0); DX.fill(0); DZ.fill(0); F.fill(0); let fl = false;
@@ -72,7 +72,7 @@ export function lampMap(lamps) {                                                
 const EXP = {}; function exposed(a, b) {                                             // the parts of solid b that are seen from a
   const k = a * 16 + b; if (EXP[k]) return EXP[k]; let L = a === b ? [] : SOLID[b].map(q => [...q]); for (const [c, d] of SOLID[a]) { const o = []; for (const [y0, y1] of L) { if (d <= y0 || c >= y1) { o.push([y0, y1]); continue; } if (c > y0) o.push([y0, c]); if (d < y1) o.push([d, y1]); } L = o; } return EXP[k] = L.filter(q => q[1] - q[0] > .01);
 }
-const KIND = [0, 0, 0, 0, 3, 4, 3, 3, 3];
+const KIND = [0, 0, 0, 0, 3, 4, 3, 3, 3, 6, 6, 6];
 export function wallMesh(skip) {                                                   // skip: faces that are drawn by the damage system instead ("n,x,z", chunk pixels)
   const P = [], N = [], I = [], at = (x, z) => reg[(z + MG) * RN + x + MG], opened = (x, z) => mods && mods.get((z + MG) * RN + x + MG) !== undefined && !full(at(x, z)); const B = 0.09, T = 0.013;
   const quad = (a, b, c, d, n, k) => { const s = P.length / 3; P.push(...a, ...b, ...c, ...d); for (let i = 0; i < 4; i++) N.push(n[0], n[1], n[2], k); I.push(s, s + 1, s + 2, s, s + 2, s + 3); };
@@ -82,10 +82,10 @@ export function wallMesh(skip) {                                                
     const close = i1 => { if (!run) return; const { i0, y0, y1, k } = run; run = null; const w = (s > 0 ? j + 1 : j) * PX; let a = i0 * PX, b = i1 * PX; const n = ax ? [s * 127, 0, 0] : [0, 0, s * 127], V = (u, y, o) => ax ? [w + s * o, y, u] : [u, y, w + s * o]; const cc = (ax === 0) === (s > 0);
       const Q = (u0, u1, v0, v1, o, m, k) => cc ? quad(V(u0, v0, o), V(u1, v0, o), V(u1, v1, o), V(u0, v1, o), m, k) : quad(V(u1, v0, o), V(u0, v0, o), V(u0, v1, o), V(u1, v1, o), m, k);
       Q(a, b, y0, y1, 0, n, k);
-      if (y0 === 0 && k === 0) { const ea = solid0(g(i0 - 1, j)) ? 0 : T, eb = solid0(g(i1, j)) ? 0 : T; a -= ea; b += eb; Q(a, b, 0, B, T, n, 1); const up = [0, 127, 0], p = [V(a, B, T), V(b, B, T), V(b, B, 0), V(a, B, 0)]; if (cc) quad(p[0], p[1], p[2], p[3], up, 1); else quad(p[1], p[0], p[3], p[2], up, 1); } };
+      if (y0 === 0 && (k === 0 || k === 6)) { const ea = solid0(g(i0 - 1, j)) ? 0 : T, eb = solid0(g(i1, j)) ? 0 : T; a -= ea; b += eb; Q(a, b, 0, B, T, n, 1); const up = [0, 127, 0], p = [V(a, B, T), V(b, B, T), V(b, B, 0), V(a, B, 0)]; if (cc) quad(p[0], p[1], p[2], p[3], up, 1); else quad(p[1], p[0], p[3], p[2], up, 1); } };
     for (let i = 0; i <= CH; i++) { let e = null, k = 0; if (i < CH) { const v = g(i, j); if (v !== OPEN) { e = exposed(g(i, j + s), v)[part] || null; if (e && skip && skip.has(ax ? nn + ',' + j + ',' + i : nn + ',' + i + ',' + j)) e = null; k = op(i, j + s) && v < 4 ? 5 : KIND[v]; } } if (run && (!e || e[0] !== run.y0 || e[1] !== run.y1 || k !== run.k)) close(i); if (e && !run) run = { i0: i, y0: e[0], y1: e[1], k }; }
   }
-  for (const [t, y, ny] of [[LINTEL, HEAD, -127], [LOW, HALF, 127], [LINB, HEAD, -127], [HALFB, HALF, 127], [WINDOW, SILL, 127], [WINDOW, 2.0, -127]]) { const done = new Uint8Array(CH * CH); for (let z = 0; z < CH; z++) for (let x = 0; x < CH; x++) { if (done[z * CH + x] || at(x, z) !== t) continue; let w = 1, h = 1; while (x + w < CH && at(x + w, z) === t && !done[z * CH + x + w]) w++; out: while (z + h < CH) { for (let k = 0; k < w; k++) if (at(x + k, z + h) !== t || done[(z + h) * CH + x + k]) break out; h++; } for (let b = 0; b < h; b++) for (let a = 0; a < w; a++) done[(z + b) * CH + x + a] = 1; const X = x * PX, Z = z * PX, X1 = (x + w) * PX, Z1 = (z + h) * PX; if (ny < 0) quad([X, y, Z], [X1, y, Z], [X1, y, Z1], [X, y, Z1], [0, ny, 0], 2); else quad([X, y, Z1], [X1, y, Z1], [X1, y, Z], [X, y, Z], [0, ny, 0], 2); } }
+  for (const [t, y, ny] of [[LINTEL, HEAD, -127], [LOW, HALF, 127], [LINB, HEAD, -127], [HALFB, HALF, 127], [WINDOW, SILL, 127], [WINDOW, 2.0, -127], [10, HEAD, -127], [11, SILL, 127], [11, 2.0, -127]]) { const done = new Uint8Array(CH * CH); for (let z = 0; z < CH; z++) for (let x = 0; x < CH; x++) { if (done[z * CH + x] || at(x, z) !== t) continue; let w = 1, h = 1; while (x + w < CH && at(x + w, z) === t && !done[z * CH + x + w]) w++; out: while (z + h < CH) { for (let k = 0; k < w; k++) if (at(x + k, z + h) !== t || done[(z + h) * CH + x + k]) break out; h++; } for (let b = 0; b < h; b++) for (let a = 0; a < w; a++) done[(z + b) * CH + x + a] = 1; const X = x * PX, Z = z * PX, X1 = (x + w) * PX, Z1 = (z + h) * PX; if (ny < 0) quad([X, y, Z], [X1, y, Z], [X1, y, Z1], [X, y, Z1], [0, ny, 0], 2); else quad([X, y, Z1], [X1, y, Z1], [X1, y, Z], [X, y, Z], [0, ny, 0], 2); } }
   return { pos: new Float32Array(P), nor: new Int8Array(N), idx: P.length / 3 > 65535 ? new Uint32Array(I) : new Uint16Array(I) };
 }
 
