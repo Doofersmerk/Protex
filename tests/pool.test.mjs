@@ -2,7 +2,7 @@
 import { block, reach, forget } from '../src/world/gen.js'; import { poolPlan } from '../src/world/pool.js'; import { POOLB, BL, PX } from '../src/config.js'; import { bakeChunk } from '../src/world/bake.js';
 let bad = 0; const ok = (n, v, x = '') => { console.log((v ? 'ok  ' : 'BAD ') + ' ' + n + ' ' + x); if (!v) bad++; };
 let cut = 0, trap = 0, exits = 0, n = 0, depth = 0; for (const seed of [77, 5, 991]) for (let z = POOLB; z < POOLB + 6; z++) for (let x = -3; x < 3; x++) {
-  const b = block(seed, x, z, { diff: 'standard' }); n++; depth = Math.max(depth, ...b.D); if (poolPlan(seed, x, z).exit) exits++;
+  const b = block(seed, x, z, { diff: 'standard' }); n++; for (let i = 0; i < BL * BL; i++) if (b.M[i] !== 1) depth = Math.max(depth, b.D[i]); if (poolPlan(seed, x, z).exit) exits++;
   // walk from the decks with steps of at most 25 cm (5 units): everything wet has to be reached, and climbed out of again
   const S = new Uint8Array(BL * BL), st = []; for (let i = 0; i < BL * BL; i++) if (b.M[i] !== 1 && b.D[i] === 0) { S[i] = 1; st.push(i); } while (st.length) { const i = st.pop(), X = i % BL, Z = (i / BL) | 0; for (const [a, c] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const u = X + a, v = Z + c; if (u < 0 || v < 0 || u >= BL || v >= BL) continue; const j = v * BL + u; if (S[j] || b.M[j] === 1 || Math.abs(b.D[j] - b.D[i]) > 5) continue; S[j] = 1; st.push(j); } } for (let i = 0; i < BL * BL; i++) if (b.M[i] !== 1 && !S[i]) trap++;
 }
