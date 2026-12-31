@@ -30,6 +30,33 @@ export const ITEMS = {
   glow:        { name: 'Glow stick', kg: 0.03, stack: 6, tier: 'uncommon', tool: 'glow', burn: 900, text: 'Trigger: snap it. Fifteen minutes of green light, and it cannot be stopped. Leave them behind you, or throw them ahead.' },
   camera:      { name: 'Instant camera', kg: 0.6, stack: 1, tier: 'veryrare', tool: 'camera', text: 'Trigger: take a picture. Ten to a pack. Look at them well afterwards.' },
   photo:       { name: 'Photo', kg: 0.004, stack: 1, tool: 'photo', text: 'Hold it to a wall and let go: it stays there.' },
+  banana:      { name: 'Banana', kg: 0.14, stack: 6, eat: { hunger: 14, bites: 4, thirst: 1, sanity: 2 }, spoils: 60, text: 'Yellow, with a few spots. Pull at the stem.' },
+  orange:      { name: 'Orange', kg: 0.18, stack: 6, eat: { hunger: 11, bites: 5, thirst: 12, sanity: 4 }, spoils: 120, text: 'It smells of a kitchen in winter. Peel it.' },
+  donut:       { name: 'Doughnut', kg: 0.07, stack: 6, eat: { hunger: 16, bites: 4, thirst: -3, sanity: 6 }, spoils: 48, text: 'Pink icing. Somebody baked this today, whatever today is.' },
+  muffin:      { name: 'Blueberry muffin', kg: 0.11, stack: 6, eat: { hunger: 19, bites: 5, thirst: -3, sanity: 4 }, spoils: 72, text: 'Still a little warm. The lights are the only thing here that gives off heat.' },
+  sandw:       { name: 'Egg sandwich', kg: 0.19, stack: 3, eat: { hunger: 33, bites: 7, thirst: 1, sanity: 4 }, spoils: 48, text: 'Eat within forty-eight hours of now. It does not say which now.' },
+  bread:       { name: 'Loaf of bread', kg: 0.5, stack: 2, eat: { hunger: 48, bites: 12, thirst: -8 }, spoils: 120, text: 'Twelve slices. The ends count.' }, slice: { name: 'Slice of bread', kg: 0.04, stack: 1, eat: { hunger: 4, bites: 3, thirst: -0.7 }, spoils: 120, text: 'White, soft, not much to it.' },
+  noodles:     { name: 'Cup noodles', kg: 0.09, stack: 4, eat: { hunger: 27, bites: 6, thirst: 8 }, open: true, text: 'Add hot water, or do not. Somebody already did.' },
+  can_tuna:    { name: 'Tuna', kg: 0.19, stack: 6, eat: { hunger: 24, bites: 5, thirst: 2 }, open: true, text: 'Pull ring. In water, which counts.' },
+  can_ravioli: { name: 'Ravioli', kg: 0.48, stack: 4, eat: { hunger: 34, bites: 6, thirst: 5 }, open: true, text: 'In meat sauce. Cold, and better than it should be.' },
+  pbutter:     { name: 'Peanut butter', kg: 0.51, stack: 2, eat: { hunger: 62, bites: 14, thirst: -12 }, open: false, text: 'Crunchy. The best thing to carry, for what it weighs.' }, jar_lid: { name: 'Jar lid', kg: 0.02, stack: 20, text: 'Red.' },
+  jerky:       { name: 'Beef jerky', kg: 0.09, stack: 6, eat: { hunger: 28, bites: 8, thirst: -9 }, text: 'Smoked and peppered. It never goes bad. It was never good.' }, jerkys: { name: 'Strip of jerky', kg: 0.011, stack: 1, eat: { hunger: 3.5, bites: 2, thirst: -1.1 }, text: 'Hard work.' },
+  pretzels:    { name: 'Pretzels', kg: 0.14, stack: 6, eat: { hunger: 20, bites: 9, thirst: -7 }, text: 'More salt than pretzel.' }, pretzel: { name: 'Pretzel', kg: 0.015, stack: 1, eat: { hunger: 2.2, bites: 2, thirst: -0.8 }, text: 'Three holes. Always three.' },
+  cereal:      { name: 'Moon Loops', kg: 0.35, stack: 2, eat: { hunger: 40, bites: 12, thirst: -6, sanity: 5 }, text: 'Cereal that never sets. The prize inside is more cereal.' },
+  cheese:      { name: 'Wedge of cheese', kg: 0.22, stack: 4, eat: { hunger: 32, bites: 6, thirst: -3, sanity: 3 }, spoils: 240, text: 'In red wax. It will outlast you.' },
+  pizza:       { name: 'Slice of pizza', kg: 0.15, stack: 3, eat: { hunger: 26, bites: 6, thirst: -4, sanity: 5 }, spoils: 40, text: 'Pepperoni. From the food court, still warm, and there is no oven.' },
+  radio:       { name: 'Transistor radio', kg: 0.62, stack: 1, only: 'Level 0', tool: 'odd', text: 'Trigger: on and off. Mostly static. It gets loud when something comes near.' },
+  spirit:      { name: 'Spirit level', kg: 0.34, stack: 1, only: 'Level 0', tool: 'odd', text: 'The bubble leans to where a portal has opened. Trigger: how far.' },
+  exitl:       { name: 'Exit sign', kg: 1.1, stack: 1, only: 'Level 0', tool: 'odd', burn: 1e9, text: 'Trigger: on and off. A green lamp that never runs out. Not an exit.' },
+  duck:        { name: 'Rubber duck', kg: 0.06, stack: 1, only: 'the pools', tool: 'odd', text: 'Trigger: squeak. It floats. It has seen everything down there.' },
+  goggles:     { name: 'Swimming goggles', kg: 0.05, stack: 1, only: 'the pools', tool: 'odd', text: 'Trigger: put them on. Under water you see as far as above it.' },
+  shell:       { name: 'Sea shell', kg: 0.21, stack: 1, only: 'the pools', tool: 'odd', text: 'Hold it to your ear and listen for a while. It calms you.' },
+  globe:       { name: 'Snow globe', kg: 0.45, stack: 1, only: 'the hotel', tool: 'odd', text: 'A house, three trees, and weather. Shake it.' },
+  perfume:     { name: 'Perfume', kg: 0.3, stack: 1, only: 'the hotel', tool: 'odd', text: 'Eau de Nuit. Trigger: spray. For a minute what hunts you cannot find you. Twelve sprays.' },
+  slippers:    { name: 'Hotel slippers', kg: 0.25, stack: 1, only: 'the hotel', tool: 'odd', text: 'Trigger: put them on. Nobody hears you walk, not even when you run.' },
+  plush:       { name: 'Lumen the moth', kg: 0.18, stack: 1, only: 'the ARCADE', tool: 'odd', text: 'A prize nobody came back for. Hold it to your chest. It helps.' },
+  yoyo:        { name: 'Yo-yo', kg: 0.06, stack: 1, only: 'the ARCADE', tool: 'odd', text: 'Trigger: let it go. Trigger again: it comes back.' },
+  blaster:     { name: 'Foam blaster', kg: 0.4, stack: 1, only: 'the ARCADE', tool: 'odd', text: 'Trigger: shoot. Six darts; push them in at the front again. What walks at night does not like it.' }, dart: { name: 'Foam dart', kg: 0.004, stack: 12, text: 'It goes into the front of a foam blaster.' },
   water_cap:   { name: 'Bottle cap', kg: 0.002, stack: 6, text: 'Fits a water bottle.' }, almond_cap: { name: 'Metal cap', kg: 0.003, stack: 20, text: 'Smells of vanilla.' }, jug_cap: { name: 'Jug cap', kg: 0.005, stack: 20, text: 'Fits a water jug.' }, lid: { name: 'Tin lid', kg: 0.008, stack: 20, text: 'Sharp edge. No use for it.' },
   cracker:     { name: 'Cracker', kg: 0.006, stack: 1, eat: { hunger: 2.9, bites: 2, thirst: -0.6 }, text: 'One of forty-eight.' }, cookie: { name: 'Butter cookie', kg: 0.014, stack: 1, eat: { hunger: 2.5, bites: 2, thirst: -0.4, sanity: 0.3 }, text: 'A little stale, still good.' }, chip: { name: 'Corn crisp', kg: 0.003, stack: 1, eat: { hunger: 1.8, bites: 1, thirst: -0.8 }, text: 'Salt.' }, apricot: { name: 'Dried apricot', kg: 0.01, stack: 1, eat: { hunger: 3.4, bites: 2, thirst: -0.5 }, text: 'Chewy.' }, gauze: { name: 'Bandage', kg: 0.03, stack: 1, wrap: { health: 35, condition: 12 }, text: 'Wrap it round your other arm.' },
   fuse:        { name: 'Main fuse', kg: 0.32, stack: 1, tool: 'way', text: 'Sixty amps. It goes between the two clips on the panel by the steel door.' },
@@ -48,6 +75,8 @@ export const ITEMS = {
   trunk:       { name: 'Travelling case', kg: 2.4, stack: 1, pack: { slots: 30, carry: 70 }, text: 'A porter’s case with shoulder straps. Thirty places, and room for seventy kilos.' },
   pack:        { name: 'Canvas rucksack', kg: 1.4, stack: 1, tier: 'veryrare', pack: { slots: 30, carry: 45 }, text: 'Thirty places, room for forty-five kilos. Hold it over your shoulder to wear it.' }
 };
+// half eaten
+export const BIT = { donut: 'donut_x', muffin: 'muffin_x', cheese: 'cheese_x', pizza: 'pizza_x' };
 export const SNACKS = ['bar', 'crisps', 'cookies', 'fruit'];
 export const POCKETS = 8, BELT = 4;
 export const NOTES = [

@@ -11,6 +11,6 @@ for (const k in GRIPS) GRIP[k] = { p: new T.Vector3(...GRIPS[k].p), q: new T.Qua
 const M = new T.Matrix4(), MX = new T.Matrix4().makeScale(-1, 1, 1), P = new T.Vector3(), Q = new T.Quaternion(), ONE = new T.Vector3(1, 1, 1);
 const cache = {}; export function gripMatrix(k, right) { const id = k + right; if (cache[id]) return cache[id]; const g = GRIP[k] || rod, m = new T.Matrix4().compose(g.p, g.q, ONE); if (!right) { const e = new T.Euler().setFromQuaternion(g.q, 'YXZ'); m.compose(P.set(-g.p.x, g.p.y, g.p.z), Q.setFromEuler(new T.Euler(e.x, -e.y, -e.z, 'YXZ')), ONE); } return cache[id] = m; }
 // lying: 0 as modelled (upright), 1 on its side
-export const LIES = { champ: 1, beer: 1, water: 1, almond: 1, pencil: 0, crisps: 2, fruit: 2, cookies: 0, jug: 0, can_beans: 0, pack: 0, satchel: 0 };
-export const ROUND = new Set(['champ', 'beer', 'water', 'almond', 'apple', 'pencil', 'chalk']);
+export const LIES = { jerky: 2, pretzels: 2, champ: 1, beer: 1, water: 1, almond: 1, pencil: 0, crisps: 2, fruit: 2, cookies: 0, jug: 0, can_beans: 0, pack: 0, satchel: 0 };
+export const ROUND = new Set(['champ', 'beer', 'water', 'almond', 'apple', 'orange', 'pencil', 'chalk']);
 export function restQuat(k, a, up) { const r = new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), a); if (up) return r; const l = LIES[k]; if (l === 1) r.multiply(q(0, 0, 90)); else if (l === 2) r.multiply(q(-90, 0, 0)); return r; }
