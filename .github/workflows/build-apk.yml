@@ -82,13 +82,13 @@ jobs:
             "launcherName": "Hollow Reality",
             "display": "standalone",
             "orientation": "landscape",
-            "themeColor": "#8a0101",
-            "themeColorDark": "#8a0101",
+            "themeColor": "#17140a",
+            "themeColorDark": "#17140a",
             "navigationColor": "#000000",
             "navigationColorDark": "#000000",
             "navigationDividerColor": "#000000",
             "navigationDividerColorDark": "#000000",
-            "backgroundColor": "#8a0101",
+            "backgroundColor": "#17140a",
             "enableNotifications": false,
             "startUrl": "/?official",
             "iconUrl": "https://$HOST/icon-512.png",
@@ -194,4 +194,4 @@ jobs:
           if [ -z "$APP_SECRET" ]; then echo "::error::Add the OCULUS_APP_SECRET secret first."; exit 1; fi
           ls -la
           ls -la "$RUNNER_TEMP/ovr-platform-util.exe"
-          "$RUNNER_TEMP/ovr-platform-util.exe" upload-quest-build --app-id 1494306960428629 --app-secret "$APP_SECRET" --apk app-release-signed.apk --channel "$CHANNEL" --age-group TEENS_AND_ADULTS --notes "PROTEX build from GitHub"
+          "$RUNNER_TEMP/ovr-platform-util.exe" upload-quest-build --app-id 1494306960428629 --app-secret "$APP_SECRET" --apk app-release-signed.apk --channel "$CHANNEL" --age-group TEENS_AND_ADULTS --notes "Hollow Reality build from GitHub"

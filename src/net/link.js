@@ -1,7 +1,9 @@
 // The line to the server: who I am, who my friends are, what is open. The headset keeps the list of friends itself and brings it along each time.
-const STORE = 'hr.person', V = 1; const rnd = n => { const a = new Uint8Array(n); crypto.getRandomValues(a); return [...a].map(v => v.toString(16).padStart(2, '0')).join(''); };
+const STORE = 'hr.person', V = 1, ABC = 'abcdefghjkmnpqrstuvwxyz23456789'; const rnd = n => { const a = new Uint8Array(n); crypto.getRandomValues(a); return [...a].map(v => v.toString(16).padStart(2, '0')).join(''); };
+// my number, worked out here the way the server does (server/social.js: idOf, tagOf), so that it is known without a line too
+const number = async key => { const E = new TextEncoder(), h = new Uint8Array(await crypto.subtle.digest('SHA-256', E.encode('hollow reality ' + key))); let s = ''; for (let i = 0; i < 12; i++) s += ABC[h[i] % ABC.length]; const t = new DataView(await crypto.subtle.digest('SHA-1', E.encode(s))); return String(1000 + t.getUint32(0) % 9000); };
 export class Link {
-  constructor() { this.st = 'off'; this.view = { friends: [], worlds: [], asks: [], asked: [], blocked: [] }; this.id = null; this.tag = ''; this.subs = {}; this.tries = 0; this.want = false; try { this.me = JSON.parse(localStorage.getItem(STORE) || 'null'); } catch (e) { this.me = null; } if (!this.me || !this.me.key) this.me = { key: rnd(20), name: '', friends: [], asked: [], blocked: [] }; }
+  constructor() { this.st = 'off'; this.view = { friends: [], worlds: [], asks: [], asked: [], blocked: [] }; this.id = null; this.tag = ''; this.subs = {}; this.tries = 0; this.want = false; try { this.me = JSON.parse(localStorage.getItem(STORE) || 'null'); } catch (e) { this.me = null; } if (!this.me || !this.me.key) this.me = { key: rnd(20), name: '', friends: [], asked: [], blocked: [] }; this.no = ''; number(this.me.key).then(n => { this.no = n; }).catch(() => {}); }
   keep() { try { localStorage.setItem(STORE, JSON.stringify(this.me)); } catch (e) { /* a private window: only until it is closed */ } }
   on(t, f) { this.subs[t] = f; return this; } emit(t, m) { const f = this.subs[t]; if (f) f(m); }
   get up() { return this.st === 'up'; }

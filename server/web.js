@@ -3,7 +3,7 @@
 const fs = require('fs'), path = require('path'), zlib = require('zlib'), crypto = require('crypto');
 const ROOT = path.join(__dirname, '..'), PUB = path.join(ROOT, 'public');
 const TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.jpg': 'image/jpeg', '.png': 'image/png', '.ogg': 'audio/ogg', '.glb': 'model/gltf-binary', '.woff2': 'font/woff2', '.bin': 'application/octet-stream', '.tx': 'application/octet-stream' };
-const EXTRA = { '/': 'public/index.html', '/index.html': 'public/index.html', '/manifest.webmanifest': 'manifest.webmanifest', '/updated': 'updated.html', '/sw.js': 'sw.js', '/privacy': 'privacy.html', '/icon-192.png': 'icon-192.png', '/icon-512.png': 'icon-512.png', '/icon-512-maskable.png': 'icon-512-maskable.png', '/.well-known/assetlinks.json': 'assetlinks.json' };
+const EXTRA = { '/': 'public/index.html', '/index.html': 'public/index.html', '/manifest.webmanifest': 'manifest.webmanifest', '/updated': 'updated.html', '/sw.js': 'sw.js', '/privacy': 'privacy.html', '/support': 'support.html', '/icon-192.png': 'icon-192.png', '/icon-512.png': 'icon-512.png', '/icon-512-maskable.png': 'icon-512-maskable.png', '/.well-known/assetlinks.json': 'assetlinks.json' };
 const files = new Map();
 function find(url) { if (EXTRA[url]) return path.join(ROOT, EXTRA[url]); if (!/^\/[A-Za-z0-9_\-./]+$/.test(url) || url.includes('..')) return null; const f = path.join(PUB, url); return f.startsWith(PUB + path.sep) && TYPE[path.extname(f)] ? f : null; }
 function load(f) {

@@ -9,7 +9,7 @@ export class Input {
   constructor(renderer, rig) { this.r = renderer; this.hands = [new Hand(0, renderer, rig), new Hand(1, renderer, rig)]; this.tracking = false; }
   get mover() { return this.hands[S.left ? 1 : 0]; } get turner() { return this.hands[S.left ? 0 : 1]; }
   update(frame, space, dt) {
-    const ses = this.r.xr.getSession(); if (this.fake) { this.fake(this.hands, dt); return; } for (const h of this.hands) { h.pb = h.b; h.b = {}; h.seen = false; } if (!ses || !frame) return;
+    const ses = this.r.xr.getSession(); if (this.fake) { this.fake(this.hands, dt); return; } for (const h of this.hands) { h.pb = h.b; h.b = {}; h.seen = false; } if (!ses || !frame) return; if (ses.visibilityState && ses.visibilityState !== 'visible') { for (const h of this.hands) { h.on = false; h.grip.visible = false; h.trigger = h.squeeze = h.sx = h.sy = 0; } return; /* the headset's own menu is in front: no hands, no buttons */ }
     for (const s of ses.inputSources) {
       const h = s.handedness === 'left' ? this.hands[0] : (s.handedness === 'right' ? this.hands[1] : null); if (!h || !s.gripSpace || s.hand) continue; h.src = s; const g = frame.getPose(s.gripSpace, space), t = frame.getPose(s.targetRaySpace, space);
       if (g) { h.grip.position.copy(g.transform.position); h.grip.quaternion.copy(g.transform.orientation); h.seen = true; } if (t) { h.ray.position.copy(t.transform.position); h.ray.quaternion.copy(t.transform.orientation); }
