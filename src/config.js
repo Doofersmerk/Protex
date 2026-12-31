@@ -12,10 +12,12 @@ export const OPEN = 0, WALL = 1, LINTEL = 2, LOW = 3;       // what a pixel of t
 export const BUILT = 4, REINF = 5, HALFB = 6, WINDOW = 7, LINB = 8;      // what players build: board wall, sheet metal wall, half wall, window, opening with a header
 export const SILL = 0.9, WTOP = 2.0;
 // where a pixel is solid, from the floor up
-export const SOLID = [[], [[0, H]], [[HEAD, H]], [[0, HALF]], [[0, H]], [[0, H]], [[0, HALF]], [[0, SILL], [WTOP, H]], [[HEAD, H]], [[0, H]], [[HEAD, H]], [[0, SILL], [WTOP, H]], [[0, H]]];       // 9 to 11: the walls, doors and windows of a house in a hall; 12: a round column in the pools
-export const COL = 12;
+export const SOLID = [[], [[0, H]], [[HEAD, H]], [[0, HALF]], [[0, H]], [[0, H]], [[0, HALF]], [[0, SILL], [WTOP, H]], [[HEAD, H]], [[0, H]], [[HEAD, H]], [[0, SILL], [WTOP, H]], [[0, H]], [[HEAD, H]]];       // 9 to 11: the walls, doors and windows of a house in a hall; 12: a round column in the pools; 13: the doorway of a hotel room, closed as far as light goes
+export const COL = 12, DOORX = 13;
 
 export const POOLB = 120, POOLZ = POOLB * BLM;      // from this block on it is Level 37
+export const HOTB = -120, HOTZ = (HOTB + 1) * BLM, HTALL = 1.15, HOTH = H * HTALL;      // up to this block it is Level 5, and everything there is a little higher
+export const levelAt = z => z >= POOLZ ? 37 : (z < HOTZ ? 5 : 0);
 
 export const DIFF = {
   explorer: { name: 'Explorer', need: 0.6, recover: 1.5, loot: 1.5, harm: 0.6, guard: 96 },

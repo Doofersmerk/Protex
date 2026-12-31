@@ -225,9 +225,10 @@ for name,size,fn in model_defs:
     o=bpy.context.view_layer.objects.active; o.name=o.data.name=name; uv=o.data.uv_layers.new(name='UV'); o.data.uv_layers.active=uv; uv.active_render=True; mg=.006 if size>=512 else (.010 if size>=256 else .02); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.smart_project(angle_limit=math.radians(62),island_margin=mg,area_weight=0,scale_to_bounds=False); bpy.ops.uv.pack_islands(margin=mg,rotate=True); bpy.ops.object.mode_set(mode='OBJECT'); names.append((name,size)); o.hide_render=True
 print('built',len(names),{n:sum(len(p.vertices)-2 for p in bpy.data.objects[n].data.polygons) for n,_ in names},flush=True)
 if os.environ.get('DRY'): bpy.ops.wm.save_as_mainfile(filepath='/tmp/dry.blend'); sys.exit()
-_b=_src[_src.index('def bake(o,size,kind)'):_src.index('from PIL import Image\nfor name,size in names')]; _b=_b.replace("{'AO':32}.get(kind,6)","{'AO':10,'DIFFUSE':2,'ROUGHNESS':1,'NORMAL':1}[kind]"); exec(_b,globals()); import time
+_b=_src[_src.index('def bake(o,size,kind)'):_src.index('from PIL import Image\nfor name,size in names')]; _b=_b.replace("{'AO':32}.get(kind,6)","{'AO':7,'DIFFUSE':2,'ROUGHNESS':1,'NORMAL':1}[kind]"); exec(_b,globals()); import time
 from scipy.ndimage import gaussian_filter
 def timed(o,s,k): t=time.time(); a=bake(o,s,k); print('  ',k,round(time.time()-t,1),flush=True); return a
 for name,size in names:
+    if os.environ.get('KEEPH') and os.path.exists(f'{WORK}/{name}.npz') and name.startswith('h_'): continue
     o=bpy.data.objects[name]; o.hide_render=False; c=timed(o,size,'DIFFUSE'); r_=timed(o,size,'ROUGHNESS'); n=timed(o,size,'NORMAL'); S.world.light_settings.distance=.12; ao=timed(o,size,'AO'); ao=gaussian_filter(ao[...,:1].astype('f4'),(size/340,size/340,0)); o.hide_render=True; np.savez_compressed(f'{WORK}/{name}.npz',c=c.astype('f2'),r=r_[...,:1].astype('f2'),n=n.astype('f2'),ao=ao[...,:1].astype('f2')); print(name,size,flush=True)
 part=os.environ.get('PART','a'); bpy.ops.wm.save_as_mainfile(filepath=f'{WORK}/items_{part}.blend')
