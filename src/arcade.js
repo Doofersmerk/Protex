@@ -1,6 +1,7 @@
 // The ARCADE, being there: what it needs is loaded when somebody goes, the colour of the air in every hall, what it sounds like, the red doors out, the changer.
 import * as T from 'three'; import { PX, BLM, ARCB } from './config.js'; import { hash } from './rng.js'; import { A } from './audio.js'; import { S } from './settings.js'; import { U } from './gfx/materials.js'; import { ARCADE_TEX } from './gfx/arcademat.js'; import { loadTextures } from './gfx/textures.js'; import { propMat } from './gfx/batch.js'; import { mall, arcadePlan, isArcade } from './world/arcade.js'; import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'; import { Play } from './play.js';
 // the air: [haze, the end of sight, how thick]
+export const airOf = k => AIR[k] || AIR.none;
 const AIR = { none: [[.02, .012, .04], [.004, .003, .008], 1], space: [[.026, .015, .075], [.005, .003, .016], 1.0], rings: [[.016, .010, .026], [.0030, .0022, .0050], 1.1], food: [[.100, .055, .096], [.022, .011, .022], .95], walk: [[.120, .072, .112], [.030, .017, .030], .92], entry: [[.075, .024, .012], [.014, .0045, .0025], 1.0], cine: [[.060, .038, .115], [.012, .0075, .026], .95] }, lin = v => v <= .0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - .055;
 export class ArcadeLevel {
   constructor(g) { this.g = g; this.ready = null; this.kind = ''; this.fogz = null; this.odd = 20; this.play = new Play(this); }
@@ -12,7 +13,7 @@ export class ArcadeLevel {
   update(dt) {
     const g = this.g, h = g.player.head; if (!this.here || g.mode !== 'play') { if (this.was) this.leaveAll(); return; } const P = this.plan(h.x, h.z), k = P.kind; if (!this.was) { this.was = true; this.base = U.uFog.value.x; this.mix = null; this.tune = {}; }
     // out: the corridor behind a red sign ends where one came from
-    for (let z = -1; z <= 1; z++) for (let x = -1; x <= 1; x++) { const bx = Math.floor(h.x / BLM) + x, bz = Math.floor(h.z / BLM) + z; if (!isArcade(bz)) continue; const Q = arcadePlan(g.world.seed, bx, bz); for (const e of Q.exits) { const X = bx * BLM + e.x, Z = bz * BLM + e.zd, d = (h.z - Z) * (e.sz ? 1 : -1); if (Math.abs(h.x - X) < 1.05 && d > 2.1 && d < 4 && !g.l37.busy && !g.player.frozen && !g.dying) { g.l37.leave(); return; } } }
+    for (let z = -1; z <= 1; z++) for (let x = -1; x <= 1; x++) { const bx = Math.floor(h.x / BLM) + x, bz = Math.floor(h.z / BLM) + z; if (!isArcade(bz)) continue; const Q = arcadePlan(g.world.seed, bx, bz); for (const e of Q.exits) { if (g.gate && g.gate.usable) break; const X = bx * BLM + e.x, Z = bz * BLM + e.zd, d = (h.z - Z) * (e.sz ? 1 : -1); if (Math.abs(h.x - X) < 1.05 && d > 2.1 && d < 4 && !g.l37.busy && !g.player.frozen && !g.dying) { g.l37.leave(); return; } } }
     // the colour of the air goes over from hall to hall
     const a = AIR[k] || AIR.none, f = this.mix ? 1 - Math.exp(-dt * 1.3) : 1; if (!this.mix) this.mix = { h: [...a[0]], e: [...a[1]], t: a[2] }; for (let i = 0; i < 3; i++) { this.mix.h[i] += (a[0][i] - this.mix.h[i]) * f; this.mix.e[i] += (a[1][i] - this.mix.e[i]) * f; } this.mix.t += (a[2] - this.mix.t) * f; const o = U.uOut.value, out = Math.hypot(h.x - o.x, h.z - o.y) < o.z ? .55 + .45 * o.w : 1; U.uHaze.value.fromArray(this.mix.h); U.uEdge.value.fromArray(this.mix.e); U.uFog.value.x = this.base * this.mix.t; this.clear(out);
     this.sounds(dt, P, h); this.play.update(dt, P);

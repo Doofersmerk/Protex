@@ -8,7 +8,14 @@ export const U = {
   uFog: { value: new T.Vector2(0.021, 1) }, uLn: { value: 0 }, uLp: { value: [0, 1, 2, 3].map(() => new T.Vector4()) }, uLd: { value: [0, 1, 2, 3].map(() => new T.Vector4()) }, uLc: { value: [0, 1, 2, 3].map(() => new T.Vector4()) }, uLs: { value: null }, uMind: { value: 0 }, uHall: { value: [new T.Vector4(), new T.Vector4()] },
   uLamp: { value: new T.Vector3(1, .955, .74) }, uHaze: { value: new T.Vector3(.150, .132, .052) }, uEdge: { value: new T.Vector3(.075, .066, .026) }, uCast: { value: new T.Vector3(1.02, 1, .93) }, uCeil: { value: H }, uSoft: { value: 0 }, uNeon: { value: 0 }          // colour of the light, the haze, what is at the end of sight, the film, and how high the ceiling is: another level sets others
 };
-export const COMMON = /* glsl */`
+// two places at once: U is the one the player is in, U2 the one behind a portal. Each has its own light, air and colours; the clock and the grade are the same for both
+U.uGate = { value: new T.Vector4(1, 0, 0, 0) }; U.uOb = { value: new T.Vector4() };          // how the eye is moved to look into the other place; the plane of the portal, nothing in front of it is drawn
+U.uHole = { value: [new T.Vector4(), new T.Vector4()] };
+const EACH = ['uLM', 'uSM', 'uOut', 'uFog', 'uLn', 'uLamp', 'uHaze', 'uEdge', 'uCast', 'uCeil', 'uSoft', 'uNeon', 'uFlick', 'uHall', 'uGate', 'uOb', 'uHole']; export const U2 = { ...U }; for (const k of EACH) { const v = U[k].value; U2[k] = { value: Array.isArray(v) ? v.map(q => q.clone()) : v && v.clone ? v.clone() : v }; }
+export const own = (m, set) => { for (const k of EACH) if (m.uniforms[k]) m.uniforms[k] = set[k]; };
+export function trade() { for (const k of EACH) { if (k === 'uGate' || k === 'uOb') continue; const v = U[k].value; U[k].value = U2[k].value; U2[k].value = v; } }
+const EYE = 'uniform vec4 uGate; vec3 eyeAt() { vec3 c = cameraPosition; return vec3(uGate.x * c.x + uGate.y * c.z + uGate.z, c.y, uGate.x * c.z - uGate.y * c.x + uGate.w); }\n#define cameraPosition eyeAt()\n';
+export const COMMON = EYE + /* glsl */`
 uniform sampler2D uLM, uSM; uniform float uTime, uFlick, uMind; uniform vec4 uOut, uGrade; uniform vec2 uFog, uBase; uniform int uLn; uniform vec4 uLp[4], uLd[4], uLc[4]; uniform sampler2D uLs; uniform vec3 uLamp, uHaze, uEdge, uCast; uniform float uCeil, uSoft, uNeon;
 vec3 gTint = vec3(1.);
 #define LAMP (uLamp * gTint)
@@ -57,7 +64,8 @@ void main() { vL = position; vK = kind; vec4 w = modelMatrix * vec4(position, 1.
 const HEADF = /* glsl */`precision highp float; varying vec3 vP; varying vec3 vL; varying vec3 vN; varying float vD; varying float vK;` + COMMON;
 
 const mats = []; export const setDefine = (k, v) => mats.forEach(m => { if (m.defines[k] !== v) { m.defines[k] = v; m.needsUpdate = true; } });
-export function make(o) { const m = new T.ShaderMaterial({ vertexShader: o.vs || VERT, fragmentShader: HEADF + o.fs, uniforms: { ...U, ...o.u }, defines: { NORMALS: 1, ...(o.fs.includes('const vec3 SUN = ') ? { POOLS: 1 } : {}), ...o.d }, ...o.m }); mats.push(m); return m; }
+const CUT = /gl_Position = projectionMatrix \* (\w+);/, vert = s => (s.includes('cameraPosition') ? EYE : '') + (CUT.test(s) ? 'uniform vec4 uOb;\n' + s.replace(CUT, (a, v) => a + ' if (abs(uOb.x) + abs(uOb.y) > .5) { vec3 gn = mat3(viewMatrix) * vec3(uOb.x, 0., uOb.y); gl_Position.z = .9 * (dot(gn, ' + v + '.xyz) - dot(gn, (viewMatrix * vec4(uOb.z, 1.2, uOb.w, 1.)).xyz)) - gl_Position.w; }') : s);
+export function make(o) { const m = new T.ShaderMaterial({ vertexShader: vert(o.vs || VERT), fragmentShader: HEADF + o.fs, uniforms: { ...U, ...o.u }, defines: { NORMALS: 1, ...(o.fs.includes('const vec3 SUN = ') ? { POOLS: 1 } : {}), ...o.d }, ...o.m }); mats.push(m); return m; }
 
 export function wallMat(t, dmg, tall) {
   const u = { tC: { value: t.wall_c }, tN: { value: t.wall_n }, tG: { value: t.wall_g }, tM: { value: t.macro } }, fs = /* glsl */`uniform sampler2D tC, tN, tG, tM;

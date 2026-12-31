@@ -1,5 +1,5 @@
 // The look of Level 37, like a photograph: glazed cream tile, deep green water that mirrors the room, and a low sun that comes in through the ceiling. The sun is worked out for every point: up the ray to the ceiling, is there an opening, is a column in the way?
-import * as T from 'three'; import { make } from './materials.js'; import { WATER } from '../world/pool.js';
+import * as T from 'three'; import { make, U } from './materials.js'; import { WATER } from '../world/pool.js';
 // one small picture made at the start: light that has gone through moving water (really followed, ray by ray), clouds, and the slope of the ripples. It repeats without a seam
 let WT = null; export function waterTex() {
   if (WT) return WT; const N = 256, D = new Uint8Array(N * N * 4), R = (s => () => { s = (s * 16807) % 2147483647; return s / 2147483647; })(4711), W = []; while (W.length < 26) { const a = Math.round(R() * 18 - 9), b = Math.round(R() * 18 - 9), k = Math.hypot(a, b); if (k < 2.2 || k > 9.5) continue; W.push([a * 6.28318 / N, b * 6.28318 / N, R() * 6.283, 1 / Math.pow(k, 1.55), k]); }
@@ -50,7 +50,7 @@ vec3 room(vec3 p, vec3 r) { r.y = max(r.y, .015); float tc = (CEIL - p.y) / r.y,
 vec3 sunk(vec3 c, float y, vec3 V, float L, vec2 p, float s) { if (y > WATER) return c; float d = WATER - y, way = d * (1. + 1. / max(.30, abs(V.y))); if (cameraPosition.y < WATER) way = d * .6 + vD * .7; c *= exp(-way * vec3(.80, .125, .20)); return mix(c, vec3(.012, .150, .128) * (L + s * 1.6), 1. - exp(-way * .25)); }
 vec2 rip(vec2 p) { return (texture2D(tW, p * .13 + uTime * vec2(.009, .012)).ba - .5) + (texture2D(tW, p.yx * .31 - uTime * vec2(.017, .011)).ba - .5) * .55; }
 `;
-export const HOLES = { value: [new T.Vector4(), new T.Vector4()] };
+export const HOLES = U.uHole;
 const u = t => ({ uHole: HOLES, tW: { value: waterTex() }, tM: { value: t.macro } });
 // kinds: 0 wall, 2 underside of an arch, 8 floor, 9 the bottom of a basin, 10 its side, 11 the rim
 export const tileMat = (t, round) => make({ d: round ? { ROUND: 1 } : {}, vs: round ? `varying vec3 vP; varying vec3 vL; varying vec3 vN; varying float vD; attribute float kind; varying float vK; varying vec2 vUv;
