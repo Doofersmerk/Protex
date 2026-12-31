@@ -12,4 +12,4 @@ const crypto = require('crypto'), fs = require('fs'), path = require('path'); le
 const PORT = +process.env.PORT || 8080, BIND = process.env.HOST || '0.0.0.0', BOOT = Date.now().toString(36);
 const server = http.createServer((req, res) => { if ((req.url || '').split('?')[0] === '/health') { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); return res.end(JSON.stringify({ ok: true, build: BUILD, boot: BOOT, uptime: Math.round(process.uptime()), ...social.stats() })); } web.serve(req, res); });
 const conns = new Set(); server.on('upgrade', (req, socket) => { if ((req.url || '').split('?')[0] !== '/ws' || conns.size > 1200) { socket.destroy(); return; } ws.upgrade(req, socket, c => { conns.add(c); c.s.on('close', () => conns.delete(c)); social.open(c); }); }); setInterval(() => social.beat(conns), 15000);
-server.listen(PORT, BIND, () => console.log('Hollow Reality on http://' + BIND + ':' + PORT));
+server.listen(PORT, BIND, () => { console.log('Hollow Reality on http://' + BIND + ':' + PORT); web.warm(); });
