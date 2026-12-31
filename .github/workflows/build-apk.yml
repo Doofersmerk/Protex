@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       host:
-        description: "Where the game is hosted, without https:// (example: protex.onrender.com)"
+        description: "Where the game is hosted, without https:// (example: protex-z1vf.onrender.com)"
         required: true
       app_mode:
         description: "immersive = starts straight in VR (the official game). 2D = opens in a window first"

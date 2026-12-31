@@ -1,4 +1,4 @@
 """The foods and the finds into their own atlas: public/mod/more.glb, public/tex/props_more_c/_n.  python3 tools/pack_more.py   then make_astc.py props_more_c props_more_n"""
 import os,re; H=os.path.dirname(os.path.abspath(__file__)); names=re.findall(r"D\('(\w+)',\d+\)|openbag\('(\w+)'",open(H+'/make_more.py').read()); names=[a or b for a,b in names]
 s=open(H+'/pack_arcade.py').read(); s=s.replace("/items_ar.blend","/items_mo.blend").replace("o.name.startswith('a_')","o.name in "+repr(set(names))).replace('AW,AH=4096,2048")','AW,AH=4096,2048")').replace('props_arc_','props_more_').replace('/mod/arcade.glb','/mod/more.glb')
-s=re.sub(r"\"SM=\{.*?\}\"","\"SM={'open_pretzels':384,'open_jerky':384,'open_bread':384,'open_cereal':384,'open_noodles':384,'noodles':384,'pizza_x':384,'open_sandw':384}\"",s); exec(s)
+s=re.sub(r"\"SM=\{.*?\}\"","\"SM={'sign':512,'open_pretzels':384,'open_jerky':384,'open_bread':384,'open_cereal':384,'open_noodles':384,'noodles':384,'pizza_x':384,'open_sandw':384}\"",s); exec(s)

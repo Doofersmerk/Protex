@@ -1,6 +1,6 @@
 {
   "name": "hollow-reality",
-  "version": "0.1.0",
+  "version": "1.0.7",
   "description": "Hollow Reality: a Backrooms survival game for Meta Quest, and its server (accounts, friends, worlds, voice links). The server has no dependencies.",
   "main": "server.js",
   "type": "commonjs",

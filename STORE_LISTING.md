@@ -26,8 +26,8 @@ Walk with the stick, by teleport, or with your hands. Seated play, comfort setti
 **Player modes:** Single player, multiplayer (up to 8), co-op
 **Input:** Touch controllers. **Comfort:** Moderate
 **Age rating answers that matter:** mild horror, one creature that attacks at night, some blood on hands and bandages, characters can drink champagne or beer (effects shown as a downside), players can talk to each other by voice, no gambling, no purchases.
-**Privacy policy:** https://protex.onrender.com/privacy
-**Support page:** https://protex.onrender.com/support
+**Privacy policy:** https://protex-z1vf.onrender.com/privacy
+**Support page:** https://protex-z1vf.onrender.com/support
 
 ## Meta's checks, and where the game stands
 - 3D within 4 seconds of opening: a small room with the name stands as soon as the headset allows it (src/boot.js); the game loads behind it.
@@ -35,4 +35,4 @@ Walk with the stick, by teleport, or with your hands. Seated play, comfort setti
 - Players can be muted, blocked and reported (pause menu, Friends, the player). Reports are in the server's log, in lines that start with REPORT.
 - Privacy policy says what is kept, why, and how to have it deleted.
 - The world saves by itself, also when the app is closed.
-- App package: GitHub, Actions, "Build Quest APK". Host protex.onrender.com, immersive, version_code one higher than the last upload.
+- App package: GitHub, Actions, "Build Quest APK". Host protex-z1vf.onrender.com, immersive, version_code one higher than the last upload.

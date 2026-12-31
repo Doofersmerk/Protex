@@ -46,3 +46,10 @@ for i,(a,b) in enumerate(((150,'FM'),(300,'AM'),(450,''))):
     if b: T(d,70,a,b,OSB,70,(150,40,30)); d.line([(150,a+44),(970,a+44)],fill=(60,50,40),width=5); [d.line([(160+k*20,a+44),(160+k*20,a+(14 if k%5==0 else 28))],fill=(60,50,40),width=4) for k in range(41)]; [T(d,160+k*100,a-22,str(88+k*3 if i==0 else 54+k*14),BCB,48,(60,50,40)) for k in range(9)]
 T(d,512,440,'HOLLOWAY  TRANSISTOR',OSB,60,(120,90,50)); d.line([(610,60),(610,370)],fill=(200,40,30),width=9); im.save(f'{O}/radio.png')
 im=Image.new('RGB',(1024,512),(10,96,52)); d=ImageDraw.Draw(im); T(d,470,268,'EXIT',OSB,400,(214,255,224)); d.polygon([(860,150),(980,256),(860,362)],fill=(214,255,224)); im.save(f'{O}/exitl.png')
+# the wet floor sign: a man on his way down
+im=paper(700,1360,(236,196,24)); d=ImageDraw.Draw(im); K=(22,20,16); T(d,350,150,'CAUTION',OSB,176,K); d.rectangle([60,262,640,270],fill=K)
+d.line([(350,330),(640,860),(60,860),(350,330)],fill=K,width=40,joint='curve'); [ell(d,x,y,20,20,fill=K) for x,y in ((350,330),(640,860),(60,860))]
+J=lambda x,y:(350+(x-385)*.76,725+(y-690)*.76)
+def limb(P,w): P=[J(*p) for p in P]; w=int(w*.80); d.line(P,fill=K,width=w,joint='curve'); [ell(d,x,y,w/2,w/2,fill=K) for x,y in P]
+ell(d,*J(276,560),29,29,fill=K); limb([(318,606),(396,716)],52); limb([(326,612),(300,690),(238,716)],22); limb([(330,606),(404,592),(452,546)],22); limb([(396,716),(470,690),(540,718)],28); limb([(394,722),(452,762),(496,806)],28); [d.arc([206-k*13,690-k*8,290,794+k*6],120,190,fill=K,width=9) for k in (0,2)]; [d.line([(150+k*95,823),(205+k*95,823)],fill=K,width=10) for k in range(5)] if 0 else None
+T(d,350,1000,'WET',OSB,190,K); T(d,350,1190,'FLOOR',OSB,190,K); save(im,'wet2')
