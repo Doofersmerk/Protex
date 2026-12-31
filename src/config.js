@@ -1,5 +1,5 @@
 // Hollow Reality: every number that decides how the game plays, in one place.
-export const VERSION = '1.0.8';
+export const VERSION = '1.0.9';
 export const PX = 0.2;                 // metres per pixel of the floor plan
 export const CH = 120;                 // pixels per chunk (24 m)
 export const BL = 240;                 // pixels per block (2 x 2 chunks, 48 m): rooms are laid out a block at a time
