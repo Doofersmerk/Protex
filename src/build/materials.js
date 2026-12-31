@@ -1,7 +1,7 @@
 // Salvage: what is inside the walls. Everything about quantities is here; a wall's contents come from its place and the world's seed, so they never change and are never given twice.
 import { rand, hash } from '../rng.js'; import { PX, H } from '../config.js';
 export const SALVAGE = {                                                          // entries for ITEMS
-  drywall:  { name: 'Drywall', kg: 0.5, stack: 20, raw: 1, text: 'A broken piece of gypsum board, still yellow on one side.' },
+  drywall:  { name: 'Drywall', kg: 0.5, stack: 20, raw: 1, eat: { hunger: 4, bites: 4, thirst: -5 }, text: 'A broken piece of gypsum board, still yellow on one side. You could bite into it. More than two would kill you.' },
   stud:     { name: 'Wooden stud', kg: 0.9, stack: 12, raw: 1, tool: 'bash', text: 'Pine, dry as paper. Older than the wallpaper.' },
   scrap:    { name: 'Scrap metal', kg: 0.35, stack: 30, raw: 1, tool: 'bash', text: 'Brackets, a junction box, a piece of track.' },
   wire:     { name: 'Wire', kg: 0.12, stack: 30, raw: 1, text: 'Copper, cloth-covered. Dead, as far as you can tell.' },
