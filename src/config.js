@@ -40,7 +40,7 @@ export const NEEDS = {
   sanity: { alone: 0.9, dark: 7, tired: 2.2, calm: 5, company: 6, rest: 14 }
 };
 
-export const PLAYER = { radius: 0.21, height: 1.65, walk: 1.75, sprint: 3.5, crouch: 0.85, gravity: 9.8, jump: 2.9, carry: 7, carryPack: 16 };
+export const PLAYER = { radius: 0.21, height: 1.65, walk: 1.75, sprint: 3.5, crouch: 0.85, gravity: 9.8, jump: 2.9, carry: 15, carryPack: 28 };
 
 export const LOOT = {                  // how often a place that could hold something does
   container: 0.42, surface: 0.3, vending: 0.5,

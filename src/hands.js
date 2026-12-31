@@ -1,5 +1,5 @@
 // The player's own hands: rigged, with fingers that close round what they hold, in the cuffs of a work shirt.
-import * as T from 'three'; import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'; import { plainMat } from './gfx/batch.js';
+import * as T from 'three'; import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'; import { GRIPS } from './grips.js'; import { plainMat } from './gfx/batch.js';
 const FING = ['index-finger', 'middle-finger', 'ring-finger', 'pinky-finger'], SEG = ['phalanx-proximal', 'phalanx-intermediate', 'phalanx-distal'];
 const SKIN = '(vec3(.52, .315, .215) * (.90 + .16 * hash12(floor(vL.xy * 420.) + floor(vL.z * 420.) * 3.7)) * mix(vec3(1.), vec3(1.10, .84, .76), smoothstep(-.07, -.115, vL.y) * .8) * (.86 + .2 * smoothstep(.02, -.02, vL.y)))';
 const CLOTH = '(uCol * (.72 + .5 * step(.5, fract((vUv.x * 90. + vUv.y * 60.))) * .5 + .3 * hash12(floor(vUv * vec2(260., 180.)))) * (.75 + .25 * smoothstep(0., .1, vUv.y)))';
@@ -12,9 +12,11 @@ export class HandModel {
     const par = (a, b) => { if (this.j[a] && this.j[b]) this.j[a].attach(this.j[b]); }; par('wrist', 'thumb-metacarpal'); par('thumb-metacarpal', 'thumb-phalanx-proximal'); par('thumb-phalanx-proximal', 'thumb-phalanx-distal'); par('thumb-phalanx-distal', 'thumb-tip'); for (const f of FING) { par('wrist', f + '-metacarpal'); par(f + '-metacarpal', f + '-phalanx-proximal'); par(f + '-phalanx-proximal', f + '-phalanx-intermediate'); par(f + '-phalanx-intermediate', f + '-phalanx-distal'); par(f + '-phalanx-distal', f + '-tip'); }
     this.rest = {}; for (const k in this.j) this.rest[k] = this.j[k].quaternion.clone(); this.c = [0, 0, 0, 0, 0]; const c = new T.Mesh(cuff(), mats.cloth), w = this.j.wrist; c.position.copy(w.getWorldPosition(new T.Vector3())); this.root.worldToLocal(c.position); c.position.y -= .012; c.frustumCulled = false; this.root.add(c); this.cuff = c; this.q = new T.Quaternion(); this.x = new T.Vector3(1, 0, 0); this.y = new T.Vector3(0, 1, 0);
   }
-  pose(dt, t) {                                                                   // t: how far each finger is closed: thumb, index, middle, ring, little
-    for (let i = 0; i < 5; i++) this.c[i] += (t[i] - this.c[i]) * Math.min(1, dt * 16); const s = this.right ? 1 : -1; FING.forEach((f, n) => { const c = this.c[n + 1]; SEG.forEach((g, i) => { const j = this.j[f + '-' + g]; if (j) j.quaternion.copy(this.rest[f + '-' + g]).multiply(this.q.setFromAxisAngle(this.x, -c * [1.25, 1.55, .95][i])); }); });
-    const c = this.c[0]; [['thumb-metacarpal', .25, .30], ['thumb-phalanx-proximal', .55, .10], ['thumb-phalanx-distal', .75, 0]].forEach(([k, a, b]) => { const j = this.j[k]; if (j) j.quaternion.copy(this.rest[k]).multiply(this.q.setFromAxisAngle(this.x, -c * a)).multiply(this.q.setFromAxisAngle(this.y, c * b * -s)); });
+  // t: how far each finger is closed (thumb, index, middle, ring, little), or a grip made for one thing: { f: [[three joints] of four fingers], t: [three joints of the thumb, how far it swings across] }, in radians
+  pose(dt, t) {
+    const A = this.a || (this.a = new Float32Array(16)), W = this.w || (this.w = new Float32Array(16)), k = Math.min(1, dt * 16), s = this.right ? 1 : -1; if (t.f) { for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) W[i * 3 + j] = t.f[i][j]; for (let j = 0; j < 4; j++) W[12 + j] = t.t[j]; } else { for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) W[i * 3 + j] = t[i + 1] * [1.25, 1.55, .95][j]; W[12] = t[0] * .25; W[13] = t[0] * .55; W[14] = t[0] * .75; W[15] = t[0] * .30; } for (let i = 0; i < 16; i++) A[i] += (W[i] - A[i]) * k;
+    FING.forEach((f, n) => { SEG.forEach((g, i) => { const j = this.j[f + '-' + g]; if (j) j.quaternion.copy(this.rest[f + '-' + g]).multiply(this.q.setFromAxisAngle(this.x, -A[n * 3 + i])); }); this.c[n + 1] = Math.min(1.2, (A[n * 3] + A[n * 3 + 1] + A[n * 3 + 2]) / 3.75); }); this.c[0] = Math.min(1, (A[12] + A[13] + A[14]) / 1.55);
+    ['thumb-metacarpal', 'thumb-phalanx-proximal', 'thumb-phalanx-distal'].forEach((k, i) => { const j = this.j[k]; if (!j) return; j.quaternion.copy(this.rest[k]).multiply(this.q.setFromAxisAngle(this.x, -A[12 + i])); if (i < 2) j.quaternion.multiply(this.q.setFromAxisAngle(this.y, A[15] * (i ? .33 : 1) * -s)); });
   }
 }
 // how the fingers close round a thing: thumb, index, middle, ring, little
@@ -22,3 +24,4 @@ export const CURL = { none: [.12, .10, .14, .18, .22], point: [.55, .02, .85, .9
 CURL.can_peaches = CURL.can_soup = CURL.can_beans;
 for (const k of ['water_cap', 'almond_cap', 'jug_cap', 'lid', 'cracker', 'cookie', 'chip', 'apricot']) CURL[k] = [.72, .55, .80, .88, .92]; CURL.watch = [.66, .52, .62, .7, .78]; CURL.gauze = [.4, .55, .56, .58, .6]; CURL.twist = [.62, .60, .66, .72, .78]; CURL.pinch = [.72, .60, .82, .9, .92];
 Object.assign(CURL, { drywall: [.5, .55, .55, .6, .62], tile: [.5, .55, .55, .6, .62], stud: [.42, .55, .56, .58, .62], scrap: [.4, .45, .46, .48, .52], wire: [.6, .8, .82, .85, .88], insul: [.35, .42, .42, .45, .5], nails: [.45, .42, .42, .45, .5], concrete: [.3, .36, .36, .38, .42], fabricr: [.45, .5, .5, .52, .56], hammer: [.75, .86, .88, .9, .92], crowbar: [.75, .88, .9, .92, .94] });
+for (const k in GRIPS) CURL[k] = GRIPS[k];

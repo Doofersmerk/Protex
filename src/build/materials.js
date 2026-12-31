@@ -1,15 +1,15 @@
 // Salvage: what is inside the walls. Everything about quantities is here; a wall's contents come from its place and the world's seed, so they never change and are never given twice.
 import { rand, hash } from '../rng.js'; import { PX, H } from '../config.js';
 export const SALVAGE = {                                                          // entries for ITEMS
-  drywall:  { name: 'Drywall', kg: 0.5, stack: 8, raw: 1, text: 'A broken piece of gypsum board, still yellow on one side.' },
-  stud:     { name: 'Wooden stud', kg: 0.9, stack: 6, raw: 1, tool: 'bash', text: 'Pine, dry as paper. Older than the wallpaper.' },
-  scrap:    { name: 'Scrap metal', kg: 0.35, stack: 10, raw: 1, tool: 'bash', text: 'Brackets, a junction box, a piece of track.' },
-  wire:     { name: 'Wire', kg: 0.12, stack: 10, raw: 1, text: 'Copper, cloth-covered. Dead, as far as you can tell.' },
-  insul:    { name: 'Insulation', kg: 0.1, stack: 8, raw: 1, text: 'It itches. It is also the softest thing in here.' },
-  nails:    { name: 'Nails', kg: 0.05, stack: 20, raw: 1, text: 'A handful, some straight.' },
-  concrete: { name: 'Concrete', kg: 0.8, stack: 6, raw: 1, tool: 'bash', text: 'From inside a pillar.' },
-  fabricr:  { name: 'Cloth', kg: 0.15, stack: 8, raw: 1, text: 'Cut from a couch or a mattress.' },
-  tile:     { name: 'Tile', kg: 0.25, stack: 20, raw: 1, text: 'Glazed, cream, twenty centimetres. Still a little warm.' },
+  drywall:  { name: 'Drywall', kg: 0.5, stack: 20, raw: 1, text: 'A broken piece of gypsum board, still yellow on one side.' },
+  stud:     { name: 'Wooden stud', kg: 0.9, stack: 12, raw: 1, tool: 'bash', text: 'Pine, dry as paper. Older than the wallpaper.' },
+  scrap:    { name: 'Scrap metal', kg: 0.35, stack: 30, raw: 1, tool: 'bash', text: 'Brackets, a junction box, a piece of track.' },
+  wire:     { name: 'Wire', kg: 0.12, stack: 30, raw: 1, text: 'Copper, cloth-covered. Dead, as far as you can tell.' },
+  insul:    { name: 'Insulation', kg: 0.1, stack: 24, raw: 1, text: 'It itches. It is also the softest thing in here.' },
+  nails:    { name: 'Nails', kg: 0.05, stack: 100, raw: 1, text: 'A handful, some straight.' },
+  concrete: { name: 'Concrete', kg: 0.8, stack: 12, raw: 1, tool: 'bash', text: 'From inside a pillar.' },
+  fabricr:  { name: 'Cloth', kg: 0.15, stack: 24, raw: 1, text: 'Cut from a couch or a mattress.' },
+  tile:     { name: 'Tile', kg: 0.25, stack: 50, raw: 1, text: 'Glazed, cream, twenty centimetres. Still a little warm.' },
   hammer:   { name: 'Hammer', kg: 0.6, stack: 1, tier: 'rare', tool: 'hammer', text: 'Goes through a wall better than you do.' },
   crowbar:  { name: 'Crowbar', kg: 1.1, stack: 1, tier: 'veryrare', tool: 'hammer', text: 'Takes a wall apart.' }
 };
