@@ -37,6 +37,12 @@ void main() {
   #ifdef LIQUID
   if (!gl_FrontFacing) n = vec3(0., 1., 0.);
   #endif
+  #ifdef SOLIDS
+  if (vGl > .5) discard;
+  #endif
+  #ifdef CLEAR
+  if (vGl <= .5) discard;
+  #endif
   vec3 V = normalize(vP - cameraPosition);
   #ifdef PLAIN
   vec3 col = SURFACE; float rough = .62; vec3 N = n;
@@ -77,10 +83,12 @@ export class Batch {
   // more models with a picture of their own: they are drawn by a batch of their own, but asked for here
   more(geos, mat) { const b = new Batch(this.root.parent, geos, mat, this.order); this.sub = this.sub || []; this.sub.push(b); for (const k in geos) { this.g[k] = geos[k]; this.info[k] = b.info[k]; } }
   mesh(k, n) { const old = this.m.get(k), cap = Math.max(8, Math.ceil(n * 1.6)); if (old) { this.root.remove(old); old.dispose(); } const g = old ? old.geometry : this.g[k].clone(); const m = new T.InstancedMesh(g, this.mat, cap); m.instanceMatrix.setUsage(T.DynamicDrawUsage); g.setAttribute('hot', new T.InstancedBufferAttribute(new Float32Array(cap), 1).setUsage(T.DynamicDrawUsage)); m.frustumCulled = false; m.renderOrder = this.order; m.count = 0; m.cap = cap; this.root.add(m); this.m.set(k, m); if (old) { m.instanceMatrix.array.set(old.instanceMatrix.array); m.count = old.count; g.attributes.hot.array.set(old.hotA || []); } return m; }
-  begin(cam, ox, oz) { if (this.sub) for (const b of this.sub) b.begin(cam, ox, oz); this.root.position.set(ox, 0, oz); this.o.set(ox, 0, oz); const e = cam.matrixWorld.elements; this.cx = e[12]; this.cz = e[14]; this.fx = -e[8]; this.fz = -e[10]; const l = Math.hypot(this.fx, this.fz) || 1; this.fx /= l; this.fz /= l; this.looksFlat = l > .45; for (const m of this.m.values()) m.count = 0; }
-  add(k, mat, hot = 0, far = 26) { if (this.sub) for (const b of this.sub) if (b.g[k]) return b.add(k, mat, hot, far);                                                 // matrix in world space
+  begin(cam, ox, oz) { if (this.twin) this.twin.begin(cam, ox, oz); if (this.sub) for (const b of this.sub) b.begin(cam, ox, oz); this.root.position.set(ox, 0, oz); this.o.set(ox, 0, oz); const e = cam.matrixWorld.elements; this.cx = e[12]; this.cz = e[14]; this.fx = -e[8]; this.fz = -e[10]; const l = Math.hypot(this.fx, this.fz) || 1; this.fx /= l; this.fz /= l; this.looksFlat = l > .45; for (const m of this.m.values()) m.count = 0; }
+  add(k, mat, hot = 0, far = 26) { if (this.twin && this.twin.g[k]) this.twin.add(k, mat, hot, far); if (this.sub) for (const b of this.sub) if (b.g[k]) return b.add(k, mat, hot, far);                                                 // matrix in world space
     const e = mat.elements, dx = e[12] - this.cx, dz = e[14] - this.cz, d2 = dx * dx + dz * dz; if (d2 > far * far) return; if (this.looksFlat && d2 > 9 && dx * this.fx + dz * this.fz < -.5) return; const i = this.info[k]; if (!i) return; if (d2 > 36 && i.r < .12 && d2 > Batch.small) return;
     let m = this.m.get(k); if (!m) m = this.mesh(k, 6); if (m.count >= m.cap) m = this.mesh(k, m.cap + 4); const n = m.count++, a = m.instanceMatrix.array, q = n * 16; for (let j = 0; j < 16; j++) a[q + j] = e[j]; a[q + 12] -= this.o.x; a[q + 14] -= this.o.z; m.geometry.attributes.hot.array[n] = hot;
   }
-  end() { if (this.sub) for (const b of this.sub) b.end(); for (const m of this.m.values()) { m.visible = m.count > 0; if (m.count) { m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(0, m.count * 16); m.instanceMatrix.needsUpdate = true; m.geometry.attributes.hot.needsUpdate = true; } } }
+  // what one can see through is drawn from far to near, so that a bottle in front never wipes out the ones behind it
+  far1st() { const x = this.cx - this.o.x, z = this.cz - this.o.z; for (const m of this.m.values()) { const n = m.count; if (!n) continue; const A = m.instanceMatrix.array, H = m.geometry.attributes.hot.array, L = []; let near = 1e9; for (let i = 0; i < n; i++) { const d = (A[i * 16 + 12] - x) ** 2 + (A[i * 16 + 14] - z) ** 2; near = Math.min(near, d); L.push([d, i]); } m.renderOrder = this.order + .9 / (1 + Math.sqrt(near)); if (n < 2) continue; L.sort((a, b) => b[0] - a[0]); if (L.every((q, i) => q[1] === i)) continue; const a = A.slice(0, n * 16), h = H.slice(0, n); L.forEach(([, i], j) => { for (let k = 0; k < 16; k++) A[j * 16 + k] = a[i * 16 + k]; H[j] = h[i]; }); } }
+  end() { if (this.twin) this.twin.end(); if (this.sorted) this.far1st(); if (this.sub) for (const b of this.sub) b.end(); for (const m of this.m.values()) { m.visible = m.count > 0; if (m.count) { m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(0, m.count * 16); m.instanceMatrix.needsUpdate = true; m.geometry.attributes.hot.needsUpdate = true; } } }
 }
