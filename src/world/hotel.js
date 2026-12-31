@@ -34,7 +34,7 @@ export function hotelPlan(seed, bx, bz) {
   plans.set(key, P); if (plans.size > 60) plans.delete(plans.keys().next().value); return P;
 }
 // the inside of a room: where the bath is, what stands where. In pixels from the room's own corner nearest the door; w along the corridor, d into the room
-export function inside(q) { const w = q.x1 - q.x0, B = 14; return { w, d: 52, B, bx0: q.flip ? w - 11 : 0, bx1: q.flip ? w : 11 }; }
+export function inside(q) { const w = q.x1 - q.x0, B = 14; return { w, d: 52, B, bx0: q.flip ? w - 8 : 0, bx1: q.flip ? w : 8 }; }
 export const zoneCols = P => P.hall ? P.hall : null;
 export function columns(H) { const o = []; if (H.kind !== 'lobby') return o; for (let i = H.s + 1; i < H.e; i++) for (const z of [84, 153]) o.push([i * BAY - 1, z, 4]); return o; }
 export function makeHotel(seed, bx, bz, LAMP, stuff) {

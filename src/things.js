@@ -18,7 +18,7 @@ export class Things {
   dropBuilt(id) { this.bl = this.bl.filter(p => p.id !== id); this.props.delete(id); this.nearAt.x = 1e9; for (const k of [...this.anim.keys()]) if (k.startsWith(id + '/')) this.anim.delete(k); }
   shift(p) { if (!this.w) return; for (const e of this.w.events) if (e.k === 'shift' && e.v && e.v.id === p.id) this.turned(p, e.v.r); }
   turned(p, r) { p.ang = r * Math.PI / 2; p.m.compose(new T.Vector3(p.x, p.y, p.z), new T.Quaternion().setFromAxisAngle(Y, p.ang), ONE); p.inv.copy(p.m).invert(); if (p.box) { p.box.c = Math.cos(p.ang); p.box.s = Math.sin(p.ang); } }
-  val(p, i = 0) { const k = p.id + '/' + i, a = this.anim.get(k); if (a != null) return a; const v = this.w && this.w.open[k]; return v != null ? v : (p.f && p.f.swing ? (p.open || 0) * (p.side || 1) : 0); }
+  val(p, i = 0) { const k = p.id + '/' + i, a = this.anim.get(k); if (a != null) return a; const v = this.w && this.w.open[k]; return v != null ? (p.lim === 2 && !i ? Math.abs(v) * p.side : v) : (p.f && p.f.swing ? (p.open || 0) * (p.side || 1) : 0); }
   leaf(p) { if (!p.f || !p.f.swing) return; const v = this.val(p), a = p.ang + v, hx = -.45, c0 = Math.cos(p.ang), s0 = Math.sin(p.ang), X = p.x + hx * c0, Z = p.z - hx * s0, c = Math.cos(a), s = Math.sin(a); p.box.x = X + .45 * c; p.box.z = Z - .45 * s; p.box.c = c; p.box.s = s; }
   // hotel doors: locked until a key was turned in them; ajar(room): can one see into it
   locked(p) { return !!p.f.fake || !!(p.lock && !(this.w && this.w.open[p.id + '/9'])); }
