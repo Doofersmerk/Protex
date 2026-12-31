@@ -12,7 +12,7 @@ export class Inventory {
   get(n, i) { return (n === 'belt' ? this.d.belt : (n === 'pock' ? this.d.pock : this.d.slots))[i] || null; }
   why(it) { return this.kg - (this.d.hands.includes(it) ? Inventory.kg(it) : 0) + Inventory.kg(it) > this.carry + 1e-6 ? 'heavy' : ''; }
   fits(it) { const t = ITEMS[it.k]; if (t.pack && it.k === 'pack') return false; return true; }
-  put(it, n, i) {                                                                 // into this slot; returns what is left in the hand (null: all of it went in) or false
+  put(it, n, i) { if (it && it.nc) { delete it.nc; delete it.r; }                                                                 // into this slot; returns what is left in the hand (null: all of it went in) or false
     if (!this.fits(it) || this.why(it)) return false; const L = n === 'belt' ? this.d.belt : (n === 'pock' ? this.d.pock : this.d.slots), max = n === 'slots' ? this.size : (n === 'belt' ? BELT : POCKETS); if (i < 0 || i >= max) return false; if (n === 'pock' && it.k === 'jug') return false; const s = L[i]; if (!s) { L[i] = it; this.touch(); return null; } if (this.same(s, it)) { const cap = ITEMS[it.k].stack, have = s.c || 1, more = it.c || 1, t = Math.min(cap - have, more); if (t <= 0) return false; s.c = have + t; this.touch(); return more - t > 0 ? { ...it, c: more - t } : null; } return false;
   }
   add(it) { const L = this.lists(); for (const [n, l, m] of L) for (let i = 0; i < m; i++) if (l[i] && this.same(l[i], it) && (l[i].c || 1) < ITEMS[it.k].stack) { const r = this.put(it, n, i); if (r === null) return null; if (r) it = r; } for (const [n, , m] of [L[2], L[1], L[0]]) for (let i = 0; i < m; i++) if (!this.get(n, i)) { const r = this.put(it, n, i); if (r !== false) return r; } return it; }

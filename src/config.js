@@ -54,8 +54,8 @@ export const AUTOSAVE = 60;            // seconds
 export const NET = { hz: 15, delay: 0.14, max: 8 };
 
 export const PRESETS = {
-  quest:  { name: 'Quest Optimized', scale: 0.9, view: 2, normal: 1, fovea: 1.0, aniso: 4, props: 26, probe: 1, tex: 1 },
-  low:    { name: 'Low', scale: 0.8, view: 2, normal: 0, fovea: 1.0, aniso: 2, props: 18, probe: 0, tex: 0.5 },
-  medium: { name: 'Medium', scale: 1.1, view: 2, normal: 1, fovea: 0.6, aniso: 8, props: 32, probe: 1, tex: 1 },
-  high:   { name: 'High', scale: 1.3, view: 3, normal: 1, fovea: 0.0, aniso: 16, props: 45, probe: 1, tex: 1 }
+  quest:  { name: 'Quest Optimized', scale: 0.9, view: 2, rd: 48, sd: 16, normal: 1, fovea: 1.0, aniso: 4, props: 26, probe: 1, tex: 1 },
+  low:    { name: 'Low', scale: 0.8, view: 2, rd: 30, sd: 10, normal: 0, fovea: 1.0, aniso: 2, props: 18, probe: 0, tex: 0.5 },
+  medium: { name: 'Medium', scale: 1.1, view: 2, rd: 48, sd: 22, normal: 1, fovea: 0.6, aniso: 8, props: 32, probe: 1, tex: 1 },
+  high:   { name: 'High', scale: 1.3, view: 3, rd: 72, sd: 32, normal: 1, fovea: 0.0, aniso: 16, props: 45, probe: 1, tex: 1 }
 };

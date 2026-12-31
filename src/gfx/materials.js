@@ -5,7 +5,7 @@ export const RING = 7;                                                          
 export const U = {
   uLM: { value: null }, uSM: { value: null }, uTime: { value: 0 }, uFlick: { value: 1 }, uOut: { value: new T.Vector4(0, 0, 1, 1) }, uBase: { value: new T.Vector2() },
   uGrade: { value: new T.Vector4(1, 1, 1, 0) },          // brightness, contrast, colour, grain
-  uFog: { value: new T.Vector2(0.021, 1) }, uLn: { value: 0 }, uLp: { value: [0, 1, 2, 3].map(() => new T.Vector4()) }, uLd: { value: [0, 1, 2, 3].map(() => new T.Vector4()) }, uLc: { value: [0, 1, 2, 3].map(() => new T.Vector4()) }, uLs: { value: null }, uMind: { value: 0 }, uHall: { value: [new T.Vector4(), new T.Vector4()] },
+  uFog: { value: new T.Vector2(0.021, 1) }, uFar: { value: new T.Vector2(48, 1) }, uLn: { value: 0 }, uLp: { value: [0, 1, 2, 3].map(() => new T.Vector4()) }, uLd: { value: [0, 1, 2, 3].map(() => new T.Vector4()) }, uLc: { value: [0, 1, 2, 3].map(() => new T.Vector4()) }, uLs: { value: null }, uMind: { value: 0 }, uHall: { value: [new T.Vector4(), new T.Vector4()] },
   uLamp: { value: new T.Vector3(1, .955, .74) }, uHaze: { value: new T.Vector3(.150, .132, .052) }, uEdge: { value: new T.Vector3(.075, .066, .026) }, uCast: { value: new T.Vector3(1.02, 1, .93) }, uCeil: { value: H }, uSoft: { value: 0 }, uNeon: { value: 0 }          // colour of the light, the haze, what is at the end of sight, the film, and how high the ceiling is: another level sets others
 };
 // two places at once: U is the one the player is in, U2 the one behind a portal. Each has its own light, air and colours; the clock and the grade are the same for both
@@ -16,7 +16,7 @@ export const own = (m, set) => { for (const k of EACH) if (m.uniforms[k]) m.unif
 export function trade() { for (const k of EACH) { if (k === 'uGate' || k === 'uOb') continue; const v = U[k].value; U[k].value = U2[k].value; U2[k].value = v; } }
 const EYE = 'uniform vec4 uGate; vec3 eyeAt() { vec3 c = cameraPosition; return vec3(uGate.x * c.x + uGate.y * c.z + uGate.z, c.y, uGate.x * c.z - uGate.y * c.x + uGate.w); }\n#define cameraPosition eyeAt()\n';
 export const COMMON = EYE + /* glsl */`
-uniform sampler2D uLM, uSM; uniform float uTime, uFlick, uMind; uniform vec4 uOut, uGrade; uniform vec2 uFog, uBase; uniform int uLn; uniform vec4 uLp[4], uLd[4], uLc[4]; uniform sampler2D uLs; uniform vec3 uLamp, uHaze, uEdge, uCast; uniform float uCeil, uSoft, uNeon;
+uniform sampler2D uLM, uSM; uniform float uTime, uFlick, uMind; uniform vec4 uOut, uGrade; uniform vec2 uFog, uBase, uFar; uniform int uLn; uniform vec4 uLp[4], uLd[4], uLc[4]; uniform sampler2D uLs; uniform vec3 uLamp, uHaze, uEdge, uCast; uniform float uCeil, uSoft, uNeon;
 vec3 gTint = vec3(1.);
 #define LAMP (uLamp * gTint)
 #define CEIL uCeil
@@ -49,10 +49,11 @@ vec3 torch(vec3 p, vec3 n) {
     float w = max(0., dot(n, d)); o += uLc[i].rgb * (uLp[i].w * s * sh * (k > .5 ? (w * .9 + .10) * 15. / (1. + l * l * .95) : (w * .75 + .25) * 1.9 / (.16 + l * l * 1.15) * smoothstep(9., 4., l)));
   } return o; }
 vec3 finish(vec3 c, float dist, vec3 p, float L) {
+  if (dist < 55.) dist = length(p - cameraPosition);                                       // exact: between the corners of a big floor the given one is too large
   #ifndef POOLS
   if (uSoft > .5 && p.y < -.13) { float dp = -.13 - p.y, way = cameraPosition.y < -.13 ? dp * .6 + dist * .7 : dp * (1. + 1. / max(.30, abs(normalize(p - cameraPosition).y))); c = mix(c * exp(-way * vec3(.80, .125, .20)), vec3(.012, .150, .128) * L, 1. - exp(-way * .25)); }          // what is under water
   #endif
-  float f = 1. - exp(-pow(dist * uFog.x * (1. + uMind * .9), 1.7)); f = clamp(f * uFog.y, 0., 1.); vec3 haze = uHaze * mix(.55, 1., gOut) ; c = mix(c, haze * (.35 + .65 * min(1., L * 1.4)), f); c = mix(c, uEdge * mix(.55, 1., gOut), smoothstep(40., 47.5, dist));
+  float f = 1. - exp(-pow(dist * uFog.x * uFar.y * (1. + uMind * .9), 1.7)); f = clamp(f * uFog.y, 0., 1.); vec3 haze = uHaze * mix(.55, 1., gOut) ; c = mix(c, haze * (.35 + .65 * min(1., L * 1.4)), f); c = mix(c, uEdge * mix(.55, 1., gOut), smoothstep(uFar.x * .80, uFar.x * .985, dist));
   c *= uGrade.x * 1.22; c = c * (1. + c * .09) / (1. + c * .55);                               // shoulder of old tape
   float y = dot(c, vec3(.3, .59, .11)); c = mix(vec3(y), c, 1.12 * uGrade.z * (1. - .55 * uMind)); c = mix(vec3(.18), c, uGrade.y); c = max(c, 0.); c.rgb = c * uCast + vec3(.0030, .0032, .0016);
   return c; }
