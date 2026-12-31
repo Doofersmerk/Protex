@@ -6,15 +6,24 @@ export const U = {
   uLM: { value: null }, uSM: { value: null }, uTime: { value: 0 }, uFlick: { value: 1 }, uOut: { value: new T.Vector4(0, 0, 1, 1) }, uBase: { value: new T.Vector2() },
   uGrade: { value: new T.Vector4(1, 1, 1, 0) },          // brightness, contrast, colour, grain
   uFog: { value: new T.Vector2(0.021, 1) }, uLn: { value: 0 }, uLp: { value: [0, 1, 2, 3].map(() => new T.Vector4()) }, uLd: { value: [0, 1, 2, 3].map(() => new T.Vector4()) }, uLc: { value: [0, 1, 2, 3].map(() => new T.Vector4()) }, uLs: { value: null }, uMind: { value: 0 }, uHall: { value: [new T.Vector4(), new T.Vector4()] },
-  uLamp: { value: new T.Vector3(1, .955, .74) }, uHaze: { value: new T.Vector3(.150, .132, .052) }, uEdge: { value: new T.Vector3(.075, .066, .026) }, uCast: { value: new T.Vector3(1.02, 1, .93) }, uCeil: { value: H }, uSoft: { value: 0 }          // colour of the light, the haze, what is at the end of sight, the film, and how high the ceiling is: another level sets others
+  uLamp: { value: new T.Vector3(1, .955, .74) }, uHaze: { value: new T.Vector3(.150, .132, .052) }, uEdge: { value: new T.Vector3(.075, .066, .026) }, uCast: { value: new T.Vector3(1.02, 1, .93) }, uCeil: { value: H }, uSoft: { value: 0 }, uNeon: { value: 0 }          // colour of the light, the haze, what is at the end of sight, the film, and how high the ceiling is: another level sets others
 };
 export const COMMON = /* glsl */`
-uniform sampler2D uLM, uSM; uniform float uTime, uFlick, uMind; uniform vec4 uOut, uGrade; uniform vec2 uFog, uBase; uniform int uLn; uniform vec4 uLp[4], uLd[4], uLc[4]; uniform sampler2D uLs; uniform vec3 uLamp, uHaze, uEdge, uCast; uniform float uCeil, uSoft;
-#define LAMP uLamp
+uniform sampler2D uLM, uSM; uniform float uTime, uFlick, uMind; uniform vec4 uOut, uGrade; uniform vec2 uFog, uBase; uniform int uLn; uniform vec4 uLp[4], uLd[4], uLc[4]; uniform sampler2D uLs; uniform vec3 uLamp, uHaze, uEdge, uCast; uniform float uCeil, uSoft, uNeon;
+vec3 gTint = vec3(1.);
+#define LAMP (uLamp * gTint)
 #define CEIL uCeil
 const float SPAN = ${(RING * CHM).toFixed(1)};
 float gOut;
-vec4 lightAt(vec2 p) { vec4 l = texture2D(uLM, (p + uBase) / SPAN); gOut = mix(uOut.w, 1., smoothstep(uOut.z * .75, uOut.z, distance(p, uOut.xy))); float a = l.r * l.r * 2., f = l.a * l.a * 2. * uFlick; vec4 o = vec4(max(0., a + f - .012) * gOut + .012, (l.gb - .498) * 2., 1.);
+vec4 lightAt(vec2 p) { vec4 l = texture2D(uLM, (p + uBase) / SPAN); gOut = mix(uOut.w, 1., smoothstep(uOut.z * .75, uOut.z, distance(p, uOut.xy)));
+  if (uNeon > .5) { // coloured light: the map holds red, green and blue
+    vec3 k = l.rgb * l.rgb * 2. * gOut + vec3(.0062, .0048, .0100); float m = max(k.r, max(k.g, k.b)); gTint = k / m;
+    #ifdef ARCM
+    return vec4(m, 0., 0., 1.);
+    #else
+    vec3 a1 = texture2D(uLM, (p + vec2(.5, 0.) + uBase) / SPAN).rgb, a2 = texture2D(uLM, (p + vec2(0., .5) + uBase) / SPAN).rgb; vec3 l0 = l.rgb * l.rgb; vec2 d = vec2(dot(a1 * a1 - l0, vec3(2.)), dot(a2 * a2 - l0, vec3(2.))) / (m + .02); return vec4(m, clamp(d * 2.2, -.8, .8), 1.);
+    #endif
+  } float a = l.r * l.r * 2., f = l.a * l.a * 2. * uFlick; vec4 o = vec4(max(0., a + f - .012) * gOut + .012, (l.gb - .498) * 2., 1.);
   #ifndef POOLS
   // in the pools everything that is not tile (hands, things, people) gets the same soft light as the room: daylight from all sides, from the windows, and from the roof
   if (uSoft > .5) { float d = l.a * 10., up = texture2D(uSM, (p + vec2(4.45, 3.17) + uBase) / SPAN).g; o.x = gOut * (.46 + 1.05 * o.x / (1. + .35 * o.x) + step(.25, d) * exp(-d * .055) * .34 + smoothstep(.12, .95, up) * .42); o.yz *= .62; }
@@ -22,7 +31,7 @@ vec4 lightAt(vec2 p) { vec4 l = texture2D(uLM, (p + uBase) / SPAN); gOut = mix(u
   return o; }
 vec2 lampAt(vec2 p) { return texture2D(uSM, (p + uBase) / SPAN).rg; }
 float hash12(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
-vec3 mirror(vec3 p, vec3 v, vec3 n, float rough) { vec3 r = reflect(v, n); if (r.y < .06) return vec3(0.); vec2 h = p.xz + r.xz * (CEIL - p.y) / r.y; vec2 s = lampAt(h); float k = rough < .5 ? mix(s.r, s.g, rough * 2.) : s.g; return LAMP * k * gOut * smoothstep(9., 2., distance(h, p.xz)); }
+vec3 mirror(vec3 p, vec3 v, vec3 n, float rough) { vec3 r = reflect(v, n); if (r.y < .06) return vec3(0.); vec2 h = p.xz + r.xz * (CEIL - p.y) / r.y; if (uNeon > .5) { vec3 t = texture2D(uSM, (h + uBase) / SPAN).rgb; return t * t * 1.6 * gOut * smoothstep(9., 2., distance(h, p.xz)) * (1.2 - rough); } vec2 s = lampAt(h); float k = rough < .5 ? mix(s.r, s.g, rough * 2.) : s.g; return LAMP * k * gOut * smoothstep(9., 2., distance(h, p.xz)); }
 // torches and glow sticks: a round spot with a soft edge, or light to all sides; walls throw shadows
 vec3 torch(vec3 p, vec3 n) {
   vec3 o = vec3(0.); if (uLn < 1) return o;
@@ -40,7 +49,7 @@ vec3 finish(vec3 c, float dist, vec3 p, float L) {
   c *= uGrade.x * 1.22; c = c * (1. + c * .09) / (1. + c * .55);                               // shoulder of old tape
   float y = dot(c, vec3(.3, .59, .11)); c = mix(vec3(y), c, 1.12 * uGrade.z * (1. - .55 * uMind)); c = mix(vec3(.18), c, uGrade.y); c = max(c, 0.); c.rgb = c * uCast + vec3(.0030, .0032, .0016);
   return c; }
-vec3 grain(vec3 c, vec2 fc) { return c + (hash12(fc + fract(uTime) * 61.) - .5) * uGrade.w; }
+vec3 grain(vec3 c, vec2 fc) { return c + (hash12(fc + fract(uTime) * 61.) - .5) * uGrade.w * (1. - .62 * uNeon); }
 `;
 const VERT = /* glsl */`
 varying vec3 vP; varying vec3 vL; varying vec3 vN; varying float vD; attribute float kind; varying float vK;

@@ -1,5 +1,5 @@
 import * as T from 'three';
-export const NAMES = ['wall_c', 'wall_n', 'wall_g', 'carpet_c', 'carpet_n', 'ceil_c', 'ceil_n', 'macro', 'lamp']; const PLAIN = new Set(['macro', 'lamp', 'ho_num']);
+export const NAMES = ['wall_c', 'wall_n', 'wall_g', 'carpet_c', 'carpet_n', 'ceil_c', 'ceil_n', 'macro', 'lamp']; const PLAIN = new Set(['macro', 'lamp', 'ho_num', 'arc_sign']);
 const ASTC = { 4: T.RGBA_ASTC_4x4_Format, 5: T.RGBA_ASTC_5x5_Format, 6: T.RGBA_ASTC_6x6_Format, 8: T.RGBA_ASTC_8x8_Format }; let astc = false;
 // can this headset take them ready packed? A tiny one is tried first; if the chip complains in any way, the ordinary pictures are used
 export function pictures(renderer) {

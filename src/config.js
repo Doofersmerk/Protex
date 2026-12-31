@@ -17,7 +17,8 @@ export const COL = 12, DOORX = 13;
 
 export const POOLB = 120, POOLZ = POOLB * BLM;      // from this block on it is Level 37
 export const HOTB = -120, HOTZ = (HOTB + 1) * BLM, HTALL = 1.15, HOTH = H * HTALL;      // up to this block it is Level 5, and everything there is a little higher
-export const levelAt = z => z >= POOLZ ? 37 : (z < HOTZ ? 5 : 0);
+export const ARCB = -190, ARCZ = ARCB * BLM, ARC = 64;      // before this block it is the ARCADE, a level without a number
+export const levelAt = z => z >= POOLZ ? 37 : (z < ARCZ ? ARC : (z < HOTZ ? 5 : 0));
 
 export const DIFF = {
   explorer: { name: 'Explorer', need: 0.6, recover: 1.5, loot: 1.5, harm: 0.6, guard: 96 },

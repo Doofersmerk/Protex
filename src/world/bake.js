@@ -1,20 +1,22 @@
 // One chunk (24 m) from plan to picture: walls as merged faces, and the light of every lamp near it, shadowed and bounced, as a map of 0.2 m texels.
 import { COL, DOORX, CH, BL, PX, H, HEAD, HALF, OPEN, WALL, LINTEL, LOW, BUILT, REINF, HALFB, WINDOW, LINB, SOLID, SILL } from '../config.js';
-import { block, LAMP } from './gen.js'; import { isPool, CM, TALL } from './pool.js'; import { isHotel } from './hotel.js';
+import { block, LAMP } from './gen.js'; import { isPool, CM, TALL } from './pool.js'; import { isHotel } from './hotel.js'; import { isArcade, HUE, MACH } from './arcade.js';
 
 const MG = 75, RN = CH + 2 * MG, IN = 30, DN = CH + 2 * IN, R = 45, NA = 384;           // margins: lamps up to 15 m outside count, light is worked out to 6 m outside
 const mod = (a, n) => ((a % n) + n) % n;
-const dep = new Uint8Array(RN * RN), zon = new Uint8Array(RN * RN); let pool = false, hot = false;
+const dep = new Uint8Array(RN * RN), zon = new Uint8Array(RN * RN); let pool = false, hot = false, arc = false, tubes = [], foot = [];
 const reg = new Uint8Array(RN * RN), D = new Float32Array(DN * DN), DX = new Float32Array(DN * DN), DZ = new Float32Array(DN * DN), F = new Float32Array(DN * DN), far = new Float32Array(NA + 1), la = new Float32Array(NA + 1), lb = new Float32Array(NA + 1), tmp = new Float32Array(DN * DN), acc = new Float32Array(DN * DN);
 const CA = new Float32Array(NA), SA = new Float32Array(NA); for (let i = 0; i < NA; i++) { CA[i] = Math.cos(i / NA * 2 * Math.PI); SA[i] = Math.sin(i / NA * 2 * Math.PI); }
 
 let mods = null, modX = 0, modZ = 0;                                              // px that players changed near this chunk: 1 opened, 2 built
 export function region(seed, cx, cz, opt, edit) {                                      // the plan round a chunk, and the lamps in it
-  const X0 = cx * CH - MG, Z0 = cz * CH - MG, lamps = []; pool = isPool(Math.floor(cz / 2)); if (pool) dep.fill(0); hot = isHotel(Math.floor(cz / 2)); if (hot) zon.fill(0); const b0 = Math.floor(X0 / BL), b1 = Math.floor((X0 + RN - 1) / BL), c0 = Math.floor(Z0 / BL), c1 = Math.floor((Z0 + RN - 1) / BL);
+  const X0 = cx * CH - MG, Z0 = cz * CH - MG, lamps = []; pool = isPool(Math.floor(cz / 2)); if (pool) dep.fill(0); arc = isArcade(Math.floor(cz / 2)); tubes = []; foot = []; hot = arc || isHotel(Math.floor(cz / 2)); if (hot) zon.fill(0); const b0 = Math.floor(X0 / BL), b1 = Math.floor((X0 + RN - 1) / BL), c0 = Math.floor(Z0 / BL), c1 = Math.floor((Z0 + RN - 1) / BL);
   for (let bz = c0; bz <= c1; bz++) for (let bx = b0; bx <= b1; bx++) {
     const b = block(seed, bx, bz, opt), ox = bx * BL - X0, oz = bz * BL - Z0, x0 = Math.max(0, ox), x1 = Math.min(RN, ox + BL), z0 = Math.max(0, oz), z1 = Math.min(RN, oz + BL);
     for (let z = z0; z < z1; z++) { reg.set(b.M.subarray((z - oz) * BL + x0 - ox, (z - oz) * BL + x1 - ox), z * RN + x0); if (b.Q) zon.set(b.Q.subarray((z - oz) * BL + x0 - ox, (z - oz) * BL + x1 - ox), z * RN + x0); if (b.D) dep.set(b.D.subarray((z - oz) * BL + x0 - ox, (z - oz) * BL + x1 - ox), z * RN + x0); }
-    for (const l of b.lamps) { const x = l.x + ox, z = l.z + oz + (pool || b.hotel ? 0 : 1.5); if (x > 3 && z > 3 && x < RN - 3 && z < RN - 3) lamps.push({ x, z, s: l.s, w: l.w, big: l.big, hid: l.hid, ghost: l.ghost }); }
+    for (const l of b.lamps) { const x = l.x + ox, z = l.z + oz + (pool || b.hotel || b.arc ? 0 : 1.5); if (x > 3 && z > 3 && x < RN - 3 && z < RN - 3) lamps.push({ x, z, s: l.s, w: l.w, big: l.big, hid: l.hid, ghost: l.ghost, c: l.c, R: l.R }); }
+    if (b.arc) for (const q of b.P.mach) foot.push([q.x / PX + ox, q.z / PX + oz, q.a, q.t, 0, 0]); if (b.arc) for (const q of b.P.isles || []) foot.push([q.x / PX + ox, q.z / PX + oz, 0, 0, q.w, q.d]);
+    if (b.glow) for (const n of b.glow) if (n.on && n.a[1] > 2) tubes.push([n.a[0] / PX + ox, n.a[2] / PX + oz, n.b[0] / PX + ox, n.b[2] / PX + oz, n.c]);
     for (const p of b.props) if (p.k === 'vending' && p.power) { const a = p.r * Math.PI / 2, x = p.x / PX + ox + Math.sin(a) * 4, z = p.z / PX + oz + Math.cos(a) * 4; if (x > 3 && z > 3 && x < RN - 3 && z < RN - 3) lamps.push({ x, z, s: LAMP.on, w: 0.34, hid: 1 }); }
   }
   mods = null; if (edit) { modX = X0; modZ = Z0; mods = new Map(); for (const [x, z, v] of edit.px || []) { const i = x - X0, j = z - Z0; if (i < 0 || j < 0 || i >= RN || j >= RN) continue; reg[j * RN + i] = v; mods.set(j * RN + i, v); }
@@ -22,6 +24,11 @@ export function region(seed, cx, cz, opt, edit) {                               
   return lamps;
 }
 
+// light with a colour of its own: red, green and blue lie in D, F and DX
+function shineC(l) {
+  const RR = l.R || 34, I = l.w, hh = 90, [cr, cg, cb] = l.c || [1, .9, .8]; for (let a = 0; a < NA; a++) { let f = RR; const c = CA[a], s = SA[a]; for (let t = .5; t < f; t += .5) { const v = reg[((l.z + s * t) | 0) * RN + ((l.x + c * t) | 0)]; if (v === OPEN) continue; if (v === LINTEL) { f = Math.min(f, t * H / (H - HEAD)); continue; } f = t; break; } far[a] = f; }
+  const x0 = Math.max(0, Math.floor(l.x - RR) - MG + IN), x1 = Math.min(DN, Math.ceil(l.x + RR) - MG + IN), z0 = Math.max(0, Math.floor(l.z - RR) - MG + IN), z1 = Math.min(DN, Math.ceil(l.z + RR) - MG + IN), K = NA / (2 * Math.PI); for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) { const dx = x + .5 + MG - IN - l.x, dz = z + .5 + MG - IN - l.z, d2 = dx * dx + dz * dz; if (d2 >= RR * RR) continue; const d = Math.sqrt(d2), w = 1 - d2 / (RR * RR), e0 = I * hh / (d2 + hh) * w * w; if (e0 < .0012) continue; const a = Math.atan2(dz, dx) * K + NA, sp = Math.min(9, 2.4 * K / (d + 1.5)); let v = 0; for (let q = -2; q <= 2; q++) if (d <= far[Math.round(a + q * sp * .5) % NA] + .2) v++; if (!v) continue; const e = e0 * v / 5, i = z * DN + x; D[i] += e * cr; F[i] += e * cg; DX[i] += e * cb; }
+}
 function shine(l) {
   const flick = l.s === LAMP.flick, I = l.w * (l.s === LAMP.dim ? 0.38 : 1), hh = (H / PX) * (H / PX);
   for (let a = 0; a < NA; a++) {                                                 // how far one sees from the lamp in every direction
@@ -53,19 +60,26 @@ export const GAIN = 0.92; const full = v => v === WALL || v === BUILT || v === R
 
 export function bakeLight(lamps) {
   D.fill(0); DX.fill(0); DZ.fill(0); F.fill(0); let fl = false;
-  for (const l of lamps) { if (l.s === LAMP.off) continue; const far2 = IN + R; if (l.x < MG - far2 || l.z < MG - far2 || l.x > MG + CH + far2 || l.z > MG + CH + far2) continue; if (l.s === LAMP.flick) fl = true; shine(l); }
-  bounce(D, 0.8); if (fl) bounce(F, 0.8);
+  for (const l of lamps) { if (l.s === LAMP.off) continue; const far2 = IN + R; if (l.x < MG - far2 || l.z < MG - far2 || l.x > MG + CH + far2 || l.z > MG + CH + far2) continue; if (l.s === LAMP.flick) fl = true; arc ? shineC(l) : shine(l); }
+  bounce(D, 0.8); if (arc) { bounce(F, .8); bounce(DX, .8); } else if (fl) bounce(F, 0.8);
   const lm = new Uint8Array(CH * CH * 4), at = (x, z) => reg[(z + MG) * RN + x + MG], i0 = (x, z) => (z + IN) * DN + x + IN;
   for (let z = 0; z < CH; z++) for (let x = 0; x < CH; x++) {
     const o = (z * CH + x) * 4, i = i0(x, z); let d = D[i], f = F[i], gx = DX[i], gz = DZ[i];
     if (full(at(x, z))) { let m = 1e9, mf = 1e9, n = 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { if ((a || b) && !full(at(x + a, z + b))) { const j = i0(x + a, z + b); m = Math.min(m, D[j]); mf = Math.min(mf, F[j]); n++; } } d = n ? m * 0.62 : 0; f = n ? mf * 0.62 : 0; gx = gz = 0; }
+    if (arc) { let b = DX[i]; if (full(at(x, z))) { let m = 1e9; for (let q = -1; q <= 1; q++) for (let a = -1; a <= 1; a++) if ((a || q) && !full(at(x + a, z + q))) m = Math.min(m, DX[i0(x + a, z + q)]); b = m > 1e8 ? 0 : m * .62; } lm[o] = enc(d); lm[o + 1] = enc(f); lm[o + 2] = enc(b); lm[o + 3] = 255; continue; }
     lm[o] = enc((d * GAIN) + 0.012); lm[o + 1] = 127.5 + 127 * Math.max(-1, Math.min(1, gx / (d + 0.06))); lm[o + 2] = 127.5 + 127 * Math.max(-1, Math.min(1, gz / (d + 0.06))); lm[o + 3] = enc(f * GAIN);
   }
+  if (arc) for (const [x, z, a, t, iw, id] of foot) { const X = x - MG, Z = z - MG, W = (iw || MACH[t].w) / PX / 2, L = (id || MACH[t].d) / PX / 2, s = Math.sin(a), c = Math.cos(a); const Q = iw ? 24 : 6; if (X < -Q || Z < -Q || X > CH + Q || Z > CH + Q) continue; for (let j = Math.floor(Z - Q); j <= Z + Q; j++) for (let i = Math.floor(X - Q); i <= X + Q; i++) { if (i < 0 || j < 0 || i >= CH || j >= CH) continue; const dx = i + .5 - X, dz = j + .5 - Z, u = Math.abs(dx * c - dz * s) - W, v = Math.abs(dx * s + dz * c) - L, d = Math.hypot(Math.max(0, u), Math.max(0, v)); if (d > 1.6) continue; const k = .42 + .58 * d / 1.6, o = (j * CH + i) * 4; for (let q = 0; q < 3; q++) lm[o + q] *= Math.sqrt(k); } }          // it is darker under a machine and close to it
   if (pool) { // A: how far away, straight on, a window is (0: none)
     const win = (x, z) => dep[(z + MG) * RN + x + MG] > 32 && full(at(x, z)), sl = .17; for (let z = 0; z < CH; z++) for (let x = 0; x < CH; x++) { const o = (z * CH + x) * 4; lm[o + 3] = 0; if (full(at(x, z))) continue; let best = 0; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (let t = 1; t < 49; t++) { const X = Math.round(x + a * t - b * t * sl), Z = Math.round(z + b * t + a * t * sl); if (!full(at(X, Z))) continue; if (win(X, Z) && (!best || t < best)) best = t; break; } lm[o + 3] = Math.min(255, best * PX / 10 * 255); } }
   return lm;
 }
-export function lampMap(lamps) {                                                  // where the ceiling shines: R as it is, G softened (for reflections in damp carpet and on metal)
+// the tubes as one would see them looking straight up, in colour: what a polished floor gives back
+function tubeMap() {
+  const n = CH + 16, a = new Float32Array(n * n * 3), t2 = new Float32Array(n * n * 3), out = new Uint8Array(CH * CH * 4), hue = HUE; for (const [x0, z0, x1, z1, c] of tubes) { const L = Math.hypot(x1 - x0, z1 - z0), k = Math.max(1, Math.ceil(L * 2)); for (let i = 0; i <= k; i++) { const x = Math.floor(x0 + (x1 - x0) * i / k - MG + 8), z = Math.floor(z0 + (z1 - z0) * i / k - MG + 8); if (x < 0 || z < 0 || x >= n || z >= n) continue; const o = (z * n + x) * 3; for (let j = 0; j < 3; j++) a[o + j] = Math.max(a[o + j], hue[c][j]); } }
+  const G = [.12, .22, .32, .22, .12]; for (let z = 0; z < n; z++) for (let x = 2; x < n - 2; x++) for (let j = 0; j < 3; j++) { let s = 0; for (let k = -2; k <= 2; k++) s += a[(z * n + x + k) * 3 + j] * G[k + 2]; t2[(z * n + x) * 3 + j] = s; } for (let z = 0; z < CH; z++) for (let x = 0; x < CH; x++) { const o = (z * CH + x) * 4; for (let j = 0; j < 3; j++) { let s = 0; for (let k = -2; k <= 2; k++) s += t2[((z + 8 + k) * n + x + 8) * 3 + j] * G[k + 2]; out[o + j] = Math.min(255, Math.sqrt(s * 2.2) * 200); } out[o + 3] = 255; } return out;
+}
+export function lampMap(lamps) { if (arc) return tubeMap();                                                  // where the ceiling shines: R as it is, G softened (for reflections in damp carpet and on metal)
   const n = CH + 16, a = new Float32Array(n * n), out = new Uint8Array(CH * CH * 4); for (const l of lamps) { if (l.hid && !hot || l.s === LAMP.off || l.s === LAMP.flick) continue; const v = l.big ? 1.16 : l.w * (l.s === LAMP.dim ? 0.38 : 1), w = hot ? 3 : l.big || 6, d = l.big || 3, x0 = Math.round(l.x - MG + 8 - w / 2), z0 = Math.round(l.z - MG + 8 - d / 2); for (let z = Math.max(0, z0); z < Math.min(n, z0 + d); z++) for (let x = Math.max(0, x0); x < Math.min(n, x0 + w); x++) a[z * n + x] = v; }
   const b = new Float32Array(n * n), c = new Float32Array(n * n), g = [0.06, 0.09, 0.12, 0.15, 0.16, 0.15, 0.12, 0.09, 0.06]; for (let z = 0; z < n; z++) for (let x = 4; x < n - 4; x++) { let s = 0; for (let k = -4; k <= 4; k++) s += a[z * n + x + k] * g[k + 4]; b[z * n + x] = s; } for (let z = 4; z < n - 4; z++) for (let x = 0; x < n; x++) { let s = 0; for (let k = -4; k <= 4; k++) s += b[(z + k) * n + x] * g[k + 4]; c[z * n + x] = s; }
   for (let z = 0; z < CH; z++) for (let x = 0; x < CH; x++) { const i = (z + 8) * n + x + 8, o = (z * CH + x) * 4; out[o] = Math.min(255, a[i] * 220); out[o + 1] = Math.min(255, c[i] * 220); } if (!pool) return out;

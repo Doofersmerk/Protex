@@ -52,7 +52,7 @@ void main() {
   float fr = .04 + .5 * pow(1. - abs(dot(V, N)), 5.); vec3 F = mix(vec3(fr), col * (.9 + fr), vMetal); vec3 env = mirror(vP, V, N, rough) * 1.5; vec3 r = reflect(V, N); env += LAMP * L * mix(vec3(.10, .075, .03), vec3(.42, .38, .22), smoothstep(-.5, .6, r.y)) * (1.2 - rough * .7);
   vec3 c = dif * (1. - vMetal * .85) + F * env * (1.15 - rough); c += col * torch(vP, N); 
   #ifndef LIQUID
-  float ho = vHot > 1.5 ? vHot - 2. : vHot; c += vGw * step(1.5, vHot) * (col.g > col.r * 1.1 ? col * vec3(1.5, 2.6, 1.2) : vec3(3.4, 2.9, 1.9)); c += ho * vec3(1., .92, .66) * (.05 + .22 * pow(1. - abs(dot(V, n)), 2.)) * (.4 + L);
+  float ho = vHot > 1.5 ? vHot - 2. : vHot; if (vGw > .3 && vGw < .7) { c += step(1.5, vHot) * col * vec3(4.6, 3.4, 1.7); c += step(vHot, 1.5) * ho * col * .5; } else c += vGw * step(1.5, vHot) * (col.g > col.r * 1.1 ? col * vec3(1.5, 2.6, 1.2) : vec3(3.4, 2.9, 1.9)); c += ho * vec3(1., .92, .66) * (.05 + .22 * pow(1. - abs(dot(V, n)), 2.)) * (.4 + L);
   #endif
   c += uHeat * col; float al = uTint.a;
   #ifdef GLASS

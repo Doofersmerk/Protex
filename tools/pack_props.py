@@ -27,7 +27,7 @@ def fitto(a,s):
     if a.shape[0]==s: return a
     return np.dstack([np.asarray(Image.fromarray(a[...,k].astype('f4')).resize((s,s),Image.LANCZOS)) for k in range(a.shape[2])])
 for n,(x,y) in pos.items():
-    d=D[n]; s=size[n]; c=d['c'].astype('f4'); ao=d['ao'].astype('f4'); c=c*(.34+.66*np.clip(ao,0,1)**.8); c=c*(.88 if n.startswith('c_') or n.startswith('stud') else 1); c=c*(np.array([.74,.56,.40]) if n in ('box','box_open') else 1); r=d['r'].astype('f4'); nm=d['n'].astype('f4'); c,r,nm=fitto(c,s),fitto(r,s),fitto(nm,s); C[y:y+s,x:x+s]=c; N[y:y+s,x:x+s,:2]=nm[...,:2]; N[y:y+s,x:x+s,2]=r[...,0]   # rows from the bottom, as uv
+    d=D[n]; s=size[n]; c=d['c'].astype('f4'); ao=d['ao'].astype('f4'); c=c*(.34+.66*np.clip(ao,0,1)**.8); c=c*(.88 if n.startswith('c_') or n.startswith('stud') else 1); c=c*(np.array([.74,.56,.40]) if n in ('box','box_open') else (.55 if n[:5] in ('a_cab','a_cla','a_hoc') else 1)); r=d['r'].astype('f4'); nm=d['n'].astype('f4'); c,r,nm=fitto(c,s),fitto(r,s),fitto(nm,s); C[y:y+s,x:x+s]=c; N[y:y+s,x:x+s,:2]=nm[...,:2]; N[y:y+s,x:x+s,2]=r[...,0]   # rows from the bottom, as uv
 Image.fromarray((np.clip(enc(np.clip(C[::-1],0,1)),0,1)*255+.5).astype('uint8')).save(OUT+'/tex/props_c.jpg',quality=90,subsampling=0); Image.fromarray((np.clip(N[::-1],0,1)*255+.5).astype('uint8')).resize((AW//2,AH//2),Image.LANCZOS).save(OUT+'/tex/props_n.jpg',quality=90,subsampling=0)
 for o in obs:
     x,y=pos[o.name]; s=size[o.name]; uv=o.data.uv_layers['UV']; a=np.empty(len(uv.data)*2,'f4'); uv.data.foreach_get('uv',a); a=a.reshape(-1,2); a[:,0]=(x+a[:,0]*s)/AW; a[:,1]=(y+a[:,1]*s)/AH; uv.data.foreach_set('uv',a.ravel())

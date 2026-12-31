@@ -1,10 +1,10 @@
 // Level 5, the Hotels: each one a building of its own, a few hundred metres long, another one behind every glitched wall. Corridors, a grid of rooms with numbers on the doors, lobbies, a ballroom, a lounge. Pure numbers: plan, light, picture and collisions all read this.
-import { BL, PX, OPEN, WALL, LINTEL, DOORX, HOTB, HTALL } from '../config.js'; import { hash, rand } from '../rng.js';
+import { BL, PX, OPEN, WALL, LINTEL, DOORX, HOTB, HTALL, ARCB } from '../config.js'; import { hash, rand } from '../rng.js';
 export const BAY = 24, NB = 10, WID = 13, LOBH = 6.6;                              // a bay is 4.8 m: one room, one door; corridors are 2.6 m wide
 export const Z = { none: 0, edge: 2, hall: 31, end: 32, bath: 33, lobby: 34, ball: 35, exit: 36, lounge: 37, cab: 38, room: 40 };                    // what a place is; the walls round it are drawn after it (rooms: 40 + their colour)
 export const CORR = [[54, 67], [174, 187]];                                       // the two corridors of a block, in pixels
 export const ROWS = [{ z0: 1, z1: 53, door: 53, n: 0, c: 0 }, { z0: 68, z1: 120, door: 67, n: 2, c: 0 }, { z0: 121, z1: 173, door: 173, n: 0, c: 1 }, { z0: 188, z1: 240, door: 187, n: 2, c: 1 }]; // n: which way the door looks out of the room (0 +z, 2 -z)
-export const isHotel = bz => bz <= HOTB;
+export const isHotel = bz => bz <= HOTB && bz >= ARCB;
 const U = (s, ...a) => hash(s, ...a) / 4294967296, plans = new Map();
 export const conn = (seed, bx) => [building(seed, Math.floor((bx + 4) / PITCH))].some(s => s.lx === bx || s.lx2 === bx) ? 2 : 1 + hash(seed, bx, 5051) % 8;    // the bay of the cross corridor: the same for a whole column of blocks. Next to the lifts it is the third
 // the buildings stand in a row, sixteen blocks apart; their eight floors lie behind each other, six blocks apart, and only the lifts go from one to the next
