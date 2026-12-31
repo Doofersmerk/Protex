@@ -2,7 +2,7 @@
 import * as T from 'three'; import { U } from './gfx/materials.js'; import { PX, WALL } from './config.js'; import { ITEMS } from './items.js';
 const N = 128, L4 = 4, FAR = 17, V = () => new T.Vector3(), a = V(), b = V(), M = new T.Matrix4();
 const data = new Float32Array(N * L4 * 4).fill(FAR), tex = new T.DataTexture(data, N, L4, T.RGBAFormat, T.FloatType); tex.minFilter = tex.magFilter = T.NearestFilter; tex.wrapS = T.RepeatWrapping; tex.needsUpdate = true; U.uLs.value = tex;
-const COL = { torch: [1, .90, .70], glow: [.42, 1, .34], candle: [1, .60, .26], dimmer: [.80, .95, .78], flash: [.92, .96, 1] };
+const COL = { torch: [1, .90, .70], glow: [.42, 1, .34], candle: [1, .60, .26], dimmer: [.80, .95, .78], flash: [.92, .96, 1], day: [.86, .94, 1], brass: [1, .74, .34] };
 // how much is left (0..1). What lies somewhere switched on goes on burning: it.n is the time it was put down
 export const left = (it, now) => { const q = it.q == null ? 1 : it.q; return it.o && it.n != null ? Math.max(0, q - Math.max(0, now - it.n) / ITEMS[it.k].burn) : q; };
 export class Lights {
@@ -14,6 +14,7 @@ export class Lights {
     for (const o of g.things.bodies.values()) if (o.it.o && ITEMS[o.it.k].burn && Math.abs(o.p.x - h.x) < 24 && Math.abs(o.p.z - h.z) < 24) this.one(o.u, o.it, o.m, now);
     if (g.net && g.net.folk) for (const m of g.net.folk.m.values()) if (m.now) for (let i = 0; i < 2; i++) { const it = m.now.hands[i].it; if (it && it.o && ITEMS[it.k].burn) { const H = g.net.folk.hand(m, i); if (H) this.one('p' + m.slot + i, it, M.copy(H).multiply(g.net.folk.grip(it.k, i === 1)), now); } }
     if (g.dimmer.on && g.dimmer.glow) L.push({ key: 'dimmer', k: 'dimmer', p: g.dimmer.glow, d: g.dimmer.face, w: .42, wide: 1 });
+    if (g.way) for (const l of g.way.lights()) L.push(l);
     if (this.flash) { this.flash.t -= dt; if (this.flash.t <= 0) this.flash = null; else L.push({ key: 'flash', k: 'flash', p: this.flash.p, d: this.flash.d, w: this.flash.w, wide: 1 }); }
     L.forEach(l => { l.s = l.p.distanceTo(h) - (l.key[0] === 'h' || l.key === 'flash' ? 50 : 0); }); L.sort((p, q) => p.s - q.s); if (L.length > L4) L.length = L4; U.uLn.value = L.length; if (!L.length) return;
     // each light keeps its row, so that its shadows need not be made anew

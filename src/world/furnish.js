@@ -1,7 +1,7 @@
 // What stands in the rooms of a block. Nearly all rooms stay empty; a few have a purpose. Every "guard" square of the map has at least one place with water and food, whatever the seed.
 import { BL, PX, OPEN, WALL, LINTEL, LOOT, H } from '../config.js';
 import { rand, hash, weighted } from '../rng.js';
-import { F } from '../furniture.js'; import { hallPlan, DECK } from './hall.js'; import { ITEMS, SNACKS, NOTES } from '../items.js';
+import { F } from '../furniture.js'; import { hallPlan, DECK } from './hall.js'; import { wayThings, wayArrows, inWay } from './way.js'; import { ITEMS, SNACKS, NOTES } from '../items.js';
 const TIER = {}; for (const k in ITEMS) (TIER[ITEMS[k].tier] = TIER[ITEMS[k].tier] || []).push(k);
 const FOOD = ['bar', 'bar', 'crackers', 'can_beans', 'can_beans', 'can_peaches', 'can_soup', 'fruit', 'cookies', 'crisps', 'ration'], TOOLS = ['chalk', 'torch', 'pencil', 'battery', 'notebook', 'compass', 'coin', 'glow', 'aid', 'note', 'glow', 'battery'];
 
@@ -12,7 +12,7 @@ export function guarded(seed, bx, bz, guard) {                                  
 export function furnish(b, diff) {
   const r = rand(b.seed, b.bx, b.bz, 3), P = b.props = [], M = b.M, used = new Uint8Array(BL * BL), id = () => b.bx + ',' + b.bz + ',' + P.length; b.decals = []; b.holes = [];
   const px = (x, z) => x < 0 || z < 0 || x >= BL || z >= BL ? WALL : M[z * BL + x], ok = (x0, z0, x1, z1) => { for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) if (px(x, z) !== OPEN || used[z * BL + x]) return false; return true; }, take = (x0, z0, x1, z1) => { for (let z = Math.max(0, z0); z < Math.min(BL, z1); z++) for (let x = Math.max(0, x0); x < Math.min(BL, x1); x++) used[z * BL + x] = 1; };
-  b.doors.forEach(d => take(Math.floor(d.x - 5), Math.floor(d.z - 5), Math.ceil(d.x + 5), Math.ceil(d.z + 5))); if (!b.bx && !b.bz) take(100, 100, 140, 140);
+  b.doors.forEach(d => take(Math.floor(d.x - 5), Math.floor(d.z - 5), Math.ceil(d.x + 5), Math.ceil(d.z + 5))); if (!b.bx && !b.bz) take(100, 100, 140, 140); if (b.way) take(72, 80, 168, 156);
   const add = (k, x, z, rot, o) => { const p = { id: id(), k, x, z, r: rot, v: Math.floor(r() * 1000), ...o }; P.push(p); return p; };
   // a place for something with its back to a wall of this room; n quarter turns: 0 looks to +z
   const against = (q, k, gap = 0.02, tries = 26) => {
@@ -66,5 +66,6 @@ export function furnish(b, diff) {
   b.doors.forEach(d => { if (d.w === 5 && d.th === 1 && r() < (b.st === 'office' ? 0.4 : 0.07)) add('door', d.x * PX, d.z * PX, d.az ? 1 : 0, { open: r() < 0.7 ? 0.25 + 1.5 * r() : 0, side: r() < 0.5 ? 1 : -1 }); });
   // scarcer: most shelves and more than half of the food were never there. The dice above stay as they are, so what is known of a world does not move
   const few = (s, n) => hash(b.seed, b.bx * 977 + b.bz, n, s) / 4294967296; P.forEach((p, i) => { if (p.stock) p.stock = p.stock.filter((_, j) => few(41 + j, i) < .5); if (p.keep) return; if (p.k === 'shelf' && few(31, i) < .62) { p.cut = 1; return; } if (p.loot) { p.loot = p.loot.filter((l, j) => l.keep || !ITEMS[l.k].eat || few(51 + j, i) > .55); if (p.k === 'spot' && !p.loot.length) p.cut = 1; } }); b.props = P.filter(p => !p.cut);
-  P.forEach(p => { if (p.on) { const t = P.find(q => q.id === p.on), a = t.r * Math.PI / 2; p.x = t.x + Math.cos(a) * p.dx + Math.sin(a) * p.dz; p.z = t.z - Math.sin(a) * p.dx + Math.cos(a) * p.dz; } (p.loot || []).forEach(l => { if (l.k === 'note') l.n = Math.floor(r() * NOTES.length); if (l.k === 'coin') l.c = r.int(1, 4); if (l.k === 'glow') l.c = r.int(1, 3); if (l.k === 'torch') l.q = Math.round((.25 + .7 * r()) * 100) / 100; if (l.k === 'map') { l.n = r.int(0, 2); l.m = [Math.round(b.bx * 48 + p.x), Math.round(b.bz * 48 + p.z)]; } if (ITEMS[l.k].drink && r() < 0.3) l.q = Math.round((0.3 + 0.6 * r()) * 100) / 100; if (ITEMS[l.k].spoils) l.f = 1; }); });
+  if (b.way) { b.decals = b.decals.filter(d => !inWay(d.x, d.z, .3)); b.holes = b.holes.filter(d => !inWay(d.x, d.z, .3)); wayThings(b, add, put); b.props = P.filter(p => !p.cut); } wayArrows(b, b.seed);
+  P.forEach(p => { if (p.on) { const t = P.find(q => q.id === p.on), a = t.r * Math.PI / 2; p.x = t.x + Math.cos(a) * p.dx + Math.sin(a) * p.dz; p.z = t.z - Math.sin(a) * p.dx + Math.cos(a) * p.dz; } (p.loot || []).forEach(l => { if (l.k === 'note' && l.n == null) l.n = Math.floor(r() * NOTES.length); if (l.k === 'coin') l.c = r.int(1, 4); if (l.k === 'glow') l.c = r.int(1, 3); if (l.k === 'torch') l.q = Math.round((.25 + .7 * r()) * 100) / 100; if (l.k === 'map') { l.n = r.int(0, 2); l.m = [Math.round(b.bx * 48 + p.x), Math.round(b.bz * 48 + p.z)]; } if (ITEMS[l.k].drink && r() < 0.3) l.q = Math.round((0.3 + 0.6 * r()) * 100) / 100; if (ITEMS[l.k].spoils) l.f = 1; }); });
 }

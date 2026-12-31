@@ -18,7 +18,7 @@ export function sheetMat(tex, o = {}) { return make({ vs: VS, fs: /* glsl */`uni
 export class Panel {
   constructor(o) {                                                                // w, h: metres; px: canvas width; theme: 'paper' | 'felt' | 'card'
     Object.assign(this, { theme: 'paper', px: 1024, depth: true, lit: .62 }, o); this.H = Math.round(this.px * this.h / this.w); this.cv = document.createElement('canvas'); this.cv.width = this.px; this.cv.height = this.H; this.x = this.cv.getContext('2d'); this.tex = new T.CanvasTexture(this.cv); this.tex.colorSpace = T.SRGBColorSpace; this.tex.anisotropy = 8; this.tex.generateMipmaps = true; this.tex.minFilter = T.LinearMipmapLinearFilter;
-    this.obj = new T.Group(); this.mat = sheetMat(this.tex, { lit: this.lit, m: this.depth ? {} : { depthTest: false } }); this.mesh = new T.Mesh(new T.PlaneGeometry(this.w, this.h), this.mat); this.mesh.renderOrder = this.order || 40; this.obj.add(this.mesh); this.els = []; this.hover = [null, null]; this.drag = [null, null]; this.dirty = true; this.scroll = 0; this.visible = true; this.t0 = 0; this.seed = 1;
+    this.obj = new T.Group(); this.mat = sheetMat(this.tex, { lit: this.lit, m: this.depth ? {} : { depthTest: false, transparent: true } }); this.mesh = new T.Mesh(new T.PlaneGeometry(this.w, this.h), this.mat); this.mesh.renderOrder = this.order || 40; this.obj.add(this.mesh); this.els = []; this.hover = [null, null]; this.drag = [null, null]; this.dirty = true; this.scroll = 0; this.visible = true; this.t0 = 0; this.seed = 1;
   }
   get visible() { return this.obj.visible; } set visible(v) { this.obj.visible = v; }
   // ---- drawing

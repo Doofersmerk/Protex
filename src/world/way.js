@@ -1,0 +1,27 @@
+// The way out: which block of Level 0 it is in, the room it stands in, and where the four parts are. Pure numbers, the same for everybody.
+import { hash, rand } from '../rng.js'; import { isHall } from './hall.js'; import { ARC, PX, BLM } from '../config.js';
+export const PARTS = ['fuse', 'valve', 'mkey', 'gtoken'], WAYLV = [0, 37, 5, ARC], NEEDWINS = 3;
+export const ROOM = { x0: 84, z0: 92, x1: 156, z1: 144 }, RINGW = 10;
+const RINGB = [[2, 0], [0, 2], [-2, 0], [0, -2], [2, 1], [2, -1], [-2, 1], [-2, -1], [1, 2], [-1, 2], [1, -2], [-1, -2]], memo = new Map();
+export function wayBlock(seed) { let b = memo.get(seed); if (b) return b; const s = hash(seed, 0, 0, 9301) % 12; for (let i = 0; i < 12; i++) { b = RINGB[(s + i) % 12]; if (!isHall(seed, b[0], b[1])) break; } if (memo.size > 40) memo.clear(); memo.set(seed, b); return b; }
+export const isWay = (seed, bx, bz) => { const b = wayBlock(seed); return b[0] === bx && b[1] === bz; };
+// the door, in metres of the world: it stands at the north wall and looks to +z
+export function wayDoor(seed) { const [bx, bz] = wayBlock(seed); return { x: bx * BLM + (ROOM.x0 + ROOM.x1) / 2 * PX, z: bz * BLM + ROOM.z0 * PX }; }
+// three portals that never close: the pools, the hotel, the ARCADE
+export function wayRifts(seed) { const [bx, bz] = wayBlock(seed), X = bx * BLM, Z = bz * BLM, m = v => v * PX; return [{ x: X + m(ROOM.x0), z: Z + m(118), n: 1, l: 37, id: 9037, hub: 1 }, { x: X + m(120), z: Z + m(ROOM.z1), n: 2, l: 5, id: 9005, hub: 1 }, { x: X + m(ROOM.x1), z: Z + m(118), n: 3, l: ARC, id: 9064, hub: 1 }].map(r => ({ ...r, x: Math.round(r.x * 100) / 100, z: Math.round(r.z * 100) / 100, until: 1e12 })); }
+export function carveWay(fill, OPEN, WALL, LINTEL) { const { x0, z0, x1, z1 } = ROOM, g = RINGW + 1; fill(x0 - g, z0 - g, x1 + g, z1 + g, OPEN); fill(x0 - 1, z0 - 1, x1 + 1, z1 + 1, WALL); fill(x0, z0, x1, z1, OPEN); fill(x0 + 5, z1, x0 + 14, z1 + 1, LINTEL); fill(x1 - 14, z1, x1 - 5, z1 + 1, LINTEL); }
+export const inWay = (x, z, e = 0) => x > (ROOM.x0 - RINGW - 1) * PX - e && x < (ROOM.x1 + RINGW + 1) * PX + e && z > (ROOM.z0 - RINGW - 1) * PX - e && z < (ROOM.z1 + RINGW + 1) * PX + e;
+// somebody was here before: what stands in the room
+export function wayThings(b, add, put) {
+  const m = v => v * PX, X = m((ROOM.x0 + ROOM.x1) / 2), Z = m(ROOM.z0); add('w_exit', X, Z, 0, {});
+  const d = add('desk', m(ROOM.x1) - 1.5, Z + .42, 0, {}); put(d, 0, 'note', 't0', { n: 900 }); put(d, 0, 'chalk', 't1', {}); add('chair', d.x - .15, d.z + .85, 1.9); const s = add('mattress', m(ROOM.x0) + .55, m(ROOM.z1) - 5.9 + 1.6, 1); const c = add('box', m(ROOM.x0) + .42, m(ROOM.z0) + .5, 0); put(c, 0, 'wire', 's0', { c: 2 }); put(c, 0, 'scrap', 's1', { c: 2 }); add('papers', X - 1.9, Z + 2.2, 1.2); void s;
+  const mark = (x, z, n, y, k, v, sz, a = 0) => b.decals.push({ x, z, n, y, k, v, s: sz, a }); mark(X - 2.5, Z, 0, 1.62, 'tally', 2, .62, .03); mark(X - 3.6, Z, 0, 1.35, 'tally', 1, .55, -.05); mark(X - 3.0, Z, 0, 1.05, 'words', 5, .60, .02);
+}
+// chalk arrows of whoever found it first: on the walls round about, all of them toward the door
+export function wayArrows(b, seed) {
+  const [wx, wz] = wayBlock(seed), D = Math.max(Math.abs(b.bx - wx), Math.abs(b.bz - wz)); if (D > 2) return; const r = rand(seed, b.bx, b.bz, 9302), N = 240, own = !D, tx = (wx - b.bx) * BLM + 24, tz = (wz - b.bz) * BLM + (own ? 29.5 : 24), n0 = own ? 9 : D === 1 ? 7 : 5, at = (x, z) => b.M[z * N + x], L = [];
+  for (let i = 0; i < 900 && L.length < n0; i++) { const n = Math.floor(r() * 4), nx = [0, 1, 0, -1][n], nz = [1, 0, -1, 0][n], x = 6 + Math.floor(r() * 228), z = 6 + Math.floor(r() * 228); if (at(x, z) !== 1 || at(x + nx, z + nz) !== 0) continue; let ok = 1; for (let s = -4; s <= 4 && ok; s++) { if (at(x + nz * s, z + nx * s) !== 1) ok = 0; for (let k = 1; k <= 4 && ok; k++) if (at(x + nx * k + nz * s, z + nz * k + nx * s) !== 0) ok = 0; } if (!ok) continue; const X = (x + .5) * PX + nx * PX / 2, Z = (z + .5) * PX + nz * PX / 2; if (own && inWay(X, Z, .1) && X > 16.9 && X < 31.1 && Z > 18.5 && Z < 28.7) continue; if (L.some(q => Math.hypot(q[0] - X, q[1] - Z) < 7) || b.props.some(p => Math.hypot(p.x - X - nx * .4, p.z - Z - nz * .4) < 1.3)) continue; const dx = tx - X, dz = tz - Z, side = dx * nz - dz * nx, out = dx * nx + dz * nz; if (Math.abs(side) < 2.5 || Math.abs(side) < Math.abs(out) * .5) continue; L.push([X, Z]); b.decals.push({ x: X, z: Z, n, y: 1.35 + .35 * r(), k: 'arrow', v: side > 0 ? 0 : 1, s: .85 + .3 * r(), a: (r() - .5) * .14 }); }
+}
+// pools: in every second block a wheel lies on the ground of a deep basin
+export function valveSpot(seed, bx, bz, P) { if (hash(seed, bx, bz, 9311) % 2) return null; const r = rand(seed, bx, bz, 9312); for (let i = 0; i < 160; i++) { const x = 2 + r() * 44, z = 2 + r() * 44, d = P.low(x, z); if (d < 24 || d > 32) continue; if ([[.5, 0], [-.5, 0], [0, .5], [0, -.5]].some(([a, c]) => P.low(x + a, z + c) !== d)) continue; if (P.cols.some(q => Math.hypot(q[0] - x, q[1] - z) < 1.2) || P.spiral.some(q => Math.hypot(q.x - x, q.z - z) < 3)) continue; return { x, z, d }; } return null; }
+export const WAYNOTES = ['Four slots, four lamps. I found out what goes where and I am too old to fetch it.\n\nFuse: make one. Wire and scrap.\nWheel: the pools, where the water is deepest. It shines.\nKey: the top floor of the hotel, in a suite.\nToken: the arcade. Beat three of their games.\n\nThen turn the wheel. There is wind behind that door. I have not felt wind in years.'];

@@ -1,7 +1,7 @@
 // Level 0: the plan. A block (48 m) is cut into rooms and corridors, neighbours are joined, rooms get pillars, stubs and niches; the result is a picture of 0.2 m pixels that walls, light and collision are all made from.
 import { BL, PX, OPEN, WALL, LINTEL, LOW, DIFF } from '../config.js';
 import { hash, rand, vnoise } from '../rng.js';
-import { furnish } from './furnish.js'; import { isPool, makePool } from './pool.js'; import { isHotel, makeHotel } from './hotel.js'; import { stuffHotel } from './hotelstuff.js'; import { isArcade, makeArcade } from './arcade.js'; import { stuffArcade } from './arcadestuff.js'; import { isHall, hallPlan, drawHall, inHouse, TOP } from './hall.js';
+import { furnish } from './furnish.js'; import { isPool, makePool } from './pool.js'; import { isHotel, makeHotel } from './hotel.js'; import { stuffHotel } from './hotelstuff.js'; import { isArcade, makeArcade } from './arcade.js'; import { stuffArcade } from './arcadestuff.js'; import { isWay, carveWay, ROOM as WR, RINGW } from './way.js'; import { isHall, hallPlan, drawHall, inHouse, TOP } from './hall.js';
 
 const TH = 1;
 // what an area is like; neighbouring blocks tend to be alike
@@ -105,7 +105,8 @@ function make(seed, bx, bz, opt) {
   });
   if (spawnBlock) fill(112, 112, 128, 128, OPEN);                             // (the first steps are always free)
   if (seed === MENU && spawnBlock) menuRoom(fill); else if (!hall) mend(M, rooms, fill); if (hall) rooms.forEach(q => { q.big = (q.x1 - q.x0) * (q.z1 - q.z0); });
-  const b = { seed, bx, bz, st, M, R, rooms, doors, dark: hall ? 0 : darkOf(seed, bx, bz), hall }; b.lamps = lamps(b, r); furnish(b, DIFF[opt.diff] || DIFF.standard); if (seed === MENU && spawnBlock) menuThings(b); return b;
+  const way = seed !== MENU && !hall && isWay(seed, bx, bz); if (way) { carveWay(fill, OPEN, WALL, LINTEL); const g = RINGW + 1; for (let i = doors.length; i--;) { const d = doors[i]; if (d.x > WR.x0 - g - 3 && d.x < WR.x1 + g + 3 && d.z > WR.z0 - g - 3 && d.z < WR.z1 + g + 3) doors.splice(i, 1); } const q = { ...WR, hall: false, n: rooms.length, links: 2, use: 'way' }; q.big = (q.x1 - q.x0) * (q.z1 - q.z0); rooms.push(q); for (let z = q.z0; z < q.z1; z++) for (let x = q.x0; x < q.x1; x++) R[z * BL + x] = q.n; }
+  const b = { seed, bx, bz, st, M, R, rooms, doors, dark: hall || way ? 0 : darkOf(seed, bx, bz), hall, way }; b.lamps = lamps(b, r); if (way) for (const l of b.lamps) if (l.x > WR.x0 && l.x < WR.x1 && l.z > WR.z0 && l.z < WR.z1) l.s = l.z < WR.z0 + 20 && Math.abs(l.x - 120) < 16 ? LAMP.on : (l.x + l.z) % 5 === 0 ? LAMP.dim : LAMP.off; furnish(b, DIFF[opt.diff] || DIFF.standard); if (seed === MENU && spawnBlock) menuThings(b); return b;
 }
 
 // the room the menu hangs in: always the same, quiet, one way out into the dark

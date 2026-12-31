@@ -24,6 +24,7 @@ export const F = {
   pdoor:    { w: 1.1, h: 2.14, d: .2, swing: 1, lim: 1, own: 1, posts: [[-.505, -.044], [.505, -.044]] },
   // the ARCADE
   a_door:   { w: 1.0, h: 2.4, d: .2, swing: 1, leaf: 'a_door', tall: 2.33 }, a_table: { w: .80, h: .75, d: .80, block: 1, top: [[0, .75, 0]] }, a_chair: { w: .52, h: .82, d: .52, block: 1, low: .455, sit: [[0, .455, .02]], rest: .55 }, a_bin: { w: .66, h: 1.14, d: .60, block: 1 }, a_kiosk: { w: 1.18, h: 1.10, d: .70, block: 1 }, a_bench: { w: 1.76, h: .455, d: .44, block: 1, low: .455, sit: [[-.4, .455, 0], [.4, .455, 0]], rest: .6 }, a_plant: { w: .66, h: .54, d: .66, block: 1 }, a_totem: { w: .72, h: 1.92, d: .34, block: 1, ad: 1, pic: [[-1, .57, .855, 0, 1.24, .1085, 0], [-1, .57, .855, 0, 1.24, -.1085, 1]] },
+  w_exit: { w: 2.5, h: 2.6, d: .34, wall: 1, way: 1 },
   a_claw:   { w: .86, h: 1.96, d: .90, block: 1, lit: 1, pic: [[10, .78, .165, 0, 1.84, .4405, 0]] }, a_hock: { w: 1.22, h: .86, d: 2.20, block: 1 }, a_change: { w: .56, h: 1.68, d: .46, block: 1, change: 1, pic: [[8, .44, .22, 0, 1.48, .2425, 0]] }, a_prize: { w: 1.70, h: 1.03, d: .58, block: 1, top: [[0, 1.03, 0]], prize: 1 }, a_stool: { w: .36, h: .72, d: .36, block: 1, low: .72, sit: [[0, .72, 0]], rest: .4 }, a_esc: { w: 1.30, h: 1.02, d: 2.2, esc: 1 },
   // Level 5
   h_door:   { w: 1.0, h: 2.4, d: .2, swing: 1, leaf: 'h_door', tall: 2.33 }, h_shut: { w: 1.0, h: 2.4, d: .1, fake: 1 }, h_call: { w: .1, h: .22, d: .03, call: 1 },
