@@ -1,35 +1,29 @@
-# PROTEX store listing (text to paste into the Meta Developer Dashboard)
+# Hollow Reality: text to paste into the Meta Developer Dashboard
 
-**Name:** PROTEX
-**Price:** Free. Optional Neurochip packs can be bought with real money when the server has its Stripe keys set (off otherwise). Declare in-app purchases in the dashboard if they are on, and check Meta's payment rules first: apps in the store may have to use Meta's own purchases.
-**Category / genre:** Games, Horror, Platformer, Multiplayer
-**Supported input:** Touch controllers.
-**Player mode:** Online multiplayer (small rooms), solo practice possible.
-**Comfort:** Arm-swing movement like Gorilla Tag (the world moves while you swing your arms), seated mode, no snap or smooth turning needed. Pick "Intense" or "Moderate" in the dashboard to be safe.
-**Age rating notes:** Fantasy horror and violence (punching, torn-off limbs, blood, death) shown on cartoon fox and cat characters; no real people; no nudity; no gambling. **Voice chat** with other players in the room (the player can say no to the microphone, or turn it off in the settings); no text chat. Players can report each other, and moderators can ban.
-**Privacy policy URL:** https://YOUR-GAME-HOST/privacy
+**Name:** Hollow Reality
 
-## Short description
-Swing your arms, climb, and survive an industrial horror facility. Foxes versus the monster, online.
+**Short description** (max 500)
 
-## Long description
-PROTEX is an arm-swing horror platformer. Push off walls, ceilings and the floor with your paws to run, jump and climb through a facility that does not want you to leave.
+You walked through the wrong wall. Now there are only yellow rooms, humming lamps and damp carpet, and they do not end. Search for food and water, build a place to sleep, find the way to other levels, alone or with friends. Free.
 
-- Gorilla-style arm-swing movement: swing, push, climb.
-- Online rooms: play with friends as foxes while one player turns into the monster.
-- Rounds: survive, fight back with punches, and watch out for the dark.
-- Choose your survivor: the fox, the cat with a medkit, or one of the others.
-- Mine ores in the mines and a separate ice cave, and spend what you earn in the shop.
-- Voice chat with your room.
-- A shop with cosmetics, including a candy cane to wear on your back.
-- Seated mode and arm length settings for comfort.
+**Long description** (max 1500)
 
-PROTEX contains horror themes, blood and violence.
+Hollow Reality is a survival game in endless liminal spaces. No arrows, no map, no mission. Just you, the hum, and whatever somebody left behind.
 
-## Notes for the reviewer
-PROTEX is a web app (PWA) packaged for Quest. It goes into VR by itself; if the headset does not allow that, press ENTER VR in the window. No login or account is needed. To test multiplayer, open the game on two devices, enter the same room, and wait in the lobby (voting hall). The game asks for the microphone (voice chat) and for storage (progress) before it starts; there is no text chat. The game server is a small always-on WebSocket server; if players cannot join, try again in a minute.
+SURVIVE. Hunger, thirst, sleep and your mind all matter. Twist the cap off a bottle and drink it, tear open a wrapper, bandage your own hands. Everything is done with your hands.
 
-## Assets still to make (the dashboard has a cropping tool)
-- App icon (the red gorilla logo works: icon-512.png in this repo)
-- Cover art, square and landscape versions (logo on red)
-- A few screenshots and, if you can, a short trailer: record in the headset
+EXPLORE. Every world is different and made as you walk. Level 0 goes on forever. Now and then a wall glitches, and behind it is something else: the warm, tiled halls of Level 37, or Level 5, a huge old hotel with eight floors, a working elevator, locked rooms and keys to find.
+
+BUILD. Break holes in the walls, take the boards and wires, and build furniture, lights, storage and tools. Make yourself a room worth coming back to.
+
+STAY OUT OF THE DARK. Some nights the hum stops.
+
+TOGETHER OR ALONE. Play solo, or open your world to friends. Voice chat works by distance.
+
+Walk with the stick, by teleport, or with your hands. Seated play, comfort settings and simple controls are included. Your world saves by itself.
+
+**Category:** Games. Genres: Survival, Horror, Exploration, Simulation
+**Player modes:** Single player, multiplayer (up to 8), co-op
+**Input:** Touch controllers. **Comfort:** Moderate
+**Age rating answers that matter:** mild horror, one creature that attacks at night (no gore), characters can drink champagne or beer (effects shown as a downside), players can talk to each other by voice, no gambling, no purchases.
+**Privacy policy:** https://YOUR-GAME-HOST/privacy

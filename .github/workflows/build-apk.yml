@@ -1,6 +1,6 @@
 name: Build Quest APK
 
-# Packages the hosted PROTEX web app as a signed Meta Quest APK (Bubblewrap), in the cloud, so no computer is needed.
+# Packages the hosted Hollow Reality web app as a signed Meta Quest APK (Bubblewrap), in the cloud, so no computer is needed.
 # Run it from the Actions tab: "Build Quest APK" -> "Run workflow". The APK is attached to the finished run.
 # Needs two repository secrets (Settings -> Secrets and variables -> Actions):
 #   KEYSTORE_B64       the signing keystore, base64 text
@@ -78,8 +78,8 @@ jobs:
           {
             "packageId": "com.doofersmerk.protex",
             "host": "$HOST",
-            "name": "PROTEX",
-            "launcherName": "PROTEX",
+            "name": "Hollow Reality",
+            "launcherName": "Hollow Reality",
             "display": "standalone",
             "orientation": "landscape",
             "themeColor": "#8a0101",
@@ -171,7 +171,7 @@ jobs:
           echo "It must match the value in assetlinks.json." >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
-          name: protex-quest-apk
+          name: hollow-reality-quest-apk
           path: twa/app-release-signed.apk
           if-no-files-found: error
 
@@ -182,7 +182,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: protex-quest-apk
+          name: hollow-reality-quest-apk
       - uses: buildalon/setup-ovr-platform-util@v1
         continue-on-error: true      # it installs the tool, then stumbles on reading the version number; the tool itself is fine
       - name: Upload to Meta
