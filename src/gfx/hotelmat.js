@@ -73,15 +73,16 @@ void main() {
   else if (k < 13.5) { col = texture2D(tC, u).rgb; gloss = 0.; }
   else if (k < 14.5) { vec2 g = u / .6; vec2 e = (.5 - abs(fract(g) - .5)) * .6; float h = mod(floor(g.x) + floor(g.y), 2.); col = mix(vec3(.60, .50, .34), texture2D(tA, u * .5).rgb * .8, h) * (.82 + .3 * m2.g); col *= 1. - .5 * smoothstep(.004, .001, min(e.x, e.y)); gloss = 1.1; rough = .10; }
   else if (k < 15.5) { vec3 q = texture2D(tF, vec2(u.x, u.y) / .5).rgb; col = mix(vec3(.24, .030, .022) * (.6 + .7 * q.r), vec3(.55, .40, .18), max(q.g * .8, q.b * .7)); float e = min(u.y, .5 - u.y); col = mix(col, vec3(.05, .055, .025), smoothstep(.035, .028, e)); }
-  else if (k < 16.5) { float d = texture2D(tN, u).r; col = mix(vec3(.48, .31, .11), vec3(.03, .02, .01), smoothstep(.35, .65, d)); metal = 1. - smoothstep(.35, .65, d); gloss = .8; rough = .3; }
+  else if (k < 16.5) { float d = texture2D(tN, vec2(u.x, .5 + u.y * .5)).r; col = mix(vec3(.48, .31, .11), vec3(.03, .02, .01), smoothstep(.35, .65, d)); metal = 1. - smoothstep(.35, .65, d); gloss = .8; rough = .3; }
   else if (k < 17.5) { vec3 dm = texture2D(tD, vP.xz / 2.4).rgb; col = vec3(.52, .30, .075) * (.75 + .5 * m.g) * (.85 + .3 * dm.b); col = mix(col, vec3(.30, .16, .05), dm.g * .35); }
   else if (k < 18.5) { float r = length(u); col = CREAM * (.88 + .16 * m.g); float ro = smoothstep(.42, .40, r) * (.5 + .5 * sin(atan(u.y, u.x) * 12.)); N = normalize(n + vec3(u.x, 0., u.y) * (sin(r * 60.) * .8 * smoothstep(.46, .40, r))); col = mix(col, col * vec3(.7, .56, .36), smoothstep(.6, .85, m.b) * .7); }
   else if (k < 19.5) { col = texture2D(tR, vec2(u.x / 4.8, 1. - (.4375 + u.y * .25))).rgb * .92; }
-  else if (k < 20.5) { float d = smoothstep(.35, .6, texture2D(tN, u).r); col = vec3(.10, .008, .006); glow = mix(vec3(.10, .002, .0), vec3(2.2, .14, .05), d) * gOut; }
+  else if (k < 20.5) { float d = smoothstep(.35, .6, texture2D(tN, vec2(u.x, .5 + u.y * .5)).r); col = vec3(.10, .008, .006); glow = mix(vec3(.10, .002, .0), vec3(2.2, .14, .05), d) * gOut; }
   else if (k < 21.5) { col = vec3(.030, .026, .022) * (.7 + .7 * m2.g); gloss = .5; rough = .4; }
   else if (k < 22.5) { col = vec3(.74, .66, .48); }
   else if (k < 23.5) { col = texture2D(tR, vec2(u.x / 1.2, 1. - (.25 + u.y * .125))).rgb; gloss = .25; }
   else if (k < 24.5) { col = texture2D(tR, vec2(u.x / .8, 1. - (.375 + u.y * .0625))).rgb; metal = .5; gloss = .5; }
+  else if (k > 25.5) { float d = smoothstep(.30, .62, texture2D(tN, vec2(u.x, u.y * .5)).r); col = vec3(.02, .018, .014); glow = mix(vec3(.012, .008, .002), vec3(1.9, 1.32, .52), d) * max(gOut, .30); gloss = .3; }
   else { col = vec3(.24, .018, .016) * (.6 + .6 * texture2D(tD, u / 1.15).b); gloss = .3; float w = sin(u.x * 42. + sin(u.y * 1.4) * .8); N = normalize(n + vec3(n.z, 0., -n.x) * w * .7); ao *= .55 + .45 * (w * .5 + .5); }  // velvet, hanging in folds
 ` + END, m: { side: T.DoubleSide } });
 }

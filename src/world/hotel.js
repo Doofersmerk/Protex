@@ -6,14 +6,20 @@ export const CORR = [[54, 67], [174, 187]];                                     
 export const ROWS = [{ z0: 1, z1: 53, door: 53, n: 0, c: 0 }, { z0: 68, z1: 120, door: 67, n: 2, c: 0 }, { z0: 121, z1: 173, door: 173, n: 0, c: 1 }, { z0: 188, z1: 240, door: 187, n: 2, c: 1 }]; // n: which way the door looks out of the room (0 +z, 2 -z)
 export const isHotel = bz => bz <= HOTB;
 const U = (s, ...a) => hash(s, ...a) / 4294967296, plans = new Map();
-export const conn = (seed, bx) => building(seed, Math.floor((bx + 4) / PITCH)).lx === bx ? 2 : 1 + hash(seed, bx, 5051) % 8;    // the bay of the cross corridor: the same for a whole column of blocks. Next to the lifts it is the third
+export const conn = (seed, bx) => [building(seed, Math.floor((bx + 4) / PITCH))].some(s => s.lx === bx || s.lx2 === bx) ? 2 : 1 + hash(seed, bx, 5051) % 8;    // the bay of the cross corridor: the same for a whole column of blocks. Next to the lifts it is the third
 // the buildings stand in a row, sixteen blocks apart; their eight floors lie behind each other, six blocks apart, and only the lifts go from one to the next
 export const PITCH = 16, SITES = 6, FLOORS = 8, FP = 6, FM = FP * BL * PX; const sites = new Map();
-export function building(seed, i) { const k = seed + ':' + i; let s = sites.get(k); if (!s) { const r = rand(seed, i, 5049); s = { i, x0: i * PITCH, w: r.int(4, 6), d: r.int(2, 4) }; s.lx = s.x0 + Math.floor(s.w / 2); s.lz = Math.floor(s.d / 2); s.dim = [0, 0, 0, 0, 0, 0, 0, 0].map((_, f) => f === 0 || f === 7 ? 0 : (r() < .22 ? 1 : 0)); s.gold = r.int(1, 5); sites.set(k, s); if (sites.size > 60) sites.delete(sites.keys().next().value); } return s; }
-export function site(seed, bx, bz) { const f = Math.floor((HOTB - 1 - bz) / FP); if (f < 0 || f >= FLOORS) return null; const s = building(seed, Math.floor((bx + 4) / PITCH)), z1 = HOTB - 1 - f * FP, z0 = z1 - s.d + 1; return bx >= s.x0 && bx < s.x0 + s.w && bz >= z0 && bz <= z1 ? { ...s, f, z0, z1, lift: bx === s.lx && bz === z0 + s.lz } : null; }
+export function building(seed, i) { const k = seed + ':' + i; let s = sites.get(k); if (!s) { const r = rand(seed, i, 5049); s = { i, x0: i * PITCH, w: r.int(4, 6), d: r.int(2, 4) }; s.lx = s.x0 + Math.floor(s.w / 2); s.lz = Math.floor(s.d / 2); s.lx2 = s.x0; s.lz2 = (s.lz + Math.floor(s.d / 2)) % s.d; s.dim = [0, 0, 0, 0, 0, 0, 0, 0].map((_, f) => f === 0 || f === 7 ? 0 : (r() < .22 ? 1 : 0)); s.gold = r.int(1, 5); sites.set(k, s); if (sites.size > 60) sites.delete(sites.keys().next().value); } return s; }
+export function site(seed, bx, bz) { const f = Math.floor((HOTB - 1 - bz) / FP); if (f < 0 || f >= FLOORS) return null; const s = building(seed, Math.floor((bx + 4) / PITCH)), z1 = HOTB - 1 - f * FP, z0 = z1 - s.d + 1; return bx >= s.x0 && bx < s.x0 + s.w && bz >= z0 && bz <= z1 ? { ...s, f, z0, z1, li: bx === s.lx2 && bz === z0 + s.lz2 ? 1 : 0, lift: bx === s.lx && bz === z0 + s.lz || bx === s.lx2 && bz === z0 + s.lz2 } : null; }
 export const HOTEL_ROW = s => HOTB - 1 - s.d + 1 + s.lz;                            // the row of blocks its lobby is in, on the first floor
-// the two cabins of a building, in metres: the middle of the floor of each, on floor f
-export const CAB = 1.6, cabin = (s, f, k) => ({ x: s.lx * BL * PX + 44 * PX, z: (HOTB - 1 - f * FP - s.d + 1 + s.lz) * BL * PX + (k ? 132 : 105) * PX });
+// the four cabins of a building, two in the middle (0, 1) and two at its west end (2, 3), in metres: the middle of the floor of each, on floor f
+export const CAB = 1.6, cabin = (s, f, k) => ({ x: (k > 1 ? s.lx2 : s.lx) * BL * PX + 44 * PX, z: (HOTB - 1 - f * FP - s.d + 1 + (k > 1 ? s.lz2 : s.lz)) * BL * PX + (k % 2 ? 132 : 105) * PX });
+// the way to the nearest lifts from a place in block (bx, bz), for somebody walking along (hx, hz): 0 ahead, 1 behind, 2 left, 3 right. x, z in pixels of the block
+export function wayToLift(S, bx, bz, c, x, z, hx, hz) {
+  let b = null, bd = 1e9; for (const [X, Z] of [[S.lx, S.z0 + S.lz], [S.lx2, S.z0 + S.lz2]]) { const d = Math.abs(X * BL + 60 - bx * BL - x) + Math.abs(Z * BL + 120 - bz * BL - z); if (d < bd) { bd = d; b = [X, Z]; } } const cx = c * BAY + 12, dx = b[0] - bx, dz = (b[1] - bz) * BL + 120 - z, side = (tx, tz) => { const k = tx * hx + tz * hz; return k > 0 ? 0 : (k < 0 ? 1 : (tx * hz - tz * hx > 0 ? 2 : 3)); };
+  if (hx) { if (dx) return side(Math.sign(dx), 0); const off = cx - x; return Math.abs(off) < 36 && off * hx > 0 ? side(0, Math.sign(dz)) : side(Math.sign(off), 0); } // along a corridor: to the column of the lifts, there a turn
+  if (!dx) return Math.abs(dz) < 30 ? side(-1, 0) : side(0, Math.sign(dz)); if (hz < 0 && z < 54 && bz === S.z0 || hz > 0 && z > 187 && bz === S.z1) return 1; return side(Math.sign(dx), 0);
+}
 export function kindOf(seed, bx, bz) { const q = U(seed, bx, bz, 5052), s = site(seed, bx, bz); if (!s) return 'none'; if (s.lift) return s.f === 0 ? 'lobby' : 'rooms'; return q < .22 ? 'ball' : (q < .46 ? 'lounge' : 'rooms'); }
 // what a room is like: the colours of its walls, carpet and cloth
 export function hotelPlan(seed, bx, bz) {

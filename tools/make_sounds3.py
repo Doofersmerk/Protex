@@ -43,3 +43,9 @@ for i,(b,c) in enumerate(ch):
 tune=[(16,3),(19,3),(21,2),(19,1),(17,3),(14,3),(17,2),(16,1),(16,3),(12,3),(17,3),(20,2),(17,1),(16,2),(14,1),(13,3),(14,3),(11,2),(14,1),(12,6)]; u=0
 for k,l in tune: put(x,string(c4*2**(k/12),l*B)*.42+string(c4*2**((k-12)/12),l*B)*.2,u*B); u+=l
 x=room(x,1.8,.7); n0=int(D*SR); y=x[:n0].copy(); y[:len(x)-n0]+=x[n0:n0+n0][:len(x)-n0]; y=bp(y,170,2300); wow=np.arange(n0)+SR*.0035*np.sin(2*np.pi*round(.55*D)/D*np.arange(n0)/SR); y=np.interp(wow%n0,np.arange(n0),y); y/=np.abs(y).max(); y=np.tanh(y*1.6)*.7; cr=np.zeros(n0); [put(cr,hp(N(.004),1500)*env(int(.004*SR),.0001,.0008)*g.random()**3,g.random()*(D-.1)) for _ in range(260)]; y+=lp(cr,6000)*.10+bp(N(D)[:n0],300,3000)*.010; save('waltz',y,.5,True)
+
+# the chain, and what it lets go: a clank, a rush down the pipe, a gurgle, then the cistern filling
+x=np.zeros(int(.55*SR)); [put(x,ring(2600+900*g.random(),.12,[(1,1,.018),(1.7,.6,.010)])*(.3+.5*g.random()),.01+i*.035+g.random()*.015) for i in range(8)]; put(x,modes(.2,[310,540,1200],[.04,.03,.01])*.9,.20); save('chain',x,.6)
+D=9.; T=t(D); q=N(D)[:len(T)]; e=np.minimum(1,np.maximum(0,T-.12)/.25)*np.exp(-np.maximum(0,T-1.5)/.85); x=bp(q,160,1500)*e*1.1+bp(q,1500,6500)*e*.35*(1+.4*np.sin(2*np.pi*11*T+3*np.sin(T*5)))+lp(q,170)*e*1.3; put(x,modes(.3,[130,240,420],[.08,.05,.03])*1.3,.05)
+for i in range(46): a=2.6+i*.052+g.random()*.05; f0=170+g.random()*330; L_=.05+g.random()*.09; u=t(L_); put(x,np.sin(2*np.pi*(f0*u+f0*2.2*u*u))*np.hanning(len(u))*.55*np.exp(-(a-2.6)/1.5),a)
+x+=bp(q,2600,7800)*.085*np.minimum(1,np.maximum(0,T-1.8)/1.2)*np.minimum(1,np.maximum(0,D-.25-T)/1.6)+bp(q,500,900)*.05*np.minimum(1,np.maximum(0,T-1.8)/1.2)*np.minimum(1,np.maximum(0,D-.25-T)/1.6); save('flush',room(x,.6,.22),.85)

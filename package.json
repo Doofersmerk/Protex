@@ -4,9 +4,19 @@
   "description": "Hollow Reality: a Backrooms survival game for Meta Quest, and its server (accounts, friends, worlds, voice links). The server has no dependencies.",
   "main": "server.js",
   "type": "commonjs",
-  "scripts": { "start": "node server.js", "build": "node tools/build.mjs", "test": "node tests/gen.test.mjs" },
-  "engines": { "node": ">=18" },
+  "scripts": {
+    "start": "node server.js",
+    "build": "node tools/build.mjs",
+    "test": "node tests/gen.test.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  },
   "license": "UNLICENSED",
   "private": true,
-  "devDependencies": { "esbuild": "^0.25.0", "three": "0.180.0" }
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "three": "0.180.0",
+    "three-mesh-bvh": "^0.9.9"
+  }
 }
