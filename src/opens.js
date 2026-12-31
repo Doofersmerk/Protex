@@ -12,9 +12,9 @@ export const isOpen = it => { const O = OPENS[it.k]; return !O || (O.how === 'tw
 
 // drawing: glass and liquid have their own passes; far away a bottle is the simple closed model
 export class ItemArt {
-  constructor(g) { this.b = g.batch; this.gl = g.glass; this.lq = g.liquid; }
+  constructor(g) { this.g = g; this.b = g.batch; this.gl = g.glass; this.lq = g.liquid; }
   draw(k, it, m, hot = 0, far = 16) {
-    const O = OPENS[k], B = this.b; if (!O) return B.add(k, m, hot, far); const e = m.elements, dx = e[12] - B.cx, dz = e[14] - B.cz, near = dx * dx + dz * dz < 42;
+    const O = OPENS[k], B = this.b; if (!O) { if (k === 'photo') { this.g.gadgets && this.g.gadgets.photo(it, m); } if (it && it.o && (k === 'torch' || k === 'glow')) { hot = 2 + hot; if (k === 'glow') k = 'glow_on'; } return B.add(k, m, hot, far); } const e = m.elements, dx = e[12] - B.cx, dz = e[14] - B.cz, near = dx * dx + dz * dz < 42;
     if (O.how === 'twist') { if (!near) return B.add(k, m, hot, far); this.gl.add(O.body, m, hot, far); if (!(it && it.nc)) { const r = it && it.r || 0; N.makeRotationY(r * O.turns * 6.2832).setPosition(O.at[0], O.at[1] + r * O.up, O.at[2]); B.add(O.cap, M.multiplyMatrices(m, N), hot, far); } const q = it && it.q != null ? it.q : 1; if (q > .004) this.lq.add(O.liq, m, this.level(O.liq, m, q), far); return; }
     if (it && it.o) { B.add(O.open2 && it.q != null && it.q < .5 ? O.open2 : O.open, m, hot, far); if (O.lid === 'aid_lid') { N.makeRotationX(-1.9).setPosition(0, .0175, -.0575); B.add('aid_lid', M.multiplyMatrices(m, N), 0, far); } return; }
     const p = it && it.p || 0; if (p > .02 && O.lid) { B.add(O.open, m, hot, far); if (O.lid === 'aid_lid') N.makeRotationX(-1.9 * p).setPosition(0, .0175, -.0575); else { const s = O.lidS || 1; N.makeTranslation(0, O.at[1] - .002, -.034 * s).multiply(M.makeRotationX(-1.7 * p)).multiply(M.makeTranslation(0, 0, .034 * s)).scale(a.set(s, 1, s)); } return B.add(O.lid, M.multiplyMatrices(m, N), hot, far); } B.add(k, m, hot, far);

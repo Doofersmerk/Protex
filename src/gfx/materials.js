@@ -5,11 +5,11 @@ export const RING = 7;                                                          
 export const U = {
   uLM: { value: null }, uSM: { value: null }, uTime: { value: 0 }, uFlick: { value: 1 }, uOut: { value: new T.Vector4(0, 0, 1, 1) }, uBase: { value: new T.Vector2() },
   uGrade: { value: new T.Vector4(1, 1, 1, 0) },          // brightness, contrast, colour, grain
-  uFog: { value: new T.Vector2(0.021, 1) }, uTorch: { value: new T.Vector4(0, 0, 0, 0) }, uTorchDir: { value: new T.Vector3(0, 0, -1) }, uMind: { value: 0 }, uHall: { value: [new T.Vector4(), new T.Vector4()] },
+  uFog: { value: new T.Vector2(0.021, 1) }, uLn: { value: 0 }, uLp: { value: [0, 1, 2, 3].map(() => new T.Vector4()) }, uLd: { value: [0, 1, 2, 3].map(() => new T.Vector4()) }, uLc: { value: [0, 1, 2, 3].map(() => new T.Vector4()) }, uLs: { value: null }, uMind: { value: 0 }, uHall: { value: [new T.Vector4(), new T.Vector4()] },
   uLamp: { value: new T.Vector3(1, .955, .74) }, uHaze: { value: new T.Vector3(.150, .132, .052) }, uEdge: { value: new T.Vector3(.075, .066, .026) }, uCast: { value: new T.Vector3(1.02, 1, .93) }, uCeil: { value: H }, uSoft: { value: 0 }          // colour of the light, the haze, what is at the end of sight, the film, and how high the ceiling is: another level sets others
 };
 export const COMMON = /* glsl */`
-uniform sampler2D uLM, uSM; uniform float uTime, uFlick, uMind; uniform vec4 uOut, uGrade; uniform vec2 uFog, uBase; uniform vec4 uTorch; uniform vec3 uTorchDir, uLamp, uHaze, uEdge, uCast; uniform float uCeil, uSoft;
+uniform sampler2D uLM, uSM; uniform float uTime, uFlick, uMind; uniform vec4 uOut, uGrade; uniform vec2 uFog, uBase; uniform int uLn; uniform vec4 uLp[4], uLd[4], uLc[4]; uniform sampler2D uLs; uniform vec3 uLamp, uHaze, uEdge, uCast; uniform float uCeil, uSoft;
 #define LAMP uLamp
 #define CEIL uCeil
 const float SPAN = ${(RING * CHM).toFixed(1)};
@@ -23,7 +23,15 @@ vec4 lightAt(vec2 p) { vec4 l = texture2D(uLM, (p + uBase) / SPAN); gOut = mix(u
 vec2 lampAt(vec2 p) { return texture2D(uSM, (p + uBase) / SPAN).rg; }
 float hash12(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 vec3 mirror(vec3 p, vec3 v, vec3 n, float rough) { vec3 r = reflect(v, n); if (r.y < .06) return vec3(0.); vec2 h = p.xz + r.xz * (CEIL - p.y) / r.y; vec2 s = lampAt(h); float k = rough < .5 ? mix(s.r, s.g, rough * 2.) : s.g; return LAMP * k * gOut * smoothstep(9., 2., distance(h, p.xz)); }
-vec3 torch(vec3 p, vec3 n) { if (uTorch.w <= 0.) return vec3(0.); vec3 d = uTorch.xyz - p; float l = length(d); d /= l; float c = dot(-d, uTorchDir), spot = smoothstep(.86, .985, c) * .8 + smoothstep(.6, .95, c) * .16; return vec3(1., .93, .78) * uTorch.w * spot * max(0., dot(n, d) * .85 + .15) * 14. / (1. + l * l * 1.1); }
+// torches and glow sticks: a round spot with a soft edge, or light to all sides; walls throw shadows
+vec3 torch(vec3 p, vec3 n) {
+  vec3 o = vec3(0.); if (uLn < 1) return o;
+  for (int i = 0; i < 4; i++) {
+    if (i >= uLn) break; vec3 d = uLp[i].xyz - p; float l = length(d); if (l > 16.) continue; d /= max(l, .001); float s = 1., k = uLd[i].w;
+    if (k > 1.5) s = smoothstep(.45, .85, dot(-d, uLd[i].xyz)); else if (k > .5) { float c = dot(-d, uLd[i].xyz); s = smoothstep(.885, .985, c) * .85 + smoothstep(.988, .998, c) * .35 + smoothstep(.55, .95, c) * .10; }
+    if (s <= .002) continue; float h = length(p.xz - uLp[i].xz), a = (atan(-d.z, -d.x) / 6.283185 + .5) * 128., f = fract(a), e = h - .07 - h * .02; float t0 = texture2D(uLs, vec2((floor(a) + .5) / 128., uLc[i].w)).r, t1 = texture2D(uLs, vec2((floor(a) + 1.5) / 128., uLc[i].w)).r; float sh = mix(smoothstep(-.10, .02, t0 - e), smoothstep(-.10, .02, t1 - e), f);
+    float w = max(0., dot(n, d)); o += uLc[i].rgb * (uLp[i].w * s * sh * (k > .5 ? (w * .9 + .10) * 15. / (1. + l * l * .95) : (w * .75 + .25) * 1.9 / (.16 + l * l * 1.15) * smoothstep(9., 4., l)));
+  } return o; }
 vec3 finish(vec3 c, float dist, vec3 p, float L) {
   #ifndef POOLS
   if (uSoft > .5 && p.y < -.13) { float dp = -.13 - p.y, way = cameraPosition.y < -.13 ? dp * .6 + dist * .7 : dp * (1. + 1. / max(.30, abs(normalize(p - cameraPosition).y))); c = mix(c * exp(-way * vec3(.80, .125, .20)), vec3(.012, .150, .128) * L, 1. - exp(-way * .25)); }          // what is under water

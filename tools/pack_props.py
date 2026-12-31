@@ -6,8 +6,15 @@ for more in ('/props2.blend','/props3.blend','/props4.blend','/props6.blend','/p
     if os.path.exists(W+more):
         with bpy.data.libraries.load(W+more) as (a,b): b.objects=[n for n in a.objects if n not in bpy.data.objects]
         for o in b.objects: bpy.context.scene.collection.objects.link(o)
-obs=[o for o in bpy.data.objects if o.type=='MESH' and os.path.exists(f'{W}/{o.name}.npz')]; D={o.name:np.load(f'{W}/{o.name}.npz') for o in obs}; size={n:d['c'].shape[0] for n,d in D.items()}; AW,AH=4096,4096
-SM={'couch':512,'desk':512,'cabinet':384,'locker':384,'shelf':384,'mattress':512,'box_open':384,'chair':384,'cooler':384,'fountain':384,'door':512,'radio':768}
+for more in ('/items_a.blend','/items_c.blend','/items_d.blend','/items_e.blend'):                                 # the better edition replaces what has the same name
+    if os.path.exists(W+more):
+        with bpy.data.libraries.load(W+more) as (a,b): names=list(a.objects)
+        for n in names:
+            if n in bpy.data.objects: bpy.data.objects.remove(bpy.data.objects[n])
+        with bpy.data.libraries.load(W+more) as (a,b): b.objects=names
+        for o in b.objects: bpy.context.scene.collection.objects.link(o)
+obs=[o for o in bpy.data.objects if o.type=='MESH' and os.path.exists(f'{W}/{o.name}.npz')]; D={o.name:np.load(f'{W}/{o.name}.npz') for o in obs}; size={n:d['c'].shape[0] for n,d in D.items()}; AW,AH=4096,5120
+SM={'couch':512,'desk':384,'cabinet':384,'locker':384,'shelf':384,'mattress':512,'box_open':384,'chair':384,'cooler':384,'fountain':384,'door':512,'radio':512,'vending':768,'pack':768,'satchel':512,'c_tub':512,'c_tbench':512,'c_couch':384,'c_bed':384,'c_bed2':384,'c_armchair':384,'c_workbench':384,'open_peaches':384,'open_soup':384,'open_beans':384,'open_ration':384,'bar_o1':384,'bar_o2':256,'open_fruit':384,'open_crisps':384,'open_crackers':384,'open_aid':384,'ration':384,'cookies':384,'bar':384,'fruit':384,'crisps':384,'crowbar':384,'scrap':384,'wire':384,'insul':384,'fabricr':384,'concrete':384,'watch':256,'camera':384,'c_tiles':384,'c_tilew':384,'c_tlight':384,'c_door':256,'c_window':256,'c_stairs':256,'map':384,'compass':384,'torch':384}
 for n in size: size[n]=min(size[n],SM.get(n,9999))
 pos={}; sky=np.zeros(AW//64,int)                                                    # lowest place first, in steps of 64
 for n in sorted(size,key=lambda n:-size[n]):
