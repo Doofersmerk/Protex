@@ -54,7 +54,7 @@ function sideJoins(seed, bx, bz, side) {                                       /
 
 const blocks = new Map();
 export function block(seed, bx, bz, opt) { const b = raw(seed, bx, bz, opt); return seed === MENU ? b : thin(stock(b), opt); }
-function raw(seed, bx, bz, opt) {
+export function raw(seed, bx, bz, opt) {
   const k = seed + ':' + bx + ':' + bz; let b = blocks.get(k); if (b) return b; b = isPool(bz) ? makePool(seed, bx, bz, LAMP) : isArcade(bz) ? makeArcade(seed, bx, bz, LAMP, stuffArcade) : isHotel(bz) ? makeHotel(seed, bx, bz, LAMP, stuffHotel) : make(seed, bx, bz, opt || {}); blocks.set(k, b); if (blocks.size > 40) blocks.delete(blocks.keys().next().value); return b;
 }
 export function forget() { blocks.clear(); parts.clear(); }

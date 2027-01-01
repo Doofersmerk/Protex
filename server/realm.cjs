@@ -451,24 +451,49 @@ function stock(b) {
   }
   return b;
 }
-var LEFT = { shelf: 0.26, box: 0.18, food: 0.24, snack: 0.35, drink: 0.55 };
+var LEFT = { shelf: 0.05, box: 0.18, food: 0.05, snack: 0.07, drink: 0.12, owedW: 0.28, owedF: 0.22, tap: 0.2 };
+var TAPS = /* @__PURE__ */ new Set(["cooler", "fountain", "h_sink"]);
+var home = (b, opt) => {
+  const n = Math.max(2, Math.round((DIFF[opt && opt.diff] || DIFF.standard).guard / 48));
+  return b.bx >= -1 && b.bz >= -1 && b.bx < n - 1 && b.bz < n - 1;
+};
 function thin(b, opt) {
   if (b.thin) return b;
   b.thin = 1;
-  const kind = { explorer: 1.7, hardcore: 0.8 }[opt && opt.diff] || 1, own = new Set(opt && opt.keep || []), u = (n, m) => hash(b.seed, b.bx * 6151 + n, b.bz, m) / 4294967296, dear = (l) => l.keep || ["fuse", "valve", "mkey", "gtoken", "hkey", "watch"].includes(l.k);
+  const kind = { explorer: 1.7, hardcore: 0.8 }[opt && opt.diff] || 1, own = new Set(opt && opt.keep || []), first = home(b, opt), u = (n, m) => hash(b.seed, b.bx * 6151 + n, b.bz, m) / 4294967296, food = (l) => {
+    const t = ITEMS[l.k];
+    return t && (t.eat || t.drink) ? t : null;
+  }, dear = (l) => l.keep && !food(l) || ["fuse", "valve", "mkey", "gtoken", "hkey", "watch"].includes(l.k);
+  let ate = 0, drank = 0;
   b.props = b.props.filter((p, i) => {
+    if (TAPS.has(p.k) && p.left && u(i, 7390) > LEFT.tap * kind) p.left = 0;
     if (p.stock) p.stock = p.stock.filter((_, j) => u(i, 7300 + j) < LEFT.snack * kind);
+    let owed = 0;
     if (p.loot) {
       const was = p.loot.length;
-      let ate = 0;
       p.loot = p.loot.filter((l, j) => {
-        const t = ITEMS[l.k];
-        if (l.keep && t && t.eat && ate++) return u(i, 7350 + j) < 0.25 * kind;
-        return p.keep || dear(l) || !(t && (t.eat || t.drink)) || u(i, 7320 + j) < (t.eat ? LEFT.food : LEFT.drink) * kind;
+        const t = food(l);
+        if (!t) return true;
+        if (l.keep || p.keep && p.k === "spot") {
+          const one = !(t.eat ? ate++ : drank++);
+          if (one && (first || u(i, 7350 + j) < (t.eat ? LEFT.owedF : LEFT.owedW) * kind)) {
+            owed = 1;
+            return true;
+          }
+          return false;
+        }
+        return u(i, 7320 + j) < (t.eat ? LEFT.food : LEFT.drink) * kind;
       });
       if (p.k === "spot" && was && !p.loot.length) return false;
     }
-    if ((p.k === "shelf" || p.k === "box") && !p.keep && !own.has(p.id) && !(p.loot || []).some(dear) && u(i, 7340) > LEFT[p.k] * kind) return false;
+    if (p.k === "shelf" && owed && !first && !own.has(p.id) && !p.loot.some(dear) && u(i, 7340) > LEFT.shelf * kind) {
+      const l = p.loot.find(food);
+      p.loot = [{ u: l.u, k: l.k, s: "f", a: u(i, 7341) * 6.28, ...l.q ? { q: l.q } : {} }];
+      p.k = "spot";
+      delete p.keep;
+      return true;
+    }
+    if ((p.k === "shelf" || p.k === "box") && !owed && !own.has(p.id) && !(p.loot || []).some(dear) && u(i, 7340) > LEFT[p.k] * kind) return false;
     return true;
   });
   return b;
@@ -3696,7 +3721,7 @@ var Authority = class {
       return +u.slice(i2 + 1) < n ? { u, k: "fabricr" } : null;
     }
     const i = u.lastIndexOf(":"), p = this.prop(u.slice(0, i));
-    return p && p.loot && p.loot[+u.slice(i + 1)] || null;
+    return p && p.loot && p.loot.find((l) => l.u === u) || null;
   }
   do(a, who = "me") {
     const w = this.w, no = (why) => ({ ok: false, why });
