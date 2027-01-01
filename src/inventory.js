@@ -10,7 +10,7 @@ export class Inventory {
   static kg(i) { if (!i) return 0; const t = ITEMS[i.k], q = i.q == null ? 1 : i.q; return t.kg * (i.c || 1) * (t.drink ? .06 + .94 * q : (t.eat ? .2 + .8 * q : 1)); }
   get kg() { let k = 0; for (const [, l] of this.lists()) for (const i of l) k += Inventory.kg(i); if (this.d.pack) k += ITEMS[this.d.pack.k].kg; for (const i of this.d.hands) k += Inventory.kg(i); return k; }
   all() { const o = []; for (const [n, l, m] of this.lists()) for (let i = 0; i < m; i++) if (l[i]) o.push([n, i, l[i]]); return o; }
-  same(a, b) { return a && b && a.k === b.k && !a.dt === !b.dt && a.q == null && b.q == null && !a.o && !b.o && a.n == null && b.n == null && a.f == null && b.f == null && !a.pg && !b.pg && ITEMS[a.k].stack > 1; }
+  same(a, b) { return a && b && a.k === b.k && (a.fv | 0) === (b.fv | 0) && !a.dt === !b.dt && a.q == null && b.q == null && !a.o && !b.o && a.n == null && b.n == null && a.f == null && b.f == null && !a.pg && !b.pg && ITEMS[a.k].stack > 1; }
   get(n, i) { return (n === 'belt' ? this.d.belt : (n === 'pock' ? this.d.pock : this.d.slots))[i] || null; }
   why(it) { return this.kg - (this.d.hands.includes(it) ? Inventory.kg(it) : 0) + Inventory.kg(it) > this.carry + 1e-6 ? 'heavy' : ''; }
   fits(it) { const t = ITEMS[it.k]; if (t.pack && it.k === 'pack') return false; return true; }

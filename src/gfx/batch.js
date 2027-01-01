@@ -2,7 +2,7 @@
 import * as T from 'three'; import { make } from './materials.js'; import { HEAD } from '../config.js'; import { WOODS, WBASE, kindOf, woodOf } from '../build/wood.js';
 // the eight woods: two colours and four strengths each, and one picture of grain for all. It comes with the wooden pieces (main.js); until then there is a grey point in its place
 const lin = v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4, grey = new T.DataTexture(new Uint8Array([120, 128, 128, 255]), 1, 1); grey.needsUpdate = true;
-export const WOODU = { tW: { value: grey }, uWA: { value: WOODS.map(w => new T.Vector3(...w.c[0].map(lin))) }, uWB: { value: WOODS.map(w => new T.Vector3(...w.c[1].map(lin))) }, uWK: { value: WOODS.map(w => new T.Vector4(...w.k)) } };
+export const WOODU = { tW: { value: grey }, tK: { value: grey }, uWA: { value: WOODS.map(w => new T.Vector3(...w.c[0].map(lin))) }, uWB: { value: WOODS.map(w => new T.Vector3(...w.c[1].map(lin))) }, uWK: { value: WOODS.map(w => new T.Vector4(...w.k)) } };
 const PV = /* glsl */`
 #include <common>
 #include <skinning_pars_vertex>
@@ -38,7 +38,7 @@ void main() {
 }`;
 const PF = /* glsl */`uniform sampler2D tC, tN; uniform vec4 uTint; uniform float uHeat, uLine; varying float vMetal, vHot, vGl, vGw; varying vec2 vUv;
 #ifndef PLAIN
-varying vec4 vWd; uniform sampler2D tW; uniform vec3 uWA[8], uWB[8]; uniform vec4 uWK[8];
+varying vec4 vWd; uniform sampler2D tW, tK; uniform vec3 uWA[8], uWB[8]; uniform vec4 uWK[8];
 // wood: what is baked says how dark and how worn a place is, the kind says the rest
 vec3 timber(vec3 old, vec3 g) { int i = int(vWd.z + .5); vec4 k = uWK[i]; vec3 c = mix(uWA[i], uWB[i], g.r * k.x); c *= 1. + (g.g - .5) * 1.1 * k.y; c *= 1. - .72 * k.z * max(0., g.b * 2. - 1.); c *= 1. - .78 * k.w * max(0., 1. - g.b * 2.); return c * clamp(dot(old, vec3(.3333)) / (vWd.w > .75 ? .47 : .25), .22, 1.3); }
 #endif
@@ -66,7 +66,8 @@ void main() {
   vec3 col = SURFACE; float rough = .62; vec3 N = n;
   #else
   vec4 tx = texture2D(tC, vUv); vec3 col = tx.rgb; vec3 nr = texture2D(tN, vUv).rgb; float rough = nr.b; vec3 N = n; vec2 wx = dFdx(vWd.xy), wy = dFdy(vWd.xy); if (vWd.w > .25 && (vWd.w > .75 || vWd.z > .5)) { col = timber(col, textureGrad(tW, vWd.xy, wx, wy).rgb); rough = mix(rough, .55, .6); }
-  if (vWd.z > 8.5) col *= GREEN;                                                // water that has not been purified
+  if (vWd.z > 9.5) { /* cloth: six squares of what it can have been, laid on from above; what is baked says how dark the folds are */ float q = floor(vWd.z - 10.5); vec2 w = clamp((abs(n.y) > .3 ? vL.xz : vec2(vL.x, vL.y * 2.)) / .24 + .5, .01, .99), g = (vec2(mod(q, 3.), floor(q / 3.)) + w) / vec2(3., 2.); g.y = 1. - g.y; float fo = dot(tx.rgb, vec3(.3333)) / .3185; fo = fo < .7 ? fo * 1.34 : .938 + (fo - .7) * .2; col = textureGrad(tK, g, dFdx(w) / 3., dFdy(w) / 2.).rgb * max(fo, .2); }
+  if (vWd.z > 8.5 && vWd.z < 9.5) col *= GREEN;                                                // water that has not been purified
   #if NORMALS == 1
   N = bent(n, vP, vUv, (nr.rg - .5) * 2.);
   #endif

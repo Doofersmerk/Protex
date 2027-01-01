@@ -1,81 +1,89 @@
-// What one sees before a new world: ten to fifteen seconds of somebody else. One stands still and only watches, so nobody gets sick from it. Three of them, taken in turn.
-import * as T from 'three'; import { U } from './gfx/materials.js'; import { A } from './audio.js'; import { S } from './settings.js'; import { ITEMS } from './items.js';
-import { Body, loadBody } from './net/people.js'; import { gripMatrix } from './pose.js'; import { pack } from './net/look.js'; import { WATER } from './world/pool.js';
-const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), ONE = V(1, 1, 1), UP = V(0, 1, 0), FIST = [.9, 1.15, 1.2, 1.2, 1.2], OPEN = [.1, .08, .06, .08, .12], SOFT = [.2, .28, .32, .36, .4];
-const soft = k => k * k * (3 - 2 * k);
-// a value over time: [[second, value], …], soft from one to the next ('l' as the third: straight)
-const run = (L, t) => { if (t <= L[0][0]) return L[0][1]; for (let i = 1; i < L.length; i++) if (t < L[i][0]) { const a = L[i - 1], b = L[i], k = (t - a[0]) / (b[0] - a[0]); return a[1] + (b[1] - a[1]) * (b[2] ? k : soft(k)); } return L[L.length - 1][1]; };
+// What happens before a new world begins: ten to fifteen seconds, seen with the eyes of the one it happens to. Three of them, taken in turn. The head stays free, and nobody is ever turned round by force: where one has to look the other way it is dark for a moment.
+import * as T from 'three'; import { U } from './gfx/materials.js'; import { A } from './audio.js'; import { S } from './settings.js'; import { CURL } from './hands.js'; import { gripMatrix } from './pose.js'; import { WATER } from './world/pool.js';
+const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), ONE = V(1, 1, 1), UP = V(0, 1, 0), FIST = [.55, .85, .9, .9, .9], FLAT = [.10, .06, .05, .07, .10], LOOSE = [.25, .30, .34, .38, .42], SPREAD = [.02, .02, .0, .02, .03];
+// the flashlight lies a little slanted in the fist, so that it shines ahead and the elbow may hang
+const TILT = new T.Matrix4().makeRotationX(-.56); { const c = V(0, -.055, -.02); TILT.setPosition(c.clone().sub(c.clone().applyMatrix4(TILT))); }
+const soft = k => k * k * (3 - 2 * k), cl = (v, a, b) => Math.max(a, Math.min(b, v));
+// a value over time: [[second, value], …], soft from one to the next ('l' as the third: straight, 'g': falling)
+const run = (L, t) => { if (t <= L[0][0]) return L[0][1]; for (let i = 1; i < L.length; i++) if (t < L[i][0]) { const a = L[i - 1], b = L[i], k = (t - a[0]) / (b[0] - a[0]); return a[1] + (b[1] - a[1]) * (b[2] === 'l' ? k : b[2] === 'g' ? k * k : soft(k)); } return L[L.length - 1][1]; };
 const last = (L, t) => { let v = L[0][1]; for (const q of L) if (t >= q[0]) v = q[1]; return v; };
-// what two hands do, seen from the one who has them: right, up (from the eyes), ahead; where the fingers and the palm point
-const POSE = {
-  down: (o, s) => ({ p: [.25 * s, -.80, .05 - o.sw * .13 * s], f: [0, -1, .12], n: [-s, 0, 0], c: SOFT }),
-  run: (o, s) => ({ p: [.21 * s, -.40 - o.sw * .10 * s, .14 - o.sw * .23 * s], f: [-.15 * s, .30 - o.sw * .45 * s, 1], n: [-s, 0, 0], c: FIST }),
-  torch: (o, s) => ({ p: [.24, -.44 - o.sw * .05, .26 - o.sw * .12], f: [0, -1, .30], n: [-1, 0, 0], c: FIST }),
-  out: (o, s) => ({ p: [.20 * s, -.20, .46], f: [0, .8, .6], n: [0, -.5, 1], c: OPEN }),
-  floor: (o, s) => ({ p: [.21 * s, .05 - o.h, .26], f: [.1 * s, 0, 1], n: [0, -1, 0], c: OPEN }),
-  rise: (o, s) => s > 0 ? { p: [.20, -.52, .34], f: [0, -.7, .7], n: [-.4, -1, 0], c: SOFT } : { p: [-.24, -.66, .22], f: [0, -1, .3], n: [1, 0, 0], c: SOFT },
-  wall: (o, s) => s > 0 ? { p: [.10, -.16, o.reach], f: [0, 1, 0], n: [0, 0, 1], c: OPEN } : { p: [-.20, -.62, .20], f: [0, -1, .3], n: [1, 0, 0], c: SOFT },
-  knock: (o, s) => s > 0 ? { p: [.10, -.10, o.reach - .045 - .09 * o.kn], f: [0, .05, 1], n: [-.25, -1, 0], c: FIST } : { p: [-.22, -.20, o.reach], f: [0, 1, 0], n: [0, 0, 1], c: OPEN },
-  wade: (o, s) => ({ p: [.34 * s, -.50 + o.sw * .03 * s, .16 - o.sw * .06 * s], f: [.5 * s, -.1, 1], n: [0, -1, 0], c: OPEN }),
-  up: (o, s) => ({ p: [.26 * s, .30, .10], f: [.15 * s, 1, 0], n: [0, 0, 1], c: OPEN })
+// what the two hands do. p: right, up, ahead of the eyes; f: where the fingers point, n: where the palm looks; c: how far the fingers are closed; w: p[1] is a height in the room
+const HANDS = {
+  away: (o, s) => ({ p: [.34 * s, -.95, .02], f: [0, -1, .1], n: [-s, 0, 0], c: LOOSE }),
+  fall: (o, s) => ({ p: [(.30 + .05 * Math.sin(o.t * 9 + s)) * s, -.13 + .08 * Math.sin(o.t * 11 + 2 * s), .40 + .05 * Math.sin(o.t * 8 - s)], f: [.35 * s, 1, .25], n: [-.15 * s, -.2, 1], c: SPREAD }),
+  lie: (o, s) => s > 0 ? { p: [.13, .052, .47], w: 1, f: [-.55, 0, 1], n: [0, -1, 0], c: LOOSE.map((c, i) => c + (i ? .22 * o.tw : .1 * o.tw)) } : { p: [-.36, .052, .40], w: 1, f: [.75, 0, .6], n: [0, -1, 0], c: LOOSE },
+  push: (o, s) => ({ p: [.24 * s, .050, .34], w: 1, f: [.12 * s, 0, 1], n: [0, -1, 0], c: FLAT }),
+  rise: (o, s) => ({ p: [.27 * s, -.52, .30], f: [0, -.75, .6], n: [-.5 * s, -.6, 0], c: LOOSE }),
+  look: (o, s) => { const k = o.turn; return { p: [.13 * s, -.24, .40], f: [-.30 * s, .55, .75], n: [(.2 - .2 * k) * s, .55 * (1 - 2 * k), -.8 * (1 - 2 * k)], c: [.12, .10 + .05 * o.tw, .12, .16 + .08 * o.tw, .2] }; },
+  run: (o, s) => ({ p: [(.21 - .05 * o.sw * s) * s, -.33 + .09 * o.sw * s, .33 + .13 * o.sw * s], f: [-.28 * s, .42, 1], n: [-s, 0, 0], c: FIST }),
+  torch: (o, s) => s > 0 ? { p: [.20, -.355 + .018 * o.sw, .36 + .03 * o.sw], f: [-.06, -.87, .5 + .05 * Math.sin(o.t * 2.1)], n: [-1, .0, .05 + .07 * Math.sin(o.t * 1.3)], c: 'torch' } : HANDS.run(o, s),
+  ward: (o, s) => s > 0 ? HANDS.torch(o, s) : { p: [-.20, -.12, .42], f: [.15, 1, .25], n: [0, -.1, 1], c: SPREAD },
+  walk: (o, s) => ({ p: [.27 * s, -.62 + .02 * o.sw * s, .24 + .10 * o.sw * s], f: [0, -.8, .6], n: [-s, 0, 0], c: LOOSE }),
+  wade: (o, s) => { const k = .5 + .5 * Math.sin(o.t * 1.9); return { p: [(.13 + .25 * k) * s, WATER + .012, .47 - .12 * k], w: 1, f: [(-.2 + .7 * k) * s, .03, 1], n: [-.25 * s * (1 - k), -1, 0], c: FLAT }; },
+  drip: (o, s) => s > 0 ? { p: [.11, -.20, .38], f: [-.25, .75, .5], n: [-.1, .5, -.8], c: [.15, .16, .2, .24, .3] } : { p: [-.30, WATER + .012, .36], w: 1, f: [-.1, 0, 1], n: [0, -1, 0], c: FLAT },
+  sink: (o, s) => ({ p: [(.24 + .04 * Math.sin(o.t * 1.7 + s)) * s, -.03 + .03 * Math.sin(o.t * 1.3), .42], f: [.22 * s, 1, .35], n: [-.2 * s, 0, 1], c: SPREAD })
 };
-// every scene plays in the halls of the menu, which are the same for everybody: see = where one stands and looks
+// every scene plays in the halls of the menu, which are the same for everybody. see: [x, z, where one looks]
 const SCENES = [
-  { // somebody comes out of a wall that is not open, and it does not let them back
-    name: 'wall', who: { h: 2, hc: 1, sk: 1, b: 1, ha: 0, hac: 0, s: 0, sc: 2, s2: 0, p: 0, pc: 1, f: 1, fc: 13, fa: 10 }, see: [13.25, 7.0, -.20], dur: 13.4, x: [[2.35, 14.0], [6.4, 14.0], [9.3, 13.98], [10.5, 12.95], [13.6, 12.8]], z: [[2.35, 2.9], [2.95, 4.05], [3.3, 4.45], [5.0, 4.5], [6.4, 4.06], [9.3, 4.06], [10.5, 3.9], [13.6, .6, 1]],
-    yaw: [[4.9, Math.PI], [6.0, Math.PI * 2], [9.2, Math.PI * 2], [9.9, Math.PI * 2 + 1.1], [10.9, Math.PI * 2 + .05]], h: [[2.6, 1.50], [3.25, .72], [4.1, .70], [5.2, 1.60]], head: [[8.55, 0], [8.9, .9], [9.3, .9], [9.7, -.6], [10.2, 0]], tip: [[2.6, -.1], [3.2, -.55], [4.0, -.35], [4.7, .15], [5.3, -.05], [6.2, 0]],
-    hands: [[0, 'out'], [3.0, 'floor'], [4.15, 'rise'], [5.3, 'down'], [6.2, 'wall'], [7.3, 'knock'], [8.55, 'down']], knocks: [7.62, 7.92, 8.20], from: 2.3, rough: 1,
-    at: [[.2, o => { o.far('far_thud', .5); }], [2.0, o => { o.blink(14, 4, 7); }], [2.25, o => { o.snd('warp', 14, 1.4, 3.4, .8); o.snd('glitch', 14, 1.4, 3.4, .55); }], [3.12, o => { o.snd('thud', 14, .1, 4.9, 1); o.snd('breath', 14, .6, 4.9, .7); }], [4.4, o => o.snd('breath', 14, 1.1, 4.7, .55)], [6.35, o => o.snd('put', 14, 1.4, 3.6, .5)], [7.62, o => o.snd('knock', 14, 1.5, 3.6, .8)], [9.0, o => o.far('far_steps', .5)]]
+  { // through the floor, and through the floor again, and then there is one that holds
+    name: 'fall', see: [13.3, 6.6, -.10], dur: 14.0, x: [[0, 13.3]], z: [[0, 6.6], [8.6, 6.6], [10.2, 6.25]], drop: [.35, 2.95], y: [[4.2, .165], [7.0, .165], [7.9, .62], [8.5, .66], [9.9, 1.60]],
+    lid: [[0, 1], [.5, 0], [2.93, 0], [2.95, 1, 'l'], [4.35, 1], [4.75, .25], [4.95, 1], [5.6, .9], [6.0, .0], [6.35, .0], [6.45, 1], [6.6, 0], [13.0, 0], [14.0, 1]], hands: [[0, 'fall'], [3.0, 'lie'], [6.9, 'push'], [8.5, 'rise'], [10.1, 'look'], [12.6, 'rise']], turn: [[11.0, 0], [11.7, 1]],
+    at: [[.3, o => A.play('warp', { gain: .7 })], [2.95, o => { A.play('way_slam', { gain: .8 }); o.buzz(1, 500); }], [3.25, o => A.play('way_ring', { gain: .45 })], [4.3, o => A.play('breath', { gain: .5 })], [6.9, o => A.play('breath', { gain: .6 })], [7.05, o => A.play('put', { gain: .35 })], [8.3, o => A.play('step3', { gain: .5 })], [9.3, o => A.play('step6', { gain: .6 })], [10.6, o => o.far('far_steps', .5)], [12.3, o => { o.blink(13.3, 4, 8); }]]
   },
-  { // somebody runs, and the lamps go out after them
-    name: 'lamps', who: { h: 3, hc: 0, sk: 3, b: 2, ha: 0, hac: 0, s: 1, sc: 3, s2: 0, p: 1, pc: 10, f: 0, fc: 2, fa: 15 }, see: [47.3, 18.15, 1.72], dur: 13.2, x: [[.5, 20], [6.8, 46.5, 1], [9.3, 57, 1]], z: [[4.9, 18.95], [6.4, 18.97], [7.2, 18.75]], yaw: [[0, -Math.PI / 2]], h: [[0, 1.50]], head: [[1.6, 0], [1.9, 1.3], [2.3, 1.3], [2.6, 0], [4.6, 0], [4.9, -1.2], [5.3, -1.2], [5.6, 0]], tip: [[0, -.08]], hands: [[0, 'run']], torch: 1, from: .4, rough: 1,
-    dim: { x: [[.4, 5], [10.6, 43.2, 1], [11.3, 44.3], [12.5, 45.0]], z: [[8.0, 18.9], [12.3, 18.5]] },
-    at: [[.3, o => o.far('far_metal', .6)], [1.2, o => o.snd('breath', 20, 1.5, 19, .6)], [3.4, o => o.snd('breath', 30, 1.5, 19, .7)], [6.0, o => o.snd('breath', 44, 1.5, 19, .9)], [8.7, o => { o.snd('clunk', 58, .2, 19, .9); o.lost = 1; }], [11.9, o => { o.d.rear = 1; o.snd('dim_call', 45, 1, 18.5, 1); }]]
+  { // one runs, and the lamps go out from behind
+    name: 'run', see: [13.5, 18.95, -Math.PI / 2], dur: 12.9, x: [[0, 13.5], [1.2, 16.6, 'g'], [6.5, 36.4, 'l'], [7.3, 38.0]], z: [[0, 18.95]], y: [[0, 1.58]], runs: [0, 7.1], flip: 8.15, lid: [[0, 1], [.5, 0], [7.95, 0], [8.1, 1], [8.3, 1], [8.45, 0], [12.2, 0], [12.27, 1, 'l']], hands: [[0, 'torch'], [8.15, 'ward']], torch: 1,
+    dark: [[0, -14], [1.5, -4], [4.5, 16, 'l'], [6.3, 38, 'l'], [7.2, 41]], off: [[9.55, 9.95], [10.75, 11.05], [11.65, 11.85]], beast: [[9.7, 32.4], [10.9, 34.9], [11.75, 36.15], [12.0, 36.15], [12.35, 36.6, 'g']],
+    at: [[.2, o => o.far('far_metal', .5)], [.9, o => A.play('breath', { gain: .5 })], [2.6, o => A.play('breath', { gain: .6 })], [4.2, o => A.play('breath', { gain: .7 })], [5.0, o => o.behind('dim_call', .8, 13)], [5.9, o => A.play('breath', { gain: .8 })], [7.5, o => A.play('breath', { gain: .9 })], [8.9, o => A.play('breath', { gain: .6 })], [9.5, o => A.play('tick1', { gain: .6 })], [10.72, o => A.play('tick0', { gain: .6 })], [11.1, o => A.play('heart', { gain: .8 })], [11.62, o => A.play('tick2', { gain: .7 })], [11.85, o => { o.d.rear = 1; A.play('dim_call', { gain: 1, at: { x: 36.5, y: 1, z: 18.95 }, ref: 3 }); o.buzz(1, 500); }], [12.24, o => { A.play('dim_hit', { gain: 1 }); o.buzz(1, 300); }]]
   },
-  { // somebody walks into a pool that has a floor, until it has none
-    name: 'pool', who: { h: 6, hc: 2, sk: 1, b: 0, ha: 0, hac: 0, s: 0, sc: 3, s2: 0, p: 1, pc: 10, f: 0, fc: 2, fa: 4 }, see: [35.9, 5780.0, -2.34], dur: 14.2, x: [[.2, 45.4], [6.9, 40.3]], z: [[.2, 5790.4], [6.9, 5782.1]], yaw: [[6.4, .65], [8.4, 1.12]], head: [[2.2, 0], [3.0, .5], [3.9, -.3], [4.6, 0], [6.9, 0], [7.4, -.9], [7.9, -.9], [8.5, .05]], h: [[0, 1.60]], tip: [[1, -.12], [4, -.3], [6.9, -.45], [7.3, -.1], [8.5, .05]], hands: [[0, 'down'], [4.2, 'wade'], [7.2, 'down'], [9.28, 'up']], sink: [[9.25, 0], [9.95, -2.6, 1]], from: 0,
-    at: [[9.25, o => { o.splash(40.3, 5782.1, 3); A.play('gulp1', { gain: .6, rate: .7 }); }], [9.5, o => o.ring(40.3, 5782.1, 1.5)], [9.9, o => o.ring(40.3, 5782.1, 1.9)], [10.5, o => o.ring(40.3, 5782.1, 1.5)], [12.3, o => { o.dark = 1; A.play('powerdown', { gain: .9, bus: 'env' }); }]]
+  { // into a pool that has a floor, until it has none
+    name: 'pool', see: [45.2, 5790.2, .735], dur: 14.2, x: [[.3, 45.2], [6.6, 40.9]], z: [[.3, 5790.2], [6.6, 5785.4]], deep: 1.58, sink: [[9.3, 0], [10.0, -.55, 'g'], [13.9, -1.04]], walks: [.5, 6.6], lid: [[0, 1], [.9, 0], [11.2, 0], [13.6, 1]], hands: [[0, 'walk'], [3.3, 'wade'], [7.0, 'drip'], [8.9, 'wade'], [9.35, 'sink']],
+    at: [[7.15, o => A.any('drip', 4, { gain: .6 })], [7.9, o => A.any('drip', 4, { gain: .5 })], [8.5, o => A.any('drip', 4, { gain: .5 })], [9.3, o => { const e = o.eye; o.g.l37.splash(e.x, e.z, 3); o.buzz(.9, 400); }], [9.6, o => A.play('gulp1', { gain: .5, rate: .6 })], [10.6, o => A.play('heart', { gain: .5 })], [11.7, o => { A.play('heart', { gain: .5 }); o.pow = 1; }], [12.8, o => A.play('heart', { gain: .4 })]]
   }
 ];
 export class Opening {
-  constructor(g) { this.g = g; this.on = false; this.H = [0, 1].map(() => ({ on: true, p: V(), q: new T.Quaternion(), c: SOFT.slice(), new: 1 })); this.M = [new T.Matrix4(), new T.Matrix4()]; this.it = { k: 'torch', o: 1, q: 1 }; }
+  constructor(g) { this.g = g; this.on = false; this.H = [0, 1].map(() => ({ p: V(), q: new T.Quaternion(), c: LOOSE.slice(), w: V(), wq: new T.Quaternion(), new: 1 })); this.M = new T.Matrix4(); this.it = { k: 'torch', o: 1, q: 1 }; this.eye = V(); this.ref = V(); }
   // the next one: everybody sees all three before one comes again
   next() { let n = 0; try { n = (Number(localStorage.getItem('hr.open')) || 0) % SCENES.length; localStorage.setItem('hr.open', (n + 1) % SCENES.length); } catch (e) { n = Math.floor(Math.random() * SCENES.length); } return n; }
-  snd(n, x, y, z, gain = 1) { A.play(n, { at: { x, y, z }, gain, ref: 1.8, bus: 'env' }); }
   far(n, gain) { this.g.events.far(n, gain); }
+  behind(n, gain, d) { const e = this.eye, y = this.yaw; A.play(n, { at: { x: e.x + Math.sin(y) * d, y: 1, z: e.z + Math.cos(y) * d }, gain, ref: 3, bus: 'env' }); }
   blink(x, z, r) { this.g.events.on({ k: 'blink', x, z, v: r }); }
-  ring(x, z, s) { this.g.l37.ring(x, z, s); }
-  splash(x, z, v) { this.g.l37.splash(x, z, v); }
+  buzz(a, ms) { this.g.input.hands.forEach(h => h.buzz(a * .9, ms)); }
   // it is black before and after; the one who calls puts the world back
   async play(n = this.next()) {
-    const g = this.g, P = g.player, C = this.C = SCENES[n]; try { await loadBody(g.base || ''); if (C.dim) { await g.dimmer.load(); if (!g.dimmer.ok) return false; } } catch (e) { return false; }
+    const g = this.g, P = g.player, C = this.C = SCENES[n]; if (C.beast) { try { await g.dimmer.load(); } catch (e) { return false; } if (!g.dimmer.ok) return false; }
     try {
-      await g.settle(...C.see); P.frozen = true; this.was = g.hands.map(h => h.root.visible); this.t = 0; this.i = 0; this.skip = false; this.lost = this.dark = 0; this.sw = 0; this.ga = 0; this.v = null; this.H.forEach(h => { h.new = 1; }); this.it.n = g.sess.w.t; this.it.q = 1;
-      const b = this.b = new Body('open', pack(C.who)); b.mesh.visible = false; b.step = (p, v) => this.step(p, v); g.scene.add(b.mesh); if (C.dim) { const d = this.d = g.dimmer, p = this.beast(0); d.whole(); d.film = true; d.on = true; d.net = null; d.st = 'hunt'; d.p.set(p.x, 0, p.z); d.yaw = Math.PI / 2; d.fade = 1; d.feet.forEach((f, i) => { d.foot(i, f.p); f.a.copy(f.p); f.b.copy(f.p); f.t = 1; }); }
-      await new Promise(r => setTimeout(r, 250)); this.on = true; P.black(0, .9); await new Promise(r => { this.end = r; });
-      await P.black(1, this.skip ? 3 : 1.3);
+      await g.settle(...C.see); P.frozen = true; this.t = 0; this.i = 0; this.skip = false; this.sw = 0; this.ga = 0; this.pow = 0; this.step0 = 0; this.H.forEach(h => { h.new = 1; }); this.it.n = g.sess.w.t; this.it.q = 1; this.d = null; if (C.beast) { const d = this.d = g.dimmer; d.whole(); d.film = true; d.on = false; d.net = null; d.st = 'hunt'; }
+      this.face(C.see[2]); this.ry = P.rig.position.y; this.at9(0); await new Promise(r => setTimeout(r, 250)); P.lid = 1; this.on = true; P.film = () => this.move(); this.band = g.band.visible;  P.fade = P.fadeTo = 0; await new Promise(r => { this.end = r; }); P.fade = P.fadeTo = 1;
     } catch (e) { console.warn('opening', e); P.fade = P.fadeTo = 1; } finally { this.stop(); } return true;
   }
-  stop() {
-    const g = this.g; this.on = false; this.end = null; if (this.b) { this.b.dispose(); this.b = null; } if (this.d) { this.d.film = false; this.d.gone(); this.d = null; } g.events.out = null; U.uOut.value.set(0, 0, 1, 1); U.uPow.value = 1; g.l37.calm(); A.quiet(); if (this.was) this.was.forEach((v, i) => { g.hands[i].root.visible = v; }); this.was = null; g.slips.q.length = 0; g.slips.t = 0;
+  stop() { const g = this.g, P = g.player; this.on = false; this.end = null; P.film = null; g.band.visible = this.band !== false; P.lid = 0; P.blur = 0; if (this.ry != null) P.rig.position.y = this.ry; if (this.d) { this.d.film = false; this.d.gone(); this.d = null; } g.events.out = null; U.uOut.value.set(0, 0, 1, 1); U.uPow.value = 1; g.l37.under = 0; g.l37.calm(); A.quiet(); }
+  // where one looks at the start of a shot; the head itself stays as free as ever
+  face(yaw) { const P = this.g.player; this.yaw = yaw; P.rig.updateMatrixWorld(true); P.rig.rotation.y += yaw - P.yaw; P.rig.updateMatrixWorld(true); this.ref.copy(this.g.camera.position); }
+  at9(t) {
+    const C = this.C, g = this.g, x = run(C.x, t), z = run(C.z, t); let y; if (C.deep) { const lo = g.world.low(x, z); this.lo = this.lo == null || !t ? lo : this.lo + (lo - this.lo) * Math.min(1, (this.dt || .014) * 5); y = this.lo + C.deep + run(C.sink, t); } else if (C.drop && t < C.drop[1]) { const a = Math.max(0, t - C.drop[0]), d = .9 * a + 2.1 * a * a; y = 2.45 - d % 2.33; } else y = run(C.y, t);
+    const r = C.runs && t > C.runs[0] && t < C.runs[1] ? 1 : 0, w = C.walks && t > C.walks[0] && t < C.walks[1] ? 1 : 0; y += (r ? .022 * Math.abs(Math.sin(this.ga)) : w ? .008 * Math.abs(Math.sin(this.ga)) : .003 * Math.sin(t * 1.6)); this.eye.set(x, y, z); return this.eye;
   }
-  step(p, v) { const g = this.g, at = { x: p.x, y: .1, z: p.z }; if (g.world.pool) { const low = g.world.low(p.x, p.z) < WATER; A.any(low ? 'wade' : 'tile', low ? 4 : 3, { at, gain: low ? .55 : .5, ref: 1.6 }); if (low) this.ring(p.x, p.z, .8); return; } A.play('step' + Math.floor(Math.random() * 8), { at, gain: Math.min(1.1, .45 + v * .14), rate: .92 + Math.random() * .16, ref: 1.6 }); }
-  beast(t) { const D = this.C.dim; return { x: run(D.x, t), z: run(D.z, t) }; }
+  // in place of walking: the room is moved so that the eyes are where they belong, and a real step or a bow still counts
+  move() { const P = this.g.player, e = this.eye, c = this.g.camera.position, a = P.rig.rotation.y, k = Math.cos(a), s = Math.sin(a), R = this.ref; P.rig.position.set(e.x - (R.x * k + R.z * s), e.y - R.y, e.z - (-R.x * s + R.z * k)); void c; P.y = 0; P.last = { x: e.x, z: e.z }; P.moving = 0; }
+  // before everything else in a frame: the eyes, the lids, the hands
+  pre(dt) {
+    if (!this.on) return; const g = this.g, C = this.C, P = g.player, I = g.input; this.dt = dt; const t = this.t += dt; if (t > .8 && I.hands.some(h => h.hit('a') || h.hit('b')) && !this.skip) { this.skip = true; this.over(); return; } if (t >= C.dur) { this.over(); return; }
+    if (C.flip && !this.turned && t >= C.flip) { this.turned = true; this.face(this.yaw + Math.PI); } if (t < .1) this.turned = false;
+    const moving = C.runs && t > C.runs[0] && t < C.runs[1] ? 10.6 : C.walks && t > C.walks[0] && t < C.walks[1] ? 5.2 : 0; this.ga += dt * moving; this.sw += ((moving ? Math.sin(this.ga) : 0) - this.sw) * Math.min(1, dt * 12); if (moving) { const n = Math.floor(this.ga / Math.PI); if (n !== this.step0) { this.step0 = n; const e = this.eye; if (g.world.pool) { const low = g.world.low(e.x, e.z) < WATER; A.any(low ? 'wade' : 'tile', low ? 4 : 3, { gain: low ? .5 : .45 }); if (low) g.l37.ring(e.x, e.z, .8); } else A.any('step', 8, { gain: .75 }); } }
+    g.band.visible = false; const e = this.at9(t); P.lid = cl(run(C.lid, t), 0, 1); if (C.drop && t > C.drop[0] && t < C.drop[1]) P.lid = Math.max(P.lid, cl(1 - Math.min(e.y - .12, 2.45 - e.y) / .30, 0, 1)); P.blur = C.runs && t < C.runs[1] && S.vignette ? .55 : 0;
+    const o = this.o || (this.o = {}); o.t = t; o.sw = this.sw; o.tw = Math.max(0, Math.sin(t * 5.3) * Math.sin(t * 2.1)); o.turn = C.turn ? run(C.turn, t) : 0; const name = last(C.hands, t), a = this.yaw, fw = V(-Math.sin(a), 0, -Math.cos(a)), rt = V(Math.cos(a), 0, -Math.sin(a)), dir = v => V().addScaledVector(rt, v[0]).addScaledVector(UP, v[1]).addScaledVector(fw, v[2]);
+    this.H.forEach((H, i) => { const s = i ? 1 : -1, W = HANDS[name](o, s), p = dir(W.p); if (W.w) p.y = W.p[1] - e.y; const Y = dir(W.f).normalize().negate(), X = dir(W.n).multiplyScalar(-s); X.addScaledVector(Y, -X.dot(Y)).normalize(); const Q = new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(X, Y, V().crossVectors(X, Y))), k = H.new || t < .1 ? 1 : 1 - Math.exp(-dt * (name === 'fall' || name === 'run' || name === 'torch' ? 16 : 5.5)); H.new = 0; if (this.turned && !H.turned) { H.p.copy(p); H.q.copy(Q); } H.turned = this.turned; H.p.lerp(p, k); H.q.slerp(Q, k); H.c = W.c; H.w.copy(e).add(H.p); H.wq.copy(H.q); });
+    // the real hands rest meanwhile; what one sees are these
+    this.move(); P.rig.updateMatrixWorld(true); const inv = this.M.copy(P.rig.matrixWorld).invert(), rq = new T.Quaternion(); P.rig.getWorldQuaternion(rq).invert(); I.hands.forEach((h, i) => { const H = this.H[i]; h.on = true; h.grip.visible = true; h.grip.position.copy(H.w).applyMatrix4(inv); h.grip.quaternion.copy(rq).multiply(H.wq); h.grip.updateMatrix(); h.ray.position.copy(h.grip.position); h.ray.quaternion.copy(h.grip.quaternion); h.ray.updateMatrix(); h.trigger = h.squeeze = h.sx = h.sy = 0; h.b = {}; h.pb = {}; });
+  }
+  curl(i) { if (!this.on) return null; const c = this.H[i].c; return c === 'torch' ? CURL.torch : c; }
   update(dt) {
-    if (!this.on || !this.b) return; const g = this.g, C = this.C, t = this.t += dt, b = this.b, I = g.input; for (const h of g.hands) h.root.visible = false;
-    if (t > .8 && I.hands.some(h => h.hit('a') || h.hit('b')) && !this.skip) { this.skip = true; this.over(); return; } if (t >= C.dur) { this.over(); return; }
-    while (this.i < C.at.length && t >= C.at[this.i][0]) C.at[this.i++][1](this); if (g.world.pool) { g.l37.pools(dt); U.uFlick.value = 0; } if (this.dark) { this.dark = Math.max(0, this.dark - dt * 1.8); const k = S.flash && this.dark > .1 && Math.random() < .4 ? .15 : this.dark; U.uPow.value = Math.max(.02, k); this.dark = Math.max(this.dark, .0001); }
-    // the lamps of the corridor are out where the Dimmer is
-    if (this.d) { const d = this.d, p = this.beast(t); d.yaw = Math.atan2(p.x - d.p.x, p.z - d.p.z) || d.yaw; if (Math.hypot(p.x - d.p.x, p.z - d.p.z) < .002) d.yaw = Math.PI / 2; d.p.set(p.x, 0, p.z); }
-    const x = run(C.x, t), z = run(C.z, t), pool = g.world.pool, lo = pool ? g.world.low(x, z) : 0; this.lo = this.v ? this.lo + (lo - this.lo) * Math.min(1, dt * 7) : lo; const v = this.v || (this.v = { x, z, vx: 0, vz: 0 }); if (dt > 0) { const k = Math.min(1, dt * 10); v.vx += ((x - v.x) / dt - v.vx) * k; v.vz += ((z - v.z) / dt - v.vz) * k; } v.x = x; v.z = z; const sp = Math.hypot(v.vx, v.vz), seen = t >= C.from && !(pool && t > 10.2); b.mesh.visible = seen; if (!seen) return;
-    this.ga += dt * (sp > .2 ? 3.1 + sp * 1.75 : 0); const amp = Math.min(1, sp / 1.3); if (C.torch) { this.ga = (b.rp || 0) * Math.PI * 2; this.sw = -Math.cos(this.ga); } else this.sw += (Math.sin(this.ga) * amp - this.sw) * Math.min(1, dt * 14); const sink = C.sink ? run(C.sink, t) : 0, yaw = run(C.yaw, t), h = run(C.h, t) + (C.torch ? -.030 * Math.cos(this.ga * 2 - 2.2) : Math.abs(Math.cos(this.ga)) * .035 * Math.min(1, sp / 2)) + Math.sin(t * 1.7) * .004, floor = this.lo + sink, eye = { x, y: floor + h, z };
-    const q = new T.Quaternion().setFromEuler(new T.Euler(run(C.tip, t) + .015 * Math.sin(t * 1.3), yaw + run(C.head, t), 0, 'YXZ')), fw = V(-Math.sin(yaw), 0, -Math.cos(yaw)), rt = V(Math.cos(yaw), 0, -Math.sin(yaw)), dir = a => V().addScaledVector(rt, a[0]).addScaledVector(UP, a[1]).addScaledVector(fw, a[2]);
-    const kn = (C.knocks || []).reduce((m, k) => Math.max(m, 1 - Math.min(1, Math.abs(t - k + .15) / .15)), 0), o = { sw: this.sw, h, kn, reach: C.name === 'wall' ? Math.max(.25, z - 3.5 - .045) : .4 }, name = last(C.hands, t);
-    const hands = this.H.map((H, i) => { const s = i ? 1 : -1, W = POSE[C.torch && i && !this.lost ? 'torch' : name](o, s), p = dir(W.p), Y = dir(W.f).normalize().negate(), X = dir(W.n).multiplyScalar(-s); X.addScaledVector(Y, -X.dot(Y)).normalize(); const Q = new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(X, Y, V().crossVectors(X, Y))), k = H.new ? 1 : 1 - Math.exp(-dt * (name === 'knock' ? 22 : 9)); H.new = 0; H.p.lerp(p, k); H.q.slerp(Q, k); for (let j = 0; j < 5; j++) H.c[j] += (W.c[j] - H.c[j]) * k; return { on: true, p: H.p.toArray(), q: H.q.toArray(), c: H.c }; });
-    b.solve({ ...eye, floor, q, yaw, fl: 0, run: !!C.torch, vx: v.vx, vz: v.vz, hands }, Math.max(dt, .001)); this.eye = eye;
+    if (!this.on) return; const g = this.g, C = this.C, t = this.t; while (this.i < C.at.length && t >= C.at[this.i][0]) C.at[this.i++][1](this); if (g.world.pool) { g.l37.pools(dt); U.uFlick.value = 0; }
+    if (this.pow) { this.pow = Math.max(.0001, this.pow - dt * .55); U.uPow.value = Math.max(.02, this.pow); }
+    if (C.dark) { const d = this.d, u = U.uOut.value, B = C.beast, x = run(C.dark, t); if (t < B[0][0]) { u.set(x, 18.95, 11.5, .02); if (t > 1) A.loop('dimmer', 'dim_breath', .9, { at: { x: Math.min(x, this.eye.x - 2), y: 1, z: 18.95 }, ref: 2.4, roll: .9, max: 50, slew: .1 }); } else { const p = run(B, t); if (!d.on) { d.on = true; d.fade = 1; d.yaw = Math.PI / 2; d.p.set(p, 0, 18.95); d.feet.forEach((f, i) => { d.foot(i, f.p); f.a.copy(f.p); f.b.copy(f.p); f.t = 1; }); } d.p.set(p, 0, 18.95); d.yaw = Math.PI / 2; } }
   }
   over() { const e = this.end; this.end = null; if (e) e(); }
-  // the flashlight of the one who runs
-  torch() { if (!this.on || !this.C.torch || !this.b || this.lost || !this.eye || this.t < this.C.from) return null; const H = this.H[1], e = this.eye; return this.M[0].compose(V(e.x + H.p.x, e.y + H.p.y, e.z + H.p.z), H.q, ONE).multiply(gripMatrix('torch', true)); }
+  // the flashlight in the hand: it goes out for a moment when it should not
+  torch() { const C = this.C; if (!this.on || !C.torch) return null; this.it.o = (C.off || []).some(q => this.t > q[0] && this.t < q[1]) ? 0 : 1; const h = this.g.input.hands[1]; h.grip.updateWorldMatrix(true, false); return this.M2 = (this.M2 || new T.Matrix4()).copy(h.grip.matrixWorld).multiply(TILT).multiply(gripMatrix('torch', true)); }
   draw() { const M = this.torch(); if (M) this.g.art.draw('torch', this.it, M, 0, 40); }
 }

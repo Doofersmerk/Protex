@@ -1,5 +1,5 @@
 // Level 5 as one sees and bumps into it: floors and ceilings of every kind, mouldings, beams on their corbels, lamps, door frames with numbers, the lobby with its columns and chandeliers. One mesh for each block, made when one comes near.
-import * as T from 'three'; import { PX, BL, BLM, HTALL, HOTH } from '../config.js'; import { isHotel, hotelPlan, inside, columns, CORR, ROWS, BAY, NB, WID, LOBH, Z, wayToLift } from './hotel.js'; import { hotelTrim } from '../gfx/hotelmat.js';
+import * as T from 'three'; import { PX, BL, BLM, HTALL, HOTH } from '../config.js'; import { isHotel, hotelPlan, inside, columns, CORR, ROWS, BAY, NB, WID, LOBH, Z, wayToLift } from './hotel.js'; import { hotelTrim } from '../gfx/hotelmat.js'; import { Crew, mesh as hang } from './parts.js';
 const TOP = HOTH, HD = 2.1 * HTALL, W = BAY * PX;
 export class Geo {
   constructor() { this.p = []; this.n = []; this.k = []; this.u = []; this.i = []; }
@@ -21,15 +21,22 @@ const arc = (cx, cy, r, a0, a1, n) => [...Array(n + 1)].map((_, i) => { const a 
 // profiles
 const CROWN = [[.004, TOP - .200], [.012, TOP - .200], [.020, TOP - .186], [.012, TOP - .172], [.016, TOP - .165], ...arc(.095, TOP - .165, .078, 180, 98, 4), [.095, TOP - .080], [.104, TOP - .070], ...arc(.104, TOP - .040, .030, -90, 0, 3), [.140, TOP - .030], [.140, TOP - .002]], CROWN2 = [[.003, TOP - .110], [.010, TOP - .110], ...arc(.060, TOP - .100, .050, 180, 100, 3), [.066, TOP - .040], [.074, TOP - .034], [.074, TOP - .002]], BASE = [[.026, 0], [.026, .135], [.020, .150], [.012, .156], [.010, .172], [.002, .178]];
 export class Hotel {
-  constructor(world, scene, tex) { this.w = world; this.scene = scene; this.tex = tex; this.on = new Map(); this.at = ''; this.near = []; this.seen = new Set(); this.extra = null; }
+  constructor(world, scene, tex) { this.w = world; this.scene = scene; this.tex = tex; this.on = new Map(); this.at = ''; this.near = []; this.seen = new Set(); this.extra = null; this.crew = new Crew('hotel'); }
   get ok() { return !!this.tex.ho_hall_c; }
   update() {
-    const c = this.w.center, live = c && this.w.hotel && this.ok, k = live ? this.w.seed + ':' + Math.floor(c[0] / 2) + ',' + Math.floor(c[1] / 2) : ''; if (k === this.at) { if (this.todo && this.todo.length) this.make(this.todo.shift()); return; } this.at = k; const want = new Map(); if (live) { const bx = Math.floor(c[0] / 2), bz = Math.floor(c[1] / 2); for (let z = bz - 1; z <= bz + 1; z++) for (let x = bx - 1; x <= bx + 1; x++) if (isHotel(z)) want.set(this.w.seed + ':' + x + ':' + z, [x, z, Math.abs(x - bx) + Math.abs(z - bz)]); }
-    for (const [q, g] of this.on) if (!want.has(q)) { for (const q of [g, ...g.sub]) { q.mesh.geometry.dispose(); q.mesh.removeFromParent(); } this.on.delete(q); } this.todo = [...want].filter(([q]) => !this.on.has(q)).sort((a, b) => a[1][2] - b[1][2]); if (this.todo.length) this.make(this.todo.shift());
+    const c = this.w.center, live = c && this.w.hotel && this.ok, k = live ? this.w.seed + ':' + Math.floor(c[0] / 2) + ',' + Math.floor(c[1] / 2) : ''; if (k === this.at) { this.next(); return; } this.at = k; const want = new Map(); if (live) { const bx = Math.floor(c[0] / 2), bz = Math.floor(c[1] / 2); for (let z = bz - 1; z <= bz + 1; z++) for (let x = bx - 1; x <= bx + 1; x++) if (isHotel(z)) want.set(this.w.seed + ':' + x + ':' + z, [x, z, Math.abs(x - bx) + Math.abs(z - bz)]); }
+    for (const [q, g] of this.on) if (!want.has(q)) { for (const q of [g, ...g.sub]) { q.mesh.geometry.dispose(); q.mesh.removeFromParent(); } this.on.delete(q); } const C = this.crew; C.keep(want); this.todo = [...want].filter(([q]) => !this.on.has(q) && !C.has(q)).sort((a, b) => a[1][2] - b[1][2]); if (!this.w.fast && C.send(this.w.seed, this.todo)) this.todo = []; this.next();
   }
   // which rooms can one see into? open(id of the block, number): is that door ajar
   look(h, open) { const ids = this.seen; ids.clear(); for (const g of this.on.values()) for (const s of g.sub) { const inn = h.x > s.x0 - .3 && h.x < s.x1 + .3 && h.z > s.z0 - .3 && h.z < s.z1 + .3, id = s.id || (s.id = g.P.bx + ',' + g.P.bz + ':' + (s.q ? s.q.num : s.H.kind)); let v = inn; if (!v) { if (s.H && s.H.kind === 'lobby') v = Math.abs(h.x - (s.x0 + s.x1) / 2) < 75 && Math.abs(h.z - (s.z0 + s.z1) / 2) < 45; else v = Math.hypot(s.x - h.x, s.z - h.z) < 26 && open(id); } s.mesh.visible = v; if (v) ids.add(id); } }
-  all() { while (this.todo && this.todo.length) this.make(this.todo.shift()); }
+  // one a frame: what has come from the worker, or else what has to be made here
+  next() { const C = this.crew; if (C.got.length) this.hang(C.got.shift()); else if (this.todo && this.todo.length) this.make(this.todo.shift()); }
+  get left() { return (this.todo || []).length + this.crew.left; }
+  all() { const C = this.crew; while (C.got.length) this.hang(C.got.shift()); for (const q of C.take()) this.make(q); while (this.todo && this.todo.length) this.make(this.todo.shift()); }
+  paint() { if (!this.m && this.ok) this.m = hotelTrim(this.tex); }
+  hang([q, [x, z], d]) {
+    if (this.on.has(q)) return; if (!d || d.none) { this.make([q, [x, z]]); return; } if (!this.m) this.m = hotelTrim(this.tex); const P = hotelPlan(this.w.seed, x, z), up = (o, v) => { const m = hang(o, this); m.updateMatrixWorld(); m.visible = v; this.scene.add(m); return m; }, mesh = up(d.mesh, true); for (const s of d.sub) { s.mesh = up(s.mesh, false); if (s.H) s.H = P.hall; if (s.q != null) s.q = P.rooms[s.q]; } this.on.set(q, { P, mesh, boxes: d.boxes, sub: d.sub });
+  }
   make([q, [x, z]]) { if (!this.m) this.m = hotelTrim(this.tex); this.on.set(q, this.build(hotelPlan(this.w.seed, x, z))); }
   plan(x, z) { return hotelPlan(this.w.seed, Math.floor(x / BLM), Math.floor(z / BLM)); }
   hall(x, z) { const P = this.plan(x, z), H = P.hall; if (!H) return null; const a = x - P.bx * BLM, b = z - P.bz * BLM; return a > H.x0 * PX && a < H.x1 * PX && b > H.z0 * PX && b < H.z1 * PX ? H : null; }

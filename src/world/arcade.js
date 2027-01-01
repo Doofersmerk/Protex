@@ -22,6 +22,8 @@ export function gaps(seed, bx, bz, ax) {
   const A = kindOf(seed, bx, bz), B = ax ? kindOf(seed, bx, bz - 1) : kindOf(seed, bx - 1, bz); if (A === 'none' || B === 'none') return []; const r = rand(seed, bx, bz, ax, 6103), oa = isOpenKind(A), ob = isOpenKind(B);
   if (oa && ob) { const w = A === 'entry' || B === 'entry' ? 34 : 40; return [[120 - w, 120 + w]]; } if (oa !== ob) return [[96, 144]]; if (r() < .34) return [[70, 170]]; const u = r.int(48, 58), v = r.int(160, 170), w = r.int(20, 28); return r() < .22 ? [[108, 108 + w]] : [[u, u + w], [v, v + w]];
 }
+// a plan that was worked out beside the game
+export function adopt(seed, bx, bz, P) { const key = seed + ':' + bx + ':' + bz; if (!plans.has(key)) plans.set(key, P); }
 export function arcadePlan(seed, bx, bz) {
   const key = seed + ':' + bx + ':' + bz; let P = plans.get(key); if (P) return P; const m = mallAt(seed, bx, bz), kind = kindOf(seed, bx, bz), r = rand(seed, bx, bz, 6105);
   P = { bx, bz, kind, mall: m, game: kind === 'space' || kind === 'rings', none: !m, exits: [], backs: [], cols: [], mach: [], neon: [], lamps: [], signs: [], keep: [], gaps: [], v: Math.floor(r() * 4), top: TOPS[kind] }; plans.set(key, P); if (plans.size > 90) plans.delete(plans.keys().next().value); if (!m) return P;

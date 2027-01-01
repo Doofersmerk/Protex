@@ -25,6 +25,7 @@ export class Player {
   turnBy(a) { this.rig.updateMatrixWorld(true); this.headNow(); const hx = this.head.x, hz = this.head.z; this.rig.rotation.y += a; this.rig.updateMatrixWorld(true); this.headNow(); this.rig.position.x += hx - this.head.x; this.rig.position.z += hz - this.head.z; this.rig.updateMatrixWorld(true); }
   update(dt, inp, body) {
     this.rig.updateMatrixWorld(true); this.headNow(); const h = this.head, mv = inp.mover, tn = inp.turner; let wantX = 0, wantZ = 0; const own = h.y - this.rig.position.y; if (S.move === 'hands') this.up += -this.up * Math.min(1, dt * 5); else if (this.worn) this.up = this.size.step(own, dt); else { this.up = 0; if (this.size.own) this.size.reset(); }                     // everybody is equally tall
+    if (this.film) { this.film(dt); this.veilNow(dt, false, tn); this.rig.updateMatrixWorld(true); this.headNow(); return; }
     if (this.ride) { this.riding(dt); this.veilNow(dt, false, tn); this.rig.updateMatrixWorld(true); this.headNow(); return; } if (this.slides && this.world.pool && !this.sit) this.board();
     this.moving = 0; const can = !this.frozen && !this.menu;
     if (can) {                                                                    // turning

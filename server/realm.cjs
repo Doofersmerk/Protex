@@ -3662,7 +3662,7 @@ function buildAct(au, a, who) {
       if (f.single) return lay(au, id, s, i, it);
       const cur = s[i], cap = ITEMS[it.k].stack, plain = (x) => x.q == null && x.n == null && x.f == null && !x.o && !x.pg && !x.nc;
       if (cur) {
-        if (cur.k !== it.k || !cur.dt !== !it.dt || !plain(cur) || !plain(it) || cap < 2) return no("full");
+        if (cur.k !== it.k || (cur.fv | 0) !== (it.fv | 0) || !cur.dt !== !it.dt || !plain(cur) || !plain(it) || cap < 2) return no("full");
         const have = cur.c || 1, t = Math.min(cap - have, it.c || 1);
         if (t <= 0) return no("full");
         cur.c = have + t;
@@ -3681,9 +3681,10 @@ function buildAct(au, a, who) {
 
 // src/state.js
 var freshWorld = (o) => ({ seed: 1, seedText: "", diff: "standard", name: "Level 0", level: 0, t: START * 3600, made: Date.now(), played: Date.now(), taken: {}, drops: {}, open: {}, left: {}, stock: {}, marks: [], rests: [], rooms: {}, nrooms: 0, events: [], nid: 1, players: {}, dmg: {}, px: {}, gone: {}, built: {}, links: [], store: {}, ...o });
+var CLOTHOF = { couch: 1, mattress: 2, chair: 3, h_bed: 4, h_sofa: 5, h_wing: 6 };
 var plainItem = (i) => {
   const o = { u: i.u, k: i.k };
-  for (const k of ["q", "f", "n", "c", "o", "m", "pg", "pn", "pp", "dt"]) if (i[k] != null) o[k] = i[k];
+  for (const k of ["q", "f", "n", "c", "o", "m", "pg", "pn", "pp", "dt", "fv"]) if (i[k] != null) o[k] = i[k];
   if (typeof i.im === "string" && i.im.length < 14e3 && i.im.startsWith("data:image/jpeg")) o.im = i.im;
   return o;
 };
@@ -3790,7 +3791,7 @@ var Authority = class {
     if (u[0] === "W") return this.hidden(u);
     if (u[0] === "C") {
       const i2 = u.lastIndexOf(":"), p2 = this.prop(u.slice(2, i2)), n = { couch: 4, mattress: 3, chair: 1, h_bed: 4, h_sofa: 4, h_wing: 2 }[p2 && p2.k] || 0;
-      return +u.slice(i2 + 1) < n ? { u, k: "fabricr" } : null;
+      return +u.slice(i2 + 1) < n ? { u, k: "fabricr", fv: CLOTHOF[p2.k] } : null;
     }
     const i = u.lastIndexOf(":"), p = this.prop(u.slice(0, i));
     return p && p.loot && p.loot.find((l) => l.u === u) || null;
@@ -4098,7 +4099,7 @@ var Inventory = class _Inventory {
     return o;
   }
   same(a, b) {
-    return a && b && a.k === b.k && !a.dt === !b.dt && a.q == null && b.q == null && !a.o && !b.o && a.n == null && b.n == null && a.f == null && b.f == null && !a.pg && !b.pg && ITEMS[a.k].stack > 1;
+    return a && b && a.k === b.k && (a.fv | 0) === (b.fv | 0) && !a.dt === !b.dt && a.q == null && b.q == null && !a.o && !b.o && a.n == null && b.n == null && a.f == null && b.f == null && !a.pg && !b.pg && ITEMS[a.k].stack > 1;
   }
   get(n, i) {
     return (n === "belt" ? this.d.belt : n === "pock" ? this.d.pock : this.d.slots)[i] || null;
