@@ -2,7 +2,7 @@
 import numpy as np, os
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 from scipy import ndimage as ndi
-F=os.environ.get('FONTS','/home/claude/work/f'); OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','public','tex'); C=256; g=np.random.default_rng(41); sheet=np.zeros((4*C,8*C,4))
+F=os.environ.get('FONTS','/home/dev/work/f'); OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','public','tex'); C=256; g=np.random.default_rng(41); sheet=np.zeros((4*C,8*C,4))
 def n(s,o=3,sd=None): q=np.random.default_rng(sd) if sd is not None else g; a=sum(ndi.zoom(q.random((max(2,int(C/(s/2**i)))+2,)*2),(s/2**i),order=3)[:C,:C]/2**i for i in range(o) if s/2**i>=1.5); a-=a.min(); return a/a.max()
 def put(i,j,a): sheet[j*C:(j+1)*C,i*C:(i+1)*C]=a
 def ink(mask,col,rough=.55,soft=.6): m=ndi.gaussian_filter(mask,soft)*(np.clip((n(6)-.25)*3,0,1)*rough+1-rough); o=np.zeros((C,C,4)); o[...,:3]=np.array(col)/255; o[...,3]=m; return o

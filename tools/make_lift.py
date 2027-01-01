@@ -1,7 +1,7 @@
 """The buttons of the hotel's lifts: the plate inside, the plate outside, and every button on its own.  python3 tools/make_lift.py labels   then PART=lf python3 tools/make_lift.py   then pack_hotel.py"""
 import os,sys; HERE=os.path.dirname(os.path.abspath(__file__)); LB=[str(i) for i in range(1,9)]
 if len(sys.argv)>1 and sys.argv[1]=='labels':
-    from PIL import Image,ImageDraw,ImageFont; F='/home/claude/work/f/'; O='/home/claude/work/lab/'
+    from PIL import Image,ImageDraw,ImageFont; F='/home/dev/work/f/'; O='/home/dev/work/lab/'
     def cap(n,fn,bg=(228,216,184)): im=Image.new('RGB',(512,512),bg); d=ImageDraw.Draw(im); [d.ellipse((256-r,256-r,256+r,256+r),outline=(150,128,84),width=w) for r,w in ((226,7),(212,3))]; fn(d); im.save(O+n+'.png')
     I=(34,24,16); T=lambda t,s=330,y=250:(lambda d:d.text((256,y),t,font=ImageFont.truetype(F+'oswald-700.ttf',s),fill=I,anchor='mm'))
     for t in LB: cap('lb_'+t,T(t),(228,216,184) if t<'7' else (214,170,84))

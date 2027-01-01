@@ -1,6 +1,6 @@
 """Pictures of the hotel: two carpets, a room carpet, damask, painted ornament, red marble, digits.  python3 tools/make_hotel_tex.py   then make_astc.py ho_*"""
 import os,sys,math,numpy as np; from PIL import Image,ImageDraw,ImageFilter,ImageFont,ImageChops; from scipy.ndimage import gaussian_filter
-H=os.path.dirname(os.path.abspath(__file__)); O=H+'/../public/tex/'; F=os.environ.get('FONTS','/home/claude/work/f'); g=np.random.default_rng(5)
+H=os.path.dirname(os.path.abspath(__file__)); O=H+'/../public/tex/'; F=os.environ.get('FONTS','/home/dev/work/f'); g=np.random.default_rng(5)
 def per(n,f,seed=0,o=5): # noise that repeats
     r=np.random.default_rng(seed); a=np.zeros((n,n)); k=1.
     for i in range(o): q=f*2**i; s=r.random((q,q)); s=np.pad(s,((0,1),(0,1)),'wrap'); y=np.arange(n)/n*q; x=y; yi,xi=y.astype(int),x.astype(int); fy=(y-yi)[:,None]; fx=(x-xi)[None]; fy=fy*fy*(3-2*fy); fx=fx*fx*(3-2*fx); S=lambda a,b:s[np.ix_(a%(q+1),b%(q+1))]; a+=k*((S(yi,xi)*(1-fx)+S(yi,xi+1)*fx)*(1-fy)+(S(yi+1,xi)*(1-fx)+S(yi+1,xi+1)*fx)*fy); k*=.55

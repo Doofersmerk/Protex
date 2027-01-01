@@ -1,7 +1,7 @@
 """Second half of make_props.py: puts the baked pictures into two atlases and writes public/mod/props.glb.  python3 tools/pack_props.py"""
 import bpy, numpy as np, os; HOT=0
 from PIL import Image
-W='/home/claude/work/bake'; OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','public'); bpy.ops.wm.open_mainfile(filepath=W+'/props.blend')
+W='/home/dev/work/bake'; OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','public'); bpy.ops.wm.open_mainfile(filepath=W+'/props.blend')
 for more in ('/props2.blend','/props3.blend','/props4.blend','/props6.blend','/props5.blend'):
     if os.path.exists(W+more):
         with bpy.data.libraries.load(W+more) as (a,b): b.objects=[n for n in a.objects if n not in bpy.data.objects]

@@ -1,9 +1,9 @@
 // made by tools/build.mjs from privacy.html
-export const DATE = "Last updated: 31 December 2026";
+export const DATE = "Last updated: 31 December 2026, second version";
 export const TEXT = [
  [
   "p",
-  "Last updated: 31 December 2026"
+  "Last updated: 31 December 2026, second version"
  ],
  [
   "p",
@@ -43,7 +43,7 @@ export const TEXT = [
  ],
  [
   "l",
-  "While you play. Position, movements and actions are passed through the game server to the others in the same world. They are not stored there."
+  "While you play. Position, movements and actions are passed through the game server to the others in the same world. In worlds of friends they are not stored there; in the SMP some of it is, see below."
  ],
  [
   "l",
@@ -55,6 +55,10 @@ export const TEXT = [
  ],
  [
   "l",
+  "The SMP. This is one big world that is always open, for up to 60 players at a time, and it is kept on the game server and not in a headset. There the server saves your player name and number, where you were last, what you carry, how your character is doing, what you built, dropped, wrote or changed, your safe zone, and whether you are staff, muted or banned. It also keeps a short list of what staff did, such as sending a player out. Anybody who plays there can see your name and what you build."
+ ],
+ [
+  "l",
   "Technical data. Like any web server, the host of the game can see your IP address and device type when your device connects."
  ],
  [
@@ -63,7 +67,7 @@ export const TEXT = [
  ],
  [
   "p",
-  "You can mute and block players, and a host can send players out of a world. Only friends, or people the host allows, can come into a world."
+  "You can mute and block players, and a host can send players out of a world. Only friends, or people the host allows, can come into a world of a host. The SMP is open to everybody; its staff can mute players, send them out or ban them."
  ],
  [
   "h",
@@ -79,7 +83,7 @@ export const TEXT = [
  ],
  [
   "p",
-  "What is in the headset goes when you delete the app or clear its data. To have the server's part deleted (name, player number, friends, reports), ask on the support page with your player name and number, as in “Name #1234”. It is done within 30 days."
+  "What is in the headset goes when you delete the app or clear its data. To have the server's part deleted (name, player number, friends, reports, and your things and place in the SMP), ask on the support page with your player name and number, as in “Name #1234”. It is done within 30 days."
  ],
  [
   "h",
@@ -95,7 +99,7 @@ export const TEXT = [
  ],
  [
   "p",
-  "What the server knows about a player (name, player number, friends, last time online) is deleted after about 200 days without playing."
+  "What the server knows about a player (name, player number, friends, last time online) is deleted after about 200 days without playing. What is in the SMP stays as long as that world exists, or until you ask for it to be deleted."
  ],
  [
   "h",

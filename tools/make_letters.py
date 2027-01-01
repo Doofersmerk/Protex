@@ -1,6 +1,6 @@
 """The white plastic letters of the board: real letters, 3 mm deep with a rounded edge and two pins behind.  python3 tools/make_letters.py"""
 import bpy, os, json, math
-F=os.environ.get('FONTS','/home/claude/work/f'); OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','public','mod')
+F=os.environ.get('FONTS','/home/dev/work/f'); OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','public','mod')
 bpy.ops.wm.read_factory_settings(use_empty=True); S=bpy.context.scene; font=bpy.data.fonts.load(F+'/archivo-narrow-600.ttf'); adv={}; made=[]
 def width(t):
     c=bpy.data.curves.new('w','FONT'); c.font=font; c.body=t; o=bpy.data.objects.new('w',c); S.collection.objects.link(o); bpy.context.view_layer.update(); w=o.dimensions.x; bpy.data.objects.remove(o); return w

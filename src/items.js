@@ -1,5 +1,5 @@
 // What can be carried. kg; stack: how many share one pocket; food takes hunger away over a while, water takes thirst away.
-import { SALVAGE } from './build/materials.js';
+import { SALVAGE } from './build/materials.js'; import { WOODITEMS } from './build/wood.js';
 export const ITEMS = {
   ...SALVAGE,
   bar:         { name: 'Oat bar', kg: 0.06, stack: 10, tier: 'common', eat: { hunger: 13, bites: 3, thirst: -1 }, text: 'Oats and molasses. The date on the wrapper has rubbed off.' },
@@ -73,7 +73,9 @@ export const ITEMS = {
   bonbon:      { name: 'Chocolate', kg: 0.012, stack: 12, eat: { hunger: 2.6, bites: 1, thirst: -0.4, sanity: 1.4 }, text: 'From the pillow of somebody who did not come.' },
   champ_cap:   { name: 'Champagne cork', kg: 0.006, stack: 20, text: 'It hit the ceiling.' }, beer_cap: { name: 'Crown cap', kg: 0.003, stack: 20, text: 'Red, a little bent.' },
   trunk:       { name: 'Travelling case', kg: 2.4, stack: 1, pack: { slots: 30, carry: 70 }, text: 'A porter’s case with shoulder straps. Thirty places, and room for seventy kilos.' },
-  pack:        { name: 'Canvas rucksack', kg: 1.4, stack: 1, tier: 'veryrare', pack: { slots: 30, carry: 45 }, text: 'Thirty places, room for forty-five kilos. Hold it over your shoulder to wear it.' }
+  pack:        { name: 'Canvas rucksack', kg: 1.4, stack: 1, tier: 'veryrare', pack: { slots: 30, carry: 45 }, text: 'Thirty places, room for forty-five kilos. Hold it over your shoulder to wear it.' },
+  cords:       { name: 'Cord compass', kg: 0.14, stack: 1, tier: 'rare', tool: 'cords', text: 'No needle: it shows where you are. X and Z across the floor, Y is the height. Trigger: it remembers this spot, and shows how far away it is.' },
+  ...WOODITEMS
 };
 // half eaten
 export const BIT = { donut: 'donut_x', muffin: 'muffin_x', cheese: 'cheese_x', pizza: 'pizza_x' };

@@ -47,6 +47,8 @@ var REINF = 5;
 var HALFB = 6;
 var WINDOW = 7;
 var LINB = 8;
+var WOODW = 14;
+var WOODH = 15;
 var COL = 12;
 var DOORX = 13;
 var POOLB = 120;
@@ -152,11 +154,76 @@ function weighted(r, table) {
   return Object.keys(table)[0];
 }
 
+// src/build/wood.js
+var WOODS = [
+  { id: "oak", name: "Oak", c: [[196, 154, 100], [138, 98, 56]], k: [0.9, 0.5, 0.5, 0], say: "Light brown, straight grain. Older than the wallpaper." },
+  { id: "spruce", name: "Spruce", c: [[124, 84, 52], [78, 48, 30]], k: [1, 0.5, 0.9, 0], say: "Dark brown with a little red in it, and knots." },
+  { id: "birch", name: "Birch", c: [[226, 208, 170], [200, 174, 130]], k: [0.55, 0.35, 0, 1], say: "Pale as cream, with short dark dashes." },
+  { id: "darkoak", name: "Dark oak", c: [[78, 52, 30], [42, 27, 15]], k: [0.9, 0.6, 0.3, 0], say: "Nearly black. Heavy for its size." },
+  { id: "jungle", name: "Jungle", c: [[182, 124, 84], [138, 86, 54]], k: [0.7, 0.7, 0.3, 0], say: "Warm orange-brown. It smells of rain." },
+  { id: "acacia", name: "Acacia", c: [[196, 104, 50], [146, 70, 32]], k: [0.9, 0.45, 0.3, 0], say: "Orange, all the way through." },
+  { id: "cherry", name: "Cherry", c: [[228, 178, 166], [194, 134, 126]], k: [0.7, 0.4, 0.25, 0], say: "Soft pink. Somebody put this inside a wall." },
+  { id: "mangrove", name: "Mangrove", c: [[126, 50, 40], [82, 28, 24]], k: [0.8, 0.6, 0.35, 0], say: "Deep red-brown. It has stood in water." }
+];
+var WBASE = ["stud", "plank", "wbeam", "wpanel", "wdeco", "batten"];
+var isW = new Set(WBASE);
+var kindOf = (b, w) => w > 0 && w < 8 && isW.has(b) ? b + "_" + WOODS[w].id : b;
+var ALIAS = new Map(WBASE.flatMap((b) => WOODS.map((_, w) => [kindOf(b, w), { b, w }])));
+var baseOf = (k) => {
+  const a = ALIAS.get(k);
+  return a ? a.b : k;
+};
+var WHAT = {
+  stud: { n: "stud", kg: 0.9, stack: 12, tool: "bash", t: "Out of a wall. A saw bench makes planks of it." },
+  plank: { n: "planks", kg: 0.45, stack: 24, tool: "bash", t: "Sawn and ready. For walls, floors and roofs." },
+  wbeam: { n: "beam", kg: 1.8, stack: 8, tool: "bash", t: "Squared off. For what has to hold something up." },
+  wpanel: { n: "panel", kg: 0.8, stack: 16, t: "Planks joined edge to edge." },
+  wdeco: { n: "carved panel", kg: 0.9, stack: 12, t: "A frame and a rosette. For a wall one wants to look at." },
+  batten: { n: "battens", kg: 0.2, stack: 30, tool: "bash", t: "Thin strips, tied together." }
+};
+var entry = (b, w) => ({ name: WOODS[w].name + " " + WHAT[b].n, kg: WHAT[b].kg, stack: WHAT[b].stack, raw: 1, ...WHAT[b].tool ? { tool: WHAT[b].tool } : {}, text: WOODS[w].say + " " + WHAT[b].t });
+var OAKSTUD = entry("stud", 0);
+var WOODITEMS = Object.fromEntries(WBASE.flatMap((b) => WOODS.map((_, w) => [kindOf(b, w), entry(b, w)])).filter(([k]) => k !== "stud"));
+var CELL = 74;
+var at = /* @__PURE__ */ new Map();
+var mid = (seed, i, j) => {
+  const k = seed + "," + i + "," + j;
+  let c = at.get(k);
+  if (c) return c;
+  if (at.size > 4e3) at.clear();
+  const h = (n) => hash(seed, i, j, 7700 + n) / 4294967296;
+  if (!i && !j) c = { x: 24, z: 24, w: 0 };
+  else {
+    const no = /* @__PURE__ */ new Set([Math.abs(i) < 2 && Math.abs(j) < 2 ? 0 : -1]);
+    let w = Math.floor(h(3) * 8);
+    if (no.has(w)) w = 1 + Math.floor(h(4) * 7);
+    c = { x: 24 + (i + (h(1) - 0.5) * 0.7) * CELL, z: 24 + (j + (h(2) - 0.5) * 0.7) * CELL, w };
+  }
+  at.set(k, c);
+  return c;
+};
+function woodAt(seed, x, z) {
+  const i0 = Math.round((x - 24) / CELL), j0 = Math.round((z - 24) / CELL);
+  let b = null, bd = 1e18;
+  for (let j = j0 - 2; j <= j0 + 2; j++) for (let i = i0 - 2; i <= i0 + 2; i++) {
+    const c = mid(seed, i, j), d = (c.x - x) ** 2 + (c.z - z) ** 2;
+    if (d < bd) {
+      bd = d;
+      b = c;
+    }
+  }
+  return b.w;
+}
+var woodIn = (seed, v, line, a) => {
+  const p = (line + 0.5) * 0.2, q = (a + 0.5) * 0.8;
+  return v % 2 ? woodAt(seed, p, q) : woodAt(seed, q, p);
+};
+
 // src/build/materials.js
 var SALVAGE = {
   // entries for ITEMS
   drywall: { name: "Drywall", kg: 0.5, stack: 20, raw: 1, eat: { hunger: 4, bites: 4, thirst: -5 }, text: "A broken piece of gypsum board, still yellow on one side. You could bite into it. More than two would kill you." },
-  stud: { name: "Wooden stud", kg: 0.9, stack: 12, raw: 1, tool: "bash", text: "Pine, dry as paper. Older than the wallpaper." },
+  stud: OAKSTUD,
   scrap: { name: "Scrap metal", kg: 0.35, stack: 30, raw: 1, tool: "bash", text: "Brackets, a junction box, a piece of track." },
   wire: { name: "Wire", kg: 0.12, stack: 30, raw: 1, text: "Copper, cloth-covered. Dead, as far as you can tell." },
   insul: { name: "Insulation", kg: 0.1, stack: 24, raw: 1, text: "It itches. It is also the softest thing in here." },
@@ -167,6 +234,7 @@ var SALVAGE = {
   hammer: { name: "Hammer", kg: 0.6, stack: 1, tier: "rare", tool: "hammer", text: "Goes through a wall better than you do." },
   crowbar: { name: "Crowbar", kg: 1.1, stack: 1, tier: "veryrare", tool: "hammer", text: "Takes a wall apart." }
 };
+var RAW = ["drywall", "stud", "scrap", "wire", "insul", "nails", "concrete", "fabricr", "tile", ...Object.keys(WOODITEMS)];
 var PW = 4;
 var PWm = PW * PX;
 var MW = 32;
@@ -284,7 +352,9 @@ var ITEMS = {
   champ_cap: { name: "Champagne cork", kg: 6e-3, stack: 20, text: "It hit the ceiling." },
   beer_cap: { name: "Crown cap", kg: 3e-3, stack: 20, text: "Red, a little bent." },
   trunk: { name: "Travelling case", kg: 2.4, stack: 1, pack: { slots: 30, carry: 70 }, text: "A porter\u2019s case with shoulder straps. Thirty places, and room for seventy kilos." },
-  pack: { name: "Canvas rucksack", kg: 1.4, stack: 1, tier: "veryrare", pack: { slots: 30, carry: 45 }, text: "Thirty places, room for forty-five kilos. Hold it over your shoulder to wear it." }
+  pack: { name: "Canvas rucksack", kg: 1.4, stack: 1, tier: "veryrare", pack: { slots: 30, carry: 45 }, text: "Thirty places, room for forty-five kilos. Hold it over your shoulder to wear it." },
+  cords: { name: "Cord compass", kg: 0.14, stack: 1, tier: "rare", tool: "cords", text: "No needle: it shows where you are. X and Z across the floor, Y is the height. Trigger: it remembers this spot, and shows how far away it is." },
+  ...WOODITEMS
 };
 var SNACKS = ["bar", "crisps", "cookies", "fruit"];
 var POCKETS = 8;
@@ -319,7 +389,7 @@ var NOTES = [
 var ONLY = { 0: ["radio", "spirit", "exitl"], 37: ["duck", "goggles", "shell"], 5: ["globe", "perfume", "slippers"], [ARC]: ["plush", "yoyo", "blaster"] };
 var MEALS = { 0: ["noodles", "can_tuna", "can_ravioli", "pbutter", "jerky", "pretzels", "cereal", "bread", "jerky", "pretzels", "noodles", "sandw", "banana", "orange"], 37: ["banana", "orange", "orange", "banana", "muffin", "sandw", "jerky", "pretzels"], 5: ["muffin", "orange", "cheese", "sandw", "bread", "donut", "banana", "cheese"], [ARC]: ["pizza", "pizza", "pretzels", "donut", "cereal", "noodles", "jerky", "pretzels", "muffin"] };
 var OLD = /* @__PURE__ */ new Set(["bar", "crackers", "can_beans", "can_peaches", "can_soup", "fruit", "cookies", "crisps"]);
-var KEEP = /* @__PURE__ */ new Set(["water", "almond", "jug", "aid", "ration", "apple", "valve", "mkey", "hkey", "watch", "satchel", "pack", "trunk", "map", "camera", "compass", "bell", "torch", "battery", ...OLD]);
+var KEEP = /* @__PURE__ */ new Set(["water", "almond", "jug", "aid", "ration", "apple", "valve", "mkey", "hkey", "watch", "satchel", "pack", "trunk", "map", "camera", "compass", "cords", "bell", "torch", "battery", ...OLD]);
 var ODDS = { 0: 0.24, 37: 0.26, 5: 0.22, [ARC]: 0.5 };
 var SLOT = /* @__PURE__ */ new Set(["pretzels", "jerky", "noodles", "donut", "muffin"]);
 function stock(b) {
@@ -341,6 +411,8 @@ function stock(b) {
             delete q.c;
           }
         }
+      } else if (q.k === "compass") {
+        if (u(n, 7121) < 0.45) q.k = "cords";
       } else if (!KEEP.has(q.k) && /^[tsf]/.test(q.s)) can.push(q);
     }
     if (p.stock) p.stock = p.stock.map((k, i) => {
@@ -464,7 +536,17 @@ var F = {
   c_tlight: { w: 0.32, h: 0.95, d: 0.32, block: 1, lamp: { units: 1, w: 0.72, y: 0.9 } },
   c_rug: { w: 1.5, h: 0.02, d: 1 },
   c_floor: { w: 1.2, h: 0.1, d: 1.2, deck: 1 },
-  c_ceil: { w: 1.2, h: 0.08, d: 1.2, hang: 1 },
+  c_ceil: { w: 1.2, h: 0.08, d: 1.2, hang: 1, up: 1 },
+  // of wood (build/wood.js)
+  w_wall: { w: 0.8, h: 2.7, d: 0.2 },
+  w_walll: { w: 2.4, h: 2.7, d: 0.2 },
+  w_half: { w: 0.8, h: 1.04, d: 0.2 },
+  w_pillar: { w: 0.2, h: 2.7, d: 0.2 },
+  w_beam: { w: 2.4, h: 0.19, d: 0.16, hang: 1, y: 2.698 },
+  w_ceil: { w: 1.2, h: 0.08, d: 1.2, hang: 1, up: 1 },
+  w_roof: { w: 1.2, h: 0.72, d: 1.2, hang: 1, up: 1 },
+  w_panel: { w: 0.8, h: 1.2, d: 0.03, wall: 1, y: 0.98 },
+  w_saw: { w: 1, h: 0.84, d: 0.68, block: 1, saw: 1 },
   c_stairs: { w: 0.8, h: 0.92, d: 1.3, steps: [[-0.48, 0.18], [-0.24, 0.36], [0, 0.54], [0.24, 0.72], [0.48, 0.9]] },
   c_window: { w: 0.8, h: 2.7, d: 0.2 },
   c_doorframe: { w: 1, h: 2.1, d: 0.22, frame: 1 },
@@ -557,7 +639,7 @@ function hallPlan(seed, bx, bz) {
       if (b > p) al ? rail(p, z0, b, z0, y) : rail(x0, p, x0, b, y);
     };
     if (type !== "house") {
-      const D = 3.4, D2 = 3, both = type === "both" || r() < 0.6, sx = 10 + Math.round(r() * 26), w = 2.4, mid2 = both && type === "stairs" ? 18 + Math.round(r() * 10) : null;
+      const D = 3.4, D2 = 3, both = type === "both" || r() < 0.6, sx = 10 + Math.round(r() * 26), w = 2.4, mid3 = both && type === "stairs" ? 18 + Math.round(r() * 10) : null;
       P.decks.push({ x0: W0, z0: W0, x1: E, z1: W0 + D, y: DECK });
       const len = Math.round(DECK / RISE) * RUN, gapN = [[sx - w / 2, sx + w / 2]], gapS = [];
       flight(sx, W0 + D + len, 2, w, 0, DECK);
@@ -566,12 +648,12 @@ function hallPlan(seed, bx, bz) {
         const s2 = 48 - sx;
         gapS.push([s2 - w / 2, s2 + w / 2]);
         flight(s2, E - D - len, 0, w, 0, DECK);
-        if (mid2 != null && Math.abs(mid2 - sx) > 4 && Math.abs(mid2 - s2) > 4) {
-          P.decks.push({ x0: mid2 - 1.1, z0: W0 + D, x1: mid2 + 1.1, z1: E - D, y: DECK });
-          rails(mid2 - 1.1, W0 + D, mid2 - 1.1, E - D, DECK, []);
-          rails(mid2 + 1.1, W0 + D, mid2 + 1.1, E - D, DECK, []);
-          gapN.push([mid2 - 1.1, mid2 + 1.1]);
-          gapS.push([mid2 - 1.1, mid2 + 1.1]);
+        if (mid3 != null && Math.abs(mid3 - sx) > 4 && Math.abs(mid3 - s2) > 4) {
+          P.decks.push({ x0: mid3 - 1.1, z0: W0 + D, x1: mid3 + 1.1, z1: E - D, y: DECK });
+          rails(mid3 - 1.1, W0 + D, mid3 - 1.1, E - D, DECK, []);
+          rails(mid3 + 1.1, W0 + D, mid3 + 1.1, E - D, DECK, []);
+          gapN.push([mid3 - 1.1, mid3 + 1.1]);
+          gapS.push([mid3 - 1.1, mid3 + 1.1]);
         }
         rails(W0, E - D, E, E - D, DECK, gapS);
       }
@@ -683,14 +765,14 @@ function wayThings(b, add, put) {
 function wayArrows(b, seed) {
   const [wx, wz] = wayBlock(seed), D = Math.max(Math.abs(b.bx - wx), Math.abs(b.bz - wz));
   if (D > 2) return;
-  const r = rand(seed, b.bx, b.bz, 9302), N = 240, own = !D, tx = (wx - b.bx) * BLM + 24, tz = (wz - b.bz) * BLM + (own ? 29.5 : 24), n0 = own ? 9 : D === 1 ? 7 : 5, at = (x, z) => b.M[z * N + x], L = [];
+  const r = rand(seed, b.bx, b.bz, 9302), N = 240, own = !D, tx = (wx - b.bx) * BLM + 24, tz = (wz - b.bz) * BLM + (own ? 29.5 : 24), n0 = own ? 9 : D === 1 ? 7 : 5, at2 = (x, z) => b.M[z * N + x], L = [];
   for (let i = 0; i < 900 && L.length < n0; i++) {
     const n = Math.floor(r() * 4), nx = [0, 1, 0, -1][n], nz = [1, 0, -1, 0][n], x = 6 + Math.floor(r() * 228), z = 6 + Math.floor(r() * 228);
-    if (at(x, z) !== 1 || at(x + nx, z + nz) !== 0) continue;
+    if (at2(x, z) !== 1 || at2(x + nx, z + nz) !== 0) continue;
     let ok = 1;
     for (let s = -4; s <= 4 && ok; s++) {
-      if (at(x + nz * s, z + nx * s) !== 1) ok = 0;
-      for (let k = 1; k <= 4 && ok; k++) if (at(x + nx * k + nz * s, z + nz * k + nx * s) !== 0) ok = 0;
+      if (at2(x + nz * s, z + nx * s) !== 1) ok = 0;
+      for (let k = 1; k <= 4 && ok; k++) if (at2(x + nx * k + nz * s, z + nz * k + nx * s) !== 0) ok = 0;
     }
     if (!ok) continue;
     const X = (x + 0.5) * PX + nx * PX / 2, Z3 = (z + 0.5) * PX + nz * PX / 2;
@@ -1102,7 +1184,7 @@ function furnish(b, diff) {
 }
 
 // src/world/pool.js
-var CELL = 80;
+var CELL2 = 80;
 var TW = 3;
 var CM = 0.05;
 var COLR = 0.4456;
@@ -1120,18 +1202,18 @@ function basin(poly, deep, sd, base) {
     d.push(base + 5 * (i + 1));
   }
   d.push(deep);
-  const at = (q) => {
+  const at2 = (q) => {
     let i = 0;
     while (i < n && q >= cut[i]) i++;
     return d[i];
   };
-  return { poly, deep, sd, base, cut, d, v, at, e, x0: Math.min(...X), x1: Math.max(...X), z0: Math.min(...Z3), z1: Math.max(...Z3) };
+  return { poly, deep, sd, base, cut, d, v, at: at2, e, x0: Math.min(...X), x1: Math.max(...X), z0: Math.min(...Z3), z1: Math.max(...Z3) };
 }
-var mid = (gx, gz) => (gx % 3 + 3) % 3 === 1 && (gz % 3 + 3) % 3 === 1;
+var mid2 = (gx, gz) => (gx % 3 + 3) % 3 === 1 && (gz % 3 + 3) % 3 === 1;
 function outsideAt(seed, gx, gz) {
-  if (mid(gx, gz) || gz <= POOLB * 3) return false;
+  if (mid2(gx, gz) || gz <= POOLB * 3) return false;
   const h = hash(seed, gx, gz, 3730);
-  for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) if ((a || b) && !mid(gx + a, gz + b)) {
+  for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) if ((a || b) && !mid2(gx + a, gz + b)) {
     const q = hash(seed, gx + a, gz + b, 3730);
     if (q < h || q === h && (b < 0 || !b && a < 0)) return false;
   }
@@ -1142,13 +1224,13 @@ var DZ = [-1, 0, 1, 0];
 function hallKind(seed, gx, gz) {
   if (outsideAt(seed, gx, gz)) return { kind: "out", S: -1 };
   const bx = Math.floor(gx / 3), bz = Math.floor(gz / 3), h = hash(seed, gx, gz, 3704), k = hash(seed, gx, gz, 3702) % 1e3 / 1e3, w = [0, 1, 2, 3].filter((d) => outsideAt(seed, gx + DX[d], gz + DZ[d])), S = w.length ? w[0] : -1;
-  if (mid(gx, gz) && hash(seed, bx >> 1, bz >> 1, 3703) % 4 === (bx & 1) + 2 * (bz & 1)) return { kind: "exit", S };
+  if (mid2(gx, gz) && hash(seed, bx >> 1, bz >> 1, 3703) % 4 === (bx & 1) + 2 * (bz & 1)) return { kind: "exit", S };
   if (w.length === 1 && h % 7 < 3) return { kind: "canal", S };
   if (w.length === 1 && h % 7 < 5) return { kind: "arcade", S };
   return { kind: k < 0.36 ? "big" : k < 0.52 ? "flood" : k < 0.7 ? "cols" : k < 0.82 ? "play" : k < 0.88 ? "steps" : "spiral", S };
 }
 var LONG = /* @__PURE__ */ new Set(["canal", "arcade"]);
-var SPAN = CELL - TW;
+var SPAN = CELL2 - TW;
 var INW = 30;
 function gateOf(seed, gx, gz, s) {
   const A = hallKind(seed, gx, gz), B = hallKind(seed, s ? gx : gx - 1, s ? gz - 1 : gz);
@@ -1177,7 +1259,7 @@ function poolPlan(seed, bx, bz) {
   if (plans2.has(key)) return plans2.get(key);
   const P = { bx, bz, cells: [], gates: [], cols: [], exit: null, wins: [], spiral: [], doors: [], stairs: [] };
   for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) {
-    const gx = bx * 3 + i, gz = bz * 3 + j, x0 = i * CELL + TW, z0 = j * CELL + TW, x1 = (i + 1) * CELL, z1 = (j + 1) * CELL, h = hash(seed, gx, gz, 3704), { kind, S } = hallKind(seed, gx, gz), r = rand(seed, gx, gz, 3705);
+    const gx = bx * 3 + i, gz = bz * 3 + j, x0 = i * CELL2 + TW, z0 = j * CELL2 + TW, x1 = (i + 1) * CELL2, z1 = (j + 1) * CELL2, h = hash(seed, gx, gz, 3704), { kind, S } = hallKind(seed, gx, gz), r = rand(seed, gx, gz, 3705);
     const c = { n: j * 3 + i, gx, gz, i, j, x0, z0, x1, z1, kind, S, h, base: kind === "flood" ? 5 : 0, pools: [], sky: [], areas: [] };
     P.cells.push(c);
     for (const s of [0, 1]) {
@@ -1262,8 +1344,8 @@ function poolPlan(seed, bx, bz) {
     if (c.kind === "out") continue;
     const X0 = c.x0 * PX, Z0 = c.z0 * PX, side = [G(c.gx, c.gz, 1), G(c.gx + 1, c.gz, 0), G(c.gx, c.gz + 1, 1), G(c.gx, c.gz, 0)], inn = P.gates.find((g) => g.cell === c && g.inner);
     c.areas = c.areas.map(([x0, z0, x1, z1, R2], ai) => {
-      const wall = [z0, x1, z1, x0], outer = [Math.abs(z0 - Z0) < 0.01, Math.abs(x1 - c.x1 * PX) < 0.01, Math.abs(z1 - c.z1 * PX) < 0.01, Math.abs(x0 - X0) < 0.01], hits = (sd, at) => {
-        const L = outer[sd] ? side[sd] : inn.open.map((q) => [(q[0] - inn.a0) * PX, (q[1] - inn.a0) * PX]), p = at - (sd % 2 ? Z0 : X0);
+      const wall = [z0, x1, z1, x0], outer = [Math.abs(z0 - Z0) < 0.01, Math.abs(x1 - c.x1 * PX) < 0.01, Math.abs(z1 - c.z1 * PX) < 0.01, Math.abs(x0 - X0) < 0.01], hits = (sd, at2) => {
+        const L = outer[sd] ? side[sd] : inn.open.map((q) => [(q[0] - inn.a0) * PX, (q[1] - inn.a0) * PX]), p = at2 - (sd % 2 ? Z0 : X0);
         return L.some((q) => p > q[0] - R2 && p < q[1] + R2);
       };
       const cs = [[x1, z0, 0, 1], [x1, z1, 2, 1], [x0, z1, 2, 3], [x0, z0, 0, 3]].map(([x, z, a, b]) => hits(a, x) || hits(b, z) ? 0 : R2);
@@ -1281,7 +1363,7 @@ function poolPlan(seed, bx, bz) {
     return false;
   };
   P.low = (x, z) => {
-    const i = Math.floor(x / PX / CELL), j = Math.floor(z / PX / CELL), c = P.cells[j * 3 + i];
+    const i = Math.floor(x / PX / CELL2), j = Math.floor(z / PX / CELL2), c = P.cells[j * 3 + i];
     if (!c || x < c.x0 * PX || z < c.z0 * PX) return 0;
     let d = c.base;
     for (const b of c.pools) if (x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1 && inside2(b.poly, x, z)) d = b.at(b.v(x, z));
@@ -1338,7 +1420,7 @@ function makePool(seed, bx, bz, LAMP2) {
   for (let z = 0; z < BL; z++) for (let x = 0; x < BL; x++) D[z * BL + x] = P.low((x + 0.5) * PX, (z + 0.5) * PX);
   for (const g of P.gates) {
     const w = (a, b, v) => g.s ? f(M, a, g.line, b, g.line + TW, v) : f(M, g.line, a, g.line + TW, b, v);
-    w(g.a0 - TW, g.a0 + CELL - TW, WALL);
+    w(g.a0 - TW, g.a0 + CELL2 - TW, WALL);
     for (const [a, b] of g.open) w(a, b, LINTEL);
   }
   for (const [x, z] of P.cols) for (let b = Math.floor((z - 0.5) / PX); b <= Math.floor((z + 0.5) / PX); b++) for (let a = Math.floor((x - 0.5) / PX); a <= Math.floor((x + 0.5) / PX); a++) if (Math.hypot((a + 0.5) * PX - x, (b + 0.5) * PX - z) < COLR - 0.02 && a >= 0 && b >= 0 && a < BL && b < BL) M[b * BL + a] = COL;
@@ -1356,7 +1438,7 @@ function makePool(seed, bx, bz, LAMP2) {
     else f(D, w.line, a, w.line + TW, a + w.w, 40);
   }
   for (const g of P.gates) if (g.out) for (let q = 0; q < 6; q++) {
-    const u = g.a0 + (q + 0.5) * (CELL - TW) / 6, v = g.line + (g.out === 1 ? -4 : TW + 4);
+    const u = g.a0 + (q + 0.5) * (CELL2 - TW) / 6, v = g.line + (g.out === 1 ? -4 : TW + 4);
     if (v > 1 && v < BL - 1) lamps2.push({ x: g.s ? u : v, z: g.s ? v : u, s: LAMP2.on, w: 0.62, hid: 1 });
   }
   for (const q of P.spiral) {
@@ -1441,7 +1523,7 @@ function site(seed, bx, bz) {
   const s = building(seed, Math.floor((bx + 4) / PITCH)), z1 = HOTB - 1 - f * FP, z0 = z1 - s.d + 1;
   return bx >= s.x0 && bx < s.x0 + s.w && bz >= z0 && bz <= z1 ? { ...s, f, z0, z1, li: bx === s.lx2 && bz === z0 + s.lz2 ? 1 : 0, lift: bx === s.lx && bz === z0 + s.lz || bx === s.lx2 && bz === z0 + s.lz2 } : null;
 }
-function kindOf(seed, bx, bz) {
+function kindOf2(seed, bx, bz) {
   const q = U(seed, bx, bz, 5052), s = site(seed, bx, bz);
   if (!s) return "none";
   if (s.lift) return s.f === 0 ? "lobby" : "rooms";
@@ -1451,7 +1533,7 @@ function hotelPlan(seed, bx, bz) {
   const key = seed + ":" + bx + ":" + bz;
   let P = plans3.get(key);
   if (P) return P;
-  const r = rand(seed, bx, bz, 5053), kind = kindOf(seed, bx, bz), c = conn(seed, bx), S0 = site(seed, bx, bz);
+  const r = rand(seed, bx, bz, 5053), kind = kindOf2(seed, bx, bz), c = conn(seed, bx), S0 = site(seed, bx, bz);
   P = { bx, bz, kind, c, S: S0, rooms: [], keys: [], hall: null, exits: [], lifts: [], nums: S0 ? (S0.f + 1) * 1e3 + (bx - S0.x0 + (bz - S0.z0) * S0.w) * 40 : 0, lift: S0 && S0.lift, dim: S0 ? S0.dim[S0.f] : 0 };
   if (!S0) {
     P.none = 1;
@@ -1589,7 +1671,7 @@ function makeHotel(seed, bx, bz, LAMP2, stuff) {
       f(q.dx - 2.5, ROWS[q.row].door, q.dx + 2.5, ROWS[q.row].door + 1, DOORX, Z.edge);
       continue;
     }
-    const I2 = inside3(q), nz = q.n === 0 ? -1 : 1, zd = q.n === 0 ? q.z1 : q.z0, at = (d) => zd + nz * d, span = (d02, d12) => nz > 0 ? [at(d02), at(d12)] : [at(d12), at(d02)];
+    const I2 = inside3(q), nz = q.n === 0 ? -1 : 1, zd = q.n === 0 ? q.z1 : q.z0, at2 = (d) => zd + nz * d, span = (d02, d12) => nz > 0 ? [at2(d02), at2(d12)] : [at2(d12), at2(d02)];
     f(q.x0, q.z0, q.x1, q.z1, OPEN, Z.room + q.tone);
     room(q.x0, q.z0, q.x1, q.z1, q.wide ? "suite" : "guest");
     const door = ROWS[q.row].door;
@@ -1601,14 +1683,14 @@ function makeHotel(seed, bx, bz, LAMP2, stuff) {
     f(q.x0 + Math.min(I2.bx0, q.flip ? I2.bx0 - 1 : 0), w0, q.x0 + Math.max(I2.bx1, q.flip ? 0 : I2.bx1 + 1), w1, WALL, 0);
     const [d0, d1] = span(6, 11);
     f(wx, d0, wx + 1, d1, DOORX, Z.edge);
-    const mz = at(34), mx = (q.x0 + q.x1) / 2;
+    const mz = at2(34), mx = (q.x0 + q.x1) / 2;
     if (q.lit) {
       lamp(mx, mz, 0.62);
-      lamp(q.x0 + 3.5, at(44), 0.3);
-      lamp(q.x1 - 3.5, at(44), 0.3);
+      lamp(q.x0 + 3.5, at2(44), 0.3);
+      lamp(q.x1 - 3.5, at2(44), 0.3);
       lamp((q.bath.x0 + q.bath.x1) / 2, (z0 + z1) / 2, 0.55);
-      lamp(q.flip ? q.x0 + 5 : q.x1 - 5, at(7), 0.34);
-    } else if (U(q.seed, 3) < 0.4) lamp(q.x0 + 3.5, at(44), 0.34);
+      lamp(q.flip ? q.x0 + 5 : q.x1 - 5, at2(7), 0.34);
+    } else if (U(q.seed, 3) < 0.4) lamp(q.x0 + 3.5, at2(44), 0.34);
   }
   for (const e of P.exits) {
     const w = ROWS[e.row], x = e.i * BAY + 12.5, nz = w.n === 0 ? -1 : 1, zd = w.n === 0 ? w.z1 : w.z0;
@@ -1675,7 +1757,7 @@ function stuffHotel(b, P, r) {
   if (P.none) return;
   const cx = m(P.c * BAY + 12.5), H2 = P.hall;
   for (const q of P.rooms) {
-    const I2 = inside3(q), nz = q.n === 0 ? -1 : 1, zd = m(q.n === 0 ? q.z1 : q.z0), x0 = m(q.x0), x1 = m(q.x1), at = (d2) => zd + nz * d2, rm = id(q.num), W = x1 - x0, door = m(ROWS[q.row].door + 0.5), far = nz < 0 ? 0 : 2, toFar = nz < 0 ? 2 : 0;
+    const I2 = inside3(q), nz = q.n === 0 ? -1 : 1, zd = m(q.n === 0 ? q.z1 : q.z0), x0 = m(q.x0), x1 = m(q.x1), at2 = (d2) => zd + nz * d2, rm = id(q.num), W = x1 - x0, door = m(ROWS[q.row].door + 0.5), far = nz < 0 ? 0 : 2, toFar = nz < 0 ? 2 : 0;
     if (q.shut) {
       add("h_shut", m(q.dx), door, nz < 0 ? 0 : 2, { num: q.num });
       continue;
@@ -1685,7 +1767,7 @@ function stuffHotel(b, P, r) {
     const o = { rm }, s = q.flip ? 1 : -1;
     const wall = (sd, d2, k, e) => {
       const f = F[k];
-      return add(k, sd < 0 ? x0 + (f.wall ? 4e-3 : f.d / 2 + 0.03) : x1 - (f.wall ? 4e-3 : f.d / 2 + 0.03), at(d2), sd < 0 ? 1 : 3, { ...o, ...e });
+      return add(k, sd < 0 ? x0 + (f.wall ? 4e-3 : f.d / 2 + 0.03) : x1 - (f.wall ? 4e-3 : f.d / 2 + 0.03), at2(d2), sd < 0 ? 1 : 3, { ...o, ...e });
     }, slot = (p, pool, c, s2) => {
       if (r() < c) put(p, r.pick(pool), s2);
       hide.push([p, s2, q]);
@@ -1699,7 +1781,7 @@ function stuffHotel(b, P, r) {
       add("h_lamp", n.x - (bedSide < 0 ? -0.02 : 0.02), n.z + (n.r === 1 ? 0.1 : -0.1) * 0, n.r, { ...o, y: 0.622, on: q.lit || r() < 0.3 ? 1 : 0, dx: 1 });
     }
     wall(bedSide, bd, r.pick(["h_art1", "h_art2", "h_art3"]), { y: 2.12 });
-    const w = add("h_ward", m((q.bath.x0 + q.bath.x1) / 2), at(3 + 0.02 + F.h_ward.d / 2), toFar, o);
+    const w = add("h_ward", m((q.bath.x0 + q.bath.x1) / 2), at2(3 + 0.02 + F.h_ward.d / 2), toFar, o);
     for (const k of ["s0", "s1", "s3"]) if (r() < 0.13) put(w, r.pick(WARD), k);
     hide.push([w, "s2", q]);
     if (r() < 8e-3) put(w, "trunk", "s4");
@@ -1708,30 +1790,30 @@ function stuffHotel(b, P, r) {
     if (r() < 0.25) put(d, r.pick(["note", "candle", "coin", "pencil", "beer"]), "t0");
     wall(op, 6.9, r.pick(["h_art1", "h_art3"]), { y: 1.78 });
     add("h_chair", d.x + op * -0.52, d.z, op < 0 ? 3 : 1, o);
-    add("h_wing", op < 0 ? x0 + 0.72 : x1 - 0.72, at(9.15), nz < 0 ? op < 0 ? 0.5 : 3.5 : op < 0 ? 1.5 : 2.5, o);
+    add("h_wing", op < 0 ? x0 + 0.72 : x1 - 0.72, at2(9.15), nz < 0 ? op < 0 ? 0.5 : 3.5 : op < 0 ? 1.5 : 2.5, o);
     if (suite) {
       const mx = x0 + W * 0.42;
-      add("h_sofa", mx, at(9.35), far, o);
-      const c = add("h_coffee", mx, at(8.2), far, o);
+      add("h_sofa", mx, at2(9.35), far, o);
+      const c = add("h_coffee", mx, at2(8.2), far, o);
       {
         const k2 = r() < 0.6 ? r.pick(["champ", "choco", "mbox", "champ"]) : null;
         if (P.S.f === 7) put(c, "mkey", "t0", { a: 0 });
         else if (k2) put(c, k2, "t0");
       }
-      add("h_wing", mx - 1.5, at(8.1), 1, o);
-      add("h_wing", mx + 1.5, at(8.1), 3, o);
-      add("h_clock", x1 - 0.9, at(3.4), toFar, o);
+      add("h_wing", mx - 1.5, at2(8.1), 1, o);
+      add("h_wing", mx + 1.5, at2(8.1), 3, o);
+      add("h_clock", x1 - 0.9, at2(3.4), toFar, o);
       const k = wall(op, 3.6 + 1, "h_book");
-      add("h_palm", x0 + 0.45, at(9.9), 0, o);
+      add("h_palm", x0 + 0.45, at2(9.9), 0, o);
       const d2 = r() < 0.22 ? "trunk" : "mbox";
       put(w, d2, "s4");
       put(w, "champ", "s1");
     }
     const B = q.bath, bx0 = m(B.x0), bx1 = m(B.x1), out = s < 0 ? bx0 : bx1;
-    add("h_bath", out - s * (0.42 + 0.03), at(1.05), nz < 0 ? 1 : 3, o);
-    add("h_sink", (bx0 + bx1) / 2 - s * 0.47, at(2.8 - 0.29), far === 0 ? 0 : 2, o).left = r() < 0.25 ? 0 : 1;
+    add("h_bath", out - s * (0.42 + 0.03), at2(1.05), nz < 0 ? 1 : 3, o);
+    add("h_sink", (bx0 + bx1) / 2 - s * 0.47, at2(2.8 - 0.29), far === 0 ? 0 : 2, o).left = r() < 0.25 ? 0 : 1;
     L[L.length - 1].r = nz < 0 ? 0 : 2;
-    add("h_wc", out - s * 0.36, at(2.8 - 0.36), nz < 0 ? 0 : 2, o);
+    add("h_wc", out - s * 0.36, at2(2.8 - 0.36), nz < 0 ? 0 : 2, o);
   }
   for (const [a, z1] of CORR) {
     if (r() < 0.5) {
@@ -1758,7 +1840,7 @@ function stuffHotel(b, P, r) {
     }
   }
   if (H2) {
-    const x0 = m(H2.x0), x1 = m(H2.x1), z0 = m(H2.z0), z1 = m(H2.z1), o = H2.kind === "lobby" ? {} : { rm: id(H2.kind) }, mid2 = (z0 + z1) / 2;
+    const x0 = m(H2.x0), x1 = m(H2.x1), z0 = m(H2.z0), z1 = m(H2.z1), o = H2.kind === "lobby" ? {} : { rm: id(H2.kind) }, mid3 = (z0 + z1) / 2;
     if (H2.kind !== "lobby") {
       const gz = H2.gz, n = H2.side ? 0 : 2, sr = n === 0 ? 1 : -1;
       for (const e of [-1, 1]) add("h_door", H2.gx + e * 0.455, gz, e * sr < 0 ? n : n + 2, { num: H2.code, lock: H2.lock ? H2.code : 0, gate: id(H2.kind), side: e * sr < 0 ? 1 : -1, pair: 1, lim: 2 });
@@ -1766,21 +1848,21 @@ function stuffHotel(b, P, r) {
     if (H2.kind === "lobby") {
       const rx = x1 - 1.9;
       for (let i = -1; i <= 1; i++) {
-        const d = add("h_recep", rx, mid2 + i * 2.44, 3, {});
+        const d = add("h_recep", rx, mid3 + i * 2.44, 3, {});
         if (i === 0) put(d, "bell", "t1");
         else if (r() < 0.7) put(d, r.pick(["note", "choco", "candle", "map_"]), "t0");
         hide.push([d, "t2", null]);
       }
-      for (const i of [-1, 1]) add("h_keys", x1 - 4e-3, mid2 + i * 0.95, 3, {});
-      add("h_clock", x1 - 0.22, mid2 + 3, 3, {});
-      add("h_clock", x1 - 0.22, mid2 - 3, 3, {});
-      add("h_center", (x0 + x1) / 2, mid2, 0, {});
+      for (const i of [-1, 1]) add("h_keys", x1 - 4e-3, mid3 + i * 0.95, 3, {});
+      add("h_clock", x1 - 0.22, mid3 + 3, 3, {});
+      add("h_clock", x1 - 0.22, mid3 - 3, 3, {});
+      add("h_center", (x0 + x1) / 2, mid3, 0, {});
       for (const [a, c] of columns(H2)) {
         const X = m(a + 2), Z3 = m(c + 2), s = c < 120 ? 1 : -1;
         if (r() < 0.75) add("h_palm", X + 0.8, Z3 + s * 0.25, r() * 4, {});
         if (r() < 0.75) add("h_palm", X - 0.8, Z3 + s * 0.25, r() * 4, {});
       }
-      const seats = [[x0 + 5.2, mid2], [x0 + 12.4, mid2 - 4.2], [x0 + 12.4, mid2 + 4.2], [x1 - 9.2, mid2 - 4.2], [x1 - 9.2, mid2 + 4.2]];
+      const seats = [[x0 + 5.2, mid3], [x0 + 12.4, mid3 - 4.2], [x0 + 12.4, mid3 + 4.2], [x1 - 9.2, mid3 - 4.2], [x1 - 9.2, mid3 + 4.2]];
       for (const [X, Z3] of seats) {
         const c = add("h_coffee", X, Z3, 0, {});
         if (r() < 0.4) put(c, r.pick(["note", "candle", "bonbon", "champ"]), "t0");
@@ -1788,15 +1870,15 @@ function stuffHotel(b, P, r) {
         add("h_wing", X - 0.75, Z3 + 1.2, 2.2, {});
         add("h_wing", X + 0.75, Z3 + 1.2, 1.8, {});
       }
-      add("h_cart", rx - 2, mid2 + 5.2, 0.3, {});
+      add("h_cart", rx - 2, mid3 + 5.2, 0.3, {});
       for (const s of [-1, 1]) for (let i = H2.s, n = 0; i < H2.e; i++) {
         if (i === P.c || (i - H2.s) % 3 === 2) continue;
         add(["h_art1", "h_art2", "h_art3"][n++ % 3], m(i * BAY + 12), s < 0 ? z0 + 4e-3 : z1 - 4e-3, s < 0 ? 0 : 2, { y: 2.05 });
       }
     } else if (H2.kind === "ball") {
       const e = H2.gate - H2.s < (H2.e - H2.s) / 2 ? 1 : 0, sx = e ? x1 - 2.2 : x0 + 2.2, a0 = e ? x0 + 1.6 : x0 + 6.2, a1 = e ? x1 - 6.2 : x1 - 1.6;
-      add("h_piano", sx, mid2 - 2, e ? 3 : 1, { ...o, y: 0.54 });
-      for (let i = 0; i < 3; i++) add("h_chair", sx + (e ? 0.4 : -0.4), mid2 + 1.2 + i * 0.9, e ? 3 : 1, { ...o, y: 0.54 });
+      add("h_piano", sx, mid3 - 2, e ? 3 : 1, { ...o, y: 0.54 });
+      for (let i = 0; i < 3; i++) add("h_chair", sx + (e ? 0.4 : -0.4), mid3 + 1.2 + i * 0.9, e ? 3 : 1, { ...o, y: 0.54 });
       for (let x = a0; x <= a1; x += 2.9) for (const z of [z0 + 2, z1 - 2]) {
         if (Math.abs(x - H2.gx) < 1.9 && Math.abs(z - H2.gz) < 3.4 || r() < 0.12) continue;
         const t = add("h_btable", x, z, r() * 4, { ...o, on: 1 });
@@ -1807,10 +1889,10 @@ function stuffHotel(b, P, r) {
         }
       }
       for (const s of [-1, 1]) for (let i = 0; i < 2; i++) {
-        const p = add("spot", a0 + r() * (a1 - a0), mid2 + s * r() * 3, 0, o);
+        const p = add("spot", a0 + r() * (a1 - a0), mid3 + s * r() * 3, 0, o);
         put(p, r.pick(["champ", "candle", "beer", "bonbon", "champ"]), "f", { a: r() * 6.28 });
       }
-      const c = add("h_coffee", e ? x0 + 1 : x1 - 1, mid2, 1, o);
+      const c = add("h_coffee", e ? x0 + 1 : x1 - 1, mid3, 1, o);
       put(c, "champ", "t0");
       hide.push([c, "t0b", null]);
     } else {
@@ -1830,7 +1912,7 @@ function stuffHotel(b, P, r) {
       put(c, r.pick(["mbox", "champ", "candle", "choco", "beer"]), "t0");
       hide.push([c, "t0b", null]);
       const nx = Math.max(2, Math.round((x1 - x0 - 6.8) / 6) + 1);
-      for (let j = 0; j < nx; j++) for (const z of [mid2 - 5.4, mid2 + 0.2, mid2 + 5.2]) {
+      for (let j = 0; j < nx; j++) for (const z of [mid3 - 5.4, mid3 + 0.2, mid3 + 5.2]) {
         const x = x0 + 3.4 + (x1 - x0 - 6.8) * j / (nx - 1);
         if (Math.hypot(x - H2.gx, z - H2.gz) < 3 || Math.abs(x - fx) < 3.4 && Math.abs(z - fz) < 6 || r() < 0.22) continue;
         const q = add("h_coffee", x, z, 0, o);
@@ -1839,7 +1921,7 @@ function stuffHotel(b, P, r) {
         add("h_wing", x + 0.9, z - 0.9, 0.4, o);
         if (r() < 0.4) add("h_palm", x + 1.3, z + 1.3, 0, o);
       }
-      add("h_clock", x0 + 0.2, mid2, 1, o);
+      add("h_clock", x0 + 0.2, mid3, 1, o);
     }
   }
   const free = hide.filter((h) => h[2] && !h[2].lock && /^[ds]/.test(h[1])), desk = hide.filter((h) => h[1] === "t2"), lay = (n, h) => {
@@ -1903,7 +1985,7 @@ function mallAt(seed, bx, bz) {
   const m = mall(seed, Math.floor((bx + 4) / PITCHA));
   return bx >= m.x0 && bx < m.x0 + m.w && bz >= m.z0 && bz <= m.z1 ? m : null;
 }
-function kindOf2(seed, bx, bz) {
+function kindOf3(seed, bx, bz) {
   const m = mallAt(seed, bx, bz);
   if (!m) return "none";
   const dx = bx - m.e, dz = bz - m.s, a = Math.abs(dx), style = U2(seed, Math.floor(bx / 2), Math.floor(bz / 2), 6102) < 0.55 ? "space" : "rings";
@@ -1916,7 +1998,7 @@ function kindOf2(seed, bx, bz) {
   return style;
 }
 function gaps(seed, bx, bz, ax) {
-  const A = kindOf2(seed, bx, bz), B = ax ? kindOf2(seed, bx, bz - 1) : kindOf2(seed, bx - 1, bz);
+  const A = kindOf3(seed, bx, bz), B = ax ? kindOf3(seed, bx, bz - 1) : kindOf3(seed, bx - 1, bz);
   if (A === "none" || B === "none") return [];
   const r = rand(seed, bx, bz, ax, 6103), oa = isOpenKind(A), ob = isOpenKind(B);
   if (oa && ob) {
@@ -1932,13 +2014,13 @@ function arcadePlan(seed, bx, bz) {
   const key = seed + ":" + bx + ":" + bz;
   let P = plans4.get(key);
   if (P) return P;
-  const m = mallAt(seed, bx, bz), kind = kindOf2(seed, bx, bz), r = rand(seed, bx, bz, 6105);
+  const m = mallAt(seed, bx, bz), kind = kindOf3(seed, bx, bz), r = rand(seed, bx, bz, 6105);
   P = { bx, bz, kind, mall: m, game: kind === "space" || kind === "rings", none: !m, exits: [], backs: [], cols: [], mach: [], neon: [], lamps: [], signs: [], keep: [], gaps: [], v: Math.floor(r() * 4), top: TOPS[kind] };
   plans4.set(key, P);
   if (plans4.size > 90) plans4.delete(plans4.keys().next().value);
   if (!m) return P;
   const G = P.gaps = [gaps(seed, bx, bz + 1, 1), gaps(seed, bx + 1, bz, 0), gaps(seed, bx, bz, 1), gaps(seed, bx, bz, 0)];
-  const kinds = P.next = [kindOf2(seed, bx, bz + 1), kindOf2(seed, bx + 1, bz), kindOf2(seed, bx, bz - 1), kindOf2(seed, bx - 1, bz)];
+  const kinds = P.next = [kindOf3(seed, bx, bz + 1), kindOf3(seed, bx + 1, bz), kindOf3(seed, bx, bz - 1), kindOf3(seed, bx - 1, bz)];
   P.dead = P.game && r() < 0.16 && !(bx === m.e && Math.abs(bz - m.s) === 1) ? 1 : 0;
   G.forEach((L, s) => {
     for (const [a, b] of L) P.keep.push(s === 0 ? [a - 3, 222, b + 3, 240] : s === 2 ? [a - 3, 0, b + 3, 18] : s === 1 ? [222, a - 3, 240, b + 3] : [0, a - 3, 18, b + 3]);
@@ -2252,8 +2334,8 @@ function shops(P, kinds, G) {
   if (P.game || P.kind === "entry") return;
   for (let s = 0; s < 4; s++) if (G[s].length && kinds[s] !== "none" && kinds[s] !== "entry" && kinds[s] !== P.kind && !(kinds[s] === "walk" && P.kind !== "cine" && P.kind !== "food")) {
     if (kinds[s] === "walk") continue;
-    const to = { food: 8, cine: 9 }[kinds[s]], z = 0.06, h = 3.48, at = [[24, 48 - z], [48 - z, 24], [24, 0.2 + z], [0.2 + z, 24]][s];
-    P.signs.push({ s, x: at[0], z: at[1], y: h, n: to || hash(P.bx, P.bz, s, 6107) % NAMES, c: to === 8 ? PINK : to === 9 ? CYAN : [PINK, CYAN, YEL, GRN, PURP, AMB][hash(P.bx, P.bz, s, 6108) % 6] });
+    const to = { food: 8, cine: 9 }[kinds[s]], z = 0.06, h = 3.48, at2 = [[24, 48 - z], [48 - z, 24], [24, 0.2 + z], [0.2 + z, 24]][s];
+    P.signs.push({ s, x: at2[0], z: at2[1], y: h, n: to || hash(P.bx, P.bz, s, 6107) % NAMES, c: to === 8 ? PINK : to === 9 ? CYAN : [PINK, CYAN, YEL, GRN, PURP, AMB][hash(P.bx, P.bz, s, 6108) % 6] });
   }
 }
 var wallOf = (s, u, y, o) => s === 0 ? [u, y, 48 - o] : s === 2 ? [u, y, 0.2 + o] : s === 1 ? [48 - o, y, u] : [0.2 + o, y, u];
@@ -3040,10 +3122,10 @@ var Damage = class {
     return o;
   }
 };
-function blow(D, w, at, q, give) {
+function blow(D, w, at2, q, give) {
   const { n, line, a } = q, odd = n % 2, col = (c) => odd ? [line, a * PW + c] : [a * PW + c, line], c0 = Math.max(0, Math.min(PW - 1, Math.floor(q.u / PX))), [X0, Z0] = col(c0);
-  if (at(X0, Z0) !== WALL) return null;
-  const nx = [0, 1, 0, -1][n], nz = [1, 0, -1, 0][n], thick = at(X0 - nx, Z0 - nz) !== OPEN && at(X0 - nx, Z0 - nz) !== LINTEL, k = pkey(n, line, a), t = HIT[q.t];
+  if (at2(X0, Z0) !== WALL) return null;
+  const nx = [0, 1, 0, -1][n], nz = [1, 0, -1, 0][n], thick = at2(X0 - nx, Z0 - nz) !== OPEN && at2(X0 - nx, Z0 - nz) !== LINTEL, k = pkey(n, line, a), t = HIT[q.t];
   const e = w.dmg[k] = w.dmg[k] || { h: [], g: 0, i: 0 };
   if (e.h.length >= 5 * 260) return null;
   const weak = 1 + HIT.weak * Math.min(0.6, D.area(D.mask(k)));
@@ -3067,15 +3149,15 @@ function blow(D, w, at, q, give) {
     drops.push("nails");
     e.i++;
   }
-  return { k, hit, id, drops, px: columns2(D, w, at, n, line, a), thick, area: ar };
+  return { k, hit, id, drops, px: columns2(D, w, at2, n, line, a), thick, area: ar };
 }
-function columns2(D, w, at, n, line, a) {
+function columns2(D, w, at2, n, line, a) {
   const px = [], odd = n % 2, k = pkey(n, line, a), k2 = pkey((n + 2) % 4, line, a), nx = [0, 1, 0, -1][n], nz = [1, 0, -1, 0][n];
   if (!w.dmg[k] && !D.m.has(k)) return px;
   const m = D.mask(k), o = D.mask(k2);
   for (let c = 0; c < PW; c++) {
     const [X, Z3] = odd ? [line, a * PW + c] : [a * PW + c, line];
-    if (at(X, Z3) !== WALL || at(X - nx, Z3 - nz) === WALL || at(X + nx, Z3 + nz) === WALL) continue;
+    if (at2(X, Z3) !== WALL || at2(X - nx, Z3 - nz) === WALL || at2(X + nx, Z3 + nz) === WALL) continue;
     const x0 = c * 8, low = Math.min(D.area(m, x0, x0 + 8, 2, 78), D.area(o, x0, x0 + 8, 2, 78));
     if (low < HIT.open) continue;
     if (c % 2 === 0 && !w.taken[cav(n, line, a) + ":" + c / 2]) continue;
@@ -3130,11 +3212,21 @@ var RECIPES = [
   R("lampc", "Ceiling light", "Light and power", "ceil", { wire: 2, scrap: 2, nails: 1 }, { prop: "c_lampc", y: 2.698, about: "Needs 2 units of power." }),
   R("panel", "Electrical panel", "Light and power", "wall", { scrap: 5, wire: 4, nails: 1 }, { prop: "panel", y: 1.45, about: "Gives 6 units. Taps whatever is in the wall." }),
   R("cable", "Power cable", "Light and power", "cable", { wire: 2 }, { max: 9, about: "From a panel to a lamp, or on from lamp to lamp. Up to 9 m." }),
+  // what is built of sawn wood, in the wood one chooses. The saw bench makes planks and the rest out of what is in the walls
+  R("sawbench", "Saw bench", "Sawn wood", "floor", { stud: 6, scrap: 5, wire: 1, nails: 2 }, { prop: "w_saw", about: "Push a stud through the blade and it is two planks. Standing at it, you can make the rest of this page." }),
+  R("w_wall", "Wooden wall, short", "Wooden house", "px", { plank: 5, stud: 1 }, { v: WOODW, cells: [4, 1], h: 2.7, prop: "w_wall", about: "0.8 m. Boards on both sides, a skirting and a rail." }),
+  R("w_walll", "Wooden wall, long", "Wooden house", "px", { plank: 14, stud: 3 }, { v: WOODW, cells: [12, 1], h: 2.7, prop: "w_walll", about: "2.4 m in one go." }),
+  R("w_half", "Wooden half wall", "Wooden house", "px", { plank: 3, stud: 1 }, { v: WOODH, cells: [4, 1], h: 1.04, prop: "w_half", about: "A parapet, or a counter." }),
+  R("w_pillar", "Wooden pillar", "Wooden house", "px", { wbeam: 1, plank: 1 }, { v: WOODW, cells: [1, 1], h: 2.7, prop: "w_pillar", about: "A post with a foot and a head." }),
+  R("w_beam", "Support beam", "Wooden house", "ceil", { wbeam: 2 }, { prop: "w_beam", y: 2.698, sq: 1, about: "2.4 m, right under the ceiling." }),
+  R("w_ceil", "Wooden ceiling", "Wooden house", "ceil", { plank: 4, batten: 2 }, { prop: "w_ceil", y: 2.3, grid: 1.2, about: "Boards on three beams." }),
+  R("w_roof", "Roof panel", "Wooden house", "ceil", { plank: 5, batten: 3 }, { prop: "w_roof", y: 1.94, grid: 1.2, about: "Shingles on rafters. Put two back to back and it is a roof." }),
+  R("w_panel", "Carved wall panel", "Wooden house", "wall", { wdeco: 1, wpanel: 1, nails: 1 }, { prop: "w_panel", y: 0.98, about: "For a wall one wants to look at." }),
   R("picture", "Picture", "Decoration", "wall", { stud: 1, nails: 1 }, { prop: "c_picture", y: 1.6, about: "Somebody\u2019s plan, framed." }),
   R("plant", "Wire plant", "Decoration", "floor", { wire: 2, scrap: 1, drywall: 1 }, { prop: "c_plant", about: "Does not need light. Nothing here does." }),
   R("rug", "Rug", "Decoration", "floor", { fabricr: 3 }, { prop: "c_rug", flat: 1, about: "Over the worst of the carpet." })
 ];
-var I = (id, k, name, needs, about, o) => R(id, name, "Things to carry", "hand", needs, { make: { k, ...o }, about });
+var I = (id, k, name, needs, about, o) => R(id, name, "Things to carry", "hand", needs, { make: { k, ...o && o.c ? { c: o.c } : {}, ...o && o.q ? { q: o.q } : {} }, ...o && o.near ? { near: o.near } : {}, about });
 RECIPES.unshift(
   I("m_satchel", "satchel", "Satchel", { fabricr: 6, wire: 1 }, "Couch cloth, stitched with wire. Eighteen more places."),
   I("m_pack", "pack", "Rucksack", { fabricr: 14, insul: 3, wire: 3, scrap: 2 }, "Padded straps, scrap buckles. Thirty more places."),
@@ -3148,16 +3240,22 @@ RECIPES.unshift(
   I("m_crowbar", "crowbar", "Crowbar", { scrap: 8 }, "Heavy. Best thing there is against a wall."),
   I("m_chalk", "chalk", "Chalk", { drywall: 1 }, "It is the same stuff.", { c: 2 })
 );
-var NAILS = { wall_s: [[-0.2, 0.2], 45], wall_l: [[-1, -0.35, 0.35, 1], 130], wall_r: [[-0.2, 0.2], 80], wall_h: [[-0.2, 0.2], 20], pillar: [[-0.1, 0.1], 160], window: [[-0.2, 0.2], 40], frame: [[-0.43, 0.43], 26] };
+for (const q of [I("m_plank", "plank", "Planks", { stud: 1 }, "Two out of every stud.", { c: 2, near: "saw" }), I("m_wbeam", "wbeam", "Structural beam", { stud: 2 }, "Two studs, squared and glued.", { near: "saw" }), I("m_wpanel", "wpanel", "Building panel", { plank: 2 }, "Planks joined edge to edge.", { near: "saw" }), I("m_batten", "batten", "Battens", { plank: 1 }, "Two bundles out of every plank.", { c: 2, near: "saw" }), I("m_wdeco", "wdeco", "Carved panel", { wpanel: 1, batten: 1 }, "The decorative one: a frame and a rosette.", { near: "saw" })]) {
+  q.cat = "Sawn wood";
+  RECIPES.push(q);
+}
+RECIPES.splice(RECIPES.findIndex((r) => r.id === "m_compass") + 1, 0, I("m_cords", "cords", "Cord compass", { scrap: 3, wire: 4, nails: 1 }, "It knows where you are: X, Y and Z."));
+var NAILS = { w_wall: [[-0.2, 0.2], 50], w_walll: [[-1, -0.35, 0.35, 1], 140], w_half: [[-0.2, 0.2], 24], w_pillar: [[0], 40], wall_s: [[-0.2, 0.2], 45], wall_l: [[-1, -0.35, 0.35, 1], 130], wall_r: [[-0.2, 0.2], 80], wall_h: [[-0.2, 0.2], 20], pillar: [[-0.1, 0.1], 160], window: [[-0.2, 0.2], 40], frame: [[-0.43, 0.43], 26] };
 for (const r of RECIPES) if (r.place === "px") {
   r.at = NAILS[r.id][0];
   r.kg = NAILS[r.id][1];
 }
+for (const r of RECIPES) if (WBASE.some((k) => r.needs[k])) r.wood = 1;
 var RECIPE = Object.fromEntries(RECIPES.map((r) => [r.id, r]));
 var CATS = [...new Set(RECIPES.map((r) => r.cat))];
 var RETURN = 0.75;
 var BENCH = 0.75;
-var cost = (r, bench) => Object.fromEntries(Object.entries(r.needs).map(([k, n]) => [k, bench ? Math.max(1, Math.ceil(n * BENCH)) : n]));
+var cost = (r, bench, m = 0) => Object.fromEntries(Object.entries(r.needs).map(([k, n]) => [kindOf(k, m), bench ? Math.max(1, Math.ceil(n * BENCH)) : n]));
 
 // src/build/place.js
 function cells(r, X, Z3, q) {
@@ -3212,7 +3310,7 @@ function check(e, b, skip) {
       if (e.at(X, Z3) !== OPEN) return "It does not fit: a wall.";
       const x = (X + 0.5) * PX, z = (Z3 + 0.5) * PX, me = { x, z, w: 0.099, d: 0.099, a: 0 };
       for (const p of e.people || []) if (overlap2(me, { x: p.x, z: p.z, w: 0.23, d: 0.23, a: 0 })) return "Somebody is standing there.";
-      for (const q of e.boxes(x, z, 2.2)) if (q.id !== skip && !(r.v === 6 && q.y > 1.04) && overlap2(me, q)) return "Something is in the way.";
+      for (const q of e.boxes(x, z, 2.2)) if (q.id !== skip && !((r.v === 6 || r.v === 15) && q.y > 1.04) && overlap2(me, q)) return "Something is in the way.";
     }
     return "";
   }
@@ -3232,14 +3330,15 @@ function check(e, b, skip) {
   if (r.place === "ceil") {
     const w = wall(f.w, f.d, a);
     if (w) return w;
-    for (const q of near) if (q.hang && overlap2({ x: b.x, z: b.z, w: f.w / 2 - 0.01, d: f.d / 2 - 0.01, a }, q)) return "Something is in the way.";
-    return clear(f.w, f.d, b.y - (r.prop === "c_ceil" ? 0 : f.h), b.y + 0.05, a, true);
+    const y0 = f.up ? b.y : b.y - f.h, y1 = f.up ? b.y + f.h : b.y;
+    for (const q of near) if (q.hang && y1 > q.y + 0.01 && y0 < q.h - 0.06 && overlap2({ x: b.x, z: b.z, w: f.w / 2 - 0.01, d: f.d / 2 - 0.01, a }, q)) return "Something is in the way.";
+    return clear(f.w, f.d, b.y - (f.up ? 0 : f.h), b.y + 0.05, a, true);
   }
   if (r.place === "wall") {
     const n = Math.round(b.r) & 3, nx = [0, 1, 0, -1][n], nz = [1, 0, -1, 0][n];
     for (const o of [-f.w / 2 + 0.02, 0, f.w / 2 - 0.02]) {
       const x = b.x + nz * o, z = b.z - nx * o, v = e.at(Math.floor((x - nx * 0.1) / PX), Math.floor((z - nz * 0.1) / PX));
-      if (v !== WALL && v !== BUILT && v !== REINF) return "It needs a wall behind it.";
+      if (v !== WALL && v !== BUILT && v !== REINF && v !== WOODW) return "It needs a wall behind it.";
       if (e.at(Math.floor((x + nx * 0.05) / PX), Math.floor((z + nz * 0.05) / PX)) !== OPEN) return "Something is in the way.";
       for (const y of [b.y - f.h / 2, b.y, b.y + f.h / 2]) if (e.broken && e.broken(n, x - nx * 3e-3, y, z - nz * 3e-3)) return "There is a hole in the wall there.";
     }
@@ -3276,6 +3375,10 @@ function buildAct(au, a, who) {
       const k = old ? old.k : String(a.k), r = RECIPE[k];
       if (!r || r.place === "cable" || r.place === "hand") return no("unknown");
       const b = { id: old ? old.id : "B" + w.nid++, k, x: +a.x, y: +a.y || 0, z: +a.z, r: +a.r || 0, by: old ? old.by : who };
+      {
+        const m = old ? old.m : r.wood && a.m > 0 && a.m < 8 ? a.m | 0 : 0;
+        if (m) b.m = m;
+      }
       if (![b.x, b.y, b.z, b.r].every(Number.isFinite)) return no("bad");
       if (b.z * (r.place === "px" ? PX : 1) >= POOLZ - 1) return no("Nothing holds on wet tile.");
       if (b.z * (r.place === "px" ? PX : 1) < HOTZ + 1) return no("Not in the hotel.");
@@ -3345,7 +3448,7 @@ function buildAct(au, a, who) {
       const give = {};
       for (const k in r.needs) {
         const n = Math.floor(r.needs[k] * RETURN);
-        if (n > 0) give[k] = n;
+        if (n > 0) give[kindOf(k, b.m)] = n;
       }
       const nn = num(b.n);
       if (nn) give.nails = (give.nails || 0) + nn;
@@ -3525,7 +3628,7 @@ var Authority = class {
       const k = pkey(n, c.line, c.a);
       if (!this.w.dmg[k] && !this.D.m.has(k)) continue;
       const m = this.D.mask(k);
-      if (it.k === "stud" ? this.D.area(m, Math.max(0, Math.floor(it.x / 0.025) - 4), Math.floor(it.x / 0.025) + 4, 16, 78) > 0.3 : this.D.broken(m, it.x, it.y) || this.D.broken(m, it.x + 0.04, it.y + 0.04) || this.D.broken(m, it.x - 0.04, it.y - 0.04)) return { u, k: it.k, ...it.k === "stud" ? { c: 2 } : {} };
+      if (it.k === "stud" ? this.D.area(m, Math.max(0, Math.floor(it.x / 0.025) - 4), Math.floor(it.x / 0.025) + 4, 16, 78) > 0.3 : this.D.broken(m, it.x, it.y) || this.D.broken(m, it.x + 0.04, it.y + 0.04) || this.D.broken(m, it.x - 0.04, it.y - 0.04)) return it.k === "stud" ? { u, k: kindOf("stud", woodIn(this.w.seed, c.v, c.line, c.a)), c: 2 } : { u, k: it.k };
     }
     return null;
   }
@@ -3584,7 +3687,7 @@ var Authority = class {
         if (!l) return no("gone");
         w.taken[u] = 1;
         this.emit({ d: "gone", u, gen: 1, by: who });
-        if (u[0] === "W" && l.k === "stud") {
+        if (u[0] === "W" && baseOf(l.k) === "stud") {
           const c = cavity(u);
           this.open(c.v, c.line, c.a, columns2(this.D, w, (X, Z3) => this.at(X, Z3), c.v, c.line, c.a));
         }
@@ -4075,7 +4178,13 @@ var Realm = class {
       const f = p.f;
       if (!f || p.k === "spot" || p.k === "papers" || p.k === "tile_bad") continue;
       const zc = f.wall ? f.d / 2 : 0;
-      o.push({ x: p.x + Math.sin(p.ang) * zc, z: p.z + Math.cos(p.ang) * zc, w: f.w / 2, d: f.d / 2, a: p.ang, y: f.wall ? p.y - f.h / 2 : f.hang ? p.y - (p.k === "c_ceil" ? 0 : f.h) : p.y, h: f.wall ? p.y + f.h / 2 : f.hang ? p.y + 0.05 : p.y + (f.deck || f.h < 0.05 ? 0.012 : f.h), id: p.id, frame: f.frame, leaf: f.leaf, wall: f.wall, hang: f.hang, my: p.y, mh: f.h, ...f.leaf ? { fx: p.x, fz: p.z, w: 0.02, d: 0.02 } : {} });
+      o.push({ x: p.x + Math.sin(p.ang) * zc, z: p.z + Math.cos(p.ang) * zc, w: f.w / 2, d: f.d / 2, a: p.ang, y: f.wall ? p.y - f.h / 2 : f.hang ? p.y - (f.up ? 0 : f.h) : p.y, h: f.wall ? p.y + f.h / 2 : f.hang ? p.y + (f.up ? Math.max(0.05, f.h) : 0.05) : p.y + (f.deck || f.h < 0.05 ? 0.012 : f.h), id: p.id, frame: f.frame, leaf: f.leaf, wall: f.wall, hang: f.hang, my: p.y, mh: f.h, ...f.leaf ? { fx: p.x, fz: p.z, w: 0.02, d: 0.02 } : {} });
+    }
+    for (const id in this.w.built) {
+      const b = this.w.built[id];
+      if (!b.l || !b.px) continue;
+      const [L, D] = RECIPE[b.k].cells, w = b.r & 1 ? D : L, d = b.r & 1 ? L : D, X = (b.x + w / 2) * PX, Z3 = (b.z + d / 2) * PX;
+      if (Math.abs(X - x) < r + 2 && Math.abs(Z3 - z) < r + 2) o.push({ x: X, z: Z3, w: L * PX / 2, d: D * PX / 2, a: (b.r & 1) * Math.PI / 2, y: 0, h: RECIPE[b.k].h, id });
     }
     return o;
   }
@@ -4267,8 +4376,8 @@ var Realm = class {
     this.dirty = true;
   }
   fall(p, it) {
-    const P = this.w.players[p.id], at = p.at || { x: P.pos[0], z: P.pos[1], floor: P.y || 0 };
-    this.au.do({ a: "drop", it, p: [at.x + (Math.random() - 0.5) * 0.6, (at.floor || 0) + 0.6, at.z + (Math.random() - 0.5) * 0.6], r: [0, 0, 0, 1], v: [0, 0, 0] }, "");
+    const P = this.w.players[p.id], at2 = p.at || { x: P.pos[0], z: P.pos[1], floor: P.y || 0 };
+    this.au.do({ a: "drop", it, p: [at2.x + (Math.random() - 0.5) * 0.6, (at2.floor || 0) + 0.6, at2.z + (Math.random() - 0.5) * 0.6], r: [0, 0, 0, 1], v: [0, 0, 0] }, "");
   }
   keep(p, k, ack) {
     if (!k || !k.body || typeof k.body !== "object" || !Array.isArray(k.pos) || JSON.stringify(k).length > 22e4) return;
@@ -4372,11 +4481,11 @@ var Realm = class {
   act(p, n, a, inv, ack) {
     const id = p.id, P = this.w.players[id], no = (why, x) => ({ ok: false, why, ...x });
     if (!a || typeof a.a !== "string" || !P) return no("bad");
-    const at = this.place(a), T = Date.now();
-    if (at && p.at && !at.every(Number.isFinite)) return no("bad");
-    if (at && p.at && Math.hypot(at[0] - p.at.x, at[2] - p.at.z) > REACH) return no("far");
-    if (at && /^(hit|tile|build|move|unbuild|nail|drive|pry|link|unlink|put|get|take)$/.test(a.a)) {
-      const o = this.zone(at[0], at[2]);
+    const at2 = this.place(a), T = Date.now();
+    if (at2 && p.at && !at2.every(Number.isFinite)) return no("bad");
+    if (at2 && p.at && Math.hypot(at2[0] - p.at.x, at2[2] - p.at.z) > REACH) return no("far");
+    if (at2 && /^(hit|tile|build|move|unbuild|nail|drive|pry|link|unlink|put|get|take)$/.test(a.a)) {
+      const o = this.zone(at2[0], at2[2]);
       if (o && !this.guest(o, id)) {
         if (T - (p.zt || 0) > 3e3) {
           p.zt = T;
@@ -4397,11 +4506,11 @@ var Realm = class {
     if (a.a === "build") {
       const r3 = RECIPE[a.k];
       if (!r3) return no("unknown");
-      need = cost(r3, true);
-      if (!this.pays(p, need, at)) return no("Not enough material.");
+      need = cost(r3, true, r3.wood ? a.m | 0 : 0);
+      if (!this.pays(p, need, at2)) return no("Not enough material.");
     } else if (a.a === "link") {
       need = cost(CABLE, true);
-      if (!this.pays(p, need, at)) return no("Not enough material.");
+      if (!this.pays(p, need, at2)) return no("Not enough material.");
     } else if (a.a === "nail") {
       need = { nails: 1 };
       if (!this.pays(p, need, null)) return no("bad");
@@ -4419,10 +4528,12 @@ var Realm = class {
       case "craft": {
         const r3 = RECIPE[a.r];
         if (!r3 || !r3.make) return no("unknown");
-        need = cost(r3, true);
+        const m = r3.wood ? a.m | 0 : 0;
+        if (r3.near === "saw" && p.at && !this.around(p.at.x, p.at.z, 4).some((q) => q.f && q.f.saw)) return no("You need a saw bench for that.");
+        need = cost(r3, true, m);
         if (!this.pays(p, need, p.at ? [p.at.x, 0, p.at.z] : null)) return no("Not enough material.");
         this.debt(p, n, need);
-        this.owe(p, n, r3.make);
+        this.owe(p, n, { ...r3.make, k: kindOf(r3.make.k, m) });
         return { ok: true };
       }
       case "give": {
@@ -4498,13 +4609,13 @@ var Realm = class {
     return r;
   }
   // has he got what this costs: on him, or in boxes near by
-  pays(p, need, at) {
+  pays(p, need, at2) {
     const h = this.known(p);
     for (const d of p.debts) h[d.k] = (h[d.k] || 0) - d.c;
     const box = {};
-    if (at) for (const id in this.w.store) {
+    if (at2) for (const id in this.w.store) {
       const q = this.spot(id);
-      if (q && Math.hypot(q[0] - (p.at ? p.at.x : at[0]), q[2] - (p.at ? p.at.z : at[2])) < PAYR) count(this.w.store[id], box);
+      if (q && Math.hypot(q[0] - (p.at ? p.at.x : at2[0]), q[2] - (p.at ? p.at.z : at2[2])) < PAYR) count(this.w.store[id], box);
     }
     return Object.keys(need).every((k) => Math.max(0, h[k] || 0) + (box[k] || 0) >= need[k]);
   }

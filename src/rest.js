@@ -1,5 +1,5 @@
 // What a thing can stand on: every flat part of every piece of furniture, taken from the model itself, so a shelf has boards and a locker has a floor.
-import * as T from 'three'; import { F } from './furniture.js'; import { restQuat, LIES } from './pose.js';
+import * as T from 'three'; import { F } from './furniture.js'; import { restQuat, LIES } from './pose.js'; import { WBASE, WOODS, kindOf } from './build/wood.js';
 const C = .02, a = new T.Vector3(), b = new T.Vector3(), c = new T.Vector3(), n = new T.Vector3(), up = new T.Vector3(0, 1, 0), t = new T.Vector3(), qq = new T.Quaternion(), qy = new T.Quaternion(), e = new T.Euler();
 const cache = new Map(), SHUT = new Set(['cabinet', 'vending', 'cooler', 'fountain', 'c_barrel', 'c_nightstand']);
 export function boards(k, g) { // for each 2 cm square: the heights where something can lie
@@ -14,7 +14,7 @@ export function shut(p, val, lid) { const f = p.f; if (!f) return true; if (f.fl
 // the highest place below y at this point of the piece (in its own space), or null
 export function under(p, g, x, z, y) { const m = boards(g.key, g.geo), i = Math.floor((x - m.x) / C), j = Math.floor((z - m.z) / C); if (i < 0 || j < 0 || i >= m.w || j >= m.d) return null; const L = m.L[j * m.w + i]; if (!L) return null; let h = null; for (const q of L) if (q <= y && (h === null || q > h)) h = q; return h; }
 // how a thing comes to rest: it stays standing if it was let go roughly upright, else it lies down
-const FLAT = new Set(['hammer', 'crowbar', 'pencil', 'chalk', 'stud']); // these never stand on their end
+const FLAT = new Set(['hammer', 'crowbar', 'pencil', 'chalk', ...WBASE.slice(0, 3).flatMap(b => WOODS.map((_, w) => kindOf(b, w))), ...WOODS.map((_, w) => kindOf('batten', w))]); // these never stand on their end
 export function settleQuat(k, q, info) {
   e.setFromQuaternion(q, 'YXZ'); a.copy(up).applyQuaternion(q); const s = info.size; if (FLAT.has(k)) { b.set(k === 'hammer' || k === 'crowbar' ? 0 : 1, k === 'hammer' || k === 'crowbar' ? 1 : 0, 0).applyQuaternion(q); const yaw = Math.atan2(-b.z, b.x); if (k === 'hammer' || k === 'crowbar') return qy.setFromAxisAngle(up, yaw).clone().multiply(qq.setFromEuler(new T.Euler(0, 0, -Math.PI / 2))).multiply(new T.Quaternion().setFromAxisAngle(up, k === 'hammer' ? Math.PI / 2 : Math.PI / 2)); return qy.setFromAxisAngle(up, yaw).clone(); }
   const thin = s.y < .5 * Math.min(s.x, s.z), lim = thin ? .15 : .80; if (Math.abs(a.y) > lim) { const to = b.set(0, a.y > 0 ? 1 : -1, 0); return new T.Quaternion().setFromUnitVectors(a, to).multiply(q); } // upright, or the other way up

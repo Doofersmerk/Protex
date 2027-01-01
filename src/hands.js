@@ -1,5 +1,5 @@
 // The player's own hands: rigged, with fingers that close round what they hold, in the cuffs of a work shirt.
-import * as T from 'three'; import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'; import { GRIPS } from './grips.js'; import { plainMat } from './gfx/batch.js';
+import * as T from 'three'; import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'; import { GRIPS } from './grips.js'; import { spread } from './build/wood.js'; import { plainMat } from './gfx/batch.js';
 const FING = ['index-finger', 'middle-finger', 'ring-finger', 'pinky-finger'], SEG = ['phalanx-proximal', 'phalanx-intermediate', 'phalanx-distal'];
 const SKIN = '(vec3(.52, .315, .215) * (.90 + .16 * hash12(floor(vL.xy * 420.) + floor(vL.z * 420.) * 3.7)) * mix(vec3(1.), vec3(1.10, .84, .76), smoothstep(-.07, -.115, vL.y) * .8) * (.86 + .2 * smoothstep(.02, -.02, vL.y)))';
 const CLOTH = '(uCol * (.72 + .5 * step(.5, fract((vUv.x * 90. + vUv.y * 60.))) * .5 + .3 * hash12(floor(vUv * vec2(260., 180.)))) * (.75 + .25 * smoothstep(0., .1, vUv.y)))';
@@ -24,4 +24,4 @@ export const CURL = { none: [.12, .10, .14, .18, .22], point: [.55, .02, .85, .9
 CURL.can_peaches = CURL.can_soup = CURL.can_beans;
 for (const k of ['water_cap', 'almond_cap', 'jug_cap', 'lid', 'cracker', 'cookie', 'chip', 'apricot']) CURL[k] = [.72, .55, .80, .88, .92]; CURL.watch = [.66, .52, .62, .7, .78]; CURL.gauze = [.4, .55, .56, .58, .6]; CURL.twist = [.62, .60, .66, .72, .78]; CURL.pinch = [.72, .60, .82, .9, .92];
 Object.assign(CURL, { drywall: [.5, .55, .55, .6, .62], tile: [.5, .55, .55, .6, .62], stud: [.42, .55, .56, .58, .62], scrap: [.4, .45, .46, .48, .52], wire: [.6, .8, .82, .85, .88], insul: [.35, .42, .42, .45, .5], nails: [.45, .42, .42, .45, .5], concrete: [.3, .36, .36, .38, .42], fabricr: [.45, .5, .5, .52, .56], hammer: [.75, .86, .88, .9, .92], crowbar: [.75, .88, .9, .92, .94] });
-for (const k in GRIPS) CURL[k] = GRIPS[k];
+for (const k in GRIPS) CURL[k] = GRIPS[k]; spread(CURL);

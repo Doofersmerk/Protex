@@ -1,6 +1,6 @@
 """Pictures of the ARCADE: twelve made up games (side art, marquees, screens), posters, neon signs, two black light carpets, two murals.  python3 tools/make_arcade_tex.py [part,part]   then make_astc.py arc_*"""
 import os,sys,math,random,numpy as np; from PIL import Image,ImageDraw,ImageFilter,ImageFont,ImageChops,ImageEnhance; from scipy.ndimage import gaussian_filter
-H=os.path.dirname(os.path.abspath(__file__)); O=H+'/../public/tex/'; F=os.environ.get('FONTS','/home/claude/work/f')+'/'; PARTS=sys.argv[1].split(',') if len(sys.argv)>1 else ['art','scr','sign','car','mur']; ft=lambda n,s:ImageFont.truetype(F+n+'.ttf',s); pi=math.pi
+H=os.path.dirname(os.path.abspath(__file__)); O=H+'/../public/tex/'; F=os.environ.get('FONTS','/home/dev/work/f')+'/'; PARTS=sys.argv[1].split(',') if len(sys.argv)>1 else ['art','scr','sign','car','mur']; ft=lambda n,s:ImageFont.truetype(F+n+'.ttf',s); pi=math.pi
 def lerp(a,b,t): return tuple(int(a[i]+(b[i]-a[i])*t) for i in range(3))
 def grad(w,h,*st): # colours from top to bottom
     a=np.zeros((h,w,3)); ys=np.linspace(0,1,h); P=np.linspace(0,1,len(st)); 

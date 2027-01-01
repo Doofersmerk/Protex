@@ -1,7 +1,7 @@
 """Printed things: packets, tins, signs, notes. All brands are made up. Needs the fonts as .ttf in $FONTS (from @fontsource, OFL).  python3 tools/make_labels.py OUTDIR"""
 import os,sys,numpy as np
 from PIL import Image,ImageDraw,ImageFont,ImageFilter,ImageChops
-F=os.environ.get('FONTS','/home/claude/work/f'); O=sys.argv[1] if len(sys.argv)>1 else '/home/claude/work/lab'; r=np.random.default_rng(12)
+F=os.environ.get('FONTS','/home/dev/work/f'); O=sys.argv[1] if len(sys.argv)>1 else '/home/dev/work/lab'; r=np.random.default_rng(12)
 def f(n,s): return ImageFont.truetype(f'{F}/{n}.ttf',int(s))
 SLAB,LG,SE,PAC,OSW,OSB,BC,BCB,CP,AN,ANB,HW,LCD='alfa-slab-one-400','league-gothic-400','special-elite-400','pacifico-400','oswald-400','oswald-700','barlow-condensed-400','barlow-condensed-700','courier-prime-400','archivo-narrow-400','archivo-narrow-700','reenie-beanie-400','share-tech-mono-400'
 def T(d,x,y,s,font,size,fill,a='mm',**k): d.text((x,y),s,font=f(font,size),fill=fill,anchor=a,**k)

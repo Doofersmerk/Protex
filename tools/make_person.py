@@ -2,7 +2,7 @@
    python3 tools/make_person.py; python3 tools/make_hats.py (hats; how far hair goes in under them); python3 tools/make_astc.py person_c person_n person_h"""
 import bpy, bmesh, json, math, os, sys, numpy as np
 from mathutils import Vector, Matrix; from mathutils.kdtree import KDTree; from mathutils.noise import noise as pn, fractal
-MH='/home/claude/src3p/mh/makehuman/data/'; W='/home/claude/work/person'; OUT=os.path.dirname(os.path.abspath(__file__))+'/../public'; LOOK='look' in sys.argv; AS='/home/claude/src3p/mhcc0/'
+MH='/home/dev/src3p/mh/makehuman/data/'; W='/home/dev/work/person'; OUT=os.path.dirname(os.path.abspath(__file__))+'/../public'; LOOK='look' in sys.argv; AS='/home/dev/src3p/mhcc0/'
 bpy.ops.wm.read_factory_settings(use_empty=True)
 # ---------------------------------------------------------------- the base
 V=[];UV=[];F={};cur=None
@@ -103,10 +103,10 @@ for s in('l','r'):
             for a in range(1,len(f)-1): q=[f[0],f[a],f[a+1]]; t.append(q); u.append([((ET[0]+210+(V[i][0]-c[0])*ppm)/AZ,1-(ET[1]+140-(V[i][1]-c[1])*ppm)/AZ) for i in q])
     w=np.zeros_like(WM); w[:,B.index('head')]=1; P.append(['eye'+s,3,V,np.array(t),np.array(u),w])
 # ---- the knitted cap comes from the older sheet
-import struct; old=open('/home/claude/work/person/person_old.bin','rb').read(); hl=struct.unpack('<I',old[:4])[0]; oh=json.loads(old[4:4+hl]); o=4+hl; N=oh['n']
+import struct; old=open('/home/dev/work/person/person_old.bin','rb').read(); hl=struct.unpack('<I',old[:4])[0]; oh=json.loads(old[4:4+hl]); o=4+hl; N=oh['n']
 def take(t,k): 
     global o; sz=np.dtype(t).itemsize; a=np.frombuffer(old,t,N*k,o).reshape(N,k); o+=(N*k*sz+3)//4*4; return a
-op=take('<f4',3).astype(float); take('i1',3); ou=take('<u2',2)/65535.; take('u1',4); take('u1',4); opart=take('u1',1)[:,0]; oi=np.frombuffer(old,'<u2',oh['i'],o).astype(int)[:oh.get('base',[0,oh['i']])[1]].reshape(-1,3); ct=oi[opart[oi[:,0]]==7]; cu=ou[ct]; lo,hi=cu.reshape(-1,2).min(0),cu.reshape(-1,2).max(0); CT=(424,1762,330,280); im=lin(img('/home/claude/work/person/person_old_c.jpg')); H0=im.shape[0]; bx=(int(lo[0]*H0)-3,int((1-hi[1])*H0)-3,int(hi[0]*H0)+3,int((1-lo[1])*H0)+3); put(crop(im,bx,CT),CT); w=np.zeros((N,len(B))); w[:,B.index('head')]=1; P.append(['beanie',7,op,ct,rect(H0,bx,CT)(cu),w])
+op=take('<f4',3).astype(float); take('i1',3); ou=take('<u2',2)/65535.; take('u1',4); take('u1',4); opart=take('u1',1)[:,0]; oi=np.frombuffer(old,'<u2',oh['i'],o).astype(int)[:oh.get('base',[0,oh['i']])[1]].reshape(-1,3); ct=oi[opart[oi[:,0]]==7]; cu=ou[ct]; lo,hi=cu.reshape(-1,2).min(0),cu.reshape(-1,2).max(0); CT=(424,1762,330,280); im=lin(img('/home/dev/work/person/person_old_c.jpg')); H0=im.shape[0]; bx=(int(lo[0]*H0)-3,int((1-hi[1])*H0)-3,int(hi[0]*H0)+3,int((1-lo[1])*H0)+3); put(crop(im,bx,CT),CT); w=np.zeros((N,len(B))); w[:,B.index('head')]=1; P.append(['beanie',7,op,ct,rect(H0,bx,CT)(cu),w])
 # ---------------------------------------------------------------- hair, brows, lashes: a second sheet, with holes. Grey: the game gives the colour
 HZ=2048; PH=np.zeros((HZ,HZ,4)); CEL=[(i%3*682,i//3*682,682,682) for i in range(9)]; HAIR=[('short','short02',.90),('swept','short04',1.1),('parted','short03',1.),('bob','bob02',1.),('long','long01',1.),('curls','afro01',1.25),('tail','ponytail01',1.)]
 for (n,src,g),at in zip(HAIR,CEL):

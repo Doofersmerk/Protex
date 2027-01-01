@@ -2,7 +2,7 @@
    Blender as a module (pip install bpy).  python3 tools/make_props.py [only,these]   needs make_labels.py first"""
 import bpy, bmesh, math, sys, os, numpy as np
 from mathutils import Vector, Matrix, Euler
-HERE=os.path.dirname(os.path.abspath(__file__)); LAB=os.environ.get('LABELS','/home/claude/work/lab'); OUT=HERE+'/../public'; WORK='/home/claude/work/bake'; os.makedirs(WORK,exist_ok=True)
+HERE=os.path.dirname(os.path.abspath(__file__)); LAB=os.environ.get('LABELS','/home/dev/work/lab'); OUT=HERE+'/../public'; WORK='/home/dev/work/bake'; os.makedirs(WORK,exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True); S=bpy.context.scene; S.render.engine='CYCLES'; S.cycles.device='CPU'; S.cycles.samples=24; S.render.threads_mode='AUTO'; S.cycles.use_denoising=False
 if not S.world: S.world=bpy.data.worlds.new('w')
 R=np.random.default_rng(3); MODELS={}; PARTS=[]

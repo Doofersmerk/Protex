@@ -1,5 +1,5 @@
 import numpy as np; from PIL import Image, ImageDraw, ImageFont, ImageFilter
-OUT='/home/claude/store/'; F='/tmp/anton.ttf'; rng=np.random.default_rng(7)
+OUT='/home/dev/store/'; F='/tmp/anton.ttf'; rng=np.random.default_rng(7)
 def grade(im):
     a=np.asarray(im.convert('RGB')).astype('f4')/255; h,w=a.shape[:2]; lin=a**2.2; L=lin.mean(2,keepdims=True)
     br=np.clip((a.min(2)-.80)/.15,0,1)[...,None]*lin; g=np.zeros_like(lin)
@@ -27,4 +27,4 @@ ic=crop(sq,512,512); put(ic,512,512,.80,'icon-512x512.png')
 m=title(4000,2200,.94); bb=m.getbbox(); m=m.crop((bb[0]-40,bb[1]-40,bb[2]+40,bb[3]+40)); o=Image.new('RGBA',m.size,(247,244,236,255)); o.putalpha(m)
 if o.size[1]>1440: o=o.resize((int(o.size[0]*1440/o.size[1]),1440),Image.LANCZOS)
 o.save(OUT+'logo-transparent.png'); print('logo',o.size)
-ic5=crop(sq,512,512); put(ic5,512,512,.60,'../hollow/icon-512-maskable.png'); a=Image.open(OUT+'icon-512x512.png'); a.save('/home/claude/hollow/icon-512.png'); a.resize((192,192),Image.LANCZOS).save('/home/claude/hollow/icon-192.png')
+ic5=crop(sq,512,512); put(ic5,512,512,.60,'../hollow/icon-512-maskable.png'); a=Image.open(OUT+'icon-512x512.png'); a.save('/home/dev/hollow/icon-512.png'); a.resize((192,192),Image.LANCZOS).save('/home/dev/hollow/icon-192.png')

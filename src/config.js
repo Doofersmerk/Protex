@@ -1,5 +1,5 @@
 // Hollow Reality: every number that decides how the game plays, in one place.
-export const VERSION = '1.0.10';
+export const VERSION = '1.1.0';
 export const PX = 0.2;                 // metres per pixel of the floor plan
 export const CH = 120;                 // pixels per chunk (24 m)
 export const BL = 240;                 // pixels per block (2 x 2 chunks, 48 m): rooms are laid out a block at a time
@@ -10,9 +10,9 @@ export const HALF = 1.04;              // top of a half-height wall
 export const OPEN = 0, WALL = 1, LINTEL = 2, LOW = 3;       // what a pixel of the plan can be
 
 export const BUILT = 4, REINF = 5, HALFB = 6, WINDOW = 7, LINB = 8;      // what players build: board wall, sheet metal wall, half wall, window, opening with a header
-export const SILL = 0.9, WTOP = 2.0;
+export const WOODW = 14, WOODH = 15, SILL = 0.9, WTOP = 2.0;
 // where a pixel is solid, from the floor up
-export const SOLID = [[], [[0, H]], [[HEAD, H]], [[0, HALF]], [[0, H]], [[0, H]], [[0, HALF]], [[0, SILL], [WTOP, H]], [[HEAD, H]], [[0, H]], [[HEAD, H]], [[0, SILL], [WTOP, H]], [[0, H]], [[HEAD, H]]];       // 9 to 11: the walls, doors and windows of a house in a hall; 12: a round column in the pools; 13: the doorway of a hotel room, closed as far as light goes
+export const SOLID = [[], [[0, H]], [[HEAD, H]], [[0, HALF]], [[0, H]], [[0, H]], [[0, HALF]], [[0, SILL], [WTOP, H]], [[HEAD, H]], [[0, H]], [[HEAD, H]], [[0, SILL], [WTOP, H]], [[0, H]], [[HEAD, H]], [[0, H]], [[0, HALF]]];       // 14, 15: walls of wood, drawn as things (c_ and w_ models), not as part of the walls; 9 to 11: the walls, doors and windows of a house in a hall; 12: a round column in the pools; 13: the doorway of a hotel room, closed as far as light goes
 export const COL = 12, DOORX = 13;
 
 export const POOLB = 120, POOLZ = POOLB * BLM;      // from this block on it is Level 37

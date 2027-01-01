@@ -1,7 +1,7 @@
 """The cardboard box, shut and open: corrugated board, print, tape, dents.  python3 tools/make_box.py labels   then  PART=b2 python3 tools/make_box.py   then pack_props.py"""
 import os,sys; HERE=os.path.dirname(os.path.abspath(__file__))
 if len(sys.argv)>1 and sys.argv[1]=='labels':
-    import numpy as np, random; from PIL import Image, ImageDraw, ImageFont, ImageFilter; F='/home/claude/work/f/'; O='/home/claude/work/lab/'; f=lambda n,s:ImageFont.truetype(F+n+'.ttf',s); g=np.random.default_rng(3)
+    import numpy as np, random; from PIL import Image, ImageDraw, ImageFont, ImageFilter; F='/home/dev/work/f/'; O='/home/dev/work/lab/'; f=lambda n,s:ImageFont.truetype(F+n+'.ttf',s); g=np.random.default_rng(3)
     def board(w,h,sd):
         g=np.random.default_rng(sd); n=lambda s:np.asarray(Image.fromarray((g.random((max(2,int(h/s[1])),max(2,int(w/s[0]))))*255).astype('u1')).resize((w,h),Image.BICUBIC)).astype('f4')/255-.5; a=np.ones((h,w,3),'f4')*np.array([176,134,86],'f4'); a+=(n((90,60))*26+n((3,40))*13+n((2,2))*14+n((14,3))*8)[...,None]*np.array([1,.94,.80]); x=np.arange(w); a+=(np.sin(x/w*150*6.2832)*3.2)[None,:,None]; return Image.fromarray(np.clip(a,0,255).astype('u1'))
     def ink(im,fn,c,sd=1):
