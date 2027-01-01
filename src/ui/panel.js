@@ -10,7 +10,7 @@ function paperTile() { return PAPER || (PAPER = noiseCanvas(256, 256, (i, j) => 
 function feltTile() { return FELT || (FELT = noiseCanvas(256, 240, (i, j) => { const r = j % 12, k = r < 2 ? .42 : (r < 4 ? 1.35 : 1); const v = (Math.random() * 9 + 20) * k; return [v, v * .99, v * .94]; })); }
 export const INK = '#26241f', PEN = '#2b3f7c', RED = '#93291f';
 
-const VS = 'varying vec3 vP, vL, vN; varying float vD, vK; varying vec2 vUv; void main(){ vUv = uv; vL = position; vK = 0.; vec4 w = modelMatrix * vec4(position, 1.); vP = w.xyz; vN = normalize(mat3(modelMatrix) * normal); vec4 mv = modelViewMatrix * vec4(position, 1.); vD = length(mv.xyz); gl_Position = projectionMatrix * mv; }';
+export const VS = 'varying vec3 vP, vL, vN; varying float vD, vK; varying vec2 vUv; void main(){ vUv = uv; vL = position; vK = 0.; vec4 w = modelMatrix * vec4(position, 1.); vP = w.xyz; vN = normalize(mat3(modelMatrix) * normal); vec4 mv = modelViewMatrix * vec4(position, 1.); vD = length(mv.xyz); gl_Position = projectionMatrix * mv; }';
 export function sheetMat(tex, o = {}) { return make({ vs: VS, fs: /* glsl */`uniform sampler2D tC; uniform float uLit, uGlow; varying vec2 vUv; void main(){ vec4 t = texture2D(tC, vUv); if (t.a < .5) discard; vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n; vec4 l = lightAt(vP.xz + n.xz * .15); float L = max(l.x * (.72 + .35 * dot(n.xz, l.yz) + .2 * n.y), uLit); vec3 c = t.rgb * mix(LAMP, vec3(1.), .45) * L * 1.35 + t.rgb * uGlow; c += t.rgb * torch(vP, n) * .6; float y = uGrade.x; gl_FragColor = vec4(c * 1.05 / (1. + c * .32), 1.);
 #include <colorspace_fragment>
 }`, u: { tC: { value: tex }, uLit: { value: o.lit == null ? .62 : o.lit }, uGlow: { value: o.glow || 0 } }, m: { side: T.DoubleSide, ...o.m } }); }
