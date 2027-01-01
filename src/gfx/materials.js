@@ -5,7 +5,7 @@ export const RING = 7;                                                          
 export const U = {
   uLM: { value: null }, uSM: { value: null }, uTime: { value: 0 }, uFlick: { value: 1 }, uOut: { value: new T.Vector4(0, 0, 1, 1) }, uPow: { value: 1 }, uBase: { value: new T.Vector2() },
   uGrade: { value: new T.Vector4(1, 1, 1, 0) },          // brightness, contrast, colour, grain
-  uFog: { value: new T.Vector2(0.021, 1) }, uFar: { value: new T.Vector2(48, 1) }, uLn: { value: 0 }, uLp: { value: [0, 1, 2, 3].map(() => new T.Vector4()) }, uLd: { value: [0, 1, 2, 3].map(() => new T.Vector4()) }, uLc: { value: [0, 1, 2, 3].map(() => new T.Vector4()) }, uLs: { value: null }, uMind: { value: 0 }, uHall: { value: [new T.Vector4(), new T.Vector4()] },
+  uFog: { value: new T.Vector2(0.021, 1) }, uFar: { value: new T.Vector2(48, 1) }, uLn: { value: 0 }, uLp: { value: [0, 1, 2, 3].map(() => new T.Vector4()) }, uLd: { value: [0, 1, 2, 3].map(() => new T.Vector4()) }, uLc: { value: [0, 1, 2, 3].map(() => new T.Vector4()) }, uLb: { value: [0, 1, 2, 3].map(() => new T.Vector4()) }, uLs: { value: null }, uMind: { value: 0 }, uHall: { value: [new T.Vector4(), new T.Vector4()] },
   uLamp: { value: new T.Vector3(1, .955, .74) }, uHaze: { value: new T.Vector3(.150, .132, .052) }, uEdge: { value: new T.Vector3(.075, .066, .026) }, uCast: { value: new T.Vector3(1.02, 1, .93) }, uCeil: { value: H }, uSoft: { value: 0 }, uNeon: { value: 0 }          // colour of the light, the haze, what is at the end of sight, the film, and how high the ceiling is: another level sets others
 };
 // two places at once: U is the one the player is in, U2 the one behind a portal. Each has its own light, air and colours; the clock and the grade are the same for both
@@ -20,7 +20,7 @@ export const own = (m, set) => { for (const k of EACH) if (m.uniforms[k]) m.unif
 export function trade() { for (const k of EACH) { if (k === 'uGate' || k === 'uOb') continue; const v = U[k].value; U[k].value = U2[k].value; U2[k].value = v; } }
 const EYE = 'uniform vec4 uGate; vec3 eyeAt() { vec3 c = cameraPosition; return vec3(uGate.x * c.x + uGate.y * c.z + uGate.z, c.y, uGate.x * c.z - uGate.y * c.x + uGate.w); }\n#define cameraPosition eyeAt()\n';
 export const COMMON = EYE + /* glsl */`
-uniform sampler2D uLM, uSM; uniform float uTime, uFlick, uMind; uniform vec4 uOut, uGrade; uniform vec2 uFog, uBase, uFar; uniform int uLn; uniform vec4 uLp[4], uLd[4], uLc[4]; uniform sampler2D uLs; uniform vec3 uLamp, uHaze, uEdge, uCast; uniform float uCeil, uSoft, uNeon, uPow; uniform vec4 uFilm;
+uniform sampler2D uLM, uSM; uniform float uTime, uFlick, uMind; uniform vec4 uOut, uGrade; uniform vec2 uFog, uBase, uFar; uniform int uLn; uniform vec4 uLp[4], uLd[4], uLc[4], uLb[4]; uniform sampler2D uLs; uniform vec3 uLamp, uHaze, uEdge, uCast; uniform float uCeil, uSoft, uNeon, uPow; uniform vec4 uFilm;
 vec3 gTint = vec3(1.);
 #define LAMP (uLamp * gTint)
 #define CEIL uCeil
@@ -48,11 +48,12 @@ vec3 torch(vec3 p, vec3 n) {
   vec3 o = vec3(0.); if (uLn < 1) return o;
   for (int i = 0; i < 4; i++) {
     if (i >= uLn) break; vec3 d = uLp[i].xyz - p; float l = length(d); if (l > 16.) continue; d /= max(l, .001); float s = 1., k = uLd[i].w;
-    if (k > 1.5) s = smoothstep(.45, .85, dot(-d, uLd[i].xyz)); else if (k > .5) { float c = dot(-d, uLd[i].xyz); s = smoothstep(.885, .985, c) * .85 + smoothstep(.988, .998, c) * .35 + smoothstep(.55, .95, c) * .10; }
+    if (k > 1.5) { s = smoothstep(.15, .95, dot(-d, uLd[i].xyz)); s *= s; } else if (k > .5) { float x = 1. - dot(-d, uLd[i].xyz), e = max(0., 1. - x * 1.05); e *= e; s = .60 * exp(-x * 74.) + .25 * exp(-x * 15.) * e + .095 * exp(-x * 5.) * e * e; } // the middle of the beam, what lies round it, and the faint light that spills past the rim: none of them ends at a line
     if (k > .5 && k < 1.5 && l < 1.1) { float q = 1. - l / 1.1; o += uLc[i].rgb * uLp[i].w * q * q * (.16 + .10 * n.y); } // what comes back from the room onto the hand that holds it
-    if (s <= .002) continue; float h = length(p.xz - uLp[i].xz), a = (atan(-d.z, -d.x) / 6.283185 + .5) * 128., f = fract(a), e = h - .07 - h * .02; float t0 = texture2D(uLs, vec2((floor(a) + .5) / 128., uLc[i].w)).r, t1 = texture2D(uLs, vec2((floor(a) + 1.5) / 128., uLc[i].w)).r; float sh = mix(smoothstep(-.10, .02, t0 - e), smoothstep(-.10, .02, t1 - e), f);
-    float w = max(0., dot(n, d)); o += uLc[i].rgb * (uLp[i].w * s * sh * (k > .5 ? (w * .9 + .10) * 15. / (1. + l * l * .95) : (w * .75 + .25) * 1.9 / (.16 + l * l * 1.15) * smoothstep(9., 4., l)));
-  } return o; }
+    if (uLb[i].w > .001) { vec3 b = uLb[i].xyz - p; float r2 = dot(b, b); o += uLc[i].rgb * vec3(1., .90, .66) * uLb[i].w * max(0., dot(n, b) / sqrt(r2 + .01) * .72 + .28) / (.55 + r2) * smoothstep(20., 6., r2); } // and off what the beam falls on, into the room
+    if (s <= .00003) continue; float h = length(p.xz - uLp[i].xz), a = (atan(-d.z, -d.x) / 6.283185 + .5) * 128., f = fract(a), sa = abs(dot(n.xz, d.xz)) / max(.001, length(d.xz)), e = h - .07 - h * .02 - min(.9, step(.3, dot(n.xz, n.xz)) * h * .055 * sqrt(max(0., 1. - sa * sa)) / max(.04, sa)); /* light that only skims a wall: more play, or the wall throws stripes on itself */ float t0 = texture2D(uLs, vec2((floor(a) + .5) / 128., uLc[i].w)).r, t1 = texture2D(uLs, vec2((floor(a) + 1.5) / 128., uLc[i].w)).r; float sh = mix(smoothstep(-.10, .02, t0 - e), smoothstep(-.10, .02, t1 - e), f);
+    float w = max(0., dot(n, d)); o += uLc[i].rgb * (uLp[i].w * s * sh * (k > .5 ? (w * .94 + .06) * 12.5 / (1. + l * l * .72) : (w * .75 + .25) * 1.6 / (.16 + l * l * 1.15) * smoothstep(9., 4., l)));
+  } return o / (1. + .26 * max(o.r, max(o.g, o.b))); }                                            // an eye (and a tape) that is not blinded by it
 // the filters in the settings. All of them are done here, while painting: a headset has no time for a second pass
 vec3 film(vec3 c, vec3 p) {
   vec3 d = normalize(p - cameraPosition); d = vec3(uGate.x * d.x - uGate.y * d.z, d.y, uGate.x * d.z + uGate.y * d.x); float mid = dot(d, -vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2])), y = dot(c, vec3(.3, .59, .11)), T0 = uTime, m = uFilm.x; vec3 o = c;

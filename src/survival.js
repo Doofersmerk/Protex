@@ -9,7 +9,7 @@ export class Survival {
   setDiff(d) { this.diff = d; this.D = DIFF[d] || DIFF.standard; }
   // secs: in-game seconds; real: real seconds; e: { light 0..1.5, rest 0..1, sleep, near (others close by), walking, sprinting }
   tick(secs, real, e) {
-    const b = this.b, D = this.D, h = secs / 3600, N = NEEDS, slow = e.sleep ? N.sleepNeed : 1; b.t += secs; b.ate += secs; b.drank += secs; b.slept = e.sleep ? 0 : b.slept + secs;
+    const b = this.b, D = this.D, h = secs / 3600, N = NEEDS, slow = e.sleep ? N.sleepNeed : 1; if (b.health <= 0) return true; b.t += secs; b.ate += secs; b.drank += secs; b.slept = e.sleep ? 0 : b.slept + secs;
     b.hunger = cl(b.hunger + h * N.hunger * D.need * slow * (e.sprinting ? N.sprintHunger : 1)); b.thirst = cl(b.thirst + h * N.thirst * D.need * slow * (e.sprinting ? N.sprintThirst : 1) * (1 + 2.2 * (b.tipsy || 0) / 100)); if (b.tipsy) b.tipsy = Math.max(0, b.tipsy - (e.sleep ? secs / 60 : real) * .19);
     for (let i = b.stomach.length - 1; i >= 0; i--) { const s = b.stomach[i], n = Math.min(s.left, secs); const k = n / s.over; b.hunger = cl(b.hunger - s.hunger * k); b.thirst = cl(b.thirst - s.thirst * k); s.left -= n; if (s.left <= 0.01) b.stomach.splice(i, 1); }
     if (e.sleep) b.fatigue = cl(b.fatigue - h * N.sleepRate * e.rest * D.recover); else if (e.rest > 0) b.fatigue = Math.max(Math.min(b.fatigue, 20), cl(b.fatigue - h * N.restRate * e.rest * D.recover)); else b.fatigue = cl(b.fatigue + h * N.fatigue * D.need);

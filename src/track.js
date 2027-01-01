@@ -17,7 +17,7 @@ export class Track {
   // ---- something happened with the Dimmer: the same message that makes it happen. near: did this person see or hear it?
   dimmer(v, x, z) {
     const g = this.g, h = g.player.head, r = Math.hypot(x - h.x, z - h.z), me = g.net && g.net.on ? g.net.slot : 0; if (g.mode !== 'play' || !g.me) return; if (v.k === 'hit' && v.s === me && r < 3) { if (!this.met) { this.met = true; this.creature('dimmer'); } this.note('dimmer', 'hit'); return; } if (!this.met && v.k !== 'come') return;
-    if (v.k === 'come') { this.met = false; this.saw = this.watched = this.close = 0; } else if (v.k === 'eat' && r < 18) this.note('dimmer', 'eat'); else if (v.k === 'call' && r < 20) this.note('dimmer', 'hunt'); else if (v.k === 'flash' && r < 12) this.note('dimmer', 'flash'); else if (v.k === 'gone') { if (!g.dying && levelAt(h.z) === 0) this.note('dimmer', 'leave'); this.met = false; }
+    if (v.k === 'come') { this.met = false; this.saw = this.watched = this.close = 0; } else if (v.k === 'eat' && r < 18) this.note('dimmer', 'eat'); else if (v.k === 'call' && r < 20) this.note('dimmer', 'hunt'); else if (v.k === 'flash' && r < 12) this.note('dimmer', 'flash'); else if (v.k === 'down' && r < 34) this.note('dimmer', 'shot'); else if (v.k === 'gone') { if (!g.dying && levelAt(h.z) === 0) this.note('dimmer', 'leave'); this.met = false; }
   }
   update(dt) {
     const g = this.g; this.show(dt); if (g.mode !== 'play' || !g.sess || !g.me || g.loadingWorld || !dt || (this.t -= dt) > 0) return; const step = .25, h = g.player.head; this.t = step; if (g.dying || g.player.fade > .5 || g.l37.busy || g.way.fall && g.way.fall.on) return;

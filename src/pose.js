@@ -10,7 +10,11 @@ export const GRIP = {
 for (const k in GRIPS) GRIP[k] = { p: new T.Vector3(...GRIPS[k].p), q: new T.Quaternion(...GRIPS[k].q) };
 spread(GRIP);
 const M = new T.Matrix4(), MX = new T.Matrix4().makeScale(-1, 1, 1), P = new T.Vector3(), Q = new T.Quaternion(), ONE = new T.Vector3(1, 1, 1);
-const cache = {}; export function gripMatrix(k, right) { const id = k + right; if (cache[id]) return cache[id]; const g = GRIP[k] || rod, m = new T.Matrix4().compose(g.p, g.q, ONE); if (!right) { const e = new T.Euler().setFromQuaternion(g.q, 'YXZ'); m.compose(P.set(-g.p.x, g.p.y, g.p.z), Q.setFromEuler(new T.Euler(e.x, -e.y, -e.z, 'YXZ')), ONE); } return cache[id] = m; }
+// these have a front at one end: in the left hand it has to stay the front, so they are mirrored the other way
+const AHEAD = new Set(['torch', 'pistol', 'mag', 'round', 'blaster', 'dart', 'hammer', 'crowbar', 'hkey', 'mkey', 'duck', 'perfume', 'pizza', 'jerkys', 'shell']), MZ = new T.Matrix4().makeScale(1, 1, -1);
+const cache = {}; export function gripMatrix(k, right) { const id = k + right; if (cache[id]) return cache[id]; const g = GRIP[k] || rod, m = new T.Matrix4().compose(g.p, g.q, ONE); if (!right && AHEAD.has(k)) return cache[id] = m.premultiply(MX).multiply(MZ); if (!right) { const e = new T.Euler().setFromQuaternion(g.q, 'YXZ'); m.compose(P.set(-g.p.x, g.p.y, g.p.z), Q.setFromEuler(new T.Euler(e.x, -e.y, -e.z, 'YXZ')), ONE); } return cache[id] = m; }
+// A pistol points where the controller points. Its handle is steeper than a real grip, so the hand one sees is turned a little round its palm to hold the thing properly. fix: from the grip of the controller to that hand
+const TURN = 22.7 * Math.PI / 180, PALM = new T.Vector3(0, -.030, .006), fix = new T.Matrix4().makeTranslation(PALM.x, PALM.y, PALM.z).multiply(new T.Matrix4().makeRotationX(TURN)).multiply(new T.Matrix4().makeTranslation(-PALM.x, -PALM.y, -PALM.z)); export const handFix = fix, aims = [0, 1].map(i => fix.clone().multiply(gripMatrix('pistol', !!i))), aimMatrix = right => aims[right ? 1 : 0];
 // lying: 0 as modelled (upright), 1 on its side
 export const LIES = { jerky: 2, pretzels: 2, champ: 1, beer: 1, water: 1, almond: 1, pencil: 0, crisps: 2, fruit: 2, cookies: 0, jug: 0, can_beans: 0, pack: 0, satchel: 0 };
 export const ROUND = new Set(['champ', 'beer', 'water', 'almond', 'apple', 'orange', 'pencil', 'chalk']);

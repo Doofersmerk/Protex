@@ -360,6 +360,10 @@ var ITEMS = {
   champ_cap: { name: "Champagne cork", kg: 6e-3, stack: 20, text: "It hit the ceiling." },
   beer_cap: { name: "Crown cap", kg: 3e-3, stack: 20, text: "Red, a little bent." },
   trunk: { name: "Travelling case", kg: 2.4, stack: 1, pack: { slots: 30, carry: 70 }, text: "A porter\u2019s case with shoulder straps. Thirty places, and room for seventy kilos." },
+  pistol: { name: "Pistol", kg: 1.05, stack: 1, tool: "gun", text: "Put together from what was left of another one. It holds seven. Everything in these halls hears it." },
+  mag: { name: "Pistol magazine", kg: 0.09, stack: 1, tool: "ammo", text: "Takes seven rounds. Push them in from the top, then push it up into the grip." },
+  round: { name: "Pistol round", kg: 0.012, stack: 24, tier: "veryrare", tool: "ammo", text: "Brass, a little green at the rim. Nobody makes these any more, except you." },
+  gunparts: { name: "Old gun parts", kg: 0.6, stack: 2, tier: "veryrare", tool: "part", text: "A frame, a barrel and a spring in an oily rag. Somebody took it apart and never came back. At a workbench it could be a pistol again." },
   pack: { name: "Canvas rucksack", kg: 1.4, stack: 1, tier: "veryrare", pack: { slots: 30, carry: 45 }, text: "Thirty places, room for forty-five kilos. Hold it over your shoulder to wear it." },
   cords: { name: "Cord compass", kg: 0.14, stack: 1, tier: "rare", tool: "cords", text: "No needle: it shows where you are. X and Z across the floor, Y is the height. Trigger: it remembers this spot, and shows how far away it is." },
   ...WOODITEMS
@@ -398,7 +402,7 @@ var REST = 0.2;
 var ONLY = { 0: ["radio", "spirit", "exitl"], 37: ["duck", "goggles", "shell"], 5: ["globe", "perfume", "slippers"], [ARC]: ["plush", "yoyo", "blaster"] };
 var MEALS = { 0: ["noodles", "can_tuna", "can_ravioli", "pbutter", "jerky", "pretzels", "cereal", "bread", "jerky", "pretzels", "noodles", "sandw", "banana", "orange"], 37: ["banana", "orange", "orange", "banana", "muffin", "sandw", "jerky", "pretzels"], 5: ["muffin", "orange", "cheese", "sandw", "bread", "donut", "banana", "cheese"], [ARC]: ["pizza", "pizza", "pretzels", "donut", "cereal", "noodles", "jerky", "pretzels", "muffin"] };
 var OLD = /* @__PURE__ */ new Set(["bar", "crackers", "can_beans", "can_peaches", "can_soup", "fruit", "cookies", "crisps"]);
-var KEEP = /* @__PURE__ */ new Set(["water", "almond", "jug", "aid", "ration", "apple", "valve", "mkey", "hkey", "watch", "satchel", "pack", "trunk", "map", "camera", "compass", "cords", "bell", "torch", "battery", ...OLD]);
+var KEEP = /* @__PURE__ */ new Set(["water", "almond", "jug", "aid", "ration", "apple", "valve", "mkey", "hkey", "watch", "satchel", "pack", "trunk", "map", "camera", "compass", "cords", "bell", "torch", "battery", "gunparts", "round", "mag", ...OLD]);
 var ODDS = { 0: 0.24, 37: 0.26, 5: 0.22, [ARC]: 0.5 };
 var SLOT = /* @__PURE__ */ new Set(["pretzels", "jerky", "noodles", "donut", "muffin"]);
 function stock(b) {
@@ -449,9 +453,36 @@ function stock(b) {
     if (q) {
       q.k = k;
       for (const x of ["c", "q", "n", "o"]) delete q[x];
+      can.splice(can.indexOf(q) >>> 0, 1);
     }
   }
+  guns(b, l, u, can);
   return b;
+}
+var GUNS = { 0: [0.022, 0.05], 37: [0.014, 0.03], 5: [0.035, 0.06], [ARC]: [0.08, 0.15] };
+function guns(b, l, u, can) {
+  const P = GUNS[l];
+  if (!P) return;
+  [["gunparts", P[0], 7401], ["round", P[1], 7405]].forEach(([k, odds, m]) => {
+    if (u(0, m) >= odds) return;
+    if (!can.length && l === 5) {
+      for (const p of b.props) for (const x of p.loot || []) if (x.s[0] === "d" && !KEEP.has(x.k) && !x.keep) can.push(x);
+    }
+    let q = can.length ? can.splice(Math.floor(u(1, m + 1) * can.length), 1)[0] : null;
+    if (!q) {
+      const p = spot(b, (i, n) => u(i, n + m));
+      if (!p) return;
+      p.id = b.bx + "," + b.bz + "," + (k === "round" ? 7102 : 7101);
+      p.loot = [q = { u: p.id + ":0", s: "f", a: u(4, m + 2) * 6.28 }];
+      b.props.push(p);
+    }
+    for (const x of ["c", "q", "n", "o"]) delete q[x];
+    q.k = k;
+    if (k === "round") {
+      const c = 1 + Math.floor(u(3, m + 3) * 4);
+      if (c > 1) q.c = c;
+    }
+  });
 }
 var LEFT = { shelf: 0.05, box: 0.18, food: 0.05, snack: 0.07, drink: 0.12, owedW: 0.28, owedF: 0.22, tap: 0.2, green: 0.7 };
 var TAPS = /* @__PURE__ */ new Set(["cooler", "fountain", "h_sink"]);
@@ -465,7 +496,7 @@ function thin(b, opt) {
   const kind = { explorer: 1.7, hardcore: 0.8 }[opt && opt.diff] || 1, own = new Set(opt && opt.keep || []), first = home(b, opt), u = (n, m) => hash(b.seed, b.bx * 6151 + n, b.bz, m) / 4294967296, food = (l) => {
     const t = ITEMS[l.k];
     return t && (t.eat || t.drink) ? t : null;
-  }, dear = (l) => l.keep && !food(l) || ["fuse", "valve", "mkey", "gtoken", "hkey", "watch"].includes(l.k);
+  }, dear = (l) => l.keep && !food(l) || ["fuse", "valve", "mkey", "gtoken", "hkey", "watch", "gunparts", "round"].includes(l.k);
   let ate = 0, drank = 0;
   b.props = b.props.filter((p, i) => {
     if (TAPS.has(p.k) && p.left && u(i, 7390) > LEFT.tap * kind) p.left = 0;
@@ -3301,6 +3332,7 @@ RECIPES.unshift(
   I("m_crowbar", "crowbar", "Crowbar", { scrap: 8 }, "Heavy. Best thing there is against a wall."),
   I("m_chalk", "chalk", "Chalk", { drywall: 1 }, "It is the same stuff.", { c: 2 })
 );
+RECIPES.splice(RECIPES.findIndex((r) => r.id === "m_hammer"), 0, I("m_pistol", "pistol", "Pistol", { gunparts: 1, scrap: 14, wire: 3, nails: 5, stud: 1 }, "The old parts, filed until they fit, and an empty magazine. One has to find the parts first. Needs a workbench.", { near: "bench" }), I("m_mag", "mag", "Pistol magazine", { scrap: 5, wire: 1 }, "A second one, so that it goes faster. Needs a workbench.", { near: "bench" }), I("m_round", "round", "Pistol rounds", { scrap: 4, nails: 2, battery: 1 }, "Three of them, and a lot of work. Every one counts. Needs a workbench.", { c: 3, near: "bench" }));
 for (const q of [I("m_plank", "plank", "Planks", { stud: 1 }, "Two out of every stud.", { c: 2, near: "saw" }), I("m_wbeam", "wbeam", "Structural beam", { stud: 2 }, "Two studs, squared and glued.", { near: "saw" }), I("m_wpanel", "wpanel", "Building panel", { plank: 2 }, "Planks joined edge to edge.", { near: "saw" }), I("m_batten", "batten", "Battens", { plank: 1 }, "Two bundles out of every plank.", { c: 2, near: "saw" }), I("m_wdeco", "wdeco", "Carved panel", { wpanel: 1, batten: 1 }, "The decorative one: a frame and a rosette.", { near: "saw" })]) {
   q.cat = "Sawn wood";
   RECIPES.push(q);
@@ -3316,6 +3348,7 @@ var RECIPE = Object.fromEntries(RECIPES.map((r) => [r.id, r]));
 var CATS = [...new Set(RECIPES.map((r) => r.cat))];
 var RETURN = 0.75;
 var BENCH = 0.75;
+var BENCH_R = 6;
 var cost = (r, bench, m = 0) => Object.fromEntries(Object.entries(r.needs).map(([k, n]) => [kindOf(k, m), bench ? Math.max(1, Math.ceil(n * BENCH)) : n]));
 
 // src/build/place.js
@@ -4177,6 +4210,28 @@ var Inventory = class _Inventory {
   }
 };
 
+// src/gunstate.js
+var CAP = 7;
+var int = (v, a, b) => Math.max(a, Math.min(b, Math.round(+v) || 0));
+function setRight(it) {
+  if (it.k === "mag") {
+    it.n = int(it.n, 0, CAP);
+    if (!it.n) delete it.n;
+  } else if (it.k === "pistol") {
+    const g = it.pg && typeof it.pg === "object" && !Array.isArray(it.pg) ? it.pg : { m: 0 };
+    it.pg = { m: g.m == null ? null : int(g.m, 0, CAP), c: g.c ? 1 : 0, ...g.b && !g.c ? { b: 1 } : {} };
+  }
+  return it;
+}
+function within(it) {
+  if (it.k === "mag") return it.n ? [["round", int(it.n, 0, CAP)]] : [];
+  if (it.k !== "pistol") return [];
+  const g = it.pg && typeof it.pg === "object" && !Array.isArray(it.pg) ? it.pg : { m: 0 }, L = [], r = (g.m == null ? 0 : int(g.m, 0, CAP)) + (g.c ? 1 : 0);
+  if (g.m != null) L.push(["mag", 1]);
+  if (r) L.push(["round", r]);
+  return L;
+}
+
 // src/server/realm.js
 var KINDS = Object.keys(ITEMS);
 var RANK = { player: 0, mod: 1, admin: 2, owner: 3 };
@@ -4198,6 +4253,7 @@ function count(inv, out = {}) {
   const add = (i, d = 0) => {
     if (!i || typeof i !== "object" || !ITEMS[i.k] || d > 4) return;
     out[i.k] = (out[i.k] || 0) + Math.max(1, Math.min(999, i.c | 0 || 1));
+    for (const [k, n] of within(i)) out[k] = (out[k] || 0) + n;
     if (Array.isArray(i.pg) && ITEMS[i.k].pack) i.pg.forEach((q) => add(q, d + 1));
   };
   if (!inv) return out;
@@ -4220,7 +4276,7 @@ var tidy = (i) => {
     if (o.c < 2) delete o.c;
   }
   for (const k of ["q", "f"]) if (o[k] != null) o[k] = num2(o[k], 0, 1, 1);
-  return o;
+  return setRight(o);
 };
 function cleanInv(v) {
   const d = { ...freshInv() };
@@ -4420,7 +4476,9 @@ var Realm = class {
   }
   // ---------------------------------------------------------------- the ledger
   owe(p, n, it) {
-    if (it && ITEMS[it.k]) p.owed.push({ n, k: it.k, c: it.c || 1, it: plainItem(it), t: Date.now() });
+    if (!it || !ITEMS[it.k]) return;
+    p.owed.push({ n, k: it.k, c: it.c || 1, it: plainItem(it), t: Date.now() });
+    for (const [k, c] of within(it)) p.owed.push({ n, k, c, inner: 1, t: Date.now() });
   }
   debt(p, n, need) {
     for (const k in need) if (need[k] > 0) p.debts.push({ n, k, c: need[k] });
@@ -4501,7 +4559,7 @@ var Realm = class {
     const I2 = new Inventory(P.inv);
     I2.why = () => "";
     for (const e of p.owed) {
-      if (e.n <= p.ack) continue;
+      if (e.n <= p.ack || e.inner) continue;
       let it = { ...e.it, c: e.c };
       delete it.u;
       if (it.c < 2) delete it.c;
@@ -4684,6 +4742,7 @@ var Realm = class {
         if (!r3 || !r3.make) return no("unknown");
         const m = r3.wood ? a.m | 0 : 0;
         if (r3.near === "saw" && p.at && !this.around(p.at.x, p.at.z, 4).some((q) => q.f && q.f.saw)) return no("You need a saw bench for that.");
+        if (r3.near === "bench" && p.at && !this.around(p.at.x, p.at.z, BENCH_R + 1).some((q) => q.f && q.f.bench)) return no("You need a workbench for that.");
         need = cost(r3, true, m);
         if (!this.pays(p, need, p.at ? [p.at.x, 0, p.at.z] : null)) return no("Not enough material.");
         this.debt(p, n, need);

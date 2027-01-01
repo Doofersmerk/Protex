@@ -1,6 +1,6 @@
 import { WAYNOTES } from '../world/way.js';
 // Small things in the player's hands and on the wrist: the watch, the open backpack, notebook pages, notes, maps, and slips of paper that say something and go away.
-import * as T from 'three'; import { Panel, INK, PEN, RED, sheetMat, FONT } from './panel.js'; import { S } from '../settings.js'; import { ITEMS, NOTES, POCKETS, BELT, nameOf, textOf } from '../items.js'; import { Inventory } from '../inventory.js'; import { block } from '../world/gen.js'; import { BL, PX, OPEN, WALL, LINTEL } from '../config.js'; import { clock, span } from './pages.js'; import { A } from '../audio.js';
+import * as T from 'three'; import { Panel, INK, PEN, RED, sheetMat, FONT } from './panel.js'; import { S } from '../settings.js'; import { ITEMS, NOTES, POCKETS, BELT, nameOf, textOf } from '../items.js'; import { Inventory } from '../inventory.js'; import { told } from '../gunstate.js'; import { block } from '../world/gen.js'; import { BL, PX, OPEN, WALL, LINTEL } from '../config.js'; import { clock, span } from './pages.js'; import { A } from '../audio.js';
 const v1 = new T.Vector3(), v2 = new T.Vector3(), q1 = new T.Quaternion(), M = new T.Matrix4();
 
 export class Watch extends Panel {                                                 // a cheap quartz watch somebody lost. It counts the time of this place, the same for everyone in it
@@ -49,7 +49,7 @@ export class Pack extends Panel {
   }
   bar(l, x, y, w, f, o = {}) { const c = this.x, hot = this.area('b' + l, x, y, w, 56, f); c.fillStyle = hot ? 'rgba(239,227,184,.92)' : 'rgba(217,205,164,.18)'; c.fillRect(x, y, w, 56); this.text(l, x + w / 2, y + 29, 27, { font: 'head', align: 'center', color: hot ? INK : CREAM }); }
   // what it is, in the strip at the bottom
-  about(it, y) { const t = ITEMS[it.k]; this.tx((it.k === 'hkey' ? (it.n > 9000 ? 'Gold key, floors 7 and 8' : 'Key to room ' + it.n) : nameOf(it)) + ((it.c || 1) > 1 ? ' × ' + it.c : ''), 40, y + 30, 38); this.tx(Inventory.kg(it).toFixed(2) + ' kg' + (it.q != null ? ', ' + Math.round(it.q * 100) + '% left' : '') + (it.f != null ? (it.f > .6 ? ', fresh' : (it.f > .3 ? ', going soft' : ', spoiled')) : ''), this.px - 44, y + 30, 27, { align: 'right' }); this.wrap(textOf(it), 40, y + 76, this.px - 90, 27, { font: 'type', color: 'rgba(217,205,164,.85)' }); }
+  about(it, y) { const t = ITEMS[it.k]; this.tx((it.k === 'hkey' ? (it.n > 9000 ? 'Gold key, floors 7 and 8' : 'Key to room ' + it.n) : nameOf(it)) + ((it.c || 1) > 1 ? ' × ' + it.c : ''), 40, y + 30, 38); this.tx((told(it) ? told(it) + ', ' : '') + Inventory.kg(it).toFixed(2) + ' kg' + (it.q != null ? ', ' + Math.round(it.q * 100) + '% left' : '') + (it.f != null ? (it.f > .6 ? ', fresh' : (it.f > .3 ? ', going soft' : ', spoiled')) : ''), this.px - 44, y + 30, 27, { align: 'right' }); this.wrap(textOf(it), 40, y + 76, this.px - 90, 27, { font: 'type', color: 'rgba(217,205,164,.85)' }); }
   strip(y) { const c = this.x; c.fillStyle = 'rgba(20,16,8,.55)'; c.fillRect(24, y - 8, this.px - 48, this.H - y - 12); }
   draw() {
     const g = this.g, inv = g.inv, c = this.x, pk = inv.d.pack, W = this.px, used = inv.d.slots.filter(Boolean).length; this.tx(pk ? ITEMS[pk.k].name : 'No bag yet', 40, 52, 34); if (pk) this.tx(used + ' of ' + inv.size, 40 + 6 * (CELL + GAP) - 14, 54, 27, { align: 'right', color: DIM });

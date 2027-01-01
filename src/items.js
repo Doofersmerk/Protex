@@ -74,6 +74,10 @@ export const ITEMS = {
   bonbon:      { name: 'Chocolate', kg: 0.012, stack: 12, eat: { hunger: 2.6, bites: 1, thirst: -0.4, sanity: 1.4 }, text: 'From the pillow of somebody who did not come.' },
   champ_cap:   { name: 'Champagne cork', kg: 0.006, stack: 20, text: 'It hit the ceiling.' }, beer_cap: { name: 'Crown cap', kg: 0.003, stack: 20, text: 'Red, a little bent.' },
   trunk:       { name: 'Travelling case', kg: 2.4, stack: 1, pack: { slots: 30, carry: 70 }, text: 'A porter’s case with shoulder straps. Thirty places, and room for seventy kilos.' },
+  pistol:      { name: 'Pistol', kg: 1.05, stack: 1, tool: 'gun', text: 'Put together from what was left of another one. It holds seven. Everything in these halls hears it.' },
+  mag:         { name: 'Pistol magazine', kg: 0.09, stack: 1, tool: 'ammo', text: 'Takes seven rounds. Push them in from the top, then push it up into the grip.' },
+  round:       { name: 'Pistol round', kg: 0.012, stack: 24, tier: 'veryrare', tool: 'ammo', text: 'Brass, a little green at the rim. Nobody makes these any more, except you.' },
+  gunparts:    { name: 'Old gun parts', kg: 0.6, stack: 2, tier: 'veryrare', tool: 'part', text: 'A frame, a barrel and a spring in an oily rag. Somebody took it apart and never came back. At a workbench it could be a pistol again.' },
   pack:        { name: 'Canvas rucksack', kg: 1.4, stack: 1, tier: 'veryrare', pack: { slots: 30, carry: 45 }, text: 'Thirty places, room for forty-five kilos. Hold it over your shoulder to wear it.' },
   cords:       { name: 'Cord compass', kg: 0.14, stack: 1, tier: 'rare', tool: 'cords', text: 'No needle: it shows where you are. X and Z across the floor, Y is the height. Trigger: it remembers this spot, and shows how far away it is.' },
   ...WOODITEMS

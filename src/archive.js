@@ -28,7 +28,7 @@ export const ENTITIES = [
   { id: 'dimmer', no: 'HS-E01', n: 'The Dimmer', t: 'It comes at night', pic: 'idx_dimmer', shape: 'idx_dimmer_s', risk: 4, risks: 'Hunts people', where: ['0'], text: [
     ['Appearance', ['It is made of the place itself. Four long legs of rolled carpet that end in hands. A body of soaked ceiling board with ribs in it, and torn wallpaper hanging down on both sides.', 'The head is a ceiling lamp that somebody tore out. One of its two tubes still burns. Broken pieces stand round the edge like teeth, and something behind them chews.', 'It is more than two metres long.']],
     ['Habitat', ['Level 0 only. Between midnight and six, in about one night out of three.']],
-    ['Behavior', ['@hunt', '@eat', '@leave']], ['Abilities', ['@hit', '@mind']], ['Movement', ['@move']], ['Weaknesses', ['@flash', '@scent']]],
+    ['Behavior', ['@hunt', '@eat', '@leave']], ['Abilities', ['@hit', '@mind']], ['Movement', ['@move']], ['Weaknesses', ['@flash', '@scent', '@shot']]],
     notes: {
       hunt: ['Light and noise bring it. It comes when you carry a burning light or run. It calls once, and then it hunts. Crouch and keep still in the dark, and it walks past.', 'See it hunt.'],
       eat: ['It eats light. Anything that burns on the floor is worth more to it than you are. After the second one it goes away.', 'Leave something burning on the floor.'],
@@ -37,7 +37,8 @@ export const ENTITIES = [
       mind: ['Being near it wears your mind down. Closer than six metres it goes a lot faster.', 'Stay close to it. Or do not.'],
       move: ['When it wanders it is half as fast as you walk. When it hunts it is faster than you walk, but slower than you run. You can hear every foot.', 'Watch it move for longer.'],
       flash: ['The flash of a camera blinds it for about four seconds. So does a foam dart.', 'It has only one eye, if that is an eye.'],
-      scent: ['Perfume from the hotel hides you from it for a little over a minute.', 'It sniffs. What does it smell?']
+      scent: ['Perfume from the hotel hides you from it for a little over a minute.', 'It sniffs. What does it smell?'],
+      shot: ['Bullets hurt it. Three in the lamp or six in the body and it falls, gets up and leaves for the night. It does not die, and it hears every shot.', 'It flinches from foam. What about something harder?']
     } }
 ];
 export const RISK = 5, all = k => k === 'e' ? ENTITIES : LEVELS, entry = (k, id) => all(k).find(q => q.id === id);
