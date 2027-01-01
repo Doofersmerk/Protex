@@ -11,7 +11,7 @@ export const F = {
   couch:    { w: 1.95, h: 0.8, d: 0.82, block: 1, low: 0.44, sit: [[-0.43, 0.46, 0.1], [0.43, 0.46, 0.1]], rest: 0.85, lie: [0, 0.46, 0.05] },
   mattress: { w: 0.92, h: 0.2, d: 1.9, low: 0.2, sit: [[0, 0.2, 0.5]], rest: 1, lie: [0, 0.2, 0] },
   chair:    { w: 0.46, h: 0.86, d: 0.5, block: 1, low: 0.52, sit: [[0, 0.52, 0.02]], rest: 0.6 },
-  bin:      { w: 0.3, h: 0.33, d: 0.3, block: 1 }, sign: { w: 0.3, h: 0.62, d: 0.34, block: 1 }, phone: { w: 0.24, h: 0.13, d: 0.24, phone: 1 }, radio: { w: 0.44, h: 0.3, d: 0.13 },
+  bin:      { w: 0.3, h: 0.33, d: 0.3, block: 1 }, sign: { w: 0.3, h: 0.62, d: 0.34, block: 1 }, phone: { w: 0.24, h: 0.13, d: 0.24, phone: 1 }, boombox: { w: 0.44, h: 0.3, d: 0.13 },
   panel:    { w: 0.4, h: 0.6, d: 0.1, wall: 1, y: 1.45, breaker: 1, supply: 6, doors: { model: 'panel_door', at: [[-0.195, 0, 0.1, 1]], max: 2.1 } }, clock: { w: 0.3, h: 0.3, d: 0.05, wall: 1, y: 2.12 }, outlet: { w: 0.08, h: 0.12, d: 0.01, wall: 1, y: 0.36 }, vent: { w: 0.6, h: 0.3, d: 0.02, wall: 1, y: 2.42 },
   exit:     { w: 0.34, h: 0.24, d: 0.05, y: 2.695 }, tile_bad: { w: 0.6, h: 0.03, d: 0.6 }, papers: { w: 0.5, h: 0.02, d: 0.5 }, wires: { w: 0.1, h: 0.8, d: 0.1, y: 2.75 },
   c_chair:    { w: .46, h: .95, d: .46, block: 1, low: .47, sit: [[0, .47, .02]], rest: .55 }, c_armchair: { w: .82, h: .95, d: .8, block: 1, low: .47, sit: [[0, .47, .05]], rest: .8 }, c_couch: { w: 1.82, h: .95, d: .84, block: 1, low: .47, sit: [[-.42, .47, .05], [.42, .47, .05]], rest: .92 }, c_bed: { w: .98, h: .95, d: 2.0, block: 1, low: .47, sit: [[0, .47, .45]], rest: 1.12 }, c_bed2: { w: 1.54, h: .95, d: 2.0, block: 1, low: .47, sit: [[-.36, .47, .45], [.36, .47, .45]], rest: 1.12 },

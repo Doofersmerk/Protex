@@ -1,5 +1,5 @@
 // Playing together. The headset of the host decides everything (state.js); this file carries questions, answers and changes between the headsets, and shows the others.
-import * as T from 'three'; import { NET } from '../config.js'; import { Link } from './link.js'; import { pack, unpack, squeeze, unsqueeze } from './wire.js'; import { People, loadBody } from './people.js'; import { Voice } from './voice.js'; import { plainItem, freshWorld } from '../state.js'; import { ITEMS } from '../items.js'; import { Panel, RED } from '../ui/panel.js'; import { S } from '../settings.js'; import { A } from '../audio.js'; import { mats as HM } from '../hands.js'; import { colours } from './people.js';
+import * as T from 'three'; import { NET } from '../config.js'; import { Link } from './link.js'; import { pack, unpack, squeeze, unsqueeze } from './wire.js'; import { People, loadBody } from './people.js'; import { Voice } from './voice.js'; import { plainItem, freshWorld } from '../state.js'; import { ITEMS } from '../items.js'; import { Panel, RED } from '../ui/panel.js'; import { S } from '../settings.js'; import { A } from '../audio.js'; import { mats as HM } from '../hands.js'; import { lookOf, unpack as lookWord, pack as wordOf, COLORS, SKINS } from './look.js';
 const v1 = new T.Vector3(), q1 = new T.Quaternion(), q2 = new T.Quaternion(), e1 = new T.Euler(), now = () => performance.now();
 export class Net {
   constructor(g) {
@@ -8,7 +8,10 @@ export class Net {
     L.on('reported', m => say(m.ok ? 'Thank you. The report has been sent.' : 'That is enough reports for one hour.', { t: 5 })).on('hosting', m => this.hosting(m)).on('nohost', m => say(m.why, { bad: true })).on('joined', m => this.joined(m)).on('nojoin', m => this.nojoin(m.why)).on('in', m => this.came(m)).on('out', m => this.went(m)).on('over', m => this.over(m)).on('wait', m => { this.paused = true; say(m.name + ' lost the connection. Waiting.', { t: 6, now: true }); }).on('back', () => { this.paused = false; if (this.mode === 'guest') this.again(); }).on('m', m => this.msg(m.f, m.m)).on('bin', b => this.bin(b));
     const c = this.card = new Panel({ w: .46, h: .20, px: 920, lit: .6 }); c.visible = false; c.reach = 3; c.draw = p => this.paintCard(p); g.scene.add(c.obj); g.ptr.add(c); this.sleeve(); if (L.me.name) L.open(); addEventListener('online', () => L.open());
   }
-  sleeve() { if (this.id && HM.cloth) HM.cloth.uniforms.uCol.value.set(...colours(this.id).j); }
+  get myLook() { return lookOf(S.look, this.id); }
+  // one's own sleeves and hands, and the others in the world
+  sleeve() { const o = this.myLook; if (HM.cloth) HM.cloth.uniforms.uCol.value.set(...COLORS[o.s === 3 ? o.s2 : o.sc].c); if (HM.skin) HM.skin.forEach(m => m.uniforms.uSk.value.set(...SKINS[o.sk])); }
+  tellLook(slot) { const m = { look: wordOf(this.myLook) }; if (slot != null) this.send(slot, m); else for (const p of this.others()) this.send(p.slot, m); }
   redraw() { const M = this.g.menu; if (!M) return; if (M.page && M.page[0] === 'm') M.sheet.dirty = true; if (M.cp === 'friends') M.clip.dirty = true; }
   get on() { return this.mode !== 'off'; } get host() { return this.mode === 'host'; } get id() { return this.link.id || this.link.me.id; }
   open() { this.link.open(); this.voice.ask(); loadBody().catch(() => {}); }
@@ -20,7 +23,7 @@ export class Net {
   announce() { const w = this.g.sess && this.g.sess.w; if (!this.host || !w || !w.multi || !w.multi.online || !this.link.up) return; this.link.send({ t: 'host', key: this.key, name: w.name, level: w.level, diff: w.diff, max: w.multi.max, who: w.multi.who }); }
   setWorld(o) { const w = this.g.sess.w; Object.assign(w.multi, o); if (o.online === false) { for (const p of this.others()) this.send(p.slot, { bye: 1 }); this.link.send({ t: 'leave' }); this.crowd.clear(); this.folk.clear(); } else if (o.online) this.announce(); else this.link.send({ t: 'set', ...o }); if (o.voice != null) this.cast({ d: 'multi', o: { voice: o.voice } }); this.redraw(); }
   hosting(m) { if (!this.host) { this.link.send({ t: 'leave' }); return; } if (m.back) { this.crowd = new Map((m.people || []).filter(p => p.slot).map(p => [p.slot, p])); } else this.g.slips.say(this.g.sess.w.multi.who === 'invite' ? 'Open to whom you invite.' : 'Open. Friends can see it now.', { t: 3 }); this.redraw(); }
-  came(m) { this.crowd.set(m.slot, m); this.g.slips.say(m.name + ' is here.', { t: 4 }); A.ui('mile'); this.redraw(); }
+  came(m) { this.crowd.set(m.slot, m); setTimeout(() => { if (this.on && this.crowd.has(m.slot)) this.tellLook(m.slot); }, 1200); this.g.slips.say(m.name + ' is here.', { t: 4 }); A.ui('mile'); this.redraw(); }
   went(m) { this.crowd.delete(m.slot); this.folk.drop(m.slot); this.voice.drop(m.slot); this.g.slips.say(m.name + ' has left.', { t: 3 }); this.redraw(); }
   async snapshot(slot) {                                                          // the world as it is now, for somebody who has just come in
     const p = this.crowd.get(slot), g = this.g; if (!p || !g.sess || g.mode !== 'play') { setTimeout(() => { if (this.host && this.crowd.has(slot)) this.snapshot(slot); }, 700); return; } this.flush(); const w = g.sess.w, h = g.player.head; const s = JSON.stringify({ w: { ...w, settings: undefined, meta: undefined, players: w.players[p.id] ? { [p.id]: w.players[p.id] } : {} }, at: [h.x, h.z] }); this.send(slot, { snap: 1 }); p.sent = true; const z = await squeeze(s), N = 48000; for (let i = 0, k = 0; i < z.length; i += N, k++) { const part = z.subarray(i, i + N), b = new Uint8Array(part.length + 4); b[0] = 2; b[1] = slot; b[2] = i + N >= z.length ? 1 : 0; b[3] = k & 255; b.set(part, 4); this.link.bin(b); }
@@ -32,7 +35,7 @@ export class Net {
   again() { this.parts = []; this.held = null; this.send(0, { world: 1 }); }
   async arrive(z) {
     const g = this.g; let o; try { o = JSON.parse(await unsqueeze(z)); } catch (e) { this.kicked('The world did not arrive whole.'); return; } if (this.mode !== 'guest') return; this.busy = false; clearTimeout(this.bt); const w = { ...freshWorld({}), ...o.w }, back = g.mode === 'play' && g.sess && g.sess.guest; if (back) { g.snapshot(); w.players[this.id] = g.me; g.sess.end(); } else if (w.players[this.id]) w.players[this.id].back = 1;
-    this.hostAt = o.at; await g.play({ w, key: null, kind: 'guest', id: this.id, name: this.link.me.name, net: this, near: o.at, quick: back }); const L = this.held || []; this.held = null; this.live = true; for (const d of L) g.sess.delta(d); this.keep(g.me, true); if (!back) g.slips.say('You are in ' + this.world.host + '’s world.', { t: 4 });
+    this.hostAt = o.at; await g.play({ w, key: null, kind: 'guest', id: this.id, name: this.link.me.name, net: this, near: o.at, quick: back }); const L = this.held || []; this.held = null; this.live = true; for (const d of L) g.sess.delta(d); this.keep(g.me, true); this.tellLook(); if (!back) g.slips.say('You are in ' + this.world.host + '’s world.', { t: 4 });
   }
   keep(me, all) { if (this.mode !== 'guest' || !me) return; this.keepAt = 0; const m = { ...me, body: { ...me.body }, inv: this.g.inv.d }; if (!all) delete m.rooms; this.send(0, { keep: m }); }
   keepSoon() { if (this.mode === 'guest' && !this.keepAt) this.keepAt = now() + 350; }
@@ -54,6 +57,7 @@ export class Net {
       const p = this.crowd.get(f); if (!p) return; if (m.world) { this.snapshot(f); return; } if (m.keep && s) { const o = s.w.players[p.id] || {}, k = m.keep; if (JSON.stringify(k).length < 90000 && k.body && k.inv && Array.isArray(k.pos)) { s.w.players[p.id] = { ...k, rooms: k.rooms || o.rooms || {}, name: p.name }; s.dirty = true; } return; }
       if (m.q && s && s.au) { let r; try { const a = m.a || {}; r = s.au.do(a, p.id); } catch (e) { console.error(e); r = { ok: false, why: 'bad' }; } this.flush(); this.send(f, { r: m.q, v: r }); return; }
     } else if (this.mode === 'guest' && f === 0) { if (m.hand) { g.snapshot(); this.keep(g.me, true); g.slips.say('The game was updated. Everything is being saved.', { now: true, t: 4 }); return; } if (m.snap) { this.held = []; this.live = false; return; } if (m.D) { if (this.live && s && s.guest) m.D.forEach(d => { if (d.d === 't') { if (Math.abs(s.w.t - d.t) > 2) s.w.t = d.t; } else if (d.d === 'multi') { s.w.multi = { ...s.w.multi, ...d.o }; } else s.delta(d); }); else if (this.held) this.held.push(...m.D.filter(d => d.d !== 't' && d.d !== 'multi')); return; } if (m.r) { s && s.answer(m.r, m.v); this.keepSoon(); return; } if (m.bye) { this.kicked('The world was closed to others.'); return; } }
+    if (m.look != null) { const p = this.crowd.get(f), w = String(m.look).slice(0, 24); if (p && lookWord(w)) { p.look = w; this.folk.dress(f, w); } return; }
     if (m.sip) { this.sipped(f, m.sip); return; }
     if (m.give) { const st = g.grab.st[m.h & 1], it = st && st.held, ok = it && it.k === m.k && g.mode === 'play' && !st.busy; if (ok) { g.grab.setHeld(st, null); st.h.buzz(.4, 30); A.play('grab', { gain: .4 }); this.keepSoon(); } this.send(f, { got: m.give, it: ok ? plainItem(it) : null }); } else if (m.got) { const w = this.wait.get(m.got); if (w) { this.wait.delete(m.got); w(m.it); } else if (m.it && s) this.lay(m.it); } else if (m.fx) this.folk.fx(f, m.fx);
   }
@@ -73,7 +77,7 @@ export class Net {
   }
   // ---------------------------------------------------------------- every frame
   mine() {                                                                        // me, as the others see me
-    const g = this.g, P = g.player, c = P.camera, r = g.rest; c.updateWorldMatrix(true, false); const h = P.head; c.getWorldQuaternion(q1); q2.copy(q1).invert(); const asleep = r && r.mode === 'sleep', fl = (P.sit ? 1 : 0) | (asleep ? 2 : 0) | (this.voice.open ? 4 : 0) | (g.dying ? 8 : 0) | (S.left ? 16 : 0); const b = g.surv.b;
+    const g = this.g, P = g.player, c = P.camera, r = g.rest; c.updateWorldMatrix(true, false); const h = P.head; c.getWorldQuaternion(q1); q2.copy(q1).invert(); const asleep = r && r.mode === 'sleep', fl = (P.sit ? 1 : 0) | (asleep ? 2 : 0) | (this.voice.open ? 4 : 0) | (g.dying ? 8 : 0) | (S.left ? 16 : 0) | (P.crouched > .1 || P.lieY || P.climb && P.climb.low < -.05 ? 32 : 0); const b = g.surv.b;
     return { x: h.x, y: h.y, z: h.z, q: [q1.x, q1.y, q1.z, q1.w], yaw: g.grab.bodyYaw, fl, floor: P.y || 0, hands: g.grab.st.map((s, i) => { if (!s.h.on) return { on: false }; s.h.grip.updateWorldMatrix(true, false); const m = s.h.grip.matrixWorld.elements; s.h.grip.getWorldQuaternion(q2); return { on: true, p: [m[12] - h.x, m[13] - h.y, m[14] - h.z], q: [q2.x, q2.y, q2.z, q2.w], c: g.hands[i].c, it: s.held, blood: (b.sore || [0, 0])[i] / 100, wrap: (b.wrap || [0, 0])[i] > 0 }; }) };
   }
   frame(dt) {

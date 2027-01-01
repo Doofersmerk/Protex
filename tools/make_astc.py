@@ -3,11 +3,11 @@
 import sys, os, struct, numpy as np; from PIL import Image; from astc_encoder import ASTCConfig, ASTCContext, ASTCImage, ASTCProfile, ASTCSwizzle, ASTCType
 Image.MAX_IMAGE_PIXELS=None; D=os.path.dirname(os.path.abspath(__file__))+'/../public/tex/'
 #      name: (block, colour?, turned upside down?)
-L={**{k:(5,k[-1]=='c',1) for k in ('ho_hall_c','ho_lob_c','ho_orn_c','ho_mar_c','ho_dam','ho_room')},**{k:(5,k[-1]=='c',1) for k in ('wall_c','wall_n','carpet_c','carpet_n','ceil_c','ceil_n')},'wall_g':(6,0,1),'props_way_c':(5,1,0),'props_way_n':(6,0,0),'props_more_c':(6,1,0),'props_more_n':(6,0,0),'arc_art_c':(5,1,1),'arc_scr_c':(4,1,1),'arc_car0_c':(5,1,1),'arc_car1_c':(5,1,1),'arc_mur_c':(6,1,1),'arc_sign':(5,0,1),'props_c':(6,1,0),'props_arc_c':(6,1,0),'props_arc_n':(6,0,0),'props_n':(5,0,0),'props_hotel_c':(6,1,0),'props_dimmer_c':(6,1,0),'props_dimmer_n':(6,0,0),'props_hotel_n':(6,0,0),'person_c':(6,1,1),'person_n':(6,0,1),'decals':(5,1,1)}
+L={**{k:(5,k[-1]=='c',1) for k in ('ho_hall_c','ho_lob_c','ho_orn_c','ho_mar_c','ho_dam','ho_room')},**{k:(5,k[-1]=='c',1) for k in ('wall_c','wall_n','carpet_c','carpet_n','ceil_c','ceil_n')},'wall_g':(6,0,1),'props_way_c':(5,1,0),'props_way_n':(6,0,0),'props_more_c':(6,1,0),'props_more_n':(6,0,0),'arc_art_c':(5,1,1),'arc_scr_c':(4,1,1),'arc_car0_c':(5,1,1),'arc_car1_c':(5,1,1),'arc_mur_c':(6,1,1),'arc_sign':(5,0,1),'props_c':(6,1,0),'props_arc_c':(6,1,0),'props_arc_n':(6,0,0),'props_n':(5,0,0),'props_hotel_c':(6,1,0),'props_dimmer_c':(6,1,0),'props_dimmer_n':(6,0,0),'props_hotel_n':(6,0,0),'person_c':(6,1,1),'person_n':(6,0,1),'person_h':(5,1,1),'decals':(5,1,1)}
 lin=lambda a:np.where(a<=.04045,a/12.92,((a+.055)/1.055)**2.4); srgb=lambda a:np.where(a<=.0031308,a*12.92,1.055*np.maximum(a,1e-9)**(1/2.4)-.055)
 for n,(b,c,flip) in L.items():
     if len(sys.argv)>1 and n not in sys.argv[1:]: continue
-    f=D+n+('.png' if n=='decals' else '.jpg'); im=np.array(Image.open(f).convert('RGBA')).astype('f4')/255; im=im[::-1] if flip else im
+    f=D+n+('.png' if n in('decals','person_h') else '.jpg'); im=np.array(Image.open(f).convert('RGBA')).astype('f4')/255; im=im[::-1] if flip else im
     if c: im[...,:3]=lin(im[...,:3])
     ctx=ASTCContext(ASTCConfig(ASTCProfile.LDR_SRGB if c else ASTCProfile.LDR,b,b,1,40),threads=2); H,W=im.shape[:2]; out=[]
     while True:

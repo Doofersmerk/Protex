@@ -10,13 +10,17 @@ export const U = {
 };
 // two places at once: U is the one the player is in, U2 the one behind a portal. Each has its own light, air and colours; the clock and the grade are the same for both
 U.uGate = { value: new T.Vector4(1, 0, 0, 0) }; U.uOb = { value: new T.Vector4() };          // how the eye is moved to look into the other place; the plane of the portal, nothing in front of it is drawn
+// the world as a drunk sees it: bent round the head (a plain matrix, so nothing comes apart at the seams), and the film it is taken on (which, how strong, how bright just now)
+U.uWarp = { value: new T.Matrix3() }; U.uMid = { value: new T.Vector4() }; U.uFilm = { value: new T.Vector4(0, 1, 1, 0) };
+// while it is bent, more than usual may come into sight from the side
+const head9 = new T.Vector3(), seen = T.Frustum.prototype.intersectsSphere; T.Frustum.prototype.intersectsSphere = function (s) { if (!U.uWarp.bent) return seen.call(this, s); const r = s.radius; s.radius = r + .42 * s.center.distanceTo(head9.copy(U.uMid.value)); const o = seen.call(this, s); s.radius = r; return o; };
 U.uHole = { value: [new T.Vector4(), new T.Vector4()] };
 const EACH = ['uLM', 'uSM', 'uOut', 'uFog', 'uLn', 'uLamp', 'uHaze', 'uEdge', 'uCast', 'uCeil', 'uSoft', 'uNeon', 'uFlick', 'uHall', 'uGate', 'uOb', 'uHole']; export const U2 = { ...U }; for (const k of EACH) { const v = U[k].value; U2[k] = { value: Array.isArray(v) ? v.map(q => q.clone()) : v && v.clone ? v.clone() : v }; }
 export const own = (m, set) => { for (const k of EACH) if (m.uniforms[k]) m.uniforms[k] = set[k]; };
 export function trade() { for (const k of EACH) { if (k === 'uGate' || k === 'uOb') continue; const v = U[k].value; U[k].value = U2[k].value; U2[k].value = v; } }
 const EYE = 'uniform vec4 uGate; vec3 eyeAt() { vec3 c = cameraPosition; return vec3(uGate.x * c.x + uGate.y * c.z + uGate.z, c.y, uGate.x * c.z - uGate.y * c.x + uGate.w); }\n#define cameraPosition eyeAt()\n';
 export const COMMON = EYE + /* glsl */`
-uniform sampler2D uLM, uSM; uniform float uTime, uFlick, uMind; uniform vec4 uOut, uGrade; uniform vec2 uFog, uBase, uFar; uniform int uLn; uniform vec4 uLp[4], uLd[4], uLc[4]; uniform sampler2D uLs; uniform vec3 uLamp, uHaze, uEdge, uCast; uniform float uCeil, uSoft, uNeon;
+uniform sampler2D uLM, uSM; uniform float uTime, uFlick, uMind; uniform vec4 uOut, uGrade; uniform vec2 uFog, uBase, uFar; uniform int uLn; uniform vec4 uLp[4], uLd[4], uLc[4]; uniform sampler2D uLs; uniform vec3 uLamp, uHaze, uEdge, uCast; uniform float uCeil, uSoft, uNeon; uniform vec4 uFilm;
 vec3 gTint = vec3(1.);
 #define LAMP (uLamp * gTint)
 #define CEIL uCeil
@@ -48,6 +52,19 @@ vec3 torch(vec3 p, vec3 n) {
     if (s <= .002) continue; float h = length(p.xz - uLp[i].xz), a = (atan(-d.z, -d.x) / 6.283185 + .5) * 128., f = fract(a), e = h - .07 - h * .02; float t0 = texture2D(uLs, vec2((floor(a) + .5) / 128., uLc[i].w)).r, t1 = texture2D(uLs, vec2((floor(a) + 1.5) / 128., uLc[i].w)).r; float sh = mix(smoothstep(-.10, .02, t0 - e), smoothstep(-.10, .02, t1 - e), f);
     float w = max(0., dot(n, d)); o += uLc[i].rgb * (uLp[i].w * s * sh * (k > .5 ? (w * .9 + .10) * 15. / (1. + l * l * .95) : (w * .75 + .25) * 1.9 / (.16 + l * l * 1.15) * smoothstep(9., 4., l)));
   } return o; }
+// the filters in the settings. All of them are done here, while painting: a headset has no time for a second pass
+vec3 film(vec3 c, vec3 p) {
+  vec3 d = normalize(p - cameraPosition); d = vec3(uGate.x * d.x - uGate.y * d.z, d.y, uGate.x * d.z + uGate.y * d.x); float mid = dot(d, -vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2])), y = dot(c, vec3(.3, .59, .11)), T0 = uTime, m = uFilm.x; vec3 o = c;
+  if (m < 1.5) { /* an old home video, seen again after years: warm light, tired colours, blacks that have gone soft and brown, everything bright glows a little, and the sun gets into the lens */
+    o = mix(vec3(y), o, .80); o = mix(o * vec3(.92, 1.02, 1.10), o * vec3(1.17, 1.01, .78), smoothstep(.02, .55, y)); o = o * .84 + vec3(.052, .036, .027); float g = smoothstep(.30, 1.0, y); o += vec3(.34, .21, .10) * g * g; o += vec3(.030, .020, .010) * smoothstep(1., 18., length(p - cameraPosition));
+    float a = T0 * .11; vec3 r = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), u = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]); vec2 q = vec2(dot(d, r), dot(d, u)); float leak = exp(-2.6 * length(q - vec2(-.95 + .10 * sin(a), .55 + .16 * sin(a * 1.7)))) * (.70 + .30 * sin(a * 2.3)); o += vec3(.46, .17, .045) * leak; o *= mix(vec3(.60, .47, .38), vec3(1.05), smoothstep(.52, .93, mid));
+  } else if (m < 2.5) { /* a camcorder: cold, hard, the colour not quite where it belongs, a torn line that wanders up the picture */
+    o = mix(vec3(y), o, 1.30); o = (o - .10) * 1.18 + .10; o *= vec3(.92, 1.0, 1.10); float e = asin(clamp(d.y, -1., 1.)), b = fract(T0 * .09) * 2.6 - 1.3, k = smoothstep(.055, .0, abs(e - b)); o += k * (hash12(vec2(floor(e * 260.), floor(T0 * 30.) + floor(d.x * 34.))) - .35) * .22; o += (hash12(vec2(floor(e * 300.), floor(T0 * 24.))) - .5) * .030; o = max(o, 0.) + vec3(.006, .008, .014); o *= mix(.70, 1., smoothstep(.55, .85, mid));
+  } else if (m < 3.5) { /* a reel from an attic: brown, scratched, the lamp of the projector is not steady */
+    float g = pow(max(y, 0.) * 1.18, .92); o = g * vec3(1.10, .90, .64) + vec3(.026, .018, .010); vec3 r = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]); float x = dot(d, r), n = floor(T0 * 11.), s = hash12(vec2(n, 3.)) * 1.4 - .7; o += step(hash12(vec2(n, 9.)), .22) * smoothstep(.0022, .0, abs(x - s - .004 * sin(d.y * 9.))) * .22; o *= mix(vec3(.22, .17, .12), vec3(1.), smoothstep(.55, .90, mid));
+  } else if (m < 4.5) { float g = clamp((y - .13) * 1.45 + .115, 0., 2.); o = vec3(g) * mix(.55, 1.04, smoothstep(.50, .90, mid)); }
+  else { /* a dream: pink and violet, no edges */ o = mix(vec3(y), o, .72); o = mix(o * vec3(.86, .82, 1.30) + vec3(.030, .016, .050), o * vec3(1.22, .92, 1.06), smoothstep(.03, .60, y)); float g = smoothstep(.22, .95, y); o += vec3(.30, .15, .26) * g * g; o = mix(o, vec3(.42, .27, .44), .30 * smoothstep(2., 24., length(p - cameraPosition))); o *= mix(vec3(.62, .50, .74), vec3(1.05), smoothstep(.52, .92, mid)); }
+  return max(o, 0.) * uFilm.z; }
 vec3 finish(vec3 c, float dist, vec3 p, float L) {
   if (dist < 55.) dist = length(p - cameraPosition);                                       // exact: between the corners of a big floor the given one is too large
   #ifndef POOLS
@@ -55,7 +72,7 @@ vec3 finish(vec3 c, float dist, vec3 p, float L) {
   #endif
   float f = 1. - exp(-pow(dist * uFog.x * uFar.y * (1. + uMind * .9), 1.7)); f = clamp(f * uFog.y, 0., 1.); vec3 haze = uHaze * mix(.55, 1., gOut) ; c = mix(c, haze * (.35 + .65 * min(1., L * 1.4)), f); c = mix(c, uEdge * mix(.55, 1., gOut), smoothstep(uFar.x * .80, uFar.x * .985, dist));
   c *= uGrade.x * 1.22; c = c * (1. + c * .09) / (1. + c * .55);                               // shoulder of old tape
-  float y = dot(c, vec3(.3, .59, .11)); c = mix(vec3(y), c, 1.12 * uGrade.z * (1. - .55 * uMind)); c = mix(vec3(.18), c, uGrade.y); c = max(c, 0.); c.rgb = c * uCast + vec3(.0030, .0032, .0016);
+  float y = dot(c, vec3(.3, .59, .11)); c = mix(vec3(y), c, 1.12 * uGrade.z * (1. - .55 * uMind)); c = mix(vec3(.18), c, uGrade.y); c = max(c, 0.); c.rgb = c * uCast + vec3(.0030, .0032, .0016); if (uFilm.x > .5) c = film(c, p);
   return c; }
 vec3 grain(vec3 c, vec2 fc) { return c + (hash12(fc + fract(uTime) * 61.) - .5) * uGrade.w * (1. - .62 * uNeon); }
 `;
@@ -65,7 +82,7 @@ void main() { vL = position; vK = kind; vec4 w = modelMatrix * vec4(position, 1.
 const HEADF = /* glsl */`precision highp float; varying vec3 vP; varying vec3 vL; varying vec3 vN; varying float vD; varying float vK;` + COMMON;
 
 const mats = []; export const setDefine = (k, v) => mats.forEach(m => { if (m.defines[k] !== v) { m.defines[k] = v; m.needsUpdate = true; } });
-const CUT = /gl_Position = projectionMatrix \* (\w+);/, vert = s => (s.includes('cameraPosition') ? EYE : '') + (CUT.test(s) ? 'uniform vec4 uOb;\n' + s.replace(CUT, (a, v) => a + ' if (abs(uOb.x) + abs(uOb.y) > .5) { vec3 gn = mat3(viewMatrix) * vec3(uOb.x, 0., uOb.y); gl_Position.z = .9 * (dot(gn, ' + v + '.xyz) - dot(gn, (viewMatrix * vec4(uOb.z, 1.2, uOb.w, 1.)).xyz)) - gl_Position.w; }') : s);
+const CUT = /gl_Position = projectionMatrix \* (\w+);/, vert = s => (s.includes('cameraPosition') ? EYE : '') + (CUT.test(s) ? 'uniform vec4 uOb, uMid; uniform mat3 uWarp;\n' + s.replace(CUT, (a, v) => a + ' if (uMid.w > .5) { mat3 V9 = mat3(viewMatrix); vec3 e9 = (viewMatrix * vec4(uMid.xyz, 1.)).xyz; gl_Position = projectionMatrix * vec4(e9 + V9 * (uWarp * ((' + v + '.xyz - e9) * V9)), 1.); } if (abs(uOb.x) + abs(uOb.y) > .5) { vec3 gn = mat3(viewMatrix) * vec3(uOb.x, 0., uOb.y); gl_Position.z = .9 * (dot(gn, ' + v + '.xyz) - dot(gn, (viewMatrix * vec4(uOb.z, 1.2, uOb.w, 1.)).xyz)) - gl_Position.w; }') : s);
 export function make(o) { const m = new T.ShaderMaterial({ vertexShader: vert(o.vs || VERT), fragmentShader: HEADF + o.fs, uniforms: { ...U, ...o.u }, defines: { NORMALS: 1, ...(o.fs.includes('const vec3 SUN = ') ? { POOLS: 1 } : {}), ...o.d }, ...o.m }); mats.push(m); return m; }
 
 export function wallMat(t, dmg, tall) {
