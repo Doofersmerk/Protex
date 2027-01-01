@@ -532,6 +532,8 @@ var F = {
   c_barrel: { w: 0.58, h: 0.88, d: 0.58, block: 1, tap: { at: [0, 0.14, 0.34], ml: 6e4 }, fill: 1 },
   c_lode: { w: 0.32, h: 0.34, d: 0.28, block: 1, low: 0.32, lode: 1 },
   c_lamp: { w: 0.3, h: 1.6, d: 0.3, block: 1, lamp: { units: 1, w: 0.62, y: 1.48 } },
+  c_cam: { w: 0.14, h: 0.24, d: 0.3, wall: 1, y: 2.2 },
+  c_mon: { w: 0.52, h: 0.44, d: 0.25, wall: 1, y: 1.5, mon: 1 },
   c_lampw: { w: 0.16, h: 0.3, d: 0.2, wall: 1, y: 1.85, lamp: { units: 1, w: 0.5, y: 1.75, z: 0.12 } },
   c_lampc: { w: 0.3, h: 0.36, d: 0.3, y: 2.698, hang: 1, lamp: { units: 2, w: 1, y: 2.38 } },
   c_picture: { w: 0.52, h: 0.52, d: 0.03, wall: 1, y: 1.6 },
@@ -3229,6 +3231,8 @@ var RECIPES = [
   R("w_ceil", "Wooden ceiling", "Wooden house", "ceil", { plank: 4, batten: 2 }, { prop: "w_ceil", y: 2.3, grid: 1.2, about: "Boards on three beams." }),
   R("w_roof", "Roof panel", "Wooden house", "ceil", { plank: 5, batten: 3 }, { prop: "w_roof", y: 1.94, grid: 1.2, about: "Shingles on rafters. Put two back to back and it is a roof." }),
   R("w_panel", "Carved wall panel", "Wooden house", "wall", { wdeco: 1, wpanel: 1, nails: 1 }, { prop: "w_panel", y: 0.98, about: "For a wall one wants to look at." }),
+  R("cam", "Security camera", "Security", "wall", { scrap: 16, wire: 18, battery: 3, nails: 4 }, { prop: "c_cam", y: 2.2, any: 1, about: "For any wall, on any level. Swings to and fro, and sees in the dark." }),
+  R("monitor", "Monitor", "Security", "wall", { scrap: 24, wire: 26, battery: 4, nails: 6 }, { prop: "c_mon", y: 1.5, any: 1, about: "Your cameras, live, however far away they are. Three keys under the glass." }),
   R("picture", "Picture", "Decoration", "wall", { stud: 1, nails: 1 }, { prop: "c_picture", y: 1.6, about: "Somebody\u2019s plan, framed." }),
   R("plant", "Wire plant", "Decoration", "floor", { wire: 2, scrap: 1, drywall: 1 }, { prop: "c_plant", about: "Does not need light. Nothing here does." }),
   R("rug", "Rug", "Decoration", "floor", { fabricr: 3 }, { prop: "c_rug", flat: 1, about: "Over the worst of the carpet." })
@@ -3345,7 +3349,7 @@ function check(e, b, skip) {
     const n = Math.round(b.r) & 3, nx = [0, 1, 0, -1][n], nz = [1, 0, -1, 0][n];
     for (const o of [-f.w / 2 + 0.02, 0, f.w / 2 - 0.02]) {
       const x = b.x + nz * o, z = b.z - nx * o, v = e.at(Math.floor((x - nx * 0.1) / PX), Math.floor((z - nz * 0.1) / PX));
-      if (v !== WALL && v !== BUILT && v !== REINF && v !== WOODW) return "It needs a wall behind it.";
+      if (v !== WALL && v !== BUILT && v !== REINF && v !== WOODW && !(v === 12 && r.any && b.z < ARCZ)) return "It needs a wall behind it.";
       if (e.at(Math.floor((x + nx * 0.05) / PX), Math.floor((z + nz * 0.05) / PX)) !== OPEN) return "Something is in the way.";
       for (const y of [b.y - f.h / 2, b.y, b.y + f.h / 2]) if (e.broken && e.broken(n, x - nx * 3e-3, y, z - nz * 3e-3)) return "There is a hole in the wall there.";
     }
@@ -3387,8 +3391,8 @@ function buildAct(au, a, who) {
         if (m) b.m = m;
       }
       if (![b.x, b.y, b.z, b.r].every(Number.isFinite)) return no("bad");
-      if (b.z * (r.place === "px" ? PX : 1) >= POOLZ - 1) return no("Nothing holds on wet tile.");
-      if (b.z * (r.place === "px" ? PX : 1) < HOTZ + 1) return no("Not in the hotel.");
+      if (b.z * (r.place === "px" ? PX : 1) >= POOLZ - 1 && !r.any) return no("Nothing holds on wet tile.");
+      if (b.z * (r.place === "px" ? PX : 1) < HOTZ + 1 && !r.any) return no("Not in the hotel.");
       if (r.place === "px") {
         b.x = Math.round(b.x);
         b.z = Math.round(b.z);
@@ -3792,6 +3796,14 @@ var Authority = class {
         return { ok: true };
       }
       // a high score, the day somebody was at a changer
+      case "tune": {
+        const m = w.built[a.id], c = a.cam == null ? null : w.built[a.cam];
+        if (!m || m.k !== "monitor" || a.cam != null && (!c || c.k !== "cam" || this.own && c.by !== m.by)) return no("bad");
+        const k = (c || m).id + "/6";
+        w.open[k] = Math.max(0, Math.min(c ? 3 : 4e3, a.v | 0));
+        this.emit({ d: "open", k, v: w.open[k], by: "" });
+        return { ok: true, v: w.open[k] };
+      }
       case "clock": {
         if (!this.may || !this.may(who)) return no("no");
         return this.turn(a.h);
@@ -4145,6 +4157,7 @@ var Realm = class {
       if (d.d === "built" || d.d === "unbuilt") this.bx = null;
     });
     au.lim = LIMITS;
+    au.own = true;
     au.around = (x, z, r) => this.around(x, z, r);
     au.boxes = (x, z, r) => this.boxes(x, z, r);
     au.people = () => this.people();
@@ -4484,6 +4497,7 @@ var Realm = class {
       case "tilt":
       case "open":
       case "switch":
+      case "tune":
       case "put":
       case "get":
       case "tap":
@@ -4746,6 +4760,11 @@ var Realm = class {
       if (!t || t.from !== slot) return;
       const it = m.it && ITEMS[m.it.k] ? plainItem(m.it) : null;
       this.traded(t, it && m.inv && this.bag(p, m.inv, m.ack, [it]) ? it : null);
+      return;
+    }
+    if (m.eye !== void 0) {
+      const c = m.eye && this.w.built[String(m.eye)];
+      p.eye = c && c.k === "cam" && (c.by === p.id || Object.values(this.w.built).some((q) => q.k === "monitor" && q.by === c.by && p.at && Math.hypot(q.x - p.at.x, q.z - p.at.z) < 14)) ? { x: c.x, z: c.z, till: Date.now() + 2e4 } : null;
       return;
     }
     if (m.dim && slot === this.lead && Array.isArray(m.dim) && m.dim.length === 4 && m.dim.every(Number.isFinite)) this.q.push({ d: "dim", p: m.dim });
