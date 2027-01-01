@@ -46,14 +46,21 @@ def eaten(o,c,R_,inner,seed=1,rough=.0011,n=5): # what the teeth took is cut awa
     push(q,lambda p,n_:(lambda d:d*(R_*(.055*abs(sn(4.5*math.atan2(d.y,d.x)+seed))+.045*abs(sn(5*math.atan2(d.z,d.x)+seed)))+rough*fbm(p,210,seed,4)+rough*.8*fbm(p,70,seed+3,2)))((p-c).normalized())); del PARTS[k:]
     m=o.modifiers.new('b','BOOLEAN'); m.operation='DIFFERENCE'; m.solver='MANIFOLD'; m.object=q; k=len(me.materials); me.materials.append(inner); q.data.materials.clear(); [q.data.materials.append(x) for x in me.materials]; [setattr(f,'material_index',k) for f in q.data.polygons]; bpy.context.view_layer.update(); new=bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get())); o.modifiers.clear(); o.data=new; bpy.data.objects.remove(q); bpy.ops.object.select_all(action='DESELECT'); bpy.context.view_layer.objects.active=o; o.select_set(True); bpy.ops.object.shade_smooth_by_angle(angle=math.radians(50)); return o
 def crystal(at,s,m,g): box(s*(.7+.7*g.random()),s*(.7+.7*g.random()),s*(.6+.6*g.random()),at,m,s*.12,(g.random()*90,g.random()*90,g.random()*90),1)
+F35=dict(zip('0123456789',('757','262','717','717','557','747','747','711','757','757'))); F35={'0':(7,5,5,5,7),'1':(2,6,2,2,7),'2':(7,1,7,4,7),'3':(7,1,7,1,7),'4':(5,5,7,1,1),'5':(7,4,7,1,7),'6':(7,4,7,5,7),'7':(7,1,1,2,2),'8':(7,5,7,5,7),'9':(7,5,7,1,7)}
 def dots(x0,y0,z,g,cols=34,m=None): # the date, as a machine prints it
-    [box(.00055,.00055,.0002,(x0+c*.00085+(c//5)*.0007,y0-r_*.00085,z),m or darkm,0) for c in range(cols) for r_ in range(5) if g.random()<.46]
+    x=x0
+    for q in '%02d %02d 98'%(1+int(g.random()*12),1+int(g.random()*28)):
+        if q==' ': x+=.0019; continue
+        [box(.00078,.00078,.0002,(x+c*.00085,y0-r_*.00085,z),m or darkm,0) for r_,b in enumerate(F35[q]) for c in range(3) if b>>(2-c)&1]; x+=.0036
 def lid2(H,R0,s=1.,seed=1): # the score line that gives way, and the date
     lathe([(R0*.885,H-.00325),(R0*.890,H-.0036),(R0*.897,H-.00325)],darkm if False else tinm,n=40); dots(-.0135,.0195*s,H-.0030+.0002,RNG(seed),26)
 def smear(R0,z,m,seed,h=.007): # what stuck to the wall when the lid came off
     grid(lambda u,v:(lambda a,t:((R0-.0006)*cs(a),(R0-.0006)*sn(a),z-.002+v*(.002+h*max(0,.28+.9*fbm((cs(a),sn(a),0),2.4,seed,3)))))(TAU*u,0),54,3,m,cu=True,smooth=80)
+def tin3(R0,h,lz,n,dn=.0022): # the tin behind the paper lies deeper: where the can has a dent it does not show through the print
+    H=h/2; z=min(lz,H-.0062); P=[(0,-H+.0030),(R0*.55,-H+.0030),(R0*.60,-H+.0022),(R0*.80,-H+.0022),(R0-.0036,-H+.0036),(R0-.0026,-H+.0004),(R0+.0004,-H),(R0+.0013,-H+.0012),(R0+.0012,-H+.0036),(R0-.0002,-H+.0052),(R0-.0002,-z+.0006),(R0-.0042,-z+.0022),(R0-.0042,z-.0022),(R0-.0002,z-.0006),(R0-.0002,H-.0052),(R0+.0012,H-.0036),(R0+.0013,H-.0012),(R0+.0004,H),(R0-.0026,H-.0004),(R0-.0036,H-.0036),(R0*.84,H-.0032),(R0*.80,H-.0020),(R0*.74,H-.0020),(R0*.70,H-.0032),(R0*.34,H-.0032),(R0*.31,H-.0026),(0,H-.0026)]
+    lathe(P,tinm,n=n,smooth=32); return lambda p,q:-q*dn*math.exp(-((p.z+.012)/.018)**2-((math.atan2(p.y,p.x)-2.0)/.32)**2)
 def can3(n,R0=.0373,h=.108,lz=.0472,top=True,sd=1,beads=0,rough=.42):
-    if top: d=tinbody(R0,h,n=44,beads=beads,seed=sd); tab(h/2-.0032,1.05 if R0>.038 else 1.); lid2(h/2,R0,1.,sd)
+    if top: d=tin3(R0,h,lz,44); tab(h/2-.0032,1.05 if R0>.038 else 1.); lid2(h/2,R0,1.,sd)
     else: cancut(R0,h,44,beads); d=lambda p,q:q*0
     o=lathe([(R0+.0003,-lz)]+[(R0+.0003,-lz+2*lz*i/10) for i in range(1,10)]+[(R0+.0003,lz)],label(n,rough,.45),n=60); push(o,lambda p,q:d(p,q)+q*(.00042*fbm(p,55,3+sd,3)+.00028*max(0,sn(p.z*330))*(abs(p.z)<lz*.8))); a=math.radians(178); box(.0009,.0006,lz*2,((R0+.0005)*cs(a),(R0+.0005)*sn(a),0),cardm,0,(0,0,math.degrees(a)))
     if n=='ration': [setattr(l,'uv',(l.uv.x*2,l.uv.y)) for l in o.data.uv_layers['lab'].data]
@@ -111,7 +118,7 @@ def muffin2(b=False):
     o=grid(f,N_[0],N_[1],muf2,cu=True,smooth=80); g=RNG(5); C_=Vector((.034,-.014,.0305)); q=.0228; top=lambda x,y:.0020+.0262*math.sqrt(max(0,1-(x*x+y*y)/.00124))-.0006; pts=[(lambda r_,a:(r_*cs(a),r_*sn(a)))(.0285*math.sqrt((i+.6)/12),i*2.4+.4) for i in range(12)]
     for i,(x,y) in enumerate(pts):
         p=(x,y,top(x,y)-.0006)
-        if b and (Vector(p)-C_).length<q+.004: continue
+        if b and (Vector(p)-C_).length<q+.0085: continue
         push(blob(p,(.0050,.0050,.0044),ber2,i,0,3),lambda w,n:n*.0005*fbm(w,260,i,3))
     for i in range(70):
         r_,a=.030*math.sqrt(g.random()),i*2.4; p=Vector((r_*cs(a),r_*sn(a),top(r_*cs(a),r_*sn(a))+.0016))
@@ -119,7 +126,7 @@ def muffin2(b=False):
         crystal(tuple(p),.0011,sug,g)
     if b:
         eaten(o,C_,q,crumbm,2,.0016)
-        for i,d_ in enumerate(((-.75,.30,-.28),(-.42,.80,-.45),(-.80,-.12,-.75),(-.55,.55,-.95),(-.95,.42,.16),(-.60,-.40,-.10))): d=Vector(d_).normalized(); blob(tuple(C_+d*(q+.0030)),(.0044,.0040,.0038),ber2,i,0,3); push(PARTS[-1],lambda w,n:n*.0006*fbm(w,260,i,3))
+        for i,d_ in enumerate(((-.75,.30,-.28),(-.42,.80,-.45),(-.80,-.12,-.75),(-.55,.55,-.95),(-.60,-.40,-.10))): d=Vector(d_).normalized(); blob(tuple(C_+d*(q+.0030)),(.0044,.0040,.0038),ber2,i,0,3); push(PARTS[-1],lambda w,n:n*.0006*fbm(w,260,i,3))
 D('muffin',512)(lambda:muffin2()); D('muffin_x',576)(lambda:muffin2(True))
 BPS=curve([(x,y,0) for x,y in BP],3,True)
 def slice2(at,rot=(0,0,0),h=.0118,sd=0,m=brd2,cr=True,nv=12):
@@ -146,16 +153,16 @@ def wedge2(film=False):
         push(grid(lambda u,v:((u-.5)*.118,y+(v-.5)*.0120,-.0302+.0006*fbm((u*30,v*4,y),2.,3,3)),44,5,b,smooth=70),lambda p,n:n*-.0012*max(0,nz(p,330,7))**1.5); [push(sweep([(s*.0605*(1-t),y,-.0302+.0600*t) for t in np.linspace(0,1,14)],.0128,.0042,cru2 if not film else M('cruf',lambda k:(k.mix(k.ramp(k.noise(36,6),.3,.7),(128,68,26),(196,124,58)),.16,[(k.noise(130,5),.3,.0010)])),4,10,(0,1,0),50),lambda p,n:n*.0006*fbm(p,150,3,3)) for s in (-1,1)]
     extr(tri(.93),.0118,MAY,.002,(0,0,0),(90,0,0),2); g=RNG(9)
     def rim(t,q): return (-.057+.114*t,-.0300) if q<4 else ((.057*(1-t),-.0296+.057*t) if q==4 else (-.057*(1-t),-.0296+.057*t))
-    for i in range(104): # chopped egg, pressed to the edge by the bread
+    for i in range(64): # chopped egg, pressed to the edge by the bread
         x,z=rim(g.random(),i%6); y=(g.random()-.5)*.0098; p=(x,y,z+(.0006-.0016*g.random() if i%6<4 else 0))
         if i%5<2: push(blob(p,(.0030+.0016*g.random(),.0024,.0026),EY2,i,0,2),lambda w,n:n*.0008*fbm(w,300,i,2))
         else: box(.0052*(.6+.9*g.random()),.0040,.0044*(.6+.7*g.random()),p,EW2,.0010,(g.random()*70,g.random()*70,g.random()*90),2)
-    for i in range(46): t=g.random(); x=-.056+.112*t; y=(g.random()-.5)*.011; e=(x+.003*g.normal(),y+.0015*g.normal(),-.0336-.0022*g.random()); tube([(x,y,-.0292),(x+.002*g.normal(),y,-.0312),e],.00045,cel,4,0); [blob((e[0]+.0013*q,e[1],e[2]),(.0015,.0010,.0010),lett,i,0,1) for q in (-1,1)]
-    [grid(lambda u,v,i=i,q=q:((-.055+i*.0115)+.018*u+.002*sn(u*9+i),q*.0056+.0030*sn(u*16+i*2)*v,-.0288-.0068*v+.0018*sn(u*13+i)),12,5,lett,two=.0005) for i in range(10) for q in (-1,1)]
+    for i in range(18): t=g.random(); x=-.050+.100*t; y=(g.random()-.5)*.011; e=(x+.003*g.normal(),y+.0015*g.normal(),-.0314-.0010*g.random()); tube([(x,y,-.0288),(x+.002*g.normal(),y,-.0302),e],.00045,cel,4,0); [blob((e[0]+.0013*q,e[1],e[2]),(.0015,.0010,.0010),lett,i,0,1) for q in (-1,1)]
+    [grid(lambda u,v,i=i,q=q:((-.055+i*.0115)+.018*u+.002*sn(u*9+i),q*.0056+.0030*sn(u*16+i*2)*v,-.0285-.0030*v+.0008*sn(u*13+i)),12,5,lett) for i in range(10) for q in (-1,1)]
 def sleeve(h0): # the printed paper round its foot
     m=label('sandw',.34,.22); q=(h0+.0341)/.062; x1=.0712*(1-q*.96); w=.0545; lb=lambda u,v,p:((p[0]*s_[0])/.1424+.5,.700+.300*(p[2]+.0341)/(h0+.0341)); s_=[1]
-    for s in (1,-1): s_[0]=-s; push(grid(lambda u,v,s=s:(lambda z:((u-.5)*2*(.0712-(.0712-x1)*v),s*w/2,z))(-.0341+(h0+.0341)*v),18,6,m,lab=lb,smooth=60,two=.0005),lambda p,n:n*.0006*fbm(p,60,4,3)); grid(lambda u,v,s=s:(s*(.0712-(.0712-x1)*v),(u-.5)*w,-.0341+(h0+.0341)*v),8,6,m,lab=lambda u,v,p:(.03+.12*u,.700+.300*v),smooth=60,two=.0005)
-    grid(lambda u,v:((u-.5)*.1424,(v-.5)*w,-.0343),12,6,m,lab=lambda u,v,p:(u,.02+.16*v),smooth=60,two=.0005)
+    for s in (1,-1): s_[0]=-s; push(grid(lambda u,v,s=s:(lambda z:((u-.5)*2*(.0712-(.0712-x1)*v),s*w/2,z))(-.0341+(h0+.0341)*v),18,6,m,lab=lb,smooth=60),lambda p,n:n*.0006*fbm(p,60,4,3)); grid(lambda u,v,s=s:(s*(.0712-(.0712-x1)*v),(u-.5)*w,-.0341+(h0+.0341)*v),8,6,m,lab=lambda u,v,p:(.03+.12*u,.700+.300*v),smooth=60)
+    grid(lambda u,v:((u-.5)*.1424,(v-.5)*w,-.0343),12,6,m,lab=lambda u,v,p:(1-u,.02+.60*v),smooth=60)
 @D('sandw',640)
 def _(): # wrapped tight: one sees the bread through the film
     wedge2(True); sleeve(-.0115); fl=M('filme',lambda k:((226,230,226),.08,[(k.noise(70,4),.6,.0020)])); [sweep([(s*.0695*(1-t),y,-.0330+.0675*t) for t in np.linspace(0,1,8)],.0011,.0011,fl,2,6) for s in (-1,1) for y in (-.0262,.0262)]; push(grid(lambda u,v:((v-.5)*.008+.001*sn(u*40),(u-.5)*.052,.0345+.0065*abs(v-.5)*2),26,4,fl,two=.0004),lambda p,n:n*.0008*fbm(p,160,3,2)); st=label('sandw',.25,.12); grid(lambda u,v:((u-.5)*.030,-.0206,.0020+(v-.5)*.016),2,2,st,lab=lambda u,v,p:(.36+.28*u,.06+.22*v),two=.0003)
@@ -199,7 +206,6 @@ def cheese2(b=False):
         push(grid(lambda u,v:tuple(P((rin((u-.5)*A)+(.0016 if b else .0030)+.0016*sn(u*50)*(not b))*(1-v)+(R_+.0008)*v,(u-.5)*A*.992,s*(H+.0019))),40,22,waxr if s>0 else waxd,lab=lambda u,v,p:((p[0]+.052)/.10*.9+.05,p[1]/.10+.5),smooth=60,two=.0018),lambda p,n:n*.0007*fbm(p,60,int(s)+4,3))
     push(grid(lambda u,v:tuple(P(R_+.0006+.0014*(1-(2*v-1)**4),(u-.5)*A,(v-.5)*2*(H+.0016))),40,16,waxd,smooth=70),lambda p,n:n*(.0009*fbm(p,70,5,3))); [sweep([tuple(P(R_*t,s*A/2,z*(H+.0008)+.0006*sn(t*40))) for t in np.linspace(.42 if b else .06,1,16)],.0022,.0024,waxd,2,6) for s in (-1,1) for z in (-1,1)]; [push(sweep([tuple(P(R_-.0002,s*(A/2-.004),z*(H+.0010))) for z in np.linspace(-1,1,12)],.0052,.0034,waxd,3,8),lambda p,n:n*.0005*fbm(p,160,int(s)+3,3)) for s in (-1,1)]
     for i in range(5): a=(i/4-.5)*A*.8; sweep([tuple(P(R_+.0022,a,H*(1-.0))),tuple(P(R_+.0030,a+.01,H*(.35-.3*sn(i*2.)))),tuple(P(R_+.0026,a+.008,H*(.1-.4*sn(i*2.))))],[.0060,.0040,.0046],[.0016,.0022,.0026],waxd,2,8)
-    if b: [blob(tuple(P(.026-.004*g.random(),(g.random()-.5)*.5,-H-.0008+.001*g.random())),(.0016,.0013,.0011),chw,i,0,1) for i in range(7)]
 D('cheese',576)(lambda:cheese2()); D('cheese_x',576)(lambda:cheese2(True))
 # ---------------------------------------------------------------- crisp things
 def cracker3(at=(0,0,0),rot=(0,0,0),s=1.,sd=0,n=26,salt=True):
@@ -217,7 +223,7 @@ def _():
 def _():
     W,Dp,Hh=.13,.062,.188; m=label('crackers',.62,.24)
     for x,y,sx,sy in ((0,-Dp/2,W,.0012),(0,Dp/2,W,.0012),(-W/2,0,.0012,Dp),(W/2,0,.0012,Dp)): box(sx,sy,Hh,(x,y,0),m,.0004,lab=lambda bm,uv,x=x,y=y:[setattr(l[uv],'uv',(((l.vert.co.x*(1 if y<0 else -1))/.13+.5)*.664,l.vert.co.z/.19+.5) if x==0 else (.67+(l.vert.co.y/.062+.5)*.33,l.vert.co.z/.19+.5)) for f in bm.faces for l in f.loops])
-    box(W-.002,Dp-.002,.0012,(0,0,.030),cardm,.0003); boxflaps(W,Dp,Hh,m); wp=M('waxp2',lambda k:(k.mix(k.noise(40,4),(224,214,186),(244,238,220)),.28,[(k.noise(60,6,None,.6,1.),1.,.0030)]))
+    box(W-.002,Dp-.002,.0012,(0,0,.030),cardm,.0003); box(W-.0006,Dp-.0006,.0012,(0,0,-Hh/2+.0008),cardm,.0003); boxflaps(W,Dp,Hh,m); wp=M('waxp2',lambda k:(k.mix(k.noise(40,4),(224,214,186),(244,238,220)),.28,[(k.noise(60,6,None,.6,1.),1.,.0030)]))
     for i,(x,op) in enumerate(((-.0315,0),(.0315,1))): # two stacks in waxed paper, one of them torn open
         z1=.084 if op else .088; push(grid(lambda u,v:(x+.0272*sg(cs(TAU*u),.28)*(1-(0 if op else .55)*max(0,v-.9)/.1),.0262*sg(sn(TAU*u),.28)*(1-(0 if op else .75)*max(0,v-.9)/.1),.034+(z1-.034)*v+(.004*sn(u*60) if op and v>.95 else 0)),44,14,wp,cu=True,smooth=50),lambda p,n:n*.0012*fbm(p,90,i,3)); [cracker3((x+.0008*(q%2),.0006*(q%3),.060+q*.0050),(1.5*(q%3-1),2*(q%2),3*(q%3)),1.,q,16 if q<6 else 26,q==6) for q in range(7)] if op else push(grid(lambda u,v:(x+.0122*sg(cs(TAU*u),.28)*(1-v*.9),.0066*sg(sn(TAU*u),.28)*(1-v*.5),.088+.006*v),24,3,wp,cu=True,smooth=40),lambda p,n:n*.0016*fbm(p,160,i,3))
     g=RNG(2); [blob(((g.random()-.5)*.11,(g.random()-.5)*.045,.0335),(.0014,.0012,.0009),crk2,i,0,1) for i in range(14)]
@@ -331,7 +337,7 @@ def _():
         x,y=r_*cs(a),r_*sn(a); rt=(7*cs(a),7*sn(a),i*70); lathe([(0,-.0062),(.0060,-.0052),(.0098,-.0020),(.0108,.0010),(.0102,.0022),(.0070,.0024),(0,.0024)],EW2,(x,y,Z+.0016),rt,26); push(lathe([(0,.0036),(.0040,.0033),(.0060,.0024),(.0062,.0020)],EY2,(x,y,Z+.0016),rt,20),lambda p,n:n*.0002*fbm(p,300,2,2))
     [lathe([(.0020,0),(.0034,0),(.0037,.0006),(.0036,.0024),(.0022,.0024),(.0020,0)],cel if i%2 else lett,(q*cs(a),q*sn(a),Z+.0006*(i%3)),(22*sn(a*3),20*cs(a*2),0),16) for i,(a,q) in enumerate(((1.9,.031),(2.4,.018),(2.9,.033),(4.6,.030),(5.0,.016),(5.5,.032),(.1,.033),(1.6,.008),(4.2,.007),(5.9,.024)))]; [lathe([(0,-.0012),(.0044,-.0012),(.0048,0),(.0044,.0012),(.0018,.0013),(0,.0013)],car2,(q*cs(a),q*sn(a),Z),(18*cs(a*3),14,0),16) for a,q in ((.3,.022),(2.7,.027),(5.2,.025),(1.3,.033))]; [blob((q*cs(a),q*sn(a),Z+.0008),(.0029,.0025,.0023),cor2,i,0,2) for i,(a,q) in enumerate(((.55,.030),(2.1,.026),(3.1,.010),(4.9,.034),(5.7,.014),(1.1,.030),(4.4,.022)))]
     [push(box(.0085,.0075,.0042,(q*cs(a),q*sn(a),Z),M('chk2',lambda k:(k.mix(k.noise(120,5),(206,156,104),(240,206,160)),.45,[(k.noise(190,6),.9,.0014)])),.0012,(8,-12,i*47),2),lambda p,n:n*.0005*fbm(p,260,i,2)) for i,(a,q) in enumerate(((2.55,.009),(4.75,.021),(5.95,.009)))]; [disc(.0012+.0018*g.random(),.0410,oil,10,2,0,i,(.040*math.sqrt(g.random())*cs(i*2.4),.040*math.sqrt(g.random())*sn(i*2.4),0)) for i in range(14)]
-    nlid(lambda u,v:(lambda x,y:(x,.0440+.030*(1-cs(1.9*y))*.62+.010*y,.0525+.0460*sn(1.9*y)*.9))((u-.5)*.088*math.sqrt(max(.02,1-(2*v-1)**2)),v),26,22,two=.0004,lab=lambda u,v,p:((u-.5)*math.sqrt(max(.02,1-(2*v-1)**2))+.5,1-v))
+    nlid(lambda u,v:(lambda x,y:(x,.0440+.030*(1-cs(1.9*y))*.62+.010*y,.0525+.0460*sn(1.9*y)*.9))((u-.5)*.088*math.sqrt(max(.02,1-(2*v-1)**2)),v),26,22,two=.0004,lab=lambda u,v,p:((u-.5)*math.sqrt(max(.02,1-(2*v-1)**2))+.5,1-v)); _l=PARTS[-1]; _l.data.materials.append(tinm); [setattr(p_,'material_index',1) for p_ in _l.data.polygons if p_.normal.y<0]
 def jar3(): lathe([(0,-.0505),(.0180,-.0505),(.0240,-.0520),(.0300,-.0520),(.0345,-.0500),(.0358,-.0450),(.0360,-.0420),(.0356,-.0410),(.0356,.0220),(.0360,.0230),(.0358,.0260),(.0345,.0320),(.0318,.0365)],jarg,n=56,smooth=50); lathe([(.0318,.0365)]+[(.0314+.0007*sn(i*1.57),.0370+i*.0010) for i in range(9)]+[(.0314,.0468),(.0296,.0468),(.0294,.0380)],jarg,n=56,smooth=50); push(lathe([(.0362,-.0400+.061*t) for t in np.linspace(0,1,10)],label('pbutter',.34,.28),n=60),lambda p,q:q*.00030*fbm(p,55,4,3))
 def jlid3(z): gear([(0,z+.0140),(.0310,z+.0140),(.0338,z+.0128),(.0344,z+.0110),(.0344,z+.0012),(.0348,z+.0006),(.0346,z),(.0330,z),(.0326,z+.0118),(0,z+.0120)][::-1],redl,64,.0009,z=(z+.0010,z+.0111)); [lathe([(q-.0007,z+.01402),(q,z+.0149),(q+.0007,z+.01402)],redl,n=44) for q in (.0236,.0270)]; lathe([(0,z+.0147),(.0100,z+.0146),(.0130,z+.0140)],redl,n=36); dots(-.011,.0185,z+.0142,RNG(9),26)
 D('pbutter',576)(lambda:(jar3(),jlid3(.0345))); D('jar_lid',320)(lambda:jlid3(-.007))
@@ -382,7 +388,9 @@ D('beer',448)(lambda:(lathe(HBP,gbf,n=40,smooth=60),push(lathe([(.0312,-.072+.07
 D('beer_cap',192)(lambda:crown3(0)); D('champ_cap',192)(lambda:corkm3(0))
 # ================================================================ build; the print on a packet gets its picture laid out flat, and more room than the rest; bake
 t_=open(HERE+'/make_items2.py').read(); b_=t_[t_.index("# ================================================================ build, unwrap, bake\nnames=[]"):]
-def face_out(P,name): # a sheet with one side shows it to where there is room
+def face_out(P,name):
+    BIG[0]=name.replace('open_',''); return face_out_(P,name)
+def face_out_(P,name): # a sheet with one side shows it to where there is room
     from mathutils.bvhtree import BVHTree
     V,F=[],[]
     for o in P: k=len(V); V+=[v.co.copy() for v in o.data.vertices]; F+=[[k+i for i in p.vertices] for p in o.data.polygons]
@@ -402,6 +410,7 @@ def face_out(P,name): # a sheet with one side shows it to where there is room
                     h=T_.ray_cast(p.center+n*.0006,d,.3); sc[j]+=p.area*(h[3] if h[3] is not None else .3)
         if sc[1]>sc[0]*1.15: me.flip_normals(); fl+=1
     if fl: print('   turned',name,fl,flush=True)
+BIG=['']
 def unroll(o): # called in edit mode, after smart_project: prints keep the layout they were drawn in, at their true proportions
     bpy.ops.object.mode_set(mode='OBJECT'); me=o.data; lab,uv=me.uv_layers['lab'],me.uv_layers['UV']; par=list(range(len(me.vertices)))
     def root(i):
@@ -428,7 +437,7 @@ def unroll(o): # called in edit mode, after smart_project: prints keep the layou
     bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.average_islands_scale(); bpy.ops.object.mode_set(mode='OBJECT'); uv=me.uv_layers['UV']
     for L in fs.values():
         for p in L:
-            for l in p: uv.data[l].uv=uv.data[l].uv*1.35
+            for l in p: uv.data[l].uv=uv.data[l].uv*(3.2 if 'sandw' in BIG else 1.35)
     bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
 b_=b_.replace("if len(P)>1: bpy.ops.object.join()","face_out(P,name); [x.select_set(True) for x in P]; bpy.context.view_layer.objects.active=P[-1]; (bpy.ops.object.join() if len(P)>1 else None)"); b_=b_.replace("bpy.ops.uv.pack_islands(margin=mg,rotate=True)","unroll(o); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.pack_islands(margin=mg,rotate=True)")
 if os.environ.get('LOOK'): b_=b_.replace("/tmp/dry.blend","/tmp/food.blend"); os.environ['DRY']='1'
