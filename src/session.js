@@ -6,5 +6,7 @@ export class Session {
   req(a) { if (this.au) return Promise.resolve(this.au.do(a, this.id)); const n = ++this.n; return new Promise(res => { const t = setTimeout(() => { this.wait.delete(n); res({ ok: false, why: 'net' }); }, 6000); this.wait.set(n, r => { clearTimeout(t); res(r); }); this.net.ask(n, a); }); }
   answer(n, r) { const f = this.wait.get(n); if (f) { this.wait.delete(n); f(r); } }
   delta(d) { applyDelta(this.w, d); if (d.d === 'hit') { const [n, l, a] = punkey(d.k); for (const k of this.D.touched(n, l, a, d.h[0], d.h[2])) if (this.D.m.has(k)) this.D.stamp(this.D.mask(k), d.h[0] + (a - punkey(k)[2]) * PW * PX, d.h[1], d.h[2], d.h[3], d.h[4], d.id); } this.tell(d); }
+  // who looks after the scenery: in a world of one's own always this headset, on a server the one it has chosen
+  get leads() { return !this.guest || !!(this.net && this.net.realm && this.net.lead); } get smp() { return !!(this.net && this.net.realm); }
   end() { this.subs = []; for (const f of this.wait.values()) f({ ok: false, why: 'net' }); this.wait.clear(); }
 }

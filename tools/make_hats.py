@@ -58,4 +58,23 @@ ID={'ball':15,'bucket':16,'cowboy':17,'top':18,'party':19}; hv=B.index('head')
 for i in np.nonzero(part[:,0]==8)[0]: e=Vector(pos[i])-C; h=skull.ray_cast(C+e.normalized()*.3,-e.normalized(),.3); bi[i,3]=int(max(0,min(255,round(255*min(1,(.3-h[3]+.004)/e.length))))) if h[0] else 255
 for k,H in HT.items():
     v=np.array(H.v,'<f4'); m=plainnormals(H.v,H.f); w=np.zeros((len(v),4),'u1'); q=np.zeros((len(v),4),'u1'); q[:,0]=hv; w[:,0]=255; hd['hair'][k]=[int(idx.size),len(H.f)*3,ID[k]]; idx=np.vstack([idx,np.array(H.f)+len(pos)]); pos=np.vstack([pos,v]); nor=np.vstack([nor,np.round(m*127).astype('i1')]); uv=np.vstack([uv,np.round(np.clip(np.array(H.u),0,1)*65535).astype('<u2')]); bi=np.vstack([bi,q]); bw=np.vstack([bw,w]); part=np.vstack([part,np.full((len(v),1),ID[k],'u1')])
+# ---------------------------------------------------------------- the same people from afar: far fewer triangles between the same points
+from mathutils.kdtree import KDTree
+def fewer(t,want):
+    t=np.array(t); ids=np.unique(t); m={int(i):k for k,i in enumerate(ids)}; key={}; w=[]; back=[]                       # points that only differ in the picture count as one
+    for i in ids:
+        q=tuple(np.round(pos[i],5)); key.setdefault(q,len(key)); 
+    P=[None]*len(key); [P.__setitem__(key[tuple(np.round(pos[i],5))],tuple(map(float,pos[i]))) for i in ids]; f=[[key[tuple(np.round(pos[i],5))] for i in q] for q in t]; f=[q for q in f if len(set(q))==3]
+    me=bpy.data.meshes.new('q'); me.from_pydata(P,[],f); o=bpy.data.objects.new('q',me); bpy.context.scene.collection.objects.link(o); bpy.context.view_layer.objects.active=o; o.select_set(True); d=o.modifiers.new('d','DECIMATE'); d.ratio=min(1,want/len(f)); bpy.ops.object.modifier_apply(modifier='d')
+    T=KDTree(len(ids)); [T.insert(pos[i],int(i)) for i in ids]; T.balance(); v=[x.co[:] for x in o.data.vertices]; out=[]
+    for p in o.data.polygons:
+        c=[v[i] for i in p.vertices]; mid=uv[[T.find(q)[1] for q in c]].astype(float).mean(0); r=[]
+        for q in c: L=T.find_n(q,6); d0=L[0][2]; L=[e for e in L if e[2]<d0+1e-5]; r.append(min(L,key=lambda e:np.abs(uv[e[1]].astype(float)-mid).sum())[1])
+        for k in range(1,len(r)-1):
+            if len({r[0],r[k],r[k+1]})==3: out.append([r[0],r[k],r[k+1]])
+    bpy.data.objects.remove(o); return out
+hd['low']={}; B0=idx[:hd['base'][1]//3]; pt=part[B0[:,0],0]; sets={'base':[(1,520),(2,520),(3,60),(4,520),(5,360)]}; lows=[('base',sum([fewer(B0[pt==p],n) for p,n in sets['base']],[]))]
+for k,(s0,n0,_) in hd['hair'].items(): t=idx[s0//3:(s0+n0)//3]; lows.append((k,fewer(t,260 if k in('boots','sneakers') else 420) if len(t)>420 else t.tolist()))
+for k,t in lows: hd['low'][k]=[int(idx.size),len(t)*3]; idx=np.vstack([idx,np.array(t)])
+print('from afar',{k:v[1]//3 for k,v in hd['low'].items()})
 N=len(pos); assert N<65535,N; pad=lambda s:s+b'\0'*((4-len(s)%4)%4); raw=pad(pos.astype('<f4').tobytes())+pad(nor.astype('i1').tobytes())+pad(uv.astype('<u2').tobytes())+pad(bi.tobytes())+pad(bw.tobytes())+pad(part.tobytes())+idx.astype('<u2').tobytes(); hd.update(n=N,i=int(idx.size)); h=json.dumps(hd).encode(); h+=b' '*((4-len(h)%4)%4); open(OUT+'/mod/person.bin','wb').write(len(h).to_bytes(4,'little')+h+raw); print('person',N,idx.size//3,'tris',len(raw)+len(h)>>10,'KB')
