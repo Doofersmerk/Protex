@@ -4231,6 +4231,11 @@ function within(it) {
   if (r) L.push(["round", r]);
   return L;
 }
+var full = (it) => {
+  if (it.k === "mag") it.n = CAP;
+  else if (it.k === "pistol") it.pg = { m: CAP, c: 0 };
+  return it;
+};
 
 // src/server/realm.js
 var KINDS = Object.keys(ITEMS);
@@ -4758,6 +4763,7 @@ var Realm = class {
         if (t.spoils) it.f = 1;
         if (a.k === "note") it.n = Math.floor(Math.random() * 40);
         if (a.k === "hkey") it.n = 9999;
+        full(it);
         this.owe(p, n, it);
         return { ok: true, it };
       }

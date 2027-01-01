@@ -13,5 +13,7 @@ export function fire(it) { const g = gunOf(it); if (g.b) return 'slack'; if (!g.
 export function draw(it) { const g = gunOf(it), out = !!g.c; g.c = 0; if (g.m === 0) g.b = 1; return out; }
 // it runs forward again and takes a round with it, if there is one
 export function home(it) { const g = gunOf(it); delete g.b; if (!g.c && g.m > 0) { g.m--; g.c = 1; } return !!g.c; }
+// as it comes out of the spawn menu: full
+export const full = it => { if (it.k === 'mag') it.n = CAP; else if (it.k === 'pistol') it.pg = { m: CAP, c: 0 }; return it; };
 // said in words, for the strip in the bag
 export function told(it) { if (it.k === 'mag') return (it.n || 0) + ' of ' + CAP + ' rounds'; if (it.k !== 'pistol') return ''; const g = it.pg && !Array.isArray(it.pg) ? it.pg : { m: 0 }, n = (g.m || 0) + (g.c ? 1 : 0); return (n ? n + (n === 1 ? ' round' : ' rounds') : 'empty') + (g.m == null ? ', no magazine' : ''); }
