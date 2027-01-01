@@ -4219,15 +4219,15 @@ function setRight(it) {
     if (!it.n) delete it.n;
   } else if (it.k === "pistol") {
     const g = it.pg && typeof it.pg === "object" && !Array.isArray(it.pg) ? it.pg : { m: 0 };
-    it.pg = { m: g.m == null ? null : int(g.m, 0, CAP), c: g.c ? 1 : 0, ...g.b && !g.c ? { b: 1 } : {} };
+    it.pg = { m: g.m == null ? null : int(g.m, 0, CAP), c: g.c ? 1 : 0, ...g.b && !g.c ? { b: 1 } : {}, ...g.m == null && g.l != null ? { l: int(g.l, 0, CAP) } : {} };
   }
   return it;
 }
 function within(it) {
   if (it.k === "mag") return it.n ? [["round", int(it.n, 0, CAP)]] : [];
   if (it.k !== "pistol") return [];
-  const g = it.pg && typeof it.pg === "object" && !Array.isArray(it.pg) ? it.pg : { m: 0 }, L = [], r = (g.m == null ? 0 : int(g.m, 0, CAP)) + (g.c ? 1 : 0);
-  if (g.m != null) L.push(["mag", 1]);
+  const g = it.pg && typeof it.pg === "object" && !Array.isArray(it.pg) ? it.pg : { m: 0 }, L = [], r = (g.m == null ? int(g.l, 0, CAP) : int(g.m, 0, CAP)) + (g.c ? 1 : 0);
+  if (g.m != null || g.l != null) L.push(["mag", 1]);
   if (r) L.push(["round", r]);
   return L;
 }
