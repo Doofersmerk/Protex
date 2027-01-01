@@ -10,7 +10,7 @@ float flick(float f) { if (f < .5) return 1.; float t = uTime * (.7 + rn(f) * .5
 vec3 up(vec2 p, float soft) { vec3 t = texture2D(uSM, (p + uBase) / SPAN).rgb; return t * t * 2.2 * gOut; }          // the tubes over a place, from below
 `;
 const END = /* glsl */`
-  vec3 c = col * LAMP * L * ao * shade * 1.55; c += (col + gloss * .04) * torch(vP, N); c += spec * gOut; c += glow; float LL = L + dot(glow, vec3(.3));
+  vec3 c = col * LAMP * L * ao * shade * 1.55; c += (col + gloss * .04) * torch(vP, N); c += spec * gOut; c += glow * uPow; float LL = L + dot(glow, vec3(.3));
   gl_FragColor = vec4(grain(finish(c, vD, vP, min(1.5, LL)), gl_FragCoord.xy), 1.);
   #include <colorspace_fragment>
 }`;

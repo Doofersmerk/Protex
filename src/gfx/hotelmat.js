@@ -15,7 +15,7 @@ const END = /* glsl */`
   float dirl = dot(N.xz, l.yz); float hi = smoothstep(3.0, 3.4, vP.y); L = mix(L, max(L, .50 * gOut), hi);
   float sh = L * (.62 + .55 * dirl + .30 * N.y + hi * .10); sh = max(sh, L * .20) * ao; vec3 V = normalize(vP - cameraPosition);
   vec3 c = col * LAMP * mix(vec3(1.), vec3(1.10, .88, .70), max(0., -n.y) + .35 * (1. - abs(n.y))) * sh * 1.50; float fr = pow(1. - abs(dot(V, N)), 4.);
-  c = mix(c, c * .35 + col * LAMP * L * (.35 + 1.5 * pow(max(0., .5 + .5 * dot(reflect(V, N), normalize(vec3(l.y, .55, l.z)))), 6.)), metal); c += mirror(vP, V, N, rough) * (gloss * (.06 + .7 * fr)) * L; c += LAMP * L * fr * .05 * gloss; c += glow;
+  c = mix(c, c * .35 + col * LAMP * L * (.35 + 1.5 * pow(max(0., .5 + .5 * dot(reflect(V, N), normalize(vec3(l.y, .55, l.z)))), 6.)), metal); c += mirror(vP, V, N, rough) * (gloss * (.06 + .7 * fr)) * L; c += LAMP * L * fr * .05 * gloss; c += glow * uPow;
   c += (col + gloss * .04) * torch(vP, N); gl_FragColor = vec4(grain(finish(c, vD, vP, L), gl_FragCoord.xy), 1.);
   #include <colorspace_fragment>
 }`;

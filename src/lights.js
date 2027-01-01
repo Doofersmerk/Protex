@@ -1,10 +1,10 @@
 // Light one carries: torches, glow sticks, the flash of a camera. Up to four at once shine on everything, and walls throw shadows: for each light the distance to the nearest wall is kept for 128 directions.
-import * as T from 'three'; import { U } from './gfx/materials.js'; import { PX, WALL } from './config.js'; import { ITEMS } from './items.js';
+import * as T from 'three'; import { U } from './gfx/materials.js'; import { PX, WALL, CLOCK } from './config.js'; import { ITEMS } from './items.js';
 const N = 128, L4 = 4, FAR = 17, V = () => new T.Vector3(), a = V(), b = V(), M = new T.Matrix4();
 const data = new Float32Array(N * L4 * 4).fill(FAR), tex = new T.DataTexture(data, N, L4, T.RGBAFormat, T.FloatType); tex.minFilter = tex.magFilter = T.NearestFilter; tex.wrapS = T.RepeatWrapping; tex.needsUpdate = true; U.uLs.value = tex;
 const COL = { torch: [1, .90, .70], glow: [.42, 1, .34], candle: [1, .60, .26], dimmer: [.80, .95, .78], flash: [.92, .96, 1], day: [.86, .94, 1], brass: [1, .74, .34], exitl: [.30, 1, .52] };
 // how much is left (0..1). What lies somewhere switched on goes on burning: it.n is the time it was put down
-export const left = (it, now) => { const q = it.q == null ? 1 : it.q; return it.o && it.n != null ? Math.max(0, q - Math.max(0, now - it.n) / ITEMS[it.k].burn) : q; };
+export const left = (it, now) => { const q = it.q == null ? 1 : it.q; return it.o && it.n != null ? Math.max(0, q - Math.max(0, now - it.n) / CLOCK / ITEMS[it.k].burn) : q; };
 export class Lights {
   constructor(g) { this.g = g; this.L = []; this.slot = Array.from({ length: L4 }, () => ({ key: '', p: V(), age: 99, w: 0 })); this.flash = null; this.t = 0; }
   one(key, it, m, now) { const q = left(it, now); if (!it.o || q <= 0) return; const e = m.elements; if (it.k === 'candle') { a.set(0, .19, 0).applyMatrix4(m); this.L.push({ key, k: 'candle', p: a.clone(), d: null, w: .78 * (.90 + .06 * Math.sin(this.t * 9.1 + e[12] * 3) + .05 * Math.sin(this.t * 23.7)) }); return; } const tq = it.k === 'torch'; a.set(tq ? .096 : 0, tq ? 0 : -.01, 0).applyMatrix4(m); let w = tq ? 1.15 : it.k === 'exitl' ? .40 : .60; if (q < .12) w *= tq ? .45 + .55 * q / .12 : q / .12; if (tq && q < .10 && Math.sin(this.t * 31) + Math.sin(this.t * 13.7) > 1.1) w *= .25; if (!tq) w *= .93 + .07 * Math.sin(this.t * 2.3 + e[12]); this.L.push({ key, k: it.k, p: a.clone(), d: tq ? b.set(e[0], e[1], e[2]).normalize().clone() : null, w }); }

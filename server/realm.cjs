@@ -32,6 +32,13 @@ __export(realm_exports, {
 module.exports = __toCommonJS(realm_exports);
 
 // src/config.js
+var DARK = [0, 6];
+var START = 13;
+var isDark = (t) => {
+  const h = t % 86400 / 3600;
+  return h >= DARK[0] && h < DARK[1];
+};
+var CLOCK = 12;
 var PX = 0.2;
 var CH = 120;
 var BL = 240;
@@ -3569,7 +3576,7 @@ function buildAct(au, a, who) {
 }
 
 // src/state.js
-var freshWorld = (o) => ({ seed: 1, seedText: "", diff: "standard", name: "Level 0", level: 0, t: 8 * 3600, made: Date.now(), played: Date.now(), taken: {}, drops: {}, open: {}, left: {}, stock: {}, marks: [], rests: [], rooms: {}, nrooms: 0, events: [], nid: 1, players: {}, dmg: {}, px: {}, gone: {}, built: {}, links: [], store: {}, ...o });
+var freshWorld = (o) => ({ seed: 1, seedText: "", diff: "standard", name: "Level 0", level: 0, t: START * 3600, made: Date.now(), played: Date.now(), taken: {}, drops: {}, open: {}, left: {}, stock: {}, marks: [], rests: [], rooms: {}, nrooms: 0, events: [], nid: 1, players: {}, dmg: {}, px: {}, gone: {}, built: {}, links: [], store: {}, ...o });
 var plainItem = (i) => {
   const o = { u: i.u, k: i.k };
   for (const k of ["q", "f", "n", "c", "o", "m", "pg", "pn", "pp"]) if (i[k] != null) o[k] = i[k];
@@ -3577,6 +3584,17 @@ var plainItem = (i) => {
   return o;
 };
 var Authority = class {
+  // the clock goes on to the next time it is h o'clock, never back: nothing that has a date gets lost
+  turn(h) {
+    const w = this.w;
+    h = +h;
+    if (!(h >= 0 && h < 24)) return { ok: false, why: "bad" };
+    let by = ((h * 3600 - w.t % 86400) % 86400 + 86400) % 86400;
+    if (by > 86370) by = 0;
+    w.t += by;
+    this.emit({ d: "t", t: Math.round(w.t * 10) / 10 });
+    return { ok: true, t: w.t };
+  }
   constructor(w, emit) {
     this.w = w;
     for (const k of ["dmg", "px", "gone", "built", "store"]) w[k] = w[k] || {};
@@ -3774,6 +3792,10 @@ var Authority = class {
         return { ok: true };
       }
       // a high score, the day somebody was at a changer
+      case "clock": {
+        if (!this.may || !this.may(who)) return no("no");
+        return this.turn(a.h);
+      }
       case "rift": {
         const r = a.r;
         if (!this.may || !this.may(who)) return no("no");
@@ -3887,7 +3909,16 @@ var Authority = class {
   }
 };
 
+// src/ui/spawnname.js
+var BOSS = "tobxz";
+var named = (n) => String(n || "").trim().toLowerCase() === BOSS;
+
 // src/inventory.js
+var firstInv = (t) => {
+  const d = freshInv();
+  if (isDark(t)) d.belt[0] = { k: "torch", q: 1 };
+  return d;
+};
 var freshInv = () => ({ belt: Array(BELT).fill(null), pock: Array(POCKETS).fill(null), pack: null, slots: [], hands: [null, null], watch: null });
 var Inventory = class _Inventory {
   constructor(d) {
@@ -4044,7 +4075,7 @@ var LIMITS = { drops: 2600, built: 4e3, links: 1500 };
 var REACH = 9;
 var PAYR = 7.5;
 var RIFT = { every: 1800, odds: 1 / 15, stays: 600 };
-var SLEEPY = 40;
+var SLEEPY = 120;
 var CABLE = Object.values(RECIPE).find((r) => r.place === "cable") || { needs: { wire: 1 } };
 var JUNK = /* @__PURE__ */ new Set([...Object.keys(ITEMS).filter((k) => /_cap$|^lid$|_lid$/.test(k)), "dart"]);
 var PIECES = { cookie: ["cookies"], apricot: ["fruit"], chip: ["crisps"], slice: ["bread"], jerkys: ["jerky"], pretzel: ["pretzels"], cracker: ["crackers"], bonbon: ["choco"], gauze: ["aid"], photo: ["camera"] };
@@ -4391,13 +4422,14 @@ var Realm = class {
     for (const q of ["health", "hunger", "thirst", "fatigue", "stamina", "sanity", "condition"]) b[q] = num2(b[q], 0, 100, 50);
     if (!old) {
       const inv = cleanInv(k.inv), c = count(inv);
-      for (const q in c) {
+      const mine = count(firstInv(this.w.t));
+      for (const q in c) if (!mine[q]) {
         this.link.log("first bag not empty: " + p.name);
         break;
       }
-      this.w.players[p.id] = { name: p.name, body: b, inv: freshInv(), pos: [num2(k.pos[0], -1e5, 1e5, 24), num2(k.pos[1], -1e5, 1e5, 24)], yaw: num2(k.yaw, -9, 9), rooms: {} };
+      this.w.players[p.id] = { name: p.name, body: b, inv: firstInv(this.w.t), pos: [num2(k.pos[0], -1e5, 1e5, 24), num2(k.pos[1], -1e5, 1e5, 24)], yaw: num2(k.yaw, -9, 9), rooms: {} };
       this.dirty = true;
-      if (Object.keys(c).length) this.fix(p);
+      if (Object.keys(c).length || Object.keys(mine).length) this.fix(p);
       return;
     }
     old.body = b;
@@ -4548,6 +4580,9 @@ var Realm = class {
         this.owe(p, n, it);
         return { ok: true, it };
       }
+      case "clock":
+        return this.rank(id) >= RANK.owner || !this.meta.owner && named(p.name) ? this.au.turn(a.h) : no("no");
+      // as long as the server has no owner, his name is enough for the time, and for nothing else
       case "hand":
         return this.trade(p, n, a);
       case "zone":
@@ -4728,7 +4763,7 @@ var Realm = class {
     this.t += dt;
     const L = [...this.on.values()].filter((p) => p.ready), all = L.length && L.every((p) => p.at && p.at.fl & 2);
     this.night = all ? (this.night || 0) + dt : 0;
-    w.t += dt * NEEDS.timeScale * (this.night > 4 ? SLEEPY : 1);
+    w.t += dt * NEEDS.timeScale * (this.night > 4 ? SLEEPY : CLOCK);
     w.awake = (w.awake || 0) + dt;
     this.dirty = true;
     if (w.rift && w.awake > w.rift.until) this.au.rift(null);
@@ -4759,7 +4794,7 @@ var Realm = class {
   }
   away(secs) {
     const w = this.w;
-    w.t += Math.max(0, Math.min(secs, 30 * 86400)) * NEEDS.timeScale;
+    w.t += Math.max(0, Math.min(secs, 30 * 86400)) * NEEDS.timeScale * CLOCK;
   }
 };
 // Annotate the CommonJS export names for ESM import in node:

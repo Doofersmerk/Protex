@@ -4,16 +4,18 @@ import * as T from 'three'; import { make, U } from './materials.js'; import { W
 let WT = null; export function waterTex() { if (WT) return WT; WT = new T.DataTexture(new Uint8Array(256 * 256 * 4).fill(128), 256, 256, T.RGBAFormat); WT.wrapS = WT.wrapT = T.RepeatWrapping; WT.magFilter = T.LinearFilter; WT.minFilter = T.LinearMipmapLinearFilter; WT.generateMipmaps = true; WT.anisotropy = 4; WT.needsUpdate = true; return WT; }
 export function setWater(D) { const t = waterTex(); t.image.data.set(D); t.needsUpdate = true; }
 const sun = new T.Vector3(.66, .40, .47).normalize();
-export const POOLF = /* glsl */`uniform sampler2D tW; uniform vec4 uHole[2]; const float WATER = ${WATER.toFixed(3)}; const vec3 SUN = vec3(${sun.toArray().map(v => v.toFixed(4)).join(',')}), SUNC = vec3(1.55, 1.30, .98);
+export const POOLF = /* glsl */`uniform sampler2D tW; uniform vec4 uHole[2]; const float WATER = ${WATER.toFixed(3)}; const vec3 SUN = vec3(${sun.toArray().map(v => v.toFixed(4)).join(',')}), SUNC0 = vec3(1.55, 1.30, .98);
+#define SUNC (SUNC0 * uPow)
+
 float ln(float x, float w) { float f = max(fwidth(x), .002), a = x - f * .5, b = x + f * .5; return clamp((floor(b) * w + min(fract(b), w) - floor(a) * w - min(fract(a), w)) / f, 0., 1.); }
 float caus(vec2 p) { float a = texture2D(tW, p * .30 + uTime * vec2(.010, .014)).r, b = texture2D(tW, p.yx * .26 + .37 - uTime * vec2(.013, -.007)).r; return min(a, b) * 4.1; }          // about 1 on average
 vec4 hall(vec2 p) { vec2 c = mod(floor((p - .4) / 16.), 61.); return vec4(hash12(c + 7.), hash12(c + 19.3), hash12(c + 41.7), hash12(c + 3.1)); }
 vec3 glaze(vec2 p) { float h = hall(p).y; return h < .66 ? vec3(.80, .755, .625) : (h < .78 ? vec3(.80, .80, .76) : (h < .87 ? vec3(.68, .77, .69) : (h < .91 ? vec3(.80, .69, .62) : vec3(.68, .75, .77)))); }
-vec4 plan(vec2 p) { return texture2D(uSM, (p + uBase) / SPAN); }
+vec4 plan(vec2 p) { vec4 v = texture2D(uSM, (p + uBase) / SPAN); v.g *= uPow; return v; }
 float soft(float L) { return .34 * gOut + 1.02 * L / (1. + .35 * L); }
 // light that comes in flat through the tall windows: the light map tells how far away the opening is
 float slant(vec2 p, float y) { float d = texture2D(uLM, (p + uBase) / SPAN).a * 10.; if (d < .25) return 0.; float h = y + d * .13; return smoothstep(.15, .55, h) * (1. - smoothstep(3.05, 3.5, h)) * smoothstep(.25, .9, d) * exp(-d * .055) * gOut; }
-const vec3 WINC = vec3(1.30, 1.32, 1.20);
+#define WINC (vec3(1.30, 1.32, 1.20) * uPow)
 // daylight that falls down through the round hole in a ceiling
 float shaft(vec3 p) { float o = 0.; for (int i = 0; i < 2; i++) if (uHole[i].z > .5) o = max(o, smoothstep(uHole[i].z + .9, uHole[i].z - 1.2, distance(p.xz, uHole[i].xy))); return o * gOut * (p.y > CEIL ? .85 : .9 * exp((p.y - CEIL) * .10)); }
 // is the sun here? q = the point, n steps on the way up
@@ -29,7 +31,7 @@ float sunQuick(vec3 q) { return smoothstep(.12, .95, plan(q.xz + SUN.xz * (CEIL 
 vec3 glint(vec3 p, vec3 n) { float up = p.y - WATER; if (up < .02) return vec3(0.); vec2 w = p.xz + SUN.xz * up / SUN.y; vec4 a = plan(w); if (a.a < .02) return vec3(0.); float s = sunQuick(vec3(w.x, WATER, w.y)); if (s < .01) return vec3(0.); vec3 d = vec3(-SUN.x, SUN.y, -SUN.z); float c = caus(w * .62); return SUNC * s * smoothstep(.02, .10, a.a) * max(0., dot(n, -d)) * .42 * (.15 + c * c * .62); }
 // how a tile looks from far away, with its light: for what is mirrored
 vec3 far(vec3 h, vec3 d) { vec3 c = glaze(h.xz - d.xz * .4); float g = 1. - .13 * step(.93, fract(h.y * 5.)) - .10 * step(.93, fract((h.x + h.z) * 5.)); vec4 l = lightAt(h.xz - d.xz * .35); vec3 q = h - d * .12; float win = plan(h.xz + d.xz * .12).a; if (win > .955 && h.y > .30 && h.y < 3.46) return vec3(2.3, 2.45, 2.38) * gOut; return c * g * (WINC * slant(h.xz - d.xz * .35, h.y) * .8 + LAMP * soft(l.x) * .92 + SUNC * sunQuick(q) * .42 + glint(q, -normalize(vec3(d.x, 0., d.z))) * .8); }
-vec3 skyc(vec2 p) { float c = texture2D(tW, p * .021 + uTime * .0011).g, e = texture2D(tW, p * .047 - uTime * .0007 + .4).g, d = smoothstep(.50, .78, c * .7 + e * .36); return mix(vec3(.46, .70, 1.05), vec3(1.18, 1.14, 1.08), d) * 1.35; }
+vec3 skyc(vec2 p) { float c = texture2D(tW, p * .021 + uTime * .0011).g, e = texture2D(tW, p * .047 - uTime * .0007 + .4).g, d = smoothstep(.50, .78, c * .7 + e * .36); return mix(vec3(.46, .70, 1.05), vec3(1.18, 1.14, 1.08), d) * mix(.012, 1.35, uPow); }
 // follow a mirrored ray through the room: walls, columns, arches, the ceiling and its openings
 vec3 room(vec3 p, vec3 r) { r.y = max(r.y, .015); float tc = (CEIL - p.y) / r.y, t = .12, pt = 0., hl = max(length(r.xz), .05); bool hit = false; vec3 h = p;
   #if NORMALS == 1
@@ -38,9 +40,9 @@ vec3 room(vec3 p, vec3 r) { r.y = max(r.y, .015); float tc = (CEIL - p.y) / r.y,
   const int N = 9;
   #endif
   for (int i = 0; i < N; i++) { h = p + r * t; if (h.y > CEIL) break; float b = plan(h.xz).b; if (b > .86 || (b > .62 && h.y > 3.15)) { hit = true; break; } pt = t; t += max(.16, (b > .5 ? .2 : mix(1.25, .26, smoothstep(.0, .42, b)))) / hl * (NORMALS == 1 ? 1. : 1.7); }
-  if (hit) { float a = pt, b = t; for (int i = 0; i < 3; i++) { float m = (a + b) * .5; vec3 q = p + r * m; float s = plan(q.xz).b; if (s > .86 || (s > .62 && q.y > 3.15)) b = m; else a = m; } h = p + r * b; vec3 c = far(h, r); return mix(c, uHaze, 1. - exp(-b * .012)); }
+  if (hit) { float a = pt, b = t; for (int i = 0; i < 3; i++) { float m = (a + b) * .5; vec3 q = p + r * m; float s = plan(q.xz).b; if (s > .86 || (s > .62 && q.y > 3.15)) b = m; else a = m; } h = p + r * b; vec3 c = far(h, r); return mix(c, uHaze * mix(.01, 1., uPow), 1. - exp(-b * .012)); }
   if (tc < t + 6.) { h = p + r * tc; vec4 q = plan(h.xz); vec4 l = lightAt(h.xz); vec3 c = glaze(h.xz) * (LAMP * (soft(l.x) * .55 + q.g * .3) + glint(vec3(h.x, CEIL - .01, h.z), vec3(0., -1., 0.)) * .8); return mix(c, skyc(h.xz + r.xz / r.y * 7.), smoothstep(.45, .75, q.r) * gOut); }
-  return uHaze * .8; }
+  return uHaze * .8 * mix(.01, 1., uPow); }
 vec3 sunk(vec3 c, float y, vec3 V, float L, vec2 p, float s) { if (y > WATER) return c; float d = WATER - y, way = d * (1. + 1. / max(.30, abs(V.y))); if (cameraPosition.y < WATER) way = d * .6 + vD * .7; c *= exp(-way * vec3(.80, .125, .20)); return mix(c, vec3(.012, .150, .128) * (L + s * 1.6), 1. - exp(-way * .25)); }
 vec2 rip(vec2 p) { return (texture2D(tW, p * .13 + uTime * vec2(.009, .012)).ba - .5) + (texture2D(tW, p.yx * .31 - uTime * vec2(.017, .011)).ba - .5) * .55; }
 `;
@@ -95,6 +97,6 @@ void main() { vec4 l = lightAt(vP.xz); vec3 V = normalize(vP - cameraPosition); 
   else { vec2 dir = V.xz / up, k = (W - vL.xz * sign(dir)) / max(abs(dir), 1e-4); float t = min(k.x, k.y);
     if (t < D) { vec2 h = vL.xz + dir * t; bool sx = k.x < k.y; vec3 n = sx ? vec3(-sign(dir.x), 0., 0.) : vec3(0., 0., -sign(dir.y)); float tt = (D - t) / SUN.y; vec2 e = h + SUN.xz * tt; float s = smoothstep(W + .25, W - .45, max(abs(e.x), abs(e.y))) * max(0., dot(n, SUN)); vec2 p = vec2(sx ? h.y : h.x, t) / .1; c = tile * (1. - .4 * max(ln(p.x, .07), ln(p.y, .07))) * (vec3(.62, .74, .88) * mix(.55, 1.25, t / D) + SUNC * s); }
     else { c = skyc(vP.xz + dir * 7.); vec2 b = abs(fract((vL.xz + dir * D) / (W * 2. / 4.) + .5) - .5); float fr = smoothstep(.016, .026, min(b.x, b.y)); c = mix(vec3(.80, .79, .74) * .62, c * .92, fr); }           // glass in a thin frame
-  } c *= mix(.12, 1., gOut); gl_FragColor = vec4(grain(finish(c, vD * .6, vP, 1.), gl_FragCoord.xy), 1.);
+  } c *= mix(.12, 1., gOut) * mix(.02, 1., uPow); gl_FragColor = vec4(grain(finish(c, vD * .6, vP, 1.), gl_FragCoord.xy), 1.);
   #include <colorspace_fragment>
 }`, m: { side: T.DoubleSide } });

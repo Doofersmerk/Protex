@@ -11,7 +11,7 @@ const fs = require('fs'), path = require('path'), zlib = require('zlib'), crypto
 const DIR = path.join(disk.DIR, 'smp'), MAXP = 60, MAXR = Math.max(1, +process.env.SMP_MAX || 24), EVERY = 15000, IDLE = 120000, OLD = 60 * 864e5, ID = /^s[a-z0-9]{9}$/, PID = /^[a-z2-9]{12}$/;
 const text = (s, n) => String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n), num = (v, a, b, d) => Number.isFinite(+v) ? Math.max(a, Math.min(b, Math.round(+v))) : d;
 // whose it is. The first account with this name and number that comes in is the owner from then on, for good; whoever calls himself the same later is not
-const MAIN = 'smain00000', MAKE = process.env.SMP_MAKE === '1', OWNER = { name: 'tobxz', no: process.env.SMP_OWNER || '' };
+const MAIN = 'smain00000', MAKE = process.env.SMP_MAKE === '1', OWNER = { name: 'tobxz', no: process.env.SMP_OWNER || '1159' };
 const metas = new Map(), live = new Map(); let S = null;                          // S: what social.js gives us { users, say, touch, out, friends }
 const lock = pw => { const salt = crypto.randomBytes(12); return salt.toString('hex') + ':' + crypto.scryptSync(pw, salt, 24, { N: 4096 }).toString('hex'); }, opens = (pw, h) => { const [s, k] = String(h).split(':'), a = crypto.scryptSync(String(pw || ''), Buffer.from(s, 'hex'), 24, { N: 4096 }), b = Buffer.from(k, 'hex'); return a.length === b.length && crypto.timingSafeEqual(a, b); };
 const put = (f, b) => { const t = f + '.new', d = fs.openSync(t, 'w'); try { fs.writeSync(d, b, 0, b.length); fs.fsyncSync(d); } finally { fs.closeSync(d); } fs.renameSync(t, f); }, file = (id, x) => path.join(DIR, id + x);

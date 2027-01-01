@@ -3,7 +3,7 @@ import * as T from 'three';
 import { CH, CHM, H, PX } from '../config.js';
 export const RING = 7;                                                            // chunks per side of the light atlas (it wraps round)
 export const U = {
-  uLM: { value: null }, uSM: { value: null }, uTime: { value: 0 }, uFlick: { value: 1 }, uOut: { value: new T.Vector4(0, 0, 1, 1) }, uBase: { value: new T.Vector2() },
+  uLM: { value: null }, uSM: { value: null }, uTime: { value: 0 }, uFlick: { value: 1 }, uOut: { value: new T.Vector4(0, 0, 1, 1) }, uPow: { value: 1 }, uBase: { value: new T.Vector2() },
   uGrade: { value: new T.Vector4(1, 1, 1, 0) },          // brightness, contrast, colour, grain
   uFog: { value: new T.Vector2(0.021, 1) }, uFar: { value: new T.Vector2(48, 1) }, uLn: { value: 0 }, uLp: { value: [0, 1, 2, 3].map(() => new T.Vector4()) }, uLd: { value: [0, 1, 2, 3].map(() => new T.Vector4()) }, uLc: { value: [0, 1, 2, 3].map(() => new T.Vector4()) }, uLs: { value: null }, uMind: { value: 0 }, uHall: { value: [new T.Vector4(), new T.Vector4()] },
   uLamp: { value: new T.Vector3(1, .955, .74) }, uHaze: { value: new T.Vector3(.150, .132, .052) }, uEdge: { value: new T.Vector3(.075, .066, .026) }, uCast: { value: new T.Vector3(1.02, 1, .93) }, uCeil: { value: H }, uSoft: { value: 0 }, uNeon: { value: 0 }          // colour of the light, the haze, what is at the end of sight, the film, and how high the ceiling is: another level sets others
@@ -20,21 +20,21 @@ export const own = (m, set) => { for (const k of EACH) if (m.uniforms[k]) m.unif
 export function trade() { for (const k of EACH) { if (k === 'uGate' || k === 'uOb') continue; const v = U[k].value; U[k].value = U2[k].value; U2[k].value = v; } }
 const EYE = 'uniform vec4 uGate; vec3 eyeAt() { vec3 c = cameraPosition; return vec3(uGate.x * c.x + uGate.y * c.z + uGate.z, c.y, uGate.x * c.z - uGate.y * c.x + uGate.w); }\n#define cameraPosition eyeAt()\n';
 export const COMMON = EYE + /* glsl */`
-uniform sampler2D uLM, uSM; uniform float uTime, uFlick, uMind; uniform vec4 uOut, uGrade; uniform vec2 uFog, uBase, uFar; uniform int uLn; uniform vec4 uLp[4], uLd[4], uLc[4]; uniform sampler2D uLs; uniform vec3 uLamp, uHaze, uEdge, uCast; uniform float uCeil, uSoft, uNeon; uniform vec4 uFilm;
+uniform sampler2D uLM, uSM; uniform float uTime, uFlick, uMind; uniform vec4 uOut, uGrade; uniform vec2 uFog, uBase, uFar; uniform int uLn; uniform vec4 uLp[4], uLd[4], uLc[4]; uniform sampler2D uLs; uniform vec3 uLamp, uHaze, uEdge, uCast; uniform float uCeil, uSoft, uNeon, uPow; uniform vec4 uFilm;
 vec3 gTint = vec3(1.);
 #define LAMP (uLamp * gTint)
 #define CEIL uCeil
 const float SPAN = ${(RING * CHM).toFixed(1)};
 float gOut;
-vec4 lightAt(vec2 p) { vec4 l = texture2D(uLM, (p + uBase) / SPAN); gOut = mix(uOut.w, 1., smoothstep(uOut.z * .75, uOut.z, distance(p, uOut.xy)));
+vec4 lightAt(vec2 p) { vec4 l = texture2D(uLM, (p + uBase) / SPAN); gOut = uPow * mix(uOut.w, 1., smoothstep(uOut.z * .75, uOut.z, distance(p, uOut.xy))); // uPow: 0 from midnight to six, when nothing in here has power
   if (uNeon > .5) { // coloured light: the map holds red, green and blue
-    vec3 k = l.rgb * l.rgb * 2. * gOut + vec3(.0062, .0048, .0100); float m = max(k.r, max(k.g, k.b)); gTint = k / m;
+    vec3 k = l.rgb * l.rgb * 2. * gOut + vec3(.0062, .0048, .0100) * mix(.10, 1., uPow); float m = max(k.r, max(k.g, k.b)); gTint = k / m;
     #ifdef ARCM
     return vec4(m, 0., 0., 1.);
     #else
     vec3 a1 = texture2D(uLM, (p + vec2(.5, 0.) + uBase) / SPAN).rgb, a2 = texture2D(uLM, (p + vec2(0., .5) + uBase) / SPAN).rgb; vec3 l0 = l.rgb * l.rgb; vec2 d = vec2(dot(a1 * a1 - l0, vec3(2.)), dot(a2 * a2 - l0, vec3(2.))) / (m + .02); return vec4(m, clamp(d * 2.2, -.8, .8), 1.);
     #endif
-  } float a = l.r * l.r * 2., f = l.a * l.a * 2. * uFlick; vec4 o = vec4(max(0., a + f - .012) * gOut + .012, (l.gb - .498) * 2., 1.);
+  } float a = l.r * l.r * 2., f = l.a * l.a * 2. * uFlick; vec4 o = vec4(max(0., a + f - .012) * gOut + .012 * mix(.10, 1., uPow), (l.gb - .498) * 2., 1.);
   #ifndef POOLS
   // in the pools everything that is not tile (hands, things, people) gets the same soft light as the room: daylight from all sides, from the windows, and from the roof
   if (uSoft > .5) { float d = l.a * 10., up = texture2D(uSM, (p + vec2(4.45, 3.17) + uBase) / SPAN).g; o.x = gOut * (.46 + 1.05 * o.x / (1. + .35 * o.x) + step(.25, d) * exp(-d * .055) * .34 + smoothstep(.12, .95, up) * .42); o.yz *= .62; }
@@ -49,6 +49,7 @@ vec3 torch(vec3 p, vec3 n) {
   for (int i = 0; i < 4; i++) {
     if (i >= uLn) break; vec3 d = uLp[i].xyz - p; float l = length(d); if (l > 16.) continue; d /= max(l, .001); float s = 1., k = uLd[i].w;
     if (k > 1.5) s = smoothstep(.45, .85, dot(-d, uLd[i].xyz)); else if (k > .5) { float c = dot(-d, uLd[i].xyz); s = smoothstep(.885, .985, c) * .85 + smoothstep(.988, .998, c) * .35 + smoothstep(.55, .95, c) * .10; }
+    if (k > .5 && k < 1.5 && l < 1.1) { float q = 1. - l / 1.1; o += uLc[i].rgb * uLp[i].w * q * q * (.16 + .10 * n.y); } // what comes back from the room onto the hand that holds it
     if (s <= .002) continue; float h = length(p.xz - uLp[i].xz), a = (atan(-d.z, -d.x) / 6.283185 + .5) * 128., f = fract(a), e = h - .07 - h * .02; float t0 = texture2D(uLs, vec2((floor(a) + .5) / 128., uLc[i].w)).r, t1 = texture2D(uLs, vec2((floor(a) + 1.5) / 128., uLc[i].w)).r; float sh = mix(smoothstep(-.10, .02, t0 - e), smoothstep(-.10, .02, t1 - e), f);
     float w = max(0., dot(n, d)); o += uLc[i].rgb * (uLp[i].w * s * sh * (k > .5 ? (w * .9 + .10) * 15. / (1. + l * l * .95) : (w * .75 + .25) * 1.9 / (.16 + l * l * 1.15) * smoothstep(9., 4., l)));
   } return o; }
@@ -70,11 +71,11 @@ vec3 finish(vec3 c, float dist, vec3 p, float L) {
   #ifndef POOLS
   if (uSoft > .5 && p.y < -.13) { float dp = -.13 - p.y, way = cameraPosition.y < -.13 ? dp * .6 + dist * .7 : dp * (1. + 1. / max(.30, abs(normalize(p - cameraPosition).y))); c = mix(c * exp(-way * vec3(.80, .125, .20)), vec3(.012, .150, .128) * L, 1. - exp(-way * .25)); }          // what is under water
   #endif
-  float f = 1. - exp(-pow(dist * uFog.x * uFar.y * (1. + uMind * .9), 1.7)); f = clamp(f * uFog.y, 0., 1.); vec3 haze = uHaze * mix(.55, 1., gOut) ; c = mix(c, haze * (.35 + .65 * min(1., L * 1.4)), f); c = mix(c, uEdge * mix(.55, 1., gOut), smoothstep(uFar.x * .80, uFar.x * .985, dist));
+  float f = 1. - exp(-pow(dist * uFog.x * uFar.y * (1. + uMind * .9), 1.7)); f = clamp(f * uFog.y, 0., 1.); float dk = mix(.006, 1., uPow); vec3 haze = uHaze * mix(.55, 1., gOut) * dk; c = mix(c, haze * (.35 + .65 * min(1., L * 1.4)), f); c = mix(c, uEdge * mix(.55, 1., gOut) * dk, smoothstep(uFar.x * .80, uFar.x * .985, dist));
   c *= uGrade.x * 1.22; c = c * (1. + c * .09) / (1. + c * .55);                               // shoulder of old tape
-  float y = dot(c, vec3(.3, .59, .11)); c = mix(vec3(y), c, 1.12 * uGrade.z * (1. - .55 * uMind)); c = mix(vec3(.18), c, uGrade.y); c = max(c, 0.); c.rgb = c * uCast + vec3(.0030, .0032, .0016); if (uFilm.x > .5) c = film(c, p);
+  float y = dot(c, vec3(.3, .59, .11)); c = mix(vec3(y), c, 1.12 * uGrade.z * (1. - .55 * uMind)); c = mix(vec3(.18), c, uGrade.y); c = max(c, 0.); c.rgb = c * uCast + vec3(.0030, .0032, .0016) * mix(.25, 1., uPow); if (uFilm.x > .5) c = film(c, p);
   return c; }
-vec3 grain(vec3 c, vec2 fc) { return c + (hash12(fc + fract(uTime) * 61.) - .5) * uGrade.w * (1. - .62 * uNeon); }
+vec3 grain(vec3 c, vec2 fc) { return c + (hash12(fc + fract(uTime) * 61.) - .5) * uGrade.w * (1. - .62 * uNeon) * mix(.30, 1., uPow); }
 `;
 const VERT = /* glsl */`
 varying vec3 vP; varying vec3 vL; varying vec3 vN; varying float vD; attribute float kind; varying float vK;
@@ -169,7 +170,7 @@ export function lampMat(t) {
 void main() { vec3 p = vec3(lamp.x, ${(H - 0.006).toFixed(3)} + lamp.y, lamp.z) + vec3(position.x * 1.2, 0., position.z * .6) * (1. + step(1., lamp.y)); vS = st; vL = position; vN = vec3(0., -1., 0.); vec3 o = (modelMatrix * vec4(lamp.xyz, 1.)).xyz; vK = fract(sin(dot(floor(o.xz * 5. + .5), vec2(12.9898, 78.233))) * 4375.85); vP = (modelMatrix * vec4(p, 1.)).xyz; vec4 mv = modelViewMatrix * vec4(p, 1.); vD = length(mv.xyz); gl_Position = projectionMatrix * mv; }`,
     // a fitting for two tubes: painted frame, a cover of ribbed plastic, and what is behind it. Some dead ones have lost their cover
     fs: /* glsl */`uniform sampler2D tM; varying vec2 vS;
-void main() { vec2 m = vL.xz * vec2(1.2, .6); vec2 a = vec2(.6, .3) - abs(m); float e = min(a.x, a.y), fw = fwidth(m.x) + fwidth(m.y); vec4 l = lightAt(vP.xz); vec3 V = normalize(vP - cameraPosition), amb = LAMP * (.05 + l.x * .62), c; float st = floor(vS.x + .5), h = vK; bool dead = st < .5, half1 = st > 1.5 && st < 2.5; float on = dead ? 0. : (half1 ? .34 : (st > 2.5 ? uFlick * .97 + .02 : 1.)); on *= vS.y * mix(.04, 1., gOut); vec3 mac = texture2D(tM, m * .9 + h * 7.).rgb;
+void main() { vec2 m = vL.xz * vec2(1.2, .6); vec2 a = vec2(.6, .3) - abs(m); float e = min(a.x, a.y), fw = fwidth(m.x) + fwidth(m.y); vec4 l = lightAt(vP.xz); vec3 V = normalize(vP - cameraPosition), amb = LAMP * (.05 * mix(.02, 1., uPow) + l.x * .62), c; float st = floor(vS.x + .5), h = vK; bool dead = st < .5, half1 = st > 1.5 && st < 2.5; float on = dead ? 0. : (half1 ? .34 : (st > 2.5 ? uFlick * .97 + .02 : 1.)); on *= vS.y * mix(.04 * uPow, 1., gOut); vec3 mac = texture2D(tM, m * .9 + h * 7.).rgb;
   float side = h > .5 ? 1. : -1., d = abs(abs(m.y) - .145), ends = smoothstep(.575, .47, abs(m.x)), g = exp(-d * d / .0042) * ends; bool bare = dead && fract(h * 13.7) < .42; float lit = half1 ? smoothstep(-.13, .12, m.y * side) : 1.;
   if (e < .024) { float b = smoothstep(.024, .018, e); c = vec3(.70, .69, .62) * amb * (.80 + .22 * mac.g) * mix(.35, 1., b) * mix(1., .72, smoothstep(.006, .0, e)); c += vec3(1., .97, .80) * on * .22 * b; }
   else if (bare) { // no cover: a white tray, the box in the middle, two dead tubes with black ends
@@ -180,7 +181,7 @@ void main() { vec2 m = vL.xz * vec2(1.2, .6); vec2 a = vec2(.6, .3) - abs(m); fl
     vec3 off = pl * amb * rim * (1. + rel * .16) * (1. - .15 * exp(-d * d / .0012) * ends) * (1. - .42 * exp(-d * d / .0016) * exp(-pow((abs(m.x) - .50) / .045, 2.))); off = mix(off, off * vec3(.82, .72, .48), old * .6); vec3 K = vec3(1.02, .985, .80);
     if (half1) { float dy = smoothstep(.30, .52, abs(m.x)); K = mix(vec3(1.0, .88, .66), vec3(1.15, .50, .20), dy); } c = off + K * on * rim * (1. + rel * .10) * (lit * ((half1 ? .95 : .70) + 2.6 * g) + (1. - lit) * .16);
     vec2 bc = floor(m / .06), bf = fract(m / .06) - .5; float bh = hash12(bc + floor(h * 97.)); vec2 bo = vec2(fract(bh * 37.), fract(bh * 91.)) - .5; float bug = smoothstep(.055, .030, length((bf - bo * .7) * vec2(1., 1.5))) * step(.90, bh) * smoothstep(.10, .03, min(a.x, a.y) - .024 + (bh - .95) * 1.2); c *= 1. - .70 * bug; }
-  c *= mix(.78, 1., abs(V.y)); c += vec3(.6) * torch(vP, vec3(0., -1., 0.)) * .5; gl_FragColor = vec4(finish(c, vD * mix(1., .72, min(1., on)), vP, l.x), 1.);
+  c *= mix(.78, 1., abs(V.y)); c += vec3(.74, .72, .62) * mix(1., .30, uPow) * torch(vP, vec3(0., -1., 0.)); gl_FragColor = vec4(finish(c, vD * mix(1., .72, min(1., on)), vP, l.x), 1.);
   #include <colorspace_fragment>
 }`, m: { side: T.DoubleSide } });
 }

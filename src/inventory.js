@@ -1,5 +1,7 @@
 // What one carries. Eight pockets and four loops on the belt from the start; a satchel or a rucksack adds more. The same things are never in two places: a slot is emptied before the hand gets it.
-import { ITEMS, POCKETS, BELT } from './items.js'; import { PLAYER } from './config.js'; import { plainItem } from './state.js';
+import { ITEMS, POCKETS, BELT } from './items.js'; import { PLAYER, isDark } from './config.js'; import { plainItem } from './state.js';
+// who comes in while the lights are out has a flashlight on the belt: without one there is nothing to find one by
+export const firstInv = t => { const d = freshInv(); if (isDark(t)) d.belt[0] = { k: 'torch', q: 1 }; return d; };
 export const freshInv = () => ({ belt: Array(BELT).fill(null), pock: Array(POCKETS).fill(null), pack: null, slots: [], hands: [null, null], watch: null });
 export class Inventory {
   constructor(d) { this.d = { ...freshInv(), ...d }; for (const [n, m] of [['belt', BELT], ['pock', POCKETS]]) { const l = this.d[n] = Array.isArray(this.d[n]) ? this.d[n] : []; while (l.length < m) l.push(null); } this.changed = null; }
