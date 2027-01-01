@@ -3,7 +3,7 @@ export const DARK = [0, 6];             // hours of the clock on the wrist betwe
 export const START = 13;                // a new world begins at one in the afternoon
 export const isDark = t => { const h = t % 86400 / 3600; return h >= DARK[0] && h < DARK[1]; };
 export const CLOCK = 12;                // a minute on that clock takes five real seconds: a day is two hours, the dark half an hour. Hunger, thirst and batteries go by real time
-export const VERSION = '1.1.4';
+export const VERSION = '1.1.5';
 export const PX = 0.2;                 // metres per pixel of the floor plan
 export const CH = 120;                 // pixels per chunk (24 m)
 export const BL = 240;                 // pixels per block (2 x 2 chunks, 48 m): rooms are laid out a block at a time

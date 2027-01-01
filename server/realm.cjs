@@ -1601,7 +1601,12 @@ function hotelPlan(seed, bx, bz) {
       } else if (v > 0.5) q.shut = 1;
       else if (v < 0.07) q.lock = 1;
       q.tone = Math.floor(r() * 4);
-      q.lit = r() < (P.dim ? 0.18 : 0.62);
+      {
+        const v2 = r();
+        q.was = v2 < (P.dim ? 0.18 : 0.62);
+        q.lit = v2 < (P.dim ? 0.35 : 0.78);
+        q.bed = !q.lit && U(q.seed, 3) < 0.75;
+      }
       q.flip = r() < 0.5 ? 1 : 0;
       q.dx = i * BAY + 12.5;
       P.rooms.push(q);
@@ -1699,7 +1704,7 @@ function makeHotel(seed, bx, bz, LAMP2, stuff) {
       lamp(q.x1 - 3.5, at2(44), 0.3);
       lamp((q.bath.x0 + q.bath.x1) / 2, (z0 + z1) / 2, 0.55);
       lamp(q.flip ? q.x0 + 5 : q.x1 - 5, at2(7), 0.34);
-    } else if (U(q.seed, 3) < 0.4) lamp(q.x0 + 3.5, at2(44), 0.34);
+    } else if (q.bed) lamp((q.wide ? 1 : q.flip ? -1 : 1) < 0 ? q.x0 + 3.5 : q.x1 - 3.5, at2(38), 0.4);
   }
   for (const e of P.exits) {
     const w = ROWS[e.row], x = e.i * BAY + 12.5, nz = w.n === 0 ? -1 : 1, zd = w.n === 0 ? w.z1 : w.z0;
@@ -1787,7 +1792,7 @@ function stuffHotel(b, P, r) {
       const n = wall(bedSide, bd + e, "h_night");
       slot(n, NIGHT, 0.42, "d0");
       if (r() < 0.12) put(n, r.pick(["bonbon", "choco", "candle", "mbox"]), "t0");
-      add("h_lamp", n.x - (bedSide < 0 ? -0.02 : 0.02), n.z + (n.r === 1 ? 0.1 : -0.1) * 0, n.r, { ...o, y: 0.622, on: q.lit || r() < 0.3 ? 1 : 0, dx: 1 });
+      add("h_lamp", n.x - (bedSide < 0 ? -0.02 : 0.02), n.z + (n.r === 1 ? 0.1 : -0.1) * 0, n.r, { ...o, y: 0.622, on: (q.was || r(), q.lit || q.bed && e > 0) ? 1 : 0, dx: 1 });
     }
     wall(bedSide, bd, r.pick(["h_art1", "h_art2", "h_art3"]), { y: 2.12 });
     const w = add("h_ward", m((q.bath.x0 + q.bath.x1) / 2), at2(3 + 0.02 + F.h_ward.d / 2), toFar, o);
@@ -2044,6 +2049,7 @@ function arcadePlan(seed, bx, bz) {
       P.backs.push({ x0, z0, x1: x0 + w, z1: z0 + d, sx, sz, door: sz ? z0 - 1 : z0 + d, dx: x0 + 17, seed: hash(seed, bx, bz, c, 6106) });
     }
   }
+  for (const e of P.backs) e.lit = U2(e.seed, 1) < 0.75 ? 1 : 0;
   for (const e of P.exits) {
     e.x = e.dx * PX;
     e.zd = (e.sz ? e.z0 : e.z1) * PX;
@@ -2393,7 +2399,6 @@ function makeArcade(seed, bx, bz, LAMP2, stuff) {
   for (const e of P.backs) {
     box(e, Z2.back, DOORX, 2.5);
     room(e.x0, e.z0, e.x1, e.z1, "staff");
-    e.lit = U2(e.seed, 1) < 0.6 ? 1 : 0;
     if (e.lit) lamps2.push({ x: (e.x0 + e.x1) / 2, z: (e.z0 + e.z1) / 2, s: LAMP2.on, w: 0.74, hid: 1, c: [0.8, 0.95, 0.84], R: 40 });
   }
   for (const l of P.lamps) if (![...P.exits, ...P.backs].some((e) => l.x > e.x0 - 1.5 && l.x < e.x1 + 1.5 && l.z > e.z0 - 1.5 && l.z < e.z1 + 1.5)) glow2(lamps2, LAMP2, l.x, l.z, l.c, l.w, l.R);

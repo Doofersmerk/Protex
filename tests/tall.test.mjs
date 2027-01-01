@@ -1,0 +1,11 @@
+// Everybody is equally tall: children, giants, people on a chair.  node tests/tall.test.mjs
+import { Tall, EYE } from '../src/tall.js';
+let bad = 0; const ck = (n, c, x) => { console.log((c ? 'ok   ' : 'BAD  ') + n + (x != null ? '  ' + x : '')); if (!c) bad++; }, D = 1 / 72;
+const run = (t, h, s, sway = .008) => { let y = 0, m = 0, l = null; for (let i = 0; i < s * 72; i++) { const q = h + Math.sin(i / 50) * sway; y = q + t.step(q, D); if (l != null) m = Math.max(m, Math.abs(y - l)); l = y; } return [y, m]; };
+for (const h of [1.05, 1.2, 1.35, 1.5, 1.62, 1.75, 1.9, 2.05]) { const t = new Tall(), y = run(t, h, 5)[0]; ck('eyes ' + h + ' m above the floor', Math.abs(y - EYE) < .02, y.toFixed(3)); const a = run(t, h * .55, 8)[0]; ck('  ducking is lower, and not a new height', a < 1.25 && Math.abs(run(t, h, 3)[0] - EYE) < .02, a.toFixed(2)); }
+{ const t = new Tall(); run(t, 1.1, 4); const [, m] = run(t, 1.72, .5, 0), y = run(t, 1.72, 6)[0]; ck('stood up from a chair', Math.abs(y - EYE) < .02, y.toFixed(3)); void m; }
+{ const t = new Tall(); run(t, 1.7, 5); const d = run(t, 1.15, 50)[0]; ck('hiding for 50 seconds keeps him low', d < 1.2, d.toFixed(2)); const y = run(t, 1.15, 25)[0]; ck('after a minute he is sitting', Math.abs(y - EYE) < .02, y.toFixed(3)); }
+{ const t = new Tall(); run(t, 1.6, 5); let m = 0, l = 1.6 + t.step(1.6, D); for (let i = 0; i < 72 * 30; i++) { const q = 1.6 + Math.max(0, Math.sin(i / 11)) * .3; const y = q + t.step(q, D); m = Math.max(m, y); l = y; } ck('hopping does not make him taller', Math.abs(run(t, 1.6, 2)[0] - EYE) < .02, t.own.toFixed(3)); void l; }
+{ const t = new Tall(); run(t, 1.6, 5); let m = 0, l = null; for (let i = 0; i < 72; i++) { const q = 1.6 - i / 72 * 1.2, y = q + t.step(q, D); if (l != null) m = Math.max(m, (l - y) / (1.2 / 72)); l = y; } ck('the floor can be reached', l < .5, l.toFixed(2)); ck('no more than a quarter faster than the head', m <= 1.26, m.toFixed(2)); }
+{ const t = new Tall(); ck('a headset without a place does no harm', [0, NaN, 9, -3].every(h => Number.isFinite(t.step(h, D)))); run(t, 1.5, 3); ck('and later neither', [0, NaN, 9, -3].every(h => Number.isFinite(t.step(h, D)))); }
+process.exit(bad ? 1 : 0);
