@@ -13,7 +13,7 @@ export function stock(b) {
 // Hardly anything is left. Shelves, boxes, food and water are taken out once everything has been laid down, so nothing else in the world moves. What stays for certain: one bottle and one thing to eat in the square where one starts, the parts of the door, and any box or shelf somebody has put things into. owed: what the other guarded squares still hold, as a rule on the floor; tap: coolers, fountains and sinks that are not dry
 export const LEFT = { shelf: .05, box: .18, food: .05, snack: .07, drink: .12, owedW: .28, owedF: .22, tap: .2 }, TAPS = new Set(['cooler', 'fountain', 'h_sink']);
 // the square of the map one starts in, as furnish.js counts them
-const home = (b, opt) => { const n = Math.max(2, Math.round((DIFF[opt && opt.diff] || DIFF.standard).guard / 48)); return b.bx >= -1 && b.bz >= -1 && b.bx < n - 1 && b.bz < n - 1; };
+export const home = (b, opt) => { const n = Math.max(2, Math.round((DIFF[opt && opt.diff] || DIFF.standard).guard / 48)); return b.bx >= -1 && b.bz >= -1 && b.bx < n - 1 && b.bz < n - 1; };
 export function thin(b, opt) {
   if (b.thin) return b; b.thin = 1; const kind = { explorer: 1.7, hardcore: .8 }[opt && opt.diff] || 1, own = new Set(opt && opt.keep || []), first = home(b, opt), u = (n, m) => hash(b.seed, b.bx * 6151 + n, b.bz, m) / 4294967296, food = l => { const t = ITEMS[l.k]; return t && (t.eat || t.drink) ? t : null; }, dear = l => (l.keep && !food(l)) || ['fuse', 'valve', 'mkey', 'gtoken', 'hkey', 'watch'].includes(l.k); let ate = 0, drank = 0;
   b.props = b.props.filter((p, i) => {

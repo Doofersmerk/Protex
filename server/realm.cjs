@@ -19,6 +19,7 @@ var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: tru
 // src/server/realm.js
 var realm_exports = {};
 __export(realm_exports, {
+  BACK: () => BACK2,
   DIFF: () => DIFF,
   KINDS: () => KINDS,
   LIMITS: () => LIMITS,
@@ -1641,7 +1642,7 @@ function hotelPlan(seed, bx, bz) {
   if (P.hall && P.hall.lock) P.keys.push(P.nums + 11 + P.hall.s);
   if (P.hall) P.hall.code = P.nums + 11 + P.hall.s;
   for (const q of P.rooms) {
-    const I2 = inside3(q), nz = q.n === 0 ? -1 : 1, zd = q.n === 0 ? q.z1 : q.z0, span = (a, b) => nz > 0 ? [zd + a, zd + b] : [zd - b, zd - a], [z0, z1] = span(0, I2.B), [d0, d1] = span(6, 11);
+    const I2 = inside3(q), nz = q.n === 0 ? -1 : 1, zd = q.n === 0 ? q.z1 : q.z0, span2 = (a, b) => nz > 0 ? [zd + a, zd + b] : [zd - b, zd - a], [z0, z1] = span2(0, I2.B), [d0, d1] = span2(6, 11);
     q.bath = { x0: q.x0 + I2.bx0, x1: q.x0 + I2.bx1, z0, z1, wx: q.flip ? q.x0 + I2.bx0 - 1 : q.x0 + I2.bx1, dz: (d0 + d1) / 2 };
   }
   for (const e2 of P.exits) {
@@ -1710,17 +1711,17 @@ function makeHotel(seed, bx, bz, LAMP2, stuff) {
       f(q.dx - 2.5, ROWS[q.row].door, q.dx + 2.5, ROWS[q.row].door + 1, DOORX, Z.edge);
       continue;
     }
-    const I2 = inside3(q), nz = q.n === 0 ? -1 : 1, zd = q.n === 0 ? q.z1 : q.z0, at2 = (d) => zd + nz * d, span = (d02, d12) => nz > 0 ? [at2(d02), at2(d12)] : [at2(d12), at2(d02)];
+    const I2 = inside3(q), nz = q.n === 0 ? -1 : 1, zd = q.n === 0 ? q.z1 : q.z0, at2 = (d) => zd + nz * d, span2 = (d02, d12) => nz > 0 ? [at2(d02), at2(d12)] : [at2(d12), at2(d02)];
     f(q.x0, q.z0, q.x1, q.z1, OPEN, Z.room + q.tone);
     room(q.x0, q.z0, q.x1, q.z1, q.wide ? "suite" : "guest");
     const door = ROWS[q.row].door;
     f(q.dx - 2.5, door, q.dx + 2.5, door + 1, DOORX, Z.edge);
-    const [z0, z1] = span(0, I2.B);
+    const [z0, z1] = span2(0, I2.B);
     f(q.x0 + I2.bx0, z0, q.x0 + I2.bx1, z1, OPEN, Z.bath);
-    const wx = q.flip ? q.x0 + I2.bx0 - 1 : q.x0 + I2.bx1, [w0, w1] = span(I2.B, I2.B + 1);
+    const wx = q.flip ? q.x0 + I2.bx0 - 1 : q.x0 + I2.bx1, [w0, w1] = span2(I2.B, I2.B + 1);
     f(wx, z0, wx + 1, z1, WALL, 0);
     f(q.x0 + Math.min(I2.bx0, q.flip ? I2.bx0 - 1 : 0), w0, q.x0 + Math.max(I2.bx1, q.flip ? 0 : I2.bx1 + 1), w1, WALL, 0);
-    const [d0, d1] = span(6, 11);
+    const [d0, d1] = span2(6, 11);
     f(wx, d0, wx + 1, d1, DOORX, Z.edge);
     const mz = at2(34), mx = (q.x0 + q.x1) / 2;
     if (q.lit) {
@@ -4118,6 +4119,9 @@ var REACH = 9;
 var PAYR = 7.5;
 var RIFT = { every: 1800, odds: 1 / 15, stays: 600 };
 var SLEEPY = 120;
+var BACK2 = { home: [0.5, 1], far: [2, 4], vend: [3, 5], tap: 8, see: 30, close: 4, every: 10, most: 4 };
+var HOUR = 36e5;
+var span = (a) => (a[0] + Math.random() * (a[1] - a[0])) * HOUR;
 var CABLE = Object.values(RECIPE).find((r) => r.place === "cable") || { needs: { wire: 1 } };
 var JUNK = /* @__PURE__ */ new Set([...Object.keys(ITEMS).filter((k) => /_cap$|^lid$|_lid$/.test(k)), "dart"]);
 var PIECES = { cookie: ["cookies"], apricot: ["fruit"], chip: ["crisps"], slice: ["bread"], jerkys: ["jerky"], pretzel: ["pretzels"], cracker: ["crackers"], bonbon: ["choco"], gauze: ["aid"], photo: ["camera"] };
@@ -4184,6 +4188,7 @@ var Realm = class {
     const au = this.au = new Authority(w, (d) => {
       this.dirty = true;
       this.q.push(d);
+      this.note(d);
       if (d.d === "built" || d.d === "unbuilt") this.bx = null;
     });
     au.lim = LIMITS;
@@ -4194,6 +4199,13 @@ var Realm = class {
     au.broken = (n, x, y, z) => this.hole(n, x, y, z);
     au.may = (id) => this.rank(id) >= RANK.owner;
     this.blocks = /* @__PURE__ */ new Map();
+    this.now = () => Date.now();
+    if (!w.back) {
+      const T = Date.now(), B = w.back = {};
+      for (const u in w.taken) if (!/^[WC]/.test(u)) B[u] = T + span(BACK2.far);
+      for (const id in w.left) if (!w.built[id]) B["T" + id] = T + HOUR;
+      for (const id in w.stock) B["V" + id] = T + span(BACK2.vend);
+    }
   }
   get n() {
     return this.on.size;
@@ -4323,7 +4335,7 @@ var Realm = class {
     if (!p) return;
     this.flush();
     this.settle(p);
-    const w = this.w, me = w.players[p.id], { players, ...rest } = w, m = this.meta;
+    const w = this.w, me = w.players[p.id], { players, back, ...rest } = w, m = this.meta;
     const s = JSON.stringify({ w: { ...rest, multi: { max: m.max, voice: m.voice !== false, online: true }, players: me ? { [p.id]: me } : {} } });
     p.ack = 0;
     p.owed = [];
@@ -4826,6 +4838,10 @@ var Realm = class {
       w.riftGift = 1;
       this.portal(gift, 3600);
     }
+    if ((this.bt = (this.bt || 0) - dt) <= 0) {
+      this.bt = BACK2.every;
+      this.restock();
+    }
     if ((this.tt = (this.tt || 0) - dt) <= 0) {
       this.tt = this.night > 4 ? 1 : 4;
       this.q.push({ d: "t", t: Math.round(w.t * 10) / 10, a: Math.round(w.awake) });
@@ -4835,6 +4851,112 @@ var Realm = class {
       }
     }
     if (this.q.length) this.flush();
+  }
+  // ---------------------------------------------------------------- what comes back
+  note(d) {
+    const B = this.w.back, T = this.now ? this.now() : Date.now();
+    if (!B) return;
+    if (d.d === "gone" && d.gen) {
+      const u = String(d.u);
+      if (/^[WC]/.test(u)) return;
+      const l = this.au.loot(u), t = l && ITEMS[l.k];
+      if (!t || !(t.eat || t.drink)) return;
+      const [bx, bz] = u.split(",").map(Number);
+      B[u] = T + span(home({ bx, bz }, this.au.opt) ? BACK2.home : BACK2.far);
+    } else if (d.d === "left" && !this.w.built[d.id]) {
+      const p = this.au.prop(d.id);
+      if (p && p.left > d.v && !B["T" + d.id]) B["T" + d.id] = T + HOUR;
+    } else if (d.d === "vend") {
+      const p = this.au.prop(d.id);
+      if (p && p.stock && p.stock.length && !B["V" + d.id]) B["V" + d.id] = T + span(BACK2.vend);
+    }
+  }
+  // can anybody see this spot, or is he right beside it
+  seen(x, z) {
+    for (const p of this.people()) {
+      const d = Math.hypot(p.x - x, p.z - z);
+      if (d < BACK2.close) return true;
+      if (d > BACK2.see) continue;
+      const n = Math.ceil(d / (PX / 2));
+      let free = true;
+      for (let i = 1; i < n && free; i++) if (this.au.at(Math.floor((p.x + (x - p.x) * i / n) / PX), Math.floor((p.z + (z - p.z) * i / n) / PX)) === WALL) free = false;
+      if (free) return true;
+    }
+    return false;
+  }
+  // is there room where it was: nothing built there, nothing lying there, nobody's things on the shelf
+  free(p, at2) {
+    const w = this.w, [x, y, z] = at2;
+    if ((w.store[p.id] || []).some(Boolean)) return false;
+    if (p.k !== "spot") return true;
+    if (this.au.at(Math.floor(x / PX), Math.floor(z / PX)) !== OPEN) return false;
+    if (this.boxes(x, z, 1.5).some((o) => w.built[o.id] && Math.hypot(o.x - x, o.z - z) < Math.hypot(o.w, o.d) + 0.15)) return false;
+    for (const u in w.drops) {
+      const q = w.drops[u].p;
+      if (Math.abs(q[0] - x) < 0.25 && Math.abs(q[2] - z) < 0.25 && Math.abs(q[1] - y) < 0.6) return false;
+    }
+    return true;
+  }
+  restock() {
+    const w = this.w, B = w.back, T = this.now();
+    let n = 0;
+    for (const k in B) {
+      if (B[k] > T) continue;
+      if (++n > BACK2.most) break;
+      this.dirty = true;
+      const c = k[0], id = c === "T" || c === "V" ? k.slice(1) : k.slice(0, k.lastIndexOf(":")), p = this.au.prop(id), at2 = p && !w.gone[id] ? this.spot(id) : null;
+      if (!at2) {
+        delete B[k];
+        continue;
+      }
+      if (c === "T") {
+        const v = w.left[id];
+        if (!(p.left > 0) || v == null || v >= p.left) {
+          delete B[k];
+          continue;
+        }
+        if (this.seen(at2[0], at2[2])) {
+          B[k] = T + 6e4;
+          continue;
+        }
+        const g = 1 + Math.floor((T - B[k]) / HOUR), to = Math.min(p.left, Math.round((v + p.left * g / BACK2.tap) * 1e5) / 1e5);
+        w.left[id] = to;
+        if (to >= p.left) delete B[k];
+        else B[k] = T + HOUR;
+        this.q.push({ d: "left", id, v: to });
+        continue;
+      }
+      if (c === "V") {
+        if (!w.stock[id] || !(p.stock || []).length) {
+          delete B[k];
+          continue;
+        }
+        if (this.seen(at2[0], at2[2])) {
+          B[k] = T + 6e4;
+          continue;
+        }
+        w.stock[id] = 0;
+        delete B[k];
+        this.q.push({ d: "back", v: id });
+        continue;
+      }
+      const l = this.au.loot(k), t = l && ITEMS[l.k];
+      if (!w.taken[k] || !t || !(t.eat || t.drink)) {
+        delete B[k];
+        continue;
+      }
+      if (!this.free(p, at2)) {
+        B[k] = T + HOUR / 2;
+        continue;
+      }
+      if (this.seen(at2[0], at2[2])) {
+        B[k] = T + 6e4;
+        continue;
+      }
+      delete w.taken[k];
+      delete B[k];
+      this.q.push({ d: "back", u: k });
+    }
   }
   portal(l, stays) {
     this.want = { l, stays };
@@ -4848,6 +4970,7 @@ var Realm = class {
 };
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
+  BACK,
   DIFF,
   KINDS,
   LIMITS,
