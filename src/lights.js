@@ -15,6 +15,7 @@ export class Lights {
     if (g.net && g.net.folk) for (const m of g.net.folk.m.values()) if (m.now) for (let i = 0; i < 2; i++) { const it = m.now.hands[i].it; if (it && it.o && ITEMS[it.k].burn) { const H = g.net.folk.hand(m, i); if (H) this.one('p' + m.slot + i, it, M.copy(H).multiply(g.net.folk.grip(it.k, i === 1)), now); } }
     if (g.dimmer.on && g.dimmer.glow) L.push({ key: 'dimmer', k: 'dimmer', p: g.dimmer.glow, d: g.dimmer.face, w: .42, wide: 1 });
     if (g.way) for (const l of g.way.lights()) L.push(l);
+    if (g.opening) { const m = g.opening.torch(); if (m) this.one('film', g.opening.it, m, now); }
     if (g.cams) for (const l of g.cams.lights()) L.push(l);
     if (this.flash) { this.flash.t -= dt; if (this.flash.t <= 0) this.flash = null; else L.push({ key: 'flash', k: this.flash.k || 'flash', p: this.flash.p, d: this.flash.d, w: this.flash.w, wide: 1 }); }
     L.forEach(l => { l.s = l.p.distanceTo(h) - (l.key[0] === 'h' || l.key === 'flash' ? 50 : 0); }); L.sort((p, q) => p.s - q.s); if (L.length > L4) L.length = L4; U.uLn.value = L.length; if (!L.length) return;

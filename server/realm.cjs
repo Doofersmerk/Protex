@@ -344,7 +344,7 @@ var ITEMS = {
   cookie: { name: "Butter cookie", kg: 0.014, stack: 1, eat: { hunger: 2.5, bites: 2, thirst: -0.4, sanity: 0.3 }, text: "A little stale, still good." },
   chip: { name: "Corn crisp", kg: 3e-3, stack: 1, eat: { hunger: 1.8, bites: 1, thirst: -0.8 }, text: "Salt." },
   apricot: { name: "Dried apricot", kg: 0.01, stack: 1, eat: { hunger: 3.4, bites: 2, thirst: -0.5 }, text: "Chewy." },
-  gauze: { name: "Bandage", kg: 0.03, stack: 1, wrap: { health: 35, condition: 12 }, text: "Lay the end on your knuckles or your arm, go round three times, and pull the roll away." },
+  gauze: { name: "Bandage", kg: 0.03, stack: 1, wrap: { health: 35, condition: 12 }, text: "Lay the end on your knuckles or your arm, go round three times, and pull the roll away. After 20 minutes grab it and pull it off: healed." },
   fuse: { name: "Main fuse", kg: 0.32, stack: 1, tool: "way", text: "Sixty amps. It goes between the two clips on the panel by the steel door." },
   valve: { name: "Brass wheel", kg: 1.9, stack: 1, tool: "way", text: "Wet and heavy. It fits a square spindle, somewhere." },
   mkey: { name: "Master key", kg: 0.12, stack: 1, tool: "way", text: "An M on the bow. It opens nothing in the hotel." },
