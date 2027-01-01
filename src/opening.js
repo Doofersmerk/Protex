@@ -52,7 +52,7 @@ export class Opening {
     try {
       await g.settle(...C.see); P.frozen = true; this.was = g.hands.map(h => h.root.visible); this.t = 0; this.i = 0; this.skip = false; this.lost = this.dark = 0; this.sw = 0; this.ga = 0; this.v = null; this.H.forEach(h => { h.new = 1; }); this.it.n = g.sess.w.t; this.it.q = 1;
       const b = this.b = new Body('open', pack(C.who)); b.mesh.visible = false; b.step = (p, v) => this.step(p, v); g.scene.add(b.mesh); if (C.dim) { const d = this.d = g.dimmer, p = this.beast(0); d.whole(); d.film = true; d.on = true; d.net = null; d.st = 'hunt'; d.p.set(p.x, 0, p.z); d.yaw = Math.PI / 2; d.fade = 1; d.feet.forEach((f, i) => { d.foot(i, f.p); f.a.copy(f.p); f.b.copy(f.p); f.t = 1; }); }
-      await new Promise(r => setTimeout(r, 250)); this.on = true; P.black(0, .9); this.hint = g.time + .35; await new Promise(r => { this.end = r; });
+      await new Promise(r => setTimeout(r, 250)); this.on = true; P.black(0, .9); await new Promise(r => { this.end = r; });
       await P.black(1, this.skip ? 3 : 1.3);
     } catch (e) { console.warn('opening', e); P.fade = P.fadeTo = 1; } finally { this.stop(); } return true;
   }
@@ -63,7 +63,7 @@ export class Opening {
   beast(t) { const D = this.C.dim; return { x: run(D.x, t), z: run(D.z, t) }; }
   update(dt) {
     if (!this.on || !this.b) return; const g = this.g, C = this.C, t = this.t += dt, b = this.b, I = g.input; for (const h of g.hands) h.root.visible = false;
-    if (this.hint && g.time > this.hint) { this.hint = 0; g.slips.say('Press A to skip.', { t: 1.4, now: true }); } if (t > .8 && I.hands.some(h => h.hit('a') || h.hit('b')) && !this.skip) { this.skip = true; this.over(); return; } if (t >= C.dur) { this.over(); return; }
+    if (t > .8 && I.hands.some(h => h.hit('a') || h.hit('b')) && !this.skip) { this.skip = true; this.over(); return; } if (t >= C.dur) { this.over(); return; }
     while (this.i < C.at.length && t >= C.at[this.i][0]) C.at[this.i++][1](this); if (g.world.pool) { g.l37.pools(dt); U.uFlick.value = 0; } if (this.dark) { this.dark = Math.max(0, this.dark - dt * 1.8); const k = S.flash && this.dark > .1 && Math.random() < .4 ? .15 : this.dark; U.uPow.value = Math.max(.02, k); this.dark = Math.max(this.dark, .0001); }
     // the lamps of the corridor are out where the Dimmer is
     if (this.d) { const d = this.d, p = this.beast(t); d.yaw = Math.atan2(p.x - d.p.x, p.z - d.p.z) || d.yaw; if (Math.hypot(p.x - d.p.x, p.z - d.p.z) < .002) d.yaw = Math.PI / 2; d.p.set(p.x, 0, p.z); }

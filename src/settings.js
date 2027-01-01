@@ -2,7 +2,7 @@
 import { PRESETS } from './config.js';
 export const DEFAULTS = {
   look: '', film: 0, move: 'smooth', turn: 'snap', snap: 45, turnSpeed: 110, speed: 1, vignette: 0.5, left: false, sprintHold: false, jump: true, crouchButton: true,
-  hud: 'watch', simple: false, reach: true, toggleGrab: false, flash: true, blood: true, effects: true, warn: true, text: 1, milestones: true, opening: true,
+  hud: 'watch', simple: false, reach: true, toggleGrab: false, flash: true, blood: true, effects: true, warn: true, text: 1, milestones: true, opening: true, line: true, notes: false,
   music: true, vol: { master: 0.9, music: 0.8, env: 0.8, fx: 0.9, ui: 0.7, voice: 1 }, haptics: 1, mic: true, invPause: true,
   gfx: 'quest', auto: true, scale: 0.9, view: 2, rd: 48, sd: 16, shade: 1, tex: 1, fog: 1, brightness: 1, contrast: 1, colour: 1, grain: 1, halo: 1, hz: 72
 };

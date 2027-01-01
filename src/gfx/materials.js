@@ -3,7 +3,7 @@ import * as T from 'three';
 import { CH, CHM, H, PX } from '../config.js';
 export const RING = 7;                                                            // chunks per side of the light atlas (it wraps round)
 export const U = {
-  uLM: { value: null }, uSM: { value: null }, uTime: { value: 0 }, uFlick: { value: 1 }, uOut: { value: new T.Vector4(0, 0, 1, 1) }, uPow: { value: 1 }, uBase: { value: new T.Vector2() },
+  uLM: { value: null }, uSM: { value: null }, uTime: { value: 0 }, uFlick: { value: 1 }, uOut: { value: new T.Vector4(0, 0, 1, 1) }, uPow: { value: 1 }, uLine: { value: 1 }, uBase: { value: new T.Vector2() },
   uGrade: { value: new T.Vector4(1, 1, 1, 0) },          // brightness, contrast, colour, grain
   uFog: { value: new T.Vector2(0.021, 1) }, uFar: { value: new T.Vector2(48, 1) }, uLn: { value: 0 }, uLp: { value: [0, 1, 2, 3].map(() => new T.Vector4()) }, uLd: { value: [0, 1, 2, 3].map(() => new T.Vector4()) }, uLc: { value: [0, 1, 2, 3].map(() => new T.Vector4()) }, uLb: { value: [0, 1, 2, 3].map(() => new T.Vector4()) }, uLs: { value: null }, uMind: { value: 0 }, uHall: { value: [new T.Vector4(), new T.Vector4()] },
   uLamp: { value: new T.Vector3(1, .955, .74) }, uHaze: { value: new T.Vector3(.150, .132, .052) }, uEdge: { value: new T.Vector3(.075, .066, .026) }, uCast: { value: new T.Vector3(1.02, 1, .93) }, uCeil: { value: H }, uSoft: { value: 0 }, uNeon: { value: 0 }          // colour of the light, the haze, what is at the end of sight, the film, and how high the ceiling is: another level sets others
