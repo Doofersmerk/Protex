@@ -11,7 +11,7 @@ export function stock(b) {
   if (u(0, 7105) < ODDS[l]) { const k = O[Math.floor(u(2, 7107) * 3)]; let q = can.length ? can[Math.floor(u(1, 7106) * can.length)] : null; if (!q) { const p = spot(b, u); if (p) { p.loot = [q = { u: p.id + ':0', s: 'f', a: u(4, 7108) * 6.28 }]; b.props.push(p); } } if (q) { q.k = k; for (const x of ['c', 'q', 'n', 'o']) delete q[x]; } } return b;
 }
 // Hardly anything is left. Shelves, boxes, food and water are taken out once everything has been laid down, so nothing else in the world moves. What stays for certain: one bottle and one thing to eat in the square where one starts, the parts of the door, and any box or shelf somebody has put things into. owed: what the other guarded squares still hold, as a rule on the floor; tap: coolers, fountains and sinks that are not dry
-export const LEFT = { shelf: .05, box: .18, food: .05, snack: .07, drink: .12, owedW: .28, owedF: .22, tap: .2 }, TAPS = new Set(['cooler', 'fountain', 'h_sink']);
+export const LEFT = { shelf: .05, box: .18, food: .05, snack: .07, drink: .12, owedW: .28, owedF: .22, tap: .2, green: .7 }, TAPS = new Set(['cooler', 'fountain', 'h_sink']);
 // the square of the map one starts in, as furnish.js counts them
 export const home = (b, opt) => { const n = Math.max(2, Math.round((DIFF[opt && opt.diff] || DIFF.standard).guard / 48)); return b.bx >= -1 && b.bz >= -1 && b.bx < n - 1 && b.bz < n - 1; };
 export function thin(b, opt) {
@@ -21,7 +21,9 @@ export function thin(b, opt) {
     if (p.loot) { const was = p.loot.length; p.loot = p.loot.filter((l, j) => { const t = food(l); if (!t) return true; if (l.keep || (p.keep && p.k === 'spot')) { const one = !(t.eat ? ate++ : drank++); if (one && (first || u(i, 7350 + j) < (t.eat ? LEFT.owedF : LEFT.owedW) * kind)) { owed = 1; return true; } return false; } return u(i, 7320 + j) < (t.eat ? LEFT.food : LEFT.drink) * kind; }); if (p.k === 'spot' && was && !p.loot.length) return false; }
     if (p.k === 'shelf' && owed && !first && !own.has(p.id) && !p.loot.some(dear) && u(i, 7340) > LEFT.shelf * kind) { const l = p.loot.find(food); p.loot = [{ u: l.u, k: l.k, s: 'f', a: u(i, 7341) * 6.28, ...(l.q ? { q: l.q } : {}) }]; p.k = 'spot'; delete p.keep; return true; }      // the shelf is gone, what stood on it lies where it was
     if ((p.k === 'shelf' || p.k === 'box') && !owed && !own.has(p.id) && !(p.loot || []).some(dear) && u(i, 7340) > LEFT[p.k] * kind) return false; return true;
-  }); return b;
+  });
+  // most of the water is green and has to be purified first: seven of ten bottles, jugs, coolers and taps. The one bottle near the start is not
+  let one = first; for (const p of b.props) { const n = +String(p.id).split(',')[2] || 0; if (TAPS.has(p.k) && u(n, 7391) < LEFT.green) p.foul = 1; for (const l of p.loot || []) if (ITEMS[l.k] && ITEMS[l.k].refill) { if (one && (l.keep || p.keep)) { one = false; continue; } if (u(n * 16 + (+l.u.split(':')[1] || 0), 7392) < LEFT.green) l.dt = 1; } } return b;
 }
 // a free place on the floor, a step away from everything
 function spot(b, u) {

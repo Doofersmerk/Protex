@@ -1,4 +1,5 @@
 // What can be carried. kg; stack: how many share one pocket; food takes hunger away over a while, water takes thirst away.
+// dt on a bottle or a jug: the water in it is green and has to go through a purifier before anybody can drink it
 import { SALVAGE } from './build/materials.js'; import { WOODITEMS } from './build/wood.js';
 export const ITEMS = {
   ...SALVAGE,
@@ -89,3 +90,9 @@ export const NOTES = [
   'To whoever has this room after me: get a watch. I sat up three nights and nothing came. On the fourth, a little past twelve, the hum stopped. Then the lamps went out, one after the other, in a line toward me. I had my flashlight on. I do not know why I threw it, but it went after the flashlight and not after me. E.', 'The lamps are not breaking. Something is going past them. Only ever between twelve and six, and not every night, which is worse.', 'If it goes quiet at night: light off, sit down on the floor, breathe slowly. It is not looking for you. It is looking for what you are holding.',
   'I found my own handwriting today. I do not remember this corridor.', 'Rest when you are not tired yet. When you are tired it is too late to be careful.', 'To whoever took the rucksack: good. Use it.', 'There used to be a door here.'
 ];
+
+// what it is called, and what is said about it
+export const nameOf = it => it.dt ? (it.k === 'water' ? 'Unpurified water' : it.k === 'jug' ? 'Jug of unpurified water' : ITEMS[it.k].name + ' with green water in it') : ITEMS[it.k].name;
+export const textOf = it => it.dt ? 'A little green. Nobody can drink this. Pour it into a water purifier (Building, Storage) and fill the bottle again at its tap.' : ITEMS[it.k].text;
+// so little green water at the bottom is rinsed out by the clean water that runs in
+export const REST = .2;

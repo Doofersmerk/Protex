@@ -1,6 +1,6 @@
 import { WAYNOTES } from '../world/way.js';
 // Small things in the player's hands and on the wrist: the watch, the open backpack, notebook pages, notes, maps, and slips of paper that say something and go away.
-import * as T from 'three'; import { Panel, INK, PEN, RED, sheetMat, FONT } from './panel.js'; import { S } from '../settings.js'; import { ITEMS, NOTES, POCKETS, BELT } from '../items.js'; import { Inventory } from '../inventory.js'; import { block } from '../world/gen.js'; import { BL, PX, OPEN, WALL, LINTEL } from '../config.js'; import { clock, span } from './pages.js'; import { A } from '../audio.js';
+import * as T from 'three'; import { Panel, INK, PEN, RED, sheetMat, FONT } from './panel.js'; import { S } from '../settings.js'; import { ITEMS, NOTES, POCKETS, BELT, nameOf, textOf } from '../items.js'; import { Inventory } from '../inventory.js'; import { block } from '../world/gen.js'; import { BL, PX, OPEN, WALL, LINTEL } from '../config.js'; import { clock, span } from './pages.js'; import { A } from '../audio.js';
 const v1 = new T.Vector3(), v2 = new T.Vector3(), q1 = new T.Quaternion(), M = new T.Matrix4();
 
 export class Watch extends Panel {                                                 // a cheap quartz watch somebody lost. It counts the time of this place, the same for everyone in it
@@ -45,11 +45,11 @@ export class Pack extends Panel {
   cell(id, x, y, s, it, on, f, num) {
     const c = this.x, hot = this.area(id, x, y, s, s, f); c.fillStyle = hot || on ? 'rgba(239,227,184,.13)' : (it ? 'rgba(0,0,0,.30)' : 'rgba(0,0,0,.18)'); c.fillRect(x, y, s, s); c.strokeStyle = hot || on ? '#efe3b8' : (it ? 'rgba(217,205,164,.50)' : 'rgba(217,205,164,.26)'); c.lineWidth = on ? 5 : 3; c.setLineDash([10, 6]); c.strokeRect(x + 4, y + 4, s - 8, s - 8); c.setLineDash([]); if (!it) return hot;
     if ((it.c || 1) > 1) { const t = String(it.c), w = 16 + t.length * 15; c.fillStyle = 'rgba(16,13,7,.86)'; c.fillRect(x + s - w - 7, y + s - 35, w, 28); this.text(t, x + s - 7 - w / 2, y + s - 20, 26, { font: 'head', align: 'center', color: '#f0e6c2' }); }
-    const q = it.q != null ? it.q : (it.f != null ? it.f : null); if (q != null) { c.fillStyle = 'rgba(0,0,0,.55)'; c.fillRect(x + 11, y + s - 18, 62, 8); c.fillStyle = q < .25 ? '#d28a62' : (it.q != null && ITEMS[it.k].drink ? '#9dbfc4' : '#d9cda4'); c.fillRect(x + 12, y + s - 17, 60 * q, 6); } return hot;
+    const q = it.q != null ? it.q : (it.f != null ? it.f : null); if (q != null) { c.fillStyle = 'rgba(0,0,0,.55)'; c.fillRect(x + 11, y + s - 18, 62, 8); c.fillStyle = q < .25 ? '#d28a62' : (it.q != null && ITEMS[it.k].drink ? (it.dt ? '#8fb56a' : '#9dbfc4') : '#d9cda4'); c.fillRect(x + 12, y + s - 17, 60 * q, 6); } return hot;
   }
   bar(l, x, y, w, f, o = {}) { const c = this.x, hot = this.area('b' + l, x, y, w, 56, f); c.fillStyle = hot ? 'rgba(239,227,184,.92)' : 'rgba(217,205,164,.18)'; c.fillRect(x, y, w, 56); this.text(l, x + w / 2, y + 29, 27, { font: 'head', align: 'center', color: hot ? INK : CREAM }); }
   // what it is, in the strip at the bottom
-  about(it, y) { const t = ITEMS[it.k]; this.tx((it.k === 'hkey' ? (it.n > 9000 ? 'Gold key, floors 7 and 8' : 'Key to room ' + it.n) : t.name) + ((it.c || 1) > 1 ? ' × ' + it.c : ''), 40, y + 30, 38); this.tx(Inventory.kg(it).toFixed(2) + ' kg' + (it.q != null ? ', ' + Math.round(it.q * 100) + '% left' : '') + (it.f != null ? (it.f > .6 ? ', fresh' : (it.f > .3 ? ', going soft' : ', spoiled')) : ''), this.px - 44, y + 30, 27, { align: 'right' }); this.wrap(t.text, 40, y + 76, this.px - 90, 27, { font: 'type', color: 'rgba(217,205,164,.85)' }); }
+  about(it, y) { const t = ITEMS[it.k]; this.tx((it.k === 'hkey' ? (it.n > 9000 ? 'Gold key, floors 7 and 8' : 'Key to room ' + it.n) : nameOf(it)) + ((it.c || 1) > 1 ? ' × ' + it.c : ''), 40, y + 30, 38); this.tx(Inventory.kg(it).toFixed(2) + ' kg' + (it.q != null ? ', ' + Math.round(it.q * 100) + '% left' : '') + (it.f != null ? (it.f > .6 ? ', fresh' : (it.f > .3 ? ', going soft' : ', spoiled')) : ''), this.px - 44, y + 30, 27, { align: 'right' }); this.wrap(textOf(it), 40, y + 76, this.px - 90, 27, { font: 'type', color: 'rgba(217,205,164,.85)' }); }
   strip(y) { const c = this.x; c.fillStyle = 'rgba(20,16,8,.55)'; c.fillRect(24, y - 8, this.px - 48, this.H - y - 12); }
   draw() {
     const g = this.g, inv = g.inv, c = this.x, pk = inv.d.pack, W = this.px, used = inv.d.slots.filter(Boolean).length; this.tx(pk ? ITEMS[pk.k].name : 'No bag yet', 40, 52, 34); if (pk) this.tx(used + ' of ' + inv.size, 40 + 6 * (CELL + GAP) - 14, 54, 27, { align: 'right', color: DIM });
@@ -71,11 +71,11 @@ export class Pack extends Panel {
 export class Box extends Pack {
   constructor(g) { super(g); this.id = null; } get store() { return (this.g.sess && this.g.sess.w.store[this.id]) || []; }
   open(p, title) { this.id = p.id; this.n = p.f.store; this.title = title; this.of = p; this.visible = true; this.dirty = true; }
-  cells() { const L = [], d = CELL + GAP; for (let i = 0; i < (this.n || 0); i++) L.push(['b', i, 60 + (i % 10) * d, 128 + Math.floor(i / 10) * d, CELL]); return L; }
+  cells() { const L = []; if (this.n > 50) { /* many: smaller places, fourteen in a row */ for (let i = 0; i < this.n; i++) L.push(['b', i, 52 + (i % 14) * 93, 104 + Math.floor(i / 14) * 93, 86]); return L; } const d = CELL + GAP; for (let i = 0; i < (this.n || 0); i++) L.push(['b', i, 60 + (i % 10) * d, 128 + Math.floor(i / 10) * d, CELL]); return L; }
   get(n, i) { return this.store[i] || null; }
   draw() {
     this.tx(this.title || '', 40, 54, 38); this.tx(this.store.filter(Boolean).length + ' of ' + (this.n || 0), 640, 56, 27, { color: DIM }); this.bar('Close', this.px - 200, 26, 160, () => this.g.closeBox()); for (const [n, i, x, y, s] of this.cells()) { const it = this.get(n, i); this.cell('b' + i, x, y, s, it, false, () => { const st = this.g.grab.st.find(q => !q.held && q.h.on); if (it && st) this.g.grab.takeOut(st, this.id, i).then(() => { st.fresh = true; }); }); }
-    const y0 = this.H - 232, h = this.hover.find(q => q && /^b\d+$/.test(q)), it = h && this.get('b', +h.slice(1)); this.strip(y0); if (it) this.about(it, y0); else this.tx('Put things in or take them out with your hand.', 40, y0 + 36, 27, { color: DIM }); if (this.g.inv.all().filter(q => ITEMS[q[2].k].raw).length) this.bar('Put all material in', 60, y0 - 84, 380, () => this.g.stowRaw(this));
+    const y0 = this.H - 232, h = this.hover.find(q => q && /^b\d+$/.test(q)), it = h && this.get('b', +h.slice(1)); this.strip(y0); if (it) this.about(it, y0); else this.tx('Put things in or take them out with your hand.', 40, y0 + 36, 27, { color: DIM }); if (this.g.inv.all().filter(q => ITEMS[q[2].k].raw).length) this.bar('Put all material in', this.n > 50 ? 980 : 60, this.n > 50 ? y0 - 72 : y0 - 84, 380, () => this.g.stowRaw(this));
   }
 }
 

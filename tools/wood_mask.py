@@ -2,7 +2,7 @@
    Every board gets a place of its own on the picture, along its longest side.   python3 tools/wood_mask.py [props wood]   after packing"""
 import bpy,sys,json,struct,os,numpy as np; from mathutils.bvhtree import BVHTree; from mathutils import Vector
 P=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../public/mod/'); W='/home/dev/work/bake/'; which=sys.argv[1:] or ['props','wood']
-SRC={'props':(['props5','props2','props3','props4','props6','props','items_a','items_d','items_c'],{'pine','piney','pinez','woodst','frayw','woodx','woodd','wood'},.5),'wood':(['items_wd'],{'wdn','wdn2'},0.)}
+SRC={'props':(['props5','props2','props3','props4','props6','props','items_a','items_d','items_c'],{'pine','piney','pinez','woodst','frayw','woodx','woodd','wood'},.5),'wood':(['items_wd'],{'wdn','wdn2'},0.),'pure':(['items_ch','items_pu'],{'wdn','wdn2'},0.)}
 def load(p): b=open(p,'rb').read(); n=struct.unpack('<I',b[12:16])[0]; return json.loads(b[20:20+n]),bytearray(b[28+n:])
 for f in which:
     blends,MATS,val=SRC[f]; j,B=load(P+f+'.glb'); acc,bv=j['accessors'],j['bufferViews']; off=lambda a:bv[a['bufferView']].get('byteOffset',0)+a.get('byteOffset',0); [m.update(name=q['name']) for q in j['nodes'] if 'mesh' in q for m in [j['meshes'][q['mesh']]]]; want=[m for m in j['meshes'] if f=='wood' or m['name'].startswith('c_') or m['name'] in ('stud','studf')]; names={m['name'] for m in want}; obs={}

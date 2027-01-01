@@ -42,9 +42,13 @@ varying vec4 vWd; uniform sampler2D tW; uniform vec3 uWA[8], uWB[8]; uniform vec
 // wood: what is baked says how dark and how worn a place is, the kind says the rest
 vec3 timber(vec3 old, vec3 g) { int i = int(vWd.z + .5); vec4 k = uWK[i]; vec3 c = mix(uWA[i], uWB[i], g.r * k.x); c *= 1. + (g.g - .5) * 1.1 * k.y; c *= 1. - .72 * k.z * max(0., g.b * 2. - 1.); c *= 1. - .78 * k.w * max(0., 1. - g.b * 2.); return c * clamp(dot(old, vec3(.3333)) / (vWd.w > .75 ? .47 : .25), .22, 1.3); }
 #endif
+#ifndef LIQUID
+#define GREEN vec3(.82, 1.02, .64)
+#endif
 vec3 bent(vec3 n, vec3 p, vec2 uv, vec2 q) { vec3 dx = dFdx(p), dy = dFdy(p); vec2 ux = dFdx(uv), uy = dFdy(uv); vec3 a = cross(dy, n), b = cross(n, dx); vec3 t = a * ux.x + b * uy.x, u = a * ux.y + b * uy.y; float k = max(dot(t, t), dot(u, u)); if (k < 1e-12) return n; k = inversesqrt(k); return normalize(t * k * q.x + u * k * q.y + n * sqrt(max(.05, 1. - dot(q, q)))); }
 void main() {
   #ifdef LIQUID
+  #define GREEN vec3(.66, 1.02, .46)
   if (vP.y > vHot) discard;
   #endif
   vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n;
@@ -62,6 +66,7 @@ void main() {
   vec3 col = SURFACE; float rough = .62; vec3 N = n;
   #else
   vec4 tx = texture2D(tC, vUv); vec3 col = tx.rgb; vec3 nr = texture2D(tN, vUv).rgb; float rough = nr.b; vec3 N = n; vec2 wx = dFdx(vWd.xy), wy = dFdy(vWd.xy); if (vWd.w > .25 && (vWd.w > .75 || vWd.z > .5)) { col = timber(col, textureGrad(tW, vWd.xy, wx, wy).rgb); rough = mix(rough, .55, .6); }
+  if (vWd.z > 8.5) col *= GREEN;                                                // water that has not been purified
   #if NORMALS == 1
   N = bent(n, vP, vUv, (nr.rg - .5) * 2.);
   #endif
@@ -105,6 +110,6 @@ export class Batch {
     let m = this.m.get(k); if (!m) m = this.mesh(k, 6); if (m.count >= m.cap) m = this.mesh(k, m.cap + 4); const n = m.count++, a = m.instanceMatrix.array, q = n * 16; for (let j = 0; j < 16; j++) a[q + j] = e[j]; a[q + 12] -= this.o.x; a[q + 14] -= this.o.z; m.geometry.attributes.hot.array[n] = hot; m.geometry.attributes.wd.array[n] = wd;
   }
   // what one can see through is drawn from far to near, so that a bottle in front never wipes out the ones behind it
-  far1st() { const x = this.cx - this.o.x, z = this.cz - this.o.z; for (const m of this.m.values()) { const n = m.count; if (!n) continue; const A = m.instanceMatrix.array, H = m.geometry.attributes.hot.array, L = []; let near = 1e9; for (let i = 0; i < n; i++) { const d = (A[i * 16 + 12] - x) ** 2 + (A[i * 16 + 14] - z) ** 2; near = Math.min(near, d); L.push([d, i]); } m.renderOrder = this.order + .9 / (1 + Math.sqrt(near)); if (n < 2) continue; L.sort((a, b) => b[0] - a[0]); if (L.every((q, i) => q[1] === i)) continue; const a = A.slice(0, n * 16), h = H.slice(0, n); L.forEach(([, i], j) => { for (let k = 0; k < 16; k++) A[j * 16 + k] = a[i * 16 + k]; H[j] = h[i]; }); } }
+  far1st() { const x = this.cx - this.o.x, z = this.cz - this.o.z; for (const m of this.m.values()) { const n = m.count; if (!n) continue; const A = m.instanceMatrix.array, H = m.geometry.attributes.hot.array, W = m.geometry.attributes.wd.array, L = []; let near = 1e9; for (let i = 0; i < n; i++) { const d = (A[i * 16 + 12] - x) ** 2 + (A[i * 16 + 14] - z) ** 2; near = Math.min(near, d); L.push([d, i]); } m.renderOrder = this.order + .9 / (1 + Math.sqrt(near)); if (n < 2) continue; L.sort((a, b) => b[0] - a[0]); if (L.every((q, i) => q[1] === i)) continue; const a = A.slice(0, n * 16), h = H.slice(0, n), w = W.slice(0, n); L.forEach(([, i], j) => { for (let k = 0; k < 16; k++) A[j * 16 + k] = a[i * 16 + k]; H[j] = h[i]; W[j] = w[i]; }); } }
   end() { if (this.twin) this.twin.end(); if (this.sorted) this.far1st(); if (this.sub) for (const b of this.sub) b.end(); for (const m of this.m.values()) { m.visible = m.count > 0; if (m.count) { m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(0, m.count * 16); m.instanceMatrix.needsUpdate = true; m.geometry.attributes.hot.needsUpdate = true; m.geometry.attributes.wd.needsUpdate = true; } } }
 }

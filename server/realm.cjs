@@ -392,6 +392,7 @@ var NOTES = [
   "To whoever took the rucksack: good. Use it.",
   "There used to be a door here."
 ];
+var REST = 0.2;
 
 // src/world/stock.js
 var ONLY = { 0: ["radio", "spirit", "exitl"], 37: ["duck", "goggles", "shell"], 5: ["globe", "perfume", "slippers"], [ARC]: ["plush", "yoyo", "blaster"] };
@@ -452,7 +453,7 @@ function stock(b) {
   }
   return b;
 }
-var LEFT = { shelf: 0.05, box: 0.18, food: 0.05, snack: 0.07, drink: 0.12, owedW: 0.28, owedF: 0.22, tap: 0.2 };
+var LEFT = { shelf: 0.05, box: 0.18, food: 0.05, snack: 0.07, drink: 0.12, owedW: 0.28, owedF: 0.22, tap: 0.2, green: 0.7 };
 var TAPS = /* @__PURE__ */ new Set(["cooler", "fountain", "h_sink"]);
 var home = (b, opt) => {
   const n = Math.max(2, Math.round((DIFF[opt && opt.diff] || DIFF.standard).guard / 48));
@@ -476,8 +477,8 @@ function thin(b, opt) {
         const t = food(l);
         if (!t) return true;
         if (l.keep || p.keep && p.k === "spot") {
-          const one = !(t.eat ? ate++ : drank++);
-          if (one && (first || u(i, 7350 + j) < (t.eat ? LEFT.owedF : LEFT.owedW) * kind)) {
+          const one2 = !(t.eat ? ate++ : drank++);
+          if (one2 && (first || u(i, 7350 + j) < (t.eat ? LEFT.owedF : LEFT.owedW) * kind)) {
             owed = 1;
             return true;
           }
@@ -497,6 +498,18 @@ function thin(b, opt) {
     if ((p.k === "shelf" || p.k === "box") && !owed && !own.has(p.id) && !(p.loot || []).some(dear) && u(i, 7340) > LEFT[p.k] * kind) return false;
     return true;
   });
+  let one = first;
+  for (const p of b.props) {
+    const n = +String(p.id).split(",")[2] || 0;
+    if (TAPS.has(p.k) && u(n, 7391) < LEFT.green) p.foul = 1;
+    for (const l of p.loot || []) if (ITEMS[l.k] && ITEMS[l.k].refill) {
+      if (one && (l.keep || p.keep)) {
+        one = false;
+        continue;
+      }
+      if (u(n * 16 + (+l.u.split(":")[1] || 0), 7392) < LEFT.green) l.dt = 1;
+    }
+  }
   return b;
 }
 function spot(b, u) {
@@ -551,11 +564,15 @@ var F = {
   c_desk: { w: 1.3, h: 0.755, d: 0.6, block: 1, store: 18, at: [0.4, 0.55, 0.28] },
   c_nightstand: { w: 0.44, h: 0.52, d: 0.38, block: 1, store: 12, at: [0, 0.36, 0.18] },
   c_workbench: { w: 1.5, h: 0.885, d: 0.74, block: 1, store: 18, at: [0, 0.3, 0.33], bench: 1 },
-  c_crate: { w: 0.62, h: 0.47, d: 0.42, block: 1, store: 30, at: [0, 0.47, 0.2], lid: 1 },
+  c_crate: { w: 0.62, h: 0.47, d: 0.42, block: 1, store: 30, at: [0, 0.47, 0.2], lid: { k: "c_crate_lid", at: [0, 0.462, -0.205], a: -1.75 } },
+  // single: nothing is stacked in it, each thing has a place of its own
+  c_chest: { w: 0.98, h: 0.55, d: 0.6, block: 1, store: 86, single: 1, at: [0, 0.47, 0.28], lid: { k: "c_chest_lid", at: [0, 0.42, -0.264], a: -1.2 } },
   c_bookshelf: { w: 0.88, h: 1.9, d: 0.28, block: 1, store: 10, at: [0, 1, 0.14], show: [[-0.24, 0.46], [0.02, 0.46], [0.26, 0.46], [-0.24, 0.82], [0.02, 0.82], [0.26, 0.82], [-0.24, 1.18], [0.02, 1.18], [0.26, 1.18], [0, 1.54]] },
   c_shelf: { w: 1.18, h: 1.8, d: 0.46, block: 1, store: 12, at: [0, 0.98, 0.22], show: [[-0.38, 0.22], [-0.13, 0.22], [0.13, 0.22], [0.38, 0.22], [-0.38, 0.74], [-0.13, 0.74], [0.13, 0.74], [0.38, 0.74], [-0.38, 1.26], [-0.13, 1.26], [0.13, 1.26], [0.38, 1.26]] },
   c_cabinet: { w: 0.94, h: 0.92, d: 0.5, block: 1, store: 24, doors: { model: "c_cabinet_door", at: [[-0.435, 0.46, 0.222, 1], [0.435, 0.46, 0.222, -1]], max: 1.9 }, at: [0, 0.5, 0.1], sound: "locker" },
-  c_barrel: { w: 0.58, h: 0.88, d: 0.58, block: 1, tap: { at: [0, 0.14, 0.34], ml: 6e4 }, fill: 1 },
+  c_barrel: { w: 0.58, h: 0.88, d: 0.58, block: 1, tap: { at: [0, 0.14, 0.34], ml: 6e4 }, fill: { y0: 0.6, y1: 0.95, r: 0.27 } },
+  // the purifier: poured into the funnel (fill), it comes out of the tap clean. jet: where the water leaves it. tray: where a bottle stands under it
+  c_pure: { w: 0.34, h: 1.1, d: 0.34, block: 1, tap: { at: [0, 0.545, 0.206], jet: [0, 0.459, 0.244], ml: 6e3, clean: 1 }, fill: { y0: 0.97, y1: 1.16, r: 0.185 }, jar: [0.4735, 0.238], tray: [0, 0.1872, 0.244] },
   c_lode: { w: 0.32, h: 0.34, d: 0.28, block: 1, low: 0.32, lode: 1 },
   c_lamp: { w: 0.3, h: 1.6, d: 0.3, block: 1, lamp: { units: 1, w: 0.62, y: 1.48 } },
   c_cam: { w: 0.14, h: 0.24, d: 0.3, wall: 1, y: 2.2 },
@@ -1964,7 +1981,7 @@ function stuffHotel(b, P, r) {
       add("h_clock", x0 + 0.2, mid3, 1, o);
     }
   }
-  const free = hide.filter((h) => h[2] && !h[2].lock && /^[ds]/.test(h[1])), desk = hide.filter((h) => h[1] === "t2"), lay = (n, h) => {
+  const free = hide.filter((h) => h[2] && !h[2].lock && /^[ds]/.test(h[1])), desk = hide.filter((h) => h[1] === "t2"), lay2 = (n, h) => {
     const [p, s] = h, l = (p.loot || []).find((q) => q.s === s);
     if (l) {
       p.loot.splice(p.loot.indexOf(l), 1);
@@ -1978,10 +1995,10 @@ function stuffHotel(b, P, r) {
     const L2 = free.length ? free : desk;
     if (!L2.length) return;
     const h = L2.splice(Math.floor(r() * L2.length), 1)[0];
-    lay(n, h);
+    lay2(n, h);
   });
   const S = P.S, B0 = building(b.seed, S.i);
-  if (S.f === B0.gold && P.bx === S.x0 + hash(b.seed, S.i, 881) % S.w && P.bz === S.z0 + hash(b.seed, S.i, 882) % S.d && free.length) lay(GOLD, free[Math.floor(r() * free.length)]);
+  if (S.f === B0.gold && P.bx === S.x0 + hash(b.seed, S.i, 881) % S.w && P.bz === S.z0 + hash(b.seed, S.i, 882) % S.d && free.length) lay2(GOLD, free[Math.floor(r() * free.length)]);
 }
 
 // src/world/arcade.js
@@ -2188,7 +2205,7 @@ function hallPlan2(P, r) {
       p += l + 5 + r() * 12;
     }
   }
-  const lay = P.lay = Math.floor(r() * 4), dbl = (x, z, l, along, t) => {
+  const lay2 = P.lay = Math.floor(r() * 4), dbl = (x, z, l, along, t) => {
     if (along) {
       run(x, z + 0.2, 1, 0, 0, l, t);
       run(x, z - 0.2, 1, 0, Math.PI, l, t);
@@ -2197,11 +2214,11 @@ function hallPlan2(P, r) {
       run(x - 0.2, z, 0, 1, -Math.PI / 2, l, t);
     }
   };
-  if (lay === 0) {
+  if (lay2 === 0) {
     for (const z of [42, 80, 100, 140, 160, 198]) for (const x of [30, 74, 134, 178]) if (r() < 0.4) dbl(x, z, 22 + r() * 16, 1, TYPE(r));
-  } else if (lay === 1) {
+  } else if (lay2 === 1) {
     for (const x of [42, 80, 100, 140, 160, 198]) for (const z of [30, 74, 134, 178]) if (r() < 0.4) dbl(x, z, 22 + r() * 16, 0, TYPE(r));
-  } else if (lay === 2) {
+  } else if (lay2 === 2) {
     for (const [cx, cz] of [[90, 90], [150, 90], [90, 150], [150, 150], [120, 120], [36, 90], [204, 150], [90, 204], [150, 36]]) {
       if (r() < 0.12) continue;
       const t = r() < 0.7 ? 0 : 1, n = 8, R2 = 8.6;
@@ -3242,10 +3259,12 @@ var RECIPES = [
   R("nightstand", "Nightstand", "Tables", "floor", { stud: 2, drywall: 1, nails: 1 }, { prop: "c_nightstand", about: "Next to the bed." }),
   R("workbench", "Workbench", "Tables", "floor", { stud: 8, scrap: 2, nails: 3 }, { prop: "c_workbench", about: "Near it, building costs a quarter less." }),
   R("crate", "Storage crate", "Storage", "floor", { stud: 4, nails: 1 }, { prop: "c_crate", about: "Thirty places." }),
+  R("chest", "Chest", "Storage", "floor", { stud: 10, scrap: 4, nails: 3 }, { prop: "c_chest", about: "Stays where it stands. Holds 86 things, however heavy they are." }),
   R("bookshelf", "Bookshelf", "Storage", "floor", { stud: 5, nails: 2 }, { prop: "c_bookshelf", about: "Ten places, all in view." }),
   R("shelf", "Storage shelf", "Storage", "floor", { stud: 6, nails: 2 }, { prop: "c_shelf", about: "Twelve places, all in view." }),
   R("cabinet", "Cabinet", "Storage", "floor", { stud: 4, drywall: 4, nails: 2 }, { prop: "c_cabinet", about: "Twenty-four places behind two doors." }),
   R("locker", "Locker", "Storage", "floor", { scrap: 8, nails: 2 }, { prop: "locker", about: "Metal. Twenty-four places." }),
+  R("purifier", "Water purifier", "Storage", "floor", { scrap: 6, fabricr: 2, insul: 3, concrete: 3, wire: 1, nails: 2 }, { prop: "c_pure", about: "Pour green water in at the top, put an open bottle under the tap. It never wears out." }),
   R("barrel", "Water barrel", "Storage", "floor", { scrap: 6, nails: 1 }, { prop: "c_barrel", about: "Sixty litres. Pour water in at the top." }),
   R("lamp", "Standing lamp", "Light and power", "floor", { stud: 2, wire: 2, scrap: 1, fabricr: 1 }, { prop: "c_lamp", about: "Needs 1 unit of power." }),
   R("lampw", "Wall lamp", "Light and power", "wall", { wire: 1, scrap: 2, nails: 1 }, { prop: "c_lampw", y: 1.85, about: "Needs 1 unit of power." }),
@@ -3407,6 +3426,21 @@ var clearPx = (au, b, quiet) => {
   for (const [X, Z3] of b.px) if (au.at(X, Z3) !== OPEN) w.px[X + "," + Z3] = OPEN;
   au.emit({ d: "px", l, quiet });
 };
+function lay(au, id, s, i, it) {
+  let left = Math.max(1, it.c || 1);
+  const was = left, one = plainItem(it);
+  delete one.u;
+  delete one.c;
+  for (const j of [i, ...s.keys()]) {
+    if (!left) break;
+    if (s[j]) continue;
+    s[j] = { ...one };
+    left--;
+  }
+  if (left === was) return { ok: false, why: "full" };
+  au.emit({ d: "store", id, s });
+  return { ok: true, left };
+}
 function buildAct(au, a, who) {
   const w = au.w, no = (why) => ({ ok: false, why }), env = () => ({ at: (X, Z3) => au.at(X, Z3), boxes: au.boxes || (() => []), people: au.people ? au.people() : [], broken: au.broken });
   switch (a.a) {
@@ -3482,6 +3516,7 @@ function buildAct(au, a, who) {
       w.links = lk;
       for (const k in w.open) if (k.startsWith(b.id + "/")) delete w.open[k];
       delete w.left[b.id];
+      if (w.foul) delete w.foul[b.id];
       au.emit({ d: "unbuilt", id: b.id, by: who });
       const p = a.p && a.p.every(Number.isFinite) ? a.p : [b.x, 0.8, b.z];
       (st || []).forEach((it, i) => {
@@ -3591,9 +3626,10 @@ function buildAct(au, a, who) {
       }
       const it = a.it;
       if (!it || !ITEMS[it.k]) return no("bad");
+      if (f.single) return lay(au, id, s, i, it);
       const cur = s[i], cap = ITEMS[it.k].stack, plain = (x) => x.q == null && x.n == null && x.f == null && !x.o && !x.pg && !x.nc;
       if (cur) {
-        if (cur.k !== it.k || !plain(cur) || !plain(it) || cap < 2) return no("full");
+        if (cur.k !== it.k || !cur.dt !== !it.dt || !plain(cur) || !plain(it) || cap < 2) return no("full");
         const have = cur.c || 1, t = Math.min(cap - have, it.c || 1);
         if (t <= 0) return no("full");
         cur.c = have + t;
@@ -3614,10 +3650,12 @@ function buildAct(au, a, who) {
 var freshWorld = (o) => ({ seed: 1, seedText: "", diff: "standard", name: "Level 0", level: 0, t: START * 3600, made: Date.now(), played: Date.now(), taken: {}, drops: {}, open: {}, left: {}, stock: {}, marks: [], rests: [], rooms: {}, nrooms: 0, events: [], nid: 1, players: {}, dmg: {}, px: {}, gone: {}, built: {}, links: [], store: {}, ...o });
 var plainItem = (i) => {
   const o = { u: i.u, k: i.k };
-  for (const k of ["q", "f", "n", "c", "o", "m", "pg", "pn", "pp"]) if (i[k] != null) o[k] = i[k];
+  for (const k of ["q", "f", "n", "c", "o", "m", "pg", "pn", "pp", "dt"]) if (i[k] != null) o[k] = i[k];
   if (typeof i.im === "string" && i.im.length < 14e3 && i.im.startsWith("data:image/jpeg")) o.im = i.im;
   return o;
 };
+var TANK = { barrel: "c_barrel", purifier: "c_pure" };
+var HOLDS = { cooler: 9500, fountain: 12e3, h_sink: 12e3, c_barrel: 6e4, c_pure: 6e3 };
 var Authority = class {
   // the clock goes on to the next time it is h o'clock, never back: nothing that has a date gets lost
   turn(h) {
@@ -3733,7 +3771,9 @@ var Authority = class {
           const it = w.drops[u];
           delete w.drops[u];
           this.emit({ d: "gone", u, by: who });
-          return { ok: true, it: plainItem({ ...it, u }) };
+          const o = plainItem({ ...it, u });
+          if (it.nc) o.nc = 1;
+          return { ok: true, it: o };
         }
         if (w.taken[u]) return no("gone");
         const l = this.loot(u);
@@ -3753,6 +3793,7 @@ var Authority = class {
         const r = { ...plainItem(it), u, p: a.p.map((v) => Math.round(v * 1e3) / 1e3), r: (a.r || [0, 0, 0, 1]).map((v) => Math.round(v * 1e3) / 1e3) };
         if (r.o && ITEMS[r.k].burn) r.n = w.t;
         if (a.s) r.s = String(a.s).slice(0, 40);
+        if (a.open && ITEMS[r.k].refill) r.nc = 1;
         w.drops[u] = r;
         const k = Object.keys(w.drops);
         if (k.length > this.lim.drops) {
@@ -3877,18 +3918,43 @@ var Authority = class {
         return { ok: true };
       }
       case "tap": {
-        const bb = w.built[a.id], p = bb ? { k: "c_barrel" } : this.prop(a.id);
-        if (!p || (bb ? bb.k !== "barrel" : !(p.k === "cooler" || p.k === "fountain" || p.k === "h_sink"))) return no("bad");
+        const id = a.id, bb = w.built[id], p = bb ? { k: TANK[bb.k] } : this.prop(id), cap = p && HOLDS[p.k];
+        if (!cap) return no("bad");
+        const F0 = w.foul = w.foul || {}, left = w.left[id] == null ? p.left || 0 : w.left[id], tell = () => this.emit({ d: "left", id, v: w.left[id], ...bb ? { f: F0[id] ? 1 : 0 } : {} }), r5 = (v) => Math.max(0, Math.min(1, Math.round(v * 1e5) / 1e5));
         if (a.fill) {
-          const c = w.left[a.id] || 0;
-          w.left[a.id] = Math.min(1, c + Math.max(0, Math.min(400, +a.fill || 0)) / 6e4);
-          this.emit({ d: "left", id: a.id, v: w.left[a.id] });
-          return { ok: true };
+          if (!bb) return no("bad");
+          const got2 = Math.min((1 - left) * cap, Math.max(0, Math.min(400, +a.fill || 0)));
+          if (got2 < 1) return no("full");
+          if (p.k === "c_barrel") {
+            if (a.dt) F0[id] = 1;
+            else if (left <= 0) delete F0[id];
+          }
+          w.left[id] = r5(left + got2 / cap);
+          tell();
+          return { ok: true, ml: got2 };
         }
-        const left = w.left[a.id] == null ? p.left || 0 : w.left[a.id], cap = p.k === "cooler" ? 9500 : p.k === "c_barrel" ? 6e4 : 12e3, ml = Math.max(0, Math.min(400, +a.ml || 0)), got = Math.min(ml, left * cap);
-        w.left[a.id] = Math.max(0, Math.round((left - got / cap) * 1e5) / 1e5);
-        this.emit({ d: "left", id: a.id, v: w.left[a.id] });
-        return { ok: true, ml: got, left: w.left[a.id] };
+        let ml = Math.max(0, Math.min(400, +a.ml || 0)), it = null, D = 0;
+        if (a.into) {
+          it = w.drops[a.into];
+          D = it && ITEMS[it.k].refill && ITEMS[it.k].drink.ml;
+          if (!D || p.k !== "c_pure" || Math.hypot(it.p[0] - bb.x, it.p[2] - bb.z) > 0.6) return no("bad");
+          const T = Date.now(), L = this.into = this.into || /* @__PURE__ */ new Map();
+          if (T - (L.get(id) || 0) < 250) return no("wait");
+          L.set(id, T);
+          ml = Math.min(ml, 80, (1 - (it.q == null ? 1 : it.q)) * D);
+          if (ml <= 0) return no("full");
+        }
+        const got = Math.min(ml, left * cap);
+        w.left[id] = r5(left - got / cap);
+        if (bb && !w.left[id]) delete F0[id];
+        tell();
+        if (it && got > 0) {
+          const q = it.q == null ? 1 : it.q;
+          if (q < REST) delete it.dt;
+          it.q = r5(q + got / D);
+          this.emit({ d: "poured", u: a.into, q: it.q, dt: it.dt ? 1 : 0 });
+        }
+        return { ok: true, ml: got, left: w.left[id] };
       }
       case "vend": {
         const p = this.prop(a.id);
@@ -3999,7 +4065,7 @@ var Inventory = class _Inventory {
     return o;
   }
   same(a, b) {
-    return a && b && a.k === b.k && a.q == null && b.q == null && !a.o && !b.o && a.n == null && b.n == null && a.f == null && b.f == null && !a.pg && !b.pg && ITEMS[a.k].stack > 1;
+    return a && b && a.k === b.k && !a.dt === !b.dt && a.q == null && b.q == null && !a.o && !b.o && a.n == null && b.n == null && a.f == null && b.f == null && !a.pg && !b.pg && ITEMS[a.k].stack > 1;
   }
   get(n, i) {
     return (n === "belt" ? this.d.belt : n === "pock" ? this.d.pock : this.d.slots)[i] || null;
