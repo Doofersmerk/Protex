@@ -3,7 +3,7 @@ export const DARK = [0, 6];             // hours of the clock on the wrist betwe
 export const START = 13;                // a new world begins at one in the afternoon
 export const isDark = t => { const h = t % 86400 / 3600; return h >= DARK[0] && h < DARK[1]; };
 export const CLOCK = 12;                // a minute on that clock takes five real seconds: a day is two hours, the dark half an hour. Hunger, thirst and batteries go by real time
-export const VERSION = '1.7.1';
+export const VERSION = '1.8.0';
 export const PX = 0.2;                 // metres per pixel of the floor plan
 export const CH = 120;                 // pixels per chunk (24 m)
 export const BL = 240;                 // pixels per block (2 x 2 chunks, 48 m): rooms are laid out a block at a time
@@ -49,6 +49,8 @@ export const NEEDS = {
   sanity: { alone: 0.9, dark: 7, tired: 2.2, calm: 5, company: 6, rest: 14 }
 };
 
+// adrenaline: per real second up and down, how long the syringe holds it at the top, how long until a second one is safe and what it costs before that, how long one is worn out afterwards. fast, breath, numb: at the most, how much faster one runs, how much less breath it takes, how much less a blow does
+export const RUSH = { up: 34, down: 1.7, holds: 45, apart: 180, twice: 35, low: 60, fast: .18, breath: .5, numb: .25, warm: 3 };
 export const PLAYER = { radius: 0.21, height: 1.65, walk: 1.75, sprint: 3.5, crouch: 0.85, gravity: 9.8, jump: 2.9, carry: 15, carryPack: 28 };
 
 export const LOOT = {                  // how often a place that could hold something does

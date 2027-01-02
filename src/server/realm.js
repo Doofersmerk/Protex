@@ -8,7 +8,7 @@ export const RANK = { player: 0, mod: 1, admin: 2, owner: 3 }, LIMITS = { drops:
 export const BACK = { home: [.5, 1], far: [2, 4], vend: [3, 5], tap: 8, see: 30, close: 4, every: 10, most: 4 }; const HOUR = 36e5, span = a => (a[0] + Math.random() * (a[1] - a[0])) * HOUR;
 // what comes off or out of something one already has, and is worth nothing
 const CABLE = Object.values(RECIPE).find(r => r.place === 'cable') || { needs: { wire: 1 } }, JUNK = new Set([...Object.keys(ITEMS).filter(k => /_cap$|^lid$|_lid$/.test(k)), 'dart']);
-export const PIECES = { cookie: ['cookies'], apricot: ['fruit'], chip: ['crisps'], slice: ['bread'], jerkys: ['jerky'], pretzel: ['pretzels'], cracker: ['crackers'], bonbon: ['choco'], gauze: ['aid'], photo: ['camera'] };
+export const PIECES = { cookie: ['cookies'], apricot: ['fruit'], chip: ['crisps'], slice: ['bread'], jerkys: ['jerky'], pretzel: ['pretzels'], cracker: ['crackers'], bonbon: ['choco'], gauze: ['aid'], photo: ['camera', 'notebook'], note: ['notebook'] };
 // small things that machines hand out on the player's side (games, a music box): so many an hour and not one more
 const SOFT = { coin: 60, glow: 8, choco: 8, bonbon: 8, battery: 8 };
 const num = (v, a, b, d = 0) => Number.isFinite(+v) ? Math.max(a, Math.min(b, +v)) : d, r2 = v => Math.round(v * 100) / 100;
@@ -61,7 +61,7 @@ export class Realm {
   }
   fall(p, it) { const P = this.w.players[p.id], at = p.at || { x: P.pos[0], z: P.pos[1], floor: P.y || 0 }; this.au.do({ a: 'drop', it, p: [at.x + (Math.random() - .5) * .6, (at.floor || 0) + .6, at.z + (Math.random() - .5) * .6], r: [0, 0, 0, 1], v: [0, 0, 0] }, ''); }
   keep(p, k, ack) {
-    if (!k || !k.body || typeof k.body !== 'object' || !Array.isArray(k.pos) || JSON.stringify(k).length > 220000) return; const old = this.w.players[p.id], b = {}; for (const q in k.body) { const v = k.body[q]; if (typeof v === 'number') { if (Number.isFinite(v)) b[q] = v; } else b[q] = v; } for (const q of ['health', 'hunger', 'thirst', 'fatigue', 'stamina', 'sanity', 'condition']) b[q] = num(b[q], 0, 100, 50); b.heat = num(b.heat, 30, 120, 72); b.wet = num(b.wet, 0, 1, 0);
+    if (!k || !k.body || typeof k.body !== 'object' || !Array.isArray(k.pos) || JSON.stringify(k).length > 220000) return; const old = this.w.players[p.id], b = {}; for (const q in k.body) { const v = k.body[q]; if (typeof v === 'number') { if (Number.isFinite(v)) b[q] = v; } else b[q] = v; } for (const q of ['health', 'hunger', 'thirst', 'fatigue', 'stamina', 'sanity', 'condition']) b[q] = num(b[q], 0, 100, 50); b.heat = num(b.heat, 30, 120, 72); b.wet = num(b.wet, 0, 1, 0); b.adren = num(b.adren, 0, 100, 4);
     if (!old) { const inv = cleanInv(k.inv), c = count(inv); const mine = count(firstInv(this.w.t)); for (const q in c) if (!mine[q]) { this.link.log('first bag not empty: ' + p.name); break; } this.w.players[p.id] = { name: p.name, body: b, inv: firstInv(this.w.t), pos: [num(k.pos[0], -1e5, 1e5, 24), num(k.pos[1], -1e5, 1e5, 24)], yaw: num(k.yaw, -9, 9), rooms: {} }; this.dirty = true; if (Object.keys(c).length || Object.keys(mine).length) this.fix(p); return; }
     old.body = b; old.name = p.name; if (k.rooms) old.rooms = k.rooms; old.yaw = num(k.yaw, -99, 99); old.y = num(k.y, -6, 12); const x = num(k.pos[0], -1e5, 1e5, old.pos[0]), z = num(k.pos[1], -1e5, 1e5, old.pos[1]); if (!p.at || Math.hypot(x - p.at.x, z - p.at.z) < 12) old.pos = [x, z]; this.dirty = true; this.bag(p, k.inv, ack);
   }

@@ -301,8 +301,9 @@ var ITEMS = {
   water: { name: "Bottled water", kg: 0.52, stack: 4, tier: "common", drink: { ml: 500, thirst: 34, sips: 8 }, refill: true, text: "Half a litre. The seal is unbroken." },
   almond: { name: "Almond water", kg: 0.42, stack: 4, tier: "rare", drink: { ml: 355, thirst: 30, sips: 6, sanity: 9, hunger: 4 }, text: "Sweet, faintly of vanilla. It calms you down and nobody knows why." },
   jug: { name: "Water jug", kg: 4, stack: 1, tier: "rare", drink: { ml: 3780, thirst: 257, sips: 60 }, refill: true, text: "A gallon. Heavy enough that you have to decide." },
+  syringe: { name: "Adrenaline syringe", kg: 0.05, stack: 1, jab: 1, text: "One dose. Never two in a row." },
   aid: { name: "First aid tin", kg: 0.3, stack: 3, tier: "rare", heal: { health: 35, condition: 12, uses: 3 }, text: "Gauze, tape, six pads." },
-  notebook: { name: "Notebook", kg: 0.25, stack: 1, tier: "uncommon", tool: "notebook", text: "A hundred wide-ruled sheets. You need something to write with." },
+  notebook: { name: "Notebook", kg: 0.25, stack: 1, tier: "uncommon", tool: "notebook", text: "Write, draw, glue photographs in, tear pages out. With a pencil or chalk in your pocket it also draws a map of where you have been." },
   pencil: { name: "Pencil", kg: 0.01, stack: 6, tier: "uncommon", tool: "pencil", text: "Hold it to a notebook page or a wall." },
   chalk: { name: "Chalk", kg: 0.02, stack: 8, tier: "uncommon", tool: "chalk", text: "Marks walls. Marks stay." },
   compass: { name: "Compass", kg: 0.09, stack: 1, tier: "rare", tool: "compass", text: "It does not point north. In Level 0 it points to the steel door. Tap it on a lodestone and it points there. Trigger: how far." },
@@ -414,7 +415,7 @@ var REST = 0.2;
 var ONLY = { 0: ["radio", "spirit", "exitl"], 37: ["duck", "goggles", "shell"], 5: ["globe", "perfume", "slippers"], [ARC]: ["plush", "yoyo", "blaster"] };
 var MEALS = { 0: ["noodles", "can_tuna", "can_ravioli", "pbutter", "jerky", "pretzels", "cereal", "bread", "jerky", "pretzels", "noodles", "sandw", "banana", "orange"], 37: ["banana", "orange", "orange", "banana", "muffin", "sandw", "jerky", "pretzels"], 5: ["muffin", "orange", "cheese", "sandw", "bread", "donut", "banana", "cheese"], [ARC]: ["pizza", "pizza", "pretzels", "donut", "cereal", "noodles", "jerky", "pretzels", "muffin"] };
 var OLD = /* @__PURE__ */ new Set(["bar", "crackers", "can_beans", "can_peaches", "can_soup", "fruit", "cookies", "crisps"]);
-var KEEP = /* @__PURE__ */ new Set(["water", "almond", "jug", "aid", "ration", "apple", "valve", "mkey", "hkey", "watch", "satchel", "pack", "trunk", "map", "camera", "compass", "cords", "bell", "torch", "battery", "gunparts", "round", "mag", ...OLD]);
+var KEEP = /* @__PURE__ */ new Set(["water", "almond", "jug", "aid", "ration", "apple", "valve", "mkey", "hkey", "watch", "satchel", "pack", "trunk", "map", "camera", "compass", "cords", "bell", "torch", "battery", "gunparts", "round", "mag", "syringe", ...OLD]);
 var ODDS = { 0: 0.24, 37: 0.26, 5: 0.22, [ARC]: 0.5 };
 var SLOT = /* @__PURE__ */ new Set(["pretzels", "jerky", "noodles", "donut", "muffin"]);
 function stock(b) {
@@ -471,11 +472,11 @@ function stock(b) {
   guns(b, l, u, can);
   return b;
 }
-var GUNS = { 0: [0.022, 0.05], 37: [0.014, 0.03], 5: [0.035, 0.06], [ARC]: [0.08, 0.15] };
+var GUNS = { 0: [0.022, 0.05, 8e-3], 37: [0.014, 0.03, 0.013], 5: [0.035, 0.06, 0.065], [ARC]: [0.08, 0.15, 0.03] };
 function guns(b, l, u, can) {
   const P = GUNS[l];
   if (!P) return;
-  [["gunparts", P[0], 7401], ["round", P[1], 7405]].forEach(([k, odds, m]) => {
+  [["gunparts", P[0], 7401], ["round", P[1], 7405], ["syringe", P[2], 7431]].forEach(([k, odds, m]) => {
     if (u(0, m) >= odds) return;
     if (!can.length && l === 5) {
       for (const p of b.props) for (const x of p.loot || []) if (x.s[0] === "d" && !KEEP.has(x.k) && !x.keep) can.push(x);
@@ -484,7 +485,7 @@ function guns(b, l, u, can) {
     if (!q) {
       const p = spot(b, (i, n) => u(i, n + m));
       if (!p) return;
-      p.id = b.bx + "," + b.bz + "," + (k === "round" ? 7102 : 7101);
+      p.id = b.bx + "," + b.bz + "," + ({ round: 7102, syringe: 7103 }[k] || 7101);
       p.loot = [q = { u: p.id + ":0", s: "f", a: u(4, m + 2) * 6.28 }];
       b.props.push(p);
     }
@@ -508,7 +509,7 @@ function thin(b, opt) {
   const kind = { explorer: 1.7, hardcore: 0.8 }[opt && opt.diff] || 1, own = new Set(opt && opt.keep || []), first = home(b, opt), u = (n, m) => hash(b.seed, b.bx * 6151 + n, b.bz, m) / 4294967296, food = (l) => {
     const t = ITEMS[l.k];
     return t && (t.eat || t.drink) ? t : null;
-  }, dear = (l) => l.keep && !food(l) || ["fuse", "valve", "mkey", "gtoken", "hkey", "watch", "gunparts", "round"].includes(l.k);
+  }, dear = (l) => l.keep && !food(l) || ["fuse", "valve", "mkey", "gtoken", "hkey", "watch", "gunparts", "round", "syringe"].includes(l.k);
   let ate = 0, drank = 0;
   b.props = b.props.filter((p, i) => {
     if (TAPS.has(p.k) && p.left && u(i, 7390) > LEFT.tap * kind) p.left = 0;
@@ -3342,6 +3343,8 @@ RECIPES.unshift(
   R("lode", "Lodestone", "Things to carry", "floor", { concrete: 4, scrap: 4, wire: 3, nails: 2 }, { prop: "c_lode", about: "Tap a compass on it: from then on the needle points to this stone, however far you go." }),
   I("m_hammer", "hammer", "Hammer", { stud: 1, scrap: 3, nails: 1 }, "Goes through walls faster than fists, and gets pool tiles off."),
   I("m_crowbar", "crowbar", "Crowbar", { scrap: 8 }, "Heavy. Best thing there is against a wall."),
+  I("m_book", "notebook", "Notebook", { drywall: 2, wire: 1 }, "The paper off two boards, and a wire through it. It draws a map of where you have been."),
+  I("m_pencil", "pencil", "Pencil", { stud: 1, scrap: 1 }, "A splinter, and the lead out of something dead."),
   I("m_chalk", "chalk", "Chalk", { drywall: 1 }, "It is the same stuff.", { c: 2 })
 );
 RECIPES.splice(RECIPES.findIndex((r) => r.id === "m_hammer"), 0, I("m_pistol", "pistol", "Pistol", { gunparts: 1, scrap: 14, wire: 3, nails: 5, stud: 1 }, "The old parts, filed until they fit, and an empty magazine. One has to find the parts first. Needs a workbench.", { near: "bench" }), I("m_mag", "mag", "Pistol magazine", { scrap: 5, wire: 1 }, "A second one, so that it goes faster. Needs a workbench.", { near: "bench" }), I("m_round", "round", "Pistol rounds", { scrap: 4, nails: 2, battery: 1 }, "Three of them, and a lot of work. Every one counts. Needs a workbench.", { c: 3, near: "bench" }));
@@ -4287,7 +4290,7 @@ var HOUR = 36e5;
 var span = (a) => (a[0] + Math.random() * (a[1] - a[0])) * HOUR;
 var CABLE = Object.values(RECIPE).find((r) => r.place === "cable") || { needs: { wire: 1 } };
 var JUNK = /* @__PURE__ */ new Set([...Object.keys(ITEMS).filter((k) => /_cap$|^lid$|_lid$/.test(k)), "dart"]);
-var PIECES = { cookie: ["cookies"], apricot: ["fruit"], chip: ["crisps"], slice: ["bread"], jerkys: ["jerky"], pretzel: ["pretzels"], cracker: ["crackers"], bonbon: ["choco"], gauze: ["aid"], photo: ["camera"] };
+var PIECES = { cookie: ["cookies"], apricot: ["fruit"], chip: ["crisps"], slice: ["bread"], jerkys: ["jerky"], pretzel: ["pretzels"], cracker: ["crackers"], bonbon: ["choco"], gauze: ["aid"], photo: ["camera", "notebook"], note: ["notebook"] };
 var SOFT = { coin: 60, glow: 8, choco: 8, bonbon: 8, battery: 8 };
 var num2 = (v, a, b, d = 0) => Number.isFinite(+v) ? Math.max(a, Math.min(b, +v)) : d;
 var r2 = (v) => Math.round(v * 100) / 100;
@@ -4643,6 +4646,7 @@ var Realm = class {
     for (const q of ["health", "hunger", "thirst", "fatigue", "stamina", "sanity", "condition"]) b[q] = num2(b[q], 0, 100, 50);
     b.heat = num2(b.heat, 30, 120, 72);
     b.wet = num2(b.wet, 0, 1, 0);
+    b.adren = num2(b.adren, 0, 100, 4);
     if (!old) {
       const inv = cleanInv(k.inv), c = count(inv);
       const mine = count(firstInv(this.w.t));

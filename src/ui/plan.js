@@ -1,0 +1,24 @@
+// The map somebody draws who walks through this place with a notebook: only the rooms he has been in, wall by wall, in a shaky hand. One block of 48 m at a time, and kept until he has seen more of it.
+import { block } from '../world/gen.js'; import { BL, BLM, PX, WALL } from '../config.js';
+const WORDS = { cooler: 'water', fountain: 'water', vending: 'machine', mattress: 'bed', h_bed: 'bed', couch: 'couch', w_exit: 'steel door' };
+export class Plan {
+  constructor(g) { this.g = g; this.m = new Map(); }
+  // what is drawn of one block: lines [x0, z0, x1, z1, …], rooms [x0, z0, x1, z1, …] and words, all in metres from the corner of the block
+  piece(bx, bz, seen) {
+    const g = this.g, w = g.sess.w, k = bx + ',' + bz, sig = seen.length + ':' + (this.pn || 0), old = this.m.get(k); if (old && old.sig === sig) return old; const b = block(w.seed, bx, bz, { diff: w.diff }), N = BL, R = b.R, S = new Set(seen), M = b.M.slice(), X0 = bx * BL, Z0 = bz * BL;
+    for (const q in w.px) { const c = q.indexOf(','), x = +q.slice(0, c) - X0, z = +q.slice(c + 1) - Z0; if (x >= 0 && z >= 0 && x < N && z < N) M[z * N + x] = w.px[q]; }
+    const open = i => S.has(R[i]) && M[i] !== WALL, L = []; for (let ax = 0; ax < 2; ax++) for (let j = 0; j < N - 1; j++) { let r = -1; for (let i = 0; i <= N; i++) { let e = false; if (i < N) { const p = ax ? i * N + j : j * N + i, q = ax ? p + 1 : p + N; e = open(p) && M[q] === WALL || open(q) && M[p] === WALL; } if (e && r < 0) r = i; else if (!e && r >= 0) { if (i - r > 1) ax ? L.push((j + 1) * PX, r * PX, (j + 1) * PX, i * PX) : L.push(r * PX, (j + 1) * PX, i * PX, (j + 1) * PX); r = -1; } } }
+    const rooms = []; for (const q of b.rooms) if (S.has(q.n)) rooms.push(q.x0 * PX, q.z0 * PX, q.x1 * PX, q.z1 * PX); const words = []; for (const p of b.props) { const t = WORDS[p.k]; if (!t) continue; const i = Math.min(N - 1, Math.floor(p.z / PX)) * N + Math.min(N - 1, Math.floor(p.x / PX)); if (S.has(R[i])) words.push({ t, x: p.x, z: p.z }); }
+    const o = { sig, L, rooms, words }; this.m.set(k, o); if (this.m.size > 60) this.m.delete(this.m.keys().next().value); return o;
+  }
+  // onto c, from u0, v0, w by h dots; x, z: what is in the middle; r: how many metres there are from the middle to the side. Returns true while there is more to be worked out: one block for each call
+  draw(c, u0, v0, w, h, x, z, r) {
+    const g = this.g, V = g.me && g.me.rooms || {}, n = Object.keys(g.sess.w.px || {}).length; if (n !== this.px9) { this.px9 = n; this.pn = (this.pn || 0) + 1; } const sc = w / (2 * r), ry = h / sc / 2, U = X => u0 + w / 2 + (X - x) * sc, W = Z => v0 + h / 2 + (Z - z) * sc; let more = false, fresh = 0;
+    c.save(); c.beginPath(); c.rect(u0, v0, w, h); c.clip(); c.strokeStyle = 'rgba(90,110,130,.16)'; c.lineWidth = 1; for (let i = 0; i <= w; i += 26) { c.beginPath(); c.moveTo(u0 + i, v0); c.lineTo(u0 + i, v0 + h); c.stroke(); } for (let i = 0; i <= h; i += 26) { c.beginPath(); c.moveTo(u0, v0 + i); c.lineTo(u0 + w, v0 + i); c.stroke(); } const P = [];
+    for (let bz = Math.floor((z - ry) / BLM); bz <= Math.floor((z + ry) / BLM); bz++) for (let bx = Math.floor((x - r) / BLM); bx <= Math.floor((x + r) / BLM); bx++) { const s = V[bx + ',' + bz]; if (!s || !s.length) continue; const o = this.m.get(bx + ',' + bz), ok = o && o.sig === s.length + ':' + this.pn; if (!ok && fresh) { more = true; if (o) P.push([bx, bz, o]); continue; } if (!ok) fresh++; P.push([bx, bz, this.piece(bx, bz, s)]); }
+    c.fillStyle = 'rgba(196,164,70,.20)'; for (const [bx, bz, o] of P) for (let i = 0; i < o.rooms.length; i += 4) c.fillRect(U(bx * BLM + o.rooms[i]), W(bz * BLM + o.rooms[i + 1]), (o.rooms[i + 2] - o.rooms[i]) * sc, (o.rooms[i + 3] - o.rooms[i + 1]) * sc);
+    c.strokeStyle = '#2b3558'; c.lineCap = 'round'; c.lineWidth = Math.max(1.5, Math.min(3.6, sc * .17)); const J = k => (Math.sin(k * 12.9898) * 43758.5453 % 1) * Math.min(2.2, sc * .14); c.beginPath(); for (const [bx, bz, o] of P) { const A = bx * BLM, B = bz * BLM, L = o.L; for (let i = 0; i < L.length; i += 4) { const k = L[i] * 3 + L[i + 1] * 7 + i, a = U(A + L[i]), b = W(B + L[i + 1]), d = U(A + L[i + 2]), e = W(B + L[i + 3]); if (d < u0 - 9 || a > u0 + w + 9 || e < v0 - 9 || b > v0 + h + 9) continue; c.moveTo(a + J(k), b + J(k + 1)); c.quadraticCurveTo((a + d) / 2 + J(k + 2) * 1.5, (b + e) / 2 + J(k + 3) * 1.5, d + J(k + 4), e + J(k + 5)); } } c.stroke();
+    if (sc > 7) { c.fillStyle = '#3b5a8a'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = Math.min(44, sc * 2.7) + 'px "Reenie Beanie"'; const at = []; for (const [bx, bz, o] of P) for (const q of o.words) { const a = U(bx * BLM + q.x), b = W(bz * BLM + q.z); if (a < u0 || a > u0 + w || b < v0 || b > v0 + h || at.some(s => Math.abs(s[0] - a) < 70 && Math.abs(s[1] - b) < 26)) continue; at.push([a, b]); c.fillText(q.t, a, b); } }
+    c.restore(); this.empty = !P.length; return more;
+  }
+}
