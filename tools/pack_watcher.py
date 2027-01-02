@@ -7,7 +7,8 @@ for o in list(obs):
     n=sum(len(p.vertices)-2 for p in o.data.polygons); k={'n_head':1900,'n_chest':1100,'n_pelvis':420,'n_spine':300,'n_neck':220}.get(o.name,170)
     f=o.copy(); f.data=o.data.copy(); f.name=o.name+'_f'; bpy.context.scene.collection.objects.link(f)
     if n>k: m=f.modifiers.new('d','DECIMATE'); m.ratio=k/n; bpy.context.view_layer.objects.active=f; bpy.ops.object.modifier_apply(modifier='d')
-    obs.append(f)
+    obs.append(f); q={'n_head':10500,'n_chest':5200,'n_pelvis':2200,'n_shut':700}.get(o.name)
+    if q and n>q: m=o.modifiers.new('d','DECIMATE'); m.ratio=q/n; bpy.context.view_layer.objects.active=o; bpy.ops.object.modifier_apply(modifier='d')
 '''
 i=s.index("for o in bpy.data.objects: o.select_set"); s=s[:i]+far.lstrip('\n')+s[i:]
 exec(s.replace('__file__','"'+os.path.abspath(__file__)+'"'))

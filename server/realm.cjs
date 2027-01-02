@@ -1748,6 +1748,10 @@ var houseIn = (H2, x, z) => {
   const a = H2.n & 3, c = [1, 0, -1, 0][a], s = [0, 1, 0, -1][a], dx = x - H2.x, dz = z - H2.z;
   return [dx * c - dz * s, dx * s + dz * c];
 };
+var onPorch = (H2, x, z, e = 0) => {
+  const [a, b] = houseIn(H2, x, z), u = (H2.mir ? -a : a) + 4.5, v = b - 4;
+  return v > -0.2 && (u > 4.72 - e && u < 7.1 + e && v < 2.16 + e || u > 0.6 - e && u < 4.62 + e && v < 0.82 + e);
+};
 var inHouse2 = (H2, x, z, o = 0) => {
   const [u, v] = houseIn(H2, x, z);
   return Math.abs(u) < HW * PX / 2 + o && Math.abs(v) < HD * PX / 2 + o;
@@ -1860,7 +1864,8 @@ function hillPlan(seed, bx, bz) {
     for (let i = 0; i < 5; i++) if (r() < 0.55) {
       const s = r.int(0, 3), u = (r() - 0.5) * 6, [x, z] = s & 1 ? houseAt(H2, s === 1 ? 5.15 : -5.15, u) : houseAt(H2, u, s ? -4.6 : 4.6);
       const o = [doorAt(H2), doorAt(H2, 1)];
-      if (!o.some((q) => Math.hypot(q.x - x, q.z - z) < 1.5)) bushes.push({ x, z, s: 0.5 + 0.5 * r() });
+      const S9 = 0.5 + 0.5 * r();
+      if (!o.some((q) => Math.hypot(q.x - x, q.z - z) < 1.5) && !onPorch(H2, x, z, 0.42 * S9 + 0.08) && offFence(x, z, 0.42 * S9 + 0.1) && offPost(x, z, 0.42 * S9 + 0.1) && !bushes.some((q) => Math.hypot(q.x - x, q.z - z) < 0.44 * (q.s + S9))) bushes.push({ x, z, s: S9 });
     }
   }
   for (let i = r.int(0, 2); i > 0; i--) fence(r.int(4, 190), r.int(6, 230), r() < 0.5 ? 1 : 0, r.int(30, 110));
@@ -1885,12 +1890,14 @@ function hillPlan(seed, bx, bz) {
   for (let i = r.int(1, 5); i > 0; i--) {
     const x = X + 1 + r() * 46, z = Z3 + 1 + r() * 46;
     const s = 0.1 + 0.3 * r() * r();
-    if (free(x, z, 1.2, 0.5) && offPost(x, z, 1.35 * s + 0.05) && offFence(x, z, 1.45 * s + 0.05) && !trees.some((t) => Math.hypot(t.x - x, t.z - z) < s * 1.35 + 0.35) && !towers.some((t) => Math.hypot(t.x - x, t.z - z) < 4)) rocks.push({ x, z, s, a: r() * 6.28 });
+    if (free(x, z, 1.2, 0.5) && offPost(x, z, 1.35 * s + 0.05) && offFence(x, z, 1.45 * s + 0.05) && around.every((h) => !onPorch(h, x, z, 1.4 * s + 0.1)) && !trees.some((t) => Math.hypot(t.x - x, t.z - z) < s * 1.35 + 0.35) && !towers.some((t) => Math.hypot(t.x - x, t.z - z) < 4)) rocks.push({ x, z, s, a: r() * 6.28 });
   }
   for (const f of fences) for (let i = 1; i < f.n; i += 2) if (hash(f.x + i, f.z, bx * 31 + bz, 7) % 5 < 3) {
     const o = (hash(f.x, f.z + i, bx, 9) % 100 / 100 - 0.5) * 0.34;
-    weeds.push([X + (f.x + (f.az ? 0.5 : i)) * PX + (f.az ? o : 0), Z3 + (f.z + (f.az ? i : 0.5)) * PX + (f.az ? 0 : o), hash(i, f.x, f.z, 3) % 1e3 / 1e3]);
+    const q = [X + (f.x + (f.az ? 0.5 : i)) * PX + (f.az ? o : 0), Z3 + (f.z + (f.az ? i : 0.5)) * PX + (f.az ? 0 : o), hash(i, f.x, f.z, 3) % 1e3 / 1e3];
+    if (around.every((h) => !inHouse2(h, q[0], q[1], 0.15) && !onPorch(h, q[0], q[1], 0.15))) weeds.push(q);
   }
+  for (let i = bushes.length - 1; i >= 0; i--) if (!offFence(bushes[i].x, bushes[i].z, 0.42 * bushes[i].s + 0.08)) bushes.splice(i, 1);
   P = { seed, bx, bz, houses, fences, trees, towers, signs, mail: boxes, bushes, exits, poles, rocks, weeds };
   plans3.set(k, P);
   if (plans3.size > 400) plans3.delete(plans3.keys().next().value);
