@@ -587,7 +587,7 @@ for (const k in FURN) if (!F[k]) delete FURN[k];
 var furnSize = (k) => [F[k].w, F[k].h, F[k].d];
 var isGear = (k) => Object.prototype.hasOwnProperty.call(GEAR, k);
 var isShape = (k) => Object.prototype.hasOwnProperty.call(SHAPES, k);
-var ENV = { amb: 0.22, ambc: 16773328, haze: 2762e3, sky: 1315079, fog: 1, snd: "hum", snda: 0.25, w: 32, d: 32, ground: 1, gm: 1, gc: 16777215, flick: 0 };
+var ENV = { amb: 0.22, ambc: 16773328, haze: 2762e3, sky: 1315079, fog: 1, snd: "hum", snda: 0.25, w: 32, d: 32, ground: 1, gm: 1, gc: 16777215, flick: 0, tmp: 1 };
 var RULES = { lives: 0, back: "check", hurt: 1, needs: 0, sprint: 1, torch: 1, pvp: 0, time: 0, health: 100, intro: "", outro: "", goals: [] };
 var GOALS = { collect: ["Collect", "set"], wire: ["Turn on a wire", "ch"], level: ["Reach a level", "level"], last: ["Survive, seconds", "n"], beat: ["Beat the monsters", "n"] };
 var N = (v, a, b, d = 0) => {
@@ -674,6 +674,7 @@ function cleanEnv(e) {
   o.ground = e.ground === 0 ? 0 : 1;
   o.gm = Math.round(N(e.gm, 0, MATS.length - 1, 1));
   o.flick = R(N(e.flick, 0, 1), 100);
+  o.tmp = [0, 1, 2].includes(e.tmp) ? e.tmp : 1;
   return o;
 }
 function cleanRules(r) {

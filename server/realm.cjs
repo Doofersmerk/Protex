@@ -89,6 +89,18 @@ var NEEDS = {
   danger: 88,
   sprintThirst: 1.6,
   sprintHunger: 1.3,
+  // how warm it is, in degrees Fahrenheit, from and to: the ARCADE is the warmest, from all its machines. water: what a pool takes off, wet: what wet clothes do, run: what running adds. From sweat on one sweats and is thirsty sooner
+  air: { 0: [70, 73], 37: [64, 67], 5: [66, 69], 64: [74, 79] },
+  water: 20,
+  wet: 10,
+  run: 12.5,
+  sleep: 4,
+  dries: 240,
+  chilly: 59,
+  shiver: 54,
+  freeze: 47,
+  sweat: 90,
+  boil: 106,
   fatigue: 25,
   fatigueStart: 0,
   // the sleep bar: full to empty in four hours (Standard)
@@ -4629,6 +4641,8 @@ var Realm = class {
       } else b[q] = v;
     }
     for (const q of ["health", "hunger", "thirst", "fatigue", "stamina", "sanity", "condition"]) b[q] = num2(b[q], 0, 100, 50);
+    b.heat = num2(b.heat, 30, 120, 72);
+    b.wet = num2(b.wet, 0, 1, 0);
     if (!old) {
       const inv = cleanInv(k.inv), c = count(inv);
       const mine = count(firstInv(this.w.t));

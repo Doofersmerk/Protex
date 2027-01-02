@@ -34,7 +34,11 @@ export class Way {
   }
   target(l) {
     const g = this.g, h = g.player.head, w = g.sess.w; if (l === 0) { const d = wayDoor(w.seed); return { x: d.x, z: d.z + 1, n: 'The steel door' }; }
-    if (l === 37 && !this.st.p[1] && !this.has('valve')) { const bx = Math.floor(h.x / BLM), bz = Math.floor(h.z / BLM), k = bx + ',' + bz; if (this.vk !== k) { this.vk = k; let b = null, bd = 1e9; for (let z = bz - 3; z <= bz + 3; z++) for (let x = bx - 3; x <= bx + 3; x++) { if (z < POOLB) continue; const s = valveSpot(w.seed, x, z, poolPlan(w.seed, x, z)); if (!s) continue; const X = x * BLM + s.x, Z = z * BLM + s.z, d = Math.hypot(X - h.x, Z - h.z); if (d < bd) { bd = d; b = { x: X, z: Z, y: -s.d * CM, n: 'The brass wheel' }; } } this.vt = b; } return this.vt; } return null;
+    if (l === 37 && !this.st.p[1] && !this.has('valve')) { const bx = Math.floor(h.x / BLM), bz = Math.floor(h.z / BLM), C = this.spots && this.spots.seed === w.seed ? this.spots : (this.vt = null, this.spots = Object.assign(new Map(), { seed: w.seed })); const k = bx + ',' + bz;
+      // to look through the plans of 49 halls at once took long enough to be felt: one hall with every picture, the near ones first
+      if (this.vk !== k) { this.vk = k; if (C.size > 400) C.clear(); this.vq = []; for (let z = bz - 3; z <= bz + 3; z++) for (let x = bx - 3; x <= bx + 3; x++) if (z >= POOLB && !C.has(x + ',' + z)) this.vq.push([x, z, Math.hypot(x - bx, z - bz)]); this.vq.sort((a, b) => a[2] - b[2]); this.vn = 1; }
+      if (this.vq.length && this.vf !== this.t) { this.vf = this.t; const [x, z] = this.vq.shift(), s = valveSpot(w.seed, x, z, poolPlan(w.seed, x, z)); C.set(x + ',' + z, s ? { x: x * BLM + s.x, z: z * BLM + s.z, y: -s.d * CM, n: 'The brass wheel' } : null); this.vn = 1; }
+      if (this.vn) { this.vn = 0; let b = null, bd = 1e9; for (let z = bz - 3; z <= bz + 3; z++) for (let x = bx - 3; x <= bx + 3; x++) { const q = C.get(x + ',' + z); if (!q) continue; const d = Math.hypot(q.x - h.x, q.z - h.z); if (d < bd) { bd = d; b = q; } } this.vt = b; } return this.vt; } return null;
   }
   lights() { return this.L; }
   // ---- once a frame

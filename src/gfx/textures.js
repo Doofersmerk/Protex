@@ -16,4 +16,4 @@ export async function picture(base, n, o = {}) {
 }
 // puts pictures on the graphics chip one after the other, between frames, so that the first look at a place does not stutter
 export async function upload(r, tex) { for (const k in tex) { try { r.initTexture(tex[k]); } catch (e) { return; } await new Promise(q => setTimeout(q, 24)); } }
-export async function loadTextures(base, aniso, names = NAMES, onStep) { const out = {}; await Promise.all(names.map(async n => { out[n] = await picture(base, n, { aniso }); onStep && onStep(n); })); return out; }
+export async function loadTextures(base, aniso, names = NAMES, onStep) { const out = {}; await Promise.all(names.map(async n => { out[n] = await picture(base, n, { aniso: n === 'macro' ? 1 : /_[ng]$/.test(n) ? Math.min(2, aniso) : aniso }); onStep && onStep(n); })); return out; }

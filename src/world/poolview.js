@@ -51,7 +51,7 @@ const SF = 'varying vec3 vC; varying vec2 vUv; uniform sampler2D tT;' + POOLF + 
   else if (vK < 1.5) { a = .34 * smoothstep(0., .25, vUv.y) * smoothstep(1., .75, vUv.y) * (.7 + .3 * texture2D(tW, vP.xy * .1).g) * smoothstep(-.1, .8, vP.y); c = vC * 1.25; }
   else if (vK > 2.5) { // light that hangs in the damp air in front of the windows
     vec2 p = vUv; float dx, dy; if (vC.x > .5) { float k = (p.x - 2.7) / 3.3333; dx = abs(p.x - 2.7 - 3.3333 * clamp(floor(k + .5), 0., 3.)) - 1.1; dy = max(p.y - 3.5 + max(0., 1. - sqrt(max(0., 1. - min(1., pow(max(0., dx + 1.1) / 1.1, 2.))))), .30 - p.y); } else { float k = (p.x - 1.7) / 1.2; dx = abs(p.x - 1.7 - 1.2 * clamp(floor(k + .5), 0., 10.)) - .2; dy = max(p.y - 3.42, .32 - p.y); }
-    float g = length(max(vec2(dx, dy), 0.)); a = (exp(-g * 5.5) * .34 + exp(-g * 2.2) * .14) * smoothstep(1.46, 1.9, p.x) * smoothstep(13.94, 13.5, p.x) * smoothstep(3.61, 3.45, p.y) * smoothstep(.03, .20, p.y) * smoothstep(.05, .45, f) * smoothstep(.2, 1.6, vD); c = vec3(1.55, 1.68, 1.60); a *= mix(.2, 1., gOut); }
+    float g = length(max(vec2(dx, dy), 0.)); a = (exp(-g * 5.0) * .46 + exp(-g * 1.7) * .26) * smoothstep(1.46, 1.9, p.x) * smoothstep(13.94, 13.5, p.x) * smoothstep(3.61, 3.45, p.y) * smoothstep(.03, .20, p.y) * smoothstep(.05, .45, f) * smoothstep(.2, 1.6, vD); c = vec3(1.55, 1.68, 1.60); a *= mix(.2, 1., gOut); }
   else { a = texture2D(tT, vUv).r * .78; c = vC * L * 1.1; }
   if (a < .01) discard; gl_FragColor = vec4(finish(c, vD, vP, L), a);
   #include <colorspace_fragment>

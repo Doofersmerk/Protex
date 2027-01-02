@@ -20,3 +20,7 @@ export class Crew {
 export function mesh(o, mats) {
   const g = new T.BufferGeometry(); for (const a of o.at) g.setAttribute(a.k, a.by ? new T.InterleavedBufferAttribute(new T.InterleavedBuffer(a.a, a.by), a.s, a.o, a.n) : new T.BufferAttribute(a.a, a.s, a.n)); if (o.ix) g.setIndex(new T.BufferAttribute(o.ix, 1)); g.boundingSphere = new T.Sphere(new T.Vector3(o.b[0], o.b[1], o.b[2]), o.b[3]); const m = new T.Mesh(g, mats[o.m]); m.position.set(...o.p); m.renderOrder = o.r; return m;
 }
+
+// what is near a point, out of hundreds: everything that belongs to g is sorted once into squares of two metres, each with all that could matter to somebody who stands in it
+export function grid(g, name, L, reach) { let m = g[name]; if (!m) { m = g[name] = new Map(); for (const b of L) { const [x, z, rx, rz] = reach(b); for (let i = Math.floor((x - rx) / 2); i <= Math.floor((x + rx) / 2); i++) for (let j = Math.floor((z - rz) / 2); j <= Math.floor((z + rz) / 2); j++) { const k = i * 1048576 + j; let q = m.get(k); if (!q) m.set(k, q = []); q.push(b); } } } return m; }
+const NIL = []; export const inGrid = (m, x, z) => m.get(Math.floor(x / 2) * 1048576 + Math.floor(z / 2)) || NIL;

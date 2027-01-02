@@ -6,7 +6,7 @@ function flat(m, B, p = m.position) { const g = m.geometry, at = []; for (const 
 self.onmessage = e => {
   const { id, kind, seed, x, z } = e.data; try {
     const [o, plan] = K[kind]; o.w.seed = seed; const P = plan(seed, x, z); if (P.none) { self.postMessage({ id, none: 1 }); return; } const r = o.build(P), B = new Set(), d = { id, boxes: r.boxes };
-    if (kind === 'hotel') { d.mesh = flat(r.mesh, B); d.sub = r.sub.map(s => { const q = { ...s, mesh: flat(s.mesh, B) }; if (s.H) q.H = 1; if (s.q) q.q = P.rooms.indexOf(s.q); return q; }); }
+    if (kind === 'hotel') { d.mesh = flat(r.mesh, B); d.glow = r.glow; d.sub = r.sub.map(s => { const q = { ...s, mesh: flat(s.mesh, B) }; if (s.H) q.H = 1; if (s.q) q.q = P.rooms.indexOf(s.q); return q; }); }
     else if (kind === 'arcade') { d.mesh = r.mesh.map(m => flat(m, B)); d.P = P; }
     else { d.mesh = r.group.children.map(m => flat(m, B)); d.at = r.group.position.toArray(); d.floats = r.floats; d.slides = r.slides; d.door = r.door; }
     self.postMessage(d, [...B]);
