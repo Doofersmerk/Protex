@@ -4040,6 +4040,25 @@ var Authority = class {
         this.emit({ d: "room", b: k, n });
         return { ok: true };
       }
+      case "smash": {
+        const b = w.built[a.id], p = b ? null : this.prop(a.id);
+        if (b ? b.k !== "door" : !p || p.k !== "door" || w.gone[a.id]) return no("gone");
+        if (!b) {
+          w.gone[a.id] = 1;
+          this.emit({ d: "fell", id: a.id });
+          return { ok: true };
+        }
+        const x = buildAct(this, { a: "unbuild", id: b.id }, "");
+        if (x.ok) for (const k in x.give) this.do({ a: "drop", it: x.give[k] > 1 ? { k, c: x.give[k] } : { k }, p: [b.x + (Math.random() - 0.5) * 0.5, 0.4, b.z + (Math.random() - 0.5) * 0.5], r: [0, 0, 0, 1], v: [0, 0, 0] }, "");
+        return { ok: !!x.ok };
+      }
+      case "hurl": {
+        const p = this.prop(a.id);
+        if (!p || !/^(chair|bin|sign)$/.test(p.k) || w.gone[a.id] || w.built[a.id]) return no("gone");
+        w.gone[a.id] = 1;
+        this.emit({ d: "fell", id: a.id, quiet: 1 });
+        return { ok: true };
+      }
       case "event": {
         const e = { k: String(a.k).slice(0, 24), t: Math.round(w.t), x: +a.x || 0, z: +a.z || 0, v: a.v };
         w.events.push(e);
@@ -4785,12 +4804,17 @@ var Realm = class {
         return { ok: true };
       }
       case "scene": {
-        if (p.slot !== this.lead || !["dimmed", "nightGift"].includes(a.k)) return no("no");
+        if (p.slot !== this.lead || !["dimmed", "nightGift", "gaunted"].includes(a.k)) return no("no");
         this.w[a.k] = num2(a.v, 0, 1e9);
         this.dirty = true;
         return { ok: true };
       }
+      case "smash":
+      case "hurl":
+        if (p.slot !== this.lead) return no("no");
+        break;
       case "event":
+        if (a.k === "gaunt" && p.slot !== this.lead && !(a.v && (a.v.k === "flash" || /^(want|send)$/.test(a.v.k) && (this.rank(id) >= RANK.owner || !this.meta.owner && named(p.name))))) return no("no");
         if (a.k === "dimmer" && p.slot !== this.lead && !(a.v && /^(scent|flash)$/.test(a.v.k))) return no("no");
         break;
       case "way":
@@ -4942,6 +4966,7 @@ var Realm = class {
       return;
     }
     if (m.dim && slot === this.lead && Array.isArray(m.dim) && m.dim.length === 4 && m.dim.every(Number.isFinite)) this.q.push({ d: "dim", p: m.dim });
+    if (m.gau && slot === this.lead && Array.isArray(m.gau) && m.gau.length === 6 && m.gau.every(Number.isFinite)) this.q.push({ d: "gau", p: m.gau });
   }
   flush() {
     if (!this.q.length) return;

@@ -88,8 +88,9 @@ export class Realm {
       case 'hand': return this.trade(p, n, a);
       case 'zone': return this.zoned(p, a);
       case 'rift': { const r = a.r; if (this.rank(id) >= RANK.owner && !a.found) return this.au.do(a, id); if (p.slot !== this.lead || !this.want || !r || ![r.x, r.z].every(Number.isFinite) || ![0, 1, 2, 3].includes(r.n) || levelAt(r.z) !== 0) return no('no'); const q = this.want; this.want = null; this.au.rift({ x: r.x, z: r.z, n: r.n, l: q.l, id: Math.max(Math.round(this.w.awake || 0), this.w.rift ? this.w.rift.id + 1 : 1), until: (this.w.awake || 0) + q.stays }); return { ok: true }; }
-      case 'scene': { if (p.slot !== this.lead || !['dimmed', 'nightGift'].includes(a.k)) return no('no'); this.w[a.k] = num(a.v, 0, 1e9); this.dirty = true; return { ok: true }; }
-      case 'event': if (a.k === 'dimmer' && p.slot !== this.lead && !(a.v && /^(scent|flash)$/.test(a.v.k))) return no('no'); break;
+      case 'scene': { if (p.slot !== this.lead || !['dimmed', 'nightGift', 'gaunted'].includes(a.k)) return no('no'); this.w[a.k] = num(a.v, 0, 1e9); this.dirty = true; return { ok: true }; }
+      case 'smash': case 'hurl': if (p.slot !== this.lead) return no('no'); break;
+      case 'event': if (a.k === 'gaunt' && p.slot !== this.lead && !(a.v && (a.v.k === 'flash' || /^(want|send)$/.test(a.v.k) && (this.rank(id) >= RANK.owner || !this.meta.owner && named(p.name))))) return no('no'); if (a.k === 'dimmer' && p.slot !== this.lead && !(a.v && /^(scent|flash)$/.test(a.v.k))) return no('no'); break;
       case 'way': if (a.all && !/ending/i.test(this.w.seedText || '')) return no('bad'); break;
       case 'num': if (/^day:/.test(a.k)) { const day = Math.floor(this.w.t / 86400) + 1; if ((this.w.open[a.k] || 0) >= day) return no('day'); a = { ...a, v: day }; } break;
     }
@@ -117,6 +118,7 @@ export class Realm {
     // he looks through one of his cameras: whoever is near it is sent to him too, for a while
     if (m.eye !== undefined) { const c = m.eye && this.w.built[String(m.eye)]; p.eye = c && c.k === 'cam' && (c.by === p.id || Object.values(this.w.built).some(q => q.k === 'monitor' && q.by === c.by && p.at && Math.hypot(q.x - p.at.x, q.z - p.at.z) < 14)) ? { x: c.x, z: c.z, till: Date.now() + 20000 } : null; return; }
     if (m.dim && slot === this.lead && Array.isArray(m.dim) && m.dim.length === 4 && m.dim.every(Number.isFinite)) this.q.push({ d: 'dim', p: m.dim });
+    if (m.gau && slot === this.lead && Array.isArray(m.gau) && m.gau.length === 6 && m.gau.every(Number.isFinite)) this.q.push({ d: 'gau', p: m.gau });
   }
   flush() { if (!this.q.length) return; const D = this.q; this.q = []; this.link.all({ D }); }
   // ---------------------------------------------------------------- the clock. Time goes on while somebody is here; what passed meanwhile is added when the world is opened again

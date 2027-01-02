@@ -45,7 +45,7 @@ void main() {
   #include <colorspace_fragment>
 }`;
 // ---- the grip of a controller against the hand of the body: fingers -y, thumb -z, palm of the right hand -x
-const basis = (a, b) => { const y = a.clone().normalize(), x = b.clone().addScaledVector(y, -b.dot(y)).normalize(), z = V().crossVectors(x, y); return Q().setFromRotationMatrix(new T.Matrix4().makeBasis(x, y, z)); };
+export const basis = (a, b) => { const y = a.clone().normalize(), x = b.clone().addScaledVector(y, -b.dot(y)).normalize(), z = V().crossVectors(x, y); return Q().setFromRotationMatrix(new T.Matrix4().makeBasis(x, y, z)); };
 export class Body {
   constructor(id, code) {
     const B = BODY, a = B.at, n = B.bones.length, ey = a.eyeL.clone().add(a.eyeR).multiplyScalar(.5), v3 = () => ({ value: V() }); this.f = new Float32Array(n * 12); this.ix = Object.fromEntries(B.bones.map((k, i) => [k, i])); this.u = { tC: { value: B.c }, tN: { value: B.n }, tH: { value: B.hr }, uB: { value: Array.from({ length: n * 3 }, () => new T.Vector4()) }, uO: { value: V() }, uJ: v3(), uJ2: v3(), uC: v3(), uL: v3(), uF: v3(), uHr: v3(), uSk: v3(), uFc: v3(), uBd: { value: 0 }, uHat: v3(), uKind: { value: new T.Vector4() }, uEy: { value: ey } }; this.mesh = new T.Mesh(B.g.dressed('boots'), make({ vs: VS(n), fs: FS, u: this.u, m: { side: T.DoubleSide, alphaToCoverage: true } })); this.mesh.frustumCulled = false; this.wear(lookOf(code, id)); this.a = a; this.p = {}; this.d = {}; for (const k of B.bones) { this.p[k] = V(); this.d[k] = Q(); }

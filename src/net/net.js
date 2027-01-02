@@ -23,7 +23,7 @@ export class Net {
   // news from the server itself
   news(m) {
     const g = this.g, s = g.sess; if (m.say) { const q = m.say; if (q.k === 'announce') { this.told = { t: q.t, at: Date.now() }; A.ui('mile'); g.slips.must('Announcement: ' + q.t, { now: true, t: 9 }); } else g.slips.must(q.t, { now: true, bad: !!q.bad, t: 4 }); return true; }
-    if (m.lead != null) { this.lead = !!m.lead; if (this.lead && g.dimmer.on && !(g.dimmer.until > g.time)) { g.dimmer.until = g.time + 200; g.dimmer.goal = null; g.dimmer.mad = 0; } return true; } if (m.want) { g.l37.want = 40; return true; }
+    if (m.lead != null) { this.lead = !!m.lead; if (this.lead && g.dimmer.on && !(g.dimmer.until > g.time)) { g.dimmer.until = g.time + 200; g.dimmer.goal = null; g.dimmer.mad = 0; } if (this.lead && g.gaunt.on && !(g.gaunt.until > g.time)) { g.gaunt.until = g.time + 200; g.gaunt.goal = null; g.gaunt.F = null; g.gaunt.act = null; } return true; } if (m.want) { g.l37.want = 40; return true; }
     if (m.fix) { if (!s || !s.smp || g.mode !== 'play' && !g.me) return true; const d = new Inventory(m.fix).d, o = g.inv.d; for (const k in o) if (!(k in d)) delete o[k]; Object.assign(o, d); g.grab.st.forEach(q => { q.line && g.grab.endLine(q); }); g.grab.restore(); g.inv.touch(); g.pack.sel = null; this.sent = ''; console.warn('the server put the bag in order'); return true; } return false;
   }
   get on() { return this.mode !== 'off'; } get host() { return this.mode === 'host'; } get id() { return this.link.id || this.link.me.id; }

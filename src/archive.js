@@ -3,7 +3,7 @@
 import { ARC } from './config.js';
 const OUT = 'From midnight to six there is no power.';
 export const LEVELS = [
-  { id: '0', no: 'HS-0000', n: 'Level 0', t: 'The Lobby', pic: 'idx_0', risk: 3, risks: 'Worse at night', ents: ['dimmer'], text: [
+  { id: '0', no: 'HS-0000', n: 'Level 0', t: 'The Lobby', pic: 'idx_0', risk: 3, risks: 'Worse at night', ents: ['dimmer', 'gaunt'], text: [
     ['Description', ['Empty office rooms that nobody ever moved into, one after another, without an end. This is where everybody arrives. Most never learn that there is anything else.']],
     ['Environment', ['Yellow wallpaper, a damp carpet, ceiling boards, and square lamps that hum all day. Now and then a hall with a ceiling far up.', 'Furniture is rare. A desk, a locker, a water cooler, a machine with a few snacks left. Somewhere there is a steel door with four empty slots.']],
     ['Known dangers', ['- ' + OUT + ' Every lamp goes out at once.', '- Thirst comes first, then hunger. There is very little to eat.', '- Darkness and being alone wear the mind down.', '- Do not eat the walls. Two pieces of drywall stay down. The third one kills.']],
@@ -39,6 +39,23 @@ export const ENTITIES = [
       flash: ['The flash of a camera blinds it for about four seconds. So does a foam dart.', 'It has only one eye, if that is an eye.'],
       scent: ['Perfume from the hotel hides you from it for a little over a minute.', 'It sniffs. What does it smell?'],
       shot: ['Bullets hurt it. Three in the lamp or six in the body and it falls, gets up and leaves for the night. It does not die, and it hears every shot.', 'It flinches from foam. What about something harder?']
+    } },
+  { id: 'gaunt', no: 'HS-E02', n: 'The Gaunt', t: 'It was a man', pic: 'idx_gaunt', shape: 'idx_gaunt_s', risk: 5, risks: 'Kills people', where: ['0'], text: [
+    ['Appearance', ['Two metres thirty of skin, bone and raw meat. Half of the skin is gone and the rest hangs off it. The eyes are white and nothing in them moves.', 'It still wears the trousers it came in. Nobody has been able to say whose they were.']],
+    ['Habitat', ['Level 0 only. Between seven in the morning and late evening, in a little less than half of all days. It stays about seven minutes.']],
+    ['Behavior', ['@track', '@hunt', '@leave']], ['Abilities', ['@door', '@throw', '@kill']], ['Movement', ['@move', '@crawl']], ['Weaknesses', ['@quiet', '@flash', '@shot']]],
+    notes: {
+      track: ['It follows footsteps. Running is heard twenty metres off, walking eleven. It goes from one step to the next until it finds who made them.', 'Let it hear you walk.'],
+      hunt: ['When it sees you, or you are too close, it screams and runs.', 'See it hunt.'],
+      leave: ['It goes away after about seven minutes.', 'Last until it goes.'],
+      door: ['A shut door holds it for two blows.', 'Shut a door behind you.'],
+      throw: ['It throws what it finds: chairs, bins, signs, anything that lies about. A chair takes a fifth of your health. It throws at where you are going, so turn.', 'Keep your distance, near a chair.'],
+      kill: ['It pulls you in, puts a hand into you, lifts you up and throws you away. Nobody has lived through all of it. A shot or the flash of a camera in the first two seconds makes it let go.', 'Nobody has filed this on purpose.'],
+      move: ['When it runs it is a little slower than you running. It does not get tired. You do.', 'Watch it move for longer.'],
+      crawl: ['It climbs over what is lower than your chest and goes through windows on all fours. A half wall does not stop it.', 'Put something between you and it.'],
+      quiet: ['Whoever goes slowly or crouches makes no sound that it hears. Perfume and slippers help.', 'Be near it and do not let it hear you.'],
+      flash: ['The flash of a camera or a foam dart stops it for about three seconds.', 'Its eyes are always open.'],
+      shot: ['Bullets hurt it. When it has had enough it falls, gets up, and leaves. It does not die.', 'It can bleed.']
     } }
 ];
 export const RISK = 5, all = k => k === 'e' ? ENTITIES : LEVELS, entry = (k, id) => all(k).find(q => q.id === id);

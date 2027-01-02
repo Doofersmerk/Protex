@@ -25,7 +25,7 @@ export class Gadgets {
   // ---- the picture
   shoot(s) {
     const g = this.g, it = s.held; if (g.time < this.wait) return; const q = it.q == null ? 1 : it.q; if (q < .05) { A.play('switch', { at: s.pos, gain: .5, rate: .8 }); g.slips.say('No pictures left in it.'); this.wait = g.time + .5; return; } this.wait = g.time + 2.2; it.q = Math.max(0, Math.round((q - .1) * 100) / 100); const m = s.m; a.set(-.012, .025, .062).applyMatrix4(m); b.set(0, 0, 1).transformDirection(m); c.set(0, 1, 0).transformDirection(m);
-    const cam = this.cam || (this.cam = new T.PerspectiveCamera(48, 1, .05, 60)); cam.position.copy(a); cam.up.copy(c); cam.lookAt(c.copy(a).add(b)); cam.updateMatrixWorld(true); A.play('shutter', { at: a, gain: 1 }); s.h.buzz(.7, 50); g.dimmer.flashed(a, b); g.lights.flash = { p: a.clone(), d: b.clone(), w: 2.6, t: .16 }; this.job = { s, n: 2, dir: b.clone() };
+    const cam = this.cam || (this.cam = new T.PerspectiveCamera(48, 1, .05, 60)); cam.position.copy(a); cam.up.copy(c); cam.lookAt(c.copy(a).add(b)); cam.updateMatrixWorld(true); A.play('shutter', { at: a, gain: 1 }); s.h.buzz(.7, 50); g.dimmer.flashed(a, b); g.gaunt.flashed(a, b); g.lights.flash = { p: a.clone(), d: b.clone(), w: 2.6, t: .16 }; this.job = { s, n: 2, dir: b.clone() };
   }
   // called when everything of this frame is in its place, before it is shown
   frame() {
