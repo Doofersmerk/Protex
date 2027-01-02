@@ -1,0 +1,87 @@
+// Level 94: hills, roads that wind between them, and houses nobody has ever moved into. Everything here follows from the seed alone, so the worker that bakes it, the headset that draws it and the server that guards it all see the same land.
+import { BL, BLM, PX, OPEN, HILB, HILZ } from '../config.js'; import { hash, rand, vnoise } from '../rng.js';
+export const isHills = bz => bz >= HILB;
+export const STEP = 192, RW = 2.7, EXSTEP = 288, FH = 2.7, WALLH = 5.4, TOPY = 8.5;      // how far apart the roads are, half a road, how far apart the ways out, a storey, where the roof begins and ends
+// what a pixel can be here, and where it is solid, counted from the ground it stands on
+export const OW = 16, WIN2 = 17, WIN0 = 18, WIN1 = 19, ODOOR = 20, PICK = 21;
+const sm = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); }, q5 = v => Math.round(v * 20) / 20;
+export const phase = seed => [hash(seed, 9401, 1) / 4294967296 * 6.283, hash(seed, 9401, 2) / 4294967296 * 6.283];
+let PS = null, PH = [0, 0]; const ph = seed => { if (PS !== seed) { PS = seed; PH = phase(seed); } return PH; };
+// the roads are plain curves: the shader that paints them works out the same ones. z is counted from where the level begins
+export const roadX = (seed, i, z) => { const [a, b] = ph(seed); return i * STEP + 96 + 34 * Math.sin(z / 58 + i * 2.4 + a) + 9 * Math.sin(z / 21 + i * 1.7 + b); };
+export const roadZ = (seed, j, x) => { const [a, b] = ph(seed); return j * STEP + 96 + 34 * Math.sin(x / 58 + j * 2.1 + b) + 9 * Math.sin(x / 21 + j * 1.3 + a); };
+// how far it is to the middle of the nearest road; dir: also which way it lies and which way it runs there
+export function road(seed, x, z9, full) {
+  const z = z9 - HILZ, [pa, pb] = ph(seed); let best = 1e9, o = null; const i0 = Math.round((x - 96) / STEP), j0 = Math.round((z - 96) / STEP);
+  for (let i = i0 - 1; i <= i0 + 1; i++) { const d = x - roadX(seed, i, z); if (Math.abs(d) > 130) continue; const s = 34 / 58 * Math.cos(z / 58 + i * 2.4 + pa) + 9 / 21 * Math.cos(z / 21 + i * 1.7 + pb), l = Math.sqrt(1 + s * s), e = Math.abs(d) / l; if (e < best) { best = e; if (full) o = { d: e, v: 1, n: i, nx: -Math.sign(d) / l, nz: Math.sign(d) * s / l, tx: s / l, tz: 1 / l }; } }
+  for (let j = j0 - 1; j <= j0 + 1; j++) { const d = z - roadZ(seed, j, x); if (Math.abs(d) > 130) continue; const s = 34 / 58 * Math.cos(x / 58 + j * 2.1 + pb) + 9 / 21 * Math.cos(x / 21 + j * 1.3 + pa), l = Math.sqrt(1 + s * s), e = Math.abs(d) / l; if (e < best) { best = e; if (full) o = { d: e, v: 0, n: j, nx: Math.sign(d) * s / l, nz: -Math.sign(d) / l, tx: 1 / l, tz: s / l }; } }
+  return full ? o : best;
+}
+// the land before anything was put on it
+function bare(seed, x, z) { const d = road(seed, x, z), u = vnoise(seed + 9411, x / 84, z / 84), a = vnoise(seed + 9412, x / 66, z / 66), b = vnoise(seed + 9413, x / 29, z / 29); return 6 * sm(.30, .95, u) + (15.5 * sm(.10, .95, a) + 2.2 * b) * sm(3.4, 47, d); }
+// a door that stands by itself beside the road, every few hundred metres: one comes out of the wall of Level 0 there, and goes back there. Level ground at height nought, because both sides of a portal are
+const exits9 = new Map(); export function exitOf(seed, i, m) { const k = seed + ':' + i + ':' + m; let e = exits9.get(k); if (e) return e; let z = m * EXSTEP + (i & 1 ? 150 : 24) + 40, x; for (let q = 0; q < 8; q++) { x = roadX(seed, i, z) + 7.4; if (Math.min(road(seed, x, z + HILZ), road(seed, x, z + 3 + HILZ), road(seed, x, z - 3 + HILZ), road(seed, x - 1.5, z + HILZ)) > RW + 1.1 && Math.abs(z - roadZ(seed, Math.round((z - 96) / STEP), x)) > 14) break; z += 11; } e = { x: Math.round(x * 20) / 20, z: Math.round((z + HILZ) * 20) / 20, n: 3, i, m }; exits9.set(k, e); return e; }      // it looks at the road, to -x
+export function exitsNear(seed, x, z9, r) { const o = [], z = z9 - HILZ; for (let i = Math.floor((x - r - 150) / STEP); i <= Math.ceil((x + r) / STEP); i++) for (let m = Math.floor((z - r - 200) / EXSTEP); m <= Math.ceil((z + r) / EXSTEP); m++) { const e = exitOf(seed, i, m); if (Math.abs(e.x - x) < r && Math.abs(e.z - z9) < r && e.z > HILZ + 20) o.push(e); } return o; }
+const flat = (h, p, x, z) => { const dx = Math.max(0, Math.abs(x - p.x) - p.w), dz = Math.max(0, Math.abs(z - p.z) - p.d), d = Math.hypot(dx, dz); return d >= p.b ? h : h + (p.y - h) * (1 - sm(0, p.b, d)); };
+// ---------------------------------------------------------------- what stands in a block
+export const HW = 45, HD = 40;                                                   // a house: 9 by 8 metres
+const plans = new Map(), sites = new Map();
+// only where the houses of a block are: this much its neighbours have to know of it
+function siteOf(seed, bx, bz) {
+  const k = seed + ':' + bx + ':' + bz; let L = sites.get(k); if (L) return L; L = []; if (isHills(bz)) { const r = rand(seed, bx, bz, 9420), X = bx * BLM, Z = bz * BLM, ex = exitsNear(seed, X + 24, Z + 24, 68), want = r() < .54 ? 1 : 0;
+    if (want) { let best = null, bs = 1e9; for (let i = 0; i < 14; i++) { const cx = X + 12 + r() * 24, cz = Z + 12 + r() * 24, o = road(seed, cx, cz, 1); if (!o || o.d < 12 || ex.some(e => Math.hypot(e.x - cx, e.z - cz) < 43)) continue; const n = Math.abs(o.nx) > Math.abs(o.nz) ? (o.nx > 0 ? 1 : 3) : (o.nz > 0 ? 0 : 2), y = bare(seed, cx, cz), t = Math.max(Math.abs(bare(seed, cx + 5, cz) - y), Math.abs(bare(seed, cx - 5, cz) - y), Math.abs(bare(seed, cx, cz + 5) - y), Math.abs(bare(seed, cx, cz - 5) - y)), s = t + r() * 1.5 + (o.d > 40 ? .6 : 0); if (s < bs) { bs = s; best = [cx, cz, n, y]; } }
+      if (best && bs < 3.4) { const [cx, cz, n, y] = best, w = n & 1 ? HD : HW, d = n & 1 ? HW : HD, x0 = Math.round((cx - X) / PX - w / 2), z0 = Math.round((cz - Z) / PX - d / 2), H = { id: bx + ',' + bz + ',h', bx, bz, n, x0, z0, w, d, y: q5(y), tone: Math.floor(r() * 5), roof: Math.floor(r() * 3), lit: r() < .30 ? 1 : 0, mir: r() < .5 ? 1 : 0, v: Math.floor(r() * 1e6) }; H.x = X + (x0 + w / 2) * PX; H.z = Z + (z0 + d / 2) * PX; H.pad = { x: H.x, z: H.z, w: w * PX / 2 + 1.4, d: d * PX / 2 + 1.4, y: H.y, b: 12 }; L.push(H); } } }
+  sites.set(k, L); if (sites.size > 3000) sites.delete(sites.keys().next().value); return L;
+}
+export const housesNear = (seed, x, z, r) => { const o = []; for (let b = Math.floor((z - r) / BLM); b <= Math.floor((z + r) / BLM); b++) for (let a = Math.floor((x - r) / BLM); a <= Math.floor((x + r) / BLM); a++) for (const h of siteOf(seed, a, b)) if (Math.abs(h.x - x) < r + 5 && Math.abs(h.z - z) < r + 5) o.push(h); return o; };
+// level places near a block: they are kept with the block, the land asks for them at every point
+const near9 = new Map(); function padsOf(seed, bx, bz) { const k = seed + ':' + bx + ':' + bz; let L = near9.get(k); if (L) return L; L = []; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) for (const h of siteOf(seed, bx + a, bz + b)) L.push(h.pad); for (const e of exitsNear(seed, bx * BLM + 24, bz * BLM + 24, 24 + 38)) L.push({ x: e.x - 1.2, z: e.z, w: 3.4, d: 2.6, y: 0, b: 30 }); near9.set(k, L); if (near9.size > 1500) near9.delete(near9.keys().next().value); return L; }
+// how high the ground is
+export function land(seed, x, z) { let h = bare(seed, x, z); for (const p of padsOf(seed, Math.floor(x / BLM), Math.floor(z / BLM))) h = flat(h, p, x, z); return h; }
+// from the middle of a house: lx to the right, lz to the front, seen from outside
+export const houseAt = (H, lx, lz) => { const a = H.n & 3, c = [1, 0, -1, 0][a], s = [0, 1, 0, -1][a]; return [H.x + lx * c + lz * s, H.z - lx * s + lz * c]; };
+export const houseIn = (H, x, z) => { const a = H.n & 3, c = [1, 0, -1, 0][a], s = [0, 1, 0, -1][a], dx = x - H.x, dz = z - H.z; return [dx * c - dz * s, dx * s + dz * c]; };
+export const inHouse = (H, x, z, o = 0) => { const [u, v] = houseIn(H, x, z); return Math.abs(u) < HW * PX / 2 + o && Math.abs(v) < HD * PX / 2 + o; };
+// openings in the outer walls, in pixels from the left back corner, seen from the front. s: which wall (0 front, 1 right, 2 back, 3 left), a..b: from, to, f: 2 both floors, 0 below, 1 above, 9 a door with a window over it nowhere
+export const HOLES = [{ s: 0, a: 4, b: 10, f: 2 }, { s: 0, a: 14, b: 20, f: 2 }, { s: 0, a: 27, b: 32, f: 9 }, { s: 0, a: 36, b: 41, f: 1 }, { s: 3, a: 24, b: 30, f: 2 }, { s: 3, a: 6, b: 12, f: 2 }, { s: 1, a: 5, b: 11, f: 2 }, { s: 1, a: 30, b: 35, f: 1 }, { s: 2, a: 7, b: 13, f: 2 }, { s: 2, a: 22, b: 27, f: 9 }, { s: 2, a: 35, b: 40, f: 1 }];
+const KIND = { 2: WIN2, 0: WIN0, 1: WIN1, 9: ODOOR };
+// a pixel of the house as it stands in the world
+function spin(H, u, v) { if (H.mir) u = HW - 1 - u; switch (H.n & 3) { case 0: return [H.x0 + u, H.z0 + v]; case 2: return [H.x0 + HW - 1 - u, H.z0 + HD - 1 - v]; case 1: return [H.x0 + v, H.z0 + HW - 1 - u]; default: return [H.x0 + HD - 1 - v, H.z0 + u]; } }
+// the same in metres, for things in the plan: u, v in pixels (may be fractions)
+export const planAt = (H, u, v) => houseAt(H, ((H.mir ? HW - u : u) - HW / 2) * PX, (v - HD / 2) * PX);
+export const doorAt = (H, back) => { const h = HOLES.find(q => q.f === 9 && q.s === (back ? 2 : 0)), [x, z] = planAt(H, (h.a + h.b) / 2, back ? .5 : HD - .5); return { x, z, n: (H.n + (back ? 2 : 0)) & 3 }; };
+export const windowsOf = H => HOLES.filter(q => q.f !== 9).flatMap(q => (q.f === 2 ? [0, 1] : [q.f]).map(f => { const m = (q.a + q.b) / 2, [u, v] = [[m, HD - .5], [HW - .5, m], [m, .5], [.5, m]][q.s], [x, z] = planAt(H, u, v), s = H.mir && q.s & 1 ? (q.s + 2) & 3 : q.s; return { x, z, n: (H.n + s) & 3, f, y: H.y + (f ? 3.6 : .9) }; }));
+
+export function hillPlan(seed, bx, bz) {
+  const k = seed + ':' + bx + ':' + bz; let P = plans.get(k); if (P) return P; const r = rand(seed, bx, bz, 9440), X = bx * BLM, Z = bz * BLM, houses = siteOf(seed, bx, bz), fences = [], trees = [], towers = [], signs = [], boxes = [], bushes = []; const exits = exitsNear(seed, X + 24, Z + 24, 24).filter(e => e.x >= X && e.z >= Z && e.x < X + BLM && e.z < Z + BLM), ex9 = exitsNear(seed, X + 24, Z + 24, 50);
+  const free = (x, z, o, e = o) => road(seed, x, z) > RW + e && !houses.some(h => inHouse(h, x, z, o)) && !ex9.some(q => Math.hypot(q.x - x, q.z - z) < 4.5), fence = (x, z, az, n) => { const L = []; for (let i = 0; i < n; i++) { const px = x + (az ? 0 : i), pz = z + (az ? i : 0); if (px < 1 || pz < 1 || px > BL - 2 || pz > BL - 2 || !free(X + (px + .5) * PX, Z + (pz + .5) * PX, .5, 1.1)) { L.push(0); continue; } L.push(1); } let a = -1; for (let i = 0; i <= n; i++) { if (i < n && L[i]) { if (a < 0) a = i; } else if (a >= 0) { if (i - a >= 8) fences.push({ x: x + (az ? 0 : a), z: z + (az ? a : 0), az, n: i - a }); a = -1; } } };
+  for (const H of houses) { const d = doorAt(H), fx = [0, 1, 0, -1][H.n], fz = [1, 0, -1, 0][H.n], at = 24 + r.int(0, 8), cx = Math.round((d.x - X) / PX + fx * at), cz = Math.round((d.z - Z) / PX + fz * at), L = r.int(18, 46), R = r.int(18, 46), az = H.n & 1; if (r() < .85) { if (az) { fence(cx, cz - L - 5, 1, L); fence(cx, cz + 5, 1, R); } else { fence(cx - L - 5, cz, 0, L); fence(cx + 5, cz, 0, R); } } if (r() < .5) { const s = r() < .5 ? -1 : 1, a9 = s < 0 ? -L - 5 : 5 + R, n = r.int(20, 50); if (az) fence(Math.min(cx, cx - fx * n), cz + a9, 0, n); else fence(cx + a9, Math.min(cz, cz - fz * n), 1, n); }
+    const mx = d.x + fx * (at * PX + .5) + (az ? 0 : 1.2), mz = d.z + fz * (at * PX + .5) + (az ? 1.2 : 0); if (free(mx, mz, .4, .5)) boxes.push({ x: mx, z: mz, n: H.n, up: r() < .3 ? 1 : 0, v: r.int(0, 99) }); for (let i = 0; i < 5; i++) if (r() < .55) { const s = r.int(0, 3), u = (r() - .5) * 6, [x, z] = s & 1 ? houseAt(H, s === 1 ? 5.15 : -5.15, u) : houseAt(H, u, s ? -4.6 : 4.6); const o = [doorAt(H), doorAt(H, 1)]; if (!o.some(q => Math.hypot(q.x - x, q.z - z) < 1.5)) bushes.push({ x, z, s: .5 + .5 * r() }); } }
+  for (let i = r.int(0, 2); i > 0; i--) fence(r.int(4, 190), r.int(6, 230), r() < .5 ? 1 : 0, r.int(30, 110));
+  const nt = r() < .62 ? r.int(1, 3) : 0; for (let i = 0; i < nt; i++) { const x = X + 2 + r() * 44, z = Z + 2 + r() * 44; if (free(x, z, 3.2, 1.6) && !trees.some(t => Math.hypot(t.x - x, t.z - z) < 5)) trees.push({ x, z, s: .8 + .6 * r(), a: r() * 6.28, v: r.int(0, 2) }); }
+  if (hash(seed, bx, bz, 9450) / 4294967296 < .11) { let b = null; for (let i = 0; i < 16; i++) { const x = X + 6 + r() * 36, z = Z + 6 + r() * 36, y = bare(seed, x, z); if (free(x, z, 5, 8) && (!b || y > b.y)) b = { x, z, y }; } if (b && b.y > 9) { const s = 2.1, h = [[-s, -s], [s, -s], [s, s], [-s, s]].map(([a, c]) => land(seed, b.x + a, b.z + c)); towers.push({ x: b.x, z: b.z, y: Math.max(...h), lo: Math.min(...h), rot: 0 }); for (let i = trees.length; i--;) if (Math.hypot(trees[i].x - b.x, trees[i].z - b.z) < 6) trees.splice(i, 1); } }
+  // where two roads meet there is a stop sign
+  for (let i = Math.floor((X - 150) / STEP); i <= Math.ceil((X + 60) / STEP); i++) for (let j = Math.floor((Z - HILZ - 150) / STEP); j <= Math.ceil((Z - HILZ + 60) / STEP); j++) { let x = i * STEP + 96, z = j * STEP + 96; for (let q = 0; q < 24; q++) { x = x * .5 + .5 * roadX(seed, i, z); z = z * .5 + .5 * roadZ(seed, j, x); } for (const [a, b, n] of [[4.4, 5.2, 0], [-4.4, -5.2, 2]]) { const sx = x + a, sz = z + HILZ + b; if (sx >= X && sz >= Z && sx < X + BLM && sz < Z + BLM && road(seed, sx, sz) > RW + .35) signs.push({ x: sx, z: sz, n }); } }
+  P = { seed, bx, bz, houses, fences, trees, towers, signs, mail: boxes, bushes, exits }; plans.set(k, P); if (plans.size > 400) plans.delete(plans.keys().next().value); return P;
+}
+// trunks, legs and posts one can bump into: [x, z, half width, height]
+export function stumps(P) { const o = []; for (const t of P.trees) o.push([t.x, t.z, .17 * t.s, 2.4]); for (const t of P.towers) for (const [a, b] of [[-2.1, -2.1], [2.1, -2.1], [2.1, 2.1], [-2.1, 2.1]]) o.push([t.x + a, t.z + b, .13, 9]); for (const s of P.signs) o.push([s.x, s.z, .05, 2.6]); for (const s of P.mail) o.push([s.x, s.z, .12, 1.15]); for (const e of P.exits) for (const s of [-.58, .58]) o.push([e.x + .02, e.z + s, .07, 2.3]); return o; }
+
+export function mask(P, M) {
+  for (const f of P.fences) for (let i = 0; i < f.n; i++) M[(f.z + (f.az ? i : 0)) * BL + f.x + (f.az ? 0 : i)] = PICK;
+  for (const H of P.houses) { for (let v = 0; v < HD; v++) for (let u = 0; u < HW; u++) { const e = u === 0 || v === 0 || u === HW - 1 || v === HD - 1, [x, z] = spin(H, u, v); M[z * BL + x] = e ? OW : OPEN; } for (const h of HOLES) for (let i = h.a; i < h.b; i++) { const [x, z] = spin(H, ...[[i, HD - 1], [HW - 1, i], [i, 0], [0, i]][h.s]); M[z * BL + x] = KIND[h.f]; } }
+}
+// loot: [u, v] in the plan of the house, how high above its floor, what can be there
+const FINDS = { kit: ['can_beans', 'can_soup', 'can_peaches', 'pretzels', 'cereal', 'water', 'pbutter', 'bread', 'crackers', 'water'], liv: ['note', 'coin', 'pencil', 'battery', 'candle', 'radio', 'note', 'photo_'], bed: ['gauze', 'battery', 'torch', 'fabricr', 'note', 'coin', 'notebook', 'aid'], shed: ['nails', 'scrap', 'wire', 'battery', 'torch', 'hammer'] };
+export const SPOTS = [['kit', 6, 2.6, .93], ['kit', 10, 2.6, .93], ['kit', 16, 2.6, .93], ['liv', 9, 27.5, .47], ['liv', 17, 36, 0], ['bed', 4, 32, 3.24], ['bed', 27, 5, 2.7], ['liv', 38, 4, 2.7]];
+export function makeHills(seed, bx, bz, ITEMS) {
+  const P = hillPlan(seed, bx, bz), M = new Uint8Array(BL * BL), R = new Int16Array(BL * BL).fill(-1), r = rand(seed, bx, bz, 9460), props = [], rooms = []; mask(P, M);
+  const add = (k, x, z, rot, o) => { const p = { id: bx + ',' + bz + ',' + props.length, k, x: x - bx * BLM, z: z - bz * BLM, r: rot, v: Math.floor(r() * 1000), ...o }; props.push(p); return p; };
+  for (const H of P.houses) { rooms.push({ x0: H.x0 + 1, z0: H.z0 + 1, x1: H.x0 + H.w - 1, z1: H.z0 + H.d - 1, n: rooms.length, big: H.w * H.d, links: 1, use: 'house' }); for (let z = H.z0 + 1; z < H.z0 + H.d - 1; z++) for (let x = H.x0 + 1; x < H.x0 + H.w - 1; x++) R[z * BL + x] = rooms.length - 1;
+    for (const b of [0, 1]) { const d = doorAt(H, b); add('door', d.x, d.z, d.n, { y: H.y, side: b ? 1 : -1, open: r() < .2 ? .4 + r() : 0, hill: H.id }); }
+    { const [x, z] = planAt(H, 6.2, 11), a = (H.n + (H.mir ? 3 : 1)) & 3; add('c_bed2', x, z, a, { y: H.y + FH }); } { const [x, z] = planAt(H, 5, 27.5), a = (H.n + (H.mir ? 3 : 1)) & 3; add('couch', x, z, a, { y: H.y }); }
+    for (const [pool, u, v, y] of SPOTS) { if (r() > .34) continue; let k = r.pick(FINDS[pool]); if (k.endsWith('_') || !ITEMS[k]) continue; const [x, z] = planAt(H, u, v), p = add('spot', x, z, 0, { y: H.y + y }), l = { u: p.id + ':0', k, s: 'f', a: r() * 6.28 }; if (k === 'note') l.n = Math.floor(r() * 60); if (k === 'coin') l.c = r.int(1, 3); if (k === 'torch') l.q = Math.round((.25 + .7 * r()) * 100) / 100; p.loot = [l]; } }
+  // now and then something lies by the road or under a tree
+  if (r() < .16) for (let i = 0; i < 20; i++) { const x = bx * BLM + 4 + r() * 40, z = bz * BLM + 4 + r() * 40; if (M[Math.floor((z - bz * BLM) / PX) * BL + Math.floor((x - bx * BLM) / PX)] !== OPEN || P.houses.some(h => inHouse(h, x, z, .6))) continue; const p = add('spot', x, z, 0, { y: Math.round(land(seed, x, z) * 1000) / 1000 }); p.loot = [{ u: p.id + ':0', k: r.pick(['coin', 'chalk', 'glow', 'scrap', 'battery', 'stud']), s: 'f', a: r() * 6.28 }]; break; }
+  return { seed, bx, bz, st: 'hills', M, R, rooms, doors: [], lamps: [], props, decals: [], holes: [], dark: 0, hills: P, P };
+}

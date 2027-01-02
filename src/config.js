@@ -16,13 +16,14 @@ export const OPEN = 0, WALL = 1, LINTEL = 2, LOW = 3;       // what a pixel of t
 export const BUILT = 4, REINF = 5, HALFB = 6, WINDOW = 7, LINB = 8;      // what players build: board wall, sheet metal wall, half wall, window, opening with a header
 export const WOODW = 14, WOODH = 15, SILL = 0.9, WTOP = 2.0;
 // where a pixel is solid, from the floor up
-export const SOLID = [[], [[0, H]], [[HEAD, H]], [[0, HALF]], [[0, H]], [[0, H]], [[0, HALF]], [[0, SILL], [WTOP, H]], [[HEAD, H]], [[0, H]], [[HEAD, H]], [[0, SILL], [WTOP, H]], [[0, H]], [[HEAD, H]], [[0, H]], [[0, HALF]]];       // 14, 15: walls of wood, drawn as things (c_ and w_ models), not as part of the walls; 9 to 11: the walls, doors and windows of a house in a hall; 12: a round column in the pools; 13: the doorway of a hotel room, closed as far as light goes
+export const SOLID = [[], [[0, H]], [[HEAD, H]], [[0, HALF]], [[0, H]], [[0, H]], [[0, HALF]], [[0, SILL], [WTOP, H]], [[HEAD, H]], [[0, H]], [[HEAD, H]], [[0, SILL], [WTOP, H]], [[0, H]], [[HEAD, H]], [[0, H]], [[0, HALF]], [[0, 5.5]], [[0, .9], [2.0, 3.6], [4.7, 5.5]], [[0, .9], [2.0, 5.5]], [[0, 3.6], [4.7, 5.5]], [[HEAD, 5.5]], [[0, .98]]];       // 14, 15: walls of wood, drawn as things (c_ and w_ models), not as part of the walls; 9 to 11: the walls, doors and windows of a house in a hall; 12: a round column in the pools; 16 to 21: the outer walls of the houses in the hills (wall, windows on both floors, below, above, a door) and a picket fence; 13: the doorway of a hotel room, closed as far as light goes
 export const COL = 12, DOORX = 13;
 
 export const POOLB = 120, POOLZ = POOLB * BLM;      // from this block on it is Level 37
 export const HOTB = -120, HOTZ = (HOTB + 1) * BLM, HTALL = 1.15, HOTH = H * HTALL;      // up to this block it is Level 5, and everything there is a little higher
 export const ARCB = -190, ARCZ = ARCB * BLM, ARC = 64;      // before this block it is the ARCADE, a level without a number
-export const levelAt = z => z >= POOLZ ? 37 : (z < ARCZ ? ARC : (z < HOTZ ? 5 : 0));
+export const HILB = 200, HILZ = HILB * BLM;      // from this block on it is Level 94: hills under an open sky
+export const levelAt = z => z >= HILZ ? 94 : z >= POOLZ ? 37 : (z < ARCZ ? ARC : (z < HOTZ ? 5 : 0));
 
 export const DIFF = {
   explorer: { name: 'Explorer', need: 0.6, recover: 1.5, loot: 1.5, harm: 0.6, guard: 96 },
@@ -38,7 +39,7 @@ export const NEEDS = {
   notice: 9, warn: 45, severe: 72, danger: 88,
   sprintThirst: 1.6, sprintHunger: 1.3,
   // how warm it is, in degrees Fahrenheit, from and to: the ARCADE is the warmest, from all its machines. water: what a pool takes off, wet: what wet clothes do, run: what running adds. From sweat on one sweats and is thirsty sooner
-  air: { 0: [70, 73], 37: [64, 67], 5: [66, 69], 64: [74, 79] }, water: 20, wet: 10, run: 12.5, sleep: 4, dries: 240, chilly: 59, shiver: 54, freeze: 47, sweat: 90, boil: 106,
+  air: { 0: [70, 73], 37: [64, 67], 5: [66, 69], 64: [74, 79], 94: [69, 77] }, water: 20, wet: 10, run: 12.5, sleep: 4, dries: 240, chilly: 59, shiver: 54, freeze: 47, sweat: 90, boil: 106,
   fatigue: 25, fatigueStart: 0,        // the sleep bar: full to empty in four hours (Standard)
   restRate: 28, sleepRate: 75,         // what an hour of rest and an hour of sleep give back (on a mattress; less on a couch, a chair, the floor)
   spent: 3.2,                          // sleep bar empty: stamina lost per real second

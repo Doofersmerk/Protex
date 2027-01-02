@@ -8,6 +8,8 @@ export const U = {
   uFog: { value: new T.Vector2(0.021, 1) }, uFar: { value: new T.Vector2(48, 1) }, uLn: { value: 0 }, uLp: { value: [0, 1, 2, 3].map(() => new T.Vector4()) }, uLd: { value: [0, 1, 2, 3].map(() => new T.Vector4()) }, uLc: { value: [0, 1, 2, 3].map(() => new T.Vector4()) }, uLb: { value: [0, 1, 2, 3].map(() => new T.Vector4()) }, uLs: { value: null }, uLa: { value: [0, 1, 2, 3].map(() => new T.Vector3(0, 1, .05)) }, uMind: { value: 0 }, uHall: { value: [new T.Vector4(), new T.Vector4()] },
   uLamp: { value: new T.Vector3(1, .955, .74) }, uHaze: { value: new T.Vector3(.150, .132, .052) }, uEdge: { value: new T.Vector3(.075, .066, .026) }, uCast: { value: new T.Vector3(1.02, 1, .93) }, uCeil: { value: H }, uSoft: { value: 0 }, uNeon: { value: 0 }          // colour of the light, the haze, what is at the end of sight, the film, and how high the ceiling is: another level sets others
 };
+// under the open sky. uDay: how strong the sun (or moon) is, how strong the lamps, 1 if this place has a sky at all, 1 by day and 0 at night. Where the sun stands, its colour, the sky above and at the edge
+Object.assign(U, { uDay: { value: new T.Vector4(1, 1, 0, 1) }, uSun: { value: new T.Vector3(.3, .8, .5).normalize() }, uSunC: { value: new T.Vector3(1, .96, .86) }, uSkyA: { value: new T.Vector3(.16, .36, .72) }, uSkyB: { value: new T.Vector3(.62, .78, .92) } });
 // two places at once: U is the one the player is in, U2 the one behind a portal. Each has its own light, air and colours; the clock and the grade are the same for both
 U.uGate = { value: new T.Vector4(1, 0, 0, 0) }; U.uOb = { value: new T.Vector4() };          // how the eye is moved to look into the other place; the plane of the portal, nothing in front of it is drawn
 // the world as a drunk sees it: bent round the head (a plain matrix, so nothing comes apart at the seams), and the film it is taken on (which, how strong, how bright just now)
@@ -15,19 +17,21 @@ U.uWarp = { value: new T.Matrix3() }; U.uMid = { value: new T.Vector4(0, 0, 0, 0
 // while it is bent, more than usual may come into sight from the side
 const head9 = new T.Vector3(), seen = T.Frustum.prototype.intersectsSphere; T.Frustum.prototype.intersectsSphere = function (s) { if (!U.uWarp.bent) return seen.call(this, s); const r = s.radius; s.radius = r + .42 * s.center.distanceTo(head9.copy(U.uMid.value)); const o = seen.call(this, s); s.radius = r; return o; };
 U.uHole = { value: [new T.Vector4(), new T.Vector4()] };
-export const EACH = ['uLM', 'uSM', 'uSpan', 'uAir9', 'uOut', 'uFog', 'uLn', 'uLamp', 'uHaze', 'uEdge', 'uCast', 'uCeil', 'uSoft', 'uNeon', 'uFlick', 'uHall', 'uGate', 'uOb', 'uHole']; const again = () => { const o = { ...U }; for (const k of EACH) { const v = U[k].value; o[k] = { value: Array.isArray(v) ? v.map(q => q.clone()) : v && v.clone ? v.clone() : v }; } return o; }; export const U2 = again(), U3 = again();          // U3: what a camera on a wall sees
+export const EACH = ['uLM', 'uSM', 'uSpan', 'uAir9', 'uOut', 'uFog', 'uLn', 'uLamp', 'uHaze', 'uEdge', 'uCast', 'uCeil', 'uSoft', 'uNeon', 'uFlick', 'uHall', 'uGate', 'uOb', 'uHole', 'uDay']; const again = () => { const o = { ...U }; for (const k of EACH) { const v = U[k].value; o[k] = { value: Array.isArray(v) ? v.map(q => q.clone()) : v && v.clone ? v.clone() : v }; } return o; }; export const U2 = again(), U3 = again();          // U3: what a camera on a wall sees
 export const own = (m, set) => { for (const k of EACH) if (m.uniforms[k]) m.uniforms[k] = set[k]; };
 export function trade() { for (const k of EACH) { if (k === 'uGate' || k === 'uOb') continue; const v = U[k].value; U[k].value = U2[k].value; U2[k].value = v; } }
 const EYE = 'uniform vec4 uGate; vec3 eyeAt() { vec3 c = cameraPosition; return vec3(uGate.x * c.x + uGate.y * c.z + uGate.z, c.y, uGate.x * c.z - uGate.y * c.x + uGate.w); }\n#define cameraPosition eyeAt()\n';
 export const COMMON = EYE + /* glsl */`
 uniform sampler2D uLM, uSM; uniform float uTime, uFlick, uMind; uniform vec4 uOut, uGrade; uniform vec2 uFog, uBase, uFar; uniform vec4 uAir9; uniform float uShine9; uniform int uLn; uniform vec4 uLp[4], uLd[4], uLc[4], uLb[4]; uniform vec3 uLa[4]; uniform sampler2D uLs; uniform vec3 uLamp, uHaze, uEdge, uCast; uniform float uCeil, uSoft, uNeon, uPow; uniform vec4 uFilm;
-vec3 gTint = vec3(1.);
+vec3 gTint = vec3(1.); uniform vec4 uDay; uniform vec3 uSun, uSunC, uSkyA, uSkyB;
+vec3 skyOf(vec3 d) { float y = max(d.y, 0.), s = max(0., dot(d, uSun)); vec3 c = mix(uSkyB, uSkyA, pow(y, .55)); c += uSunC * uDay.x * (pow(s, 5.) * .13 + pow(s, 40.) * .22) * mix(1., .5, y); return c; }
 #define LAMP (uLamp * gTint)
 #define CEIL uCeil
 uniform float uSpan;          // how many metres the map of the light is wide: a built place has a larger one
 #define SPAN uSpan
 float gOut;
 vec4 lightAt(vec2 p) { vec4 l = texture2D(uLM, (p + uBase) / SPAN); gOut = uPow * mix(uOut.w, 1., smoothstep(uOut.z * .75, uOut.z, distance(p, uOut.xy))); // uPow: 0 from midnight to six, when nothing in here has power
+  if (uDay.z > .5) { gOut = 1.; float s = l.r * l.r * 2. * uDay.x, f = l.a * l.a * 2. * uDay.y; vec3 k = (mix(uSkyB, uSkyA, .5) * .55 + uSunC * .62) * s + vec3(1.05, .66, .33) * f + vec3(.0016, .0020, .0032); float m = max(k.r, max(k.g, k.b)); gTint = k / m; return vec4(m, 0., 0., 1.); }
   if (uNeon > .5) { // coloured light: the map holds red, green and blue
     vec3 k = l.rgb * l.rgb * 2. * gOut + vec3(.0062, .0048, .0100) * mix(.10, 1., uPow); float m = max(k.r, max(k.g, k.b)); gTint = k / m;
     #ifdef ARCM
@@ -76,10 +80,11 @@ vec3 finish(vec3 c, float dist, vec3 p, float L) {
   #ifndef POOLS
   if (uSoft > .5 && p.y < -.13) { float dp = -.13 - p.y, way = cameraPosition.y < -.13 ? dp * .6 + dist * .7 : dp * (1. + 1. / max(.30, abs(normalize(p - cameraPosition).y))); c = mix(c * exp(-way * vec3(.80, .125, .20)), vec3(.012, .150, .128) * L, 1. - exp(-way * .25)); }          // what is under water
   #endif
-  float f = 1. - exp(-pow(dist * uFog.x * uFar.y * (1. + uMind * .9), 1.7)); f = clamp(f * uFog.y, 0., 1.); float dk = mix(.006, 1., uPow); vec3 haze = uHaze * mix(.55, 1., gOut) * dk; c = mix(c, haze * (.35 + .65 * min(1., L * 1.4)), f); c = mix(c, uEdge * mix(.55, 1., gOut) * dk, smoothstep(uFar.x * .80, uFar.x * .985, dist));
-  { float g = min(L * L, 2.2) * gOut; c += uAir9.rgb * gTint * uShine9 * g * dist / (dist + 9.) * (1. - .8 * smoothstep(uFar.x * .5, uFar.x, dist)); c += c * smoothstep(.45, 1.7, dot(c, vec3(.3, .59, .11))) * uAir9.w * uShine9; }          // what is bright shines into the air before it, and into the lens
+  if (uDay.z > .5) { float f = 1. - exp(-pow(dist * uFog.x * (1. + uMind * .9), 1.45)); vec3 d = normalize(p - cameraPosition); c = mix(c, skyOf(normalize(vec3(d.x, .015, d.z))), f * uFog.y); c += c * smoothstep(.55, 1.8, dot(c, vec3(.3, .59, .11))) * uAir9.w * uShine9; }
+  else { float f = 1. - exp(-pow(dist * uFog.x * uFar.y * (1. + uMind * .9), 1.7)); f = clamp(f * uFog.y, 0., 1.); float dk = mix(.006, 1., uPow); vec3 haze = uHaze * mix(.55, 1., gOut) * dk; c = mix(c, haze * (.35 + .65 * min(1., L * 1.4)), f); c = mix(c, uEdge * mix(.55, 1., gOut) * dk, smoothstep(uFar.x * .80, uFar.x * .985, dist));
+  float g = min(L * L, 2.2) * gOut; c += uAir9.rgb * gTint * uShine9 * g * dist / (dist + 9.) * (1. - .8 * smoothstep(uFar.x * .5, uFar.x, dist)); c += c * smoothstep(.45, 1.7, dot(c, vec3(.3, .59, .11))) * uAir9.w * uShine9; }          // what is bright shines into the air before it, and into the lens
   c *= uGrade.x * 1.22; c = c * (1. + c * .09) / (1. + c * .55);                               // shoulder of old tape
-  float y = dot(c, vec3(.3, .59, .11)); c = mix(vec3(y), c, 1.12 * uGrade.z * (1. - .55 * uMind)); c = mix(vec3(.18), c, uGrade.y); c = max(c, 0.); c.rgb = c * uCast + vec3(.0030, .0032, .0016) * mix(.25, 1., uPow); if (uFilm.x > .5) c = film(c, p);
+  float y = dot(c, vec3(.3, .59, .11)); c = mix(vec3(y), c, 1.12 * uGrade.z * (1. - .55 * uMind)); c = mix(vec3(.18), c, uGrade.y); c = max(c, 0.); c.rgb = c * uCast + vec3(.0030, .0032, .0016) * mix(.25, 1., uDay.z > .5 ? 1. : uPow); if (uFilm.x > .5) c = film(c, p);
   return c; }
 vec3 grain(vec3 c, vec2 fc) { return c + (hash12(fc + fract(uTime) * 61.) - .5) * uGrade.w * (1. - .62 * uNeon) * mix(.30, 1., uPow) * (.30 + .70 * smoothstep(0., .14, max(c.r, c.g))); }
 `;

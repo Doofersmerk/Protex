@@ -68,7 +68,9 @@ var HOTH = H * HTALL;
 var ARCB = -190;
 var ARCZ = ARCB * BLM;
 var ARC = 64;
-var levelAt = (z) => z >= POOLZ ? 37 : z < ARCZ ? ARC : z < HOTZ ? 5 : 0;
+var HILB = 200;
+var HILZ = HILB * BLM;
+var levelAt = (z) => z >= HILZ ? 94 : z >= POOLZ ? 37 : z < ARCZ ? ARC : z < HOTZ ? 5 : 0;
 var DIFF = {
   explorer: { name: "Explorer", need: 0.6, recover: 1.5, loot: 1.5, harm: 0.6, guard: 96 },
   standard: { name: "Standard", need: 1, recover: 1, loot: 1, harm: 1, guard: 144 },
@@ -90,7 +92,7 @@ var NEEDS = {
   sprintThirst: 1.6,
   sprintHunger: 1.3,
   // how warm it is, in degrees Fahrenheit, from and to: the ARCADE is the warmest, from all its machines. water: what a pool takes off, wet: what wet clothes do, run: what running adds. From sweat on one sweats and is thirsty sooner
-  air: { 0: [70, 73], 37: [64, 67], 5: [66, 69], 64: [74, 79] },
+  air: { 0: [70, 73], 37: [64, 67], 5: [66, 69], 64: [74, 79], 94: [69, 77] },
   water: 20,
   wet: 10,
   run: 12.5,
@@ -1210,7 +1212,7 @@ function furnish(b, diff) {
     }
     const h = b.hall.house;
     if (h) {
-      const A = { x0: h.X + 1, z0: h.Z + 1, x1: h.split, z1: h.Z + h.d - 1 }, B = { x0: h.split + 1, z0: h.Z + 1, x1: h.X + h.w - 1, z1: h.Z + h.d - 1 }, big = A.x1 - A.x0 > B.x1 - B.x0 ? A : B, sm2 = big === A ? B : A;
+      const A = { x0: h.X + 1, z0: h.Z + 1, x1: h.split, z1: h.Z + h.d - 1 }, B = { x0: h.split + 1, z0: h.Z + 1, x1: h.X + h.w - 1, z1: h.Z + h.d - 1 }, big = A.x1 - A.x0 > B.x1 - B.x0 ? A : B, sm3 = big === A ? B : A;
       take(h.split - 5, h.Z + 19, h.split + 6, h.Z + 26);
       take(h.door - 1, h.Z - 6, h.door + 6, h.Z + 6);
       take(h.door - 1, h.Z + h.d - 6, h.door + 6, h.Z + h.d + 6);
@@ -1222,12 +1224,12 @@ function furnish(b, diff) {
       wall(big, "clock");
       loose(big, "chair");
       loose(big, "chair");
-      wall(sm2, "mattress", {}, 0.05);
-      const c = wall(sm2, "cabinet");
+      wall(sm3, "mattress", {}, 0.05);
+      const c = wall(sm3, "cabinet");
       if (c) things(c, 0.8);
-      const x = wall(sm2, "box", {}, 0.05);
+      const x = wall(sm3, "box", {}, 0.05);
       if (x) things(x, 1.2);
-      if (r() < 0.5) floorItem(sm2, "note");
+      if (r() < 0.5) floorItem(sm3, "note");
       if (r() < 0.4) {
         const t = d || s;
         if (t && t.k === "desk") add("phone", t.x, t.z, t.r, { on: t.id, y: 0.752, dx: -0.4, dz: 0, ring: r() < 0.5 ? 1 : 0 });
@@ -1284,7 +1286,7 @@ var CELL2 = 80;
 var TW = 3;
 var CM = 0.05;
 var COLR = 0.4456;
-var isPool = (bz) => bz >= POOLB;
+var isPool = (bz) => bz >= POOLB && bz < HILB;
 var DEEP = 25;
 var inside2 = (P, x, z) => {
   let o = false;
@@ -1580,6 +1582,323 @@ function makePool(seed, bx, bz, LAMP2) {
   return { seed, bx, bz, st: "pool", M, R: R2, D, rooms, doors: [], dark: 0, lamps: lamps2, props, decals: [], holes: [], pool: 1 };
 }
 
+// src/world/hills.js
+var isHills = (bz) => bz >= HILB;
+var STEP = 192;
+var RW = 2.7;
+var EXSTEP = 288;
+var FH = 2.7;
+var OW = 16;
+var WIN2 = 17;
+var WIN0 = 18;
+var WIN1 = 19;
+var ODOOR = 20;
+var PICK = 21;
+var sm2 = (a, b, v) => {
+  const t = Math.max(0, Math.min(1, (v - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+var q5 = (v) => Math.round(v * 20) / 20;
+var phase = (seed) => [hash(seed, 9401, 1) / 4294967296 * 6.283, hash(seed, 9401, 2) / 4294967296 * 6.283];
+var PS = null;
+var PH = [0, 0];
+var ph = (seed) => {
+  if (PS !== seed) {
+    PS = seed;
+    PH = phase(seed);
+  }
+  return PH;
+};
+var roadX = (seed, i, z) => {
+  const [a, b] = ph(seed);
+  return i * STEP + 96 + 34 * Math.sin(z / 58 + i * 2.4 + a) + 9 * Math.sin(z / 21 + i * 1.7 + b);
+};
+var roadZ = (seed, j, x) => {
+  const [a, b] = ph(seed);
+  return j * STEP + 96 + 34 * Math.sin(x / 58 + j * 2.1 + b) + 9 * Math.sin(x / 21 + j * 1.3 + a);
+};
+function road(seed, x, z9, full2) {
+  const z = z9 - HILZ, [pa, pb] = ph(seed);
+  let best = 1e9, o = null;
+  const i0 = Math.round((x - 96) / STEP), j0 = Math.round((z - 96) / STEP);
+  for (let i = i0 - 1; i <= i0 + 1; i++) {
+    const d = x - roadX(seed, i, z);
+    if (Math.abs(d) > 130) continue;
+    const s = 34 / 58 * Math.cos(z / 58 + i * 2.4 + pa) + 9 / 21 * Math.cos(z / 21 + i * 1.7 + pb), l = Math.sqrt(1 + s * s), e = Math.abs(d) / l;
+    if (e < best) {
+      best = e;
+      if (full2) o = { d: e, v: 1, n: i, nx: -Math.sign(d) / l, nz: Math.sign(d) * s / l, tx: s / l, tz: 1 / l };
+    }
+  }
+  for (let j = j0 - 1; j <= j0 + 1; j++) {
+    const d = z - roadZ(seed, j, x);
+    if (Math.abs(d) > 130) continue;
+    const s = 34 / 58 * Math.cos(x / 58 + j * 2.1 + pb) + 9 / 21 * Math.cos(x / 21 + j * 1.3 + pa), l = Math.sqrt(1 + s * s), e = Math.abs(d) / l;
+    if (e < best) {
+      best = e;
+      if (full2) o = { d: e, v: 0, n: j, nx: Math.sign(d) * s / l, nz: -Math.sign(d) / l, tx: 1 / l, tz: s / l };
+    }
+  }
+  return full2 ? o : best;
+}
+function bare(seed, x, z) {
+  const d = road(seed, x, z), u = vnoise(seed + 9411, x / 84, z / 84), a = vnoise(seed + 9412, x / 66, z / 66), b = vnoise(seed + 9413, x / 29, z / 29);
+  return 6 * sm2(0.3, 0.95, u) + (15.5 * sm2(0.1, 0.95, a) + 2.2 * b) * sm2(3.4, 47, d);
+}
+var exits9 = /* @__PURE__ */ new Map();
+function exitOf(seed, i, m) {
+  const k = seed + ":" + i + ":" + m;
+  let e = exits9.get(k);
+  if (e) return e;
+  let z = m * EXSTEP + (i & 1 ? 150 : 24) + 40, x;
+  for (let q = 0; q < 8; q++) {
+    x = roadX(seed, i, z) + 7.4;
+    if (Math.min(road(seed, x, z + HILZ), road(seed, x, z + 3 + HILZ), road(seed, x, z - 3 + HILZ), road(seed, x - 1.5, z + HILZ)) > RW + 1.1 && Math.abs(z - roadZ(seed, Math.round((z - 96) / STEP), x)) > 14) break;
+    z += 11;
+  }
+  e = { x: Math.round(x * 20) / 20, z: Math.round((z + HILZ) * 20) / 20, n: 3, i, m };
+  exits9.set(k, e);
+  return e;
+}
+function exitsNear(seed, x, z9, r) {
+  const o = [], z = z9 - HILZ;
+  for (let i = Math.floor((x - r - 150) / STEP); i <= Math.ceil((x + r) / STEP); i++) for (let m = Math.floor((z - r - 200) / EXSTEP); m <= Math.ceil((z + r) / EXSTEP); m++) {
+    const e = exitOf(seed, i, m);
+    if (Math.abs(e.x - x) < r && Math.abs(e.z - z9) < r && e.z > HILZ + 20) o.push(e);
+  }
+  return o;
+}
+var flat = (h, p, x, z) => {
+  const dx = Math.max(0, Math.abs(x - p.x) - p.w), dz = Math.max(0, Math.abs(z - p.z) - p.d), d = Math.hypot(dx, dz);
+  return d >= p.b ? h : h + (p.y - h) * (1 - sm2(0, p.b, d));
+};
+var HW = 45;
+var HD = 40;
+var plans3 = /* @__PURE__ */ new Map();
+var sites = /* @__PURE__ */ new Map();
+function siteOf(seed, bx, bz) {
+  const k = seed + ":" + bx + ":" + bz;
+  let L = sites.get(k);
+  if (L) return L;
+  L = [];
+  if (isHills(bz)) {
+    const r = rand(seed, bx, bz, 9420), X = bx * BLM, Z3 = bz * BLM, ex = exitsNear(seed, X + 24, Z3 + 24, 68), want = r() < 0.54 ? 1 : 0;
+    if (want) {
+      let best = null, bs = 1e9;
+      for (let i = 0; i < 14; i++) {
+        const cx = X + 12 + r() * 24, cz = Z3 + 12 + r() * 24, o = road(seed, cx, cz, 1);
+        if (!o || o.d < 12 || ex.some((e) => Math.hypot(e.x - cx, e.z - cz) < 43)) continue;
+        const n = Math.abs(o.nx) > Math.abs(o.nz) ? o.nx > 0 ? 1 : 3 : o.nz > 0 ? 0 : 2, y = bare(seed, cx, cz), t = Math.max(Math.abs(bare(seed, cx + 5, cz) - y), Math.abs(bare(seed, cx - 5, cz) - y), Math.abs(bare(seed, cx, cz + 5) - y), Math.abs(bare(seed, cx, cz - 5) - y)), s = t + r() * 1.5 + (o.d > 40 ? 0.6 : 0);
+        if (s < bs) {
+          bs = s;
+          best = [cx, cz, n, y];
+        }
+      }
+      if (best && bs < 3.4) {
+        const [cx, cz, n, y] = best, w = n & 1 ? HD : HW, d = n & 1 ? HW : HD, x0 = Math.round((cx - X) / PX - w / 2), z0 = Math.round((cz - Z3) / PX - d / 2), H2 = { id: bx + "," + bz + ",h", bx, bz, n, x0, z0, w, d, y: q5(y), tone: Math.floor(r() * 5), roof: Math.floor(r() * 3), lit: r() < 0.3 ? 1 : 0, mir: r() < 0.5 ? 1 : 0, v: Math.floor(r() * 1e6) };
+        H2.x = X + (x0 + w / 2) * PX;
+        H2.z = Z3 + (z0 + d / 2) * PX;
+        H2.pad = { x: H2.x, z: H2.z, w: w * PX / 2 + 1.4, d: d * PX / 2 + 1.4, y: H2.y, b: 12 };
+        L.push(H2);
+      }
+    }
+  }
+  sites.set(k, L);
+  if (sites.size > 3e3) sites.delete(sites.keys().next().value);
+  return L;
+}
+var near9 = /* @__PURE__ */ new Map();
+function padsOf(seed, bx, bz) {
+  const k = seed + ":" + bx + ":" + bz;
+  let L = near9.get(k);
+  if (L) return L;
+  L = [];
+  for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) for (const h of siteOf(seed, bx + a, bz + b)) L.push(h.pad);
+  for (const e of exitsNear(seed, bx * BLM + 24, bz * BLM + 24, 24 + 38)) L.push({ x: e.x - 1.2, z: e.z, w: 3.4, d: 2.6, y: 0, b: 30 });
+  near9.set(k, L);
+  if (near9.size > 1500) near9.delete(near9.keys().next().value);
+  return L;
+}
+function land(seed, x, z) {
+  let h = bare(seed, x, z);
+  for (const p of padsOf(seed, Math.floor(x / BLM), Math.floor(z / BLM))) h = flat(h, p, x, z);
+  return h;
+}
+var houseAt = (H2, lx, lz) => {
+  const a = H2.n & 3, c = [1, 0, -1, 0][a], s = [0, 1, 0, -1][a];
+  return [H2.x + lx * c + lz * s, H2.z - lx * s + lz * c];
+};
+var houseIn = (H2, x, z) => {
+  const a = H2.n & 3, c = [1, 0, -1, 0][a], s = [0, 1, 0, -1][a], dx = x - H2.x, dz = z - H2.z;
+  return [dx * c - dz * s, dx * s + dz * c];
+};
+var inHouse2 = (H2, x, z, o = 0) => {
+  const [u, v] = houseIn(H2, x, z);
+  return Math.abs(u) < HW * PX / 2 + o && Math.abs(v) < HD * PX / 2 + o;
+};
+var HOLES = [{ s: 0, a: 4, b: 10, f: 2 }, { s: 0, a: 14, b: 20, f: 2 }, { s: 0, a: 27, b: 32, f: 9 }, { s: 0, a: 36, b: 41, f: 1 }, { s: 3, a: 24, b: 30, f: 2 }, { s: 3, a: 6, b: 12, f: 2 }, { s: 1, a: 5, b: 11, f: 2 }, { s: 1, a: 30, b: 35, f: 1 }, { s: 2, a: 7, b: 13, f: 2 }, { s: 2, a: 22, b: 27, f: 9 }, { s: 2, a: 35, b: 40, f: 1 }];
+var KIND = { 2: WIN2, 0: WIN0, 1: WIN1, 9: ODOOR };
+function spin(H2, u, v) {
+  if (H2.mir) u = HW - 1 - u;
+  switch (H2.n & 3) {
+    case 0:
+      return [H2.x0 + u, H2.z0 + v];
+    case 2:
+      return [H2.x0 + HW - 1 - u, H2.z0 + HD - 1 - v];
+    case 1:
+      return [H2.x0 + v, H2.z0 + HW - 1 - u];
+    default:
+      return [H2.x0 + HD - 1 - v, H2.z0 + u];
+  }
+}
+var planAt = (H2, u, v) => houseAt(H2, ((H2.mir ? HW - u : u) - HW / 2) * PX, (v - HD / 2) * PX);
+var doorAt = (H2, back) => {
+  const h = HOLES.find((q) => q.f === 9 && q.s === (back ? 2 : 0)), [x, z] = planAt(H2, (h.a + h.b) / 2, back ? 0.5 : HD - 0.5);
+  return { x, z, n: H2.n + (back ? 2 : 0) & 3 };
+};
+function hillPlan(seed, bx, bz) {
+  const k = seed + ":" + bx + ":" + bz;
+  let P = plans3.get(k);
+  if (P) return P;
+  const r = rand(seed, bx, bz, 9440), X = bx * BLM, Z3 = bz * BLM, houses = siteOf(seed, bx, bz), fences = [], trees = [], towers = [], signs = [], boxes = [], bushes = [];
+  const exits = exitsNear(seed, X + 24, Z3 + 24, 24).filter((e) => e.x >= X && e.z >= Z3 && e.x < X + BLM && e.z < Z3 + BLM), ex9 = exitsNear(seed, X + 24, Z3 + 24, 50);
+  const free = (x, z, o, e = o) => road(seed, x, z) > RW + e && !houses.some((h) => inHouse2(h, x, z, o)) && !ex9.some((q) => Math.hypot(q.x - x, q.z - z) < 4.5), fence = (x, z, az, n) => {
+    const L = [];
+    for (let i = 0; i < n; i++) {
+      const px = x + (az ? 0 : i), pz = z + (az ? i : 0);
+      if (px < 1 || pz < 1 || px > BL - 2 || pz > BL - 2 || !free(X + (px + 0.5) * PX, Z3 + (pz + 0.5) * PX, 0.5, 1.1)) {
+        L.push(0);
+        continue;
+      }
+      L.push(1);
+    }
+    let a = -1;
+    for (let i = 0; i <= n; i++) {
+      if (i < n && L[i]) {
+        if (a < 0) a = i;
+      } else if (a >= 0) {
+        if (i - a >= 8) fences.push({ x: x + (az ? 0 : a), z: z + (az ? a : 0), az, n: i - a });
+        a = -1;
+      }
+    }
+  };
+  for (const H2 of houses) {
+    const d = doorAt(H2), fx = [0, 1, 0, -1][H2.n], fz = [1, 0, -1, 0][H2.n], at2 = 24 + r.int(0, 8), cx = Math.round((d.x - X) / PX + fx * at2), cz = Math.round((d.z - Z3) / PX + fz * at2), L = r.int(18, 46), R2 = r.int(18, 46), az = H2.n & 1;
+    if (r() < 0.85) {
+      if (az) {
+        fence(cx, cz - L - 5, 1, L);
+        fence(cx, cz + 5, 1, R2);
+      } else {
+        fence(cx - L - 5, cz, 0, L);
+        fence(cx + 5, cz, 0, R2);
+      }
+    }
+    if (r() < 0.5) {
+      const s = r() < 0.5 ? -1 : 1, a9 = s < 0 ? -L - 5 : 5 + R2, n = r.int(20, 50);
+      if (az) fence(Math.min(cx, cx - fx * n), cz + a9, 0, n);
+      else fence(cx + a9, Math.min(cz, cz - fz * n), 1, n);
+    }
+    const mx = d.x + fx * (at2 * PX + 0.5) + (az ? 0 : 1.2), mz = d.z + fz * (at2 * PX + 0.5) + (az ? 1.2 : 0);
+    if (free(mx, mz, 0.4, 0.5)) boxes.push({ x: mx, z: mz, n: H2.n, up: r() < 0.3 ? 1 : 0, v: r.int(0, 99) });
+    for (let i = 0; i < 5; i++) if (r() < 0.55) {
+      const s = r.int(0, 3), u = (r() - 0.5) * 6, [x, z] = s & 1 ? houseAt(H2, s === 1 ? 5.15 : -5.15, u) : houseAt(H2, u, s ? -4.6 : 4.6);
+      const o = [doorAt(H2), doorAt(H2, 1)];
+      if (!o.some((q) => Math.hypot(q.x - x, q.z - z) < 1.5)) bushes.push({ x, z, s: 0.5 + 0.5 * r() });
+    }
+  }
+  for (let i = r.int(0, 2); i > 0; i--) fence(r.int(4, 190), r.int(6, 230), r() < 0.5 ? 1 : 0, r.int(30, 110));
+  const nt = r() < 0.62 ? r.int(1, 3) : 0;
+  for (let i = 0; i < nt; i++) {
+    const x = X + 2 + r() * 44, z = Z3 + 2 + r() * 44;
+    if (free(x, z, 3.2, 1.6) && !trees.some((t) => Math.hypot(t.x - x, t.z - z) < 5)) trees.push({ x, z, s: 0.8 + 0.6 * r(), a: r() * 6.28, v: r.int(0, 2) });
+  }
+  if (hash(seed, bx, bz, 9450) / 4294967296 < 0.11) {
+    let b = null;
+    for (let i = 0; i < 16; i++) {
+      const x = X + 6 + r() * 36, z = Z3 + 6 + r() * 36, y = bare(seed, x, z);
+      if (free(x, z, 5, 8) && (!b || y > b.y)) b = { x, z, y };
+    }
+    if (b && b.y > 9) {
+      const s = 2.1, h = [[-s, -s], [s, -s], [s, s], [-s, s]].map(([a, c]) => land(seed, b.x + a, b.z + c));
+      towers.push({ x: b.x, z: b.z, y: Math.max(...h), lo: Math.min(...h), rot: 0 });
+      for (let i = trees.length; i--; ) if (Math.hypot(trees[i].x - b.x, trees[i].z - b.z) < 6) trees.splice(i, 1);
+    }
+  }
+  for (let i = Math.floor((X - 150) / STEP); i <= Math.ceil((X + 60) / STEP); i++) for (let j = Math.floor((Z3 - HILZ - 150) / STEP); j <= Math.ceil((Z3 - HILZ + 60) / STEP); j++) {
+    let x = i * STEP + 96, z = j * STEP + 96;
+    for (let q = 0; q < 24; q++) {
+      x = x * 0.5 + 0.5 * roadX(seed, i, z);
+      z = z * 0.5 + 0.5 * roadZ(seed, j, x);
+    }
+    for (const [a, b, n] of [[4.4, 5.2, 0], [-4.4, -5.2, 2]]) {
+      const sx = x + a, sz = z + HILZ + b;
+      if (sx >= X && sz >= Z3 && sx < X + BLM && sz < Z3 + BLM && road(seed, sx, sz) > RW + 0.35) signs.push({ x: sx, z: sz, n });
+    }
+  }
+  P = { seed, bx, bz, houses, fences, trees, towers, signs, mail: boxes, bushes, exits };
+  plans3.set(k, P);
+  if (plans3.size > 400) plans3.delete(plans3.keys().next().value);
+  return P;
+}
+function mask(P, M) {
+  for (const f of P.fences) for (let i = 0; i < f.n; i++) M[(f.z + (f.az ? i : 0)) * BL + f.x + (f.az ? 0 : i)] = PICK;
+  for (const H2 of P.houses) {
+    for (let v = 0; v < HD; v++) for (let u = 0; u < HW; u++) {
+      const e = u === 0 || v === 0 || u === HW - 1 || v === HD - 1, [x, z] = spin(H2, u, v);
+      M[z * BL + x] = e ? OW : OPEN;
+    }
+    for (const h of HOLES) for (let i = h.a; i < h.b; i++) {
+      const [x, z] = spin(H2, ...[[i, HD - 1], [HW - 1, i], [i, 0], [0, i]][h.s]);
+      M[z * BL + x] = KIND[h.f];
+    }
+  }
+}
+var FINDS = { kit: ["can_beans", "can_soup", "can_peaches", "pretzels", "cereal", "water", "pbutter", "bread", "crackers", "water"], liv: ["note", "coin", "pencil", "battery", "candle", "radio", "note", "photo_"], bed: ["gauze", "battery", "torch", "fabricr", "note", "coin", "notebook", "aid"], shed: ["nails", "scrap", "wire", "battery", "torch", "hammer"] };
+var SPOTS = [["kit", 6, 2.6, 0.93], ["kit", 10, 2.6, 0.93], ["kit", 16, 2.6, 0.93], ["liv", 9, 27.5, 0.47], ["liv", 17, 36, 0], ["bed", 4, 32, 3.24], ["bed", 27, 5, 2.7], ["liv", 38, 4, 2.7]];
+function makeHills(seed, bx, bz, ITEMS2) {
+  const P = hillPlan(seed, bx, bz), M = new Uint8Array(BL * BL), R2 = new Int16Array(BL * BL).fill(-1), r = rand(seed, bx, bz, 9460), props = [], rooms = [];
+  mask(P, M);
+  const add = (k, x, z, rot, o) => {
+    const p = { id: bx + "," + bz + "," + props.length, k, x: x - bx * BLM, z: z - bz * BLM, r: rot, v: Math.floor(r() * 1e3), ...o };
+    props.push(p);
+    return p;
+  };
+  for (const H2 of P.houses) {
+    rooms.push({ x0: H2.x0 + 1, z0: H2.z0 + 1, x1: H2.x0 + H2.w - 1, z1: H2.z0 + H2.d - 1, n: rooms.length, big: H2.w * H2.d, links: 1, use: "house" });
+    for (let z = H2.z0 + 1; z < H2.z0 + H2.d - 1; z++) for (let x = H2.x0 + 1; x < H2.x0 + H2.w - 1; x++) R2[z * BL + x] = rooms.length - 1;
+    for (const b of [0, 1]) {
+      const d = doorAt(H2, b);
+      add("door", d.x, d.z, d.n, { y: H2.y, side: b ? 1 : -1, open: r() < 0.2 ? 0.4 + r() : 0, hill: H2.id });
+    }
+    {
+      const [x, z] = planAt(H2, 6.2, 11), a = H2.n + (H2.mir ? 3 : 1) & 3;
+      add("c_bed2", x, z, a, { y: H2.y + FH });
+    }
+    {
+      const [x, z] = planAt(H2, 5, 27.5), a = H2.n + (H2.mir ? 3 : 1) & 3;
+      add("couch", x, z, a, { y: H2.y });
+    }
+    for (const [pool, u, v, y] of SPOTS) {
+      if (r() > 0.34) continue;
+      let k = r.pick(FINDS[pool]);
+      if (k.endsWith("_") || !ITEMS2[k]) continue;
+      const [x, z] = planAt(H2, u, v), p = add("spot", x, z, 0, { y: H2.y + y }), l = { u: p.id + ":0", k, s: "f", a: r() * 6.28 };
+      if (k === "note") l.n = Math.floor(r() * 60);
+      if (k === "coin") l.c = r.int(1, 3);
+      if (k === "torch") l.q = Math.round((0.25 + 0.7 * r()) * 100) / 100;
+      p.loot = [l];
+    }
+  }
+  if (r() < 0.16) for (let i = 0; i < 20; i++) {
+    const x = bx * BLM + 4 + r() * 40, z = bz * BLM + 4 + r() * 40;
+    if (M[Math.floor((z - bz * BLM) / PX) * BL + Math.floor((x - bx * BLM) / PX)] !== OPEN || P.houses.some((h) => inHouse2(h, x, z, 0.6))) continue;
+    const p = add("spot", x, z, 0, { y: Math.round(land(seed, x, z) * 1e3) / 1e3 });
+    p.loot = [{ u: p.id + ":0", k: r.pick(["coin", "chalk", "glow", "scrap", "battery", "stud"]), s: "f", a: r() * 6.28 }];
+    break;
+  }
+  return { seed, bx, bz, st: "hills", M, R: R2, rooms, doors: [], lamps: [], props, decals: [], holes: [], dark: 0, hills: P, P };
+}
+
 // src/world/hotel.js
 var BAY = 24;
 var NB = 10;
@@ -1589,16 +1908,16 @@ var CORR = [[54, 67], [174, 187]];
 var ROWS = [{ z0: 1, z1: 53, door: 53, n: 0, c: 0 }, { z0: 68, z1: 120, door: 67, n: 2, c: 0 }, { z0: 121, z1: 173, door: 173, n: 0, c: 1 }, { z0: 188, z1: 240, door: 187, n: 2, c: 1 }];
 var isHotel = (bz) => bz <= HOTB && bz >= ARCB;
 var U = (s, ...a) => hash(s, ...a) / 4294967296;
-var plans3 = /* @__PURE__ */ new Map();
+var plans4 = /* @__PURE__ */ new Map();
 var conn = (seed, bx) => [building(seed, Math.floor((bx + 4) / PITCH))].some((s) => s.lx === bx || s.lx2 === bx) ? 2 : 1 + hash(seed, bx, 5051) % 8;
 var PITCH = 16;
 var FLOORS = 8;
 var FP = 6;
 var FM = FP * BL * PX;
-var sites = /* @__PURE__ */ new Map();
+var sites2 = /* @__PURE__ */ new Map();
 function building(seed, i) {
   const k = seed + ":" + i;
-  let s = sites.get(k);
+  let s = sites2.get(k);
   if (!s) {
     const r = rand(seed, i, 5049);
     s = { i, x0: i * PITCH, w: r.int(4, 6), d: r.int(2, 4) };
@@ -1608,8 +1927,8 @@ function building(seed, i) {
     s.lz2 = (s.lz + Math.floor(s.d / 2)) % s.d;
     s.dim = [0, 0, 0, 0, 0, 0, 0, 0].map((_, f) => f === 0 || f === 7 ? 0 : r() < 0.22 ? 1 : 0);
     s.gold = r.int(1, 5);
-    sites.set(k, s);
-    if (sites.size > 60) sites.delete(sites.keys().next().value);
+    sites2.set(k, s);
+    if (sites2.size > 60) sites2.delete(sites2.keys().next().value);
   }
   return s;
 }
@@ -1627,13 +1946,13 @@ function kindOf2(seed, bx, bz) {
 }
 function hotelPlan(seed, bx, bz) {
   const key = seed + ":" + bx + ":" + bz;
-  let P = plans3.get(key);
+  let P = plans4.get(key);
   if (P) return P;
   const r = rand(seed, bx, bz, 5053), kind = kindOf2(seed, bx, bz), c = conn(seed, bx), S0 = site(seed, bx, bz);
   P = { bx, bz, kind, c, S: S0, rooms: [], keys: [], hall: null, exits: [], lifts: [], nums: S0 ? (S0.f + 1) * 1e3 + (bx - S0.x0 + (bz - S0.z0) * S0.w) * 40 : 0, lift: S0 && S0.lift, dim: S0 ? S0.dim[S0.f] : 0 };
   if (!S0) {
     P.none = 1;
-    plans3.set(key, P);
+    plans4.set(key, P);
     return P;
   }
   P.west = bx === S0.x0;
@@ -1717,8 +2036,8 @@ function hotelPlan(seed, bx, bz) {
     P.hall.gx = (P.hall.gate * BAY + 12) * PX;
     P.hall.gz = ((P.hall.side ? 173 : 67) + 0.5) * PX;
   }
-  plans3.set(key, P);
-  if (plans3.size > 60) plans3.delete(plans3.keys().next().value);
+  plans4.set(key, P);
+  if (plans4.size > 60) plans4.delete(plans4.keys().next().value);
   return P;
 }
 function inside3(q) {
@@ -2065,7 +2384,7 @@ var GLOWS = [CYAN, YEL, PINK, GRN, AMB, BLU, RED, CYAN, MAG, YEL, GRN, WHI];
 var isOpenKind = (k) => k === "walk" || k === "food" || k === "entry" || k === "cine";
 var U2 = (s, ...a) => hash(s, ...a) / 4294967296;
 var malls = /* @__PURE__ */ new Map();
-var plans4 = /* @__PURE__ */ new Map();
+var plans5 = /* @__PURE__ */ new Map();
 var PITCHA = 20;
 function mall(seed, i) {
   const k = seed + ":" + i;
@@ -2113,12 +2432,12 @@ function gaps(seed, bx, bz, ax) {
 }
 function arcadePlan(seed, bx, bz) {
   const key = seed + ":" + bx + ":" + bz;
-  let P = plans4.get(key);
+  let P = plans5.get(key);
   if (P) return P;
   const m = mallAt(seed, bx, bz), kind = kindOf3(seed, bx, bz), r = rand(seed, bx, bz, 6105);
   P = { bx, bz, kind, mall: m, game: kind === "space" || kind === "rings", none: !m, exits: [], backs: [], cols: [], mach: [], neon: [], lamps: [], signs: [], keep: [], gaps: [], v: Math.floor(r() * 4), top: TOPS[kind] };
-  plans4.set(key, P);
-  if (plans4.size > 90) plans4.delete(plans4.keys().next().value);
+  plans5.set(key, P);
+  if (plans5.size > 90) plans5.delete(plans5.keys().next().value);
   if (!m) return P;
   const G = P.gaps = [gaps(seed, bx, bz + 1, 1), gaps(seed, bx + 1, bz, 0), gaps(seed, bx, bz, 1), gaps(seed, bx, bz, 0)];
   const kinds = P.next = [kindOf3(seed, bx, bz + 1), kindOf3(seed, bx + 1, bz), kindOf3(seed, bx, bz - 1), kindOf3(seed, bx - 1, bz)];
@@ -2851,7 +3170,7 @@ function raw(seed, bx, bz, opt) {
   const k = seed + ":" + bx + ":" + bz;
   let b = blocks.get(k);
   if (b) return b;
-  b = isPool(bz) ? makePool(seed, bx, bz, LAMP) : isArcade(bz) ? makeArcade(seed, bx, bz, LAMP, stuffArcade) : isHotel(bz) ? makeHotel(seed, bx, bz, LAMP, stuffHotel) : make(seed, bx, bz, opt || {});
+  b = isHills(bz) ? makeHills(seed, bx, bz, ITEMS) : isPool(bz) ? makePool(seed, bx, bz, LAMP) : isArcade(bz) ? makeArcade(seed, bx, bz, LAMP, stuffArcade) : isHotel(bz) ? makeHotel(seed, bx, bz, LAMP, stuffHotel) : make(seed, bx, bz, opt || {});
   blocks.set(k, b);
   if (blocks.size > 40) blocks.delete(blocks.keys().next().value);
   return b;
@@ -3183,11 +3502,11 @@ var Damage = class {
   stamp(q, u, v, r, k, blood, id) {
     const R2 = r * 2.1, x0 = Math.max(0, Math.floor((u - R2) / TEX)), x1 = Math.min(MW - 1, Math.ceil((u + R2) / TEX)), y0 = Math.max(0, Math.floor((v - R2) / TEX)), y1 = Math.min(MH - 1, Math.ceil((v + R2) / TEX));
     if (x1 < 0 || x0 >= MW) return false;
-    const ph = h01(id, 1, 2, 3) * 6.283, lobes = 5 + Math.floor(h01(id, 4, 5, 6) * 3), cr = [];
+    const ph2 = h01(id, 1, 2, 3) * 6.283, lobes = 5 + Math.floor(h01(id, 4, 5, 6) * 3), cr = [];
     for (let i = 0; i < 4; i++) cr.push(h01(id, i, 7, 8) * 6.283);
     let any = false;
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-      const dx = (x + 0.5) * TEX - u, dy = (y + 0.5) * TEX - v, d = Math.hypot(dx, dy), an = Math.atan2(dy, dx), rr = r * (1 + 0.2 * Math.sin(an * lobes + ph) + 0.3 * (h01(x, y, id, 9) - 0.5));
+      const dx = (x + 0.5) * TEX - u, dy = (y + 0.5) * TEX - v, d = Math.hypot(dx, dy), an = Math.atan2(dy, dx), rr = r * (1 + 0.2 * Math.sin(an * lobes + ph2) + 0.3 * (h01(x, y, id, 9) - 0.5));
       let g = d < rr ? 1 - 0.55 * (d / rr) * (d / rr) : Math.max(0, 0.45 * (1 - (d - rr) / (r * 0.7)));
       if (d < R2) for (const c of cr) {
         const da = Math.abs(Math.atan2(Math.sin(an - c), Math.cos(an - c)));
@@ -3396,9 +3715,9 @@ function check(e, b, skip) {
   const r = RECIPE[b.k];
   if (!r) return "unknown";
   const near = e.boxes(b.x, b.z, 3.4).filter((q) => q.id !== skip);
-  const clear = (w, d, y0, y1, a2, flat) => {
+  const clear = (w, d, y0, y1, a2, flat2) => {
     const me = { x: b.x, z: b.z, w: w / 2 - 0.01, d: d / 2 - 0.01, a: a2 };
-    for (const p of e.people || []) if (!flat && overlap2(me, { x: p.x, z: p.z, w: 0.2, d: 0.2, a: 0 })) return "Somebody is standing there.";
+    for (const p of e.people || []) if (!flat2 && overlap2(me, { x: p.x, z: p.z, w: 0.2, d: 0.2, a: 0 })) return "Somebody is standing there.";
     for (const q of near) {
       if (y1 <= q.y + 0.015 || y0 >= q.h - 0.015) continue;
       if (overlap2(me, q)) return "Something is in the way.";

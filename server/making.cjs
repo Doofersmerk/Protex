@@ -280,6 +280,8 @@ var HTALL = 1.15;
 var HOTH = H * HTALL;
 var ARCB = -190;
 var ARCZ = ARCB * BLM;
+var HILB = 200;
+var HILZ = HILB * BLM;
 
 // src/build/wood.js
 var WOODS = [

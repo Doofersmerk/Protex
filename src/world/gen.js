@@ -1,7 +1,7 @@
 // Level 0: the plan. A block (48 m) is cut into rooms and corridors, neighbours are joined, rooms get pillars, stubs and niches; the result is a picture of 0.2 m pixels that walls, light and collision are all made from.
 import { stock, thin } from './stock.js'; import { BL, PX, OPEN, WALL, LINTEL, LOW, DIFF } from '../config.js';
 import { hash, rand, vnoise } from '../rng.js';
-import { furnish } from './furnish.js'; import { isPool, makePool } from './pool.js'; import { isHotel, makeHotel } from './hotel.js'; import { stuffHotel } from './hotelstuff.js'; import { isArcade, makeArcade } from './arcade.js'; import { stuffArcade } from './arcadestuff.js'; import { isWay, carveWay, ROOM as WR, RINGW } from './way.js'; import { isHall, hallPlan, drawHall, inHouse, TOP } from './hall.js';
+import { furnish } from './furnish.js'; import { isPool, makePool } from './pool.js'; import { isHills, makeHills } from './hills.js'; import { ITEMS } from '../items.js'; import { isHotel, makeHotel } from './hotel.js'; import { stuffHotel } from './hotelstuff.js'; import { isArcade, makeArcade } from './arcade.js'; import { stuffArcade } from './arcadestuff.js'; import { isWay, carveWay, ROOM as WR, RINGW } from './way.js'; import { isHall, hallPlan, drawHall, inHouse, TOP } from './hall.js';
 
 const TH = 1;
 // what an area is like; neighbouring blocks tend to be alike
@@ -55,7 +55,7 @@ function sideJoins(seed, bx, bz, side) {                                       /
 const blocks = new Map();
 export function block(seed, bx, bz, opt) { const b = raw(seed, bx, bz, opt); return seed === MENU ? b : thin(stock(b), opt); }
 export function raw(seed, bx, bz, opt) {
-  const k = seed + ':' + bx + ':' + bz; let b = blocks.get(k); if (b) return b; b = isPool(bz) ? makePool(seed, bx, bz, LAMP) : isArcade(bz) ? makeArcade(seed, bx, bz, LAMP, stuffArcade) : isHotel(bz) ? makeHotel(seed, bx, bz, LAMP, stuffHotel) : make(seed, bx, bz, opt || {}); blocks.set(k, b); if (blocks.size > 40) blocks.delete(blocks.keys().next().value); return b;
+  const k = seed + ':' + bx + ':' + bz; let b = blocks.get(k); if (b) return b; b = isHills(bz) ? makeHills(seed, bx, bz, ITEMS) : isPool(bz) ? makePool(seed, bx, bz, LAMP) : isArcade(bz) ? makeArcade(seed, bx, bz, LAMP, stuffArcade) : isHotel(bz) ? makeHotel(seed, bx, bz, LAMP, stuffHotel) : make(seed, bx, bz, opt || {}); blocks.set(k, b); if (blocks.size > 40) blocks.delete(blocks.keys().next().value); return b;
 }
 export function forget() { blocks.clear(); parts.clear(); }
 

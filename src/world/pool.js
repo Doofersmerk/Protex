@@ -1,7 +1,7 @@
 // Level 37. The pools: halls of tile, sixteen metres each, joined by arches, and warm water in nearly all of them. It lies in the same endless plane as Level 0, only so far away that nobody can walk there; that way saving, building and playing together work without knowing about it.
-import { BL, PX, OPEN, WALL, LINTEL, POOLB, COL } from '../config.js'; import { valveSpot } from './way.js'; import { hash, rand } from '../rng.js';
+import { BL, PX, OPEN, WALL, LINTEL, POOLB, HILB, COL } from '../config.js'; import { valveSpot } from './way.js'; import { hash, rand } from '../rng.js';
 export const CELL = 80, TW = 3, CM = .05, TALL = 1.5, POOLH = 4.05, WATER = -.13, COLR = .4456;          // px a hall, px a wall, depth steps of 5 cm, how much higher everything is than in Level 0, where the ceiling and the water are, how thick a column is (fourteen tiles round)
-export const isPool = bz => bz >= POOLB; const DEEP = 25;
+export const isPool = bz => bz >= POOLB && bz < HILB; const DEEP = 25;
 const inside = (P, x, z) => { let o = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > z) !== (P[j][1] > z) && x < (P[j][0] - P[i][0]) * (z - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) o = !o; return o; };
 // a basin: a closed curve, its depth, and the wide steps at one side (0 -z, 1 +x, 2 +z, 3 -x). All in metres of the block, depths in units of 5 cm
 export function basin(poly, deep, sd, base) {

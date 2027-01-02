@@ -1,7 +1,7 @@
 // What is read or written in the hand: notes, old maps, and the notebook with its four parts: pages, a map that draws itself, places one wants to find again, and every note one has read.
 import * as T from 'three'; import { Panel, INK, PEN, RED, sheetMat, FONT } from './panel.js'; import { Plan } from './plan.js'; import { NOTES } from '../items.js'; import { WAYNOTES } from '../world/way.js'; import { block } from '../world/gen.js'; import { BL, PX, WALL, levelAt } from '../config.js'; import { clock } from './pages.js'; import { A } from '../audio.js';
 const v1 = new T.Vector3(), v2 = new T.Vector3(), M = new T.Matrix4(), HAND = '#3a3a3c', INKS = ['#39393d', '#2b4a9a', '#a3241c', '#2c6a3a'], TABS = [['pages', 'Pages'], ['map', 'Map'], ['places', 'Places'], ['notes', 'Notes found']], MAXP = 60, FULL = 110000, ZOOM = [13, 24, 44, 90];
-const BIG = 1.36, LN = 50, L0 = 196, LX = 112, LEVEL = { 0: 'Level 0', 37: 'Poolrooms', 5: 'Hotel', 64: 'ARCADE' }; export const noteText = n => n >= 900 ? WAYNOTES[n - 900] || '' : NOTES[(n || 0) % NOTES.length];
+const BIG = 1.36, LN = 50, L0 = 196, LX = 112, LEVEL = { 0: 'Level 0', 37: 'Poolrooms', 5: 'Hotel', 64: 'ARCADE', 94: 'The Hills' }; export const noteText = n => n >= 900 ? WAYNOTES[n - 900] || '' : NOTES[(n || 0) % NOTES.length];
 export class Leaf extends Panel {
   constructor(g, i) {
     super({ w: .16, h: .205, px: 800, lit: .45 }); this.g = g; this.i = i; this.visible = false; this.it = null; this.reach = .9; this.page = 0; this.pic = null; this.tab = 'pages'; this.z = 1; this.col = 0; this.fat = 0; this.rub = false; this.list = false; this.read = null; this.im = new Map(); this.t = 0; this.due = 0;
