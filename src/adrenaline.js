@@ -15,7 +15,7 @@ export class Rush {
   // how close to one's heels it is, 0 to 1
   fear() {
     const g = this.g, h = g.player.head, me = g.net && g.net.on ? g.net.slot : 0; let f = 0; if (g.dying) return 0;
-    for (const q of [...g.dimmers, ...g.gaunts]) {
+    for (const q of [...g.dimmers, ...g.gaunts, g.watcher]) {
       if (!q || !q.on || q.downed || q.film) continue; if (q.mine) return 1; const r = Math.hypot(q.p.x - h.x, q.p.z - h.z, (q.p.y || 0) - g.player.y); if (r > 24) continue;
       if (q.st === 'hunt') { const at = q.mark && q.mark.slot != null && q.mark.slot !== me ? .62 : 1; f = Math.max(f, at * clamp(1.22 - r / 22, .35, 1)); } else if (q.st !== 'leave' && r < 9 && g.player.clearLine(h.x, h.z, q.p.x, q.p.z, 1.2)) f = Math.max(f, clamp(.72 - r / 18, .2, .6));
     } return f;

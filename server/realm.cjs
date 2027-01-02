@@ -1707,6 +1707,11 @@ function siteOf(seed, bx, bz) {
   if (sites.size > 3e3) sites.delete(sites.keys().next().value);
   return L;
 }
+var housesNear = (seed, x, z, r) => {
+  const o = [];
+  for (let b = Math.floor((z - r) / BLM); b <= Math.floor((z + r) / BLM); b++) for (let a = Math.floor((x - r) / BLM); a <= Math.floor((x + r) / BLM); a++) for (const h of siteOf(seed, a, b)) if (Math.abs(h.x - x) < r + 5 && Math.abs(h.z - z) < r + 5) o.push(h);
+  return o;
+};
 var near9 = /* @__PURE__ */ new Map();
 function padsOf(seed, bx, bz) {
   const k = seed + ":" + bx + ":" + bz;
@@ -1762,11 +1767,52 @@ function hillPlan(seed, bx, bz) {
   if (P) return P;
   const r = rand(seed, bx, bz, 9440), X = bx * BLM, Z3 = bz * BLM, houses = siteOf(seed, bx, bz), fences = [], trees = [], towers = [], signs = [], boxes = [], bushes = [];
   const exits = exitsNear(seed, X + 24, Z3 + 24, 24).filter((e) => e.x >= X && e.z >= Z3 && e.x < X + BLM && e.z < Z3 + BLM), ex9 = exitsNear(seed, X + 24, Z3 + 24, 50);
+  const far = [], around = housesNear(seed, X + 24, Z3 + 24, 24 + 20);
+  for (let i = Math.floor((X - 150) / STEP); i <= Math.ceil((X + 60) / STEP); i++) for (let j = Math.floor((Z3 - HILZ - 150) / STEP); j <= Math.ceil((Z3 - HILZ + 60) / STEP); j++) {
+    let x = i * STEP + 96, z = j * STEP + 96;
+    for (let q = 0; q < 24; q++) {
+      x = x * 0.5 + 0.5 * roadX(seed, i, z);
+      z = z * 0.5 + 0.5 * roadZ(seed, j, x);
+    }
+    for (const [a, b, n] of [[4.4, 5.2, 0], [-4.4, -5.2, 2]]) {
+      const sx = x + a, sz = z + HILZ + b;
+      if (sx > X - 9 && sz > Z3 - 9 && sx < X + BLM + 9 && sz < Z3 + BLM + 9 && road(seed, sx, sz) > RW + 0.35) (sx >= X && sz >= Z3 && sx < X + BLM && sz < Z3 + BLM ? signs : far).push({ x: sx, z: sz, n });
+    }
+  }
+  const poles = [], rocks = [], weeds = [], pole = (i, k2) => {
+    const z = k2 * 34 + 9, x = roadX(seed, i, z) - 4.9 - k2 % 3 * 0.25;
+    return [x, z + HILZ];
+  }, lost = (x, z) => road(seed, x, z) < RW + 0.5 || z < HILZ + 4 || [...signs, ...far].some((q) => Math.hypot(q.x - x, q.z - z) < 1.3) || exitsNear(seed, x, z, 8).some((e) => Math.hypot(e.x - x, e.z - z) < 2.5), line = [], posts = [...signs, ...far].map((q) => [q.x, q.z, 0.1]);
+  for (let i = Math.floor((X - 190) / STEP); i <= Math.ceil((X + 90) / STEP); i++) for (let k2 = Math.floor((Z3 - HILZ - 60) / 34); k2 <= Math.ceil((Z3 - HILZ + 70) / 34); k2++) {
+    const [x, z] = pole(i, k2), [nx, nz] = pole(i, k2 + 1);
+    if (x < X - 14 || x > X + BLM + 14) continue;
+    const bare2 = lost(x, z);
+    let wire = !bare2 && !lost(nx, nz);
+    if (wire) for (let q = 0; q <= 12 && wire; q++) {
+      const a = x + (nx - x) * q / 12, b = z + (nz - z) * q / 12;
+      if (housesNear(seed, a, b, 8).some((h) => inHouse2(h, a, b, 1.9))) wire = false;
+    }
+    if (!bare2) posts.push([x, z, 0.16]);
+    if (wire) line.push([x, z, nx, nz]);
+    if (x < X || z < Z3 || x >= X + BLM || z >= Z3 + BLM) continue;
+    poles.push({ x, z, nx, nz, bare: bare2 ? 1 : 0, wire: wire ? 1 : 0, v: k2 & 3 });
+  }
+  for (const e of ex9) for (const q of [-0.58, 0.58]) posts.push([e.x, e.z + q, 0.12]);
+  const offWire = (x, z, r3) => line.every(([a, b, c, d]) => {
+    const ex = c - a, ez = d - b, t = Math.max(0, Math.min(1, ((x - a) * ex + (z - b) * ez) / (ex * ex + ez * ez)));
+    return Math.hypot(a + ex * t - x, b + ez * t - z) > r3;
+  }), offPost = (x, z, r3) => posts.every((q) => Math.hypot(q[0] - x, q[1] - z) > r3 + q[2]), offFence = (x, z, r3) => fences.every((f) => {
+    const a = X + (f.x + 0.5) * PX, b = Z3 + (f.z + 0.5) * PX, l = f.n * PX, u = f.az ? z - b : x - a, v = f.az ? x - a : z - b;
+    return Math.hypot(Math.max(0, -u, u - l), v) > r3;
+  }), offHouse = (x, z, r3) => around.every((h) => {
+    const [u, v] = houseIn(h, x, z);
+    return Math.hypot(Math.max(0, Math.abs(u) - HW * PX / 2 - 0.5), Math.max(0, Math.abs(v) - HD * PX / 2 - 1.3)) > r3;
+  });
   const free = (x, z, o, e = o) => road(seed, x, z) > RW + e && !houses.some((h) => inHouse2(h, x, z, o)) && !ex9.some((q) => Math.hypot(q.x - x, q.z - z) < 4.5), fence = (x, z, az, n) => {
     const L = [];
     for (let i = 0; i < n; i++) {
       const px = x + (az ? 0 : i), pz = z + (az ? i : 0);
-      if (px < 1 || pz < 1 || px > BL - 2 || pz > BL - 2 || !free(X + (px + 0.5) * PX, Z3 + (pz + 0.5) * PX, 0.5, 1.1)) {
+      if (px < 1 || pz < 1 || px > BL - 2 || pz > BL - 2 || !free(X + (px + 0.5) * PX, Z3 + (pz + 0.5) * PX, 0.5, 1.1) || !offPost(X + (px + 0.5) * PX, Z3 + (pz + 0.5) * PX, 0.34) || fences.some((f) => f.az !== az && Math.hypot(f.az ? f.x - px : Math.max(f.x - px, px - f.x - f.n, 0), f.az ? Math.max(f.z - pz, pz - f.z - f.n, 0) : f.z - pz) < 2 && !(i < 2 || i > n - 3))) {
         L.push(0);
         continue;
       }
@@ -1799,7 +1845,7 @@ function hillPlan(seed, bx, bz) {
       else fence(cx + a9, Math.min(cz, cz - fz * n), 1, n);
     }
     const mx = d.x + fx * (at2 * PX + 0.5) + (az ? 0 : 1.2), mz = d.z + fz * (at2 * PX + 0.5) + (az ? 1.2 : 0);
-    if (free(mx, mz, 0.4, 0.5)) boxes.push({ x: mx, z: mz, n: H2.n, up: r() < 0.3 ? 1 : 0, v: r.int(0, 99) });
+    if (free(mx, mz, 0.4, 0.5) && offPost(mx, mz, 0.5) && offFence(mx, mz, 0.3)) posts.push([mx, mz, 0.25]), boxes.push({ x: mx, z: mz, n: H2.n, up: r() < 0.3 ? 1 : 0, v: r.int(0, 99) });
     for (let i = 0; i < 5; i++) if (r() < 0.55) {
       const s = r.int(0, 3), u = (r() - 0.5) * 6, [x, z] = s & 1 ? houseAt(H2, s === 1 ? 5.15 : -5.15, u) : houseAt(H2, u, s ? -4.6 : 4.6);
       const o = [doorAt(H2), doorAt(H2, 1)];
@@ -1809,49 +1855,30 @@ function hillPlan(seed, bx, bz) {
   for (let i = r.int(0, 2); i > 0; i--) fence(r.int(4, 190), r.int(6, 230), r() < 0.5 ? 1 : 0, r.int(30, 110));
   const nt = r() < 0.62 ? r.int(1, 3) : 0;
   for (let i = 0; i < nt; i++) {
-    const x = X + 2 + r() * 44, z = Z3 + 2 + r() * 44;
-    if (free(x, z, 3.2, 1.6) && !trees.some((t) => Math.hypot(t.x - x, t.z - z) < 5)) trees.push({ x, z, s: 0.8 + 0.6 * r(), a: r() * 6.28, v: r.int(0, 2) });
+    const x = X + 2.5 + r() * 43, z = Z3 + 2.5 + r() * 43;
+    const s = 0.8 + 0.6 * r(), a = r() * 6.28, v = r.int(0, 2);
+    if (free(x, z, 3.2, 1.6) && offHouse(x, z, 2.45 * s + 0.1) && offPost(x, z, 2.2 * s + 1) && offWire(x, z, 2.1 * s + 1.1) && offFence(x, z, 0.6) && !trees.some((t) => Math.hypot(t.x - x, t.z - z) < (t.s + s) * 1.7)) trees.push({ x, z, s, a, v });
   }
   if (hash(seed, bx, bz, 9450) / 4294967296 < 0.11) {
     let b = null;
     for (let i = 0; i < 16; i++) {
       const x = X + 6 + r() * 36, z = Z3 + 6 + r() * 36, y = bare(seed, x, z);
-      if (free(x, z, 5, 8) && (!b || y > b.y)) b = { x, z, y };
+      if (free(x, z, 5, 8) && offHouse(x, z, 5.6) && offWire(x, z, 5) && offFence(x, z, 3.4) && (!b || y > b.y)) b = { x, z, y };
     }
     if (b && b.y > 9) {
       const s = 2.1, h = [[-s, -s], [s, -s], [s, s], [-s, s]].map(([a, c]) => land(seed, b.x + a, b.z + c));
       towers.push({ x: b.x, z: b.z, y: Math.max(...h), lo: Math.min(...h), rot: 0 });
-      for (let i = trees.length; i--; ) if (Math.hypot(trees[i].x - b.x, trees[i].z - b.z) < 6) trees.splice(i, 1);
+      for (let i = trees.length; i--; ) if (Math.hypot(trees[i].x - b.x, trees[i].z - b.z) < 7.2) trees.splice(i, 1);
     }
-  }
-  const poles = [], rocks = [], weeds = [], pole = (i, k2) => {
-    const z = k2 * 34 + 9, x = roadX(seed, i, z) - 4.9 - k2 % 3 * 0.25;
-    return [x, z + HILZ];
-  };
-  for (let i = Math.floor((X - 150) / STEP); i <= Math.ceil((X + 60) / STEP); i++) for (let k2 = Math.floor((Z3 - HILZ - 9) / 34); k2 <= Math.ceil((Z3 - HILZ + 48) / 34); k2++) {
-    const [x, z] = pole(i, k2);
-    if (x < X || z < Z3 || x >= X + BLM || z >= Z3 + BLM || z < HILZ + 4) continue;
-    const [nx, nz] = pole(i, k2 + 1);
-    poles.push({ x, z, nx, nz, bare: road(seed, x, z) < RW + 0.5 ? 1 : 0, v: k2 & 3 });
   }
   for (let i = r.int(1, 5); i > 0; i--) {
     const x = X + 1 + r() * 46, z = Z3 + 1 + r() * 46;
-    if (free(x, z, 1.2, 0.5)) rocks.push({ x, z, s: 0.1 + 0.3 * r() * r(), a: r() * 6.28 });
+    const s = 0.1 + 0.3 * r() * r();
+    if (free(x, z, 1.2, 0.5) && offPost(x, z, 1.35 * s + 0.05) && offFence(x, z, 1.45 * s + 0.05) && !trees.some((t) => Math.hypot(t.x - x, t.z - z) < s * 1.35 + 0.35) && !towers.some((t) => Math.hypot(t.x - x, t.z - z) < 4)) rocks.push({ x, z, s, a: r() * 6.28 });
   }
   for (const f of fences) for (let i = 1; i < f.n; i += 2) if (hash(f.x + i, f.z, bx * 31 + bz, 7) % 5 < 3) {
     const o = (hash(f.x, f.z + i, bx, 9) % 100 / 100 - 0.5) * 0.34;
     weeds.push([X + (f.x + (f.az ? 0.5 : i)) * PX + (f.az ? o : 0), Z3 + (f.z + (f.az ? i : 0.5)) * PX + (f.az ? 0 : o), hash(i, f.x, f.z, 3) % 1e3 / 1e3]);
-  }
-  for (let i = Math.floor((X - 150) / STEP); i <= Math.ceil((X + 60) / STEP); i++) for (let j = Math.floor((Z3 - HILZ - 150) / STEP); j <= Math.ceil((Z3 - HILZ + 60) / STEP); j++) {
-    let x = i * STEP + 96, z = j * STEP + 96;
-    for (let q = 0; q < 24; q++) {
-      x = x * 0.5 + 0.5 * roadX(seed, i, z);
-      z = z * 0.5 + 0.5 * roadZ(seed, j, x);
-    }
-    for (const [a, b, n] of [[4.4, 5.2, 0], [-4.4, -5.2, 2]]) {
-      const sx = x + a, sz = z + HILZ + b;
-      if (sx >= X && sz >= Z3 && sx < X + BLM && sz < Z3 + BLM && road(seed, sx, sz) > RW + 0.35) signs.push({ x: sx, z: sz, n });
-    }
   }
   P = { seed, bx, bz, houses, fences, trees, towers, signs, mail: boxes, bushes, exits, poles, rocks, weeds };
   plans3.set(k, P);
@@ -4250,8 +4277,20 @@ var Authority = class {
         return buildAct(this, a, who);
       case "num": {
         const k = String(a.k).slice(0, 48);
-        if (!/^(arc|day|win):/.test(k)) return no("bad");
+        if (!/^(arc|day|win|fh):/.test(k)) return no("bad");
         w.open[k] = Math.max(0, Math.min(1e6, Math.round(+a.v || 0)));
+        if (k.startsWith("fh:")) {
+          const v = w.open[k];
+          delete w.open[k];
+          if (v) w.open[k] = v;
+          const L = Object.keys(w.open).filter((q) => q.startsWith("fh:"));
+          if (L.length > 60) {
+            delete w.open[L[0]];
+            this.emit({ d: "open", k: L[0], v: 0, by: "" });
+          }
+          this.emit({ d: "open", k, v, by: who });
+          return { ok: true };
+        }
         this.emit({ d: "open", k, v: w.open[k], by: who });
         return { ok: true };
       }
@@ -4271,7 +4310,7 @@ var Authority = class {
       case "rift": {
         const r = a.r;
         if (!this.may || !this.may(who)) return no("no");
-        if (!r || ![r.x, r.z].every(Number.isFinite) || ![0, 1, 2, 3].includes(r.n) || ![5, 37, ARC].includes(r.l) || levelAt(r.z) !== 0) return no("bad");
+        if (!r || ![r.x, r.z].every(Number.isFinite) || ![0, 1, 2, 3].includes(r.n) || ![5, 37, ARC, 94].includes(r.l) || levelAt(r.z) !== 0) return no("bad");
         const id = Math.max(Math.round((w.awake || 0) * 10), w.rift ? w.rift.id : 0) + 1;
         this.rift({ x: r.x, z: r.z, n: r.n, l: r.l, id, until: (w.awake || 0) + 600 });
         return { ok: true };
@@ -5000,7 +5039,7 @@ var Realm = class {
     old.name = p.name;
     if (k.rooms) old.rooms = k.rooms;
     old.yaw = num2(k.yaw, -99, 99);
-    old.y = num2(k.y, -6, 12);
+    old.y = num2(k.y, -6, 40);
     const x = num2(k.pos[0], -1e5, 1e5, old.pos[0]), z = num2(k.pos[1], -1e5, 1e5, old.pos[1]);
     if (!p.at || Math.hypot(x - p.at.x, z - p.at.z) < 12) old.pos = [x, z];
     this.dirty = true;
@@ -5174,6 +5213,7 @@ var Realm = class {
         if (p.slot !== this.lead) return no("no");
         break;
       case "event":
+        if (a.k === "watcher" && p.slot !== this.lead && !(a.v && (a.v.k === "noise" || /^(want|send)$/.test(a.v.k) && (this.rank(id) >= RANK.owner || !this.meta.owner && named(p.name))))) return no("no");
         if (a.k === "gaunt" && p.slot !== this.lead && !(a.v && (a.v.k === "flash" || /^(want|send)$/.test(a.v.k) && (this.rank(id) >= RANK.owner || !this.meta.owner && named(p.name))))) return no("no");
         if (a.k === "dimmer" && p.slot !== this.lead && !(a.v && /^(scent|flash)$/.test(a.v.k))) return no("no");
         break;
@@ -5181,6 +5221,7 @@ var Realm = class {
         if (a.all && !/ending/i.test(this.w.seedText || "")) return no("bad");
         break;
       case "num":
+        if (/^fh:/.test(a.k) && p.slot !== this.lead) return no("no");
         if (/^day:/.test(a.k)) {
           const day = Math.floor(this.w.t / 86400) + 1;
           if ((this.w.open[a.k] || 0) >= day) return no("day");
@@ -5326,6 +5367,7 @@ var Realm = class {
       return;
     }
     if (m.dim && slot === this.lead && Array.isArray(m.dim) && m.dim.length === 4 && m.dim.every(Number.isFinite)) this.q.push({ d: "dim", p: m.dim });
+    if (m.wat && slot === this.lead && Array.isArray(m.wat) && m.wat.length === 9 && m.wat.every(Number.isFinite)) this.q.push({ d: "wat", p: m.wat });
     if (m.gau && slot === this.lead && Array.isArray(m.gau) && m.gau.length === 6 && m.gau.every(Number.isFinite)) this.q.push({ d: "gau", p: m.gau });
   }
   flush() {
@@ -5348,7 +5390,7 @@ var Realm = class {
     if (w.nextRift == null) w.nextRift = w.awake + RIFT.every;
     if (w.awake >= w.nextRift) {
       w.nextRift = w.awake + RIFT.every;
-      if (!w.rift && Math.random() < this.odds) this.portal([5, 37, ARC][Math.floor(Math.random() * 3)], RIFT.stays);
+      if (!w.rift && Math.random() < this.odds) this.portal([5, 37, ARC, 94][Math.floor(Math.random() * 4)], RIFT.stays);
     }
     const S = w.seedText || "", gift = /^\s*pool\s*rooms\s*$/i.test(S) ? 37 : /^\s*(the\s*)?hotel\s*$/i.test(S) ? 5 : /^\s*(the\s*)?arcade\s*$/i.test(S) ? ARC : 0;
     if (gift && !w.riftGift && w.awake > 3) {
