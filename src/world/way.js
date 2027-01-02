@@ -1,14 +1,16 @@
 // The way out: which block of Level 0 it is in, the room it stands in, and where the four parts are. Pure numbers, the same for everybody.
 import { hash, rand } from '../rng.js'; import { isHall } from './hall.js'; import { ARC, PX, BLM } from '../config.js';
-export const PARTS = ['fuse', 'valve', 'mkey', 'gtoken'], WAYLV = [0, 37, 5, ARC], NEEDWINS = 3;
+export const PARTS = ['fuse', 'valve', 'mkey', 'gtoken', 'bknob'], WAYLV = [0, 37, 5, ARC, 94], NEEDWINS = 3;
+// how the door stands. In worlds from before there were hills it has only four parts: where it was open already it stays open
+export const wayOf = w => { const y = w && w.way; if (!y) return { p: [0, 0, 0, 0, 0], o: 0, n: 0 }; if (y.p.length < 5) y.p = [...y.p, ...[0, 0, 0, 0, 0].slice(y.p.length).map(() => y.o ? 1 : 0)]; return y; };
 export const ROOM = { x0: 84, z0: 92, x1: 156, z1: 144 }, RINGW = 10;
 const RINGB = [[2, 0], [0, 2], [-2, 0], [0, -2], [2, 1], [2, -1], [-2, 1], [-2, -1], [1, 2], [-1, 2], [1, -2], [-1, -2]], memo = new Map();
 export function wayBlock(seed) { let b = memo.get(seed); if (b) return b; const s = hash(seed, 0, 0, 9301) % 12; for (let i = 0; i < 12; i++) { b = RINGB[(s + i) % 12]; if (!isHall(seed, b[0], b[1])) break; } if (memo.size > 40) memo.clear(); memo.set(seed, b); return b; }
 export const isWay = (seed, bx, bz) => { const b = wayBlock(seed); return b[0] === bx && b[1] === bz; };
 // the door, in metres of the world: it stands at the north wall and looks to +z
 export function wayDoor(seed) { const [bx, bz] = wayBlock(seed); return { x: bx * BLM + (ROOM.x0 + ROOM.x1) / 2 * PX, z: bz * BLM + ROOM.z0 * PX }; }
-// three portals that never close: the pools, the hotel, the ARCADE
-export function wayRifts(seed) { const [bx, bz] = wayBlock(seed), X = bx * BLM, Z = bz * BLM, m = v => v * PX; return [{ x: X + m(ROOM.x0), z: Z + m(118), n: 1, l: 37, id: 9037, hub: 1 }, { x: X + m(120), z: Z + m(ROOM.z1), n: 2, l: 5, id: 9005, hub: 1 }, { x: X + m(ROOM.x1), z: Z + m(118), n: 3, l: ARC, id: 9064, hub: 1 }].map(r => ({ ...r, x: Math.round(r.x * 100) / 100, z: Math.round(r.z * 100) / 100, until: 1e12 })); }
+// four portals that never close: the pools, the hotel, the ARCADE, the hills
+export function wayRifts(seed) { const [bx, bz] = wayBlock(seed), X = bx * BLM, Z = bz * BLM, m = v => v * PX; return [{ x: X + m(ROOM.x0), z: Z + m(118), n: 1, l: 37, id: 9037, hub: 1 }, { x: X + m(120), z: Z + m(ROOM.z1), n: 2, l: 5, id: 9005, hub: 1 }, { x: X + m(ROOM.x1), z: Z + m(118), n: 3, l: ARC, id: 9064, hub: 1 }, { x: X + m(135.5), z: Z + m(ROOM.z0), n: 0, l: 94, id: 9094, hub: 1 }].map(r => ({ ...r, x: Math.round(r.x * 100) / 100, z: Math.round(r.z * 100) / 100, until: 1e12 })); }
 export function carveWay(fill, OPEN, WALL, LINTEL) { const { x0, z0, x1, z1 } = ROOM, g = RINGW + 1; fill(x0 - g, z0 - g, x1 + g, z1 + g, OPEN); fill(x0 - 1, z0 - 1, x1 + 1, z1 + 1, WALL); fill(x0, z0, x1, z1, OPEN); fill(x0 + 5, z1, x0 + 14, z1 + 1, LINTEL); fill(x1 - 14, z1, x1 - 5, z1 + 1, LINTEL); }
 export const inWay = (x, z, e = 0) => x > (ROOM.x0 - RINGW - 1) * PX - e && x < (ROOM.x1 + RINGW + 1) * PX + e && z > (ROOM.z0 - RINGW - 1) * PX - e && z < (ROOM.z1 + RINGW + 1) * PX + e;
 // somebody was here before: what stands in the room
@@ -24,4 +26,4 @@ export function wayArrows(b, seed) {
 }
 // pools: in every second block a wheel lies on the ground of a deep basin
 export function valveSpot(seed, bx, bz, P) { if (hash(seed, bx, bz, 9311) % 2) return null; const r = rand(seed, bx, bz, 9312); for (let i = 0; i < 160; i++) { const x = 2 + r() * 44, z = 2 + r() * 44, d = P.low(x, z); if (d < 24 || d > 32) continue; if ([[.5, 0], [-.5, 0], [0, .5], [0, -.5]].some(([a, c]) => P.low(x + a, z + c) !== d)) continue; if (P.cols.some(q => Math.hypot(q[0] - x, q[1] - z) < 1.2) || P.spiral.some(q => Math.hypot(q.x - x, q.z - z) < 3)) continue; return { x, z, d }; } return null; }
-export const WAYNOTES = ['Four slots, four lamps. I found out what goes where and I am too old to fetch it.\n\nFuse: make one. Wire and scrap.\nWheel: the pools, where the water is deepest. It shines.\nKey: the top floor of the hotel, in a suite.\nToken: the arcade. Beat three of their games.\n\nThen turn the wheel. There is wind behind that door. I have not felt wind in years.'];
+export const WAYNOTES = ['Five slots, five lamps. I found out what goes where and I am too old to fetch it.\n\nFuse: make one. Wire and scrap.\nWheel: the pools, where the water is deepest. It shines.\nKey: the top floor of the hotel, in a suite.\nToken: the arcade. Beat three of their games.\nKnob: the hills. Upstairs, in number 94. Be out before dark.\n\nThen turn the wheel. There is wind behind that door. I have not felt wind in years.'];

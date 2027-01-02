@@ -13,7 +13,7 @@
   var define_FILES_default;
   var init_define_FILES = __esm({
     "<define:__FILES__>"() {
-      define_FILES_default = { "tex/arc_art_c.jpg": "aad7b6264e", "tex/arc_art_c.tx": "8f18504720", "tex/arc_car0_c.jpg": "335ff5cfc2", "tex/arc_car0_c.tx": "195e219c75", "tex/arc_car1_c.jpg": "c0276d2309", "tex/arc_car1_c.tx": "c1797d2967", "tex/arc_mur_c.jpg": "00a37ecf73", "tex/arc_mur_c.tx": "22dc741b45", "tex/arc_scr_c.jpg": "e23c97e6b2", "tex/arc_scr_c.tx": "b1a1645142", "tex/arc_sign.jpg": "40451209f6", "tex/arc_sign.tx": "3ea2f594b7", "tex/build_c.jpg": "5f50b4270a", "tex/build_c.tx": "607bd7ad55", "tex/carpet_c.jpg": "c85dc8a0a0", "tex/carpet_c.tx": "4115839aaf", "tex/carpet_n.jpg": "04b1412ceb", "tex/carpet_n.tx": "485a53bb5d", "tex/ceil_c.jpg": "13ee1a633f", "tex/ceil_c.tx": "78980bfe6d", "tex/ceil_n.jpg": "812614470c", "tex/ceil_n.tx": "bea98486f6", "tex/cloth_k.jpg": "e57b07f228", "tex/decals.png": "954692997a", "tex/decals.tx": "f511074938", "tex/gaunt_c.jpg": "5dcfad65c9", "tex/gaunt_c.tx": "665ee98547", "tex/gaunt_n.jpg": "29b06f5246", "tex/gaunt_n.tx": "b8dd735b8d", "tex/ground_a.jpg": "2c31fb0a51", "tex/ground_b.jpg": "b41e8f09d3", "tex/ho_dam.jpg": "d68dae6d11", "tex/ho_dam.tx": "8550bcd4cc", "tex/ho_hall_c.jpg": "75bf7d8e1b", "tex/ho_hall_c.tx": "1017df904f", "tex/ho_lob_c.jpg": "59f43a88db", "tex/ho_lob_c.tx": "50bd7646c7", "tex/ho_mar_c.jpg": "3b4cdf117f", "tex/ho_mar_c.tx": "106033a7ef", "tex/ho_num.jpg": "1b9b09bbbc", "tex/ho_orn_c.jpg": "c1d7d04237", "tex/ho_orn_c.tx": "c95ec76efd", "tex/ho_room.jpg": "abbaf105c9", "tex/ho_room.tx": "a2509f150e", "tex/idx_0.jpg": "ce5e93c02d", "tex/idx_37.jpg": "58a6466797", "tex/idx_5.jpg": "f3f21a4d91", "tex/idx_64.jpg": "e3eb2f93e9", "tex/idx_dimmer.jpg": "4e4845363d", "tex/idx_dimmer_s.png": "8bdfda57e8", "tex/idx_gaunt.jpg": "2f43ba1ccb", "tex/idx_gaunt_s.png": "aef624f275", "tex/lamp.jpg": "65af64994f", "tex/macro.jpg": "aa635999a4", "tex/person_c.jpg": "9244087259", "tex/person_c.tx": "6618b4d203", "tex/person_h.png": "f6986bc177", "tex/person_h.tx": "70625d8c34", "tex/person_n.jpg": "68d90f0eea", "tex/person_n.tx": "e157ae19c9", "tex/props_arc_c.jpg": "b6af1b4f8c", "tex/props_arc_c.tx": "c664e1bad3", "tex/props_arc_n.jpg": "525fba4412", "tex/props_arc_n.tx": "9c3151d0d9", "tex/props_c.jpg": "96695067f9", "tex/props_c.tx": "fa7650a44d", "tex/props_dimmer_c.jpg": "808dba9c51", "tex/props_dimmer_c.tx": "c0dab3d0ac", "tex/props_dimmer_n.jpg": "54b1d7ae5d", "tex/props_dimmer_n.tx": "8f27ee7dd7", "tex/props_food_c.jpg": "3a2fa56129", "tex/props_food_c.tx": "a6495a672d", "tex/props_food_n.jpg": "f74ee70445", "tex/props_food_n.tx": "e3d12602f3", "tex/props_gun_c.jpg": "502e218fec", "tex/props_gun_c.tx": "026761bafd", "tex/props_gun_n.jpg": "eb74231956", "tex/props_gun_n.tx": "829ef99d87", "tex/props_hotel_c.jpg": "adda59885b", "tex/props_hotel_c.tx": "2cc79a03d5", "tex/props_hotel_n.jpg": "e501ee21a6", "tex/props_hotel_n.tx": "f527d2b713", "tex/props_more_c.jpg": "4a1bb4acd4", "tex/props_more_c.tx": "6c5d812b50", "tex/props_more_n.jpg": "6a466d6712", "tex/props_more_n.tx": "b466cdcdbb", "tex/props_n.jpg": "2af0b4880d", "tex/props_n.tx": "5a9639ab09", "tex/props_pure_c.jpg": "c514b8f196", "tex/props_pure_c.tx": "ad13c284d9", "tex/props_pure_n.jpg": "671cbe0c6e", "tex/props_pure_n.tx": "a088491441", "tex/props_syr_c.jpg": "0223b535b5", "tex/props_syr_c.tx": "b1ebae8b2c", "tex/props_syr_n.jpg": "5b3968de00", "tex/props_syr_n.tx": "702fdc07a3", "tex/props_watcher_c.jpg": "96957a1546", "tex/props_watcher_c.tx": "e848b1086e", "tex/props_watcher_n.jpg": "bfdf1e4ea1", "tex/props_watcher_n.tx": "ebf0113cec", "tex/props_way_c.jpg": "4ae9b934fc", "tex/props_way_c.tx": "0c6f8d20cb", "tex/props_way_n.jpg": "488442e7e0", "tex/props_way_n.tx": "af87e1e848", "tex/props_wood_c.jpg": "0a56912de2", "tex/props_wood_c.tx": "96583cb225", "tex/props_wood_n.jpg": "3ea3590645", "tex/props_wood_n.tx": "bb713a1128", "tex/wall_c.jpg": "fc479e61ba", "tex/wall_c.tx": "4de5e0329e", "tex/wall_g.jpg": "37f943237c", "tex/wall_g.tx": "0237f96185", "tex/wall_n.jpg": "332eda9800", "tex/wall_n.tx": "daf3fd4f19", "tex/wood_g.jpg": "869e9416c5", "tex/wood_g.tx": "f969c5945f", "mod/arcade.glb": "ba9cd46e26", "mod/dimmer.glb": "66e1a4a1bc", "mod/food.glb": "f56694b899", "mod/gaunt.bin": "a1826f2cba", "mod/gun.glb": "b6841dc6e2", "mod/hand_left.glb": "78e9fc55e9", "mod/hand_right.glb": "0004344920", "mod/hotel.glb": "6f10ecaf28", "mod/letters.glb": "e3fa021f39", "mod/letters.json": "8b0fa154fb", "mod/more.glb": "65f2b1d3a5", "mod/person.bin": "0372e0d961", "mod/props.glb": "3be7a3d2f2", "mod/pure.glb": "443b6a0a13", "mod/syr.glb": "3a2d15f70e", "mod/watcher.glb": "624df780b4", "mod/way.glb": "de27b9cc77", "mod/wood.glb": "4d00496b97", "snd/air.ogg": "d19091af05", "snd/arc_bed.ogg": "14897043a6", "snd/arc_boom.ogg": "dc233b9716", "snd/arc_btn.ogg": "05eee21517", "snd/arc_buzz.ogg": "7c8deacada", "snd/arc_coin.ogg": "b05e8ebbd4", "snd/arc_jump.ogg": "4fea2f66be", "snd/arc_lose.ogg": "41a6983cb5", "snd/arc_mall.ogg": "ed37dd89b2", "snd/arc_shot.ogg": "641c51e9e9", "snd/arc_t0.ogg": "f9e76bdd67", "snd/arc_t1.ogg": "0f50356e57", "snd/arc_t2.ogg": "4f9a6a2878", "snd/arc_t3.ogg": "e60eeebe7c", "snd/arc_tick.ogg": "7b8f5bcaee", "snd/arc_win.ogg": "88e9da4fdb", "snd/ball_hit.ogg": "b3d4352faf", "snd/ball_turf.ogg": "f8cd853072", "snd/beep.ogg": "1a945ecf9b", "snd/bell.ogg": "2de53ee188", "snd/box.ogg": "d033ad40da", "snd/breath.ogg": "ad078b3655", "snd/build.ogg": "57f1e04ee6", "snd/buzz.ogg": "60cb990779", "snd/canopen.ogg": "ba3935b397", "snd/cap.ogg": "8784152862", "snd/ceram.ogg": "2bcecb63c6", "snd/chain.ogg": "e05cb9a629", "snd/chalkw.ogg": "9adf856d1f", "snd/chew0.ogg": "342d080edd", "snd/chew1.ogg": "f9eb6da4b3", "snd/chime0.ogg": "6aba304a31", "snd/chime1.ogg": "6f689ca1bd", "snd/chime2.ogg": "caccb1f26e", "snd/clink.ogg": "4b556cd7cf", "snd/clunk.ogg": "0fbb7afc02", "snd/coin.ogg": "8e30dffd63", "snd/collapse.ogg": "3ec8e00395", "snd/crack0.ogg": "71e1686f43", "snd/crack1.ogg": "1feb9c5351", "snd/crack2.ogg": "58a5254c21", "snd/crunch0.ogg": "30f45c9954", "snd/crunch1.ogg": "a34e8ee2a9", "snd/crunch2.ogg": "141b0e3b3d", "snd/dim_breath.ogg": "64f9ba18e3", "snd/dim_call.ogg": "1bac6ca31f", "snd/dim_eat.ogg": "961b163d5f", "snd/dim_fall.ogg": "f3f85cdc48", "snd/dim_hit.ogg": "61f2927a11", "snd/dim_pain.ogg": "1ae20bf7ba", "snd/dim_step.ogg": "826d8497b7", "snd/ding.ogg": "a367fd2a05", "snd/doorclose.ogg": "a9ee55862d", "snd/dooropen.ogg": "7fb3626bcd", "snd/drawer.ogg": "22feca4963", "snd/drawerclose.ogg": "b505da27a6", "snd/dream.ogg": "0386320940", "snd/drip0.ogg": "39d6725093", "snd/drip1.ogg": "96cd94ef5a", "snd/drip2.ogg": "6c4b5d8dd0", "snd/drip3.ogg": "008450760c", "snd/drone.ogg": "0c5c008bca", "snd/duck.ogg": "42246063bd", "snd/dud.ogg": "0bc74ca5a6", "snd/eject.ogg": "107f1b5783", "snd/far_door.ogg": "83a24a3156", "snd/far_knock.ogg": "3b1e8c920c", "snd/far_metal.ogg": "5940184d6e", "snd/far_pipe.ogg": "37a2eba4e2", "snd/far_roll.ogg": "2cc8375e87", "snd/far_steps.ogg": "4005323e51", "snd/far_thud.ogg": "2184bf94c1", "snd/far_voice.ogg": "1ae8a63f94", "snd/fire.ogg": "fa81ac7e43", "snd/flush.ogg": "217929f729", "snd/foamo.ogg": "52e5754147", "snd/fridge.ogg": "ecb70e21cb", "snd/gau_bash.ogg": "731996c7b4", "snd/gau_break.ogg": "271b6c0a6f", "snd/gau_breath.ogg": "a84266e08c", "snd/gau_call.ogg": "cc8eda1924", "snd/gau_fall.ogg": "2ef0837543", "snd/gau_grab.ogg": "eb5a322255", "snd/gau_pain.ogg": "232f7df88b", "snd/gau_sniff.ogg": "e55035532b", "snd/gau_stab.ogg": "37df8af325", "snd/gau_step0.ogg": "cd695b2699", "snd/gau_step1.ogg": "0a3c3b9104", "snd/gau_step2.ogg": "72d7b27193", "snd/gau_throw.ogg": "315241b0e9", "snd/gau_whoosh.ogg": "09dac2ff78", "snd/glitch.ogg": "da7b26e66c", "snd/grab.ogg": "49e67a630b", "snd/gulp0.ogg": "723f83a3d4", "snd/gulp1.ogg": "e5e2ab986a", "snd/gulp2.ogg": "4c832d7232", "snd/gun_back.ogg": "d15fa1b70e", "snd/gun_case0.ogg": "42febebde5", "snd/gun_case1.ogg": "33fc2216a0", "snd/gun_case2.ogg": "7866b4ba79", "snd/gun_dry.ogg": "263d1837ca", "snd/gun_far.ogg": "b796b6d628", "snd/gun_flesh.ogg": "770f4268d3", "snd/gun_fwd.ogg": "4afb5ed3e6", "snd/gun_hear0.ogg": "82f75779d3", "snd/gun_hear1.ogg": "1e2647f127", "snd/gun_in.ogg": "be2b5894e8", "snd/gun_metal0.ogg": "ab988994eb", "snd/gun_metal1.ogg": "f26ffe9008", "snd/gun_out.ogg": "ee6a9ceee3", "snd/gun_ric0.ogg": "735fba6ebb", "snd/gun_ric1.ogg": "52d202acec", "snd/gun_round.ogg": "040bdab421", "snd/gun_shot0.ogg": "71caee7413", "snd/gun_shot1.ogg": "95e9d6f450", "snd/gun_shot2.ogg": "18ee075fa7", "snd/gun_wall0.ogg": "85d59e4b33", "snd/gun_wall1.ogg": "7cbf434b6f", "snd/gurgle1.ogg": "e184e0c1a1", "snd/gurgle2.ogg": "2dbe924b01", "snd/heart.ogg": "bb94f53d69", "snd/hiccup.ogg": "deca1f4f0c", "snd/hinge.ogg": "870b39799e", "snd/hum.ogg": "c2fd0ffa8e", "snd/jab.ogg": "8fb8358e53", "snd/key.ogg": "e3eea32d90", "snd/knob.ogg": "e6be134332", "snd/knock.ogg": "6906b2a292", "snd/lift.ogg": "0c09107d1e", "snd/liftdoor.ogg": "67c4c0fdb5", "snd/line.ogg": "1ae04bc007", "snd/locker.ogg": "05dca31828", "snd/match.ogg": "b612c64aac", "snd/mile.ogg": "c617e17528", "snd/musicbox.ogg": "2493a39095", "snd/paper.ogg": "93e46c4154", "snd/peel.ogg": "27aa715645", "snd/pencilw.ogg": "199719cd96", "snd/piano.ogg": "d0a2e9b8f7", "snd/plush.ogg": "d7762d7459", "snd/pop.ogg": "0642a07ed9", "snd/pour.ogg": "59adefe1f4", "snd/powerdown.ogg": "45eb2da701", "snd/powerup.ogg": "6e4f21b71c", "snd/punch0.ogg": "80372caf41", "snd/punch1.ogg": "9505e523f1", "snd/punch2.ogg": "f9ab12f6d2", "snd/put.ogg": "f3bc1d8579", "snd/radio.ogg": "91d45f5615", "snd/radiob.ogg": "0dc5b81cf1", "snd/rattle.ogg": "a22341a11d", "snd/reload.ogg": "1b0013506c", "snd/retch.ogg": "be2d71e32d", "snd/ring.ogg": "a4666dc5d9", "snd/ripwall.ogg": "8e022ac46b", "snd/saved.ogg": "70c3d70368", "snd/saw.ogg": "ea9cdeade7", "snd/sea.ogg": "ec22098e9d", "snd/shutter.ogg": "97bacad067", "snd/slide.ogg": "c5d92bc954", "snd/snap.ogg": "2926404bc6", "snd/splash0.ogg": "ec00c3785d", "snd/splash1.ogg": "305787f5d3", "snd/spray.ogg": "870d40d624", "snd/step0.ogg": "ab9d695449", "snd/step1.ogg": "b98be12bf8", "snd/step2.ogg": "49b06ac747", "snd/step3.ogg": "c4c9406461", "snd/step4.ogg": "e1ee5f995e", "snd/step5.ogg": "d0a795d15d", "snd/step6.ogg": "8403499305", "snd/step7.ogg": "cff74dc02d", "snd/studpull.ogg": "7a72d7dbe5", "snd/switch.ogg": "b5105c37df", "snd/tape.ogg": "0125c67def", "snd/thud.ogg": "70dc34a0e3", "snd/tick0.ogg": "f673383b76", "snd/tick1.ogg": "73d4140fbe", "snd/tick2.ogg": "4352372aba", "snd/tile0.ogg": "aac090cd4e", "snd/tile1.ogg": "86828c8dc2", "snd/tile2.ogg": "9b4a54c19f", "snd/uiback.ogg": "1015d75279", "snd/uiclick.ogg": "53c3793e02", "snd/uihover.ogg": "96f633ce91", "snd/under.ogg": "a7150a17ac", "snd/unscrew.ogg": "a110c5d8c9", "snd/vend.ogg": "f18ec88875", "snd/w_bang.ogg": "bda9d62658", "snd/w_call.ogg": "27a2326f01", "snd/w_creak0.ogg": "3151b59ea3", "snd/w_creak1.ogg": "f264cdc8a1", "snd/w_creak2.ogg": "423f2add34", "snd/w_creak3.ogg": "ab5a71d91f", "snd/w_fall.ogg": "d13ef3e437", "snd/w_hit.ogg": "3186bc7030", "snd/w_knock.ogg": "4ddda5f2c0", "snd/w_low.ogg": "cf9a8843cd", "snd/w_step0.ogg": "c1fbc08bbc", "snd/w_step1.ogg": "3744faf076", "snd/w_step2.ogg": "5b2e70d408", "snd/w_tap.ogg": "c11c0e7480", "snd/w_turn.ogg": "a9dc881ae8", "snd/wade0.ogg": "c18978f54b", "snd/wade1.ogg": "f4f704018b", "snd/wade2.ogg": "9ff0b4d6e3", "snd/wade3.ogg": "2e7c9c3337", "snd/waltz.ogg": "c44c10aaff", "snd/warp.ogg": "a62451e14f", "snd/water.ogg": "127529e7d1", "snd/way_bolt.ogg": "8b0f5f20e5", "snd/way_click.ogg": "81183542f4", "snd/way_door.ogg": "f3e3c7a072", "snd/way_fuse.ogg": "c6219e8637", "snd/way_lamp.ogg": "96f801c4e1", "snd/way_ring.ogg": "2a6d6f5c4d", "snd/way_slam.ogg": "1e69dec395", "snd/way_step.ogg": "280a8a740f", "snd/way_token.ogg": "3dbe4799d5", "snd/way_wheel.ogg": "850f1a6c6b", "snd/wet0.ogg": "92fdfc38f7", "snd/wet1.ogg": "f0f68b10a6", "snd/wet2.ogg": "185e12209b", "snd/wet3.ogg": "1e30b1c838", "snd/whirr.ogg": "ba10a40786", "snd/wind.ogg": "e8d82bfff0", "snd/wind_low.ogg": "906650d49f", "snd/wrapper.ogg": "f2d1567847", "snd/zip.ogg": "36cc562135" };
+      define_FILES_default = { "tex/arc_art_c.jpg": "aad7b6264e", "tex/arc_art_c.tx": "8f18504720", "tex/arc_car0_c.jpg": "335ff5cfc2", "tex/arc_car0_c.tx": "195e219c75", "tex/arc_car1_c.jpg": "c0276d2309", "tex/arc_car1_c.tx": "c1797d2967", "tex/arc_mur_c.jpg": "00a37ecf73", "tex/arc_mur_c.tx": "22dc741b45", "tex/arc_scr_c.jpg": "e23c97e6b2", "tex/arc_scr_c.tx": "b1a1645142", "tex/arc_sign.jpg": "40451209f6", "tex/arc_sign.tx": "3ea2f594b7", "tex/build_c.jpg": "5f50b4270a", "tex/build_c.tx": "607bd7ad55", "tex/carpet_c.jpg": "c85dc8a0a0", "tex/carpet_c.tx": "4115839aaf", "tex/carpet_n.jpg": "04b1412ceb", "tex/carpet_n.tx": "485a53bb5d", "tex/ceil_c.jpg": "13ee1a633f", "tex/ceil_c.tx": "78980bfe6d", "tex/ceil_n.jpg": "812614470c", "tex/ceil_n.tx": "bea98486f6", "tex/cloth_k.jpg": "e57b07f228", "tex/decals.png": "954692997a", "tex/decals.tx": "f511074938", "tex/gaunt_c.jpg": "5dcfad65c9", "tex/gaunt_c.tx": "665ee98547", "tex/gaunt_n.jpg": "29b06f5246", "tex/gaunt_n.tx": "b8dd735b8d", "tex/ground_a.jpg": "2c31fb0a51", "tex/ground_b.jpg": "b41e8f09d3", "tex/ho_dam.jpg": "d68dae6d11", "tex/ho_dam.tx": "8550bcd4cc", "tex/ho_hall_c.jpg": "75bf7d8e1b", "tex/ho_hall_c.tx": "1017df904f", "tex/ho_lob_c.jpg": "59f43a88db", "tex/ho_lob_c.tx": "50bd7646c7", "tex/ho_mar_c.jpg": "3b4cdf117f", "tex/ho_mar_c.tx": "106033a7ef", "tex/ho_num.jpg": "1b9b09bbbc", "tex/ho_orn_c.jpg": "c1d7d04237", "tex/ho_orn_c.tx": "c95ec76efd", "tex/ho_room.jpg": "abbaf105c9", "tex/ho_room.tx": "a2509f150e", "tex/idx_0.jpg": "ce5e93c02d", "tex/idx_37.jpg": "58a6466797", "tex/idx_5.jpg": "f3f21a4d91", "tex/idx_64.jpg": "e3eb2f93e9", "tex/idx_dimmer.jpg": "4e4845363d", "tex/idx_dimmer_s.png": "8bdfda57e8", "tex/idx_gaunt.jpg": "2f43ba1ccb", "tex/idx_gaunt_s.png": "aef624f275", "tex/lamp.jpg": "65af64994f", "tex/macro.jpg": "aa635999a4", "tex/person_c.jpg": "9244087259", "tex/person_c.tx": "6618b4d203", "tex/person_h.png": "f6986bc177", "tex/person_h.tx": "70625d8c34", "tex/person_n.jpg": "68d90f0eea", "tex/person_n.tx": "e157ae19c9", "tex/props_arc_c.jpg": "b6af1b4f8c", "tex/props_arc_c.tx": "c664e1bad3", "tex/props_arc_n.jpg": "525fba4412", "tex/props_arc_n.tx": "9c3151d0d9", "tex/props_c.jpg": "96695067f9", "tex/props_c.tx": "fa7650a44d", "tex/props_dimmer_c.jpg": "808dba9c51", "tex/props_dimmer_c.tx": "c0dab3d0ac", "tex/props_dimmer_n.jpg": "54b1d7ae5d", "tex/props_dimmer_n.tx": "8f27ee7dd7", "tex/props_food_c.jpg": "3a2fa56129", "tex/props_food_c.tx": "a6495a672d", "tex/props_food_n.jpg": "f74ee70445", "tex/props_food_n.tx": "e3d12602f3", "tex/props_gun_c.jpg": "502e218fec", "tex/props_gun_c.tx": "026761bafd", "tex/props_gun_n.jpg": "eb74231956", "tex/props_gun_n.tx": "829ef99d87", "tex/props_hill_c.jpg": "5557744fb5", "tex/props_hill_c.tx": "5b46d39733", "tex/props_hill_n.jpg": "5301890b7d", "tex/props_hill_n.tx": "406690ddc4", "tex/props_hotel_c.jpg": "adda59885b", "tex/props_hotel_c.tx": "2cc79a03d5", "tex/props_hotel_n.jpg": "e501ee21a6", "tex/props_hotel_n.tx": "f527d2b713", "tex/props_more_c.jpg": "4a1bb4acd4", "tex/props_more_c.tx": "6c5d812b50", "tex/props_more_n.jpg": "6a466d6712", "tex/props_more_n.tx": "b466cdcdbb", "tex/props_n.jpg": "2af0b4880d", "tex/props_n.tx": "5a9639ab09", "tex/props_pure_c.jpg": "c514b8f196", "tex/props_pure_c.tx": "ad13c284d9", "tex/props_pure_n.jpg": "671cbe0c6e", "tex/props_pure_n.tx": "a088491441", "tex/props_syr_c.jpg": "0223b535b5", "tex/props_syr_c.tx": "b1ebae8b2c", "tex/props_syr_n.jpg": "5b3968de00", "tex/props_syr_n.tx": "702fdc07a3", "tex/props_watcher_c.jpg": "96957a1546", "tex/props_watcher_c.tx": "e848b1086e", "tex/props_watcher_n.jpg": "bfdf1e4ea1", "tex/props_watcher_n.tx": "ebf0113cec", "tex/props_way_c.jpg": "4ae9b934fc", "tex/props_way_c.tx": "0c6f8d20cb", "tex/props_way_n.jpg": "488442e7e0", "tex/props_way_n.tx": "af87e1e848", "tex/props_wood_c.jpg": "0a56912de2", "tex/props_wood_c.tx": "96583cb225", "tex/props_wood_n.jpg": "3ea3590645", "tex/props_wood_n.tx": "bb713a1128", "tex/wall_c.jpg": "fc479e61ba", "tex/wall_c.tx": "4de5e0329e", "tex/wall_g.jpg": "37f943237c", "tex/wall_g.tx": "0237f96185", "tex/wall_n.jpg": "332eda9800", "tex/wall_n.tx": "daf3fd4f19", "tex/wood_g.jpg": "869e9416c5", "tex/wood_g.tx": "f969c5945f", "mod/arcade.glb": "ba9cd46e26", "mod/dimmer.glb": "66e1a4a1bc", "mod/food.glb": "f56694b899", "mod/gaunt.bin": "a1826f2cba", "mod/gun.glb": "b6841dc6e2", "mod/hand_left.glb": "78e9fc55e9", "mod/hand_right.glb": "0004344920", "mod/hill.glb": "795253bd3f", "mod/hotel.glb": "6f10ecaf28", "mod/letters.glb": "e3fa021f39", "mod/letters.json": "8b0fa154fb", "mod/more.glb": "65f2b1d3a5", "mod/person.bin": "0372e0d961", "mod/props.glb": "3be7a3d2f2", "mod/pure.glb": "443b6a0a13", "mod/syr.glb": "3a2d15f70e", "mod/watcher.glb": "624df780b4", "mod/way.glb": "de27b9cc77", "mod/wood.glb": "4d00496b97", "snd/air.ogg": "d19091af05", "snd/arc_bed.ogg": "14897043a6", "snd/arc_boom.ogg": "dc233b9716", "snd/arc_btn.ogg": "05eee21517", "snd/arc_buzz.ogg": "7c8deacada", "snd/arc_coin.ogg": "b05e8ebbd4", "snd/arc_jump.ogg": "4fea2f66be", "snd/arc_lose.ogg": "41a6983cb5", "snd/arc_mall.ogg": "ed37dd89b2", "snd/arc_shot.ogg": "641c51e9e9", "snd/arc_t0.ogg": "f9e76bdd67", "snd/arc_t1.ogg": "0f50356e57", "snd/arc_t2.ogg": "4f9a6a2878", "snd/arc_t3.ogg": "e60eeebe7c", "snd/arc_tick.ogg": "7b8f5bcaee", "snd/arc_win.ogg": "88e9da4fdb", "snd/ball_hit.ogg": "b3d4352faf", "snd/ball_turf.ogg": "f8cd853072", "snd/beep.ogg": "1a945ecf9b", "snd/bell.ogg": "2de53ee188", "snd/box.ogg": "d033ad40da", "snd/breath.ogg": "ad078b3655", "snd/build.ogg": "57f1e04ee6", "snd/buzz.ogg": "60cb990779", "snd/canopen.ogg": "ba3935b397", "snd/cap.ogg": "8784152862", "snd/ceram.ogg": "2bcecb63c6", "snd/chain.ogg": "e05cb9a629", "snd/chalkw.ogg": "9adf856d1f", "snd/chew0.ogg": "342d080edd", "snd/chew1.ogg": "f9eb6da4b3", "snd/chime0.ogg": "6aba304a31", "snd/chime1.ogg": "6f689ca1bd", "snd/chime2.ogg": "caccb1f26e", "snd/clink.ogg": "4b556cd7cf", "snd/clunk.ogg": "0fbb7afc02", "snd/coin.ogg": "8e30dffd63", "snd/collapse.ogg": "3ec8e00395", "snd/crack0.ogg": "71e1686f43", "snd/crack1.ogg": "1feb9c5351", "snd/crack2.ogg": "58a5254c21", "snd/crunch0.ogg": "30f45c9954", "snd/crunch1.ogg": "a34e8ee2a9", "snd/crunch2.ogg": "141b0e3b3d", "snd/dim_breath.ogg": "64f9ba18e3", "snd/dim_call.ogg": "1bac6ca31f", "snd/dim_eat.ogg": "961b163d5f", "snd/dim_fall.ogg": "f3f85cdc48", "snd/dim_hit.ogg": "61f2927a11", "snd/dim_pain.ogg": "1ae20bf7ba", "snd/dim_step.ogg": "826d8497b7", "snd/ding.ogg": "a367fd2a05", "snd/doorclose.ogg": "a9ee55862d", "snd/dooropen.ogg": "7fb3626bcd", "snd/drawer.ogg": "22feca4963", "snd/drawerclose.ogg": "b505da27a6", "snd/dream.ogg": "0386320940", "snd/drip0.ogg": "39d6725093", "snd/drip1.ogg": "96cd94ef5a", "snd/drip2.ogg": "6c4b5d8dd0", "snd/drip3.ogg": "008450760c", "snd/drone.ogg": "0c5c008bca", "snd/duck.ogg": "42246063bd", "snd/dud.ogg": "0bc74ca5a6", "snd/eject.ogg": "107f1b5783", "snd/far_door.ogg": "83a24a3156", "snd/far_knock.ogg": "3b1e8c920c", "snd/far_metal.ogg": "5940184d6e", "snd/far_pipe.ogg": "37a2eba4e2", "snd/far_roll.ogg": "2cc8375e87", "snd/far_steps.ogg": "4005323e51", "snd/far_thud.ogg": "2184bf94c1", "snd/far_voice.ogg": "1ae8a63f94", "snd/fire.ogg": "fa81ac7e43", "snd/flush.ogg": "217929f729", "snd/foamo.ogg": "52e5754147", "snd/fridge.ogg": "ecb70e21cb", "snd/gau_bash.ogg": "731996c7b4", "snd/gau_break.ogg": "271b6c0a6f", "snd/gau_breath.ogg": "a84266e08c", "snd/gau_call.ogg": "cc8eda1924", "snd/gau_fall.ogg": "2ef0837543", "snd/gau_grab.ogg": "eb5a322255", "snd/gau_pain.ogg": "232f7df88b", "snd/gau_sniff.ogg": "e55035532b", "snd/gau_stab.ogg": "37df8af325", "snd/gau_step0.ogg": "cd695b2699", "snd/gau_step1.ogg": "0a3c3b9104", "snd/gau_step2.ogg": "72d7b27193", "snd/gau_throw.ogg": "315241b0e9", "snd/gau_whoosh.ogg": "09dac2ff78", "snd/glitch.ogg": "da7b26e66c", "snd/grab.ogg": "49e67a630b", "snd/gulp0.ogg": "723f83a3d4", "snd/gulp1.ogg": "e5e2ab986a", "snd/gulp2.ogg": "4c832d7232", "snd/gun_back.ogg": "d15fa1b70e", "snd/gun_case0.ogg": "42febebde5", "snd/gun_case1.ogg": "33fc2216a0", "snd/gun_case2.ogg": "7866b4ba79", "snd/gun_dry.ogg": "263d1837ca", "snd/gun_far.ogg": "b796b6d628", "snd/gun_flesh.ogg": "770f4268d3", "snd/gun_fwd.ogg": "4afb5ed3e6", "snd/gun_hear0.ogg": "82f75779d3", "snd/gun_hear1.ogg": "1e2647f127", "snd/gun_in.ogg": "be2b5894e8", "snd/gun_metal0.ogg": "ab988994eb", "snd/gun_metal1.ogg": "f26ffe9008", "snd/gun_out.ogg": "ee6a9ceee3", "snd/gun_ric0.ogg": "735fba6ebb", "snd/gun_ric1.ogg": "52d202acec", "snd/gun_round.ogg": "040bdab421", "snd/gun_shot0.ogg": "71caee7413", "snd/gun_shot1.ogg": "95e9d6f450", "snd/gun_shot2.ogg": "18ee075fa7", "snd/gun_wall0.ogg": "85d59e4b33", "snd/gun_wall1.ogg": "7cbf434b6f", "snd/gurgle1.ogg": "e184e0c1a1", "snd/gurgle2.ogg": "2dbe924b01", "snd/heart.ogg": "bb94f53d69", "snd/hiccup.ogg": "deca1f4f0c", "snd/hinge.ogg": "870b39799e", "snd/hum.ogg": "c2fd0ffa8e", "snd/jab.ogg": "8fb8358e53", "snd/key.ogg": "e3eea32d90", "snd/knob.ogg": "e6be134332", "snd/knock.ogg": "6906b2a292", "snd/lift.ogg": "0c09107d1e", "snd/liftdoor.ogg": "67c4c0fdb5", "snd/line.ogg": "1ae04bc007", "snd/locker.ogg": "05dca31828", "snd/match.ogg": "b612c64aac", "snd/mile.ogg": "c617e17528", "snd/musicbox.ogg": "2493a39095", "snd/paper.ogg": "93e46c4154", "snd/peel.ogg": "27aa715645", "snd/pencilw.ogg": "199719cd96", "snd/piano.ogg": "d0a2e9b8f7", "snd/plush.ogg": "d7762d7459", "snd/pop.ogg": "0642a07ed9", "snd/pour.ogg": "59adefe1f4", "snd/powerdown.ogg": "45eb2da701", "snd/powerup.ogg": "6e4f21b71c", "snd/punch0.ogg": "80372caf41", "snd/punch1.ogg": "9505e523f1", "snd/punch2.ogg": "f9ab12f6d2", "snd/put.ogg": "f3bc1d8579", "snd/radio.ogg": "91d45f5615", "snd/radiob.ogg": "0dc5b81cf1", "snd/rattle.ogg": "a22341a11d", "snd/reload.ogg": "1b0013506c", "snd/retch.ogg": "be2d71e32d", "snd/ring.ogg": "a4666dc5d9", "snd/ripwall.ogg": "8e022ac46b", "snd/saved.ogg": "70c3d70368", "snd/saw.ogg": "ea9cdeade7", "snd/sea.ogg": "ec22098e9d", "snd/shutter.ogg": "97bacad067", "snd/slide.ogg": "c5d92bc954", "snd/snap.ogg": "2926404bc6", "snd/splash0.ogg": "ec00c3785d", "snd/splash1.ogg": "305787f5d3", "snd/spray.ogg": "870d40d624", "snd/step0.ogg": "ab9d695449", "snd/step1.ogg": "b98be12bf8", "snd/step2.ogg": "49b06ac747", "snd/step3.ogg": "c4c9406461", "snd/step4.ogg": "e1ee5f995e", "snd/step5.ogg": "d0a795d15d", "snd/step6.ogg": "8403499305", "snd/step7.ogg": "cff74dc02d", "snd/studpull.ogg": "7a72d7dbe5", "snd/switch.ogg": "b5105c37df", "snd/tape.ogg": "0125c67def", "snd/thud.ogg": "70dc34a0e3", "snd/tick0.ogg": "f673383b76", "snd/tick1.ogg": "73d4140fbe", "snd/tick2.ogg": "4352372aba", "snd/tile0.ogg": "aac090cd4e", "snd/tile1.ogg": "86828c8dc2", "snd/tile2.ogg": "9b4a54c19f", "snd/uiback.ogg": "1015d75279", "snd/uiclick.ogg": "53c3793e02", "snd/uihover.ogg": "96f633ce91", "snd/under.ogg": "a7150a17ac", "snd/unscrew.ogg": "a110c5d8c9", "snd/vend.ogg": "f18ec88875", "snd/w_bang.ogg": "bda9d62658", "snd/w_call.ogg": "27a2326f01", "snd/w_creak0.ogg": "3151b59ea3", "snd/w_creak1.ogg": "f264cdc8a1", "snd/w_creak2.ogg": "423f2add34", "snd/w_creak3.ogg": "ab5a71d91f", "snd/w_fall.ogg": "d13ef3e437", "snd/w_hit.ogg": "3186bc7030", "snd/w_knock.ogg": "4ddda5f2c0", "snd/w_low.ogg": "cf9a8843cd", "snd/w_step0.ogg": "c1fbc08bbc", "snd/w_step1.ogg": "3744faf076", "snd/w_step2.ogg": "5b2e70d408", "snd/w_tap.ogg": "c11c0e7480", "snd/w_turn.ogg": "a9dc881ae8", "snd/wade0.ogg": "c18978f54b", "snd/wade1.ogg": "f4f704018b", "snd/wade2.ogg": "9ff0b4d6e3", "snd/wade3.ogg": "2e7c9c3337", "snd/waltz.ogg": "c44c10aaff", "snd/warp.ogg": "a62451e14f", "snd/water.ogg": "127529e7d1", "snd/way_bolt.ogg": "8b0f5f20e5", "snd/way_click.ogg": "81183542f4", "snd/way_door.ogg": "f3e3c7a072", "snd/way_fuse.ogg": "c6219e8637", "snd/way_lamp.ogg": "96f801c4e1", "snd/way_ring.ogg": "2a6d6f5c4d", "snd/way_slam.ogg": "1e69dec395", "snd/way_step.ogg": "280a8a740f", "snd/way_token.ogg": "3dbe4799d5", "snd/way_wheel.ogg": "850f1a6c6b", "snd/wet0.ogg": "92fdfc38f7", "snd/wet1.ogg": "f0f68b10a6", "snd/wet2.ogg": "185e12209b", "snd/wet3.ogg": "1e30b1c838", "snd/whirr.ogg": "ba10a40786", "snd/wind.ogg": "e8d82bfff0", "snd/wind_low.ogg": "906650d49f", "snd/wrapper.ogg": "f2d1567847", "snd/zip.ogg": "36cc562135" };
     }
   });
 
@@ -43526,6 +43526,7 @@ void main() { vL = position; vK = kind; vec4 w = modelMatrix * vec4(position, 1.
     HD: () => HD,
     HOLES: () => HOLES,
     HW: () => HW,
+    KNOB: () => KNOB,
     ODOOR: () => ODOOR,
     OW: () => OW,
     PICK: () => PICK,
@@ -43626,7 +43627,7 @@ void main() { vL = position; vK = kind; vec4 w = modelMatrix * vec4(position, 1.
           }
         }
         if (best2 && bs < 3.4) {
-          const [cx, cz, n4, y] = best2, w2 = n4 & 1 ? HD : HW, d6 = n4 & 1 ? HW : HD, x0 = Math.round((cx - X2) / PX - w2 / 2), z0 = Math.round((cz - Z3) / PX - d6 / 2), H6 = { id: bx2 + "," + bz + ",h", bx: bx2, bz, n: n4, x0, z0, w: w2, d: d6, y: q5(y), tone: Math.floor(r() * 5), roof: Math.floor(r() * 3), lit: r() < 0.3 ? 1 : 0, mir: r() < 0.5 ? 1 : 0, v: Math.floor(r() * 1e6) };
+          const [cx, cz, n4, y] = best2, w2 = n4 & 1 ? HD : HW, d6 = n4 & 1 ? HW : HD, x0 = Math.round((cx - X2) / PX - w2 / 2), z0 = Math.round((cz - Z3) / PX - d6 / 2), H6 = { id: bx2 + "," + bz + ",h", bx: bx2, bz, k94: hash(seed, bx2, bz, 9495) % 9 === 0 ? 1 : 0, n: n4, x0, z0, w: w2, d: d6, y: q5(y), tone: Math.floor(r() * 5), roof: Math.floor(r() * 3), lit: r() < 0.3 ? 1 : 0, mir: r() < 0.5 ? 1 : 0, v: Math.floor(r() * 1e6) };
           H6.x = X2 + (x0 + w2 / 2) * PX;
           H6.z = Z3 + (z0 + d6 / 2) * PX;
           H6.pad = { x: H6.x, z: H6.z, w: w2 * PX / 2 + 1.4, d: d6 * PX / 2 + 1.4, y: H6.y, b: 12 };
@@ -43848,6 +43849,35 @@ void main() { vL = position; vK = kind; vec4 w = modelMatrix * vec4(position, 1.
         p.loot = [l];
       }
     }
+    for (const H6 of P3.houses) if (H6.k94) {
+      const [x, z] = planAt(H6, ...KNOB), p = add2("spot", x, z, 0, { y: H6.y + KNOB[2] });
+      p.id = bx2 + "," + bz + ",k94";
+      p.loot = [{ u: p.id + ":0", k: "bknob", s: "f", a: 1.1 }];
+    }
+    for (const H6 of P3.houses) {
+      const q4 = (n4) => hash(seed, bx2, bz, 9500 + n4) / 4294967296;
+      if (q4(0) > 0.3) continue;
+      const k = ["wchime", "gnome", "baseball"][Math.floor(q4(1) * 3)];
+      let x, z, y;
+      if (k === "wchime") {
+        [x, z] = planAt(H6, 25.6, HD + 5.6);
+        y = H6.y + 0.02;
+      } else if (k === "gnome") {
+        [x, z] = planAt(H6, 36.5 + q4(2) * 4, HD + 5.2);
+        y = land(seed, x, z);
+      } else if (q4(3) < 0.5) {
+        [x, z] = planAt(H6, 19, 28);
+        y = H6.y + FH;
+      } else {
+        [x, z] = planAt(H6, 8 + q4(2) * 8, HD + 9 + q4(4) * 8);
+        y = land(seed, x, z);
+      }
+      const X0 = Math.floor((x - bx2 * BLM) / PX), Z0 = Math.floor((z - bz * BLM) / PX);
+      if (X0 < 1 || Z0 < 1 || X0 > BL - 2 || Z0 > BL - 2 || M40[Z0 * BL + X0] !== OPEN || y < H6.y + 1 && P3.bushes.some((b11) => Math.hypot(b11.x - x, b11.z - z) < 0.42 * b11.s + 0.16)) continue;
+      const p = add2("spot", x, z, 0, { y: Math.round(y * 1e3) / 1e3 });
+      p.id = bx2 + "," + bz + ",o94";
+      p.loot = [{ u: p.id + ":0", k, s: "f", a: Math.atan2(...[[0, 1], [1, 0], [0, -1], [-1, 0]][H6.n]) + (q4(5) - 0.5) * 0.8 }];
+    }
     if (r() < 0.16) for (let i = 0; i < 20; i++) {
       const x = bx2 * BLM + 4 + r() * 40, z = bz * BLM + 4 + r() * 40;
       if (M40[Math.floor((z - bz * BLM) / PX) * BL + Math.floor((x - bx2 * BLM) / PX)] !== OPEN || P3.houses.some((h) => inHouse(h, x, z, 0.6))) continue;
@@ -43857,7 +43887,7 @@ void main() { vL = position; vK = kind; vec4 w = modelMatrix * vec4(position, 1.
     }
     return { seed, bx: bx2, bz, st: "hills", M: M40, R: R11, rooms, doors: [], lamps: [], props, decals: [], holes: [], dark: 0, hills: P3, P: P3 };
   }
-  var isHills, STEP, RW, EXSTEP, FH, WALLH, TOPY, OW, WIN2, WIN0, WIN1, ODOOR, PICK, sm2, q5, phase, PS, PH, ph, roadX, roadZ, exits9, flat, HW, HD, plans, sites, housesNear, near9, houseAt, houseIn, inHouse, HOLES, KIND, planAt, doorAt, windowsOf, FINDS, SPOTS;
+  var isHills, STEP, RW, EXSTEP, FH, WALLH, TOPY, OW, WIN2, WIN0, WIN1, ODOOR, PICK, sm2, q5, phase, PS, PH, ph, roadX, roadZ, exits9, flat, HW, HD, plans, sites, housesNear, near9, houseAt, houseIn, inHouse, HOLES, KIND, planAt, doorAt, windowsOf, FINDS, SPOTS, KNOB;
   var init_hills = __esm({
     "src/world/hills.js"() {
       init_define_FILES();
@@ -43937,8 +43967,9 @@ void main() { vL = position; vK = kind; vec4 w = modelMatrix * vec4(position, 1.
         const m4 = (q4.a + q4.b) / 2, [u2, v4] = [[m4, HD - 0.5], [HW - 0.5, m4], [m4, 0.5], [0.5, m4]][q4.s], [x, z] = planAt(H6, u2, v4), s = H6.mir && q4.s & 1 ? q4.s + 2 & 3 : q4.s;
         return { x, z, n: H6.n + s & 3, f, y: H6.y + (f ? 3.6 : 0.9) };
       }));
-      FINDS = { kit: ["can_beans", "can_soup", "can_peaches", "pretzels", "cereal", "water", "pbutter", "bread", "crackers", "water"], liv: ["note", "coin", "pencil", "battery", "candle", "radio", "note", "photo_"], bed: ["gauze", "battery", "torch", "fabricr", "note", "coin", "notebook", "aid"], shed: ["nails", "scrap", "wire", "battery", "torch", "hammer"] };
+      FINDS = { kit: ["can_beans", "can_soup", "can_peaches", "pretzels", "cereal", "water", "pbutter", "bread", "crackers", "water"], liv: ["note", "coin", "pencil", "battery", "candle", "glow", "note", "pencil"], bed: ["gauze", "battery", "torch", "fabricr", "note", "coin", "notebook", "aid"], shed: ["nails", "scrap", "wire", "battery", "torch", "hammer"] };
       SPOTS = [["kit", 6, 2.6, 0.93], ["kit", 10, 2.6, 0.93], ["kit", 16, 2.6, 0.93], ["liv", 9, 27.5, 0.47], ["liv", 17, 36, 0], ["bed", 4, 32, 3.24], ["bed", 27, 5, 2.7], ["liv", 38, 4, 2.7]];
+      KNOB = [2.3, 17.6, 3.226];
     }
   });
 
@@ -44038,8 +44069,8 @@ void main() { vL = position; vK = kind; vec4 w = modelMatrix * vec4(position, 1.
         for (let z = D + 0.16; z < z12 - 0.18; z += 0.16) G4.box(x + 0.012, 0.018, z, x + 0.038, 0.8, z + 0.026, tr, "nswe");
       }
       G4.box(5, 1.72, D + 2e-3, 5.22, 1.84, D + 0.02, K.dark, "tbswe");
-      for (let i = 0; i < 3; i++) {
-        const q4 = hash(H6.v, i, 94) % 10, X0 = 5.03 + i * 0.06;
+      for (let i = H6.k94 ? 1 : 0; i < 3; i++) {
+        const q4 = H6.k94 ? [0, 9, 4][i] : hash(H6.v, i, 94) % 10, X0 = 5.03 + i * 0.06;
         for (const [k, a0, b0, a13, b1] of [[0, 0, 0.07, 0.035, 0.08], [1, 0.027, 0.04, 0.037, 0.08], [2, 0.027, 0, 0.037, 0.04], [3, 0, 0, 0.035, 0.01], [4, 0, 0, 0.01, 0.04], [5, 0, 0.04, 0.01, 0.08], [6, 0, 0.035, 0.035, 0.045]]) if ([63, 6, 91, 79, 102, 109, 125, 7, 127, 111][q4] >> k & 1) G4.quad([X0 + a0, 1.74 + b0, D + 0.022], [X0 + a13, 1.74 + b0, D + 0.022], [X0 + a13, 1.74 + b1, D + 0.022], [X0 + a0, 1.74 + b1, D + 0.022], K.white);
       }
       G4.box(6.62, 1.86, D, 6.7, 1.92, D + 0.1, K.dark, "tbswe");
@@ -50204,7 +50235,8 @@ void main() {
           f.t = 1;
           continue;
         }
-        if (f.t >= 1 && o.t >= (P3.v > 2 ? 0.72 : 0.97) && (d6 > stride * 0.5 && (d6 >= Math.hypot(home3(1 - i).x - o.b.x, home3(1 - i).z - o.b.z) - 0.01 || o.t < 1) || d6 > 0.16 && P3.v < 0.05)) {
+        const astride = P3.v > 0.05 && f.t >= 1 && d6 > 0.25 && fences(S4, f.b.x, f.b.z, 1.2).some((q4) => crosses(q4, P3.x, P3.z, f.b.x, f.b.z));
+        if (f.t >= 1 && o.t >= (P3.v > 2 ? 0.72 : 0.97) && (astride || d6 > stride * 0.5 && (d6 >= Math.hypot(home3(1 - i).x - o.b.x, home3(1 - i).z - o.b.z) - 0.01 || o.t < 1) || d6 > 0.16 && P3.v < 0.05)) {
           const k = P3.v < 0.05 ? 1 : 1 + stride * 0.5 / (d6 || 1);
           f.a.copy(f.p);
           f.b.copy(plant(f.b.x + dx * k, f.b.z + dz * k));
@@ -50527,6 +50559,9 @@ void main() {
     yoyo: { name: "Yo-yo", kg: 0.06, stack: 1, only: "the ARCADE", tool: "odd", text: "Trigger: let it go. Trigger again: it comes back." },
     blaster: { name: "Foam blaster", kg: 0.4, stack: 1, only: "the ARCADE", tool: "odd", text: "Trigger: shoot. Six darts; push them in at the front again. What walks at night does not like it." },
     dart: { name: "Foam dart", kg: 4e-3, stack: 12, text: "It goes into the front of a foam blaster." },
+    wchime: { name: "Wind chime", kg: 0.35, stack: 1, only: "the hills", tool: "odd", text: "Trigger: ring it. It also rings by itself when something tall is near, wind or no wind." },
+    gnome: { name: "Garden gnome", kg: 0.9, stack: 1, only: "the hills", tool: "odd", text: "Put it down and look away. At night it does not look at you, it looks at what you should look at." },
+    baseball: { name: "Baseball", kg: 0.145, stack: 1, only: "the hills", tool: "odd", text: "Throw it. Whatever listens goes to see what that was." },
     water_cap: { name: "Bottle cap", kg: 2e-3, stack: 6, text: "Fits a water bottle." },
     almond_cap: { name: "Metal cap", kg: 3e-3, stack: 20, text: "Smells of vanilla." },
     jug_cap: { name: "Jug cap", kg: 5e-3, stack: 20, text: "Fits a water jug." },
@@ -50540,6 +50575,7 @@ void main() {
     valve: { name: "Brass wheel", kg: 1.9, stack: 1, tool: "way", text: "Wet and heavy. It fits a square spindle, somewhere." },
     mkey: { name: "Master key", kg: 0.12, stack: 1, tool: "way", text: "An M on the bow. It opens nothing in the hotel." },
     gtoken: { name: "Golden token", kg: 0.03, stack: 1, tool: "way", text: "ONE WAY, it says. No machine in the arcade takes it." },
+    bknob: { name: "Brass doorknob", kg: 0.28, stack: 1, tool: "way", text: "From number 94. Cold, and worn by one hand. It belongs to a heavier door." },
     hkey: { name: "Room key", kg: 0.09, stack: 1, tool: "key", text: "Brass, with the number of the room on the fob. Hold it to the lock." },
     bell: { name: "Reception bell", kg: 0.22, stack: 1, tool: "bell", text: "Trigger: ring it. Somebody always came, once." },
     candle: { name: "Silver candlestick", kg: 0.5, stack: 1, tool: "candle", burn: 5400, text: "Trigger: light it, or put it out. An hour and a half of warm light." },
@@ -50594,10 +50630,10 @@ void main() {
 
   // src/world/stock.js
   init_config();
-  var ONLY = { 0: ["radio", "spirit", "exitl"], 37: ["duck", "goggles", "shell"], 5: ["globe", "perfume", "slippers"], [ARC]: ["plush", "yoyo", "blaster"] };
-  var MEALS = { 0: ["noodles", "can_tuna", "can_ravioli", "pbutter", "jerky", "pretzels", "cereal", "bread", "jerky", "pretzels", "noodles", "sandw", "banana", "orange"], 37: ["banana", "orange", "orange", "banana", "muffin", "sandw", "jerky", "pretzels"], 5: ["muffin", "orange", "cheese", "sandw", "bread", "donut", "banana", "cheese"], [ARC]: ["pizza", "pizza", "pretzels", "donut", "cereal", "noodles", "jerky", "pretzels", "muffin"] };
+  var ONLY = { 0: ["radio", "spirit", "exitl"], 37: ["duck", "goggles", "shell"], 5: ["globe", "perfume", "slippers"], [ARC]: ["plush", "yoyo", "blaster"], 94: ["wchime", "gnome", "baseball"] };
+  var MEALS = { 0: ["noodles", "can_tuna", "can_ravioli", "pbutter", "jerky", "pretzels", "cereal", "bread", "jerky", "pretzels", "noodles", "sandw", "banana", "orange"], 37: ["banana", "orange", "orange", "banana", "muffin", "sandw", "jerky", "pretzels"], 5: ["muffin", "orange", "cheese", "sandw", "bread", "donut", "banana", "cheese"], [ARC]: ["pizza", "pizza", "pretzels", "donut", "cereal", "noodles", "jerky", "pretzels", "muffin"], 94: ["pbutter", "bread", "cereal", "jerky", "orange", "banana", "cheese", "muffin"] };
   var OLD = /* @__PURE__ */ new Set(["bar", "crackers", "can_beans", "can_peaches", "can_soup", "fruit", "cookies", "crisps"]);
-  var KEEP = /* @__PURE__ */ new Set(["water", "almond", "jug", "aid", "ration", "apple", "valve", "mkey", "hkey", "watch", "satchel", "pack", "trunk", "map", "camera", "compass", "cords", "bell", "torch", "battery", "gunparts", "round", "mag", "syringe", ...OLD]);
+  var KEEP = /* @__PURE__ */ new Set(["water", "almond", "jug", "aid", "ration", "apple", "valve", "mkey", "hkey", "watch", "satchel", "pack", "trunk", "map", "camera", "compass", "cords", "bell", "torch", "battery", "gunparts", "round", "mag", "syringe", "bknob", "wchime", "gnome", "baseball", ...OLD]);
   var ODDS = { 0: 0.24, 37: 0.26, 5: 0.22, [ARC]: 0.5 };
   var SLOT = /* @__PURE__ */ new Set(["pretzels", "jerky", "noodles", "donut", "muffin"]);
   function stock(b11) {
@@ -50635,7 +50671,7 @@ void main() {
       const o = p.k === "a_table" ? u2(n4, 7112) < 0.09 ? M40[Math.floor(u2(n4, 7113) * M40.length)] : 0 : p.k === "a_prize" ? u2(n4, 7112) < 0.6 ? O[Math.floor(u2(n4, 7113) * 3)] : 0 : 0;
       if (o && !(p.loot && p.loot.length)) p.loot = [{ u: p.id + ":0", k: o, s: "t0" }];
     }
-    if (u2(0, 7105) < ODDS[l]) {
+    if (l !== 94 && u2(0, 7105) < ODDS[l]) {
       const k = O[Math.floor(u2(2, 7107) * 3)];
       let q4 = can3.length ? can3[Math.floor(u2(1, 7106) * can3.length)] : null;
       if (!q4) {
@@ -50654,7 +50690,7 @@ void main() {
     guns(b11, l, u2, can3);
     return b11;
   }
-  var GUNS = { 0: [0.022, 0.05, 8e-3], 37: [0.014, 0.03, 0.013], 5: [0.035, 0.06, 0.065], [ARC]: [0.08, 0.15, 0.03] };
+  var GUNS = { 0: [0.022, 0.05, 8e-3], 37: [0.014, 0.03, 0.013], 5: [0.035, 0.06, 0.065], [ARC]: [0.08, 0.15, 0.03], 94: [0.02, 0.05, 0.02] };
   function guns(b11, l, u2, can3) {
     const P3 = GUNS[l];
     if (!P3) return;
@@ -50664,6 +50700,7 @@ void main() {
         for (const p of b11.props) for (const x of p.loot || []) if (x.s[0] === "d" && !KEEP.has(x.k) && !x.keep) can3.push(x);
       }
       let q4 = can3.length ? can3.splice(Math.floor(u2(1, m4 + 1) * can3.length), 1)[0] : null;
+      if (!q4 && l === 94) return;
       if (!q4) {
         const p = spot(b11, (i, n4) => u2(i, n4 + m4));
         if (!p) return;
@@ -51009,8 +51046,14 @@ void main() {
   init_define_FILES();
   init_rng();
   init_config();
-  var PARTS = ["fuse", "valve", "mkey", "gtoken"];
+  var PARTS = ["fuse", "valve", "mkey", "gtoken", "bknob"];
   var NEEDWINS = 3;
+  var wayOf = (w2) => {
+    const y = w2 && w2.way;
+    if (!y) return { p: [0, 0, 0, 0, 0], o: 0, n: 0 };
+    if (y.p.length < 5) y.p = [...y.p, ...[0, 0, 0, 0, 0].slice(y.p.length).map(() => y.o ? 1 : 0)];
+    return y;
+  };
   var ROOM = { x0: 84, z0: 92, x1: 156, z1: 144 };
   var RINGW = 10;
   var RINGB = [[2, 0], [0, 2], [-2, 0], [0, -2], [2, 1], [2, -1], [-2, 1], [-2, -1], [1, 2], [-1, 2], [1, -2], [-1, -2]];
@@ -51037,7 +51080,7 @@ void main() {
   }
   function wayRifts(seed) {
     const [bx2, bz] = wayBlock(seed), X2 = bx2 * BLM, Z3 = bz * BLM, m4 = (v4) => v4 * PX;
-    return [{ x: X2 + m4(ROOM.x0), z: Z3 + m4(118), n: 1, l: 37, id: 9037, hub: 1 }, { x: X2 + m4(120), z: Z3 + m4(ROOM.z1), n: 2, l: 5, id: 9005, hub: 1 }, { x: X2 + m4(ROOM.x1), z: Z3 + m4(118), n: 3, l: ARC, id: 9064, hub: 1 }].map((r) => ({ ...r, x: Math.round(r.x * 100) / 100, z: Math.round(r.z * 100) / 100, until: 1e12 }));
+    return [{ x: X2 + m4(ROOM.x0), z: Z3 + m4(118), n: 1, l: 37, id: 9037, hub: 1 }, { x: X2 + m4(120), z: Z3 + m4(ROOM.z1), n: 2, l: 5, id: 9005, hub: 1 }, { x: X2 + m4(ROOM.x1), z: Z3 + m4(118), n: 3, l: ARC, id: 9064, hub: 1 }, { x: X2 + m4(135.5), z: Z3 + m4(ROOM.z0), n: 0, l: 94, id: 9094, hub: 1 }].map((r) => ({ ...r, x: Math.round(r.x * 100) / 100, z: Math.round(r.z * 100) / 100, until: 1e12 }));
   }
   function carveWay(fill2, OPEN2, WALL3, LINTEL2) {
     const { x0, z0, x1, z1 } = ROOM, g = RINGW + 1;
@@ -51100,7 +51143,7 @@ void main() {
     }
     return null;
   }
-  var WAYNOTES = ["Four slots, four lamps. I found out what goes where and I am too old to fetch it.\n\nFuse: make one. Wire and scrap.\nWheel: the pools, where the water is deepest. It shines.\nKey: the top floor of the hotel, in a suite.\nToken: the arcade. Beat three of their games.\n\nThen turn the wheel. There is wind behind that door. I have not felt wind in years."];
+  var WAYNOTES = ["Five slots, five lamps. I found out what goes where and I am too old to fetch it.\n\nFuse: make one. Wire and scrap.\nWheel: the pools, where the water is deepest. It shines.\nKey: the top floor of the hotel, in a suite.\nToken: the arcade. Beat three of their games.\nKnob: the hills. Upstairs, in number 94. Be out before dark.\n\nThen turn the wheel. There is wind behind that door. I have not felt wind in years."];
 
   // src/world/furnish.js
   var TIER = {};
@@ -54160,7 +54203,7 @@ void main() { vec4 t = texture2D(tL, vUv); if (t.a < .42) discard; vec3 n = norm
     decor(H6, v4) {
       const o = FALSE[v4] || {}, L = [], r = (i) => hash(H6.v, i, 31) / 4294967296;
       DECOR.forEach(([k, a11, b11, t5, y, p], i) => {
-        if (r(i) > p) return;
+        if (r(i) > p && !H6.k94) return;
         let u2 = a11, w2 = b11, n4 = t5, q4 = null;
         if (o.turned && /chair/.test(k)) {
           n4 = o.turned;
@@ -54999,6 +55042,7 @@ void main() { vec4 t = texture2D(tL, vUv); if (t.a < .42) discard; vec3 n = norm
     turn9(H6, L) {
       if (L.some((q4) => q4.H && q4.H.id === H6.id)) return;
       const w2 = this.g.sess.w, k = "fh:" + H6.id, was = w2.open[k] || 0, n4 = was && Math.random() < 0.4 ? 0 : 1 + Math.floor(Math.random() * (FALSE.length - 1)) + (Math.random() < 0.4 ? 8 : 0);
+      if (H6.k94 && (n4 & 7) === 3) return;
       this.g.sess.req({ a: "num", k, v: n4 });
     }
     // ---------------------------------------------------------------- everybody
@@ -66203,9 +66247,10 @@ void main() { vec3 p = position; vC = col.rgb; vec3 nn = normal;
           return { ok: true };
         }
         case "way": {
-          const y = w2.way = w2.way || { p: [0, 0, 0, 0], o: 0, n: 0 };
+          const y = w2.way = wayOf(w2);
           if (a11.i != null) {
-            const i = a11.i & 3;
+            const i = a11.i | 0;
+            if (i < 0 || i > 4) return no("bad");
             if (y.p[i]) return no("there");
             y.p[i] = 1;
           }
@@ -66216,7 +66261,7 @@ void main() { vec3 p = position; vC = col.rgb; vec3 nn = normal;
           if (a11.n) y.n++;
           if (a11.all) {
             if (!/ending/i.test(w2.seedText || "")) return no("bad");
-            y.p = [1, 1, 1, 1];
+            y.p = [1, 1, 1, 1, 1];
             y.o = 1;
             y.g = 1;
           }
@@ -66876,7 +66921,7 @@ void main() { vec3 p = position; vC = col.rgb; vec3 nn = normal;
     }
     shown(p, l) {
       const s = l.s, f = p.f;
-      if (this.w.taken[l.u] || this.w.way && (l.k === "valve" && this.w.way.p[1] || l.k === "mkey" && this.w.way.p[2])) return false;
+      if (this.w.taken[l.u] || this.w.way && (l.k === "valve" && this.w.way.p[1] || l.k === "mkey" && this.w.way.p[2] || l.k === "bknob" && this.w.way.p[4])) return false;
       if (s[0] === "d") return this.val(p, +s.slice(1)) > 0.1;
       if (s[0] === "s") {
         if (f.openShelf) return true;
@@ -67332,7 +67377,7 @@ void main() { vec3 p = position; vC = col.rgb; vec3 nn = normal;
           }
         }
         if (d22 < S.sd * S.sd) {
-          for (const l of p.loot) if (this.shown(p, l)) this.art.draw(l.k, l, this.lootMatrix(p, l), (l.k === "valve" || l.k === "mkey") && !l.hot ? 0.5 + 0.4 * Math.sin(performance.now() * 32e-4) : l.hot || 0, l.k === "valve" ? Math.max(26, S.sd) : S.sd);
+          for (const l of p.loot) if (this.shown(p, l)) this.art.draw(l.k, l, this.lootMatrix(p, l), (l.k === "valve" || l.k === "mkey" || l.k === "bknob") && !l.hot ? 0.5 + 0.4 * Math.sin(performance.now() * 32e-4) : l.hot || 0, l.k === "valve" ? Math.max(26, S.sd) : S.sd);
         }
       }
       for (const b11 of this.bodies.values()) {
@@ -68761,7 +68806,7 @@ void main() {
           q4.position.set(o.x + NX[o.n] * 0.014, RIFT.h / 2, o.z + NZ[o.n] * 0.014);
           q4.rotation.y = o.n * Math.PI / 2;
           u2.uRight.value.set(NZ[o.n], 0, -NX[o.n]);
-          u2.uWhere.value = o.l === 5 ? 1 : o.l === ARC ? 2 : 0;
+          u2.uWhere.value = o.l === 5 ? 1 : o.l === ARC ? 2 : o.l === 94 ? 3 : 0;
           u2.uOpen.value = 1;
         });
       } else if (this.twins) this.twins.forEach((q4) => {
@@ -68798,7 +68843,7 @@ void main() {
         w2.nextRift = w2.awake + RIFT.every;
         if (!w2.rift && Math.random() < this.odds) this.want = 40;
       }
-      const gift = /^\s*pool\s*rooms\s*$/i.test(w2.seedText || "") ? 37 : /^\s*(the\s*)?hotel\s*$/i.test(w2.seedText || "") ? 5 : /^\s*(the\s*)?arcade\s*$/i.test(w2.seedText || "") ? ARC : 0;
+      const gift = /^\s*pool\s*rooms\s*$/i.test(w2.seedText || "") ? 37 : /^\s*(the\s*)?hotel\s*$/i.test(w2.seedText || "") ? 5 : /^\s*(the\s*)?arcade\s*$/i.test(w2.seedText || "") ? ARC : /^\s*(the\s*)?(hills|level\s*94)\s*$/i.test(w2.seedText || "") ? 94 : 0;
       if (gift && !w2.riftGift && w2.awake > 3) {
         w2.riftGift = 1;
         this.want = 40;
@@ -68810,7 +68855,7 @@ void main() {
         const s = this.find();
         if (s) {
           this.want = 0;
-          this.put({ ...s, l: this.to || [5, 37, ARC][Math.floor(Math.random() * 3)], id: Math.round(w2.awake), until: w2.awake + (this.long ? 3600 : RIFT.stays) });
+          this.put({ ...s, l: this.to || [5, 37, ARC, 94][Math.floor(Math.random() * 4)], id: Math.round(w2.awake), until: w2.awake + (this.long ? 3600 : RIFT.stays) });
           this.long = false;
           this.to = 0;
         }
@@ -69958,12 +70003,12 @@ void main() {
   }
   function goalsPage(p, x, y, w2, g) {
     const c10 = p.x, q4 = g.way.goals(), dim = "rgba(38,36,31,.62)";
-    p.wrap(q4.open ? "The steel door is open. There is sky behind it." : q4.all ? "All four parts are in. Turn the wheel." : "A steel door in Level 0. Four empty slots, one part from every level.", x, y + 14, w2, 33, { font: "type" });
+    p.wrap(q4.open ? "The steel door is open. There is sky behind it." : q4.all ? "All five parts are in. Turn the wheel." : "A steel door in Level 0. Five empty slots, one part from every level.", x, y + 14, w2, 33, { font: "type" });
     q4.G.forEach((o, i) => {
-      const Y3 = y + 138 + i * 180;
+      const Y3 = y + 130 + i * 152;
       if (o.here) {
         c10.fillStyle = "rgba(147,41,31,.07)";
-        c10.fillRect(x - 22, Y3 - 34, w2 + 44, 172);
+        c10.fillRect(x - 22, Y3 - 34, w2 + 44, 146);
       }
       c10.strokeStyle = INK;
       c10.lineWidth = 3.5;
@@ -69987,9 +70032,9 @@ void main() {
       }
       p.text(o.n, x + 78, Y3, 44, { font: "head" });
       if (o.s || o.here) p.text(o.s === 2 ? "in the door" : o.s === 1 ? "you have it" : "you are here", x + w2, Y3 + 2, 34, { font: "hand", align: "right", color: o.s === 1 ? PEN : RED });
-      p.wrap(o.s === 2 ? "Done." : o.s === 1 ? "Bring it to the steel door." : o.t, x + 78, Y3 + 50, w2 - 78, 31, { font: "type", color: dim });
+      p.wrap(o.s === 2 ? "Done." : o.s === 1 ? "Bring it to the steel door." : o.t, x + 78, Y3 + 46, w2 - 78, 29, { font: "type", color: dim });
     });
-    const T0 = q4.to, Y2 = y + 138 + 4 * 180 + 56;
+    const T0 = q4.to, Y2 = y + 130 + 5 * 152 + 62;
     p.rule(x, Y2 - 84, w2);
     if (T0) {
       const h = g.player.head, e3 = g.menu.clip.obj.matrixWorld.elements, dx = T0.x - h.x, dz = T0.z - h.z, d6 = Math.hypot(dx, dz) || 1, r = Math.hypot(e3[0], e3[2]) || 1, sx = (dx * e3[0] + dz * e3[2]) / r / d6, sy = (dx * e3[2] - dz * e3[0]) / r / d6, a11 = Math.atan2(sx, sy);
@@ -70656,9 +70701,9 @@ void main() { vec2 c = vUv - .5; float r2 = dot(c, c); vec2 u = .5 + c * (1. + r
   var LEVELS = [
     { id: "0", no: "HS-0000", n: "Level 0", t: "The Lobby", pic: "idx_0", risk: 3, risks: "Worse at night", ents: ["dimmer", "gaunt"], text: [
       ["Description", ["Empty office rooms that nobody ever moved into, one after another, without an end. This is where everybody arrives. Most never learn that there is anything else."]],
-      ["Environment", ["Yellow wallpaper, a damp carpet, ceiling boards, and square lamps that hum all day. Now and then a hall with a ceiling far up.", "Furniture is rare. A desk, a locker, a water cooler, a machine with a few snacks left. Somewhere there is a steel door with four empty slots."]],
+      ["Environment", ["Yellow wallpaper, a damp carpet, ceiling boards, and square lamps that hum all day. Now and then a hall with a ceiling far up.", "Furniture is rare. A desk, a locker, a water cooler, a machine with a few snacks left. Somewhere there is a steel door with five empty slots."]],
       ["Known dangers", ["- " + OUT3 + " Every lamp goes out at once.", "- Thirst comes first, then hunger. There is very little to eat.", "- Darkness and being alone wear the mind down.", "- Do not eat the walls. Two pieces of drywall stay down. The third one kills."]],
-      ["Survival", ["- Have a light in your bag before midnight.", "- If you collapse, you wake up where you last rested. Rest near your things.", "- Mark the walls with chalk. Everything here looks alike.", "- Torn places in the wall lead to other levels. In the room with the steel door, three of them never close."]]
+      ["Survival", ["- Have a light in your bag before midnight.", "- If you collapse, you wake up where you last rested. Rest near your things.", "- Mark the walls with chalk. Everything here looks alike.", "- Torn places in the wall lead to other levels. In the room with the steel door, four of them never close."]]
     ] },
     { id: "37", no: "HS-0037", n: "Level 37", t: "The Poolrooms", pic: "idx_37", risk: 1, risks: "Calm, so far", ents: [], text: [
       ["Description", ["White tiles, warm water, and daylight from a sky that is not there. One pool opens into the next. People who come here stop hurrying."]],
@@ -73674,6 +73719,7 @@ vec3 film(vec3 c) { c *= 1.02; c = c * (1. + c * .16) / (1. + c * .62); float y 
   };
 
   // src/way.js
+  init_hills();
   var M11 = new Matrix4();
   var M14 = new Matrix4();
   var M27 = new Matrix4();
@@ -73681,13 +73727,14 @@ vec3 film(vec3 c) { c *= 1.02; c = c * (1. + c * .16) / (1. + c * .62); float y 
   var V26 = new Vector3();
   var V33 = (x, y, z) => new Vector3(x, y, z);
   var clamp4 = (v4, a11, b11) => Math.max(a11, Math.min(b11, v4));
-  var SLOT2 = [[0.95, 1.6, 0.15], [0, 1.36, 0.19], [0.862, 1.36, 0.13], [1.038, 1.36, 0.125]];
-  var NAMES3 = ["the main fuse", "the brass wheel", "the master key", "the golden token"];
+  var SLOT2 = [[0.95, 1.6, 0.15], [0, 1.36, 0.19], [0.862, 1.36, 0.13], [1.038, 1.36, 0.125], [0, 0, 0]];
+  var KNB = [0.885, 1.02, 0.0345];
+  var NAMES3 = ["the main fuse", "the brass wheel", "the master key", "the golden token", "the brass doorknob"];
   var HX = -0.49;
   var HZ = 0.105;
   var TURN = 4.4;
   var WIDE2 = 1.92;
-  var HINT = ["Two empty clips. A main fuse goes in there. You can make one: wire and scrap.", "A square spindle. The wheel is missing. Look at the bottom of the pools.", "A keyhole marked MASTER. The top floor of the hotel, in a suite.", "A slot marked TOKEN. The arcade: win three different games."];
+  var HINT = ["Two empty clips. A main fuse goes in there. You can make one: wire and scrap.", "A square spindle. The wheel is missing. Look at the bottom of the pools.", "A keyhole marked MASTER. The top floor of the hotel, in a suite.", "A slot marked TOKEN. The arcade: win three different games.", "A bare spindle where the knob should be. The hills: upstairs, in the house with the number 94."];
   var Way = class {
     constructor(g) {
       this.g = g;
@@ -73702,7 +73749,7 @@ vec3 film(vec3 c) { c *= 1.02; c = c * (1. + c * .16) / (1. + c * .62); float y 
     }
     get st() {
       const w2 = this.g.sess && this.g.sess.w;
-      return w2 && w2.way || { p: [0, 0, 0, 0], o: 0, n: 0 };
+      return wayOf(w2);
     }
     load() {
       return this.ready || (this.ready = (async () => {
@@ -73727,7 +73774,7 @@ vec3 film(vec3 c) { c *= 1.02; c = c * (1. + c * .16) / (1. + c * .62); float y 
       if (!this.ok) return;
       const at3 = (v4, m4 = p.m) => V33(...v4).applyMatrix4(m4);
       SLOT2.forEach((v4, i) => {
-        if (!y.p[i]) L.push({ kind: "wempty", p, i, at: i === 1 ? at3([0.49, 1.36, 0.1], this.leaf(p, M27)) : at3(v4), r: i === 1 ? 0.07 : 0.045 });
+        if (!y.p[i]) L.push({ kind: "wempty", p, i, at: i === 1 ? at3([0.49, 1.36, 0.1], this.leaf(p, M27)) : i === 4 ? at3(KNB, this.leaf(p, M27)) : at3(v4), r: i === 1 ? 0.07 : 0.045 });
       });
       if (y.p[1] && !y.o && this.open < 0.02) for (let k = 0; k < 10; k++) {
         const a11 = k * 0.6283 + 0.3, c10 = at3([0.49 + Math.cos(a11) * 0.14, 1.36 + Math.sin(a11) * 0.14, 0.125], this.leaf(p, M27));
@@ -73749,7 +73796,7 @@ vec3 film(vec3 c) { c *= 1.02; c = c * (1. + c * .16) / (1. + c * .62); float y 
     hold(s) {
       const i = PARTS.indexOf(s.held.k), p = this.p;
       if (i < 0 || !p || this.st.p[i] || this.busy) return;
-      const at3 = i === 1 ? V19.set(0.49, 1.36, 0.12).applyMatrix4(this.leaf(p, M27)) : V19.fromArray(SLOT2[i]).applyMatrix4(p.m);
+      const at3 = i === 1 ? V19.set(0.49, 1.36, 0.12).applyMatrix4(this.leaf(p, M27)) : i === 4 ? V19.fromArray(KNB).applyMatrix4(this.leaf(p, M27)) : V19.fromArray(SLOT2[i]).applyMatrix4(p.m);
       if (Math.hypot(s.pos.x - at3.x, s.pos.z - at3.z) > 1) return;
       V26.setFromMatrixPosition(s.m);
       if (Math.min(V26.distanceTo(at3), s.pos.distanceTo(at3)) > (i === 1 ? 0.24 : 0.15)) return;
@@ -73766,10 +73813,10 @@ vec3 film(vec3 c) { c *= 1.02; c = c * (1. + c * .16) / (1. + c * .62); float y 
     on(d6) {
       const p = this.p, at3 = p ? { x: p.x + 0.6, y: 1.4, z: p.z + 0.2 } : null, y = this.st, n4 = y.p.filter(Boolean).length;
       if (d6.i != null) {
-        A.play(["way_fuse", "way_wheel", "key", "coin"][d6.i], { at: at3, gain: 1 });
+        A.play(["way_fuse", "way_wheel", "key", "coin", "knob"][d6.i], { at: at3, gain: 1 });
         setTimeout(() => A.play("way_lamp", { at: at3, gain: 0.7 }), 450);
         if (d6.i === 0) A.play("powerup", { at: at3, gain: 0.5 });
-        this.g.slips.say(n4 < 4 ? "In place: " + NAMES3[d6.i] + ". " + (4 - n4) + " to go." : "All four lamps. Turn the wheel.", { now: true, t: 4 });
+        this.g.slips.say(n4 < 5 ? "In place: " + NAMES3[d6.i] + ". " + (5 - n4) + " to go." : "All five lamps. Turn the wheel.", { now: true, t: 4 });
         if (this.g.sess.w.players) this.g.saveAt = Math.min(this.g.saveAt, 3);
       }
       if (d6.o) {
@@ -73830,7 +73877,8 @@ vec3 film(vec3 c) { c *= 1.02; c = c * (1. + c * .16) / (1. + c * .62); float y 
         { l: 0, n: "Level 0", t: "Make a main fuse: 3 wire, 2 scrap. Building, Things to carry." },
         { l: 37, n: "The Poolrooms", t: "Find the brass wheel. It shines at the bottom of a deep basin." },
         { l: 5, n: "The Hotel", t: "Take the master key from a suite on floor 8." + (B4 ? " The lift wants the gold key first: it is hidden on floor " + (B4.gold + 1) + "." : " The lift wants the gold key for that floor.") },
-        { l: ARC, n: "The ARCADE", t: "Win " + NEEDWINS + " different games for the golden token. Won so far: " + (y.p[3] || got(3) ? NEEDWINS : wins.size) + "." }
+        { l: ARC, n: "The ARCADE", t: "Win " + NEEDWINS + " different games for the golden token. Won so far: " + (y.p[3] || got(3) ? NEEDWINS : wins.size) + "." },
+        { l: 94, n: "The Hills", t: "Find the house with the number 94. The brass doorknob is upstairs, beside the bed." }
       ].map((q4, i) => ({ ...q4, s: got(i), here: q4.l === l }));
       return { G: G4, open: y.o, n: y.n, all: y.p.every(Boolean), to: this.target(l), l };
     }
@@ -73839,6 +73887,28 @@ vec3 film(vec3 c) { c *= 1.02; c = c * (1. + c * .16) / (1. + c * .62); float y 
       if (l === 0) {
         const d6 = wayDoor(w2.seed);
         return { x: d6.x, z: d6.z + 1, n: "The steel door" };
+      }
+      if (l === 94 && !this.st.p[4] && !this.has("bknob")) {
+        const k = Math.floor(h.x / 20) + "," + Math.floor(h.z / 20) + w2.seed + Object.keys(w2.taken).length;
+        if (this.kk !== k) {
+          this.kk = k;
+          let b11 = null, bd = 1e9;
+          for (const H6 of housesNear(w2.seed, h.x, h.z, 420)) {
+            if (!H6.k94 || w2.taken[H6.bx + "," + H6.bz + ",k94:0"]) continue;
+            const d6 = Math.hypot(H6.x - h.x, H6.z - h.z);
+            if (d6 < bd) {
+              bd = d6;
+              const [x, z] = planAt(H6, ...KNOB);
+              b11 = { x, z, y: H6.y + KNOB[2], n: "House number 94" };
+            }
+          }
+          this.kt = b11;
+        }
+        return this.kt;
+      }
+      if (l === 94) {
+        const e3 = g.l94.nearest(h);
+        return e3 ? { x: e3.x, z: e3.z, n: "The red door out" } : null;
       }
       if (l === 37 && !this.st.p[1] && !this.has("valve")) {
         const bx2 = Math.floor(h.x / BLM), bz = Math.floor(h.z / BLM), C5 = this.spots && this.spots.seed === w2.seed ? this.spots : (this.vt = null, this.spots = Object.assign(/* @__PURE__ */ new Map(), { seed: w2.seed }));
@@ -73915,10 +73985,10 @@ vec3 film(vec3 c) { c *= 1.02; c = c * (1. + c * .16) / (1. + c * .62); float y 
       }
       if (this.lt && this.t > this.lt && !g.player.frozen && !y.o) {
         this.lt = 0;
-        const i = [0, 37, 5, ARC].indexOf(l);
+        const i = [0, 37, 5, ARC, 94].indexOf(l);
         if (l === 0) {
           if (!g.surv.b.miles.waydoor && !this.said.l0) g.slips.say("There is a way out. Your clip board says where.", { t: 5 });
-        } else if (i > 0 && !y.p[i] && !this.has(PARTS[i]) && !this.said["l" + l]) g.slips.say(["", "The brass wheel lies in the deepest water. It shines.", "The master key is in a suite on floor 8.", "Win three different games. One of them pays in gold."][i], { t: 5 });
+        } else if (i > 0 && !y.p[i] && !this.has(PARTS[i]) && !this.said["l" + l]) g.slips.say(["", "The brass wheel lies in the deepest water. It shines.", "The master key is in a suite on floor 8.", "Win three different games. One of them pays in gold.", "Look for the house with the number 94. Do it while there is light."][i], { t: 5 });
         this.said["l" + l] = 1;
       }
       if (l === 37) {
@@ -73947,6 +74017,10 @@ vec3 film(vec3 c) { c *= 1.02; c = c * (1. + c * .16) / (1. + c * .62); float y 
                 see(e3[12], e3[13], e3[14]);
               }
             }
+          }
+          if (l === 94) {
+            const k = this.target(94);
+            if (k && k.y && Math.abs(k.y - g.player.y) < 2) see(k.x, k.y, k.z);
           }
           for (const o2 of T0.bodies.values()) if (PARTS.includes(o2.it.k)) see(o2.p.x, o2.p.y, o2.p.z);
           this.gl = b11;
@@ -74051,7 +74125,7 @@ vec3 film(vec3 c) { c *= 1.02; c = c * (1. + c * .16) / (1. + c * .62); float y 
       this.sky.frustumCulled = false;
       this.sky.renderOrder = 1;
       this.g.scene.add(this.sky);
-      this.lamp = [0, 1].map((k) => new InstancedMesh(new SphereGeometry(0.0195, 14, 8).scale(1, 1, 0.55), new MeshBasicMaterial({ color: k ? 6160262 : 3804426 }), 4));
+      this.lamp = [0, 1].map((k) => new InstancedMesh(new SphereGeometry(0.0195, 14, 8).scale(1, 1, 0.55), new MeshBasicMaterial({ color: k ? 6160262 : 3804426 }), 5));
       this.lamp.forEach((q4) => {
         q4.frustumCulled = false;
         q4.count = 0;
@@ -74097,6 +74171,8 @@ vec3 film(vec3 c) { c *= 1.02; c = c * (1. + c * .16) / (1. + c * .62); float y 
       if (y.p[1]) B4.add("valve", at3(L, [0.49, 1.36, 0.104], new Matrix4().makeRotationX(Math.PI / 2), new Matrix4().makeRotationY(this.turn)), 0, 40);
       if (y.p[2]) B4.add("mkey", at3(p.m, [0.862, 1.36, 0.152], new Matrix4().makeRotationY(Math.PI / 2), new Matrix4().makeRotationX(Math.PI / 2)), 0, 24);
       if (y.p[3]) B4.add("gtoken", at3(p.m, [1.04, 1.36, 0.112], new Matrix4().makeRotationZ(Math.PI / 2)), 0, 24);
+      B4.add("b_rose", at3(L, KNB), 0, 24);
+      if (y.p[4]) B4.add("bknob", at3(L, [KNB[0], KNB[1], KNB[2] + 8e-3], new Matrix4().makeRotationZ(-clamp4(this.turn / TURN, 0, 1) * 1.1)), 0, 24);
       {
         const shut2 = clamp4(1 - this.open * 14, 0, 1), c10 = 0.78 + 0.16 * Math.sin(this.t * 0.31) + 0.1 * Math.sin(this.t * 0.83 + 1.3), D2 = [[L, [0.215, 1.647, 0.0322]], [p.m, [0, 0.03, 0.15]], [p.m, [0, 0.012, 0.47], -Math.PI / 2], [p.m, [0.482, 1.06, 0.1445]], [L, [0.215, 1.647, 0.056]]];
         if (Math.hypot(p.x - this.g.player.head.x, p.z - this.g.player.head.z) < 22) this.day.forEach((q4, i) => {
@@ -74109,9 +74185,9 @@ vec3 film(vec3 c) { c *= 1.02; c = c * (1. + c * .16) / (1. + c * .62); float y 
           q4.matrixWorldNeedsUpdate = true;
         });
       }
-      for (let i = 0; i < 4; i++) {
+      for (let i = 0; i < 5; i++) {
         const k = y.p[i] ? 1 : 0, q4 = this.lamp[k];
-        q4.setMatrixAt(q4.count++, at3(p.m, [0.818 + i * 0.088, 1.215, 0.108]));
+        q4.setMatrixAt(q4.count++, i < 4 ? at3(p.m, [0.818 + i * 0.088, 1.215, 0.108]) : at3(L, [KNB[0], KNB[1] + 0.066, KNB[2] + 8e-3]));
       }
       this.lamp.forEach((q4) => {
         q4.instanceMatrix.needsUpdate = true;
@@ -96528,6 +96604,10 @@ void main() { vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n; vec3 a = abs(
       this.batch.more(m4.geos, propMat({ props_c: t5.props_gun_c, props_n: t5.props_gun_n }));
       this.guns.ok = true;
     }
+    addHill(m4) {
+      const t5 = m4.tex;
+      this.batch.more(m4.geos, propMat({ props_c: t5.props_hill_c, props_n: t5.props_hill_n }));
+    }
     addSyringe(m4) {
       const t5 = m4.tex, x = { props_c: t5.props_syr_c, props_n: t5.props_syr_n }, G4 = m4.geos;
       this.batch.more({ syringe: G4.syringe, syringe_p: G4.syringe_p }, propMat(x));
@@ -97897,13 +97977,14 @@ void main() { vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n; vec3 a = abs(
     let late = null;
     G4.late = () => late || (late = (async () => {
       for (let i = 0; ; i++) try {
-        const [tex3, g, w2, f, pu, gu, sy] = await Promise.all([loadTextures("tex/", 4, ["props_more_c", "props_more_n", "props_wood_c", "props_wood_n", "wood_g", "cloth_k", "props_food_c", "props_food_n", "props_pure_c", "props_pure_n", "props_gun_c", "props_gun_n", "props_syr_c", "props_syr_n"]), gl.loadAsync("mod/more.glb"), gl.loadAsync("mod/wood.glb"), gl.loadAsync("mod/food.glb"), gl.loadAsync("mod/pure.glb"), gl.loadAsync("mod/gun.glb"), gl.loadAsync("mod/syr.glb")]);
+        const [tex3, g, w2, f, pu, gu, sy, hi] = await Promise.all([loadTextures("tex/", 4, ["props_more_c", "props_more_n", "props_wood_c", "props_wood_n", "wood_g", "cloth_k", "props_food_c", "props_food_n", "props_pure_c", "props_pure_n", "props_gun_c", "props_gun_n", "props_syr_c", "props_syr_n", "props_hill_c", "props_hill_n"]), gl.loadAsync("mod/more.glb"), gl.loadAsync("mod/wood.glb"), gl.loadAsync("mod/food.glb"), gl.loadAsync("mod/pure.glb"), gl.loadAsync("mod/gun.glb"), gl.loadAsync("mod/syr.glb"), gl.loadAsync("mod/hill.glb")]);
         G4.addFood({ tex: tex3, geos: geo2(f) });
         G4.addMore({ tex: tex3, geos: geo2(g) });
         G4.addWood({ tex: tex3, geos: geo2(w2) });
         G4.addPure({ tex: tex3, geos: geo2(pu) });
         G4.addGun({ tex: tex3, geos: geo2(gu) });
         G4.addSyringe({ tex: tex3, geos: geo2(sy) });
+        G4.addHill({ tex: tex3, geos: geo2(hi) });
         return;
       } catch (e3) {
         if (i > 3) {

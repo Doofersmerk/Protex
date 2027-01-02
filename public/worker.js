@@ -196,6 +196,9 @@
     yoyo: { name: "Yo-yo", kg: 0.06, stack: 1, only: "the ARCADE", tool: "odd", text: "Trigger: let it go. Trigger again: it comes back." },
     blaster: { name: "Foam blaster", kg: 0.4, stack: 1, only: "the ARCADE", tool: "odd", text: "Trigger: shoot. Six darts; push them in at the front again. What walks at night does not like it." },
     dart: { name: "Foam dart", kg: 4e-3, stack: 12, text: "It goes into the front of a foam blaster." },
+    wchime: { name: "Wind chime", kg: 0.35, stack: 1, only: "the hills", tool: "odd", text: "Trigger: ring it. It also rings by itself when something tall is near, wind or no wind." },
+    gnome: { name: "Garden gnome", kg: 0.9, stack: 1, only: "the hills", tool: "odd", text: "Put it down and look away. At night it does not look at you, it looks at what you should look at." },
+    baseball: { name: "Baseball", kg: 0.145, stack: 1, only: "the hills", tool: "odd", text: "Throw it. Whatever listens goes to see what that was." },
     water_cap: { name: "Bottle cap", kg: 2e-3, stack: 6, text: "Fits a water bottle." },
     almond_cap: { name: "Metal cap", kg: 3e-3, stack: 20, text: "Smells of vanilla." },
     jug_cap: { name: "Jug cap", kg: 5e-3, stack: 20, text: "Fits a water jug." },
@@ -209,6 +212,7 @@
     valve: { name: "Brass wheel", kg: 1.9, stack: 1, tool: "way", text: "Wet and heavy. It fits a square spindle, somewhere." },
     mkey: { name: "Master key", kg: 0.12, stack: 1, tool: "way", text: "An M on the bow. It opens nothing in the hotel." },
     gtoken: { name: "Golden token", kg: 0.03, stack: 1, tool: "way", text: "ONE WAY, it says. No machine in the arcade takes it." },
+    bknob: { name: "Brass doorknob", kg: 0.28, stack: 1, tool: "way", text: "From number 94. Cold, and worn by one hand. It belongs to a heavier door." },
     hkey: { name: "Room key", kg: 0.09, stack: 1, tool: "key", text: "Brass, with the number of the room on the fob. Hold it to the lock." },
     bell: { name: "Reception bell", kg: 0.22, stack: 1, tool: "bell", text: "Trigger: ring it. Somebody always came, once." },
     candle: { name: "Silver candlestick", kg: 0.5, stack: 1, tool: "candle", burn: 5400, text: "Trigger: light it, or put it out. An hour and a half of warm light." },
@@ -256,10 +260,10 @@
   ];
 
   // src/world/stock.js
-  var ONLY = { 0: ["radio", "spirit", "exitl"], 37: ["duck", "goggles", "shell"], 5: ["globe", "perfume", "slippers"], [ARC]: ["plush", "yoyo", "blaster"] };
-  var MEALS = { 0: ["noodles", "can_tuna", "can_ravioli", "pbutter", "jerky", "pretzels", "cereal", "bread", "jerky", "pretzels", "noodles", "sandw", "banana", "orange"], 37: ["banana", "orange", "orange", "banana", "muffin", "sandw", "jerky", "pretzels"], 5: ["muffin", "orange", "cheese", "sandw", "bread", "donut", "banana", "cheese"], [ARC]: ["pizza", "pizza", "pretzels", "donut", "cereal", "noodles", "jerky", "pretzels", "muffin"] };
+  var ONLY = { 0: ["radio", "spirit", "exitl"], 37: ["duck", "goggles", "shell"], 5: ["globe", "perfume", "slippers"], [ARC]: ["plush", "yoyo", "blaster"], 94: ["wchime", "gnome", "baseball"] };
+  var MEALS = { 0: ["noodles", "can_tuna", "can_ravioli", "pbutter", "jerky", "pretzels", "cereal", "bread", "jerky", "pretzels", "noodles", "sandw", "banana", "orange"], 37: ["banana", "orange", "orange", "banana", "muffin", "sandw", "jerky", "pretzels"], 5: ["muffin", "orange", "cheese", "sandw", "bread", "donut", "banana", "cheese"], [ARC]: ["pizza", "pizza", "pretzels", "donut", "cereal", "noodles", "jerky", "pretzels", "muffin"], 94: ["pbutter", "bread", "cereal", "jerky", "orange", "banana", "cheese", "muffin"] };
   var OLD = /* @__PURE__ */ new Set(["bar", "crackers", "can_beans", "can_peaches", "can_soup", "fruit", "cookies", "crisps"]);
-  var KEEP = /* @__PURE__ */ new Set(["water", "almond", "jug", "aid", "ration", "apple", "valve", "mkey", "hkey", "watch", "satchel", "pack", "trunk", "map", "camera", "compass", "cords", "bell", "torch", "battery", "gunparts", "round", "mag", "syringe", ...OLD]);
+  var KEEP = /* @__PURE__ */ new Set(["water", "almond", "jug", "aid", "ration", "apple", "valve", "mkey", "hkey", "watch", "satchel", "pack", "trunk", "map", "camera", "compass", "cords", "bell", "torch", "battery", "gunparts", "round", "mag", "syringe", "bknob", "wchime", "gnome", "baseball", ...OLD]);
   var ODDS = { 0: 0.24, 37: 0.26, 5: 0.22, [ARC]: 0.5 };
   var SLOT = /* @__PURE__ */ new Set(["pretzels", "jerky", "noodles", "donut", "muffin"]);
   function stock(b) {
@@ -297,7 +301,7 @@
       const o = p.k === "a_table" ? u(n, 7112) < 0.09 ? M[Math.floor(u(n, 7113) * M.length)] : 0 : p.k === "a_prize" ? u(n, 7112) < 0.6 ? O[Math.floor(u(n, 7113) * 3)] : 0 : 0;
       if (o && !(p.loot && p.loot.length)) p.loot = [{ u: p.id + ":0", k: o, s: "t0" }];
     }
-    if (u(0, 7105) < ODDS[l]) {
+    if (l !== 94 && u(0, 7105) < ODDS[l]) {
       const k = O[Math.floor(u(2, 7107) * 3)];
       let q = can.length ? can[Math.floor(u(1, 7106) * can.length)] : null;
       if (!q) {
@@ -316,7 +320,7 @@
     guns(b, l, u, can);
     return b;
   }
-  var GUNS = { 0: [0.022, 0.05, 8e-3], 37: [0.014, 0.03, 0.013], 5: [0.035, 0.06, 0.065], [ARC]: [0.08, 0.15, 0.03] };
+  var GUNS = { 0: [0.022, 0.05, 8e-3], 37: [0.014, 0.03, 0.013], 5: [0.035, 0.06, 0.065], [ARC]: [0.08, 0.15, 0.03], 94: [0.02, 0.05, 0.02] };
   function guns(b, l, u, can) {
     const P = GUNS[l];
     if (!P) return;
@@ -326,6 +330,7 @@
         for (const p of b.props) for (const x of p.loot || []) if (x.s[0] === "d" && !KEEP.has(x.k) && !x.keep) can.push(x);
       }
       let q = can.length ? can.splice(Math.floor(u(1, m + 1) * can.length), 1)[0] : null;
+      if (!q && l === 94) return;
       if (!q) {
         const p = spot(b, (i, n) => u(i, n + m));
         if (!p) return;
@@ -1536,7 +1541,7 @@
           }
         }
         if (best && bs < 3.4) {
-          const [cx, cz, n, y] = best, w = n & 1 ? HD : HW, d = n & 1 ? HW : HD, x0 = Math.round((cx - X) / PX - w / 2), z0 = Math.round((cz - Z3) / PX - d / 2), H2 = { id: bx + "," + bz + ",h", bx, bz, n, x0, z0, w, d, y: q5(y), tone: Math.floor(r() * 5), roof: Math.floor(r() * 3), lit: r() < 0.3 ? 1 : 0, mir: r() < 0.5 ? 1 : 0, v: Math.floor(r() * 1e6) };
+          const [cx, cz, n, y] = best, w = n & 1 ? HD : HW, d = n & 1 ? HW : HD, x0 = Math.round((cx - X) / PX - w / 2), z0 = Math.round((cz - Z3) / PX - d / 2), H2 = { id: bx + "," + bz + ",h", bx, bz, k94: hash(seed, bx, bz, 9495) % 9 === 0 ? 1 : 0, n, x0, z0, w, d, y: q5(y), tone: Math.floor(r() * 5), roof: Math.floor(r() * 3), lit: r() < 0.3 ? 1 : 0, mir: r() < 0.5 ? 1 : 0, v: Math.floor(r() * 1e6) };
           H2.x = X + (x0 + w / 2) * PX;
           H2.z = Z3 + (z0 + d / 2) * PX;
           H2.pad = { x: H2.x, z: H2.z, w: w * PX / 2 + 1.4, d: d * PX / 2 + 1.4, y: H2.y, b: 12 };
@@ -1743,8 +1748,9 @@
       }
     }
   }
-  var FINDS = { kit: ["can_beans", "can_soup", "can_peaches", "pretzels", "cereal", "water", "pbutter", "bread", "crackers", "water"], liv: ["note", "coin", "pencil", "battery", "candle", "radio", "note", "photo_"], bed: ["gauze", "battery", "torch", "fabricr", "note", "coin", "notebook", "aid"], shed: ["nails", "scrap", "wire", "battery", "torch", "hammer"] };
+  var FINDS = { kit: ["can_beans", "can_soup", "can_peaches", "pretzels", "cereal", "water", "pbutter", "bread", "crackers", "water"], liv: ["note", "coin", "pencil", "battery", "candle", "glow", "note", "pencil"], bed: ["gauze", "battery", "torch", "fabricr", "note", "coin", "notebook", "aid"], shed: ["nails", "scrap", "wire", "battery", "torch", "hammer"] };
   var SPOTS = [["kit", 6, 2.6, 0.93], ["kit", 10, 2.6, 0.93], ["kit", 16, 2.6, 0.93], ["liv", 9, 27.5, 0.47], ["liv", 17, 36, 0], ["bed", 4, 32, 3.24], ["bed", 27, 5, 2.7], ["liv", 38, 4, 2.7]];
+  var KNOB = [2.3, 17.6, 3.226];
   function makeHills(seed, bx, bz, ITEMS2) {
     const P = hillPlan(seed, bx, bz), M = new Uint8Array(BL * BL), R2 = new Int16Array(BL * BL).fill(-1), r = rand(seed, bx, bz, 9460), props = [], rooms = [];
     mask(P, M);
@@ -1778,6 +1784,35 @@
         if (k === "torch") l.q = Math.round((0.25 + 0.7 * r()) * 100) / 100;
         p.loot = [l];
       }
+    }
+    for (const H2 of P.houses) if (H2.k94) {
+      const [x, z] = planAt(H2, ...KNOB), p = add("spot", x, z, 0, { y: H2.y + KNOB[2] });
+      p.id = bx + "," + bz + ",k94";
+      p.loot = [{ u: p.id + ":0", k: "bknob", s: "f", a: 1.1 }];
+    }
+    for (const H2 of P.houses) {
+      const q = (n) => hash(seed, bx, bz, 9500 + n) / 4294967296;
+      if (q(0) > 0.3) continue;
+      const k = ["wchime", "gnome", "baseball"][Math.floor(q(1) * 3)];
+      let x, z, y;
+      if (k === "wchime") {
+        [x, z] = planAt(H2, 25.6, HD + 5.6);
+        y = H2.y + 0.02;
+      } else if (k === "gnome") {
+        [x, z] = planAt(H2, 36.5 + q(2) * 4, HD + 5.2);
+        y = land(seed, x, z);
+      } else if (q(3) < 0.5) {
+        [x, z] = planAt(H2, 19, 28);
+        y = H2.y + FH;
+      } else {
+        [x, z] = planAt(H2, 8 + q(2) * 8, HD + 9 + q(4) * 8);
+        y = land(seed, x, z);
+      }
+      const X0 = Math.floor((x - bx * BLM) / PX), Z0 = Math.floor((z - bz * BLM) / PX);
+      if (X0 < 1 || Z0 < 1 || X0 > BL - 2 || Z0 > BL - 2 || M[Z0 * BL + X0] !== OPEN || y < H2.y + 1 && P.bushes.some((b) => Math.hypot(b.x - x, b.z - z) < 0.42 * b.s + 0.16)) continue;
+      const p = add("spot", x, z, 0, { y: Math.round(y * 1e3) / 1e3 });
+      p.id = bx + "," + bz + ",o94";
+      p.loot = [{ u: p.id + ":0", k, s: "f", a: Math.atan2(...[[0, 1], [1, 0], [0, -1], [-1, 0]][H2.n]) + (q(5) - 0.5) * 0.8 }];
     }
     if (r() < 0.16) for (let i = 0; i < 20; i++) {
       const x = bx * BLM + 4 + r() * 40, z = bz * BLM + 4 + r() * 40;

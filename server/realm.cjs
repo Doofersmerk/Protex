@@ -32,6 +32,51 @@ __export(realm_exports, {
 });
 module.exports = __toCommonJS(realm_exports);
 
+// src/rng.js
+function hash(a, b, c, d) {
+  let h = (a | 0) ^ 2654435769;
+  h = Math.imul(h ^ h >>> 16, 2246822507);
+  h ^= Math.imul((b | 0) + 668265263, 3266489909);
+  h = Math.imul(h ^ h >>> 13, 2654435761);
+  h ^= Math.imul((c | 0) + 374761393, 2246822519);
+  h = Math.imul(h ^ h >>> 15, 3266489917);
+  h ^= Math.imul((d | 0) + 625341585, 668265263);
+  h = Math.imul(h ^ h >>> 13, 374761393);
+  return (h ^ h >>> 16) >>> 0;
+}
+function rand(a, b, c, d) {
+  let s = hash(a, b, c, d);
+  const f = function() {
+    s = s + 1831565813 | 0;
+    let t = Math.imul(s ^ s >>> 15, 1 | s);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+  f.int = (lo, hi) => lo + Math.floor(f() * (hi - lo + 1));
+  f.pick = (l) => l[Math.floor(f() * l.length)];
+  f.chance = (p) => f() < p;
+  return f;
+}
+function seedOf(text) {
+  const s = String(text).trim();
+  if (/^-?\d{1,10}$/.test(s)) return parseInt(s, 10) | 0;
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return h | 0;
+}
+var sm = (t) => t * t * (3 - 2 * t);
+function vnoise(seed, x, y) {
+  const i = Math.floor(x), j = Math.floor(y), u = sm(x - i), v = sm(y - j), g = (a, b) => hash(seed, a, b, 77) / 4294967296;
+  return (g(i, j) * (1 - u) + g(i + 1, j) * u) * (1 - v) + (g(i, j + 1) * (1 - u) + g(i + 1, j + 1) * u) * v;
+}
+function weighted(r, table) {
+  let t = 0;
+  for (const k in table) t += table[k];
+  let v = r() * t;
+  for (const k in table) if ((v -= table[k]) < 0) return k;
+  return Object.keys(table)[0];
+}
+
 // src/config.js
 var DARK = [0, 6];
 var START = 13;
@@ -131,49 +176,207 @@ var LOOT = {
   tiers: { common: 60, uncommon: 27, rare: 10.5, veryrare: 2.5 }
 };
 
-// src/rng.js
-function hash(a, b, c, d) {
-  let h = (a | 0) ^ 2654435769;
-  h = Math.imul(h ^ h >>> 16, 2246822507);
-  h ^= Math.imul((b | 0) + 668265263, 3266489909);
-  h = Math.imul(h ^ h >>> 13, 2654435761);
-  h ^= Math.imul((c | 0) + 374761393, 2246822519);
-  h = Math.imul(h ^ h >>> 15, 3266489917);
-  h ^= Math.imul((d | 0) + 625341585, 668265263);
-  h = Math.imul(h ^ h >>> 13, 374761393);
-  return (h ^ h >>> 16) >>> 0;
+// src/world/hall.js
+var DECK = 4.14;
+var DECK2 = 7.2;
+var RISE = 0.18;
+var RUN = 0.28;
+var EVERY = 46;
+function isHall(seed, bx, bz) {
+  if (bz >= POOLB - 1 || bz <= HOTB + 1 || Math.max(Math.abs(bx), Math.abs(bz)) < 2) return false;
+  const h = (x, z) => hash(seed, x, z, 771) % EVERY === 0;
+  if (!h(bx, bz)) return false;
+  return !(h(bx - 1, bz) || h(bx, bz - 1) || h(bx - 1, bz - 1) || h(bx + 1, bz - 1));
 }
-function rand(a, b, c, d) {
-  let s = hash(a, b, c, d);
-  const f = function() {
-    s = s + 1831565813 | 0;
-    let t = Math.imul(s ^ s >>> 15, 1 | s);
-    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
-    return ((t ^ t >>> 14) >>> 0) / 4294967296;
-  };
-  f.int = (lo, hi) => lo + Math.floor(f() * (hi - lo + 1));
-  f.pick = (l) => l[Math.floor(f() * l.length)];
-  f.chance = (p) => f() < p;
-  return f;
+var plans = /* @__PURE__ */ new Map();
+function hallPlan(seed, bx, bz) {
+  const k = seed + ":" + bx + ":" + bz;
+  if (plans.has(k)) return plans.get(k);
+  let P = null;
+  if (isHall(seed, bx, bz)) {
+    const r = rand(seed, bx, bz, 772), v = r(), type = v < 0.42 ? "stairs" : v < 0.74 ? "house" : "both";
+    P = { bx, bz, type, cols: [], decks: [], stairs: [], rails: [], house: null, spots: [] };
+    const E = BL * PX, W0 = PX;
+    const flight = (x, z, dir, w, y0, y1) => {
+      const n = Math.round((y1 - y0) / RISE), len = n * RUN;
+      P.stairs.push({ x, z, dir, w, y0, n });
+      const s = [0, 1, 0, -1][dir], c = [1, 0, -1, 0][dir];
+      return { x: x + s * len, z: z + c * len, len };
+    };
+    const rail = (x0, z0, x1, z1, y) => {
+      if (Math.hypot(x1 - x0, z1 - z0) > 0.15) P.rails.push({ x0, z0, x1, z1, y });
+    }, rails = (x0, z0, x1, z1, y, gaps2) => {
+      const al = Math.abs(x1 - x0) > Math.abs(z1 - z0), a = al ? x0 : z0, b = al ? x1 : z1;
+      let p = a;
+      for (const [g0, g1] of [...gaps2].sort((q, w) => q[0] - w[0])) {
+        if (g0 > p) al ? rail(p, z0, g0, z0, y) : rail(x0, p, x0, g0, y);
+        p = Math.max(p, g1);
+      }
+      if (b > p) al ? rail(p, z0, b, z0, y) : rail(x0, p, x0, b, y);
+    };
+    if (type !== "house") {
+      const D = 3.4, D2 = 3, both = type === "both" || r() < 0.6, sx = 10 + Math.round(r() * 26), w = 2.4, mid3 = both && type === "stairs" ? 18 + Math.round(r() * 10) : null;
+      P.decks.push({ x0: W0, z0: W0, x1: E, z1: W0 + D, y: DECK });
+      const len = Math.round(DECK / RISE) * RUN, gapN = [[sx - w / 2, sx + w / 2]], gapS = [];
+      flight(sx, W0 + D + len, 2, w, 0, DECK);
+      if (both) {
+        P.decks.push({ x0: W0, z0: E - D, x1: E, z1: E, y: DECK });
+        const s2 = 48 - sx;
+        gapS.push([s2 - w / 2, s2 + w / 2]);
+        flight(s2, E - D - len, 0, w, 0, DECK);
+        if (mid3 != null && Math.abs(mid3 - sx) > 4 && Math.abs(mid3 - s2) > 4) {
+          P.decks.push({ x0: mid3 - 1.1, z0: W0 + D, x1: mid3 + 1.1, z1: E - D, y: DECK });
+          rails(mid3 - 1.1, W0 + D, mid3 - 1.1, E - D, DECK, []);
+          rails(mid3 + 1.1, W0 + D, mid3 + 1.1, E - D, DECK, []);
+          gapN.push([mid3 - 1.1, mid3 + 1.1]);
+          gapS.push([mid3 - 1.1, mid3 + 1.1]);
+        }
+        rails(W0, E - D, E, E - D, DECK, gapS);
+      }
+      rails(W0, W0 + D, E, W0 + D, DECK, gapN);
+      const up = r() < 0.5 ? 1 : 3, l2 = Math.round((DECK2 - DECK) / RISE) * RUN, x2 = up === 1 ? E - 3.4 - l2 : W0 + 3.4 + l2;
+      const e = flight(x2, W0 + 0.8, up, 1.5, DECK, DECK2), dx0 = up === 1 ? e.x : W0, dx1 = up === 1 ? E : e.x;
+      P.decks.push({ x0: dx0, z0: W0, x1: dx1, z1: W0 + D2, y: DECK2 });
+      rail(dx0, W0 + D2, dx1, W0 + D2, DECK2);
+      rail(up === 1 ? dx0 : dx1, W0 + 1.6, up === 1 ? dx0 : dx1, W0 + D2, DECK2);
+      P.spots.push({ x: (dx0 + dx1) / 2, z: W0 + 0.5, y: DECK2, rich: 1, r: 0 }, { x: sx < 24 ? 40 : 8, z: W0 + 0.5, y: DECK, r: 0 });
+      P.door = { x: (dx0 + dx1) / 2 + (up === 1 ? 0.9 : -0.9), z: W0, y: DECK2 };
+      for (const s of P.stairs) s.w0 = s.w;
+    }
+    if (type !== "stairs") {
+      const w = 44, d = 36, X = 92 + r.int(0, 14), Z3 = 104 + r.int(0, 18), f = r.int(0, 1) * 2;
+      P.house = { X, Z: Z3, w, d, f, door: X + 20 + r.int(-4, 4), split: X + (r() < 0.5 ? 15 : 28), lit: r() < 0.8 };
+    }
+    const S = 5, blocked = (x, z) => {
+      const a = (x - 2) * PX, b = (z - 2) * PX, c = (x + S + 2) * PX, d = (z + S + 2) * PX;
+      if (P.house && x < P.house.X + P.house.w + 14 && x + S > P.house.X - 14 && z < P.house.Z + P.house.d + 14 && z + S > P.house.Z - 14) return true;
+      for (const q of P.decks) if (a < q.x1 && c > q.x0 && b < q.z1 && d > q.z0) return true;
+      for (const q of P.stairs) {
+        const l = q.n * RUN, s = [0, 1, 0, -1][q.dir], g2 = [1, 0, -1, 0][q.dir], x0 = Math.min(q.x, q.x + s * l) - q.w / 2 - 0.5, x1 = Math.max(q.x, q.x + s * l) + q.w / 2 + 0.5, z0 = Math.min(q.z, q.z + g2 * l) - q.w / 2 - 0.5, z1 = Math.max(q.z, q.z + g2 * l) + q.w / 2 + 0.5;
+        if (a < x1 && c > x0 && b < z1 && d > z0) return true;
+      }
+      return false;
+    };
+    const g = 42 + r.int(0, 3) * 4;
+    for (let x = 36; x + S < 216; x += g) for (let z = 36; z + S < 216; z += g) if (!blocked(x, z)) P.cols.push([x, z, S]);
+  }
+  plans.set(k, P);
+  if (plans.size > 400) plans.delete(plans.keys().next().value);
+  return P;
 }
-function seedOf(text) {
-  const s = String(text).trim();
-  if (/^-?\d{1,10}$/.test(s)) return parseInt(s, 10) | 0;
-  let h = 2166136261;
-  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
-  return h | 0;
+var HOUSE = 9;
+var HDOOR = 10;
+var HWIN = 11;
+function drawHall(P, fill, WALL2) {
+  for (const [x, z, s] of P.cols) fill(x, z, x + s, z + s, WALL2);
+  const h = P.house;
+  if (!h) return;
+  const x1 = h.X + h.w, z1 = h.Z + h.d;
+  fill(h.X, h.Z, x1, h.Z + 1, HOUSE);
+  fill(h.X, z1 - 1, x1, z1, HOUSE);
+  fill(h.X, h.Z, h.X + 1, z1, HOUSE);
+  fill(x1 - 1, h.Z, x1, z1, HOUSE);
+  fill(h.split, h.Z + 1, h.split + 1, z1 - 1, HOUSE);
+  fill(h.split, h.Z + 20, h.split + 1, h.Z + 25, HDOOR);
+  const fz = h.f ? h.Z : z1 - 1;
+  fill(h.door, fz, h.door + 5, fz + 1, HDOOR);
+  for (const [a, b] of [[h.X + 4, h.X + 10], [x1 - 10, x1 - 4]]) if (b < h.door - 1 || a > h.door + 6) fill(a, fz, b, fz + 1, HWIN);
+  fill(h.X + 16, h.f ? z1 - 1 : h.Z, h.X + 22, h.f ? z1 : h.Z + 1, HWIN);
+  for (const X of [h.X, x1 - 1]) fill(X, h.Z + 8, X + 1, h.Z + 14, HWIN);
 }
-var sm = (t) => t * t * (3 - 2 * t);
-function vnoise(seed, x, y) {
-  const i = Math.floor(x), j = Math.floor(y), u = sm(x - i), v = sm(y - j), g = (a, b) => hash(seed, a, b, 77) / 4294967296;
-  return (g(i, j) * (1 - u) + g(i + 1, j) * u) * (1 - v) + (g(i, j + 1) * (1 - u) + g(i + 1, j + 1) * u) * v;
+var inHouse = (P, x, z) => {
+  const h = P && P.house;
+  return !!h && x > h.X * PX && x < (h.X + h.w) * PX && z > h.Z * PX && z < (h.Z + h.d) * PX;
+};
+
+// src/world/way.js
+var PARTS = ["fuse", "valve", "mkey", "gtoken", "bknob"];
+var wayOf = (w) => {
+  const y = w && w.way;
+  if (!y) return { p: [0, 0, 0, 0, 0], o: 0, n: 0 };
+  if (y.p.length < 5) y.p = [...y.p, ...[0, 0, 0, 0, 0].slice(y.p.length).map(() => y.o ? 1 : 0)];
+  return y;
+};
+var ROOM = { x0: 84, z0: 92, x1: 156, z1: 144 };
+var RINGW = 10;
+var RINGB = [[2, 0], [0, 2], [-2, 0], [0, -2], [2, 1], [2, -1], [-2, 1], [-2, -1], [1, 2], [-1, 2], [1, -2], [-1, -2]];
+var memo = /* @__PURE__ */ new Map();
+function wayBlock(seed) {
+  let b = memo.get(seed);
+  if (b) return b;
+  const s = hash(seed, 0, 0, 9301) % 12;
+  for (let i = 0; i < 12; i++) {
+    b = RINGB[(s + i) % 12];
+    if (!isHall(seed, b[0], b[1])) break;
+  }
+  if (memo.size > 40) memo.clear();
+  memo.set(seed, b);
+  return b;
 }
-function weighted(r, table) {
-  let t = 0;
-  for (const k in table) t += table[k];
-  let v = r() * t;
-  for (const k in table) if ((v -= table[k]) < 0) return k;
-  return Object.keys(table)[0];
+var isWay = (seed, bx, bz) => {
+  const b = wayBlock(seed);
+  return b[0] === bx && b[1] === bz;
+};
+function carveWay(fill, OPEN2, WALL2, LINTEL2) {
+  const { x0, z0, x1, z1 } = ROOM, g = RINGW + 1;
+  fill(x0 - g, z0 - g, x1 + g, z1 + g, OPEN2);
+  fill(x0 - 1, z0 - 1, x1 + 1, z1 + 1, WALL2);
+  fill(x0, z0, x1, z1, OPEN2);
+  fill(x0 + 5, z1, x0 + 14, z1 + 1, LINTEL2);
+  fill(x1 - 14, z1, x1 - 5, z1 + 1, LINTEL2);
+}
+var inWay = (x, z, e = 0) => x > (ROOM.x0 - RINGW - 1) * PX - e && x < (ROOM.x1 + RINGW + 1) * PX + e && z > (ROOM.z0 - RINGW - 1) * PX - e && z < (ROOM.z1 + RINGW + 1) * PX + e;
+function wayThings(b, add, put) {
+  const m = (v) => v * PX, X = m((ROOM.x0 + ROOM.x1) / 2), Z3 = m(ROOM.z0);
+  add("w_exit", X, Z3, 0, {});
+  const d = add("desk", m(ROOM.x1) - 1.5, Z3 + 0.42, 0, {});
+  put(d, 0, "note", "t0", { n: 900 });
+  put(d, 0, "chalk", "t1", {});
+  add("chair", d.x - 0.15, d.z + 0.85, 1.9);
+  const s = add("mattress", m(ROOM.x0) + 0.55, m(ROOM.z1) - 5.9 + 1.6, 1);
+  const c = add("box", m(ROOM.x0) + 0.42, m(ROOM.z0) + 0.5, 0);
+  put(c, 0, "wire", "s0", { c: 2 });
+  put(c, 0, "scrap", "s1", { c: 2 });
+  add("papers", X - 1.9, Z3 + 2.2, 1.2);
+  void s;
+  const mark = (x, z, n, y, k, v, sz, a = 0) => b.decals.push({ x, z, n, y, k, v, s: sz, a });
+  mark(X - 2.5, Z3, 0, 1.62, "tally", 2, 0.62, 0.03);
+  mark(X - 3.6, Z3, 0, 1.35, "tally", 1, 0.55, -0.05);
+  mark(X - 3, Z3, 0, 1.05, "words", 5, 0.6, 0.02);
+}
+function wayArrows(b, seed) {
+  const [wx, wz] = wayBlock(seed), D = Math.max(Math.abs(b.bx - wx), Math.abs(b.bz - wz));
+  if (D > 2) return;
+  const r = rand(seed, b.bx, b.bz, 9302), N = 240, own = !D, tx = (wx - b.bx) * BLM + 24, tz = (wz - b.bz) * BLM + (own ? 29.5 : 24), n0 = own ? 9 : D === 1 ? 7 : 5, at2 = (x, z) => b.M[z * N + x], L = [];
+  for (let i = 0; i < 900 && L.length < n0; i++) {
+    const n = Math.floor(r() * 4), nx = [0, 1, 0, -1][n], nz = [1, 0, -1, 0][n], x = 6 + Math.floor(r() * 228), z = 6 + Math.floor(r() * 228);
+    if (at2(x, z) !== 1 || at2(x + nx, z + nz) !== 0) continue;
+    let ok = 1;
+    for (let s = -4; s <= 4 && ok; s++) {
+      if (at2(x + nz * s, z + nx * s) !== 1) ok = 0;
+      for (let k = 1; k <= 4 && ok; k++) if (at2(x + nx * k + nz * s, z + nz * k + nx * s) !== 0) ok = 0;
+    }
+    if (!ok) continue;
+    const X = (x + 0.5) * PX + nx * PX / 2, Z3 = (z + 0.5) * PX + nz * PX / 2;
+    if (own && inWay(X, Z3, 0.1) && X > 16.9 && X < 31.1 && Z3 > 18.5 && Z3 < 28.7) continue;
+    if (L.some((q) => Math.hypot(q[0] - X, q[1] - Z3) < 7) || b.props.some((p) => Math.hypot(p.x - X - nx * 0.4, p.z - Z3 - nz * 0.4) < 1.3)) continue;
+    const dx = tx - X, dz = tz - Z3, side = dx * nz - dz * nx, out = dx * nx + dz * nz;
+    if (Math.abs(side) < 2.5 || Math.abs(side) < Math.abs(out) * 0.5) continue;
+    L.push([X, Z3]);
+    b.decals.push({ x: X, z: Z3, n, y: 1.35 + 0.35 * r(), k: "arrow", v: side > 0 ? 0 : 1, s: 0.85 + 0.3 * r(), a: (r() - 0.5) * 0.14 });
+  }
+}
+function valveSpot(seed, bx, bz, P) {
+  if (hash(seed, bx, bz, 9311) % 2) return null;
+  const r = rand(seed, bx, bz, 9312);
+  for (let i = 0; i < 160; i++) {
+    const x = 2 + r() * 44, z = 2 + r() * 44, d = P.low(x, z);
+    if (d < 24 || d > 32) continue;
+    if ([[0.5, 0], [-0.5, 0], [0, 0.5], [0, -0.5]].some(([a, c]) => P.low(x + a, z + c) !== d)) continue;
+    if (P.cols.some((q) => Math.hypot(q[0] - x, q[1] - z) < 1.2) || P.spiral.some((q) => Math.hypot(q.x - x, q.z - z) < 3)) continue;
+    return { x, z, d };
+  }
+  return null;
 }
 
 // src/build/wood.js
@@ -351,6 +554,9 @@ var ITEMS = {
   yoyo: { name: "Yo-yo", kg: 0.06, stack: 1, only: "the ARCADE", tool: "odd", text: "Trigger: let it go. Trigger again: it comes back." },
   blaster: { name: "Foam blaster", kg: 0.4, stack: 1, only: "the ARCADE", tool: "odd", text: "Trigger: shoot. Six darts; push them in at the front again. What walks at night does not like it." },
   dart: { name: "Foam dart", kg: 4e-3, stack: 12, text: "It goes into the front of a foam blaster." },
+  wchime: { name: "Wind chime", kg: 0.35, stack: 1, only: "the hills", tool: "odd", text: "Trigger: ring it. It also rings by itself when something tall is near, wind or no wind." },
+  gnome: { name: "Garden gnome", kg: 0.9, stack: 1, only: "the hills", tool: "odd", text: "Put it down and look away. At night it does not look at you, it looks at what you should look at." },
+  baseball: { name: "Baseball", kg: 0.145, stack: 1, only: "the hills", tool: "odd", text: "Throw it. Whatever listens goes to see what that was." },
   water_cap: { name: "Bottle cap", kg: 2e-3, stack: 6, text: "Fits a water bottle." },
   almond_cap: { name: "Metal cap", kg: 3e-3, stack: 20, text: "Smells of vanilla." },
   jug_cap: { name: "Jug cap", kg: 5e-3, stack: 20, text: "Fits a water jug." },
@@ -364,6 +570,7 @@ var ITEMS = {
   valve: { name: "Brass wheel", kg: 1.9, stack: 1, tool: "way", text: "Wet and heavy. It fits a square spindle, somewhere." },
   mkey: { name: "Master key", kg: 0.12, stack: 1, tool: "way", text: "An M on the bow. It opens nothing in the hotel." },
   gtoken: { name: "Golden token", kg: 0.03, stack: 1, tool: "way", text: "ONE WAY, it says. No machine in the arcade takes it." },
+  bknob: { name: "Brass doorknob", kg: 0.28, stack: 1, tool: "way", text: "From number 94. Cold, and worn by one hand. It belongs to a heavier door." },
   hkey: { name: "Room key", kg: 0.09, stack: 1, tool: "key", text: "Brass, with the number of the room on the fob. Hold it to the lock." },
   bell: { name: "Reception bell", kg: 0.22, stack: 1, tool: "bell", text: "Trigger: ring it. Somebody always came, once." },
   candle: { name: "Silver candlestick", kg: 0.5, stack: 1, tool: "candle", burn: 5400, text: "Trigger: light it, or put it out. An hour and a half of warm light." },
@@ -414,10 +621,10 @@ var NOTES = [
 var REST = 0.2;
 
 // src/world/stock.js
-var ONLY = { 0: ["radio", "spirit", "exitl"], 37: ["duck", "goggles", "shell"], 5: ["globe", "perfume", "slippers"], [ARC]: ["plush", "yoyo", "blaster"] };
-var MEALS = { 0: ["noodles", "can_tuna", "can_ravioli", "pbutter", "jerky", "pretzels", "cereal", "bread", "jerky", "pretzels", "noodles", "sandw", "banana", "orange"], 37: ["banana", "orange", "orange", "banana", "muffin", "sandw", "jerky", "pretzels"], 5: ["muffin", "orange", "cheese", "sandw", "bread", "donut", "banana", "cheese"], [ARC]: ["pizza", "pizza", "pretzels", "donut", "cereal", "noodles", "jerky", "pretzels", "muffin"] };
+var ONLY = { 0: ["radio", "spirit", "exitl"], 37: ["duck", "goggles", "shell"], 5: ["globe", "perfume", "slippers"], [ARC]: ["plush", "yoyo", "blaster"], 94: ["wchime", "gnome", "baseball"] };
+var MEALS = { 0: ["noodles", "can_tuna", "can_ravioli", "pbutter", "jerky", "pretzels", "cereal", "bread", "jerky", "pretzels", "noodles", "sandw", "banana", "orange"], 37: ["banana", "orange", "orange", "banana", "muffin", "sandw", "jerky", "pretzels"], 5: ["muffin", "orange", "cheese", "sandw", "bread", "donut", "banana", "cheese"], [ARC]: ["pizza", "pizza", "pretzels", "donut", "cereal", "noodles", "jerky", "pretzels", "muffin"], 94: ["pbutter", "bread", "cereal", "jerky", "orange", "banana", "cheese", "muffin"] };
 var OLD = /* @__PURE__ */ new Set(["bar", "crackers", "can_beans", "can_peaches", "can_soup", "fruit", "cookies", "crisps"]);
-var KEEP = /* @__PURE__ */ new Set(["water", "almond", "jug", "aid", "ration", "apple", "valve", "mkey", "hkey", "watch", "satchel", "pack", "trunk", "map", "camera", "compass", "cords", "bell", "torch", "battery", "gunparts", "round", "mag", "syringe", ...OLD]);
+var KEEP = /* @__PURE__ */ new Set(["water", "almond", "jug", "aid", "ration", "apple", "valve", "mkey", "hkey", "watch", "satchel", "pack", "trunk", "map", "camera", "compass", "cords", "bell", "torch", "battery", "gunparts", "round", "mag", "syringe", "bknob", "wchime", "gnome", "baseball", ...OLD]);
 var ODDS = { 0: 0.24, 37: 0.26, 5: 0.22, [ARC]: 0.5 };
 var SLOT = /* @__PURE__ */ new Set(["pretzels", "jerky", "noodles", "donut", "muffin"]);
 function stock(b) {
@@ -455,7 +662,7 @@ function stock(b) {
     const o = p.k === "a_table" ? u(n, 7112) < 0.09 ? M[Math.floor(u(n, 7113) * M.length)] : 0 : p.k === "a_prize" ? u(n, 7112) < 0.6 ? O[Math.floor(u(n, 7113) * 3)] : 0 : 0;
     if (o && !(p.loot && p.loot.length)) p.loot = [{ u: p.id + ":0", k: o, s: "t0" }];
   }
-  if (u(0, 7105) < ODDS[l]) {
+  if (l !== 94 && u(0, 7105) < ODDS[l]) {
     const k = O[Math.floor(u(2, 7107) * 3)];
     let q = can.length ? can[Math.floor(u(1, 7106) * can.length)] : null;
     if (!q) {
@@ -474,7 +681,7 @@ function stock(b) {
   guns(b, l, u, can);
   return b;
 }
-var GUNS = { 0: [0.022, 0.05, 8e-3], 37: [0.014, 0.03, 0.013], 5: [0.035, 0.06, 0.065], [ARC]: [0.08, 0.15, 0.03] };
+var GUNS = { 0: [0.022, 0.05, 8e-3], 37: [0.014, 0.03, 0.013], 5: [0.035, 0.06, 0.065], [ARC]: [0.08, 0.15, 0.03], 94: [0.02, 0.05, 0.02] };
 function guns(b, l, u, can) {
   const P = GUNS[l];
   if (!P) return;
@@ -484,6 +691,7 @@ function guns(b, l, u, can) {
       for (const p of b.props) for (const x of p.loot || []) if (x.s[0] === "d" && !KEEP.has(x.k) && !x.keep) can.push(x);
     }
     let q = can.length ? can.splice(Math.floor(u(1, m + 1) * can.length), 1)[0] : null;
+    if (!q && l === 94) return;
     if (!q) {
       const p = spot(b, (i, n) => u(i, n + m));
       if (!p) return;
@@ -697,203 +905,6 @@ var F = {
   h_btable: { w: 1.25, h: 0.75, d: 1.25, block: 1, lit: 1 },
   h_coffee: { w: 1.1, h: 0.46, d: 0.62, block: 1, top: [[0, 0.464, 0.1]] }
 };
-
-// src/world/hall.js
-var DECK = 4.14;
-var DECK2 = 7.2;
-var RISE = 0.18;
-var RUN = 0.28;
-var EVERY = 46;
-function isHall(seed, bx, bz) {
-  if (bz >= POOLB - 1 || bz <= HOTB + 1 || Math.max(Math.abs(bx), Math.abs(bz)) < 2) return false;
-  const h = (x, z) => hash(seed, x, z, 771) % EVERY === 0;
-  if (!h(bx, bz)) return false;
-  return !(h(bx - 1, bz) || h(bx, bz - 1) || h(bx - 1, bz - 1) || h(bx + 1, bz - 1));
-}
-var plans = /* @__PURE__ */ new Map();
-function hallPlan(seed, bx, bz) {
-  const k = seed + ":" + bx + ":" + bz;
-  if (plans.has(k)) return plans.get(k);
-  let P = null;
-  if (isHall(seed, bx, bz)) {
-    const r = rand(seed, bx, bz, 772), v = r(), type = v < 0.42 ? "stairs" : v < 0.74 ? "house" : "both";
-    P = { bx, bz, type, cols: [], decks: [], stairs: [], rails: [], house: null, spots: [] };
-    const E = BL * PX, W0 = PX;
-    const flight = (x, z, dir, w, y0, y1) => {
-      const n = Math.round((y1 - y0) / RISE), len = n * RUN;
-      P.stairs.push({ x, z, dir, w, y0, n });
-      const s = [0, 1, 0, -1][dir], c = [1, 0, -1, 0][dir];
-      return { x: x + s * len, z: z + c * len, len };
-    };
-    const rail = (x0, z0, x1, z1, y) => {
-      if (Math.hypot(x1 - x0, z1 - z0) > 0.15) P.rails.push({ x0, z0, x1, z1, y });
-    }, rails = (x0, z0, x1, z1, y, gaps2) => {
-      const al = Math.abs(x1 - x0) > Math.abs(z1 - z0), a = al ? x0 : z0, b = al ? x1 : z1;
-      let p = a;
-      for (const [g0, g1] of [...gaps2].sort((q, w) => q[0] - w[0])) {
-        if (g0 > p) al ? rail(p, z0, g0, z0, y) : rail(x0, p, x0, g0, y);
-        p = Math.max(p, g1);
-      }
-      if (b > p) al ? rail(p, z0, b, z0, y) : rail(x0, p, x0, b, y);
-    };
-    if (type !== "house") {
-      const D = 3.4, D2 = 3, both = type === "both" || r() < 0.6, sx = 10 + Math.round(r() * 26), w = 2.4, mid3 = both && type === "stairs" ? 18 + Math.round(r() * 10) : null;
-      P.decks.push({ x0: W0, z0: W0, x1: E, z1: W0 + D, y: DECK });
-      const len = Math.round(DECK / RISE) * RUN, gapN = [[sx - w / 2, sx + w / 2]], gapS = [];
-      flight(sx, W0 + D + len, 2, w, 0, DECK);
-      if (both) {
-        P.decks.push({ x0: W0, z0: E - D, x1: E, z1: E, y: DECK });
-        const s2 = 48 - sx;
-        gapS.push([s2 - w / 2, s2 + w / 2]);
-        flight(s2, E - D - len, 0, w, 0, DECK);
-        if (mid3 != null && Math.abs(mid3 - sx) > 4 && Math.abs(mid3 - s2) > 4) {
-          P.decks.push({ x0: mid3 - 1.1, z0: W0 + D, x1: mid3 + 1.1, z1: E - D, y: DECK });
-          rails(mid3 - 1.1, W0 + D, mid3 - 1.1, E - D, DECK, []);
-          rails(mid3 + 1.1, W0 + D, mid3 + 1.1, E - D, DECK, []);
-          gapN.push([mid3 - 1.1, mid3 + 1.1]);
-          gapS.push([mid3 - 1.1, mid3 + 1.1]);
-        }
-        rails(W0, E - D, E, E - D, DECK, gapS);
-      }
-      rails(W0, W0 + D, E, W0 + D, DECK, gapN);
-      const up = r() < 0.5 ? 1 : 3, l2 = Math.round((DECK2 - DECK) / RISE) * RUN, x2 = up === 1 ? E - 3.4 - l2 : W0 + 3.4 + l2;
-      const e = flight(x2, W0 + 0.8, up, 1.5, DECK, DECK2), dx0 = up === 1 ? e.x : W0, dx1 = up === 1 ? E : e.x;
-      P.decks.push({ x0: dx0, z0: W0, x1: dx1, z1: W0 + D2, y: DECK2 });
-      rail(dx0, W0 + D2, dx1, W0 + D2, DECK2);
-      rail(up === 1 ? dx0 : dx1, W0 + 1.6, up === 1 ? dx0 : dx1, W0 + D2, DECK2);
-      P.spots.push({ x: (dx0 + dx1) / 2, z: W0 + 0.5, y: DECK2, rich: 1, r: 0 }, { x: sx < 24 ? 40 : 8, z: W0 + 0.5, y: DECK, r: 0 });
-      P.door = { x: (dx0 + dx1) / 2 + (up === 1 ? 0.9 : -0.9), z: W0, y: DECK2 };
-      for (const s of P.stairs) s.w0 = s.w;
-    }
-    if (type !== "stairs") {
-      const w = 44, d = 36, X = 92 + r.int(0, 14), Z3 = 104 + r.int(0, 18), f = r.int(0, 1) * 2;
-      P.house = { X, Z: Z3, w, d, f, door: X + 20 + r.int(-4, 4), split: X + (r() < 0.5 ? 15 : 28), lit: r() < 0.8 };
-    }
-    const S = 5, blocked = (x, z) => {
-      const a = (x - 2) * PX, b = (z - 2) * PX, c = (x + S + 2) * PX, d = (z + S + 2) * PX;
-      if (P.house && x < P.house.X + P.house.w + 14 && x + S > P.house.X - 14 && z < P.house.Z + P.house.d + 14 && z + S > P.house.Z - 14) return true;
-      for (const q of P.decks) if (a < q.x1 && c > q.x0 && b < q.z1 && d > q.z0) return true;
-      for (const q of P.stairs) {
-        const l = q.n * RUN, s = [0, 1, 0, -1][q.dir], g2 = [1, 0, -1, 0][q.dir], x0 = Math.min(q.x, q.x + s * l) - q.w / 2 - 0.5, x1 = Math.max(q.x, q.x + s * l) + q.w / 2 + 0.5, z0 = Math.min(q.z, q.z + g2 * l) - q.w / 2 - 0.5, z1 = Math.max(q.z, q.z + g2 * l) + q.w / 2 + 0.5;
-        if (a < x1 && c > x0 && b < z1 && d > z0) return true;
-      }
-      return false;
-    };
-    const g = 42 + r.int(0, 3) * 4;
-    for (let x = 36; x + S < 216; x += g) for (let z = 36; z + S < 216; z += g) if (!blocked(x, z)) P.cols.push([x, z, S]);
-  }
-  plans.set(k, P);
-  if (plans.size > 400) plans.delete(plans.keys().next().value);
-  return P;
-}
-var HOUSE = 9;
-var HDOOR = 10;
-var HWIN = 11;
-function drawHall(P, fill, WALL2) {
-  for (const [x, z, s] of P.cols) fill(x, z, x + s, z + s, WALL2);
-  const h = P.house;
-  if (!h) return;
-  const x1 = h.X + h.w, z1 = h.Z + h.d;
-  fill(h.X, h.Z, x1, h.Z + 1, HOUSE);
-  fill(h.X, z1 - 1, x1, z1, HOUSE);
-  fill(h.X, h.Z, h.X + 1, z1, HOUSE);
-  fill(x1 - 1, h.Z, x1, z1, HOUSE);
-  fill(h.split, h.Z + 1, h.split + 1, z1 - 1, HOUSE);
-  fill(h.split, h.Z + 20, h.split + 1, h.Z + 25, HDOOR);
-  const fz = h.f ? h.Z : z1 - 1;
-  fill(h.door, fz, h.door + 5, fz + 1, HDOOR);
-  for (const [a, b] of [[h.X + 4, h.X + 10], [x1 - 10, x1 - 4]]) if (b < h.door - 1 || a > h.door + 6) fill(a, fz, b, fz + 1, HWIN);
-  fill(h.X + 16, h.f ? z1 - 1 : h.Z, h.X + 22, h.f ? z1 : h.Z + 1, HWIN);
-  for (const X of [h.X, x1 - 1]) fill(X, h.Z + 8, X + 1, h.Z + 14, HWIN);
-}
-var inHouse = (P, x, z) => {
-  const h = P && P.house;
-  return !!h && x > h.X * PX && x < (h.X + h.w) * PX && z > h.Z * PX && z < (h.Z + h.d) * PX;
-};
-
-// src/world/way.js
-var PARTS = ["fuse", "valve", "mkey", "gtoken"];
-var ROOM = { x0: 84, z0: 92, x1: 156, z1: 144 };
-var RINGW = 10;
-var RINGB = [[2, 0], [0, 2], [-2, 0], [0, -2], [2, 1], [2, -1], [-2, 1], [-2, -1], [1, 2], [-1, 2], [1, -2], [-1, -2]];
-var memo = /* @__PURE__ */ new Map();
-function wayBlock(seed) {
-  let b = memo.get(seed);
-  if (b) return b;
-  const s = hash(seed, 0, 0, 9301) % 12;
-  for (let i = 0; i < 12; i++) {
-    b = RINGB[(s + i) % 12];
-    if (!isHall(seed, b[0], b[1])) break;
-  }
-  if (memo.size > 40) memo.clear();
-  memo.set(seed, b);
-  return b;
-}
-var isWay = (seed, bx, bz) => {
-  const b = wayBlock(seed);
-  return b[0] === bx && b[1] === bz;
-};
-function carveWay(fill, OPEN2, WALL2, LINTEL2) {
-  const { x0, z0, x1, z1 } = ROOM, g = RINGW + 1;
-  fill(x0 - g, z0 - g, x1 + g, z1 + g, OPEN2);
-  fill(x0 - 1, z0 - 1, x1 + 1, z1 + 1, WALL2);
-  fill(x0, z0, x1, z1, OPEN2);
-  fill(x0 + 5, z1, x0 + 14, z1 + 1, LINTEL2);
-  fill(x1 - 14, z1, x1 - 5, z1 + 1, LINTEL2);
-}
-var inWay = (x, z, e = 0) => x > (ROOM.x0 - RINGW - 1) * PX - e && x < (ROOM.x1 + RINGW + 1) * PX + e && z > (ROOM.z0 - RINGW - 1) * PX - e && z < (ROOM.z1 + RINGW + 1) * PX + e;
-function wayThings(b, add, put) {
-  const m = (v) => v * PX, X = m((ROOM.x0 + ROOM.x1) / 2), Z3 = m(ROOM.z0);
-  add("w_exit", X, Z3, 0, {});
-  const d = add("desk", m(ROOM.x1) - 1.5, Z3 + 0.42, 0, {});
-  put(d, 0, "note", "t0", { n: 900 });
-  put(d, 0, "chalk", "t1", {});
-  add("chair", d.x - 0.15, d.z + 0.85, 1.9);
-  const s = add("mattress", m(ROOM.x0) + 0.55, m(ROOM.z1) - 5.9 + 1.6, 1);
-  const c = add("box", m(ROOM.x0) + 0.42, m(ROOM.z0) + 0.5, 0);
-  put(c, 0, "wire", "s0", { c: 2 });
-  put(c, 0, "scrap", "s1", { c: 2 });
-  add("papers", X - 1.9, Z3 + 2.2, 1.2);
-  void s;
-  const mark = (x, z, n, y, k, v, sz, a = 0) => b.decals.push({ x, z, n, y, k, v, s: sz, a });
-  mark(X - 2.5, Z3, 0, 1.62, "tally", 2, 0.62, 0.03);
-  mark(X - 3.6, Z3, 0, 1.35, "tally", 1, 0.55, -0.05);
-  mark(X - 3, Z3, 0, 1.05, "words", 5, 0.6, 0.02);
-}
-function wayArrows(b, seed) {
-  const [wx, wz] = wayBlock(seed), D = Math.max(Math.abs(b.bx - wx), Math.abs(b.bz - wz));
-  if (D > 2) return;
-  const r = rand(seed, b.bx, b.bz, 9302), N = 240, own = !D, tx = (wx - b.bx) * BLM + 24, tz = (wz - b.bz) * BLM + (own ? 29.5 : 24), n0 = own ? 9 : D === 1 ? 7 : 5, at2 = (x, z) => b.M[z * N + x], L = [];
-  for (let i = 0; i < 900 && L.length < n0; i++) {
-    const n = Math.floor(r() * 4), nx = [0, 1, 0, -1][n], nz = [1, 0, -1, 0][n], x = 6 + Math.floor(r() * 228), z = 6 + Math.floor(r() * 228);
-    if (at2(x, z) !== 1 || at2(x + nx, z + nz) !== 0) continue;
-    let ok = 1;
-    for (let s = -4; s <= 4 && ok; s++) {
-      if (at2(x + nz * s, z + nx * s) !== 1) ok = 0;
-      for (let k = 1; k <= 4 && ok; k++) if (at2(x + nx * k + nz * s, z + nz * k + nx * s) !== 0) ok = 0;
-    }
-    if (!ok) continue;
-    const X = (x + 0.5) * PX + nx * PX / 2, Z3 = (z + 0.5) * PX + nz * PX / 2;
-    if (own && inWay(X, Z3, 0.1) && X > 16.9 && X < 31.1 && Z3 > 18.5 && Z3 < 28.7) continue;
-    if (L.some((q) => Math.hypot(q[0] - X, q[1] - Z3) < 7) || b.props.some((p) => Math.hypot(p.x - X - nx * 0.4, p.z - Z3 - nz * 0.4) < 1.3)) continue;
-    const dx = tx - X, dz = tz - Z3, side = dx * nz - dz * nx, out = dx * nx + dz * nz;
-    if (Math.abs(side) < 2.5 || Math.abs(side) < Math.abs(out) * 0.5) continue;
-    L.push([X, Z3]);
-    b.decals.push({ x: X, z: Z3, n, y: 1.35 + 0.35 * r(), k: "arrow", v: side > 0 ? 0 : 1, s: 0.85 + 0.3 * r(), a: (r() - 0.5) * 0.14 });
-  }
-}
-function valveSpot(seed, bx, bz, P) {
-  if (hash(seed, bx, bz, 9311) % 2) return null;
-  const r = rand(seed, bx, bz, 9312);
-  for (let i = 0; i < 160; i++) {
-    const x = 2 + r() * 44, z = 2 + r() * 44, d = P.low(x, z);
-    if (d < 24 || d > 32) continue;
-    if ([[0.5, 0], [-0.5, 0], [0, 0.5], [0, -0.5]].some(([a, c]) => P.low(x + a, z + c) !== d)) continue;
-    if (P.cols.some((q) => Math.hypot(q[0] - x, q[1] - z) < 1.2) || P.spiral.some((q) => Math.hypot(q.x - x, q.z - z) < 3)) continue;
-    return { x, z, d };
-  }
-  return null;
-}
 
 // src/world/furnish.js
 var TIER = {};
@@ -1695,7 +1706,7 @@ function siteOf(seed, bx, bz) {
         }
       }
       if (best && bs < 3.4) {
-        const [cx, cz, n, y] = best, w = n & 1 ? HD : HW, d = n & 1 ? HW : HD, x0 = Math.round((cx - X) / PX - w / 2), z0 = Math.round((cz - Z3) / PX - d / 2), H2 = { id: bx + "," + bz + ",h", bx, bz, n, x0, z0, w, d, y: q5(y), tone: Math.floor(r() * 5), roof: Math.floor(r() * 3), lit: r() < 0.3 ? 1 : 0, mir: r() < 0.5 ? 1 : 0, v: Math.floor(r() * 1e6) };
+        const [cx, cz, n, y] = best, w = n & 1 ? HD : HW, d = n & 1 ? HW : HD, x0 = Math.round((cx - X) / PX - w / 2), z0 = Math.round((cz - Z3) / PX - d / 2), H2 = { id: bx + "," + bz + ",h", bx, bz, k94: hash(seed, bx, bz, 9495) % 9 === 0 ? 1 : 0, n, x0, z0, w, d, y: q5(y), tone: Math.floor(r() * 5), roof: Math.floor(r() * 3), lit: r() < 0.3 ? 1 : 0, mir: r() < 0.5 ? 1 : 0, v: Math.floor(r() * 1e6) };
         H2.x = X + (x0 + w / 2) * PX;
         H2.z = Z3 + (z0 + d / 2) * PX;
         H2.pad = { x: H2.x, z: H2.z, w: w * PX / 2 + 1.4, d: d * PX / 2 + 1.4, y: H2.y, b: 12 };
@@ -1898,8 +1909,9 @@ function mask(P, M) {
     }
   }
 }
-var FINDS = { kit: ["can_beans", "can_soup", "can_peaches", "pretzels", "cereal", "water", "pbutter", "bread", "crackers", "water"], liv: ["note", "coin", "pencil", "battery", "candle", "radio", "note", "photo_"], bed: ["gauze", "battery", "torch", "fabricr", "note", "coin", "notebook", "aid"], shed: ["nails", "scrap", "wire", "battery", "torch", "hammer"] };
+var FINDS = { kit: ["can_beans", "can_soup", "can_peaches", "pretzels", "cereal", "water", "pbutter", "bread", "crackers", "water"], liv: ["note", "coin", "pencil", "battery", "candle", "glow", "note", "pencil"], bed: ["gauze", "battery", "torch", "fabricr", "note", "coin", "notebook", "aid"], shed: ["nails", "scrap", "wire", "battery", "torch", "hammer"] };
 var SPOTS = [["kit", 6, 2.6, 0.93], ["kit", 10, 2.6, 0.93], ["kit", 16, 2.6, 0.93], ["liv", 9, 27.5, 0.47], ["liv", 17, 36, 0], ["bed", 4, 32, 3.24], ["bed", 27, 5, 2.7], ["liv", 38, 4, 2.7]];
+var KNOB = [2.3, 17.6, 3.226];
 function makeHills(seed, bx, bz, ITEMS2) {
   const P = hillPlan(seed, bx, bz), M = new Uint8Array(BL * BL), R2 = new Int16Array(BL * BL).fill(-1), r = rand(seed, bx, bz, 9460), props = [], rooms = [];
   mask(P, M);
@@ -1933,6 +1945,35 @@ function makeHills(seed, bx, bz, ITEMS2) {
       if (k === "torch") l.q = Math.round((0.25 + 0.7 * r()) * 100) / 100;
       p.loot = [l];
     }
+  }
+  for (const H2 of P.houses) if (H2.k94) {
+    const [x, z] = planAt(H2, ...KNOB), p = add("spot", x, z, 0, { y: H2.y + KNOB[2] });
+    p.id = bx + "," + bz + ",k94";
+    p.loot = [{ u: p.id + ":0", k: "bknob", s: "f", a: 1.1 }];
+  }
+  for (const H2 of P.houses) {
+    const q = (n) => hash(seed, bx, bz, 9500 + n) / 4294967296;
+    if (q(0) > 0.3) continue;
+    const k = ["wchime", "gnome", "baseball"][Math.floor(q(1) * 3)];
+    let x, z, y;
+    if (k === "wchime") {
+      [x, z] = planAt(H2, 25.6, HD + 5.6);
+      y = H2.y + 0.02;
+    } else if (k === "gnome") {
+      [x, z] = planAt(H2, 36.5 + q(2) * 4, HD + 5.2);
+      y = land(seed, x, z);
+    } else if (q(3) < 0.5) {
+      [x, z] = planAt(H2, 19, 28);
+      y = H2.y + FH;
+    } else {
+      [x, z] = planAt(H2, 8 + q(2) * 8, HD + 9 + q(4) * 8);
+      y = land(seed, x, z);
+    }
+    const X0 = Math.floor((x - bx * BLM) / PX), Z0 = Math.floor((z - bz * BLM) / PX);
+    if (X0 < 1 || Z0 < 1 || X0 > BL - 2 || Z0 > BL - 2 || M[Z0 * BL + X0] !== OPEN || y < H2.y + 1 && P.bushes.some((b) => Math.hypot(b.x - x, b.z - z) < 0.42 * b.s + 0.16)) continue;
+    const p = add("spot", x, z, 0, { y: Math.round(y * 1e3) / 1e3 });
+    p.id = bx + "," + bz + ",o94";
+    p.loot = [{ u: p.id + ":0", k, s: "f", a: Math.atan2(...[[0, 1], [1, 0], [0, -1], [-1, 0]][H2.n]) + (q(5) - 0.5) * 0.8 }];
   }
   if (r() < 0.16) for (let i = 0; i < 20; i++) {
     const x = bx * BLM + 4 + r() * 40, z = bz * BLM + 4 + r() * 40;
@@ -4316,9 +4357,10 @@ var Authority = class {
         return { ok: true };
       }
       case "way": {
-        const y = w.way = w.way || { p: [0, 0, 0, 0], o: 0, n: 0 };
+        const y = w.way = wayOf(w);
         if (a.i != null) {
-          const i = a.i & 3;
+          const i = a.i | 0;
+          if (i < 0 || i > 4) return no("bad");
           if (y.p[i]) return no("there");
           y.p[i] = 1;
         }
@@ -4329,7 +4371,7 @@ var Authority = class {
         if (a.n) y.n++;
         if (a.all) {
           if (!/ending/i.test(w.seedText || "")) return no("bad");
-          y.p = [1, 1, 1, 1];
+          y.p = [1, 1, 1, 1, 1];
           y.o = 1;
           y.g = 1;
         }
@@ -5233,7 +5275,7 @@ var Realm = class {
     if (!r.ok) {
       if (out) back();
       if (a.a === "vend") this.owe(p, n, { k: "coin" });
-      if (a.a === "way" && a.i != null) this.owe(p, n, { k: PARTS[a.i & 3] });
+      if (a.a === "way" && a.i != null) this.owe(p, n, { k: PARTS[a.i | 0] });
       return r;
     }
     if (need) this.debt(p, n, need);
@@ -5392,7 +5434,7 @@ var Realm = class {
       w.nextRift = w.awake + RIFT.every;
       if (!w.rift && Math.random() < this.odds) this.portal([5, 37, ARC, 94][Math.floor(Math.random() * 4)], RIFT.stays);
     }
-    const S = w.seedText || "", gift = /^\s*pool\s*rooms\s*$/i.test(S) ? 37 : /^\s*(the\s*)?hotel\s*$/i.test(S) ? 5 : /^\s*(the\s*)?arcade\s*$/i.test(S) ? ARC : 0;
+    const S = w.seedText || "", gift = /^\s*pool\s*rooms\s*$/i.test(S) ? 37 : /^\s*(the\s*)?hotel\s*$/i.test(S) ? 5 : /^\s*(the\s*)?arcade\s*$/i.test(S) ? ARC : /^\s*(the\s*)?(hills|level\s*94)\s*$/i.test(S) ? 94 : 0;
     if (gift && !w.riftGift && w.awake > 3) {
       w.riftGift = 1;
       this.portal(gift, 3600);

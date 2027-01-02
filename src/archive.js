@@ -5,9 +5,9 @@ const OUT = 'From midnight to six there is no power.';
 export const LEVELS = [
   { id: '0', no: 'HS-0000', n: 'Level 0', t: 'The Lobby', pic: 'idx_0', risk: 3, risks: 'Worse at night', ents: ['dimmer', 'gaunt'], text: [
     ['Description', ['Empty office rooms that nobody ever moved into, one after another, without an end. This is where everybody arrives. Most never learn that there is anything else.']],
-    ['Environment', ['Yellow wallpaper, a damp carpet, ceiling boards, and square lamps that hum all day. Now and then a hall with a ceiling far up.', 'Furniture is rare. A desk, a locker, a water cooler, a machine with a few snacks left. Somewhere there is a steel door with four empty slots.']],
+    ['Environment', ['Yellow wallpaper, a damp carpet, ceiling boards, and square lamps that hum all day. Now and then a hall with a ceiling far up.', 'Furniture is rare. A desk, a locker, a water cooler, a machine with a few snacks left. Somewhere there is a steel door with five empty slots.']],
     ['Known dangers', ['- ' + OUT + ' Every lamp goes out at once.', '- Thirst comes first, then hunger. There is very little to eat.', '- Darkness and being alone wear the mind down.', '- Do not eat the walls. Two pieces of drywall stay down. The third one kills.']],
-    ['Survival', ['- Have a light in your bag before midnight.', '- If you collapse, you wake up where you last rested. Rest near your things.', '- Mark the walls with chalk. Everything here looks alike.', '- Torn places in the wall lead to other levels. In the room with the steel door, three of them never close.']]] },
+    ['Survival', ['- Have a light in your bag before midnight.', '- If you collapse, you wake up where you last rested. Rest near your things.', '- Mark the walls with chalk. Everything here looks alike.', '- Torn places in the wall lead to other levels. In the room with the steel door, four of them never close.']]] },
   { id: '37', no: 'HS-0037', n: 'Level 37', t: 'The Poolrooms', pic: 'idx_37', risk: 1, risks: 'Calm, so far', ents: [], text: [
     ['Description', ['White tiles, warm water, and daylight from a sky that is not there. One pool opens into the next. People who come here stop hurrying.']],
     ['Environment', ['Tiled halls with arches and round columns. Skylights with clouds that move. Slides, floats, and basins deep enough to stand up in.', 'The water is always the same temperature as you are.']],
@@ -22,7 +22,12 @@ export const LEVELS = [
     ['Description', ['An arcade as big as a town. Thousands of games are running and nobody is playing. It smells of carpet and old pizza.']],
     ['Environment', ['Dark halls lit by screens and neon. Between them closed shops, a food court, a cinema, and a counter where prizes were handed out.', 'The music comes from a few halls away. It always does.']],
     ['Known dangers', ['- ' + OUT + ' Then it is the darkest place of all.', '- The halls are large and the games are loud. It is easy to lose the way back.', '- The change machines give a few quarters a day and no more.']],
-    ['Survival', ['- Hallways under a red EXIT sign lead back to Level 0.', '- Look on the tables of the food court. Sometimes there is something left.', '- Win three different games and a machine gives you a golden token. The steel door needs it.']]] }
+    ['Survival', ['- Hallways under a red EXIT sign lead back to Level 0.', '- Look on the tables of the food court. Sometimes there is something left.', '- Win three different games and a machine gives you a golden token. The steel door needs it.']]] },
+  { id: '94', no: 'HS-0094', n: 'Level 94', t: 'The Hills', pic: 'idx_94', risk: 4, risks: 'Do not be outside at night', ents: ['watcher'], text: [
+    ['Description', ['Green hills, a road that winds between them, and houses with white fences. The lawns are mown. There is no mower, and nobody has ever moved in.', 'It is the only level with a real day in it. The sun goes down at eight.']],
+    ['Environment', ['Every house has the same rooms: a kitchen, a living room, a cupboard under the stairs, a bedroom. Beds, plates, curtains. Behind some windows there is light.', 'Water towers, power lines, mailboxes without a name. The air is warm by day and cold at night.']],
+    ['Known dangers', ['- From eight in the evening to six one of the houses is not a house.', '- Houses change when nobody looks. A chair, a picture, a window. Some have lost their stairs.', '- The cupboard under the stairs does not always lead back into the same kitchen.', '- From far away every hill looks like the one before.']],
+    ['Survival', ['- The red EXIT doors that stand by themselves beside the road lead back to Level 0.', '- Be indoors at night. Stay away from the windows.', '- Count the houses on the hill. Count them again.', '- Somewhere there is a house with the number 94. Upstairs beside the bed lies a brass doorknob. The steel door needs it.']]] }
 ];
 export const ENTITIES = [
   { id: 'dimmer', no: 'HS-E01', n: 'The Dimmer', t: 'It comes at night', pic: 'idx_dimmer', shape: 'idx_dimmer_s', risk: 4, risks: 'Hunts people', where: ['0'], text: [
@@ -56,6 +61,23 @@ export const ENTITIES = [
       quiet: ['Whoever goes slowly or crouches makes no sound that it hears. Perfume and slippers help.', 'Be near it and do not let it hear you.'],
       flash: ['The flash of a camera or a foam dart stops it for about three seconds.', 'Its eyes are always open.'],
       shot: ['Bullets hurt it. When it has had enough it falls, gets up, and leaves. It does not die.', 'It can bleed.']
+    } },
+  { id: 'watcher', no: 'HS-E03', n: 'The Neighborhood Watcher', t: 'It was there before, was it not?', pic: 'idx_watcher', shape: 'idx_watcher_s', risk: 4, risks: 'Hunts people outdoors', where: ['94'], text: [
+    ['Appearance', ['Six metres of what houses are built from. Beams for arms and legs, pickets for fingers, the posts of a railing for a neck. In its chest hangs a lamp that is always on.', 'The face is the front of a small house: two crooked windows, shutters that open and close, and a red door where a mouth would be.']],
+    ['Habitat', ['Level 94 only, every night from eight in the evening to six. By day nobody has ever seen it.']],
+    ['Behavior', ['@still', '@window', '@hunt', '@leave']], ['Abilities', ['@pose', '@turn', '@hit']], ['Movement', ['@move']], ['Weaknesses', ['@safe', '@noise', '@shot']]],
+    notes: {
+      still: ['While you look at it, it does not move at all. When you look away it comes closer. It always knows when nobody is looking.', 'Look at it for a while. Then look again.'],
+      window: ['It goes round a house you are in and looks in through the windows, upstairs too. If you look back for too long it beats on the wall.', 'Go indoors when it is near.'],
+      hunt: ['Closer than about eight metres it does not pretend any more. The red door opens, every shutter shakes, and it runs. It is a little slower than you running.', 'See it hunt.'],
+      leave: ['It goes away for a minute or two and comes back. At six it is gone.', 'Last until it goes.'],
+      pose: ['It kneels on a hill, folds its arms and legs in, and lights its windows. From far away it is one more house. When you come close the light goes out.', 'Count the houses on the hill.'],
+      turn: ['Where it has been, houses are not quite right any more.', 'Go into a house twice.'],
+      hit: ['One blow takes a quarter of your health. Then it lets you go and watches what you do.', 'Nobody has filed this on purpose.'],
+      move: ['Long slow steps. It steps over fences. You hear the wood before you hear the feet.', 'Watch it walk. It is not easy.'],
+      safe: ['It does not fit through a door. Indoors it can only look at you.', 'Run from it, and get inside.'],
+      noise: ['It goes to see what made a noise. A ball against a wall is enough.', 'Throw something.'],
+      shot: ['Bullets splinter it. After enough of them it falls apart at the knees, gets up, and stays away for the night. Until then a shot only makes it angry.', 'It is made of wood.']
     } }
 ];
 export const RISK = 5, all = k => k === 'e' ? ENTITIES : LEVELS, entry = (k, id) => all(k).find(q => q.id === id);
