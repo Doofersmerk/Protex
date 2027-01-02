@@ -15036,7 +15036,7 @@
   `
 uniform sampler2D uLM, uSM; uniform float uTime, uFlick, uMind; uniform vec4 uOut, uGrade; uniform vec2 uFog, uBase, uFar; uniform vec4 uAir9; uniform float uShine9; uniform int uLn; uniform vec4 uLp[4], uLd[4], uLc[4], uLb[4]; uniform vec3 uLa[4]; uniform sampler2D uLs; uniform vec3 uLamp, uHaze, uEdge, uCast; uniform float uCeil, uSoft, uNeon, uPow; uniform vec4 uFilm;
 vec3 gTint = vec3(1.); uniform vec4 uDay; uniform vec3 uSun, uSunC, uSkyA, uSkyB;
-vec3 skyOf(vec3 d) { float y = max(d.y, 0.), s = max(0., dot(d, uSun)); vec3 c = mix(uSkyB, uSkyA, pow(y, .55)); c += uSunC * uDay.x * (pow(s, 5.) * .13 + pow(s, 40.) * .22) * mix(1., .5, y); return c; }
+vec3 skyOf(vec3 d) { float y = max(d.y, 0.), s = max(0., dot(d, uSun)); vec3 c = mix(uSkyB, uSkyA, pow(y, mix(.42, .55, smoothstep(.1, .5, uSun.y)))); c += uSunC * uDay.x * (pow(s, 5.) * .13 + pow(s, 40.) * .22) * mix(1., .5, y); return c; }
 #define LAMP (uLamp * gTint)
 #define CEIL uCeil
 uniform float uSpan;          // how many metres the map of the light is wide: a built place has a larger one
@@ -15092,7 +15092,7 @@ vec3 finish(vec3 c, float dist, vec3 p, float L) {
   #ifndef POOLS
   if (uSoft > .5 && p.y < -.13) { float dp = -.13 - p.y, way = cameraPosition.y < -.13 ? dp * .6 + dist * .7 : dp * (1. + 1. / max(.30, abs(normalize(p - cameraPosition).y))); c = mix(c * exp(-way * vec3(.80, .125, .20)), vec3(.012, .150, .128) * L, 1. - exp(-way * .25)); }          // what is under water
   #endif
-  if (uDay.z > .5) { float f = 1. - exp(-pow(dist * uFog.x * (1. + uMind * .9), 1.45)); vec3 d = normalize(p - cameraPosition); c = mix(c, skyOf(normalize(vec3(d.x, .015, d.z))), f * uFog.y); c += c * smoothstep(.55, 1.8, dot(c, vec3(.3, .59, .11))) * uAir9.w * uShine9; }
+  if (uDay.z > .5) { float f = 1. - exp(-pow(dist * uFog.x * (1. + uMind * .9) * (1. + uFog.y * exp(-max(0., p.y) * .17)), 1.35)); vec3 d = normalize(p - cameraPosition); c = mix(c, skyOf(normalize(vec3(d.x, max(.012, d.y * .6), d.z))), f); c += c * smoothstep(.55, 1.8, dot(c, vec3(.3, .59, .11))) * uAir9.w * uShine9; }
   else { float f = 1. - exp(-pow(dist * uFog.x * uFar.y * (1. + uMind * .9), 1.7)); f = clamp(f * uFog.y, 0., 1.); float dk = mix(.006, 1., uPow); vec3 haze = uHaze * mix(.55, 1., gOut) * dk; c = mix(c, haze * (.35 + .65 * min(1., L * 1.4)), f); c = mix(c, uEdge * mix(.55, 1., gOut) * dk, smoothstep(uFar.x * .80, uFar.x * .985, dist));
   float g = min(L * L, 2.2) * gOut; c += uAir9.rgb * gTint * uShine9 * g * dist / (dist + 9.) * (1. - .8 * smoothstep(uFar.x * .5, uFar.x, dist)); c += c * smoothstep(.45, 1.7, dot(c, vec3(.3, .59, .11))) * uAir9.w * uShine9; }          // what is bright shines into the air before it, and into the lens
   c *= uGrade.x * 1.22; c = c * (1. + c * .09) / (1. + c * .55);                               // shoulder of old tape

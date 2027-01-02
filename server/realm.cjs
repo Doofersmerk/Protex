@@ -1824,6 +1824,24 @@ function hillPlan(seed, bx, bz) {
       for (let i = trees.length; i--; ) if (Math.hypot(trees[i].x - b.x, trees[i].z - b.z) < 6) trees.splice(i, 1);
     }
   }
+  const poles = [], rocks = [], weeds = [], pole = (i, k2) => {
+    const z = k2 * 34 + 9, x = roadX(seed, i, z) - 4.9 - k2 % 3 * 0.25;
+    return [x, z + HILZ];
+  };
+  for (let i = Math.floor((X - 150) / STEP); i <= Math.ceil((X + 60) / STEP); i++) for (let k2 = Math.floor((Z3 - HILZ - 9) / 34); k2 <= Math.ceil((Z3 - HILZ + 48) / 34); k2++) {
+    const [x, z] = pole(i, k2);
+    if (x < X || z < Z3 || x >= X + BLM || z >= Z3 + BLM || z < HILZ + 4) continue;
+    const [nx, nz] = pole(i, k2 + 1);
+    poles.push({ x, z, nx, nz, bare: road(seed, x, z) < RW + 0.5 ? 1 : 0, v: k2 & 3 });
+  }
+  for (let i = r.int(1, 5); i > 0; i--) {
+    const x = X + 1 + r() * 46, z = Z3 + 1 + r() * 46;
+    if (free(x, z, 1.2, 0.5)) rocks.push({ x, z, s: 0.1 + 0.3 * r() * r(), a: r() * 6.28 });
+  }
+  for (const f of fences) for (let i = 1; i < f.n; i += 2) if (hash(f.x + i, f.z, bx * 31 + bz, 7) % 5 < 3) {
+    const o = (hash(f.x, f.z + i, bx, 9) % 100 / 100 - 0.5) * 0.34;
+    weeds.push([X + (f.x + (f.az ? 0.5 : i)) * PX + (f.az ? o : 0), Z3 + (f.z + (f.az ? i : 0.5)) * PX + (f.az ? 0 : o), hash(i, f.x, f.z, 3) % 1e3 / 1e3]);
+  }
   for (let i = Math.floor((X - 150) / STEP); i <= Math.ceil((X + 60) / STEP); i++) for (let j = Math.floor((Z3 - HILZ - 150) / STEP); j <= Math.ceil((Z3 - HILZ + 60) / STEP); j++) {
     let x = i * STEP + 96, z = j * STEP + 96;
     for (let q = 0; q < 24; q++) {
@@ -1835,7 +1853,7 @@ function hillPlan(seed, bx, bz) {
       if (sx >= X && sz >= Z3 && sx < X + BLM && sz < Z3 + BLM && road(seed, sx, sz) > RW + 0.35) signs.push({ x: sx, z: sz, n });
     }
   }
-  P = { seed, bx, bz, houses, fences, trees, towers, signs, mail: boxes, bushes, exits };
+  P = { seed, bx, bz, houses, fences, trees, towers, signs, mail: boxes, bushes, exits, poles, rocks, weeds };
   plans3.set(k, P);
   if (plans3.size > 400) plans3.delete(plans3.keys().next().value);
   return P;
