@@ -1,6 +1,6 @@
 // The pistol as numbers: what is in it, and what that means for a bag. No pictures here; the server of the SMP reads this too.
 // pg of a pistol: m: rounds in its magazine (null: none in it), c: 1 when one is in the barrel, b: 1 when the slide is held back, l: rounds in a magazine that is just sliding out. n of a magazine: rounds in it
-export const CAP = 7, HURT = { head: 34, body: 16, leg: 9 }, WOUND = { head: 55, body: 27, leg: 14 };                     // what a bullet takes: from the Dimmer, and from a person
+export const CAP = 7, HURT = { head: 34, body: 16, leg: 9 }, WOUND = { head: 1000, body: 36, leg: 36 };                     // what a bullet takes: from the Dimmer, and from a person: three anywhere are the end, one in the head is
 const int = (v, a, b) => Math.max(a, Math.min(b, Math.round(+v) || 0));
 export const gunOf = it => { const g = it.pg; if (!g || typeof g !== 'object' || Array.isArray(g)) return it.pg = { m: 0, c: 0 }; return g; };
 // numbers that came from somewhere else are put right

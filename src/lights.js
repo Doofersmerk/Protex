@@ -13,7 +13,7 @@ export class Lights {
     for (const s of g.grab.st) if (s.held && s.held.o && ITEMS[s.held.k].burn && s.h.on) this.one('h' + s.i, s.held, s.m, now);
     for (const o of g.things.bodies.values()) if (o.it.o && ITEMS[o.it.k].burn && Math.abs(o.p.x - h.x) < 24 && Math.abs(o.p.z - h.z) < 24) this.one(o.u, o.it, o.m, now);
     if (g.net && g.net.folk) for (const m of g.net.folk.m.values()) if (m.now) for (let i = 0; i < 2; i++) { const it = m.now.hands[i].it; if (it && it.o && ITEMS[it.k].burn) { const H = g.net.folk.hand(m, i); if (H) this.one('p' + m.slot + i, it, M.copy(H).multiply(g.net.folk.grip(it.k, i === 1)), now); } }
-    if (g.dimmer.on && g.dimmer.glow) L.push({ key: 'dimmer', k: 'dimmer', p: g.dimmer.glow, d: g.dimmer.face, w: .42, wide: 1 });
+    for (const q of g.dimmers) if (q.on && q.glow) L.push({ key: q.key, k: 'dimmer', p: q.glow, d: q.face, w: .42, wide: 1 });
     if (g.way) for (const l of g.way.lights()) L.push(l);
     if (g.opening) { const m = g.opening.torch(); if (m) this.one('film', g.opening.it, m, now); }
     if (g.cams) for (const l of g.cams.lights()) L.push(l);

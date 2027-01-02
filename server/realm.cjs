@@ -3714,6 +3714,7 @@ var Authority = class {
     this.cache = /* @__PURE__ */ new Map();
   }
   prop(pid) {
+    if (this.w.mk) return null;
     let p = this.lookup && this.lookup(pid);
     if (p) return p;
     p = this.cache.get(pid);
@@ -3729,6 +3730,7 @@ var Authority = class {
     return p;
   }
   at(X, Z3) {
+    if (this.w.mk) return 0;
     const v = this.w.px[X + "," + Z3];
     if (v !== void 0) return v;
     const bx = Math.floor(X / BL), bz = Math.floor(Z3 / BL);
@@ -4040,6 +4042,9 @@ var Authority = class {
         this.emit({ d: "room", b: k, n });
         return { ok: true };
       }
+      case "mk":
+      case "mkr":
+        return this.mk ? this.mk(a, who) : no("bad");
       case "smash": {
         const b = w.built[a.id], p = b ? null : this.prop(a.id);
         if (b ? b.k !== "door" : !p || p.k !== "door" || w.gone[a.id]) return no("gone");

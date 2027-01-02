@@ -66,6 +66,7 @@ exports.open = c => {
   c.onClose = () => { clearTimeout(t); if (!u || u.conn !== c) return; u.conn = null; u.seen = Date.now(); const m = u.game; if (m && m.g.host === u) { if (m.g.people.size > 1) { for (const p of m.g.people.values()) say(p, { t: 'wait', name: u.name }); m.g.hold = setTimeout(() => end(m.g, 'lost'), HOLD); } else end(m.g, 'closed'); } else if (m) out(u); touch(u); store(); };
 };
 exports.beat = conns => { const n = Date.now(); for (const c of conns) { if (n - c.seen > 45000) c.close(4000); else c.ping(); } };
+exports.who = key => /^[A-Za-z0-9_-]{24,80}$/.test(String(key || '')) ? users.get(idOf(String(key))) || null : null;
 exports.keep = () => { if (saveT) { clearTimeout(saveT); saveT = null; } storeNow(); };
 smp.init({ users, say, touch, out, friends: (a, b) => { const p = users.get(a), q = users.get(b); return !!(p && q && mutual(p, q)); } });
 exports.stats = () => ({ ...smp.stats(), people: [...users.values()].filter(u => u.conn).length, worlds: games.size });

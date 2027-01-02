@@ -3,7 +3,7 @@ import * as T from 'three';
 import { CH, CHM, H, PX } from '../config.js';
 export const RING = 7;                                                            // chunks per side of the light atlas (it wraps round)
 export const U = {
-  uLM: { value: null }, uSM: { value: null }, uTime: { value: 0 }, uFlick: { value: 1 }, uOut: { value: new T.Vector4(0, 0, 1, 1) }, uPow: { value: 1 }, uLine: { value: 1 }, uBase: { value: new T.Vector2() },
+  uLM: { value: null }, uSM: { value: null }, uSpan: { value: RING * CHM }, uTime: { value: 0 }, uFlick: { value: 1 }, uOut: { value: new T.Vector4(0, 0, 1, 1) }, uPow: { value: 1 }, uLine: { value: 1 }, uBase: { value: new T.Vector2() },
   uGrade: { value: new T.Vector4(1, 1, 1, 0) },          // brightness, contrast, colour, grain
   uFog: { value: new T.Vector2(0.021, 1) }, uFar: { value: new T.Vector2(48, 1) }, uLn: { value: 0 }, uLp: { value: [0, 1, 2, 3].map(() => new T.Vector4()) }, uLd: { value: [0, 1, 2, 3].map(() => new T.Vector4()) }, uLc: { value: [0, 1, 2, 3].map(() => new T.Vector4()) }, uLb: { value: [0, 1, 2, 3].map(() => new T.Vector4()) }, uLs: { value: null }, uMind: { value: 0 }, uHall: { value: [new T.Vector4(), new T.Vector4()] },
   uLamp: { value: new T.Vector3(1, .955, .74) }, uHaze: { value: new T.Vector3(.150, .132, .052) }, uEdge: { value: new T.Vector3(.075, .066, .026) }, uCast: { value: new T.Vector3(1.02, 1, .93) }, uCeil: { value: H }, uSoft: { value: 0 }, uNeon: { value: 0 }          // colour of the light, the haze, what is at the end of sight, the film, and how high the ceiling is: another level sets others
@@ -11,11 +11,11 @@ export const U = {
 // two places at once: U is the one the player is in, U2 the one behind a portal. Each has its own light, air and colours; the clock and the grade are the same for both
 U.uGate = { value: new T.Vector4(1, 0, 0, 0) }; U.uOb = { value: new T.Vector4() };          // how the eye is moved to look into the other place; the plane of the portal, nothing in front of it is drawn
 // the world as a drunk sees it: bent round the head (a plain matrix, so nothing comes apart at the seams), and the film it is taken on (which, how strong, how bright just now)
-U.uWarp = { value: new T.Matrix3() }; U.uMid = { value: new T.Vector4() }; U.uFilm = { value: new T.Vector4(0, 1, 1, 0) };
+U.uWarp = { value: new T.Matrix3() }; U.uMid = { value: new T.Vector4(0, 0, 0, 0) }; U.uFilm = { value: new T.Vector4(0, 1, 1, 0) };
 // while it is bent, more than usual may come into sight from the side
 const head9 = new T.Vector3(), seen = T.Frustum.prototype.intersectsSphere; T.Frustum.prototype.intersectsSphere = function (s) { if (!U.uWarp.bent) return seen.call(this, s); const r = s.radius; s.radius = r + .42 * s.center.distanceTo(head9.copy(U.uMid.value)); const o = seen.call(this, s); s.radius = r; return o; };
 U.uHole = { value: [new T.Vector4(), new T.Vector4()] };
-export const EACH = ['uLM', 'uSM', 'uOut', 'uFog', 'uLn', 'uLamp', 'uHaze', 'uEdge', 'uCast', 'uCeil', 'uSoft', 'uNeon', 'uFlick', 'uHall', 'uGate', 'uOb', 'uHole']; const again = () => { const o = { ...U }; for (const k of EACH) { const v = U[k].value; o[k] = { value: Array.isArray(v) ? v.map(q => q.clone()) : v && v.clone ? v.clone() : v }; } return o; }; export const U2 = again(), U3 = again();          // U3: what a camera on a wall sees
+export const EACH = ['uLM', 'uSM', 'uSpan', 'uOut', 'uFog', 'uLn', 'uLamp', 'uHaze', 'uEdge', 'uCast', 'uCeil', 'uSoft', 'uNeon', 'uFlick', 'uHall', 'uGate', 'uOb', 'uHole']; const again = () => { const o = { ...U }; for (const k of EACH) { const v = U[k].value; o[k] = { value: Array.isArray(v) ? v.map(q => q.clone()) : v && v.clone ? v.clone() : v }; } return o; }; export const U2 = again(), U3 = again();          // U3: what a camera on a wall sees
 export const own = (m, set) => { for (const k of EACH) if (m.uniforms[k]) m.uniforms[k] = set[k]; };
 export function trade() { for (const k of EACH) { if (k === 'uGate' || k === 'uOb') continue; const v = U[k].value; U[k].value = U2[k].value; U2[k].value = v; } }
 const EYE = 'uniform vec4 uGate; vec3 eyeAt() { vec3 c = cameraPosition; return vec3(uGate.x * c.x + uGate.y * c.z + uGate.z, c.y, uGate.x * c.z - uGate.y * c.x + uGate.w); }\n#define cameraPosition eyeAt()\n';
@@ -24,7 +24,8 @@ uniform sampler2D uLM, uSM; uniform float uTime, uFlick, uMind; uniform vec4 uOu
 vec3 gTint = vec3(1.);
 #define LAMP (uLamp * gTint)
 #define CEIL uCeil
-const float SPAN = ${(RING * CHM).toFixed(1)};
+uniform float uSpan;          // how many metres the map of the light is wide: a built place has a larger one
+#define SPAN uSpan
 float gOut;
 vec4 lightAt(vec2 p) { vec4 l = texture2D(uLM, (p + uBase) / SPAN); gOut = uPow * mix(uOut.w, 1., smoothstep(uOut.z * .75, uOut.z, distance(p, uOut.xy))); // uPow: 0 from midnight to six, when nothing in here has power
   if (uNeon > .5) { // coloured light: the map holds red, green and blue
